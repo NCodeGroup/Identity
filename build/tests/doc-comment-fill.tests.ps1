@@ -548,6 +548,102 @@ try {
                 "    // A short first line. A second line that continues it. $(New-Words 6)",
                 "    // $(New-Words 7)") + $classLines))
 
+    $markdownOverLong = 'a Markdown line runs past 120 columns'
+    $markdownUnderFilled = "a Markdown line leaves room for the next line's first word"
+
+    $repository = New-Repository 'markdown-paragraph' @{ 'docs/guide.md' = "# Guide`n" }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text @(
+            '# Guide',
+            '',
+            'A short first line.',
+            'A second line that continues it.',
+            '',
+            (New-Prose 121)))
+    Assert-Problems 'an under-filled and an over-long Markdown line are reported' $repository @(
+        "docs/guide.md(3): $markdownUnderFilled",
+        "docs/guide.md(6): $markdownOverLong")
+
+    $repository = New-Repository 'markdown-kept' @{ 'docs/guide.md' = "# Guide`n" }
+    $link = '[a link whose text and target run past the room a line has](https://example.com/' + ('segment/' * 8) + 'page)'
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text @(
+            '---',
+            "description: $(New-Prose 125)",
+            '---',
+            '',
+            "# $(New-Prose 125)",
+            '',
+            "| $(New-Prose 125) |",
+            '| --- |',
+            '',
+            '```text',
+            (New-Prose 125),
+            'short',
+            '```',
+            '',
+            'A line that ends with a hard break.  ',
+            'A short line after it.',
+            '',
+            'A short line before a link.',
+            (Assert-Longer $link),
+            '',
+            "[reference]: https://example.com/$(New-Prose 120)",
+            '<details>',
+            '',
+            '> [!NOTE]',
+            '> A short quoted line.',
+            '',
+            '    an indented code line',
+            '    another indented code line'))
+    Assert-Problems 'front matter, a heading, a table, code, a hard break, a lone link, a definition, HTML and a callout are not judged' $repository @()
+
+    $repository = New-Repository 'markdown-blocks' @{ 'docs/guide.md' = "# Guide`n" }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text @(
+            '- A short item.',
+            '- Another short item.',
+            '  1. A nested short item.',
+            '- An item whose first line is short,',
+            '  and whose second line continues it.',
+            '',
+            '> A short quoted line,',
+            '> and a second quoted line.'))
+    Assert-Problems 'each list item is a paragraph, and an item or a blockquote spread over short lines is reported' $repository @(
+        "docs/guide.md(4): $markdownUnderFilled",
+        "docs/guide.md(7): $markdownUnderFilled")
+
+    $repository = New-Repository 'markdown-fix' @{ 'docs/guide.md' = "# Guide`n" }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text @(
+            '# Guide',
+            '',
+            "- $(New-Words 14)",
+            '',
+            "> $(New-Words 14)",
+            '> A short quoted line.'))
+    Assert-Problems '-Fix on a list item and a blockquote leaves nothing to report' $repository @() @{ Fix = $true }
+    Assert-FileText 'a list item and a blockquote are refilled with their prefixes' $repository 'docs/guide.md' (New-Text @(
+            '# Guide',
+            '',
+            "- $(New-Words 13)",
+            '  abcdefgh',
+            '',
+            "> $(New-Words 13)",
+            '> abcdefgh A short quoted line.'))
+
+    $repository = New-Repository 'markdown-skipped' @{ 'docs/guide.md' = "# Guide`n" }
+    $underFilledMarkdown = New-Text @('A short first line.', 'A second line that continues it.')
+    foreach ($relative in @(
+            '.github/skills/plan/SKILL.md', '.claude/commands/plan.md', 'docs/decisions/project-template/0001-a.md',
+            'CLAUDE.md', 'changelog.d/README.md', 'frontend/AGENTS.md', 'brand/vendor/notes.md')) {
+        Write-FixtureFile (Join-Path $repository $relative) $underFilledMarkdown
+    }
+    Assert-Problems 'template-owned, tool-written and vendored Markdown is not judged' $repository @()
+
+    $risky = New-Text @('A short line.', "$(New-Words 11) abcdef - tail")
+    $repository = New-Repository 'markdown-fix-marker' @{ 'docs/guide.md' = "# Guide`n" }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') $risky
+    Assert-Problems '-Fix leaves a Markdown paragraph whose reflow would start a line with a list marker' $repository @(
+        "docs/guide.md(1): $markdownUnderFilled") @{ Fix = $true }
+    Assert-FileText 'a Markdown paragraph whose reflow would start a line with a list marker stays as written' $repository 'docs/guide.md' $risky
+
     Write-Host "$testCount doc-comment-fill checks passed."
 }
 finally {

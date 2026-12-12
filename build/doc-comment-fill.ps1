@@ -74,12 +74,13 @@ $ErrorActionPreference = 'Stop'
 
 $Root = [IO.Path]::GetFullPath($Root)
 $maxWidth = 120
-$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment'; slash = 'comment' }
+$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment'; slash = 'comment'; md = 'Markdown' }
 
 $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
-    [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results'),
+    [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results', 'vendor'),
     [StringComparer]::Ordinal)
 $scopePattern = '^(?:(?:src|hosts|analyzers|tests)/.+\.cs|frontend/.+\.tsx?)$'
+$unjudgedMarkdown = '^(?:\.claude/(?:agents|commands)/|\.github/(?:agents|prompts|skills)/|\.template/|docs/decisions/project-template/|CLAUDE\.md$|changelog\.d/README\.md$|\.claude/rules/csharp(?:-tests)?\.md$|\.github/instructions/(?:csharp|csharp-tests|project-template)\.instructions\.md$|docs/best-practices-criteria\.md$|frontend/AGENTS\.md$)'
 
 $hunkHeader = [regex]::new('^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
 $csDocLine = [regex]::new('^\s*/// ?(.*)$')
@@ -87,6 +88,7 @@ $tokens = @{
     cs = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
     ts = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
     slash = [regex]::new('(?:`[^`]*`|\S)+')
+    md = [regex]::new('(?:!?\[[^\]]*\](?:\([^)\s]*\)|\[[^\]]*\])?|``.*?``|`[^`]*`|\S)+')
 }
 $tsOpen = [regex]::new('^\s*/\*\*')
 $tsMiddle = [regex]::new('^\s*\*(?: (.*)|$)')
@@ -99,7 +101,12 @@ $slashKeep = '^(?:\s|<|#|@|eslint-|prettier-ignore|biome-ignore|ReSharper |Copyr
 $slashBlockStart = '^(?:[-*+] |\d+[.)] |\|)'
 $lineStartWord = @{
     slash = '^(?:[-*+]|\d+[.)]|[|<#@].*)$'
+    md = '^(?:[-*+]|\d{1,9}[.)]|#{1,6}|[>|<].*|\[!.*|[-*_=]{3,})$'
 }
+$mdQuote = [regex]::new('^(?: {0,3}> ?)+')
+$mdListItem = [regex]::new('^( *)([-*+]|\d{1,9}[.)]) +(?=\S)')
+$mdFence = [regex]::new('^ *(`{3,}|~{3,})')
+$mdKeep = '^ {0,3}(?:#{1,6}(?: |$)|\||<|\[[^\]]+\]:|\[!\w+\]$|(?:[-*_=] *){3,}$)'
 
 function Invoke-Git {
     param([string[]]$Arguments, [string]$Failure)
@@ -122,6 +129,12 @@ function Get-FileKind([string]$RelativePath) {
             return $null
         }
     }
+    if ($RelativePath.EndsWith('.md', [StringComparison]::Ordinal)) {
+        if ($RelativePath -cmatch $unjudgedMarkdown) {
+            return $null
+        }
+        return 'md'
+    }
     if ($RelativePath -cnotmatch $scopePattern) {
         return $null
     }
@@ -143,6 +156,9 @@ function New-DocLine(
         Prefix       = $Prefix
         Suffix       = $Suffix
         Continuation = $Prefix
+        Quote        = ''
+        ListItem     = $false
+        HardBreak    = $false
     }
 }
 
@@ -297,6 +313,77 @@ function Get-SlashCommentLines([string[]]$Lines, [bool]$IsCSharp) {
     return $records
 }
 
+# The prose lines of a Markdown file: each line of a paragraph, a list item or a blockquote. A blank line, a heading, a
+# table row, an HTML line, a link reference definition, a callout's marker, a thematic break, a fenced or indented
+# code block, an HTML comment and the front matter are none, so each ends a block.
+function Get-MarkdownLines([string[]]$Lines) {
+    $records = [System.Collections.Generic.List[object]]::new()
+    $block = 0
+    $inBlock = $false
+    $fence = ''
+    $inComment = $false
+    $start = 0
+    if ($Lines.Length -gt 0 -and $Lines[0] -ceq '---') {
+        for ($j = 1; $j -lt $Lines.Length; $j++) {
+            if ($Lines[$j] -ceq '---') {
+                $start = $j + 1
+                break
+            }
+        }
+    }
+    for ($i = $start; $i -lt $Lines.Length; $i++) {
+        $line = $Lines[$i]
+        $quote = $mdQuote.Match($line).Value
+        $content = $line.Substring($quote.Length)
+        $wasInBlock = $inBlock
+        $inBlock = $false
+        if ($fence) {
+            $close = $mdFence.Match($content)
+            if ($close.Success -and $close.Groups[1].Value[0] -eq $fence[0] -and
+                $close.Groups[1].Value.Length -ge $fence.Length -and $content.Trim() -ceq $close.Groups[1].Value) {
+                $fence = ''
+            }
+            continue
+        }
+        $open = $mdFence.Match($content)
+        if ($open.Success) {
+            $fence = $open.Groups[1].Value
+            continue
+        }
+        if ($inComment) {
+            $inComment = -not $content.Contains('-->', [StringComparison]::Ordinal)
+            continue
+        }
+        if ($content.TrimStart().StartsWith('<!--', [StringComparison]::Ordinal)) {
+            $inComment = -not $content.Contains('-->', [StringComparison]::Ordinal)
+            continue
+        }
+        if ($content.Trim().Length -eq 0 -or $content.TrimEnd() -cmatch $mdKeep) {
+            continue
+        }
+        $item = $mdListItem.Match($content)
+        $indent = $content.Substring(0, $content.Length - $content.TrimStart().Length)
+        if (-not $item.Success -and -not $wasInBlock -and $indent.Length -ge 4) {
+            continue
+        }
+        $prefix = $quote + $(if ($item.Success) { $item.Value } else { $indent })
+        if (-not $wasInBlock) {
+            $block++
+        }
+        $rest = $line.Substring($prefix.Length)
+        $record = New-DocLine $i $block $rest.TrimEnd() $line.TrimEnd().Length $false $prefix ''
+        if ($item.Success) {
+            $record.Continuation = $quote + (' ' * $item.Length)
+        }
+        $record.Quote = $quote
+        $record.ListItem = $item.Success
+        $record.HardBreak = $rest.EndsWith('  ', [StringComparison]::Ordinal) -or $rest.EndsWith('\', [StringComparison]::Ordinal)
+        $records.Add($record)
+        $inBlock = $true
+    }
+    return $records
+}
+
 function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
     if ($Previous.Block -ne $Next.Block -or $Next.Index -ne $Previous.Index + 1) {
         return $false
@@ -313,6 +400,9 @@ function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
     }
     if ($Kind -ceq 'slash') {
         return $nextText -cnotmatch $slashBlockStart
+    }
+    if ($Kind -ceq 'md') {
+        return -not $Previous.HardBreak -and -not $Next.ListItem -and $Previous.Quote -ceq $Next.Quote
     }
     return -not ($Previous.Text.TrimStart() -cmatch $csOpeningTagOnly) -and
         -not ($Previous.Text -cmatch $csClosingTagEnd) -and
@@ -506,13 +596,16 @@ function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs) {
 # A file's text, lines, doc-line records and touched lines, or $null when it holds no doc line.
 function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKind, [bool]$AllLines, [string]$MergeBase) {
     $text = [IO.File]::ReadAllText($FullPath)
-    if ($text.IndexOf('//', [StringComparison]::Ordinal) -lt 0 -and
+    if ($FileKind -cne 'md' -and $text.IndexOf('//', [StringComparison]::Ordinal) -lt 0 -and
         $text.IndexOf('/**', [StringComparison]::Ordinal) -lt 0) {
         return $null
     }
     $lines = [regex]::Split($text, '\r?\n')
     $sets = [System.Collections.Generic.List[object]]::new()
-    if ($FileKind -ceq 'ts') {
+    if ($FileKind -ceq 'md') {
+        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines) })
+    }
+    elseif ($FileKind -ceq 'ts') {
         $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })
         $sets.Add([pscustomobject]@{ Kind = 'slash'; Records = @(Get-SlashCommentLines $lines $false) })
     }

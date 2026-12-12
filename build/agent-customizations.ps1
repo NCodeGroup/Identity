@@ -89,11 +89,14 @@ function Join-SkillPart([string]$SkillPath) {
     $pointers = @{}
     $index = $close + 3
     while ($index -lt $lines.Count -and $lines[$index] -cmatch $listItem) {
+        if (@($pointers.Values) -ccontains $Matches['name']) {
+            throw "${SkillPath}: the list of parts names '$($Matches['name'])' more than once."
+        }
         $pointer = "The text of this section is in ``references/$($Matches['name']).md``: read that part $($Matches['case'])."
         $pointers[$pointer] = $Matches['name']
         $index++
     }
-    if ($pointers.Count -eq 0 -or $index -ge $lines.Count -or $lines[$index] -cne '') {
+    if ($pointers.Count -eq 0 -or $index + 1 -ge $lines.Count -or $lines[$index] -cne '') {
         throw "${SkillPath}: the note on its parts must be followed by a list of parts and a blank line."
     }
 

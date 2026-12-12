@@ -272,9 +272,10 @@ try {
         $global:LASTEXITCODE = 0
     }
 
-    # Doc-comment fill gate: a doc paragraph a change adds or edits fills its lines within 120 columns (ADR-1515). Only
-    # the paragraphs the change touches since its merge base with -Base are checked, so the stage is as cheap as the
-    # change is small. Build-free, so it runs before the slow stages. Its fixture tests run first.
+    # Fill gate: a doc-comment, // comment or Markdown paragraph a change adds or edits fills its lines within 120
+    # columns (ADR-1515). Only the paragraphs the change touches since its merge base with -Base are checked, so the
+    # stage is as cheap as the change is small. Build-free, so it runs before the slow stages. Its fixture tests run
+    # first.
     Invoke-Step 'doc comment fill' {
         & (Join-Path $PSScriptRoot 'tests\doc-comment-fill.tests.ps1')
         $problems = @(& (Join-Path $PSScriptRoot 'doc-comment-fill.ps1') -Base $Base)

@@ -3,38 +3,58 @@
 
 <#
 .SYNOPSIS
-    Checks that the doc-comment paragraphs a change touches are filled to 120 columns.
+    Checks that the comment and Markdown paragraphs a change touches are filled to 120 columns.
 
 .DESCRIPTION
-    A doc comment is filled when each line carries as many words as fit within 120 columns: no line runs past 120
+    A paragraph is filled when each line carries as many words as fit within 120 columns: no line runs past 120
     columns, and no line, except the last of its paragraph, leaves room for the next line's first word. The width is
-    one for C# /// comments and TypeScript JSDoc. CSharpier and Prettier format code at 100 columns and never rewrap a
-    comment, so this check decides what a formatter leaves open.
+    one for C# /// comments, TypeScript JSDoc, // comments in either language and Markdown prose. CSharpier and
+    Prettier format code at 100 columns and never rewrap a comment or a Markdown paragraph, so this check decides what
+    a formatter leaves open (ADR-1515).
 
-    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, and *.ts and *.tsx files under frontend/.
-    It skips a path with a bin, obj, Migrations, node_modules, dist, storybook-static, coverage or test-results folder.
+    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, *.ts and *.tsx files under frontend/, and
+    every *.md file but frontend/AGENTS.md, which turbo writes, and those the project template owns, which keep the
+    template's layout: the files under .claude/agents/, .claude/commands/, .github/agents/, .github/prompts/,
+    .github/skills/, .template/ and docs/decisions/project-template/, CLAUDE.md, changelog.d/README.md,
+    docs/best-practices-criteria.md, .claude/rules/csharp.md, .claude/rules/csharp-tests.md and the csharp,
+    csharp-tests and project-template instruction files. It skips a path with a bin, obj, Migrations, node_modules,
+    dist, storybook-static, coverage, test-results or vendor folder.
 
-    A paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds only an
-    opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>, </param>,
-    <list> and the like in C#; @tag, a list item or a table row in TypeScript) and every line of a <code> block or a
-    fenced code block end it. A single-line /** ... */ comment is a paragraph of its own.
+    A doc-comment paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds
+    only an opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>,
+    </param>, <list> and the like in C#; @tag, a list item or a table row in TypeScript) and every line of a <code>
+    block or a fenced code block end it. A single-line /** ... */ comment is a paragraph of its own.
+
+    A // paragraph is a run of // lines at one indent; a /// line is none. A blank // line, a line whose text starts
+    with white space or holds two spaces in a row, a directive (text that starts with <, #, @, eslint-,
+    prettier-ignore, biome-ignore or ReSharper), the header's Copyright and SPDX-License-Identifier lines, a citation
+    line (See ADR-NNNN or See <owner>/<repo> ADR-NNNN) and every line of a fenced code block end it, and a list item
+    or a table row starts a new one. In C#, a line inside a raw string literal is no comment.
+
+    A Markdown paragraph is a paragraph, a list item or a blockquote's paragraph, read after the front matter. A blank
+    line, a heading, a table row, a line that starts with <, a link reference definition, a callout's [!NOTE] line, a
+    thematic break, every line of a fenced code block or an HTML comment and an indented code block that follows a
+    blank line end it, a list item starts a new one, and a line that ends with a hard break (two spaces or a
+    backslash) is its last.
 
     The check judges the paragraphs a change touches: a paragraph is touched when any of its lines differs between the
     working tree and the merge base of HEAD and -Base, when a deletion removed lines right before or after one of its
     lines, or when its file is untracked. -All judges every paragraph.
 
     Outputs one string per problem, sorted ordinally by path and then by line, and nothing when clean:
-    - a line longer than 120 characters, unless its text is one token, such as a long <see cref="..."/>, or it is the
-      <param name="cancellationToken"> sentence or a <response> line;
+    - a line longer than 120 characters, unless its text is one token, such as a long <see cref="..."/> or a Markdown
+      link, or it is the <param name="cancellationToken"> sentence or a <response> line;
     - a line, not the last of its paragraph, that leaves room for the next line's first word.
 
     -Fix reflows each touched paragraph that has a problem, then outputs the problems that remain. A reflow takes the
-    paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag and a backtick code span whole,
-    and fills each line with as many tokens as fit within 120 columns. The first line keeps its own prefix and the
-    leading white space of its text, and a continuation line takes the second line's prefix and leading white space. A
-    single-line /** ... */ comment over 120 columns becomes an opening line, filled * lines and a closing line. Every
-    other line stays byte-for-byte, and a file keeps its line endings and final newline and is written as UTF-8
-    without a byte order mark.
+    paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag, a Markdown link and a backtick
+    code span whole, and fills each line with as many tokens as fit within 120 columns. The first line keeps its own
+    prefix and the leading white space of its text, and a continuation line takes the second line's prefix and leading
+    white space, or a one-line Markdown list item's continuation indent. A single-line /** ... */ comment over 120
+    columns becomes an opening line, filled * lines and a closing line. A // or Markdown paragraph whose reflow would
+    start a line with a word that opens a block, such as a list marker, stays as written. Every other line stays
+    byte-for-byte, and a file keeps its line endings and final newline and is written as UTF-8 without a byte order
+    mark.
 
 .PARAMETER Root
     The repository root. Defaults to the parent of the build/ directory.
@@ -59,6 +79,9 @@
 
 .EXAMPLE
     ./build/doc-comment-fill.ps1 -Path src/NCode.Identity.Time/TimerPeriod.cs -Fix
+
+.EXAMPLE
+    ./build/doc-comment-fill.ps1 -Path docs/README.md -Fix
 #>
 [CmdletBinding()]
 param(

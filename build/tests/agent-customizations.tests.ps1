@@ -28,6 +28,14 @@ function New-Pair(
     return $root
 }
 
+function New-SplitPair([string]$Name, [string]$PartText = 'Second step.', [string]$Pointer = 'The text of this section is in `references/second.md`: read that part every run.') {
+    $note = 'This command is in parts. Read this file whole first, then each part the list below names, whole, from the ' +
+        '`references/` folder beside this file, when its case applies and before you act on that case:'
+    $root = New-Pair $Name "First step.`n`nSecond step.`n`nThird step." "$note`n`n- ``references/second.md``: every run`n`nFirst step.`n`n$Pointer`n`nThird step."
+    Write-FixtureFile (Join-Path $root '.github\skills\example\references\second.md') "$PartText`n"
+    return $root
+}
+
 function Assert-Valid([string]$Name, [string]$Root) {
     & $validator -Root $Root
     $script:testCount++
@@ -83,6 +91,22 @@ try {
     Assert-Invalid 'inline code is not a link' $root 'workflow body differs'
     $root = New-Pair 'fenced-code' "``````md`n[rules](../rules.md)`n``````" "``````md`n[rules](../../rules.md)`n``````"
     Assert-Invalid 'fenced code is not a link' $root 'workflow body differs'
+
+    $root = New-SplitPair 'split'
+    Assert-Valid 'split skill with its parts back in place' $root
+    $root = New-SplitPair 'split-drift' 'Different step.'
+    Assert-Invalid 'part text drift' $root 'workflow body differs'
+    $root = New-SplitPair 'split-unnamed' -Pointer 'Second step.'
+    Assert-Invalid 'part not named where its text stood' $root 'exactly once'
+    $root = New-SplitPair 'split-unlisted'
+    Write-FixtureFile (Join-Path $root '.github\skills\example\references\extra.md') "Extra.`n"
+    Assert-Invalid 'part missing from the list' $root 'does not name'
+    $root = New-SplitPair 'split-missing-file'
+    Remove-Item -LiteralPath (Join-Path $root '.github\skills\example\references\second.md')
+    Assert-Invalid 'listed part without a file' $root 'has no file in references'
+    $root = New-Pair 'split-no-note'
+    Write-FixtureFile (Join-Path $root '.github\skills\example\references\second.md') "Second step.`n"
+    Assert-Invalid 'references without the note on its parts' $root 'must open with the note'
 
     $root = New-Pair 'missing-header'
     Write-FixtureFile (Join-Path $root '.github\skills\example\SKILL.md') 'No header.'

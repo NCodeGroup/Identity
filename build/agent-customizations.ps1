@@ -15,8 +15,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function Read-Customization([string]$Path) {
-    $text = [System.IO.File]::ReadAllText($Path).Replace("`r`n", "`n")
+function Read-Customization([string]$Path, [string]$Content = $null) {
+    if ([string]::IsNullOrEmpty($Content)) {
+        $Content = [System.IO.File]::ReadAllText($Path)
+    }
+    $text = $Content.Replace("`r`n", "`n")
     $match = [regex]::Match($text, '\A---\n(?<header>.*?)\n---\n(?<body>[\s\S]*)\z', 'Singleline')
     if (-not $match.Success) {
         throw "${Path}: expected a YAML header bounded by --- lines."
@@ -62,6 +65,73 @@ function Read-Customization([string]$Path) {
         throw "${Path}: workflow body must not be blank."
     }
     return [pscustomobject]@{ Metadata = $metadata; Body = $body }
+}
+
+# A skill split into parts (project-template ADR-0906) opens with a note and a list of its parts, and a line that names
+# a part stands where the part's text was. Returns the skill's text with each part back in place and the note and the
+# list dropped, so it compares with the prompt as an unsplit skill does.
+function Join-SkillPart([string]$SkillPath) {
+    $text = [System.IO.File]::ReadAllText($SkillPath).Replace("`r`n", "`n")
+    $references = Join-Path (Split-Path -Parent $SkillPath) 'references'
+    if (-not (Test-Path -LiteralPath $references -PathType Container)) {
+        return $text
+    }
+
+    $note = 'This command is in parts. Read this file whole first, then each part the list below names, whole, from the ' +
+        '`references/` folder beside this file, when its case applies and before you act on that case:'
+    $lines = $text.Split("`n")
+    $close = [Array]::IndexOf($lines, '---', 1)
+    if ($lines[0] -cne '---' -or $close -lt 1 -or $lines[$close + 1] -cne $note -or $lines[$close + 2] -cne '') {
+        throw "${SkillPath}: a skill with a references folder must open with the note on its parts."
+    }
+
+    $listItem = '^- `references/(?<name>[a-z0-9]+(?:-[a-z0-9]+)*)\.md`: (?<case>.+)\z'
+    $pointers = @{}
+    $index = $close + 3
+    while ($index -lt $lines.Count -and $lines[$index] -cmatch $listItem) {
+        if (@($pointers.Values) -ccontains $Matches['name']) {
+            throw "${SkillPath}: the list of parts names '$($Matches['name'])' more than once."
+        }
+        $pointer = "The text of this section is in ``references/$($Matches['name']).md``: read that part $($Matches['case'])."
+        $pointers[$pointer] = $Matches['name']
+        $index++
+    }
+    if ($pointers.Count -eq 0 -or $index + 1 -ge $lines.Count -or $lines[$index] -cne '') {
+        throw "${SkillPath}: the note on its parts must be followed by a list of parts and a blank line."
+    }
+
+    $listed = @($pointers.Values | ForEach-Object { "$_.md" })
+    $unlisted = @(
+        Get-ChildItem -LiteralPath $references -Force |
+            Where-Object { $_.Name -cnotin $listed } |
+            ForEach-Object Name
+    )
+    if ($unlisted.Count -gt 0) {
+        throw "${SkillPath}: references holds $($unlisted -join ', '), which the list of parts does not name."
+    }
+
+    $uses = @{}
+    $joined = @(
+        $lines[0..$close]
+        foreach ($line in $lines[($index + 1)..($lines.Count - 1)]) {
+            if (-not $pointers.ContainsKey($line)) {
+                $line
+                continue
+            }
+            $name = $pointers[$line]
+            $uses[$name] = 1 + [int]$uses[$name]
+            $partPath = Join-Path $references "$name.md"
+            if (-not (Test-Path -LiteralPath $partPath -PathType Leaf)) {
+                throw "${SkillPath}: the part '$name' has no file in references."
+            }
+            [System.IO.File]::ReadAllText($partPath).Replace("`r`n", "`n").TrimEnd("`n")
+        }
+    )
+    $wrongUse = @($pointers.Values | Where-Object { $uses[$_] -ne 1 })
+    if ($wrongUse.Count -gt 0) {
+        throw "${SkillPath}: a line must name each of these parts exactly once where its text stood: $($wrongUse -join ', ')."
+    }
+    return $joined -join "`n"
 }
 
 function Convert-PromptBody([string]$Body) {
@@ -131,7 +201,7 @@ foreach ($promptFile in $prompts) {
     }
     try {
         $prompt = Read-Customization $promptFile.FullName
-        $skill = Read-Customization $skillPath
+        $skill = Read-Customization $skillPath (Join-SkillPart $skillPath)
         if (-not $skill.Metadata.ContainsKey('name') -or $skill.Metadata['name'] -cne $name) {
             $problems.Add("${skillPath}: skill name must equal '$name'.")
         }

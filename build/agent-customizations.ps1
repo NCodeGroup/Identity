@@ -85,9 +85,10 @@ function Join-SkillPart([string]$SkillPath) {
         throw "${SkillPath}: a skill with a references folder must open with the note on its parts."
     }
 
+    $listItem = '^- `references/(?<name>[a-z0-9]+(?:-[a-z0-9]+)*)\.md`: (?<case>.+)\z'
     $pointers = @{}
     $index = $close + 3
-    while ($index -lt $lines.Count -and $lines[$index] -cmatch '^- `references/(?<name>[a-z0-9]+(?:-[a-z0-9]+)*)\.md`: (?<case>.+)$') {
+    while ($index -lt $lines.Count -and $lines[$index] -cmatch $listItem) {
         $pointer = "The text of this section is in ``references/$($Matches['name']).md``: read that part $($Matches['case'])."
         $pointers[$pointer] = $Matches['name']
         $index++
@@ -96,7 +97,12 @@ function Join-SkillPart([string]$SkillPath) {
         throw "${SkillPath}: the note on its parts must be followed by a list of parts and a blank line."
     }
 
-    $unlisted = @(Get-ChildItem -LiteralPath $references -Force | Where-Object { $_.Name -cnotin @($pointers.Values | ForEach-Object { "$_.md" }) } | ForEach-Object Name)
+    $listed = @($pointers.Values | ForEach-Object { "$_.md" })
+    $unlisted = @(
+        Get-ChildItem -LiteralPath $references -Force |
+            Where-Object { $_.Name -cnotin $listed } |
+            ForEach-Object Name
+    )
     if ($unlisted.Count -gt 0) {
         throw "${SkillPath}: references holds $($unlisted -join ', '), which the list of parts does not name."
     }

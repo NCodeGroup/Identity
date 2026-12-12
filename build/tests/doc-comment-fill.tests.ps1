@@ -487,6 +487,67 @@ try {
         "src/A/Widget.cs(4): $underFilled") @{ Fix = $true }
     Assert-FileText 'a paragraph whose text its tokens do not cover stays as written' $repository 'src/A/Widget.cs' $uncovered
 
+    $commentOverLong = 'a comment line runs past 120 columns'
+    $commentUnderFilled = "a comment line leaves room for the next line's first word"
+
+    $repository = New-Repository 'comment-under-filled' @{ 'src/A/Widget.cs' = New-CSharp }
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-CSharp @(
+            '// A short first line.',
+            '// A second line that continues it.'))
+    Assert-Problems 'an under-filled C# // line is reported' $repository @("src/A/Widget.cs(3): $commentUnderFilled")
+
+    $repository = New-Repository 'comment-over-long' @{ 'frontend/web/src/widget.ts' = "export const widget = 1;`n" }
+    Write-FixtureFile (Join-Path $repository 'frontend/web/src/widget.ts') (New-Text @(
+            "// $(New-Prose 118)",
+            'export const widget = 1;'))
+    Assert-Problems 'a TypeScript // line over 120 columns is reported' $repository @(
+        "frontend/web/src/widget.ts(1): $commentOverLong")
+
+    $repository = New-Repository 'comment-kept' @{ 'src/A/Widget.cs' = New-CSharp }
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-Text @(
+            '// Copyright (c) NCode Group',
+            '// SPDX-License-Identifier: Apache-2.0',
+            '',
+            'namespace A;',
+            '',
+            '// See ADR-1515.',
+            (Assert-Longer '// See NCodeGroup/Jose ADR-1389: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1389-one-algorithm-name.md'),
+            '// ReSharper disable once UseCollectionExpression',
+            '// TBSRequest  ::= SEQUENCE { requestList SEQUENCE OF Request }',
+            '//     var sample = Widget.Create();',
+            '// A short line at the top level.',
+            '    // A short line at another indent.',
+            'public sealed class Widget',
+            '{',
+            '    public const string Source = """',
+            '        // A short first line.',
+            '        // A second line that continues it.',
+            '        """;',
+            '}'))
+    Assert-Problems 'a header, a citation, a directive, aligned or indented text, another indent and a raw string are not judged' $repository @()
+
+    $repository = New-Repository 'comment-fix' @{ 'src/A/Widget.cs' = New-CSharp }
+    $classLines = @('public sealed class Widget', '{', '    public int X;', '}')
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-Text (@(
+                '// Copyright (c) NCode Group',
+                '// SPDX-License-Identifier: Apache-2.0',
+                '',
+                'namespace A;',
+                '',
+                '    // A short first line.',
+                '    // A second line that continues it.',
+                "    // $(New-Words 13)") + $classLines))
+    Assert-Problems '-Fix on a // paragraph leaves nothing to report' $repository @() @{ Fix = $true }
+    Assert-FileText 'a // paragraph is refilled at its indent, and the header stays as written' $repository 'src/A/Widget.cs' (
+        New-Text (@(
+                '// Copyright (c) NCode Group',
+                '// SPDX-License-Identifier: Apache-2.0',
+                '',
+                'namespace A;',
+                '',
+                "    // A short first line. A second line that continues it. $(New-Words 6)",
+                "    // $(New-Words 7)") + $classLines))
+
     Write-Host "$testCount doc-comment-fill checks passed."
 }
 finally {

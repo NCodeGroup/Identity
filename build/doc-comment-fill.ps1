@@ -74,7 +74,7 @@ $ErrorActionPreference = 'Stop'
 
 $Root = [IO.Path]::GetFullPath($Root)
 $maxWidth = 120
-$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment' }
+$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment'; slash = 'comment' }
 
 $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
     [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results'),
@@ -86,6 +86,7 @@ $csDocLine = [regex]::new('^\s*/// ?(.*)$')
 $tokens = @{
     cs = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
     ts = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
+    slash = [regex]::new('(?:`[^`]*`|\S)+')
 }
 $tsOpen = [regex]::new('^\s*/\*\*')
 $tsMiddle = [regex]::new('^\s*\*(?: (.*)|$)')
@@ -93,6 +94,12 @@ $csOpeningTagOnly = '^<[A-Za-z]+(\s[^>]*)?>$'
 $csClosingTagEnd = '</(summary|remarks|returns|para|param|typeparam|exception|item|description|value|response|list|code|term|example|listheader)>$'
 $csBlockTagStart = '^(?:</?(?:summary|remarks|returns|para|list|item|description|term|value|example|code|listheader)\b|</?(?:param|typeparam|exception|inheritdoc|response|seealso|include)\b)'
 $tsBlockStart = '^(?:@|- |\* |\+ |\d+[.)] |\||<)'
+$slashLine = [regex]::new('^(\s*)//(?!/) ?(.*)$')
+$slashKeep = '^(?:\s|<|#|@|eslint-|prettier-ignore|biome-ignore|ReSharper |Copyright\b|SPDX-License-Identifier:|See (?:[\w.-]+/[\w.-]+ )?ADR-\d)|\S  '
+$slashBlockStart = '^(?:[-*+] |\d+[.)] |\|)'
+$lineStartWord = @{
+    slash = '^(?:[-*+]|\d+[.)]|[|<#@].*)$'
+}
 
 function Invoke-Git {
     param([string[]]$Arguments, [string]$Failure)
@@ -246,6 +253,50 @@ function Get-TypeScriptDocLines([string[]]$Lines) {
     return $records
 }
 
+# The // comment lines of a C# or TypeScript file, /// lines excepted. A block is a run of consecutive // lines at one
+# indent. A line whose text starts with white space or holds two spaces in a row, a directive and a fenced code block
+# are code. In C#, a line inside a raw string literal is no comment.
+function Get-SlashCommentLines([string[]]$Lines, [bool]$IsCSharp) {
+    $records = [System.Collections.Generic.List[object]]::new()
+    $block = 0
+    $previous = -2
+    $previousIndent = ''
+    $inFence = $false
+    $inRawString = $false
+    for ($i = 0; $i -lt $Lines.Length; $i++) {
+        $line = $Lines[$i]
+        if ($IsCSharp -and ([regex]::Matches($line, '"{3,}').Count % 2) -eq 1) {
+            $inRawString = -not $inRawString
+            continue
+        }
+        if ($inRawString) {
+            continue
+        }
+        $match = $slashLine.Match($line)
+        if (-not $match.Success) {
+            continue
+        }
+        $indent = $match.Groups[1].Value
+        if ($i -ne $previous + 1 -or $indent -cne $previousIndent) {
+            $block++
+            $inFence = $false
+        }
+        $previous = $i
+        $previousIndent = $indent
+        $text = $match.Groups[2].Value.TrimEnd()
+        $record = New-DocLine $i $block $text $line.TrimEnd().Length $false $line.Substring(0, $match.Groups[2].Index) ''
+        if ($text.StartsWith('```', [StringComparison]::Ordinal)) {
+            $record.Code = $true
+            $inFence = -not $inFence
+        }
+        elseif ($inFence -or $text -cmatch $slashKeep) {
+            $record.Code = $true
+        }
+        $records.Add($record)
+    }
+    return $records
+}
+
 function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
     if ($Previous.Block -ne $Next.Block -or $Next.Index -ne $Previous.Index + 1) {
         return $false
@@ -259,6 +310,9 @@ function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
             return $false
         }
         return $nextText -cnotmatch $tsBlockStart
+    }
+    if ($Kind -ceq 'slash') {
+        return $nextText -cnotmatch $slashBlockStart
     }
     return -not ($Previous.Text.TrimStart() -cmatch $csOpeningTagOnly) -and
         -not ($Previous.Text -cmatch $csClosingTagEnd) -and
@@ -355,7 +409,7 @@ function Get-LeadingWhiteSpace([string]$Text) {
 
 # The lines a paragraph is rewritten to: its tokens filled greedily to 120 columns. A single-line /** ... */ comment
 # becomes a three-part block. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot
-# drop any of it.
+# drop any of it, or when a // comment or Markdown line would start with a word that opens a block.
 function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
     $token = $tokens[$Kind]
     $words = [System.Collections.Generic.List[string]]::new()
@@ -406,6 +460,9 @@ function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
             $current += ' ' + $word
         }
         else {
+            if ($lineStartWord.ContainsKey($Kind) -and $word -cmatch $lineStartWord[$Kind]) {
+                return $null
+            }
             $filled.Add($current)
             $current = $continuation + $word
         }
@@ -449,16 +506,19 @@ function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs) {
 # A file's text, lines, doc-line records and touched lines, or $null when it holds no doc line.
 function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKind, [bool]$AllLines, [string]$MergeBase) {
     $text = [IO.File]::ReadAllText($FullPath)
-    if ($text.IndexOf($(if ($FileKind -ceq 'ts') { '/**' } else { '///' }), [StringComparison]::Ordinal) -lt 0) {
+    if ($text.IndexOf('//', [StringComparison]::Ordinal) -lt 0 -and
+        $text.IndexOf('/**', [StringComparison]::Ordinal) -lt 0) {
         return $null
     }
     $lines = [regex]::Split($text, '\r?\n')
     $sets = [System.Collections.Generic.List[object]]::new()
     if ($FileKind -ceq 'ts') {
         $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })
+        $sets.Add([pscustomobject]@{ Kind = 'slash'; Records = @(Get-SlashCommentLines $lines $false) })
     }
     else {
         $sets.Add([pscustomobject]@{ Kind = 'cs'; Records = @(Get-CSharpDocLines $lines) })
+        $sets.Add([pscustomobject]@{ Kind = 'slash'; Records = @(Get-SlashCommentLines $lines $true) })
     }
     if (@($sets | Where-Object { $_.Records.Count -gt 0 }).Count -eq 0) {
         return $null

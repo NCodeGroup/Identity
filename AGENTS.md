@@ -407,13 +407,16 @@ copies of the same workflows from `.claude/commands/`, which the template genera
 customization check does not compare them.
 
 The [customization check](build/agent-customizations.ps1) enforces matching command names, descriptions and ordered
-workflow bodies, allowing only the argument syntax and relative-link depth differences between formats. It also
+workflow bodies, allowing only the argument syntax and relative-link depth differences between formats. A skill the
+template splits into parts
+([project-template ADR-0906](docs/decisions/project-template/0906-a-shipped-skill-longer-than-one-read-is-split-into-parts-in-its-own-folder.md))
+is compared with each part back where the line that names it stands and its note and list of parts dropped. It also
 rejects prompt-only settings and invocation-control flags in skills. Its
 [fixture tests](build/tests/agent-customizations.tests.ps1) run as the first Definition-of-Done stage, including checks
-against the real repository. Run them directly with `pwsh -NoProfile -File .\build\tests\agent-customizations.tests.ps1`.
-After `./.template/Update-Project.ps1` brings in a new template version, run this check. Skills may be selected
-automatically by the model; their descriptions and workflow instructions guide their use. Manual-only selection is not
-a requirement of this design.
+against the real repository. Run them directly with
+`pwsh -NoProfile -File .\build\tests\agent-customizations.tests.ps1`. After `./.template/Update-Project.ps1` brings in a
+new template version, run this check. Skills may be selected automatically by the model; their descriptions and workflow
+instructions guide their use. Manual-only selection is not a requirement of this design.
 
 **Do not bulk-migrate these repository prompts.** Copilot's **Review Migrations** banner detects prompt files it
 cannot read, but this repository already provides their skill equivalents. Use **Ignore** for the workspace

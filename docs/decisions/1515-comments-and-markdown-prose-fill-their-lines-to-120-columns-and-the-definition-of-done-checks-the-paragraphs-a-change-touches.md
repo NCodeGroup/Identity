@@ -19,8 +19,8 @@ review. Four forces shape the rule:
   breaks as written.
 - **The frontend's dominant comment width is 120.** More frontend files wrap their comments at 120 columns than at any
   other width, and 120 is the width the C# rule names.
-- **The tree holds lines no check has seen.** About 3,280 `///` and JSDoc lines, 820 `//` lines and 4,330 Markdown lines
-  are under-filled or run past 120 columns, so a gate over the whole tree fails on lines no change touches.
+- **The tree holds lines no check has seen.** Many `///`, JSDoc, `//` and Markdown lines are under-filled or run past
+  120 columns, so a gate over the whole tree fails on lines no change touches.
 
 ## Decision
 

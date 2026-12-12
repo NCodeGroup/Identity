@@ -74,8 +74,7 @@ $ErrorActionPreference = 'Stop'
 
 $Root = [IO.Path]::GetFullPath($Root)
 $maxWidth = 120
-$overLongMessage = 'a doc-comment line runs past 120 columns; reflow its paragraph.'
-$underFilledMessage = "a doc-comment line leaves room for the next line's first word; fill its paragraph."
+$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment' }
 
 $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
     [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results'),
@@ -84,8 +83,10 @@ $scopePattern = '^(?:(?:src|hosts|analyzers|tests)/.+\.cs|frontend/.+\.tsx?)$'
 
 $hunkHeader = [regex]::new('^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
 $csDocLine = [regex]::new('^\s*/// ?(.*)$')
-$csToken = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
-$tsToken = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
+$tokens = @{
+    cs = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
+    ts = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
+}
 $tsOpen = [regex]::new('^\s*/\*\*')
 $tsMiddle = [regex]::new('^\s*\*(?: (.*)|$)')
 $csOpeningTagOnly = '^<[A-Za-z]+(\s[^>]*)?>$'
@@ -108,16 +109,19 @@ function Invoke-Git {
     return $lines.ToArray()
 }
 
-function Test-InScope([string]$RelativePath) {
-    if ($RelativePath -cnotmatch $scopePattern) {
-        return $false
-    }
+function Get-FileKind([string]$RelativePath) {
     foreach ($segment in $RelativePath.Split('/')) {
         if ($skippedSegments.Contains($segment)) {
-            return $false
+            return $null
         }
     }
-    return $true
+    if ($RelativePath -cnotmatch $scopePattern) {
+        return $null
+    }
+    if ($RelativePath.EndsWith('.cs', [StringComparison]::Ordinal)) {
+        return 'cs'
+    }
+    return 'ts'
 }
 
 function New-DocLine(
@@ -242,7 +246,7 @@ function Get-TypeScriptDocLines([string[]]$Lines) {
     return $records
 }
 
-function Test-Joinable([object]$Previous, [object]$Next, [bool]$IsTypeScript) {
+function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
     if ($Previous.Block -ne $Next.Block -or $Next.Index -ne $Previous.Index + 1) {
         return $false
     }
@@ -250,7 +254,7 @@ function Test-Joinable([object]$Previous, [object]$Next, [bool]$IsTypeScript) {
         return $false
     }
     $nextText = $Next.Text.TrimStart()
-    if ($IsTypeScript) {
+    if ($Kind -ceq 'ts') {
         if ($Previous.Single -or $Next.Single) {
             return $false
         }
@@ -261,23 +265,21 @@ function Test-Joinable([object]$Previous, [object]$Next, [bool]$IsTypeScript) {
         -not ($nextText -cmatch $csBlockTagStart)
 }
 
-function Get-FirstToken([string]$Text, [bool]$IsTypeScript) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
-    $match = $token.Match($Text.TrimStart())
+function Get-FirstToken([string]$Text, [string]$Kind) {
+    $match = $tokens[$Kind].Match($Text.TrimStart())
     if ($match.Success) {
         return $match.Value
     }
     return $null
 }
 
-function Test-OverLongExempt([object]$Record, [bool]$IsTypeScript) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
+function Test-OverLongExempt([object]$Record, [string]$Kind) {
     $trimmed = $Record.Text.Trim()
-    $match = $token.Match($trimmed)
+    $match = $tokens[$Kind].Match($trimmed)
     if ($match.Success -and $match.Length -eq $trimmed.Length) {
         return $true
     }
-    if ($IsTypeScript) {
+    if ($Kind -cne 'cs') {
         return $false
     }
     return $trimmed.Contains('<param name="cancellationToken">', [StringComparison]::Ordinal) -or
@@ -285,20 +287,22 @@ function Test-OverLongExempt([object]$Record, [bool]$IsTypeScript) {
 }
 
 # The problems of one paragraph, a list of consecutive joinable doc lines: the line index and message of each.
-function Get-ParagraphProblems([object[]]$Paragraph, [bool]$IsTypeScript) {
+function Get-ParagraphProblems([object[]]$Paragraph, [string]$Kind) {
     $found = [System.Collections.Generic.List[object]]::new()
     for ($k = 0; $k -lt $Paragraph.Length; $k++) {
         $record = $Paragraph[$k]
         if ($record.Width -gt $maxWidth) {
-            if (-not (Test-OverLongExempt $record $IsTypeScript)) {
-                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $overLongMessage })
+            if (-not (Test-OverLongExempt $record $Kind)) {
+                $message = "a $($kindNames[$Kind]) line runs past 120 columns; reflow its paragraph."
+                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $message })
             }
         }
         elseif ($k -lt $Paragraph.Length - 1) {
             $next = $Paragraph[$k + 1]
-            $word = Get-FirstToken $next.Text $IsTypeScript
+            $word = Get-FirstToken $next.Text $Kind
             if ($null -ne $word -and $record.Width + 1 + $word.Length -le $maxWidth) {
-                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $underFilledMessage })
+                $message = "a $($kindNames[$Kind]) line leaves room for the next line's first word; fill its paragraph."
+                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $message })
             }
         }
     }
@@ -306,16 +310,16 @@ function Get-ParagraphProblems([object[]]$Paragraph, [bool]$IsTypeScript) {
 }
 
 # The doc lines of a file grouped into paragraphs, each kept when any of its lines is touched.
-function Get-TouchedParagraphs([object[]]$Records, [bool]$IsTypeScript, [object]$Touched) {
+function Get-TouchedParagraphs([object[]]$Records, [string]$Kind, [object]$Touched) {
     $paragraphs = [System.Collections.Generic.List[object]]::new()
     $paragraph = [System.Collections.Generic.List[object]]::new()
     $paragraphTouched = $false
     foreach ($record in $Records) {
         $endsParagraph = $record.Code -or $record.Text.Length -eq 0
         if ($paragraph.Count -gt 0 -and
-            ($endsParagraph -or -not (Test-Joinable $paragraph[$paragraph.Count - 1] $record $IsTypeScript))) {
+            ($endsParagraph -or -not (Test-Joinable $paragraph[$paragraph.Count - 1] $record $Kind))) {
             if ($paragraphTouched) {
-                $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray() })
+                $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray(); Kind = $Kind })
             }
             $paragraph.Clear()
             $paragraphTouched = $false
@@ -329,9 +333,20 @@ function Get-TouchedParagraphs([object[]]$Records, [bool]$IsTypeScript, [object]
         }
     }
     if ($paragraph.Count -gt 0 -and $paragraphTouched) {
-        $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray() })
+        $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray(); Kind = $Kind })
     }
     return $paragraphs
+}
+
+# The touched paragraphs of every kind a file holds, in the order of their first lines.
+function Get-FileParagraphs([object]$State) {
+    $all = [System.Collections.Generic.List[object]]::new()
+    foreach ($set in $State.Sets) {
+        foreach ($paragraph in @(Get-TouchedParagraphs $set.Records $set.Kind $State.Touched)) {
+            $all.Add($paragraph)
+        }
+    }
+    return @($all | Sort-Object -Stable { $_.Lines[0].Index })
 }
 
 function Get-LeadingWhiteSpace([string]$Text) {
@@ -341,8 +356,8 @@ function Get-LeadingWhiteSpace([string]$Text) {
 # The lines a paragraph is rewritten to: its tokens filled greedily to 120 columns. A single-line /** ... */ comment
 # becomes a three-part block. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot
 # drop any of it.
-function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Indent) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
+function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
+    $token = $tokens[$Kind]
     $words = [System.Collections.Generic.List[string]]::new()
     foreach ($record in $Paragraph) {
         $covered = [System.Text.StringBuilder]::new()
@@ -368,7 +383,7 @@ function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Ind
     else {
         $continuation = if ($single) { "$Indent * " } else { $first.Continuation }
         $continuation += $firstIndent
-        if ($IsTypeScript -and $first.Text.TrimStart() -cmatch '^(?:[-*+] |\d+[.)] )') {
+        if ($Kind -ceq 'ts' -and $first.Text.TrimStart() -cmatch '^(?:[-*+] |\d+[.)] )') {
             $continuation += '  '
         }
     }
@@ -403,16 +418,16 @@ function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Ind
 }
 
 # The file's lines with every touched paragraph that has a problem refilled, or $null when no line changes.
-function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs, [bool]$IsTypeScript) {
+function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs) {
     $repaired = [System.Collections.Generic.List[string]]::new()
     $position = 0
     foreach ($paragraph in $Paragraphs) {
-        if (@(Get-ParagraphProblems $paragraph.Lines $IsTypeScript).Count -eq 0) {
+        if (@(Get-ParagraphProblems $paragraph.Lines $paragraph.Kind).Count -eq 0) {
             continue
         }
         $start = $paragraph.Lines[0].Index
         $end = $paragraph.Lines[$paragraph.Lines.Length - 1].Index
-        $filled = Get-FilledLines $paragraph.Lines $IsTypeScript (Get-LeadingWhiteSpace $Lines[$start])
+        $filled = Get-FilledLines $paragraph.Lines $paragraph.Kind (Get-LeadingWhiteSpace $Lines[$start])
         if ($null -eq $filled -or ($filled -join "`n") -ceq ($Lines[$start..$end] -join "`n")) {
             continue
         }
@@ -432,14 +447,20 @@ function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs, [bool]$IsTyp
 }
 
 # A file's text, lines, doc-line records and touched lines, or $null when it holds no doc line.
-function Read-DocFile([string]$FullPath, [string]$RelativePath, [bool]$IsTypeScript, [bool]$AllLines, [string]$MergeBase) {
+function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKind, [bool]$AllLines, [string]$MergeBase) {
     $text = [IO.File]::ReadAllText($FullPath)
-    if ($text.IndexOf($(if ($IsTypeScript) { '/**' } else { '///' }), [StringComparison]::Ordinal) -lt 0) {
+    if ($text.IndexOf($(if ($FileKind -ceq 'ts') { '/**' } else { '///' }), [StringComparison]::Ordinal) -lt 0) {
         return $null
     }
     $lines = [regex]::Split($text, '\r?\n')
-    $records = @(if ($IsTypeScript) { Get-TypeScriptDocLines $lines } else { Get-CSharpDocLines $lines })
-    if ($records.Count -eq 0) {
+    $sets = [System.Collections.Generic.List[object]]::new()
+    if ($FileKind -ceq 'ts') {
+        $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })
+    }
+    else {
+        $sets.Add([pscustomobject]@{ Kind = 'cs'; Records = @(Get-CSharpDocLines $lines) })
+    }
+    if (@($sets | Where-Object { $_.Records.Count -gt 0 }).Count -eq 0) {
         return $null
     }
 
@@ -475,7 +496,7 @@ function Read-DocFile([string]$FullPath, [string]$RelativePath, [bool]$IsTypeScr
     return [pscustomobject]@{
         Text    = $text
         Lines   = $lines
-        Records = $records
+        Sets    = $sets.ToArray()
         Touched = $touched
     }
 }
@@ -522,7 +543,8 @@ $files = [string[]]@($candidates.Keys)
 
 $problems = [System.Collections.Generic.List[string]]::new()
 foreach ($relative in $files) {
-    if (-not (Test-InScope $relative)) {
+    $fileKind = Get-FileKind $relative
+    if ($null -eq $fileKind) {
         continue
     }
     if ($null -ne $selectedPaths -and -not $selectedPaths.Contains($relative)) {
@@ -533,28 +555,25 @@ foreach ($relative in $files) {
         continue
     }
 
-    $isTypeScript = $relative.EndsWith('.ts', [StringComparison]::Ordinal) -or
-        $relative.EndsWith('.tsx', [StringComparison]::Ordinal)
-    $state = Read-DocFile $fullPath $relative $isTypeScript $candidates[$relative] $mergeBase
+    $state = Read-DocFile $fullPath $relative $fileKind $candidates[$relative] $mergeBase
     if ($null -eq $state) {
         continue
     }
 
     if ($Fix) {
-        $paragraphs = @(Get-TouchedParagraphs $state.Records $isTypeScript $state.Touched)
-        $repaired = Get-RepairedLines $state.Lines $paragraphs $isTypeScript
+        $repaired = Get-RepairedLines $state.Lines (Get-FileParagraphs $state)
         if ($null -ne $repaired) {
             $newline = if ($state.Text.Contains("`r`n", [StringComparison]::Ordinal)) { "`r`n" } else { "`n" }
             [IO.File]::WriteAllText($fullPath, ($repaired -join $newline), [System.Text.UTF8Encoding]::new($false))
-            $state = Read-DocFile $fullPath $relative $isTypeScript $candidates[$relative] $mergeBase
+            $state = Read-DocFile $fullPath $relative $fileKind $candidates[$relative] $mergeBase
             if ($null -eq $state) {
                 continue
             }
         }
     }
 
-    foreach ($paragraph in @(Get-TouchedParagraphs $state.Records $isTypeScript $state.Touched)) {
-        foreach ($problem in @(Get-ParagraphProblems $paragraph.Lines $isTypeScript)) {
+    foreach ($paragraph in @(Get-FileParagraphs $state)) {
+        foreach ($problem in @(Get-ParagraphProblems $paragraph.Lines $paragraph.Kind)) {
             $problems.Add("${relative}($($problem.Index + 1)): $($problem.Message)")
         }
     }

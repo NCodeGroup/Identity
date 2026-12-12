@@ -630,9 +630,15 @@ try {
 
     $repository = New-Repository 'markdown-skipped' @{ 'docs/guide.md' = "# Guide`n" }
     $underFilledMarkdown = New-Text @('A short first line.', 'A second line that continues it.')
+    # One path for each alternative of $unjudgedMarkdown in build/doc-comment-fill.ps1, then one in a vendor folder.
     foreach ($relative in @(
-            '.github/skills/plan/SKILL.md', '.claude/commands/plan.md', 'docs/decisions/project-template/0001-a.md',
-            'CLAUDE.md', 'changelog.d/README.md', 'frontend/AGENTS.md', 'brand/vendor/notes.md')) {
+            '.claude/agents/planner.md', '.claude/commands/plan.md',
+            '.github/agents/planner.agent.md', '.github/prompts/plan.prompt.md', '.github/skills/plan/SKILL.md',
+            '.template/README.md', 'docs/decisions/project-template/0001-a.md', 'CLAUDE.md', 'changelog.d/README.md',
+            '.claude/rules/csharp.md', '.claude/rules/csharp-tests.md',
+            '.github/instructions/csharp.instructions.md', '.github/instructions/csharp-tests.instructions.md',
+            '.github/instructions/project-template.instructions.md', 'docs/best-practices-criteria.md',
+            'frontend/AGENTS.md', 'brand/vendor/notes.md')) {
         Write-FixtureFile (Join-Path $repository $relative) $underFilledMarkdown
     }
     Assert-Problems 'template-owned, tool-written and vendored Markdown is not judged' $repository @()
@@ -643,6 +649,39 @@ try {
     Assert-Problems '-Fix leaves a Markdown paragraph whose reflow would start a line with a list marker' $repository @(
         "docs/guide.md(1): $markdownUnderFilled") @{ Fix = $true }
     Assert-FileText 'a Markdown paragraph whose reflow would start a line with a list marker stays as written' $repository 'docs/guide.md' $risky
+
+    $repository = New-Repository 'markdown-hard-break' @{ 'docs/guide.md' = "# Guide`n" }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text @(
+            'A short first line.',
+            'A line that ends with a hard break.  ',
+            'A line after the break.',
+            '',
+            'A short line.',
+            "$(New-Prose 106)  ",
+            'A line after the second break.'))
+    Assert-Problems 'an under-filled Markdown paragraph that ends in a hard break is reported' $repository @(
+        "docs/guide.md(1): $markdownUnderFilled",
+        "docs/guide.md(5): $markdownUnderFilled")
+    Assert-Problems '-Fix on a Markdown paragraph that ends in a hard break leaves nothing to report' $repository @() @{ Fix = $true }
+    Assert-FileText 'a refilled Markdown paragraph keeps its hard break, which counts toward no width' $repository 'docs/guide.md' (New-Text @(
+            'A short first line. A line that ends with a hard break.  ',
+            'A line after the break.',
+            '',
+            "A short line. $(New-Prose 106)  ",
+            'A line after the second break.'))
+
+    $oldComment = @('// An old short line.', '// Another old short line.')
+    $oldMarkdown = @('# Guide', '', 'An old short line.', 'Another old short line.')
+    $repository = New-Repository 'all-comment-markdown' @{
+        'docs/guide.md'   = New-Text $oldMarkdown
+        'src/A/Widget.cs' = New-CSharp $oldComment
+    }
+    Write-FixtureFile (Join-Path $repository 'docs/guide.md') (New-Text ($oldMarkdown + @('', '## Usage')))
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-CSharp $oldComment 'public sealed class Widget { public int X; }')
+    Assert-Problems 'an old under-filled // or Markdown paragraph that no changed line touches is not reported' $repository @()
+    Assert-Problems 'an old under-filled // and Markdown paragraph are reported with -All' $repository @(
+        "docs/guide.md(3): $markdownUnderFilled",
+        "src/A/Widget.cs(3): $commentUnderFilled") @{ All = $true }
 
     Write-Host "$testCount doc-comment-fill checks passed."
 }

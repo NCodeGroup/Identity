@@ -401,6 +401,9 @@ function Get-MarkdownLines([string[]]$Lines) {
         $record.Quote = $quote
         $record.ListItem = $item.Success
         $record.HardBreak = $rest.EndsWith('  ', [StringComparison]::Ordinal) -or $rest.EndsWith('\', [StringComparison]::Ordinal)
+        if ($rest.EndsWith('  ', [StringComparison]::Ordinal)) {
+            $record.Suffix = $rest.Substring($record.Text.Length)
+        }
         $records.Add($record)
         $inBlock = $true
     }
@@ -521,8 +524,9 @@ function Get-LeadingWhiteSpace([string]$Text) {
 }
 
 # The lines a paragraph is rewritten to: its tokens filled greedily to 120 columns. A single-line /** ... */ comment
-# becomes a three-part block. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot
-# drop any of it, or when a // comment or Markdown line would start with a word that opens a block.
+# becomes a three-part block, and a Markdown paragraph's last line keeps the trailing spaces of its hard break, which
+# count toward no width. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot drop any
+# of it, or when a // comment or Markdown line would start with a word that opens a block.
 function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
     $token = $tokens[$Kind]
     $words = [System.Collections.Generic.List[string]]::new()
@@ -554,7 +558,7 @@ function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
             $continuation += '  '
         }
     }
-    if (-not $single) {
+    if (-not $single -and $Kind -cne 'md') {
         $words[$words.Count - 1] += $Paragraph[$Paragraph.Length - 1].Suffix
     }
 
@@ -579,6 +583,9 @@ function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
             $filled.Add($current)
             $current = $continuation + $word
         }
+    }
+    if ($Kind -ceq 'md') {
+        $current += $Paragraph[$Paragraph.Length - 1].Suffix
     }
     $filled.Add($current)
     if ($single) {

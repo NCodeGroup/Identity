@@ -28,11 +28,24 @@ function New-Pair(
     return $root
 }
 
-function New-SplitPair([string]$Name, [string]$PartText = 'Second step.', [string]$Pointer = 'The text of this section is in `references/second.md`: read that part every run.') {
+function New-SplitPair([string]$Name, [string]$PartText = 'Second step.', [string]$Pointer = 'The text of this section is in `references/second.md`: read that part every run.', [switch]$Crlf) {
     $note = 'This command is in parts. Read this file whole first, then each part the list below names, whole, from the ' +
         '`references/` folder beside this file, when its case applies and before you act on that case:'
     $root = New-Pair $Name "First step.`n`nSecond step.`n`nThird step." "$note`n`n- ``references/second.md``: every run`n`nFirst step.`n`n$Pointer`n`nThird step."
     Write-FixtureFile (Join-Path $root '.github\skills\example\references\second.md') "$PartText`n"
+    if ($Crlf) {
+        foreach ($file in @((Join-Path $root '.github\skills\example\SKILL.md'), (Join-Path $root '.github\skills\example\references\second.md'))) {
+            Write-FixtureFile $file ([System.IO.File]::ReadAllText($file).Replace("`n", "`r`n"))
+        }
+    }
+    return $root
+}
+
+function New-ListedPair([string]$Name, [string]$AfterNote) {
+    $note = 'This command is in parts. Read this file whole first, then each part the list below names, whole, from the ' +
+        '`references/` folder beside this file, when its case applies and before you act on that case:'
+    $root = New-Pair $Name 'First step.' "$note`n`n$AfterNote"
+    Write-FixtureFile (Join-Path $root '.github\skills\example\references\second.md') "Second step.`n"
     return $root
 }
 
@@ -98,6 +111,19 @@ try {
     Assert-Invalid 'part text drift' $root 'workflow body differs'
     $root = New-SplitPair 'split-unnamed' -Pointer 'Second step.'
     Assert-Invalid 'part not named where its text stood' $root 'exactly once'
+    $pointerLine = 'The text of this section is in `references/second.md`: read that part every run.'
+    $root = New-ListedPair 'split-named-twice' "- ``references/second.md``: every run`n`nFirst step.`n`n$pointerLine`n`n$pointerLine"
+    Assert-Invalid 'part named twice where its text stood' $root 'exactly once'
+    $root = New-ListedPair 'split-listed-twice' "- ``references/second.md``: every run`n- ``references/second.md``: every run`n`nFirst step.`n`n$pointerLine"
+    Assert-Invalid 'part listed twice' $root 'more than once'
+    $root = New-ListedPair 'split-no-list' 'First step.'
+    Assert-Invalid 'note without a list' $root 'must be followed by a list of parts'
+    $root = New-ListedPair 'split-list-last' '- `references/second.md`: every run'
+    Assert-Invalid 'list that ends the skill' $root 'must be followed by a list of parts'
+    $root = New-ListedPair 'split-no-blank' "- ``references/second.md``: every run`nFirst step.`n$pointerLine"
+    Assert-Invalid 'list without a blank line after it' $root 'must be followed by a list of parts'
+    $root = New-SplitPair 'split-crlf' -Crlf
+    Assert-Valid 'split skill and part with CRLF line endings' $root
     $root = New-SplitPair 'split-unlisted'
     Write-FixtureFile (Join-Path $root '.github\skills\example\references\extra.md') "Extra.`n"
     Assert-Invalid 'part missing from the list' $root 'does not name'

@@ -3,38 +3,58 @@
 
 <#
 .SYNOPSIS
-    Checks that the doc-comment paragraphs a change touches are filled to 120 columns.
+    Checks that the comment and Markdown paragraphs a change touches are filled to 120 columns.
 
 .DESCRIPTION
-    A doc comment is filled when each line carries as many words as fit within 120 columns: no line runs past 120
+    A paragraph is filled when each line carries as many words as fit within 120 columns: no line runs past 120
     columns, and no line, except the last of its paragraph, leaves room for the next line's first word. The width is
-    one for C# /// comments and TypeScript JSDoc. CSharpier and Prettier format code at 100 columns and never rewrap a
-    comment, so this check decides what a formatter leaves open.
+    one for C# /// comments, TypeScript JSDoc, // comments in either language and Markdown prose. CSharpier and
+    Prettier format code at 100 columns and never rewrap a comment or a Markdown paragraph, so this check decides what
+    a formatter leaves open (ADR-1515).
 
-    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, and *.ts and *.tsx files under frontend/.
-    It skips a path with a bin, obj, Migrations, node_modules, dist, storybook-static, coverage or test-results folder.
+    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, *.ts and *.tsx files under frontend/, and
+    every *.md file but frontend/AGENTS.md, which turbo writes, and those the project template owns, which keep the
+    template's layout: the files under .claude/agents/, .claude/commands/, .github/agents/, .github/prompts/,
+    .github/skills/, .template/ and docs/decisions/project-template/, CLAUDE.md, changelog.d/README.md,
+    docs/best-practices-criteria.md, .claude/rules/csharp.md, .claude/rules/csharp-tests.md and the csharp,
+    csharp-tests and project-template instruction files. It skips a path with a bin, obj, Migrations, node_modules,
+    dist, storybook-static, coverage, test-results or vendor folder.
 
-    A paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds only an
-    opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>, </param>,
-    <list> and the like in C#; @tag, a list item or a table row in TypeScript) and every line of a <code> block or a
-    fenced code block end it. A single-line /** ... */ comment is a paragraph of its own.
+    A doc-comment paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds
+    only an opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>,
+    </param>, <list> and the like in C#; @tag, a list item or a table row in TypeScript) and every line of a <code>
+    block or a fenced code block end it. A single-line /** ... */ comment is a paragraph of its own.
+
+    A // paragraph is a run of // lines at one indent; a /// line is none. A blank // line, a line whose text starts
+    with white space or holds two spaces in a row, a directive (text that starts with <, #, @, eslint-,
+    prettier-ignore, biome-ignore or ReSharper), the header's Copyright and SPDX-License-Identifier lines, a citation
+    line (See ADR-NNNN or See <owner>/<repo> ADR-NNNN) and every line of a fenced code block end it, and a list item
+    or a table row starts a new one. In C#, a line inside a raw string literal is no comment.
+
+    A Markdown paragraph is a paragraph, a list item or a blockquote's paragraph, read after the front matter. A blank
+    line, a heading, a table row, a line that starts with <, a link reference definition, a callout's [!NOTE] line, a
+    thematic break, every line of a fenced code block or an HTML comment and an indented code block that follows a
+    blank line end it, a list item starts a new one, and a line that ends with a hard break (two spaces or a
+    backslash) is its last.
 
     The check judges the paragraphs a change touches: a paragraph is touched when any of its lines differs between the
     working tree and the merge base of HEAD and -Base, when a deletion removed lines right before or after one of its
     lines, or when its file is untracked. -All judges every paragraph.
 
     Outputs one string per problem, sorted ordinally by path and then by line, and nothing when clean:
-    - a line longer than 120 characters, unless its text is one token, such as a long <see cref="..."/>, or it is the
-      <param name="cancellationToken"> sentence or a <response> line;
+    - a line longer than 120 characters, unless its text is one token, such as a long <see cref="..."/> or a Markdown
+      link, or it is the <param name="cancellationToken"> sentence or a <response> line;
     - a line, not the last of its paragraph, that leaves room for the next line's first word.
 
     -Fix reflows each touched paragraph that has a problem, then outputs the problems that remain. A reflow takes the
-    paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag and a backtick code span whole,
-    and fills each line with as many tokens as fit within 120 columns. The first line keeps its own prefix and the
-    leading white space of its text, and a continuation line takes the second line's prefix and leading white space. A
-    single-line /** ... */ comment over 120 columns becomes an opening line, filled * lines and a closing line. Every
-    other line stays byte-for-byte, and a file keeps its line endings and final newline and is written as UTF-8
-    without a byte order mark.
+    paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag, a Markdown link and a backtick
+    code span whole, and fills each line with as many tokens as fit within 120 columns. The first line keeps its own
+    prefix and the leading white space of its text, and a continuation line takes the second line's prefix and leading
+    white space, or a one-line Markdown list item's continuation indent. A single-line /** ... */ comment over 120
+    columns becomes an opening line, filled * lines and a closing line. A // or Markdown paragraph whose reflow would
+    start a line with a word that opens a block, such as a list marker, stays as written. Every other line stays
+    byte-for-byte, and a file keeps its line endings and final newline and is written as UTF-8 without a byte order
+    mark.
 
 .PARAMETER Root
     The repository root. Defaults to the parent of the build/ directory.
@@ -59,6 +79,9 @@
 
 .EXAMPLE
     ./build/doc-comment-fill.ps1 -Path src/NCode.Identity.Time/TimerPeriod.cs -Fix
+
+.EXAMPLE
+    ./build/doc-comment-fill.ps1 -Path docs/README.md -Fix
 #>
 [CmdletBinding()]
 param(
@@ -74,24 +97,39 @@ $ErrorActionPreference = 'Stop'
 
 $Root = [IO.Path]::GetFullPath($Root)
 $maxWidth = 120
-$overLongMessage = 'a doc-comment line runs past 120 columns; reflow its paragraph.'
-$underFilledMessage = "a doc-comment line leaves room for the next line's first word; fill its paragraph."
+$kindNames = @{ cs = 'doc-comment'; ts = 'doc-comment'; slash = 'comment'; md = 'Markdown' }
 
 $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
-    [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results'),
+    [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results', 'vendor'),
     [StringComparer]::Ordinal)
 $scopePattern = '^(?:(?:src|hosts|analyzers|tests)/.+\.cs|frontend/.+\.tsx?)$'
+$unjudgedMarkdown = '^(?:\.claude/(?:agents|commands)/|\.github/(?:agents|prompts|skills)/|\.template/|docs/decisions/project-template/|CLAUDE\.md$|changelog\.d/README\.md$|\.claude/rules/csharp(?:-tests)?\.md$|\.github/instructions/(?:csharp|csharp-tests|project-template)\.instructions\.md$|docs/best-practices-criteria\.md$|frontend/AGENTS\.md$)'
 
 $hunkHeader = [regex]::new('^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
 $csDocLine = [regex]::new('^\s*/// ?(.*)$')
-$csToken = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
-$tsToken = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
+$tokens = @{
+    cs = [regex]::new('(?:<c>.*?</c>|<[^>]*>|[^\s<])+')
+    ts = [regex]::new('(?:\{@[^}]*\}|`[^`]*`|\S)+')
+    slash = [regex]::new('(?:`[^`]*`|\S)+')
+    md = [regex]::new('(?:!?\[[^\]]*\](?:\([^)\s]*\)|\[[^\]]*\])?|``.*?``|`[^`]*`|\S)+')
+}
 $tsOpen = [regex]::new('^\s*/\*\*')
 $tsMiddle = [regex]::new('^\s*\*(?: (.*)|$)')
 $csOpeningTagOnly = '^<[A-Za-z]+(\s[^>]*)?>$'
 $csClosingTagEnd = '</(summary|remarks|returns|para|param|typeparam|exception|item|description|value|response|list|code|term|example|listheader)>$'
 $csBlockTagStart = '^(?:</?(?:summary|remarks|returns|para|list|item|description|term|value|example|code|listheader)\b|</?(?:param|typeparam|exception|inheritdoc|response|seealso|include)\b)'
 $tsBlockStart = '^(?:@|- |\* |\+ |\d+[.)] |\||<)'
+$slashLine = [regex]::new('^(\s*)//(?!/) ?(.*)$')
+$slashKeep = '^(?:\s|<|#|@|eslint-|prettier-ignore|biome-ignore|ReSharper |Copyright\b|SPDX-License-Identifier:|See (?:[\w.-]+/[\w.-]+ )?ADR-\d)|\S  '
+$slashBlockStart = '^(?:[-*+] |\d+[.)] |\|)'
+$lineStartWord = @{
+    slash = '^(?:[-*+]|\d+[.)]|[|<#@].*)$'
+    md = '^(?:[-*+]|\d{1,9}[.)]|#{1,6}|[>|<].*|\[!.*|[-*_=]{3,})$'
+}
+$mdQuote = [regex]::new('^(?: {0,3}> ?)+')
+$mdListItem = [regex]::new('^( *)([-*+]|\d{1,9}[.)]) +(?=\S)')
+$mdFence = [regex]::new('^ *(`{3,}|~{3,})')
+$mdKeep = '^ {0,3}(?:#{1,6}(?: |$)|\||<|\[[^\]]+\]:|\[!\w+\]$|(?:[-*_=] *){3,}$)'
 
 function Invoke-Git {
     param([string[]]$Arguments, [string]$Failure)
@@ -108,16 +146,25 @@ function Invoke-Git {
     return $lines.ToArray()
 }
 
-function Test-InScope([string]$RelativePath) {
-    if ($RelativePath -cnotmatch $scopePattern) {
-        return $false
-    }
+function Get-FileKind([string]$RelativePath) {
     foreach ($segment in $RelativePath.Split('/')) {
         if ($skippedSegments.Contains($segment)) {
-            return $false
+            return $null
         }
     }
-    return $true
+    if ($RelativePath.EndsWith('.md', [StringComparison]::Ordinal)) {
+        if ($RelativePath -cmatch $unjudgedMarkdown) {
+            return $null
+        }
+        return 'md'
+    }
+    if ($RelativePath -cnotmatch $scopePattern) {
+        return $null
+    }
+    if ($RelativePath.EndsWith('.cs', [StringComparison]::Ordinal)) {
+        return 'cs'
+    }
+    return 'ts'
 }
 
 function New-DocLine(
@@ -132,6 +179,9 @@ function New-DocLine(
         Prefix       = $Prefix
         Suffix       = $Suffix
         Continuation = $Prefix
+        Quote        = ''
+        ListItem     = $false
+        HardBreak    = $false
     }
 }
 
@@ -242,7 +292,125 @@ function Get-TypeScriptDocLines([string[]]$Lines) {
     return $records
 }
 
-function Test-Joinable([object]$Previous, [object]$Next, [bool]$IsTypeScript) {
+# The // comment lines of a C# or TypeScript file, /// lines excepted. A block is a run of consecutive // lines at one
+# indent. A line whose text starts with white space or holds two spaces in a row, a directive and a fenced code block
+# are code. In C#, a line inside a raw string literal is no comment.
+function Get-SlashCommentLines([string[]]$Lines, [bool]$IsCSharp) {
+    $records = [System.Collections.Generic.List[object]]::new()
+    $block = 0
+    $previous = -2
+    $previousIndent = ''
+    $inFence = $false
+    $inRawString = $false
+    for ($i = 0; $i -lt $Lines.Length; $i++) {
+        $line = $Lines[$i]
+        if ($IsCSharp -and ([regex]::Matches($line, '"{3,}').Count % 2) -eq 1) {
+            $inRawString = -not $inRawString
+            continue
+        }
+        if ($inRawString) {
+            continue
+        }
+        $match = $slashLine.Match($line)
+        if (-not $match.Success) {
+            continue
+        }
+        $indent = $match.Groups[1].Value
+        if ($i -ne $previous + 1 -or $indent -cne $previousIndent) {
+            $block++
+            $inFence = $false
+        }
+        $previous = $i
+        $previousIndent = $indent
+        $text = $match.Groups[2].Value.TrimEnd()
+        $record = New-DocLine $i $block $text $line.TrimEnd().Length $false $line.Substring(0, $match.Groups[2].Index) ''
+        if ($text.StartsWith('```', [StringComparison]::Ordinal)) {
+            $record.Code = $true
+            $inFence = -not $inFence
+        }
+        elseif ($inFence -or $text -cmatch $slashKeep) {
+            $record.Code = $true
+        }
+        $records.Add($record)
+    }
+    return $records
+}
+
+# The prose lines of a Markdown file: each line of a paragraph, a list item or a blockquote. A blank line, a heading, a
+# table row, an HTML line, a link reference definition, a callout's marker, a thematic break, a fenced or indented
+# code block, an HTML comment and the front matter are none, so each ends a block.
+function Get-MarkdownLines([string[]]$Lines) {
+    $records = [System.Collections.Generic.List[object]]::new()
+    $block = 0
+    $inBlock = $false
+    $fence = ''
+    $inComment = $false
+    $start = 0
+    if ($Lines.Length -gt 0 -and $Lines[0] -ceq '---') {
+        for ($j = 1; $j -lt $Lines.Length; $j++) {
+            if ($Lines[$j] -ceq '---') {
+                $start = $j + 1
+                break
+            }
+        }
+    }
+    for ($i = $start; $i -lt $Lines.Length; $i++) {
+        $line = $Lines[$i]
+        $quote = $mdQuote.Match($line).Value
+        $content = $line.Substring($quote.Length)
+        $wasInBlock = $inBlock
+        $inBlock = $false
+        if ($fence) {
+            $close = $mdFence.Match($content)
+            if ($close.Success -and $close.Groups[1].Value[0] -eq $fence[0] -and
+                $close.Groups[1].Value.Length -ge $fence.Length -and $content.Trim() -ceq $close.Groups[1].Value) {
+                $fence = ''
+            }
+            continue
+        }
+        $open = $mdFence.Match($content)
+        if ($open.Success) {
+            $fence = $open.Groups[1].Value
+            continue
+        }
+        if ($inComment) {
+            $inComment = -not $content.Contains('-->', [StringComparison]::Ordinal)
+            continue
+        }
+        if ($content.TrimStart().StartsWith('<!--', [StringComparison]::Ordinal)) {
+            $inComment = -not $content.Contains('-->', [StringComparison]::Ordinal)
+            continue
+        }
+        if ($content.Trim().Length -eq 0 -or $content.TrimEnd() -cmatch $mdKeep) {
+            continue
+        }
+        $item = $mdListItem.Match($content)
+        $indent = $content.Substring(0, $content.Length - $content.TrimStart().Length)
+        if (-not $item.Success -and -not $wasInBlock -and $indent.Length -ge 4) {
+            continue
+        }
+        $prefix = $quote + $(if ($item.Success) { $item.Value } else { $indent })
+        if (-not $wasInBlock) {
+            $block++
+        }
+        $rest = $line.Substring($prefix.Length)
+        $record = New-DocLine $i $block $rest.TrimEnd() $line.TrimEnd().Length $false $prefix ''
+        if ($item.Success) {
+            $record.Continuation = $quote + (' ' * $item.Length)
+        }
+        $record.Quote = $quote
+        $record.ListItem = $item.Success
+        $record.HardBreak = $rest.EndsWith('  ', [StringComparison]::Ordinal) -or $rest.EndsWith('\', [StringComparison]::Ordinal)
+        if ($rest.EndsWith('  ', [StringComparison]::Ordinal)) {
+            $record.Suffix = $rest.Substring($record.Text.Length)
+        }
+        $records.Add($record)
+        $inBlock = $true
+    }
+    return $records
+}
+
+function Test-Joinable([object]$Previous, [object]$Next, [string]$Kind) {
     if ($Previous.Block -ne $Next.Block -or $Next.Index -ne $Previous.Index + 1) {
         return $false
     }
@@ -250,34 +418,38 @@ function Test-Joinable([object]$Previous, [object]$Next, [bool]$IsTypeScript) {
         return $false
     }
     $nextText = $Next.Text.TrimStart()
-    if ($IsTypeScript) {
+    if ($Kind -ceq 'ts') {
         if ($Previous.Single -or $Next.Single) {
             return $false
         }
         return $nextText -cnotmatch $tsBlockStart
+    }
+    if ($Kind -ceq 'slash') {
+        return $nextText -cnotmatch $slashBlockStart
+    }
+    if ($Kind -ceq 'md') {
+        return -not $Previous.HardBreak -and -not $Next.ListItem -and $Previous.Quote -ceq $Next.Quote
     }
     return -not ($Previous.Text.TrimStart() -cmatch $csOpeningTagOnly) -and
         -not ($Previous.Text -cmatch $csClosingTagEnd) -and
         -not ($nextText -cmatch $csBlockTagStart)
 }
 
-function Get-FirstToken([string]$Text, [bool]$IsTypeScript) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
-    $match = $token.Match($Text.TrimStart())
+function Get-FirstToken([string]$Text, [string]$Kind) {
+    $match = $tokens[$Kind].Match($Text.TrimStart())
     if ($match.Success) {
         return $match.Value
     }
     return $null
 }
 
-function Test-OverLongExempt([object]$Record, [bool]$IsTypeScript) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
+function Test-OverLongExempt([object]$Record, [string]$Kind) {
     $trimmed = $Record.Text.Trim()
-    $match = $token.Match($trimmed)
+    $match = $tokens[$Kind].Match($trimmed)
     if ($match.Success -and $match.Length -eq $trimmed.Length) {
         return $true
     }
-    if ($IsTypeScript) {
+    if ($Kind -cne 'cs') {
         return $false
     }
     return $trimmed.Contains('<param name="cancellationToken">', [StringComparison]::Ordinal) -or
@@ -285,20 +457,22 @@ function Test-OverLongExempt([object]$Record, [bool]$IsTypeScript) {
 }
 
 # The problems of one paragraph, a list of consecutive joinable doc lines: the line index and message of each.
-function Get-ParagraphProblems([object[]]$Paragraph, [bool]$IsTypeScript) {
+function Get-ParagraphProblems([object[]]$Paragraph, [string]$Kind) {
     $found = [System.Collections.Generic.List[object]]::new()
     for ($k = 0; $k -lt $Paragraph.Length; $k++) {
         $record = $Paragraph[$k]
         if ($record.Width -gt $maxWidth) {
-            if (-not (Test-OverLongExempt $record $IsTypeScript)) {
-                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $overLongMessage })
+            if (-not (Test-OverLongExempt $record $Kind)) {
+                $message = "a $($kindNames[$Kind]) line runs past 120 columns; reflow its paragraph."
+                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $message })
             }
         }
         elseif ($k -lt $Paragraph.Length - 1) {
             $next = $Paragraph[$k + 1]
-            $word = Get-FirstToken $next.Text $IsTypeScript
+            $word = Get-FirstToken $next.Text $Kind
             if ($null -ne $word -and $record.Width + 1 + $word.Length -le $maxWidth) {
-                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $underFilledMessage })
+                $message = "a $($kindNames[$Kind]) line leaves room for the next line's first word; fill its paragraph."
+                $found.Add([pscustomobject]@{ Index = $record.Index; Message = $message })
             }
         }
     }
@@ -306,16 +480,16 @@ function Get-ParagraphProblems([object[]]$Paragraph, [bool]$IsTypeScript) {
 }
 
 # The doc lines of a file grouped into paragraphs, each kept when any of its lines is touched.
-function Get-TouchedParagraphs([object[]]$Records, [bool]$IsTypeScript, [object]$Touched) {
+function Get-TouchedParagraphs([object[]]$Records, [string]$Kind, [object]$Touched) {
     $paragraphs = [System.Collections.Generic.List[object]]::new()
     $paragraph = [System.Collections.Generic.List[object]]::new()
     $paragraphTouched = $false
     foreach ($record in $Records) {
         $endsParagraph = $record.Code -or $record.Text.Length -eq 0
         if ($paragraph.Count -gt 0 -and
-            ($endsParagraph -or -not (Test-Joinable $paragraph[$paragraph.Count - 1] $record $IsTypeScript))) {
+            ($endsParagraph -or -not (Test-Joinable $paragraph[$paragraph.Count - 1] $record $Kind))) {
             if ($paragraphTouched) {
-                $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray() })
+                $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray(); Kind = $Kind })
             }
             $paragraph.Clear()
             $paragraphTouched = $false
@@ -329,9 +503,20 @@ function Get-TouchedParagraphs([object[]]$Records, [bool]$IsTypeScript, [object]
         }
     }
     if ($paragraph.Count -gt 0 -and $paragraphTouched) {
-        $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray() })
+        $paragraphs.Add([pscustomobject]@{ Lines = $paragraph.ToArray(); Kind = $Kind })
     }
     return $paragraphs
+}
+
+# The touched paragraphs of every kind a file holds, in the order of their first lines.
+function Get-FileParagraphs([object]$State) {
+    $all = [System.Collections.Generic.List[object]]::new()
+    foreach ($set in $State.Sets) {
+        foreach ($paragraph in @(Get-TouchedParagraphs $set.Records $set.Kind $State.Touched)) {
+            $all.Add($paragraph)
+        }
+    }
+    return @($all | Sort-Object -Stable { $_.Lines[0].Index })
 }
 
 function Get-LeadingWhiteSpace([string]$Text) {
@@ -339,10 +524,11 @@ function Get-LeadingWhiteSpace([string]$Text) {
 }
 
 # The lines a paragraph is rewritten to: its tokens filled greedily to 120 columns. A single-line /** ... */ comment
-# becomes a three-part block. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot
-# drop any of it.
-function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Indent) {
-    $token = if ($IsTypeScript) { $tsToken } else { $csToken }
+# becomes a three-part block, and a Markdown paragraph's last line keeps the trailing spaces of its hard break, which
+# count toward no width. Returns $null when the tokens do not cover the paragraph's text, so a reflow cannot drop any
+# of it, or when a // comment or Markdown line would start with a word that opens a block.
+function Get-FilledLines([object[]]$Paragraph, [string]$Kind, [string]$Indent) {
+    $token = $tokens[$Kind]
     $words = [System.Collections.Generic.List[string]]::new()
     foreach ($record in $Paragraph) {
         $covered = [System.Text.StringBuilder]::new()
@@ -368,11 +554,11 @@ function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Ind
     else {
         $continuation = if ($single) { "$Indent * " } else { $first.Continuation }
         $continuation += $firstIndent
-        if ($IsTypeScript -and $first.Text.TrimStart() -cmatch '^(?:[-*+] |\d+[.)] )') {
+        if ($Kind -ceq 'ts' -and $first.Text.TrimStart() -cmatch '^(?:[-*+] |\d+[.)] )') {
             $continuation += '  '
         }
     }
-    if (-not $single) {
+    if (-not $single -and $Kind -cne 'md') {
         $words[$words.Count - 1] += $Paragraph[$Paragraph.Length - 1].Suffix
     }
 
@@ -391,9 +577,15 @@ function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Ind
             $current += ' ' + $word
         }
         else {
+            if ($lineStartWord.ContainsKey($Kind) -and $word -cmatch $lineStartWord[$Kind]) {
+                return $null
+            }
             $filled.Add($current)
             $current = $continuation + $word
         }
+    }
+    if ($Kind -ceq 'md') {
+        $current += $Paragraph[$Paragraph.Length - 1].Suffix
     }
     $filled.Add($current)
     if ($single) {
@@ -403,16 +595,16 @@ function Get-FilledLines([object[]]$Paragraph, [bool]$IsTypeScript, [string]$Ind
 }
 
 # The file's lines with every touched paragraph that has a problem refilled, or $null when no line changes.
-function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs, [bool]$IsTypeScript) {
+function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs) {
     $repaired = [System.Collections.Generic.List[string]]::new()
     $position = 0
     foreach ($paragraph in $Paragraphs) {
-        if (@(Get-ParagraphProblems $paragraph.Lines $IsTypeScript).Count -eq 0) {
+        if (@(Get-ParagraphProblems $paragraph.Lines $paragraph.Kind).Count -eq 0) {
             continue
         }
         $start = $paragraph.Lines[0].Index
         $end = $paragraph.Lines[$paragraph.Lines.Length - 1].Index
-        $filled = Get-FilledLines $paragraph.Lines $IsTypeScript (Get-LeadingWhiteSpace $Lines[$start])
+        $filled = Get-FilledLines $paragraph.Lines $paragraph.Kind (Get-LeadingWhiteSpace $Lines[$start])
         if ($null -eq $filled -or ($filled -join "`n") -ceq ($Lines[$start..$end] -join "`n")) {
             continue
         }
@@ -432,14 +624,26 @@ function Get-RepairedLines([string[]]$Lines, [object[]]$Paragraphs, [bool]$IsTyp
 }
 
 # A file's text, lines, doc-line records and touched lines, or $null when it holds no doc line.
-function Read-DocFile([string]$FullPath, [string]$RelativePath, [bool]$IsTypeScript, [bool]$AllLines, [string]$MergeBase) {
+function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKind, [bool]$AllLines, [string]$MergeBase) {
     $text = [IO.File]::ReadAllText($FullPath)
-    if ($text.IndexOf($(if ($IsTypeScript) { '/**' } else { '///' }), [StringComparison]::Ordinal) -lt 0) {
+    if ($FileKind -cne 'md' -and $text.IndexOf('//', [StringComparison]::Ordinal) -lt 0 -and
+        $text.IndexOf('/**', [StringComparison]::Ordinal) -lt 0) {
         return $null
     }
     $lines = [regex]::Split($text, '\r?\n')
-    $records = @(if ($IsTypeScript) { Get-TypeScriptDocLines $lines } else { Get-CSharpDocLines $lines })
-    if ($records.Count -eq 0) {
+    $sets = [System.Collections.Generic.List[object]]::new()
+    if ($FileKind -ceq 'md') {
+        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines) })
+    }
+    elseif ($FileKind -ceq 'ts') {
+        $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })
+        $sets.Add([pscustomobject]@{ Kind = 'slash'; Records = @(Get-SlashCommentLines $lines $false) })
+    }
+    else {
+        $sets.Add([pscustomobject]@{ Kind = 'cs'; Records = @(Get-CSharpDocLines $lines) })
+        $sets.Add([pscustomobject]@{ Kind = 'slash'; Records = @(Get-SlashCommentLines $lines $true) })
+    }
+    if (@($sets | Where-Object { $_.Records.Count -gt 0 }).Count -eq 0) {
         return $null
     }
 
@@ -475,7 +679,7 @@ function Read-DocFile([string]$FullPath, [string]$RelativePath, [bool]$IsTypeScr
     return [pscustomobject]@{
         Text    = $text
         Lines   = $lines
-        Records = $records
+        Sets    = $sets.ToArray()
         Touched = $touched
     }
 }
@@ -522,7 +726,8 @@ $files = [string[]]@($candidates.Keys)
 
 $problems = [System.Collections.Generic.List[string]]::new()
 foreach ($relative in $files) {
-    if (-not (Test-InScope $relative)) {
+    $fileKind = Get-FileKind $relative
+    if ($null -eq $fileKind) {
         continue
     }
     if ($null -ne $selectedPaths -and -not $selectedPaths.Contains($relative)) {
@@ -533,28 +738,25 @@ foreach ($relative in $files) {
         continue
     }
 
-    $isTypeScript = $relative.EndsWith('.ts', [StringComparison]::Ordinal) -or
-        $relative.EndsWith('.tsx', [StringComparison]::Ordinal)
-    $state = Read-DocFile $fullPath $relative $isTypeScript $candidates[$relative] $mergeBase
+    $state = Read-DocFile $fullPath $relative $fileKind $candidates[$relative] $mergeBase
     if ($null -eq $state) {
         continue
     }
 
     if ($Fix) {
-        $paragraphs = @(Get-TouchedParagraphs $state.Records $isTypeScript $state.Touched)
-        $repaired = Get-RepairedLines $state.Lines $paragraphs $isTypeScript
+        $repaired = Get-RepairedLines $state.Lines (Get-FileParagraphs $state)
         if ($null -ne $repaired) {
             $newline = if ($state.Text.Contains("`r`n", [StringComparison]::Ordinal)) { "`r`n" } else { "`n" }
             [IO.File]::WriteAllText($fullPath, ($repaired -join $newline), [System.Text.UTF8Encoding]::new($false))
-            $state = Read-DocFile $fullPath $relative $isTypeScript $candidates[$relative] $mergeBase
+            $state = Read-DocFile $fullPath $relative $fileKind $candidates[$relative] $mergeBase
             if ($null -eq $state) {
                 continue
             }
         }
     }
 
-    foreach ($paragraph in @(Get-TouchedParagraphs $state.Records $isTypeScript $state.Touched)) {
-        foreach ($problem in @(Get-ParagraphProblems $paragraph.Lines $isTypeScript)) {
+    foreach ($paragraph in @(Get-FileParagraphs $state)) {
+        foreach ($problem in @(Get-ParagraphProblems $paragraph.Lines $paragraph.Kind)) {
             $problems.Add("${relative}($($problem.Index + 1)): $($problem.Message)")
         }
     }

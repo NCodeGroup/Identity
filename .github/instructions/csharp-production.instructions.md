@@ -1231,15 +1231,21 @@ says for a pre-release project.
 - 👁 **A `<summary>` tag is multi-line, and a property summary opens with "Gets or sets", "Gets" or "Sets" by its
   accessors** — template [XML Documentation](csharp.instructions.md#xml-documentation).
 - ✅ **A `///` line fits within 120 columns.** A paragraph fills each line with as many whole words as fit, and an
-  element too long for one line opens and closes its tags on lines of their own, or keeps the continuation form its
-  file already uses: the text starts after the opening tag, and the closing tag follows the last word. Two forms may
-  run past 120 columns on one line: the standard `<param name="cancellationToken">` sentence, which reads the same on
-  every member, and a `<response>` element, whose text is the response description in the served OpenAPI document. The
+  element too long for one line opens and closes its tags on lines of their own, or keeps the continuation form its file
+  already uses: the text starts after the opening tag, and the closing tag follows the last word. Two forms may run past
+  120 columns on one line: the standard `<param name="cancellationToken">` sentence, which reads the same on every
+  member, and a `<response>` element, whose text is the response description in the served OpenAPI document. The
   `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) runs
   [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1), which fails a paragraph that a change adds or edits,
   measured from its merge base, when a line runs past 120 columns or leaves room for the next line's first word; `-Fix`
   reflows those paragraphs and `-All` lists the whole tree. See
-  [ADR-1515](../../docs/decisions/1515-doc-comments-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-the-paragraphs-a-change-touches.md).
+  [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-the-paragraphs-a-change-touches.md).
+- ✅ **A `//` comment fills its lines to 120 columns too.** A paragraph of `//` lines at one indent fills each line with
+  as many whole words as fit within 120 columns, and the `doc comment fill` stage checks the `//` paragraphs that a
+  change adds or edits under `src/`, `hosts/`, `analyzers/` and `tests/`; `-Fix` reflows them. A line whose text starts
+  with white space or holds two spaces in a row keeps its layout, as an aligned ASN.1 listing does, and so do the file
+  header, a `ReSharper` directive and a `// See ADR-NNNN.` citation line, which keeps its link on its line. A line
+  inside a raw string literal is no comment.
 - 👁 **Prose spells protocol terms the spec way, not the .NET-type way.** In `///` and `//` text write **"JSON Web
   Token (JWT)"** (and likewise JSON/JOSE/OAuth/OpenID in their canonical casing); do not carry the `JsonWebToken` type's
   Pascal casing into documentation. This applies only to prose — a `<see cref="JsonWebToken"/>` or an identifier keeps

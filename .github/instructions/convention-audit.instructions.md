@@ -85,9 +85,9 @@ Fast mechanical checks (grep production `.cs`, adapt as needed):
   git grep -n -E '(\$@?"[^"]*\{[^}"]*\.Id[}:,]|(Log\w*|Logger\.\w+)\([^;]*\.Id\b)' -- src hosts
   ```
 
-- **Doc-comment fill** (§10): `./build/doc-comment-fill.ps1 -All` lists every `///` and JSDoc line in the tree that
-  runs past 120 columns or leaves room for the next line's first word. The Definition of Done checks only the paragraphs
-  a change touches, so this sweep finds the rest.
+- **Comment and Markdown fill** (§10): `./build/doc-comment-fill.ps1 -All` lists every `///`, JSDoc, `//` and Markdown
+  line in the tree that runs past 120 columns or leaves room for the next line's first word. The Definition of Done
+  checks only the paragraphs a change touches, so this sweep finds the rest.
 
 - **Unbuffered stored collections** (§2): a ctor/method that assigns a collection parameter (or DI `IEnumerable<T>`)
   straight to a field/property with no `.ToArray()` / `.ToFrozenSet()` / `.ToFrozenDictionary()` / `[.. x]`.

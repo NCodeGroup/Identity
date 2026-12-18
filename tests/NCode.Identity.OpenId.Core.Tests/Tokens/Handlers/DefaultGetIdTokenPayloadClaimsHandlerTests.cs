@@ -41,11 +41,11 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
         Dictionary<string, object> payloadClaims
     ) CreateCommand(
         CreateSecurityTokenRequest tokenRequest,
-        HashFunctionDelegate? tokenHashFunction = null,
+        HashFunction? tokenHashFunction = null,
         int tokenHashSizeBytes = 32
     )
     {
-        HashFunctionDelegate sha256 = SHA256.TryHashData;
+        HashFunction sha256 = SHA256.TryHashData;
 
         var mockContext = CreateStrictMock<OpenIdContext>();
         var mockClient = CreateStrictMock<OpenIdClient>();
@@ -148,7 +148,7 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenAccessToken_UsesAlgorithmTokenHashFunction()
     {
-        HashFunctionDelegate fake = (
+        HashFunction fake = (
             ReadOnlySpan<byte> source,
             Span<byte> destination,
             out int bytesWritten

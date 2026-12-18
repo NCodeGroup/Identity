@@ -23,22 +23,22 @@ internal static class SettingAlgorithms
     /// <param name="algorithm">The registered algorithm.</param>
     /// <returns><see langword="true"/> when the algorithm can be offered; otherwise, <see langword="false"/>.</returns>
     public static bool IsSelectable(Algorithm algorithm) =>
-        !string.IsNullOrEmpty(algorithm.Code)
+        !string.IsNullOrEmpty(algorithm.Name)
         && !string.Equals(
-            algorithm.Code,
-            AlgorithmCodes.DigitalSignature.None,
+            algorithm.Name,
+            AlgorithmNames.DigitalSignature.None,
             StringComparison.Ordinal
         )
         && !string.Equals(
-            algorithm.Code,
-            AlgorithmCodes.KeyManagement.Direct,
+            algorithm.Name,
+            AlgorithmNames.KeyManagement.Direct,
             StringComparison.Ordinal
         )
         // The default JOSE registry has neither none nor RSA1_5; this refuses one a host registers itself.
         // See NCodeGroup/Jose ADR-1282: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1282-the-jose-library-implements-neither-none-nor-rsa1-5-and-a-failed-jwe-decryption-reveals-no-cause.md
         && !string.Equals(
-            algorithm.Code,
-            AlgorithmCodes.KeyManagement.RsaPkcs1,
+            algorithm.Name,
+            AlgorithmNames.KeyManagement.RsaPkcs1,
             StringComparison.Ordinal
         );
 

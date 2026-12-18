@@ -106,6 +106,13 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
         GC.SuppressFinalize(this);
     }
 
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting managed resources.
     /// </summary>
@@ -286,27 +293,27 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
             switch (algorithm.Type)
             {
                 case AlgorithmType.DigitalSignature:
-                    signingAlgValuesSupported.Add(algorithm.Code);
+                    signingAlgValuesSupported.Add(algorithm.Name);
                     // Secure-by-default: tokens that cross a trust boundary (id_token, userinfo, access_token)
                     // advertise only asymmetric signing algorithms — never symmetric HS* (RFC 9700 posture).
                     if (SettingAlgorithms.IsAsymmetricSignature(algorithm))
                     {
-                        asymmetricSigningAlgValuesSupported.Add(algorithm.Code);
+                        asymmetricSigningAlgValuesSupported.Add(algorithm.Name);
                     }
                     break;
 
                 case AlgorithmType.KeyManagement:
-                    encryptionAlgValuesSupported.Add(algorithm.Code);
+                    encryptionAlgValuesSupported.Add(algorithm.Name);
                     // A response addressed to a client is encrypted to the client's public key, and a request object
                     // addressed to the server to the server's, so only asymmetric key management applies to them.
                     if (SettingAlgorithms.IsAsymmetricKeyManagement(algorithm))
                     {
-                        asymmetricEncryptionAlgValuesSupported.Add(algorithm.Code);
+                        asymmetricEncryptionAlgValuesSupported.Add(algorithm.Name);
                     }
                     break;
 
                 case AlgorithmType.AuthenticatedEncryption:
-                    encryptionEncValuesSupported.Add(algorithm.Code);
+                    encryptionEncValuesSupported.Add(algorithm.Name);
                     break;
             }
         }

@@ -13,13 +13,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Primitives;
 using NCode.Buffers;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Entities;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Secrets.KeyMaterial;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -136,12 +135,12 @@ public sealed class DirectoryTokenEndpointTests : IAsyncLifetime
 
         var clientId = "cell-" + cell;
         var now = DateTimeOffset.UtcNow;
-        var parameters = new JwtEncodingParameters
+        var parameters = new JwtIssuanceParameters
         {
             SigningCredentials = new JoseSigningCredentials(signingKey ?? CellKey, algorithm),
             EnsureTokenLifetime = false,
             Issuer = clientId,
-            Audience = new StringValues(audience),
+            Audiences = [audience],
             IssuedAt = now.AddMinutes(-1),
             NotBefore = now.AddMinutes(-1),
             Expires = now + (expiresIn ?? TimeSpan.FromMinutes(1)),
@@ -151,8 +150,8 @@ public sealed class DirectoryTokenEndpointTests : IAsyncLifetime
                 ["jti"] = numericJti is { } number ? number : jti ?? Guid.NewGuid().ToString("N"),
             },
         };
-        var encoder = Host.Services.GetRequiredService<IJwtEncoder>();
-        return await encoder.EncodeAsync(parameters, cancellationToken);
+        var encoder = Host.Services.GetRequiredService<IJwtIssuer>();
+        return await encoder.IssueAsync(parameters, cancellationToken);
     }
 
     private async ValueTask<HttpResponseMessage> PostAsync(

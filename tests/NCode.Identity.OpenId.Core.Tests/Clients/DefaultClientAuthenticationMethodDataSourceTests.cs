@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using NCode.Identity.OpenId.Authentication.Clients;
-using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Clients;
 
 public class DefaultClientAuthenticationMethodDataSourceTests : BaseTests
 {
-    private DefaultClientAuthenticationMethodDataSource CreateDataSource() =>
-        new(CreateStrictMock<INullChangeToken>().Object);
+    private static DefaultClientAuthenticationMethodDataSource CreateDataSource() => new();
 
     #region Collection Tests
 

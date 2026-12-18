@@ -182,7 +182,7 @@ public sealed class DefaultClientJwtCredentialSelectorTests : BaseTests, IAsyncL
             credentials.SigningCredentials
         );
         Assert.Same(TenantSigningKey, signingCredentials.SecretKey);
-        Assert.Equal("RS256", signingCredentials.SignatureAlgorithm.Code);
+        Assert.Equal("RS256", signingCredentials.SignatureAlgorithm.Name);
         Assert.Null(credentials.EncryptionCredentials);
     }
 
@@ -259,8 +259,8 @@ public sealed class DefaultClientJwtCredentialSelectorTests : BaseTests, IAsyncL
             credentials.EncryptionCredentials
         );
         Assert.Same(ClientEncryptionKey, encryptionCredentials.SecretKey);
-        Assert.Equal("RSA-OAEP-256", encryptionCredentials.KeyManagementAlgorithm.Code);
-        Assert.Equal("A128CBC-HS256", encryptionCredentials.AuthenticatedEncryptionAlgorithm.Code);
+        Assert.Equal("RSA-OAEP-256", encryptionCredentials.KeyManagementAlgorithm.Name);
+        Assert.Equal("A128CBC-HS256", encryptionCredentials.AuthenticatedEncryptionAlgorithm.Name);
         Assert.Null(encryptionCredentials.CompressionAlgorithm);
     }
 

@@ -3,13 +3,12 @@
 
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Primitives;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Jwt.Validation;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -74,15 +73,15 @@ public class IssuerAccessTokenValidatorKeysTests : BaseTests, IAsyncLifetime
         );
 
         return await ServiceProvider
-            .GetRequiredService<IJwtEncoder>()
-            .EncodeAsync(
-                new JwtEncodingParameters
+            .GetRequiredService<IJwtIssuer>()
+            .IssueAsync(
+                new JwtIssuanceParameters
                 {
                     SigningCredentials = new JoseSigningCredentials(signingKey, algorithm),
                     EnsureTokenLifetime = false,
                     TokenType = JoseTokenTypes.AccessTokenJwt,
                     Issuer = Issuer,
-                    Audience = new StringValues(tokenAudience),
+                    Audiences = [tokenAudience],
                     IssuedAt = issuedAt,
                     NotBefore = issuedAt,
                     Expires = issuedAt + TimeSpan.FromMinutes(2),

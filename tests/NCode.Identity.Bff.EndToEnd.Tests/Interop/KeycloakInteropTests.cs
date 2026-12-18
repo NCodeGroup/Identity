@@ -61,11 +61,11 @@ public sealed class KeycloakInteropTests(EndToEndEnvironment environment)
             Values(metadata, OpenIdProtocol.MetadataNames.TokenEndpointAuthMethodsSupported)
         );
         Assert.Contains(
-            AlgorithmCodes.DigitalSignature.EcdsaSha256,
+            AlgorithmNames.DigitalSignature.EcdsaSha256,
             Values(metadata, OpenIdProtocol.MetadataNames.DPoPSigningAlgValuesSupported)
         );
         Assert.Contains(
-            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
+            AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
             Values(metadata, OpenIdProtocol.MetadataNames.IdTokenSigningAlgValuesSupported)
         );
     }

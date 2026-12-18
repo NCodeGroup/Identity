@@ -35,7 +35,7 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
 
     private DPoPProof Validate(string proof, string uri)
     {
-        var valid = DPoPContext.ProofService.TryValidateProof(
+        var result = DPoPContext.ProofService.ValidateProof(
             proof,
             new DPoPProofValidationParameters
             {
@@ -44,13 +44,11 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
                 AllowedAlgorithms = ["ES256"],
                 Lifetime = TimeSpan.FromMinutes(1),
                 AccessToken = "at",
-            },
-            out var proofResult,
-            out var error
+            }
         );
 
-        Assert.True(valid, error?.ToString());
-        return Assert.IsType<DPoPProof>(proofResult);
+        Assert.True(result.IsValid, result.FailureReason);
+        return Assert.IsType<DPoPProof>(result.Proof);
     }
 
     #region CreateResourceProofAsync Tests

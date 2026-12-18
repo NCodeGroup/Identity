@@ -218,7 +218,7 @@ internal class DefaultIdTokenValidator(
         JsonElement payload,
         string claimName,
         string? value,
-        HashFunctionDelegate hashFunction,
+        HashFunction hashFunction,
         Span<byte> hashBuffer
     )
     {

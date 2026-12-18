@@ -88,7 +88,11 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
         );
 
         Assert.Contains("'ProxyClientCertificate'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'Require'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ProxyClientCertificate:Require'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

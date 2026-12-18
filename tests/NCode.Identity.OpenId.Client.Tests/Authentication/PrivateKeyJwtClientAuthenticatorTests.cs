@@ -12,7 +12,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Jwt.Validation;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -79,7 +79,7 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
             mockKeyRingProvider.Object,
             ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             ServiceProvider.GetRequiredService<ICredentialSelector>(),
-            ServiceProvider.GetRequiredService<IJwtEncoder>(),
+            ServiceProvider.GetRequiredService<IJwtIssuer>(),
             Microsoft.Extensions.Options.Options.Create(options)
         );
     }
@@ -142,7 +142,7 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
                 .UseValidationKeys([RsaKey])
                 .ValidateIssuer(ClientId)
                 .ValidateAudience(Issuer)
-                .ValidateTokenLifeTime(),
+                .ValidateTokenLifetime(),
             cancellationToken
         );
         Assert.True(result.IsValid);

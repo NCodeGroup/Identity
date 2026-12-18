@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.1.2",
-    "vite": "^8.3.4"
+    "vite": "^8.3.7"
   },
   "devDependencies": {
     "@ncodegroup/identity-test-support": "workspace:*",

@@ -4,7 +4,10 @@
 - **Date:** 2026-11-01
 - **Deciders:** NCode Group
 - **Refines:** [project-template ADR-0005](project-template/0005-the-default-branch-accepts-changes-only-through-pull-requests.md), [project-template ADR-0006](project-template/0006-a-person-merges-every-pull-request.md), [project-template ADR-0022](project-template/0022-ncode-reviews-approval-gates-the-merge.md), [project-template ADR-0036](project-template/0036-a-required-approval-is-met-by-ncode-reviews-approver-app.md), [project-template ADR-0064](project-template/0064-the-merge-gate-keeps-defects-off-the-default-branch-and-is-held-to-that-all-the-time.md), [project-template ADR-0065](project-template/0065-under-merge-auto-an-agent-lands-a-clean-pull-request-through-auto-merge.md), [project-template ADR-0066](project-template/0066-under-merge-auto-an-agent-resolves-a-thread-once-its-remediation-is-confirmed.md)
-- **Supersedes:** [project-template ADR-0013](project-template/0013-pull-requests-merge-with-a-merge-commit-or-by-rebasing.md)
+- **Supersedes:**
+  [project-template ADR-0013](project-template/0013-pull-requests-merge-with-a-merge-commit-or-by-rebasing.md), and
+  [project-template ADR-0904](project-template/0904-a-public-repository-merges-through-a-merge-queue-and-a-high-churn-file-takes-the-paved-path.md),
+  decision 1's merge method `MERGE`
 
 ## Context
 
@@ -31,13 +34,16 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
 
 1. **The ruleset.** The repository ruleset `main` targets the default branch, is active and has no bypass actors. Its
    rules are `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` (one required approval, of the
-   last push, stale reviews dismissed on push, every review thread resolved), `required_status_checks` with the strict
-   up-to-date policy, `merge_queue` and `code_scanning` (CodeQL). These are the parts of the merge gate that
+   last push, stale reviews dismissed on push, every review thread resolved), `required_status_checks` without the
+   strict up-to-date policy, `merge_queue` and `code_scanning` (CodeQL). These are the parts of the merge gate that
    [project-template ADR-0064](project-template/0064-the-merge-gate-keeps-defects-off-the-default-branch-and-is-held-to-that-all-the-time.md)
    defines, and `.template/Test-MergeGate.ps1` finds each of them present.
-2. **The merge queue.** It squash-merges, groups only all-green entries (`ALLGREEN`), builds and merges at most 5
-   entries at a time and times out a check after 60 minutes. Its run on the merged result stands for a branch that is
-   up to date with `main`.
+2. **The merge queue.** It squash-merges, groups only all-green entries (`ALLGREEN`), builds at most 5 entries at a
+   time, merges one at a time and times out a check after 60 minutes. Its run on the merged result stands for a branch
+   that is up to date with `main`, so the ruleset doesn't also require one: with that policy on, GitHub reports every
+   open pull request behind `main` after each merge and keeps it out of the queue until its branch is updated.
+   `.template/Test-MergeGate.ps1` counts a queue that merges one pull request at a time in place of the policy
+   ([project-template ADR-0904](project-template/0904-a-public-repository-merges-through-a-merge-queue-and-a-high-churn-file-takes-the-paved-path.md)).
 3. **The required checks** are the jobs that build, test, lint and package the family, each reported by GitHub Actions:
    `build-and-test` (the gate job of `.NET CI`, whose Definition of Done step runs `./build/dod.ps1`, under the name the
    merge gate requires for a project's build job), `Markdown checks`, `Dependency review`,
@@ -88,6 +94,11 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
 - **Rebase merges.** Rejected: each unverified `Plan step` checkpoint, which only its own step's check verified, would
   land on `main`.
 - **Requiring every status, including Codecov and `copilot-setup-steps`.** Rejected: see decision 3.
+- **The strict up-to-date policy beside the merge queue.** Rejected: each merge puts every open pull request behind
+  `main`, and updating its branch costs a CI run and a new approval of the last push, for the guarantee the queue's run
+  on the merged result already gives.
+- **A queue that merges up to 5 entries at a time.** Rejected: `.template/Test-MergeGate.ps1` counts only a queue that
+  merges one pull request at a time in place of the up-to-date policy, so the merge gate would be incomplete.
 - **A person merges every pull request.** Rejected: the person's click checks nothing the merge gate doesn't, and every
   pull request waits for someone at the keyboard.
 - **Opening a pull request ready with auto-merge on.** Rejected: auto-merge waits only for what the ruleset requires, so
@@ -104,6 +115,8 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
   pull request, as Frontend CI does.
 - A merge to `main` waits for the required checks, and `git log` on `main` reads as one conventional commit per pull
   request; the step commits remain on the merged pull request.
+- A pull request enters the merge queue whether or not its branch is up to date with `main`; a branch takes `main` in
+  only to resolve a conflict.
 - A trailer that a tool adds to a branch commit can reach `main` through the squash commit.
 - A pull request whose last push NCode Review hasn't approved can't enter the merge queue: a push after its approval
   needs a `/review` comment, and a review that leaves a blocker or should-fix finding open approves nothing.

@@ -15,7 +15,7 @@
 
 # The host, published framework-dependent for the target architecture. The host applies its own migrations: the
 # 'migrate' command runs them and exits, so a one-off Job runs this image and the image carries no separate worker.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 ARG TARGETARCH
 # The build context carries no .git directory, so the version comes from version.json alone, which a release's tagged
 # commit sets to the release's version (ADR-1505).

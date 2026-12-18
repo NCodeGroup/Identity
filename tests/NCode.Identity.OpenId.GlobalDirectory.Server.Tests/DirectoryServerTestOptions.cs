@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Primitives;
 using Moq;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.Secrets.Persistence;
@@ -15,7 +14,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Registration;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -114,19 +113,19 @@ internal static class DirectoryServerTestOptions
         }
 
         var now = DateTimeOffset.UtcNow;
-        var parameters = new JwtEncodingParameters
+        var parameters = new JwtIssuanceParameters
         {
             TokenType = JoseTokenTypes.AccessTokenJwt,
             SigningCredentials = new JoseSigningCredentials(key, algorithm),
             EnsureTokenLifetime = false,
             Issuer = DirectoryIssuer,
-            Audience = new StringValues(GlobalDirectoryProtocol.DirectoryAudience),
+            Audiences = [GlobalDirectoryProtocol.DirectoryAudience],
             IssuedAt = now.AddMinutes(-1),
             Expires = now + (lifetime ?? TimeSpan.FromMinutes(5)),
             ExtraPayloadClaims = claims,
         };
-        var encoder = services.GetRequiredService<IJwtEncoder>();
-        return await encoder.EncodeAsync(parameters, cancellationToken);
+        var encoder = services.GetRequiredService<IJwtIssuer>();
+        return await encoder.IssueAsync(parameters, cancellationToken);
     }
 
     /// <summary>

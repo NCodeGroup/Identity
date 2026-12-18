@@ -18,9 +18,9 @@ internal sealed class Fapi2SecurityProfile : ISecurityProfile
     // See NCodeGroup/Jose ADR-1392: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md
     private static string[] SigningAlgorithms { get; } =
     [
-        AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
-        AlgorithmCodes.DigitalSignature.EcdsaSha256,
-        AlgorithmCodes.DigitalSignature.Ed25519,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmNames.DigitalSignature.EcdsaSha256,
+        AlgorithmNames.DigitalSignature.Ed25519,
     ];
 
     // FAPI 2.0 permits only strong (asymmetric / mutual-TLS) client authentication.
@@ -133,15 +133,15 @@ internal sealed class Fapi2SecurityProfile : ISecurityProfile
         // register ES256 or Ed25519 (ADR-1148, ADR-1155).
         defaults.Set(
             OpenIdSettingKeys.IdTokenSignedResponseAlg,
-            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
+            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
         );
         defaults.Set(
             OpenIdSettingKeys.IntrospectionSignedResponseAlg,
-            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
+            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
         );
         defaults.Set(
             OpenIdSettingKeys.AuthorizationSignedResponseAlg,
-            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
+            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
         );
 
         // FAPI 2.0 §5.3.2.1-9 forbids rotating the sender-constrained refresh tokens of its confidential clients except

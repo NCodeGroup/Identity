@@ -13,7 +13,7 @@ using NCode.Buffers;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Secrets.KeyMaterial;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -172,13 +172,13 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
         if (options.RedirectUri is not null)
             claims["redirect_uri"] = options.RedirectUri;
 
-        var encoder = factory.Services.GetRequiredService<IJwtEncoder>();
-        return await encoder.EncodeAsync(
-            new JwtEncodingParameters
+        var encoder = factory.Services.GetRequiredService<IJwtIssuer>();
+        return await encoder.IssueAsync(
+            new JwtIssuanceParameters
             {
                 SigningCredentials = new JoseSigningCredentials(clientKey, algorithm),
                 Issuer = clientId,
-                Audience = audience,
+                Audiences = audience is null ? [] : [audience],
                 IssuedAt = now,
                 NotBefore = now,
                 Expires = now + (options.Lifetime ?? TimeSpan.FromMinutes(5)),

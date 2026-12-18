@@ -16,16 +16,13 @@ namespace NCode.Identity.OpenId.Authentication.Passwords;
 /// and is not advertised.
 /// </summary>
 // See ADR-1236 and ADR-1237.
-internal class DefaultPasswordSettingDescriptorDataSource(INullChangeToken nullChangeToken)
-    : ICollectionDataSource<SettingDescriptor>
+internal class DefaultPasswordSettingDescriptorDataSource : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> TenantsAndConnections { get; } =
     [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Connection];
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

@@ -18,6 +18,7 @@ using NCode.Identity.Settings;
 using NCode.Jwt.Validation;
 using NCode.PropertyBag;
 using NCode.Secrets.Collections;
+using NCode.Secrets.Keys;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Endpoints.BackchannelAuthentication;
@@ -43,7 +44,7 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
 
     private (
         LoadBackchannelAuthenticationRequestCommand Command,
-        ISecretKeyCollection ClientKeys
+        SecretKey ClientKey
     ) CreateSignedRequestScaffold(IReadOnlyCollection<string>? permittedAlgorithms)
     {
         var mockContext = CreateStrictMock<OpenIdContext>();
@@ -51,7 +52,12 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
         var mockTenant = CreateStrictMock<OpenIdTenant>();
         var mockClient = CreateStrictMock<OpenIdClient>();
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
-        var clientKeys = CreateLooseMock<ISecretKeyCollection>().Object;
+        var clientKey = CreateLooseMock<SecretKey>().Object;
+        var mockClientKeys = CreateLooseMock<ISecretKeyCollection>();
+        mockClientKeys.Setup(x => x.Count).Returns(1);
+        mockClientKeys
+            .Setup(x => x.GetEnumerator())
+            .Returns(() => ((IEnumerable<SecretKey>)[clientKey]).GetEnumerator());
         var mockRequest = CreateStrictMock<IBackchannelAuthenticationRequest>();
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
         var mockError = CreateLooseMock<IOpenIdError>();
@@ -87,7 +93,7 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
 
         MockClientKeyResolver
             .Setup(x => x.ResolveSecretKeysAsync(mockClient.Object, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(clientKeys)
+            .ReturnsAsync(mockClientKeys.Object)
             .Verifiable();
 
         var command = new LoadBackchannelAuthenticationRequestCommand(
@@ -96,7 +102,7 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
             mockRequest.Object
         );
 
-        return (command, clientKeys);
+        return (command, clientKey);
     }
 
     private JwtValidationParameters? CapturedParameters { get; set; }
@@ -161,7 +167,7 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
     public async Task HandleAsync_WhenRequestObject_VerifiesWithClientKeysAndPermittedAlgorithmsOnly()
     {
         IReadOnlyCollection<string> permitted = ["PS256", "ES256"];
-        var (command, clientKeys) = CreateSignedRequestScaffold(permitted);
+        var (command, clientKey) = CreateSignedRequestScaffold(permitted);
         SetupValidatorFailure();
 
         await Assert.ThrowsAsync<OpenIdException>(() =>
@@ -169,7 +175,7 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
         );
 
         Assert.NotNull(CapturedParameters);
-        Assert.Same(clientKeys, CapturedParameters.ValidationKeys);
+        Assert.Equal([clientKey], CapturedParameters.ValidationKeys);
         Assert.Equal(permitted, CapturedParameters.ValidSignatureAlgorithms);
         // CIBA defines no encrypted authentication request, so no decryption keys are given.
         Assert.Null(CapturedParameters.DecryptionKeys);

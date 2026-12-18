@@ -125,7 +125,11 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
         );
 
         Assert.Contains("'ForwardedHeaders'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'KnownProxy'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ForwardedHeaders:KnownProxy'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     #endregion

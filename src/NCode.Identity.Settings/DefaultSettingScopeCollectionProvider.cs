@@ -22,6 +22,13 @@ internal class DefaultSettingScopeCollectionProvider(
         );
 
     /// <inheritdoc />
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
+        Inner.Dispose();
+    }
+
+    /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
@@ -30,6 +37,10 @@ internal class DefaultSettingScopeCollectionProvider(
 
     /// <inheritdoc />
     public ISettingScopeCollection Collection => Inner.Collection;
+
+    /// <inheritdoc />
+    IEnumerable<SettingScopeDescriptor> ICollectionDataSource<SettingScopeDescriptor>.Collection =>
+        Collection;
 
     /// <inheritdoc />
     public IChangeToken GetChangeToken() => Inner.GetChangeToken();

@@ -302,7 +302,7 @@ public sealed class CapabilitiesProvidersTests : IDisposable
 
         var rs256 = Assert.Single(
             section,
-            algorithm => algorithm.Code == AlgorithmCodes.DigitalSignature.RsaSha256
+            algorithm => algorithm.Code == AlgorithmNames.DigitalSignature.RsaSha256
         );
         Assert.Equal(SecretKeyUses.Signature, rs256.Use);
         var rs256KeyType = Assert.Single(rs256.KeyTypes);
@@ -313,7 +313,7 @@ public sealed class CapabilitiesProvidersTests : IDisposable
         // ES256 is bound to P-256, so the console can offer that curve alone.
         var es256 = Assert.Single(
             section,
-            algorithm => algorithm.Code == AlgorithmCodes.DigitalSignature.EcdsaSha256
+            algorithm => algorithm.Code == AlgorithmNames.DigitalSignature.EcdsaSha256
         );
         Assert.Equal(
             [("P-256", 256)],
@@ -324,7 +324,7 @@ public sealed class CapabilitiesProvidersTests : IDisposable
 
         var rsaOaep = Assert.Single(
             section,
-            algorithm => algorithm.Code == AlgorithmCodes.KeyManagement.RsaOaep
+            algorithm => algorithm.Code == AlgorithmNames.KeyManagement.RsaOaep
         );
         Assert.Equal(SecretKeyUses.Encryption, rsaOaep.Use);
         Assert.Equal(SecretKeyTypes.Rsa, Assert.Single(rsaOaep.KeyTypes).SecretType);
@@ -357,7 +357,7 @@ public sealed class CapabilitiesProvidersTests : IDisposable
         );
         var ecdhEs = Assert.Single(
             section,
-            algorithm => algorithm.Code == AlgorithmCodes.KeyManagement.EcdhEs
+            algorithm => algorithm.Code == AlgorithmNames.KeyManagement.EcdhEs
         );
         Assert.Collection(
             ecdhEs.KeyTypes,

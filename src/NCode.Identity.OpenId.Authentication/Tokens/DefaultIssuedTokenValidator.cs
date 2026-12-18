@@ -72,7 +72,7 @@ internal class DefaultIssuedTokenValidator(
             .UseDecryptionKeys(decryptionKeys)
             .ValidateTokenType(JoseTokenTypes.AccessTokenJwt)
             .ValidateIssuer(openIdTenant.Issuer)
-            .ValidateTokenLifeTime();
+            .ValidateTokenLifetime();
 
         if (options.RequiredAudiences.Count > 0)
         {
@@ -114,7 +114,7 @@ internal class DefaultIssuedTokenValidator(
         CancellationToken cancellationToken
     )
     {
-        var parameters = CreateIdTokenParameters(openIdContext).ValidateTokenLifeTime();
+        var parameters = CreateIdTokenParameters(openIdContext).ValidateTokenLifetime();
         return await ValidateAsync(idToken, parameters, cancellationToken);
     }
 

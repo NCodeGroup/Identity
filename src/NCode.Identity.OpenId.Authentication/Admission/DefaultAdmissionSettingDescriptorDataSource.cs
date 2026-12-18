@@ -18,15 +18,13 @@ namespace NCode.Identity.OpenId.Authentication.Admission;
 /// </summary>
 // See ADR-1523.
 // See ADR-1418.
-internal class DefaultAdmissionSettingDescriptorDataSource(INullChangeToken nullChangeToken)
+internal class DefaultAdmissionSettingDescriptorDataSource
     : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> Tenants { get; } = [OpenIdSettingScopes.Tenant];
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

@@ -47,7 +47,7 @@ internal sealed class AlgorithmCapabilitiesProvider(
             )
             .Select(algorithm => new AlgorithmCapabilityResource
             {
-                Code = algorithm.Code,
+                Code = algorithm.Name,
                 Use =
                     algorithm.Type == AlgorithmType.DigitalSignature
                         ? SecretKeyUses.Signature

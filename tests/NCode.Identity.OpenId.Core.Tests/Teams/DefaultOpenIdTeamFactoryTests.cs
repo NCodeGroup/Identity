@@ -450,7 +450,7 @@ public sealed class DefaultOpenIdTeamFactoryTests
     {
         var fixture = new Fixture();
 
-        var pollingSource = mocks.Create<IAsyncDisposableCollectionDataSource<Setting>>();
+        var pollingSource = mocks.Create<IRefreshableCollectionDataSource<Setting>>();
         var dataSourceFactory = mocks.Create<ICollectionDataSourceFactory>();
         dataSourceFactory
             .Setup(x =>
@@ -458,8 +458,7 @@ public sealed class DefaultOpenIdTeamFactoryTests
                     It.IsAny<It.IsAnyType>(),
                     It.IsAny<IReadOnlyCollection<Setting>>(),
                     It.IsAny<TimeSpan>(),
-                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>(),
-                    It.IsAny<HandleExceptionCallback?>()
+                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>()
                 )
             )
             .Callback(
@@ -472,6 +471,20 @@ public sealed class DefaultOpenIdTeamFactoryTests
             .Returns(pollingSource.Object)
             .Verifiable();
 
+        dataSourceFactory
+            .Setup(x =>
+                x.CreateComposite(It.IsAny<IEnumerable<ICollectionDataSource<Setting>>>(), false)
+            )
+            .Returns(
+                (IEnumerable<ICollectionDataSource<Setting>> sources, bool _) =>
+                {
+                    var parent = (IReadOnlySettingCollectionProvider)Assert.Single(sources);
+                    var composite = mocks.Create<IDisposableCollectionDataSource<Setting>>();
+                    composite.Setup(x => x.Collection).Returns(parent.Collection);
+                    return composite.Object;
+                }
+            )
+            .Verifiable();
         var provider = mocks.Create<IReadOnlySettingCollectionProvider>();
         provider.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
         var providerFactory = mocks.Create<IReadOnlySettingCollectionProviderFactory>();

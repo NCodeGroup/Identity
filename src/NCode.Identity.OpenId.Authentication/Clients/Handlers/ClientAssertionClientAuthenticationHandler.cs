@@ -118,7 +118,7 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
         if (
             !header.TryGetPropertyValue<string>(JoseClaimNames.Header.Alg, out var alg)
             || string.IsNullOrEmpty(alg)
-            || string.Equals(alg, AlgorithmCodes.DigitalSignature.None, StringComparison.Ordinal)
+            || string.Equals(alg, AlgorithmNames.DigitalSignature.None, StringComparison.Ordinal)
             || !AlgorithmCollectionProvider.Collection.TryGetSignatureAlgorithm(
                 alg,
                 out var signatureAlgorithm
@@ -247,8 +247,8 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
                     [clientId]
                 )
                 .ValidateAudience(validAudiences)
-                .ValidateCertificateLifeTime()
-                .ValidateTokenLifeTime(options =>
+                .ValidateCertificateLifetime()
+                .ValidateTokenLifetime(options =>
                 {
                     options.RequireExpirationTime = true;
                     options.MaxLifetime = maxLifetime;

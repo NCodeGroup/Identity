@@ -4,15 +4,13 @@
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
-using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Auditing;
 
 public sealed class DefaultAuditStreamSettingDescriptorDataSourceTests : BaseTests
 {
-    private DefaultAuditStreamSettingDescriptorDataSource CreateDataSource() =>
-        new(CreateStrictMock<INullChangeToken>().Object);
+    private static DefaultAuditStreamSettingDescriptorDataSource CreateDataSource() => new();
 
     #region Collection Property Tests
 

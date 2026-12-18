@@ -20,7 +20,7 @@ using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Secrets.Keys;
 using Xunit;
 
@@ -41,7 +41,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     private FakeTimeProvider TimeProvider { get; } = new(UtcNow);
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
-    private Mock<IJwtEncoder> MockJsonWebTokenService { get; }
+    private Mock<IJwtIssuer> MockJsonWebTokenService { get; }
     private Mock<ISubjectIdentifierService> MockSubjectIdentifierService { get; }
     private Mock<IJobDispatcher> MockJobDispatcher { get; }
     private Mock<ILogger<DefaultBackChannelLogoutNotifier>> MockLogger { get; }
@@ -53,7 +53,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     {
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
-        MockJsonWebTokenService = CreateStrictMock<IJwtEncoder>();
+        MockJsonWebTokenService = CreateStrictMock<IJwtIssuer>();
         MockSubjectIdentifierService = CreateStrictMock<ISubjectIdentifierService>();
         MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         MockLogger = CreateStrictMock<ILogger<DefaultBackChannelLogoutNotifier>>();
@@ -146,7 +146,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .ReturnsAsync(credentials)
             .Verifiable();
 
-    private void SetupTokenGeneration(JwtEncodingParameters[] captured)
+    private void SetupTokenGeneration(JwtIssuanceParameters[] captured)
     {
         MockCryptoService
             .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url))
@@ -154,10 +154,10 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         MockJsonWebTokenService
             .Setup(x =>
-                x.EncodeAsync(It.IsAny<JwtEncodingParameters>(), It.IsAny<CancellationToken>())
+                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
             )
             .Callback(
-                (JwtEncodingParameters parameters, CancellationToken _) => captured[0] = parameters
+                (JwtIssuanceParameters parameters, CancellationToken _) => captured[0] = parameters
             )
             .ReturnsAsync(LogoutToken)
             .Verifiable();
@@ -216,7 +216,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
             .Returns("pairwise-sub")
             .Verifiable();
-        var captured = new JwtEncodingParameters[1];
+        var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
         SetupDispatch();
 
@@ -236,7 +236,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         Assert.Equal(JoseTokenTypes.LogoutJwt, parameters.TokenType);
         Assert.Null(parameters.EncryptionCredentials);
         Assert.Equal(Issuer, parameters.Issuer);
-        Assert.Equal(ClientId, parameters.Audience);
+        Assert.Equal(ClientId, Assert.Single(parameters.Audiences));
         Assert.NotNull(parameters.ExtraPayloadClaims);
         // the logout_token carries the projected (pairwise) subject, not the raw principal id
         Assert.Equal("pairwise-sub", parameters.ExtraPayloadClaims[JoseClaimNames.Payload.Sub]);
@@ -314,7 +314,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
             .Returns(SubjectId)
             .Verifiable();
-        var captured = new JwtEncodingParameters[1];
+        var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
         SetupDispatch();
 
@@ -348,7 +348,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             mockClient,
             new ClientJwtCredentials(CreateSigningCredentials(), encryptionCredentials)
         );
-        var captured = new JwtEncodingParameters[1];
+        var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
         SetupDispatch();
 

@@ -160,7 +160,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
     private void SetupProofService(DPoPProof? proof, string? error = null) =>
         ProofServiceMock
             .Setup(x =>
-                x.TryValidateProof(
+                x.ValidateProof(
                     ProofJwt,
                     It.Is<DPoPProofValidationParameters>(p =>
                         p.HttpMethod == "POST"
@@ -170,12 +170,17 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
                         && p.AllowedAlgorithms.SequenceEqual(
                             new[] { "ES256", "ES384", "ES512", "PS256", "PS384", "PS512", "EdDSA" }
                         )
-                    ),
-                    out proof,
-                    out error
+                    )
                 )
             )
-            .Returns(proof is not null)
+            .Returns(
+                proof is null
+                    ? DPoPProofValidationResult.Fail(
+                        "invalid_dpop_proof",
+                        error ?? "The proof is invalid."
+                    )
+                    : DPoPProofValidationResult.Success(proof)
+            )
             .Verifiable(Times.Once);
 
     private void SetupReplayKeys(bool added)

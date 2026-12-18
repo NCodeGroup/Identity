@@ -28,12 +28,12 @@ internal class DPoPKeyResolver(
 
     private static string[] DefaultPreferredAlgorithms { get; } =
     [
-        AlgorithmCodes.DigitalSignature.EcdsaSha256,
-        AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
-        AlgorithmCodes.DigitalSignature.EcdsaSha384,
-        AlgorithmCodes.DigitalSignature.RsaSsaPssSha384,
-        AlgorithmCodes.DigitalSignature.EcdsaSha512,
-        AlgorithmCodes.DigitalSignature.RsaSsaPssSha512,
+        AlgorithmNames.DigitalSignature.EcdsaSha256,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmNames.DigitalSignature.EcdsaSha384,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha384,
+        AlgorithmNames.DigitalSignature.EcdsaSha512,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha512,
     ];
 
     private IClientKeyRingProvider KeyRingProvider { get; } = keyRingProvider;

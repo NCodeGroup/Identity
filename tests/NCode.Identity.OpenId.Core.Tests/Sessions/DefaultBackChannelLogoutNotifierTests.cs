@@ -41,7 +41,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     private FakeTimeProvider TimeProvider { get; } = new(UtcNow);
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
-    private Mock<IJwtIssuer> MockJsonWebTokenService { get; }
+    private Mock<IJwtIssuer> MockJwtIssuer { get; }
     private Mock<ISubjectIdentifierService> MockSubjectIdentifierService { get; }
     private Mock<IJobDispatcher> MockJobDispatcher { get; }
     private Mock<ILogger<DefaultBackChannelLogoutNotifier>> MockLogger { get; }
@@ -53,7 +53,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     {
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
-        MockJsonWebTokenService = CreateStrictMock<IJwtIssuer>();
+        MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
         MockSubjectIdentifierService = CreateStrictMock<ISubjectIdentifierService>();
         MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         MockLogger = CreateStrictMock<ILogger<DefaultBackChannelLogoutNotifier>>();
@@ -62,7 +62,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             TimeProvider,
             MockCryptoService.Object,
             MockClientJwtCredentialSelector.Object,
-            MockJsonWebTokenService.Object,
+            MockJwtIssuer.Object,
             MockSubjectIdentifierService.Object,
             MockJobDispatcher.Object,
             MockLogger.Object
@@ -152,7 +152,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url))
             .Returns("jti-value")
             .Verifiable();
-        MockJsonWebTokenService
+        MockJwtIssuer
             .Setup(x =>
                 x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
             )

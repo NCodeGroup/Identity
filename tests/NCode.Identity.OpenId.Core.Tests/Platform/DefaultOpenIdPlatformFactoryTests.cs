@@ -4,6 +4,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Identity.OpenId.Environments;
@@ -181,7 +182,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         DefaultOpenIdPlatformFactory Factory,
         Mock<ISecurityProfileCatalog> Catalog,
         Mock<IStoreManagerFactory> StoreManagerFactory,
-        Mock<ILogger<DefaultOpenIdPlatformFactory>> Logger,
+        FakeLogger<DefaultOpenIdPlatformFactory> Logger,
         Mock<IRefreshableCollectionDataSource<Setting>> DataSource,
         PollingCapture Capture
     ) CreatePollingFactory()
@@ -213,7 +214,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
 
         var catalog = CreateStrictMock<ISecurityProfileCatalog>();
         var storeManagerFactory = CreateStrictMock<IStoreManagerFactory>();
-        var logger = CreateLooseMock<ILogger<DefaultOpenIdPlatformFactory>>();
+        var logger = new FakeLogger<DefaultOpenIdPlatformFactory>();
         var factory = new DefaultOpenIdPlatformFactory(
             Options.Create(
                 new OpenIdOptions { Platform = { SettingsPeriodicRefreshInterval = Interval } }
@@ -223,7 +224,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             dataSourceFactory.Object,
             CreateStrictMock<IReadOnlySettingCollectionProviderFactory>().Object,
             catalog.Object,
-            logger.Object
+            logger
         );
         return (factory, catalog, storeManagerFactory, logger, dataSource, capture);
     }
@@ -356,16 +357,17 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         };
         IReadOnlyCollection<Setting> initial = [];
         IReadOnlyCollection<Setting> expanded = [];
+        var expands = 0;
         catalog
-            .SetupSequence(x =>
+            .Setup(x =>
                 x.Expand(
                     It.IsAny<JsonElement>(),
                     OpenIdSettingScopes.Platform,
                     It.IsAny<JsonSerializerOptions>()
                 )
             )
-            .Returns(initial)
-            .Returns(expanded);
+            .Returns(() => ++expands == 1 ? initial : expanded)
+            .Verifiable(Times.Exactly(2));
         var (storeManager, store) = CreateStoreManager();
         store
             .Setup(x => x.GetSettingsOrDefaultAsync(It.IsAny<CancellationToken>()))
@@ -387,7 +389,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
     }
 
     [Fact]
-    public async Task HandleException_WhenARefreshOnTheTimerFails_LogsAndLetsPollingGoOn()
+    public async Task HandleException_WhenARefreshOnTheTimerFails_LogsTheFailure()
     {
         var (factory, catalog, _, logger, _, capture) = CreatePollingFactory();
         catalog
@@ -400,7 +402,6 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             )
             .Returns([])
             .Verifiable();
-        logger.Setup(x => x.IsEnabled(LogLevel.Warning)).Returns(true);
         await factory.CreatePlatformSettingsDataSourceAsync(
             CreateEnvironment().Object,
             CreatePlatform(),
@@ -410,22 +411,17 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         var failure = new InvalidOperationException("store down");
 
         var handler = Assert.IsType<HandleExceptionCallback>(capture.HandleException);
-        await handler(ExceptionDispatchInfo.Capture(failure), CancellationToken.None);
+        var dispatchInfo = ExceptionDispatchInfo.Capture(failure);
+        await handler(dispatchInfo, CancellationToken.None);
 
-        logger.Verify(
-            x =>
-                x.Log(
-                    LogLevel.Warning,
-                    It.Is<EventId>(id => id.Id == EventIds.PlatformSettingsRefreshFailed),
-                    It.IsAny<It.IsAnyType>(),
-                    failure,
-                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
-                ),
-            Times.Once
-        );
+        var record = logger.LatestRecord;
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Equal(EventIds.PlatformSettingsRefreshFailed, record.Id.Id);
+        Assert.Same(failure, record.Exception);
     }
 
     #endregion
+
     #region GetPersistedPlatformAsync Tests
 
     private (

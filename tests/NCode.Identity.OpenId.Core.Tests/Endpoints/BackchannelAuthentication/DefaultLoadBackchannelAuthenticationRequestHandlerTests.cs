@@ -54,10 +54,10 @@ public class DefaultLoadBackchannelAuthenticationRequestHandlerTests : BaseTests
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         var clientKey = CreateLooseMock<SecretKey>().Object;
         var mockClientKeys = CreateLooseMock<ISecretKeyCollection>();
-        mockClientKeys.Setup(x => x.Count).Returns(1);
         mockClientKeys
             .Setup(x => x.GetEnumerator())
-            .Returns(() => ((IEnumerable<SecretKey>)[clientKey]).GetEnumerator());
+            .Returns(() => ((IEnumerable<SecretKey>)[clientKey]).GetEnumerator())
+            .Verifiable();
         var mockRequest = CreateStrictMock<IBackchannelAuthenticationRequest>();
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
         var mockError = CreateLooseMock<IOpenIdError>();

@@ -100,7 +100,7 @@ public class DefaultDPoPProofValidatorTests : BaseTests
             .Returns(
                 proof is null
                     ? DPoPProofValidationResult.Fail(
-                        "invalid_dpop_proof",
+                        DPoPValidationFailureCodes.InvalidProof,
                         error ?? "The proof is invalid."
                     )
                     : DPoPProofValidationResult.Success(proof)

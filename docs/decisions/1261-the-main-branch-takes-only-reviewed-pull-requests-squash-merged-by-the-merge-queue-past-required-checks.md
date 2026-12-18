@@ -4,10 +4,7 @@
 - **Date:** 2026-11-01
 - **Deciders:** NCode Group
 - **Refines:** [project-template ADR-0005](project-template/0005-the-default-branch-accepts-changes-only-through-pull-requests.md), [project-template ADR-0006](project-template/0006-a-person-merges-every-pull-request.md), [project-template ADR-0022](project-template/0022-ncode-reviews-approval-gates-the-merge.md), [project-template ADR-0036](project-template/0036-a-required-approval-is-met-by-ncode-reviews-approver-app.md), [project-template ADR-0064](project-template/0064-the-merge-gate-keeps-defects-off-the-default-branch-and-is-held-to-that-all-the-time.md), [project-template ADR-0065](project-template/0065-under-merge-auto-an-agent-lands-a-clean-pull-request-through-auto-merge.md), [project-template ADR-0066](project-template/0066-under-merge-auto-an-agent-resolves-a-thread-once-its-remediation-is-confirmed.md)
-- **Supersedes:**
-  [project-template ADR-0013](project-template/0013-pull-requests-merge-with-a-merge-commit-or-by-rebasing.md), and
-  [project-template ADR-0904](project-template/0904-a-public-repository-merges-through-a-merge-queue-and-a-high-churn-file-takes-the-paved-path.md),
-  decision 1's merge method `MERGE`
+- **Supersedes:** project-template ADR-0013, and the merge method `MERGE` of project-template ADR-0904's decision 1
 
 ## Context
 

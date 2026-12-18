@@ -5023,15 +5023,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 
 - **Frontend transitive dependencies are lifted past their advisories.** Where a dependent still asks for a vulnerable
-  range, an override in `frontend/pnpm-workspace.yaml` resolves it to the first fixed release: `minimatch` to 11.0.1 or
-  later, clear of GHSA-g3hv-75wg-m249, `glob` to 14.0.6 or later, clear of GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c,
-  and `cross-spawn` to 7.1.0 or later, clear of GHSA-ghv9-86vm-4v8m, a critical command injection on Windows when
-  spawning batch files. Each selector names only the vulnerable range, so it lifts nothing once the dependents ask for a
-  fixed release. Where the dependent's range already admits a fixed release, the lockfile resolves it with no override:
-  the `ws` Storybook brings in is 8.23.0 or later, clear of GHSA-37g9-w4hg-h9qr, a memory-exhaustion denial of service
-  through unbounded automatic Pong responses
+  range, an override in `frontend/pnpm-workspace.yaml` resolves it to the first fixed release: `minimatch` to 11.0.10 or
+  later, clear of GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w, `glob` to 14.0.6 or later, clear of GHSA-3g3m-2fjr-6pw4
+  and GHSA-qxr8-q827-836c, and `cross-spawn` to 7.1.1 or later, clear of GHSA-ghv9-86vm-4v8m, a critical command
+  injection on Windows when spawning batch files, and GHSA-w3gc-668g-rf8f, a command injection on Windows when the
+  command is not a plain program name or path. Each selector names only the vulnerable range, so it lifts nothing once
+  the dependents ask for a fixed release. Where the dependent's range already admits a fixed release, the lockfile
+  resolves it with no override: the `ws` Storybook brings in is 8.23.0 or later, clear of GHSA-37g9-w4hg-h9qr, a
+  memory-exhaustion denial of service through unbounded automatic Pong responses, and the `semver` Babel brings in is
+  6.3.2 or later, clear of GHSA-rfgr-cjwv-66j6, a regular expression denial of service in range parsing
   ([Dependabot alert #61](https://github.com/NCodeGroup/identity/security/dependabot/61),
   [Dependabot alert #62](https://github.com/NCodeGroup/identity/security/dependabot/62),
+  [Dependabot alert #63](https://github.com/NCodeGroup/identity/security/dependabot/63),
+  [Dependabot alert #64](https://github.com/NCodeGroup/identity/security/dependabot/64),
+  [Dependabot alert #65](https://github.com/NCodeGroup/identity/security/dependabot/65),
   [ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 
 - **Dependabot raises security updates, and version updates are held.** The `nuget` and `npm` ecosystems in

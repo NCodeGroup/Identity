@@ -443,26 +443,27 @@ ADR-0006); `auto` has `/run-issues`, `/run-issues-all-in` and `/run-feedback` ma
 on auto-merge once `.template/Test-MergeGate.ps1 -Landing` finds the merge gate complete (project-template ADR-0065);
 under either, they recommend no merge while an Actions run on the default branch's newest commit has failed, or a
 workflow whose `push` trigger takes that commit has no run on it two hours after it landed (project-template ADR-0067
-and ADR-0080). `follow-ups`: `issues` files a plan's follow-ups as issues in this repository, `<owner/repo>` in that
-repository, and `none` files none. `follow-up-label`: the label those issues get. `gate`: `none`; a command that
-`/ship-plan`, `/run-issues`, `/address-feedback` and `/run-feedback` run from the repository root before each push,
-stopping when it exits non-zero or changes a file. `protect`: `none`; `hook` makes `.githooks/pre-push` refuse any push
-to the default branch, for a host that can't require pull requests. `pr-format`: `none`; `<file>#<heading>` names the
-section that sets the title and description of the pull requests `/ship-plan` opens. `review-bots`: the review bots
-whose findings `/run-issues`, `/address-feedback` and `/run-feedback` may fix, or `none`; `/run-issues` and
-`/run-feedback` judge every NCode Review finding, whatever its severity, and fix each that holds. `max-review-rounds`:
-after that many rounds of review feedback, `/run-issues` and `/run-feedback` ask NCode Review for no further review and
-still fix and answer every finding; a push that only merges the default branch in counts as no round, and they and
-`/ship-plan` follow it with `/review`. `planning`: `none`; `<owner/repo>` names the organization's private planning
-repository, which holds the epics that span repositories and the planning that isn't public, while this repository's
-stories are filed here as sub-issues of those epics, and `/decompose-issue <owner/repo>#<number>` splits an epic there
-(project-template ADR-0057). `prelude`: `none`; one PowerShell command that sets up the shell the workflow's commands
-run in, which `/ship-plan`, `/run-issues`, `/address-feedback` and `/run-feedback` dot-source before the gate.
-`template-feedback`: `NCodeGroup/project-template`, the default; the repository where every command and prompt the
-template ships, except `execute-step`, files each problem its run met with a shipped command, script or file, as an
-issue labelled `feedback`, or comments on an open one that covers it; `none` files none, and the lessons a run learns
-about this project go where `follow-ups` says (project-template ADR-0092). Here the `main` ruleset already requires pull
-requests through the merge queue
+and ADR-0080). A pull request whose plan names in its Goal, by its URL, each failed run as a run it fixes is the one
+exception: they recommend it, and land it under `auto`, without re-running those runs. `follow-ups`: `issues` files a
+plan's follow-ups as issues in this repository, `<owner/repo>` in that repository, and `none` files none.
+`follow-up-label`: the label those issues get. `gate`: `none`; a command that `/ship-plan`, `/run-issues`,
+`/address-feedback` and `/run-feedback` run from the repository root before each push, stopping when it exits non-zero
+or changes a file. `protect`: `none`; `hook` makes `.githooks/pre-push` refuse any push to the default branch, for a
+host that can't require pull requests. `pr-format`: `none`; `<file>#<heading>` names the section that sets the title and
+description of the pull requests `/ship-plan` opens. `review-bots`: the review bots whose findings `/run-issues`,
+`/address-feedback` and `/run-feedback` may fix, or `none`; `/run-issues` and `/run-feedback` judge every NCode Review
+finding, whatever its severity, and fix each that holds. `max-review-rounds`: after that many rounds of review feedback,
+`/run-issues` and `/run-feedback` ask NCode Review for no further review and still fix and answer every finding; a push
+that only merges the default branch in counts as no round, and they and `/ship-plan` follow it with `/review`.
+`planning`: `none`; `<owner/repo>` names the organization's private planning repository, which holds the epics that span
+repositories and the planning that isn't public, while this repository's stories are filed here as sub-issues of those
+epics, and `/decompose-issue <owner/repo>#<number>` splits an epic there (project-template ADR-0057). `prelude`: `none`;
+one PowerShell command that sets up the shell the workflow's commands run in, which `/ship-plan`, `/run-issues`,
+`/address-feedback` and `/run-feedback` dot-source before the gate. `template-feedback`: `NCodeGroup/project-template`,
+the default; the repository where every command and prompt the template ships, except `execute-step`, files each problem
+its run met with a shipped command, script or file, as an issue labelled `feedback`, or comments on an open one that
+covers it; `none` files none, and the lessons a run learns about this project go where `follow-ups` says
+(project-template ADR-0092). Here the `main` ruleset already requires pull requests through the merge queue
 ([ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)),
 so `protect` is `none`; every plan that ships is a release tagged on `main`, whose merge publishes the GitHub release
 and the release's images, charts and OpenAPI document at its version

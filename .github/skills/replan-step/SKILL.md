@@ -5,7 +5,9 @@ description: "Re-plan a PLAN.md step the executor escalated ([?]) or failed ([!]
 This command is in parts. Read this file whole first, then each part the list below names, whole, from the `references/` folder beside this file, when its case applies and before you act on that case:
 
 - `references/steps-1.md`: every run
+- `references/dry-run.md`: every run
 - `references/steps-2.md`: every run
+- `references/protected-paths.md`: when a step's brief says its step edits no protected path
 - `references/template-feedback.md`: before your final reply
 
 ## Work in the plan's worktree
@@ -17,7 +19,7 @@ Each plan lives in its own git worktree, so several Copilot sessions, or Copilot
 3. Otherwise list the plan worktrees: run `git worktree list --porcelain`, keep each `worktree` path under `.claude/worktrees/` that has a `PLAN.md`, and read each plan's title from its first line.
 4. Choose the plan, in this order: the worktree whose folder name the command's arguments give; else the only plan worktree; else, when there is no plan worktree, the `PLAN.md` in the current checkout, worked on where it is — a plan written without a worktree, such as one Copilot's cloud agent or an earlier template version wrote. With several plan worktrees and none named, list them with their titles and stop to ask which one. With no plan anywhere, stop and say so.
 
-From here on, `<plan folder>` is the repository root: run every command there, Done-when commands included, and never edit files, commit or switch branches in the main checkout; reading it, such as `git worktree list`, is fine. A Copilot session can't change the folder its shell starts in, so start every command with `Set-Location -LiteralPath '<plan folder>';`, give file tools absolute paths under `<plan folder>`, and search with `git -C '<plan folder>' grep` or by path, because a workspace search skips the ignored `.claude/worktrees/`. `Set-Location` moves PowerShell's location, not the process's current folder, which stays where the session started, such as the main checkout. A .NET method, such as `[IO.File]::ReadAllText`, `[IO.File]::WriteAllText`, `[IO.Directory]::GetFiles` or `[IO.Path]::GetFullPath`, resolves a relative path against the process's folder, so a script that passes it one reads or writes the main checkout instead. Never pass a relative path to a .NET method: use PowerShell's own commands, such as `Get-Content -LiteralPath`, `Set-Content -LiteralPath` and `Get-ChildItem`, or make the path absolute first, with `Join-Path (Get-Location) <path>` or `$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath('<path>')`. When you delegate to a subagent, give it `<plan folder>` and these rules, and tell it to work only there.
+From here on, `<plan folder>` is the repository root: run every command there, Done-when commands included, and never edit files, commit or switch branches in the main checkout; reading it, such as `git worktree list`, is fine. A Copilot session can't change the folder its shell starts in, so start every command with `Set-Location -LiteralPath '<plan folder>';`, give file tools absolute paths under `<plan folder>`, and search with `git -C '<plan folder>' grep` or by path, because a workspace search skips the ignored `.claude/worktrees/`. `Set-Location` moves PowerShell's location, not the process's current folder, which stays where the session started, such as the main checkout. A .NET method, such as `[IO.File]::ReadAllText`, `[IO.File]::WriteAllText`, `[IO.Directory]::GetFiles` or `[IO.Path]::GetFullPath`, resolves a relative path against the process's folder, so a script that passes it one reads or writes the main checkout instead. Never pass a relative path to a .NET method: use PowerShell's own commands, such as `Get-Content -LiteralPath`, `Set-Content -LiteralPath` and `Get-ChildItem`, or make the path absolute first, with `Join-Path (Get-Location) <path>` or `$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath('<path>')`. A rewrite of a file keeps its line endings, such as the LF of `PLAN.md`: edit it with your edit tool, or write one string whose lines are joined with a line feed, `[char]10`, with `Set-Content -NoNewline`, never its lines read with `Get-Content` and written back with `Set-Content`, which joins them with the platform's newline, CRLF on Windows. When you delegate to a subagent, give it `<plan folder>` and these rules, and tell it to work only there.
 
 ## Task
 
@@ -26,10 +28,16 @@ A step of `PLAN.md` came back from the executor: it escalated the step (marked `
 Step and details (may be empty): the request given after the command name
 If that is empty, take the first step marked `[?]` or `[!]`.
 
-You are the planner. Do the deep reasoning the executor must not do, then hand the step back for execution.
+You are the planner. Do the deep reasoning the executor must not do, then hand the step back for execution. Before anything below changes a file or posts a comment, make item 8's count of this step's earlier re-plans, and when it calls for a stop, stop there, as item 8 says, before you rewrite anything. The plan format, whose rules for a step's size, files, Done-when and time and for the dry run this command applies, is in plan-issue's text: its `## Output: PLAN.md for the executor model` section in `.claude/commands/plan-issue.md`, or the `references/plan-format-*.md` parts beside `.github/skills/plan-issue/SKILL.md`.
 
 The text of this section is in `references/steps-1.md`: read that part every run.
 
+The text of this section is in `references/dry-run.md`: read that part every run.
+
 The text of this section is in `references/steps-2.md`: read that part every run.
+
+## Protected Paths
+
+The text of this section is in `references/protected-paths.md`: read that part when a step's brief says its step edits no protected path.
 
 The text of this section is in `references/template-feedback.md`: read that part before your final reply.

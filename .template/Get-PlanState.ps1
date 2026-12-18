@@ -45,7 +45,8 @@
     default branch or a detached HEAD. The pull request list is read for pr-branch. When pr-branch isn't the branch
     itself, a request counts for pr only when it holds this plan's commits: its head commit is in this clone, isn't on
     the default branch, and is in HEAD's history or holds HEAD; the requests other plans opened from the same branch are
-    left out.
+    left out. A request closed without merging counts only when it holds this plan's commits too, so one an earlier plan
+    left on a branch of the same name is left out.
     pr-branch-state says whether origin's copy of pr-branch can take this plan: new when origin has no such branch; ours
     when its tip holds this plan's commits, as above; landed when its tip is on the default branch; else unknown when
     GitHub's pull requests can't be read; else busy <number> when a request from it is open; else landed when its tip is
@@ -98,6 +99,7 @@
     releasing. A project that keeps its entries in changelog.d/ names that version only on the pull request. A
     planner raises a new plan's version from it, and renumber counts it with origin's tags, or, where it is unknown,
     the newest version the script could read.
+    next is none, saying to write that line, when PLAN.md is there but has no "# Plan: <title>" line; plan is then -.
     next is ship-plan rather than wait while a pull request is open and renumber isn't -, so /ship-plan renumbers the
     plan.
     next is review-plan-diff while reviewed isn't current, unless the plan has landed and isn't an /address-feedback
@@ -138,7 +140,9 @@
     it has neither, and missing without the file; changelog-version is its newest release, with a leading v when the
     plan's Release: version has one, or -. changelog-backfill names the version tags merged into HEAD, shaped like
     v1.2.3 or 1.2.3, that have no release heading in the changelog, as <oldest>..<newest>, the tag alone when there is
-    one, or - when there is none. With pre-release untracked, a tag below 1.0.0 doesn't count. changelog-duplicates
+    one, or - when there is none. A tag below 1.0.0 doesn't count with pre-release untracked, nor once the changelog's
+    release headings name a stable version and none below it, as after the plan that ended the pre-release moved its
+    catalog into that section, so switching pre-release to tracked then asks for no backfill. changelog-duplicates
     names each Keep a Changelog heading (### Added, Changed, Deprecated, Removed, Fixed or Security) that a section of
     the changelog has more than once, as <section> <heading> joined by ", ", such as [Unreleased] Changed, or - when
     every section has at most one of each; two pull requests that each add the same heading to a section leave it twice
@@ -181,6 +185,11 @@
     from the remote refs and commits the last fetch left. Every worktree of a repository shares those refs, so a second
     call for another worktree needs no fetch of its own.
 
+.PARAMETER ProtectedPathsList
+    Print only the Markdown list /ship-plan writes under the Protected paths changed: line of a pull request's
+    description, from the protected-paths value: one "- " bullet per path, the path in backticks and " (regenerated)"
+    after each regenerated copy, or the one bullet "- none". Prints nothing and exits 1 when that value is unknown.
+
 .EXAMPLE
     .\Get-PlanState.ps1
 
@@ -188,7 +197,7 @@
     .\Get-PlanState.ps1 -Path .claude/worktrees/csv-export -NoFetch
 #>
 [CmdletBinding()]
-param([string]$Path = '.', [switch]$NoFetch)
+param([string]$Path = '.', [switch]$NoFetch, [switch]$ProtectedPathsList)
 $ErrorActionPreference = 'Stop'
 
 function Read-Lines([string]$File) {
@@ -243,10 +252,12 @@ function Get-ChangelogFormat([string[]]$Lines) {
 }
 
 # The tags in -Tags, each a Tag and its Version, that have no release heading in a changelog: <oldest>..<newest>, the
-# tag alone, or -. With -Untracked, a tag below 1.0.0 needs no section.
+# tag alone, or -. With -Untracked, a tag below 1.0.0 needs no section, nor once the changelog's release headings name a
+# stable version and none below it, as after the plan that ended the pre-release moved its catalog into that section.
 function Get-ChangelogBackfill([string[]]$Lines, [object[]]$Tags, [switch]$Untracked) {
     $listed = @(foreach ($line in $Lines) { if ("$line" -match '^## \[?(v?[0-9]+\.[0-9]+\.[0-9]+)\]?(?: - [0-9]{4}-[0-9]{2}-[0-9]{2})?(?: \[YANKED\])?\s*\z') { ConvertTo-PlanVersion $Matches[1] } })
-    $missing = @($Tags | Where-Object { $_.Version -notin $listed -and -not ($Untracked -and $_.Version.Major -lt 1) } | Sort-Object Version)
+    $stableFirst = @($listed | Where-Object { $_.Major -ge 1 }).Count -and -not @($listed | Where-Object { $_.Major -lt 1 }).Count
+    $missing = @($Tags | Where-Object { $_.Version -notin $listed -and -not (($Untracked -or $stableFirst) -and $_.Version.Major -lt 1) } | Sort-Object Version)
     $missing = @($missing | Where-Object { & git cat-file -e "$($_.Tag):changelog.d/README.md" 2>$null; $LASTEXITCODE -ne 0 })
     if ($missing.Count -eq 0) { '-' } elseif ($missing.Count -eq 1) { $missing[0].Tag } else { "$($missing[0].Tag)..$($missing[-1].Tag)" }
 }
@@ -682,7 +693,8 @@ try {
     $plan = '-'; $issue = '-'; $related = '-'; $feedback = '-'; $release = '-'; $steps = '-'; $reviewed = '-'; $unfiled = '-'
     $done = 0; $total = 0; $open = 0; $escalated = @(); $failed = @()
     $planFile = Join-Path $folder 'PLAN.md'
-    if (Test-Path -LiteralPath $planFile) {
+    $planFound = Test-Path -LiteralPath $planFile
+    if ($planFound) {
         $lines = Read-Lines $planFile
         foreach ($line in $lines) { if ($line -match '^# Plan:\s*(.+)$') { $plan = $Matches[1].Trim(); break } }
         foreach ($line in $lines) { if ($line -match '^Issue:\s*(\S.*)$') { $issue = $Matches[1].Trim(); break } }
@@ -847,7 +859,11 @@ try {
                     if (-not $chosen) {
                         # A push branch carries other plans' pull requests too: count only those that hold this plan's
                         # commits.
-                        $own = if ($feedback -eq '-' -and $prBranch -ne $branch) { @($requests | Where-Object { Test-PlanCommit $_.Head $default }) } else { $requests }
+                        # A request closed without merging counts only when it holds this plan's commits, so one an
+                        # earlier plan left on a branch of the same name names no pull request.
+                        $own = if ($feedback -eq '-' -and $prBranch -ne $branch) { @($requests | Where-Object { Test-PlanCommit $_.Head $default }) }
+                        elseif ($feedback -eq '-') { @($requests | Where-Object { $_.State -ne 'CLOSED' -or (Test-PlanCommit $_.Head $default) }) }
+                        else { $requests }
                         if ($own.Count) { $chosen = $own[0] }
                     }
                     if ($chosen) {
@@ -912,8 +928,8 @@ try {
     $versionFile = Get-VersionFileState (Join-Path $folder 'version.json') $release
     $unshippedApi = Get-UnshippedApi $folder $release
     # Pre-release: the Landing section says untracked, no stable version (1.0.0 or later) is tagged in HEAD's history,
-    # and the plan's Release: version isn't stable. .template/Test-Readme.ps1's Test-PreRelease copies the first two
-    # parts for a library's ## Project block: change both together.
+    # and the plan's Release: version isn't stable. .template/Test-Readme.ps1's Test-Untracked reads only the first
+    # part, for a library's ## Project block, so that block's wording stays as it was once the first stable tag exists.
     $preRelease = 'no'
     if ($policy['pre-release'] -eq 'untracked') {
         $stableTags = @($mergedTags | Where-Object { $_.Version.Major -ge 1 })
@@ -1058,6 +1074,7 @@ try {
         elseif (($releasePolicy -ne 'none' -and $release -ne '-' -and $tag -ne 'present') -or $published -eq 'no' -or $issueState -eq 'OPEN' -or ($policy['follow-ups'] -ne 'none' -and $unfiled -gt 0)) { $next = 'ship-plan' }
         else { $next = 'finish-plan' }
     }
+    elseif ($planFound) { $next = 'none PLAN.md has no "# Plan: <title>" line: make it the first line' }
     else {
         # A worktree made from the default branch has landed nothing before its plan is written: finish only a branch
         # that moved since it was created, or, where Git keeps no reflog for it, whose pull request merged.
@@ -1072,6 +1089,14 @@ try {
         else { $next = 'none no plan in this folder' }
     }
 
+    if ($ProtectedPathsList) {
+        if ($protectedPaths -eq 'unknown') { [Console]::Error.WriteLine("protected-paths is unknown: Git can't say which files the branch changes."); exit 1 }
+        if ($protectedPaths -in '-', 'none') { '- none'; return }
+        foreach ($entry in $protectedPaths -split ', ') {
+            if ($entry -cmatch '^(.+) \(regenerated\)\z') { "- ``$($Matches[1])`` (regenerated)" } else { "- ``$entry``" }
+        }
+        return
+    }
     Write-Output "folder: $folder"
     Write-Output "worktree: $worktree"
     Write-Output "branch: $branch"

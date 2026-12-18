@@ -48,6 +48,10 @@ internal class DefaultOpenIdPlatformFactory(
     private IReadOnlySettingCollectionProviderFactory SettingCollectionProviderFactory { get; } =
         settingCollectionProviderFactory;
     private ISecurityProfileCatalog SecurityProfileCatalog { get; } = securityProfileCatalog;
+
+    /// <summary>
+    /// Gets the logger that reports a refresh of the platform's settings on the timer that failed.
+    /// </summary>
     private ILogger<DefaultOpenIdPlatformFactory> Logger { get; } = logger;
 
     /// <inheritdoc />
@@ -241,7 +245,7 @@ internal class DefaultOpenIdPlatformFactory(
 
         // A committed change is read at once through OpenIdPlatform.RefreshSettingsAsync; the interval is the fallback
         // (ADR-1412).
-        var refreshState = new RefreshSettingsState(openIdEnvironment, persistedPlatform);
+        var refreshState = new PlatformSettingsRefreshState(openIdEnvironment, persistedPlatform);
         var dataSource = CollectionDataSourceFactory.CreatePeriodicPolling(
             refreshState,
             initialSettings,
@@ -253,13 +257,18 @@ internal class DefaultOpenIdPlatformFactory(
         return ValueTask.FromResult(dataSource);
     }
 
-    private readonly record struct RefreshSettingsState(
-        OpenIdEnvironment OpenIdEnvironment,
-        PersistedPlatform PersistedPlatform
-    );
-
+    /// <summary>
+    /// Reads the platform's persisted settings again for the periodic polling data source.
+    /// </summary>
+    /// <param name="state">The environment and the persisted platform that the refresh reads and updates.</param>
+    /// <param name="current">The settings the data source holds now.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the refresh.</param>
+    /// <returns>
+    /// Unchanged when the platform has no settings row or its concurrency token matches the one the last refresh read;
+    /// otherwise the expanded settings of the newer row, which also replaces the row on the persisted platform.
+    /// </returns>
     private async ValueTask<RefreshCollectionResult<Setting>> RefreshSettingsAsync(
-        RefreshSettingsState state,
+        PlatformSettingsRefreshState state,
         IReadOnlyCollection<Setting> current,
         CancellationToken cancellationToken
     )
@@ -293,8 +302,12 @@ internal class DefaultOpenIdPlatformFactory(
         return RefreshCollectionResultFactory.Changed(settings);
     }
 
-    // A refresh on the timer that fails keeps the current settings and polling goes on; a failure of an on-demand
-    // refresh reaches its caller instead.
+    /// <summary>
+    /// Logs a refresh on the timer that failed. The current settings stay in force and polling goes on; a failure of an
+    /// on-demand refresh reaches its caller instead.
+    /// </summary>
+    /// <param name="exception">The captured exception of the failed refresh.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that is canceled when the data source is disposed.</param>
     private ValueTask HandleRefreshExceptionAsync(
         ExceptionDispatchInfo exception,
         CancellationToken cancellationToken

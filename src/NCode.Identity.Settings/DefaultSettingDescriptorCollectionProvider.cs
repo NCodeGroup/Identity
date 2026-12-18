@@ -22,11 +22,7 @@ internal class DefaultSettingDescriptorCollectionProvider(
         );
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        GC.SuppressFinalize(this);
-        Inner.Dispose();
-    }
+    public void Dispose() => Inner.Dispose();
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()

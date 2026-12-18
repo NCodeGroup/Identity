@@ -86,6 +86,22 @@ internal class DefaultTokenService(
         return filtered;
     }
 
+    // The issuer takes the subject claims as a collection: one that is already a collection passes through, and a lazy
+    // sequence is read into a list once.
+    private static IReadOnlyCollection<Claim> AsCollection(IEnumerable<Claim> claims)
+    {
+        if (claims is IReadOnlyCollection<Claim> collection)
+            return collection;
+
+        var list = new List<Claim>();
+        foreach (var claim in claims)
+        {
+            list.Add(claim);
+        }
+
+        return list;
+    }
+
     private static bool IsEssentialAuthTime(IRequestClaims? requestClaims) =>
         requestClaims?.IdToken is { } idTokenClaims
         && idTokenClaims.TryGetValue(JoseClaimNames.Payload.AuthTime, out var requestClaim)
@@ -232,9 +248,23 @@ internal class DefaultTokenService(
 
         // Bind the access token audience to the resource servers resolved above (ADR-1026); fall back to the client
         // when no resource-server audience applies (for example, a scopeless token).
-        IReadOnlyList<string> audience =
-            resolution.Audiences.Count > 0 ? [.. resolution.Audiences] : [openIdClient.ClientId];
+        IReadOnlyList<string> audience;
+        if (resolution.Audiences.Count > 0)
+        {
+            var audienceValues = new List<string>(resolution.Audiences.Count);
+            foreach (var resolvedAudience in resolution.Audiences)
+            {
+                audienceValues.Add(resolvedAudience);
+            }
 
+            audience = audienceValues;
+        }
+        else
+        {
+            audience = [openIdClient.ClientId];
+        }
+
+        var issuedSubjectClaims = AsCollection(effectiveClaims);
         var parameters = new JwtIssuanceParameters
         {
             TokenType = settings.GetValue(OpenIdSettingKeys.AccessTokenType),
@@ -249,7 +279,7 @@ internal class DefaultTokenService(
             NotBefore = createdWhen,
             Expires = expiresWhen,
 
-            SubjectClaims = [.. effectiveClaims],
+            SubjectClaims = issuedSubjectClaims,
             ExtraPayloadClaims = payloadClaims,
 
             ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
@@ -403,6 +433,7 @@ internal class DefaultTokenService(
                 ? EnsureAuthTime(openIdContext, ticket.Value, tokenRequest, filteredClaims)
                 : filteredClaims;
 
+        var issuedSubjectClaims = AsCollection(effectiveClaims);
         var parameters = new JwtIssuanceParameters
         {
             SigningCredentials = signingCredentials,
@@ -415,7 +446,7 @@ internal class DefaultTokenService(
             NotBefore = createdWhen,
             Expires = expiresWhen,
 
-            SubjectClaims = [.. effectiveClaims],
+            SubjectClaims = issuedSubjectClaims,
             ExtraPayloadClaims = payloadClaims,
 
             ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,

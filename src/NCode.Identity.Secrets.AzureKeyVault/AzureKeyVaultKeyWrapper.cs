@@ -405,6 +405,8 @@ internal class AzureKeyVaultKeyWrapper(
     /// <see langword="false"/>.</returns>
     private static bool IsOnHostEndingWith(string keyId, IEnumerable<string> hostSuffixes)
     {
+        // The caller has already matched IsKeyId, which requires an https scheme, an ASCII host and no whitespace, so
+        // Uri.TryCreate only splits out the host here.
         if (!Uri.TryCreate(keyId, UriKind.Absolute, out var uri))
             return false;
 

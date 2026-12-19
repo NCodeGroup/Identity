@@ -389,8 +389,7 @@ try {
     # Build also PACKS: GeneratePackageOnBuild (Directory.Build.targets) emits each shippable .nupkg + .snupkg to
     # artifacts/packages as part of the build, so there is no separate pack step. -Fast builds projects in parallel
     # (-maxcpucount) and skips packing, which is a publishing artifact rather than a correctness gate. A build that
-    # packs is a public release on every branch (PublicRelease=true), so each package carries the version version.json
-    # gives a release, and a stable package with a prerelease dependency fails the pack (NU5104) before it reaches main.
+    # packs is a public release on every branch (PublicRelease=true), as the header says (ADR-1263).
     Invoke-Step 'build' {
         if ($Fast) {
             dotnet build $solution --configuration $Configuration --no-restore -maxcpucount -p:GeneratePackageOnBuild=false

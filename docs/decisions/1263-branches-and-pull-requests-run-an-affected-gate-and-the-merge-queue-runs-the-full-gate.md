@@ -58,7 +58,10 @@ merged result passed the full gate.
    | Merge queue, push to `main`, pull request into or push to `release/**` (CI) | `./build/dod.ps1` | All | Yes | Yes |
 
    "Advisories" means NuGet vulnerability advisories (NU1901–NU1904) fail the build; `-Fast` reports them as warnings.
-   Compile warnings are errors in every tier.
+   Compile warnings are errors in every tier. A tier that packs builds as a public release (`-p:PublicRelease=true`) on
+   every branch, so each package carries the version `version.json` gives a release, as a build of `main` does, and a
+   stable package with a prerelease dependency fails the pack (`NU5104`) in the pull request and in the merge queue,
+   before it reaches `main`.
 5. **Every workflow that reports a required check runs in the merge queue and on the release lines.** `.NET CI`,
    `Frontend CI`, `Host chart` and `End-to-end` trigger on `merge_group` and on pushes to and pull requests into
    `release/**`; project-template's `Container image` and `Helm chart` trigger on `merge_group`, every pull request and

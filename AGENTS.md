@@ -534,6 +534,15 @@ from the root [`version.json`](version.json). See [`CONTRIBUTING.md`](CONTRIBUTI
 [`GOVERNANCE.md`](GOVERNANCE.md) for ownership, versioning, and publishing. For a full conventions sweep, run the
 [`/audit-conventions`](.github/prompts/audit-conventions.prompt.md) prompt.
 
+Nerdbank.GitVersioning makes a build a public release from the ref it builds, never from its commit. A build of a ref
+that `publicReleaseRefSpec` in `version.json` matches (`main`, a `release/vX.Y` line or a `v*` tag), and a build passed
+`-p:PublicRelease=true`, as `./build/dod.ps1` without `-Fast` passes it, take the version `version.json` gives. Any
+other branch, even one whose last commit is `main`'s, and a detached `HEAD` take `<version>-g<commit>`, so a pack there
+without that flag can't show `NU5104`. In a GitHub Actions job (`GITHUB_ACTIONS=true`), the ref is the one `GITHUB_REF`
+names, whatever is checked out. To read the version a build takes, run
+`dotnet msbuild <project> -t:GetBuildVersion -getProperty:NuGetPackageVersion -getProperty:PublicRelease`, with the
+`-p:PublicRelease` the pack passes.
+
 On a Windows machine where the .NET SDK `global.json` selects is installed only in `$HOME\.dotnet`, such as by
 `./build/Install-Dotnet.ps1 -InstallDir ~/.dotnet`, start each command that runs `dotnet` or `./build/dod.ps1` with
 `$env:DOTNET_ROOT = "$HOME\.dotnet"; $env:PATH = "$HOME\.dotnet;$env:PATH";`, which selects that SDK for the PowerShell

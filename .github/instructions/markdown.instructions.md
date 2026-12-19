@@ -19,5 +19,8 @@ applyTo: "**/*.md"
   [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-the-paragraphs-a-change-touches.md).
 - 👁 **A change refills each paragraph it edits, and only those.** A name or a sentence that lengthens or shortens a
   line refills its whole paragraph, so no line keeps room for the next line's first word; a paragraph the change does
-  not edit keeps its lines. The files the project template owns, which `AGENTS.md` lists, keep the template's layout,
+  not edit keeps its lines. A step that renames a name or a link across Markdown files, such as citations retargeted to
+  another repository, refills each paragraph the rename edits in the same step, and its Done-when compares each file
+  with the text the step gives for it, the rename applied and each paragraph it edits refilled, so a review finds no
+  paragraph left to refill. The files the project template owns, which `AGENTS.md` lists, keep the template's layout,
   and the check skips them, as it skips `frontend/AGENTS.md`, which `turbo` writes, and every file in a `vendor` folder.

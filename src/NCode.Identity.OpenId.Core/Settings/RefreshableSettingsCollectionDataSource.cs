@@ -79,8 +79,8 @@ internal sealed class RefreshableSettingsCollectionDataSource
     }
 
     /// <summary>
-    /// Reads the persisted settings again and, when they changed, replaces the collection and signals the change.
-    /// Does nothing after the data source is disposed.
+    /// Reads the persisted settings again and, when they changed, replaces the collection and signals the change. Does
+    /// nothing after the data source is disposed.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the refresh.</param>
     /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation.</returns>

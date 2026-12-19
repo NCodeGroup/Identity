@@ -18,6 +18,11 @@
     The test stage tests every test project under tests/ except the end-to-end suites (the *.EndToEnd.Tests projects),
     which ./build/e2e.ps1 runs.
 
+    A run without -Fast builds the solution and packs each shippable project as a public release
+    (-p:PublicRelease=true) on every branch, so each package carries the version version.json gives a release, as a
+    build of main does, and a stable package with a prerelease dependency fails the pack (NU5104) in a pull request and
+    in the merge queue, before it reaches main (ADR-1263).
+
     The openapi version stage runs the fixture tests of ./build/openapi-version.ps1, which stamps a release's version
     into the OpenAPI document, and a full run's openapi document stage generates the host's OpenAPI document at
     artifacts/openapi/v1.json from the build output, which CI uploads (ADR-1505).
@@ -383,13 +388,14 @@ try {
     Invoke-Step 'restore' { dotnet restore $solution }
     # Build also PACKS: GeneratePackageOnBuild (Directory.Build.targets) emits each shippable .nupkg + .snupkg to
     # artifacts/packages as part of the build, so there is no separate pack step. -Fast builds projects in parallel
-    # (-maxcpucount) and skips packing, which is a publishing artifact rather than a correctness gate.
+    # (-maxcpucount) and skips packing, which is a publishing artifact rather than a correctness gate. A build that
+    # packs is a public release on every branch (PublicRelease=true), as the header says (ADR-1263).
     Invoke-Step 'build' {
         if ($Fast) {
             dotnet build $solution --configuration $Configuration --no-restore -maxcpucount -p:GeneratePackageOnBuild=false
         }
         else {
-            dotnet build $solution --configuration $Configuration --no-restore
+            dotnet build $solution --configuration $Configuration --no-restore -p:PublicRelease=true
         }
     }
 

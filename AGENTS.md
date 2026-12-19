@@ -534,6 +534,12 @@ from the root [`version.json`](version.json). See [`CONTRIBUTING.md`](CONTRIBUTI
 [`GOVERNANCE.md`](GOVERNANCE.md) for ownership, versioning, and publishing. For a full conventions sweep, run the
 [`/audit-conventions`](.github/prompts/audit-conventions.prompt.md) prompt.
 
+On a Windows machine where the .NET SDK `global.json` selects is installed only in `$HOME\.dotnet`, such as by
+`./build/Install-Dotnet.ps1 -InstallDir ~/.dotnet`, start each command that runs `dotnet` or `./build/dod.ps1` with
+`$env:DOTNET_ROOT = "$HOME\.dotnet"; $env:PATH = "$HOME\.dotnet;$env:PATH";`, which selects that SDK for the PowerShell
+the command runs in alone. A plan's Gotchas name that line word for word as the project's own setup, and each Done-when
+command that runs `dotnet` starts with it on such a machine.
+
 This family is **greenfield and pre-release**: all work lands on the single `main` trunk through pull requests
 ([project-template ADR-0004](docs/decisions/project-template/0004-trunk-based-development-on-the-default-branch.md),
 [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)), breaking changes are

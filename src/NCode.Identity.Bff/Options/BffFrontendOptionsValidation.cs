@@ -291,7 +291,7 @@ internal static class BffFrontendOptionsValidation
             else if (
                 string.Equals(
                     algorithm,
-                    AlgorithmNames.DigitalSignature.None,
+                    AlgorithmCodes.DigitalSignature.None,
                     StringComparison.OrdinalIgnoreCase
                 )
             )

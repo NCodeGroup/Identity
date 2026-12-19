@@ -6,7 +6,7 @@ using Microsoft.Extensions.Primitives;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Time;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 
@@ -21,12 +21,12 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 // See ADR-1201.
 internal abstract class JwtAuthorizationResponseModeHandler(
     TimeProvider timeProvider,
-    IJwtIssuer jwtIssuer
+    IJwtEncoder jwtEncoder
 ) : IAuthorizationResponseModeHandler
 {
     private TimeProvider TimeProvider { get; } = timeProvider;
 
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
 
     public abstract string ResponseMode { get; }
 
@@ -68,13 +68,13 @@ internal abstract class JwtAuthorizationResponseModeHandler(
         }
 
         var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             SigningCredentials = signingCredentials,
             EncryptionCredentials = credentials.EncryptionCredentials,
 
             Issuer = openIdContext.Tenant.Issuer,
-            Audiences = [openIdClient.ClientId],
+            Audience = openIdClient.ClientId,
             IssuedAt = issuedAt,
             Expires =
                 issuedAt
@@ -83,7 +83,7 @@ internal abstract class JwtAuthorizationResponseModeHandler(
             ExtraPayloadClaims = claims,
         };
 
-        var responseJwt = await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        var responseJwt = await JwtEncoder.EncodeAsync(parameters, cancellationToken);
 
         var responseValues = new StringValues(responseJwt);
         var responseParameter = KeyValuePair.Create(

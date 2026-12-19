@@ -77,8 +77,7 @@ internal class DefaultOpenIdTeamFactory(
 
         var dataSources = new List<ICollectionDataSource<Setting>>
         {
-            // The parent's provider outlives this team's, so the composite that stands in for it does not own it.
-            CollectionDataSourceFactory.CreateComposite([parentSettingsProvider], owns: false),
+            parentSettingsProvider.AsDataSource(),
             periodicPollingSource,
         };
 

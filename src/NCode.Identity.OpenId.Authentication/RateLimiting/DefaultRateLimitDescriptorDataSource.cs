@@ -16,10 +16,13 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// setting descriptors register.
 /// </summary>
 // See ADR-1246.
-internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<RateLimitDescriptor>
+internal class DefaultRateLimitDescriptorDataSource(INullChangeToken nullChangeToken)
+    : ICollectionDataSource<RateLimitDescriptor>
 {
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<RateLimitDescriptor> Collection

@@ -76,7 +76,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         serviceCollection.AddSingleton(
             new EccSignatureAlgorithmSpecification
             {
-                Name = BrainpoolAlgorithm,
+                Code = BrainpoolAlgorithm,
                 Curve = Brainpool256,
                 HashAlgorithmName = HashAlgorithmName.SHA256,
             }
@@ -146,7 +146,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         params KeySizes[] keyBitSizes
     ) : SignatureAlgorithm
     {
-        public override string Name => code;
+        public override string Code => code;
 
         public override IReadOnlyList<AlgorithmKeyType> KeyTypes { get; } =
         [new(keyClrType, keyBitSizes)];
@@ -228,7 +228,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             specification =>
                 Assert.Equal(
                     CreateSpecification(
-                        AlgorithmNames.DigitalSignature.RsaSha256,
+                        AlgorithmCodes.DigitalSignature.RsaSha256,
                         SecretKeyUses.Signature,
                         SecretKeyTypes.Rsa,
                         3072
@@ -238,7 +238,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             specification =>
                 Assert.Equal(
                     CreateSpecification(
-                        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+                        AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
                         SecretKeyUses.Signature,
                         SecretKeyTypes.Rsa,
                         3072
@@ -248,7 +248,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             specification =>
                 Assert.Equal(
                     CreateSpecification(
-                        AlgorithmNames.DigitalSignature.EcdsaSha256,
+                        AlgorithmCodes.DigitalSignature.EcdsaSha256,
                         SecretKeyUses.Signature,
                         SecretKeyTypes.Ecc,
                         256,
@@ -303,7 +303,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.RsaOaep256,
+                    Algorithm = AlgorithmCodes.KeyManagement.RsaOaep256,
                     KeySizeBits = 3072,
                 }
             )
@@ -313,7 +313,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var specification = Assert.Single(resolution.Specifications);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.RsaOaep256,
+                AlgorithmCodes.KeyManagement.RsaOaep256,
                 SecretKeyUses.Encryption,
                 SecretKeyTypes.Rsa,
                 3072
@@ -376,14 +376,14 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     {
         var resolution = Policy.ResolveSpecifications(
             CreateOptions(
-                new OpenIdTenantKeyOptions { Algorithm = AlgorithmNames.KeyManagement.EcdhEs }
+                new OpenIdTenantKeyOptions { Algorithm = AlgorithmCodes.KeyManagement.EcdhEs }
             )
         );
 
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 SecretKeyTypes.Ecc,
                 256,
@@ -400,7 +400,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                    Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                     SecretType = SecretKeyTypes.Rsa,
                 }
             )
@@ -409,7 +409,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 SecretKeyTypes.Rsa,
                 2048
@@ -493,7 +493,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         SecretType = SecretKeyTypes.Ecc,
                         Curve = UnregisteredCurveAgreementStub.CurveName,
                     }
@@ -593,7 +593,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                    Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                     SecretType = "okp",
                     KeySizeBits = configuredKeySizeBits,
                 }
@@ -603,7 +603,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 "okp",
                 keySizeBits,
@@ -615,9 +615,9 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
 
     // A configured curve selects among the algorithm's curves and gives the key its size.
     [Theory]
-    [InlineData(AlgorithmNames.DigitalSignature.EdDsa, null, "Ed448", 456)]
-    [InlineData(AlgorithmNames.KeyManagement.EcdhEs, "okp", "X448", 448)]
-    [InlineData(AlgorithmNames.KeyManagement.EcdhEs, null, "P-384", 384)]
+    [InlineData(AlgorithmCodes.DigitalSignature.EdDsa, null, "Ed448", 456)]
+    [InlineData(AlgorithmCodes.KeyManagement.EcdhEs, "okp", "X448", 448)]
+    [InlineData(AlgorithmCodes.KeyManagement.EcdhEs, null, "P-384", 384)]
     public async Task ResolveSpecifications_WhenCurveIsConfigured_GeneratesTheKeyOnIt(
         string algorithm,
         string? secretType,
@@ -660,7 +660,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                    Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                     SecretType = "okp",
                     Curve = curve,
                     KeySizeBits = keySizeBits,
@@ -682,14 +682,14 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
 
         var resolution = policy.ResolveSpecifications(
             CreateOptions(
-                new OpenIdTenantKeyOptions { Algorithm = AlgorithmNames.KeyManagement.EcdhEs }
+                new OpenIdTenantKeyOptions { Algorithm = AlgorithmCodes.KeyManagement.EcdhEs }
             )
         );
 
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 SecretKeyTypes.Ecc,
                 256,
@@ -758,7 +758,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         SecretType = secretType,
                         KeySizeBits = 256,
                     }
@@ -789,7 +789,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         Curve = curve,
                         KeySizeBits = keySizeBits,
                     }
@@ -799,7 +799,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 SecretKeyTypes.Ecc,
                 256,
@@ -818,7 +818,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var resolution = CreatePolicy(serviceProvider)
             .ResolveSpecifications(
                 CreateOptions(
-                    new OpenIdTenantKeyOptions { Algorithm = AlgorithmNames.KeyManagement.EcdhEs }
+                    new OpenIdTenantKeyOptions { Algorithm = AlgorithmCodes.KeyManagement.EcdhEs }
                 )
             );
 
@@ -843,7 +843,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         Curve = curve,
                         KeySizeBits = keySizeBits,
                     }
@@ -870,7 +870,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         Curve = "X25519x",
                     }
                 )
@@ -895,7 +895,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         KeySizeBits = 512,
                     }
                 )
@@ -940,7 +940,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                    Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                     Curve = curve,
                     KeySizeBits = keySizeBits,
                 }
@@ -1001,7 +1001,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 CreateOptions(
                     new OpenIdTenantKeyOptions
                     {
-                        Algorithm = AlgorithmNames.KeyManagement.EcdhEs,
+                        Algorithm = AlgorithmCodes.KeyManagement.EcdhEs,
                         KeySizeBits = 448,
                     }
                 )
@@ -1010,7 +1010,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         Assert.Empty(resolution.Errors);
         Assert.Equal(
             CreateSpecification(
-                AlgorithmNames.KeyManagement.EcdhEs,
+                AlgorithmCodes.KeyManagement.EcdhEs,
                 SecretKeyUses.Encryption,
                 "okp",
                 448,
@@ -1026,8 +1026,8 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var catalog = new StubRemoteKeyDescriptorCatalog(
             ["aws-kms"],
             [
-                AlgorithmNames.DigitalSignature.RsaSha256,
-                AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+                AlgorithmCodes.DigitalSignature.RsaSha256,
+                AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
             ]
         );
         var policy = CreatePolicy(ServiceProvider, catalog);
@@ -1076,9 +1076,9 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var catalog = new StubRemoteKeyDescriptorCatalog(
             ["aws-kms", "azure-key-vault"],
             [
-                AlgorithmNames.DigitalSignature.RsaSha256,
-                AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
-                AlgorithmNames.DigitalSignature.EcdsaSha256,
+                AlgorithmCodes.DigitalSignature.RsaSha256,
+                AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
+                AlgorithmCodes.DigitalSignature.EcdsaSha256,
             ]
         );
         var policy = CreatePolicy(ServiceProvider, catalog);
@@ -1110,7 +1110,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     {
         var catalog = new StubRemoteKeyDescriptorCatalog(
             ["aws-kms"],
-            [AlgorithmNames.DigitalSignature.RsaSha256]
+            [AlgorithmCodes.DigitalSignature.RsaSha256]
         );
         var policy = CreatePolicy(ServiceProvider, catalog);
 
@@ -1118,10 +1118,10 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.DigitalSignature.RsaSha256,
+                    Algorithm = AlgorithmCodes.DigitalSignature.RsaSha256,
                     KeySizeBits = 3072,
                 },
-                new OpenIdTenantKeyOptions { Algorithm = AlgorithmNames.KeyManagement.EcdhEs }
+                new OpenIdTenantKeyOptions { Algorithm = AlgorithmCodes.KeyManagement.EcdhEs }
             )
         );
 
@@ -1138,13 +1138,13 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     {
         var catalog = new StubRemoteKeyDescriptorCatalog(
             ["aws-kms"],
-            [AlgorithmNames.KeyManagement.EcdhEs]
+            [AlgorithmCodes.KeyManagement.EcdhEs]
         );
         var policy = CreatePolicy(ServiceProvider, catalog);
 
         var resolution = policy.ResolveSpecifications(
             CreateOptions(
-                new OpenIdTenantKeyOptions { Algorithm = AlgorithmNames.KeyManagement.EcdhEs }
+                new OpenIdTenantKeyOptions { Algorithm = AlgorithmCodes.KeyManagement.EcdhEs }
             )
         );
 
@@ -1160,7 +1160,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     {
         var catalog = new StubRemoteKeyDescriptorCatalog(
             ["aws-kms"],
-            [AlgorithmNames.DigitalSignature.RsaSha256, AlgorithmNames.KeyManagement.RsaOaep256]
+            [AlgorithmCodes.DigitalSignature.RsaSha256, AlgorithmCodes.KeyManagement.RsaOaep256]
         );
         var policy = CreatePolicy(ServiceProvider, catalog);
 
@@ -1168,12 +1168,12 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             CreateOptions(
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.DigitalSignature.RsaSha256,
+                    Algorithm = AlgorithmCodes.DigitalSignature.RsaSha256,
                     KeySizeBits = 3072,
                 },
                 new OpenIdTenantKeyOptions
                 {
-                    Algorithm = AlgorithmNames.KeyManagement.RsaOaep256,
+                    Algorithm = AlgorithmCodes.KeyManagement.RsaOaep256,
                     KeySizeBits = 3072,
                 }
             )
@@ -1202,7 +1202,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     public void ForTenant_ProviderSet_HoldsEncryptionKeysThere()
     {
         var encryption = CreateSpecification(
-            AlgorithmNames.KeyManagement.RsaOaep256,
+            AlgorithmCodes.KeyManagement.RsaOaep256,
             SecretKeyUses.Encryption,
             SecretKeyTypes.Rsa,
             3072
@@ -1332,7 +1332,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     )
     {
         var specification = CreateSpecification(
-            AlgorithmNames.KeyManagement.EcdhEs,
+            AlgorithmCodes.KeyManagement.EcdhEs,
             SecretKeyUses.Encryption,
             SecretKeyTypes.Ecc,
             256
@@ -1395,7 +1395,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
             curveName == "P-256" ? ECCurve.NamedCurves.nistP256 : ECCurve.NamedCurves.nistP384;
         using var key = ECDiffieHellman.Create(curve);
         var specification = CreateSpecification(
-            AlgorithmNames.KeyManagement.EcdhEs,
+            AlgorithmCodes.KeyManagement.EcdhEs,
             SecretKeyUses.Encryption,
             SecretKeyTypes.Ecc,
             384,
@@ -1582,7 +1582,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
     }
 
     private static RemoteKeyAlgorithm CreateRow(RemoteKeyAlgorithmSelector selector) =>
-        selector.Algorithm == AlgorithmNames.KeyManagement.RsaOaep256
+        selector.Algorithm == AlgorithmCodes.KeyManagement.RsaOaep256
             ? new RemoteDecryptionAlgorithm
             {
                 Provider = selector.Provider,

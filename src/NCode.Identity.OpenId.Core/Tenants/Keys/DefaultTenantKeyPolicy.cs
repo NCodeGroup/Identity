@@ -41,15 +41,15 @@ internal class DefaultTenantKeyPolicy(
         [
             new()
             {
-                Algorithm = AlgorithmNames.DigitalSignature.RsaSha256,
+                Algorithm = AlgorithmCodes.DigitalSignature.RsaSha256,
                 KeySizeBits = DefaultRsaKeySizeBits,
             },
             new()
             {
-                Algorithm = AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+                Algorithm = AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
                 KeySizeBits = DefaultRsaKeySizeBits,
             },
-            new() { Algorithm = AlgorithmNames.DigitalSignature.EcdsaSha256 },
+            new() { Algorithm = AlgorithmCodes.DigitalSignature.EcdsaSha256 },
         ];
 
     /// <summary>

@@ -3,7 +3,7 @@
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 
@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 /// </summary>
 internal sealed class FormPostJwtAuthorizationResponseModeHandler(
     TimeProvider timeProvider,
-    IJwtIssuer jwtIssuer
-) : JwtAuthorizationResponseModeHandler(timeProvider, jwtIssuer)
+    IJwtEncoder jwtEncoder
+) : JwtAuthorizationResponseModeHandler(timeProvider, jwtEncoder)
 {
     public override string ResponseMode => OpenIdProtocol.ResponseModes.FormPostJwt;
 

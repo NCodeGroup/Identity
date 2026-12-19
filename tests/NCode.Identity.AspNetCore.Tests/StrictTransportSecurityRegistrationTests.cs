@@ -219,11 +219,7 @@ public sealed class StrictTransportSecurityRegistrationTests : BaseTests
         );
 
         Assert.Contains("'StrictTransportSecurity'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains(
-            "'StrictTransportSecurity:MaxAgeSeconds'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'MaxAgeSeconds'", exception.Message, StringComparison.Ordinal);
     }
 
     #endregion

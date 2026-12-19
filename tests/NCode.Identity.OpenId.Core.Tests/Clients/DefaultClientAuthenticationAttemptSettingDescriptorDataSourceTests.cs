@@ -4,14 +4,15 @@
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Clients;
 
 public sealed class DefaultClientAuthenticationAttemptSettingDescriptorDataSourceTests : BaseTests
 {
-    private static DefaultClientAuthenticationAttemptSettingDescriptorDataSource CreateDataSource() =>
-        new();
+    private DefaultClientAuthenticationAttemptSettingDescriptorDataSource CreateDataSource() =>
+        new(CreateStrictMock<INullChangeToken>().Object);
 
     private static SettingDescriptor<T> GetDescriptor<T>(
         DefaultClientAuthenticationAttemptSettingDescriptorDataSource dataSource,

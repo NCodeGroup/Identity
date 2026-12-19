@@ -21,7 +21,9 @@ public sealed class DefaultClientCertificateRevocationSourceCatalogTests : BaseT
     {
         // The descriptors are static, so the catalog never asks the data source for its change token.
         var catalog = new DefaultClientCertificateRevocationSourceCatalog([
-            new DefaultClientCertificateRevocationSourceDataSource(),
+            new DefaultClientCertificateRevocationSourceDataSource(
+                CreateStrictMock<INullChangeToken>().Object
+            ),
         ]);
 
         Assert.Equal(

@@ -67,7 +67,7 @@ internal sealed record ProviderJwtProfile
     /// <summary>
     /// Gets the lifetime rules of the token.
     /// </summary>
-    public required Action<ValidateTokenLifetimeOptions> ConfigureLifetime { get; init; }
+    public required Action<ValidateTokenLifeTimeOptions> ConfigureLifetime { get; init; }
 
     /// <summary>
     /// Gets the profile of an ID token (OpenID Connect Core 1.0 §3.1.3.7), which must carry <c>iat</c> and <c>exp</c>.

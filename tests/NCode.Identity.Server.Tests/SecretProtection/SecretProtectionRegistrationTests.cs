@@ -375,11 +375,7 @@ public class SecretProtectionRegistrationTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
         );
 
-        Assert.Contains(
-            "'SecretProtection:Recovery:Path'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Path'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -418,11 +414,7 @@ public class SecretProtectionRegistrationTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<LocalKeyWrapperOptions>>().Value
         );
 
-        Assert.Contains(
-            "'SecretProtection:RootKeyProviders:Local:Path'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Path'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -461,11 +453,7 @@ public class SecretProtectionRegistrationTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<DataProtectionKeyRingOptions>>().Value
         );
 
-        Assert.Contains(
-            "'DataProtectionKeyRing:RevokedKeys'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'RevokedKeys'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

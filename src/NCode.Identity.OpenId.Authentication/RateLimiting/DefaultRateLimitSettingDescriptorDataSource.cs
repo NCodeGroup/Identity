@@ -18,7 +18,7 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// </summary>
 // See ADR-1246.
 // See ADR-1418.
-internal class DefaultRateLimitSettingDescriptorDataSource
+internal class DefaultRateLimitSettingDescriptorDataSource(INullChangeToken nullChangeToken)
     : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> Tenants { get; } = [OpenIdSettingScopes.Tenant];
@@ -26,8 +26,10 @@ internal class DefaultRateLimitSettingDescriptorDataSource
     private static ImmutableArray<string> TenantsAndClients { get; } =
     [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Client];
 
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

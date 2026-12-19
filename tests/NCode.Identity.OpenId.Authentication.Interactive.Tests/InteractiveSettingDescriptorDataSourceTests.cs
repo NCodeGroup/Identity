@@ -12,11 +12,13 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 public sealed class InteractiveSettingDescriptorDataSourceTests
 {
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<INullChangeToken> MockNullChangeToken { get; }
     private InteractiveSettingDescriptorDataSource DataSource { get; }
 
     public InteractiveSettingDescriptorDataSourceTests()
     {
-        DataSource = new InteractiveSettingDescriptorDataSource();
+        MockNullChangeToken = MockRepository.Create<INullChangeToken>();
+        DataSource = new InteractiveSettingDescriptorDataSource(MockNullChangeToken.Object);
     }
 
     #region Helpers
@@ -35,7 +37,7 @@ public sealed class InteractiveSettingDescriptorDataSourceTests
     {
         var result = DataSource.GetChangeToken();
 
-        Assert.Same(NullChangeToken.Singleton, result);
+        Assert.Same(MockNullChangeToken.Object, result);
     }
 
     #endregion

@@ -38,14 +38,14 @@ internal static class ProviderSignaturePolicy
                 algorithm is not SignatureAlgorithm signatureAlgorithm
                 || !signatureAlgorithm.AcceptsOnly<AsymmetricSecretKey>()
                 || string.Equals(
-                    signatureAlgorithm.Name,
-                    AlgorithmNames.DigitalSignature.None,
+                    signatureAlgorithm.Code,
+                    AlgorithmCodes.DigitalSignature.None,
                     StringComparison.OrdinalIgnoreCase
                 )
             )
                 continue;
 
-            var code = signatureAlgorithm.Name;
+            var code = signatureAlgorithm.Code;
             if (configured is { Count: > 0 } && !configured.Contains(code, StringComparer.Ordinal))
                 continue;
 
@@ -62,7 +62,7 @@ internal static class ProviderSignaturePolicy
     /// Resolves the provider's signing keys for a token, selecting by <c>kid</c> and refreshing the key set once when
     /// the <c>kid</c> is unknown.
     /// </summary>
-    public static async ValueTask<IReadOnlyCollection<SecretKey>> ResolveKeysAsync(
+    public static async ValueTask<IEnumerable<SecretKey>> ResolveKeysAsync(
         IProviderKeySetResolver keySetResolver,
         string authority,
         JoseToken token,
@@ -84,7 +84,7 @@ internal static class ProviderSignaturePolicy
     /// <summary>
     /// Selects the signing keys of a token from the given keys by <c>kid</c>, or all of them when the token names none.
     /// </summary>
-    public static ValueTask<IReadOnlyCollection<SecretKey>> ResolveGivenKeysAsync(
+    public static ValueTask<IEnumerable<SecretKey>> ResolveGivenKeysAsync(
         ISecretKeyCollection keys,
         JoseToken token,
         CancellationToken cancellationToken
@@ -93,9 +93,9 @@ internal static class ProviderSignaturePolicy
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!TryGetKeyId(token, out var kid))
-            return ValueTask.FromResult<IReadOnlyCollection<SecretKey>>(keys);
+            return ValueTask.FromResult<IEnumerable<SecretKey>>(keys);
 
-        IReadOnlyCollection<SecretKey> selected = keys.TryGetByKeyId(kid, out var key) ? [key] : [];
+        IEnumerable<SecretKey> selected = keys.TryGetByKeyId(kid, out var key) ? [key] : [];
         return ValueTask.FromResult(selected);
     }
 

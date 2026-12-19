@@ -49,7 +49,7 @@ internal static class ClientDecryptionPolicy
             // The default JOSE registry has no RSA1_5; this refuses one a host registers itself.
             // See NCodeGroup/Jose ADR-1282: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1282-the-jose-library-implements-neither-none-nor-rsa1-5-and-a-failed-jwe-decryption-reveals-no-cause.md
             if (
-                string.Equals(code, AlgorithmNames.KeyManagement.RsaPkcs1, StringComparison.Ordinal)
+                string.Equals(code, AlgorithmCodes.KeyManagement.RsaPkcs1, StringComparison.Ordinal)
             )
                 continue;
 
@@ -84,7 +84,7 @@ internal static class ClientDecryptionPolicy
 
         var configured = profile.ContentEncryptionAlgorithms;
         if (configured is not { Count: > 0 })
-            configured = [AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256];
+            configured = [AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256];
 
         var result = new List<string>();
         foreach (var code in configured)

@@ -58,9 +58,7 @@ public sealed class DefaultOpenIdTeamFactoryTests
         );
 
         Assert.Equal(2, fixture.DataSources.Count);
-        Assert.Same(fixture.Composite, fixture.DataSources[0]);
-        var compositeSource = Assert.Single(fixture.CompositeSources);
-        Assert.Same(platform.Object.SettingsProvider, compositeSource);
+        Assert.Same(parentCollection.Object, fixture.DataSources[0].Collection);
         Assert.Equal("platform", lease.Value.TeamId);
         Assert.Equal("row-token", lease.Value.ConcurrencyToken);
         await lease.DisposeAsync();
@@ -147,9 +145,7 @@ public sealed class DefaultOpenIdTeamFactoryTests
         );
 
         Assert.Equal(2, fixture.DataSources.Count);
-        Assert.Same(fixture.Composite, fixture.DataSources[0]);
-        var compositeSource = Assert.Single(fixture.CompositeSources);
-        Assert.Same(parentProvider.Object, compositeSource);
+        Assert.Same(parentCollection.Object, fixture.DataSources[0].Collection);
         Assert.Same(parentTeam.Object, lease.Value.Parent);
         await lease.DisposeAsync();
         mocks.Verify();
@@ -454,7 +450,7 @@ public sealed class DefaultOpenIdTeamFactoryTests
     {
         var fixture = new Fixture();
 
-        var pollingSource = mocks.Create<IRefreshableCollectionDataSource<Setting>>();
+        var pollingSource = mocks.Create<IAsyncDisposableCollectionDataSource<Setting>>();
         var dataSourceFactory = mocks.Create<ICollectionDataSourceFactory>();
         dataSourceFactory
             .Setup(x =>
@@ -462,7 +458,8 @@ public sealed class DefaultOpenIdTeamFactoryTests
                     It.IsAny<It.IsAnyType>(),
                     It.IsAny<IReadOnlyCollection<Setting>>(),
                     It.IsAny<TimeSpan>(),
-                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>()
+                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>(),
+                    It.IsAny<HandleExceptionCallback?>()
                 )
             )
             .Callback(
@@ -475,18 +472,6 @@ public sealed class DefaultOpenIdTeamFactoryTests
             .Returns(pollingSource.Object)
             .Verifiable();
 
-        var composite = mocks.Create<IDisposableCollectionDataSource<Setting>>();
-        fixture.Composite = composite.Object;
-        dataSourceFactory
-            .Setup(x =>
-                x.CreateComposite(It.IsAny<IEnumerable<ICollectionDataSource<Setting>>>(), false)
-            )
-            .Callback(
-                (IEnumerable<ICollectionDataSource<Setting>> sources, bool _) =>
-                    fixture.CompositeSources.AddRange(sources)
-            )
-            .Returns(composite.Object)
-            .Verifiable();
         var provider = mocks.Create<IReadOnlySettingCollectionProvider>();
         provider.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
         var providerFactory = mocks.Create<IReadOnlySettingCollectionProviderFactory>();
@@ -513,8 +498,6 @@ public sealed class DefaultOpenIdTeamFactoryTests
     {
         public DefaultOpenIdTeamFactory Factory { get; set; } = null!;
         public List<ICollectionDataSource<Setting>> DataSources { get; } = [];
-        public List<ICollectionDataSource<Setting>> CompositeSources { get; } = [];
-        public IDisposableCollectionDataSource<Setting> Composite { get; set; } = null!;
         public object? CapturedState { get; set; }
         public object? CapturedRefresh { get; set; }
     }

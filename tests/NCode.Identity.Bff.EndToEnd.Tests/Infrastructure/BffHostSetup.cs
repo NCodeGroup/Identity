@@ -79,7 +79,7 @@ internal static class BffHostSetup
             [$"{ConfigurationPrefix}:ClientAuthentication:KeyRing"] = ClientKeyRing,
             [$"{ConfigurationPrefix}:DPoP:KeyRing"] = DPoPKeyRing,
             [$"{ConfigurationPrefix}:Jwks:Enabled"] = "true",
-            [$"{ConfigurationPrefix}:IdToken:SigningAlgorithms:0"] = AlgorithmNames
+            [$"{ConfigurationPrefix}:IdToken:SigningAlgorithms:0"] = AlgorithmCodes
                 .DigitalSignature
                 .RsaSsaPssSha256,
             [$"{ConfigurationPrefix}:ReturnUrls:0"] = "/",

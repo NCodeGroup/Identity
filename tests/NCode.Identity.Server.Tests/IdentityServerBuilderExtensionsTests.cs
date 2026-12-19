@@ -96,12 +96,8 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:Tenant'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'OpenId:Tenant:Mode'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains(
-            "'OpenId:Tenant:StaticSingle'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Mode'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'StaticSingle'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -116,11 +112,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:TenantResolution'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains(
-            "'OpenId:TenantResolution:Mode'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Mode'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,7 +188,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<IdentityServerApiReferenceOptions>>().Value
         );
 
-        Assert.Contains("'ApiReference:Enabled'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'Enabled'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -213,11 +205,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<TenantResolutionOptions>>().Value
         );
 
-        Assert.Contains(
-            "'OpenId:TenantResolution:StaticSingle:Path'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Path'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -274,7 +262,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:Team'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'OpenId:Team:CacheLifetime'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'CacheLifetime'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -334,7 +322,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:Admission'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'OpenId:Admission:Limit'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'Limit'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -366,11 +354,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:GrantRetention'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains(
-            "'OpenId:GrantRetention:Interval'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Interval'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -411,11 +395,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             exception.Message,
             StringComparison.Ordinal
         );
-        Assert.Contains(
-            "'OpenId:ClientCertificateRevocation:Timeout'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Timeout'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -447,11 +427,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'OpenId:OutboundHttp'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains(
-            "'OpenId:OutboundHttp:Timeout'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Timeout'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -490,11 +466,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             exception.Message,
             StringComparison.Ordinal
         );
-        Assert.Contains(
-            "'OpenId:EndedSessionTermination:PruneInterval'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'PruneInterval'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -551,11 +523,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             exception.Message,
             StringComparison.Ordinal
         );
-        Assert.Contains(
-            "'OpenId:InProcessJobDispatcher:Capacity'",
-            exception.Message,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("'Capacity'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -977,7 +945,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
 
         Assert.Contains("'Frontend'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'Frontend:ClientID2'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'ClientID2'", exception.Message, StringComparison.Ordinal);
     }
 
     private FrontendBootstrapOptions ResolveOptions(

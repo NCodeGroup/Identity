@@ -12,7 +12,7 @@ using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose;
 using NCode.Jose.Time;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 
 namespace NCode.Identity.OpenId.Authentication.Sessions;
 
@@ -28,7 +28,7 @@ internal class DefaultBackChannelLogoutNotifier(
     TimeProvider timeProvider,
     ICryptoService cryptoService,
     IClientJwtCredentialSelector clientJwtCredentialSelector,
-    IJwtIssuer jwtIssuer,
+    IJwtEncoder jwtEncoder,
     ISubjectIdentifierService subjectIdentifierService,
     IJobDispatcher jobDispatcher,
     ILogger<DefaultBackChannelLogoutNotifier> logger
@@ -41,7 +41,7 @@ internal class DefaultBackChannelLogoutNotifier(
     private ICryptoService CryptoService { get; } = cryptoService;
     private IClientJwtCredentialSelector ClientJwtCredentialSelector { get; } =
         clientJwtCredentialSelector;
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
     private ISubjectIdentifierService SubjectIdentifierService { get; } = subjectIdentifierService;
     private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
     private ILogger<DefaultBackChannelLogoutNotifier> Logger { get; } = logger;
@@ -141,13 +141,13 @@ internal class DefaultBackChannelLogoutNotifier(
             payloadClaims[JoseClaimNames.Payload.Sid] = sessionId;
         }
 
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             TokenType = JoseTokenTypes.LogoutJwt,
             SigningCredentials = signingCredentials,
             EncryptionCredentials = credentials.EncryptionCredentials,
             Issuer = openIdTenant.Issuer,
-            Audiences = [openIdClient.ClientId],
+            Audience = openIdClient.ClientId,
             IssuedAt = createdWhen,
             NotBefore = createdWhen,
             Expires = createdWhen + LogoutTokenLifetime,
@@ -160,7 +160,7 @@ internal class DefaultBackChannelLogoutNotifier(
             },
         };
 
-        var logoutToken = await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        var logoutToken = await JwtEncoder.EncodeAsync(parameters, cancellationToken);
 
         // Delivery runs as a durable, retryable dispatch job so a failed POST is retried out of band (and can run on a
         // durable dispatcher adapter); it never fails the logout request.

@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.Usage;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
@@ -17,9 +18,10 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
 {
     private const string ClientId = "client-1";
 
-    private static DefaultRateLimitDescriptorDataSource CreateDataSource() => new();
+    private DefaultRateLimitDescriptorDataSource CreateDataSource() =>
+        new(CreateStrictMock<INullChangeToken>().Object);
 
-    private static RateLimitDescriptor GetDescriptor(string name) =>
+    private RateLimitDescriptor GetDescriptor(string name) =>
         Assert.Single(CreateDataSource().Collection, descriptor => descriptor.Name == name);
 
     private RateLimitContext CreateAddressContext(string? remoteAddress)

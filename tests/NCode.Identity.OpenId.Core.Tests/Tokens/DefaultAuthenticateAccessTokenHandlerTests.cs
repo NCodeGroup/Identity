@@ -74,7 +74,7 @@ public class DefaultAuthenticateAccessTokenHandlerTests : BaseTests
     private static JwtValidationResult CreateValidResult(object payloadObject)
     {
         var payload = JsonSerializer.SerializeToElement(payloadObject);
-        var compactJwt = new CompactJoseToken("JWS", default, "aaa.bbb.ccc", []);
+        var compactJwt = new CompactJwt("JWS", default, "aaa.bbb.ccc", []);
         var decodedJwt = new DecodedJwt(compactJwt, payload, signingKey: null!);
         return JwtValidationResult.Success(
             new JwtValidationParameters(),

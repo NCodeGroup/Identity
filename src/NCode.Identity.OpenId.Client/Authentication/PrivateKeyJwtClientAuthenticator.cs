@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client.Options;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client.Authentication;
@@ -21,7 +22,7 @@ internal class PrivateKeyJwtClientAuthenticator(
     IClientKeyRingProvider keyRingProvider,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
     ICredentialSelector credentialSelector,
-    IJwtIssuer jwtIssuer,
+    IJwtEncoder jwtEncoder,
     IOptions<OpenIdClientOptions> options
 ) : IClientAuthenticator
 {
@@ -32,15 +33,15 @@ internal class PrivateKeyJwtClientAuthenticator(
 
     private static string[] DefaultPreferredAlgorithms { get; } =
     [
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
-        AlgorithmNames.DigitalSignature.EcdsaSha256,
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha384,
-        AlgorithmNames.DigitalSignature.EcdsaSha384,
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha512,
-        AlgorithmNames.DigitalSignature.EcdsaSha512,
-        AlgorithmNames.DigitalSignature.RsaSha256,
-        AlgorithmNames.DigitalSignature.RsaSha384,
-        AlgorithmNames.DigitalSignature.RsaSha512,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmCodes.DigitalSignature.EcdsaSha256,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha384,
+        AlgorithmCodes.DigitalSignature.EcdsaSha384,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha512,
+        AlgorithmCodes.DigitalSignature.EcdsaSha512,
+        AlgorithmCodes.DigitalSignature.RsaSha256,
+        AlgorithmCodes.DigitalSignature.RsaSha384,
+        AlgorithmCodes.DigitalSignature.RsaSha512,
     ];
 
     /// <summary>
@@ -63,7 +64,7 @@ internal class PrivateKeyJwtClientAuthenticator(
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
     private ICredentialSelector CredentialSelector { get; } = credentialSelector;
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
     private OpenIdClientOptions Options { get; } = options.Value;
 
     /// <inheritdoc />
@@ -116,11 +117,11 @@ internal class PrivateKeyJwtClientAuthenticator(
             );
 
         var now = TimeProvider.GetUtcNow();
-        var issuanceParameters = new JwtIssuanceParameters
+        var encodingParameters = new JwtEncodingParameters
         {
             SigningCredentials = credentials,
             Issuer = clientId,
-            Audiences = [audience],
+            Audience = new StringValues(audience),
             IssuedAt = now,
             NotBefore = now,
             Expires = now + AssertionLifetime,
@@ -130,7 +131,7 @@ internal class PrivateKeyJwtClientAuthenticator(
                 [JoseClaimNames.Payload.Jti] = CreateJti(),
             },
         };
-        var assertion = await JwtIssuer.IssueAsync(issuanceParameters, cancellationToken);
+        var assertion = await JwtEncoder.EncodeAsync(encodingParameters, cancellationToken);
 
         var clientAssertionTypeParameter = new KeyValuePair<string, string>(
             OpenIdProtocol.Parameters.ClientAssertionType,

@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
@@ -27,7 +28,7 @@ internal sealed class DirectoryTokenIssuer(
     IClientKeyRingProvider keyRingProvider,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
     ICredentialSelector credentialSelector,
-    IJwtIssuer jwtIssuer,
+    IJwtEncoder jwtEncoder,
     IIssuerAccessTokenValidator tokenValidator,
     IOptions<DirectoryServerOptions> options
 )
@@ -36,15 +37,15 @@ internal sealed class DirectoryTokenIssuer(
 
     private static string[] PreferredAlgorithms { get; } =
     [
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
-        AlgorithmNames.DigitalSignature.EcdsaSha256,
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha384,
-        AlgorithmNames.DigitalSignature.EcdsaSha384,
-        AlgorithmNames.DigitalSignature.RsaSsaPssSha512,
-        AlgorithmNames.DigitalSignature.EcdsaSha512,
-        AlgorithmNames.DigitalSignature.RsaSha256,
-        AlgorithmNames.DigitalSignature.RsaSha384,
-        AlgorithmNames.DigitalSignature.RsaSha512,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmCodes.DigitalSignature.EcdsaSha256,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha384,
+        AlgorithmCodes.DigitalSignature.EcdsaSha384,
+        AlgorithmCodes.DigitalSignature.RsaSsaPssSha512,
+        AlgorithmCodes.DigitalSignature.EcdsaSha512,
+        AlgorithmCodes.DigitalSignature.RsaSha256,
+        AlgorithmCodes.DigitalSignature.RsaSha384,
+        AlgorithmCodes.DigitalSignature.RsaSha512,
     ];
 
     /// <summary>
@@ -87,14 +88,14 @@ internal sealed class DirectoryTokenIssuer(
                 algorithm is not SignatureAlgorithm signatureAlgorithm
                 || !signatureAlgorithm.AcceptsOnly<AsymmetricSecretKey>()
                 || string.Equals(
-                    signatureAlgorithm.Name,
-                    AlgorithmNames.DigitalSignature.None,
+                    signatureAlgorithm.Code,
+                    AlgorithmCodes.DigitalSignature.None,
                     StringComparison.OrdinalIgnoreCase
                 )
             )
                 continue;
 
-            result.Add(signatureAlgorithm.Name);
+            result.Add(signatureAlgorithm.Code);
         }
 
         return result;
@@ -105,7 +106,7 @@ internal sealed class DirectoryTokenIssuer(
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
     private ICredentialSelector CredentialSelector { get; } = credentialSelector;
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
     private IIssuerAccessTokenValidator TokenValidator { get; } = tokenValidator;
     private DirectoryServerOptions Options { get; } = options.Value;
 
@@ -141,12 +142,12 @@ internal sealed class DirectoryTokenIssuer(
         var clientId = GetClientId(cellName);
         var now = TimeProvider.GetUtcNow();
         var jti = CreateJti();
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             TokenType = JoseTokenTypes.AccessTokenJwt,
             SigningCredentials = credentials,
             Issuer = Options.Issuer,
-            Audiences = [GlobalDirectoryProtocol.DirectoryAudience],
+            Audience = new StringValues(GlobalDirectoryProtocol.DirectoryAudience),
             IssuedAt = now,
             Expires = now + Options.TokenLifetime,
             ExtraPayloadClaims = new Dictionary<string, object>
@@ -157,7 +158,7 @@ internal sealed class DirectoryTokenIssuer(
                 [JoseClaimNames.Payload.Scope] = GlobalDirectoryProtocol.DirectoryScope,
             },
         };
-        return await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        return await JwtEncoder.EncodeAsync(parameters, cancellationToken);
     }
 
     /// <summary>

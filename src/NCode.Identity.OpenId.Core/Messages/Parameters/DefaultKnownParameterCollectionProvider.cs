@@ -22,9 +22,6 @@ internal class DefaultKnownParameterCollectionProvider(
         );
 
     /// <inheritdoc />
-    public void Dispose() => Inner.Dispose();
-
-    /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
@@ -33,9 +30,6 @@ internal class DefaultKnownParameterCollectionProvider(
 
     /// <inheritdoc />
     public IKnownParameterCollection Collection => Inner.Collection;
-
-    /// <inheritdoc />
-    IEnumerable<KnownParameter> ICollectionDataSource<KnownParameter>.Collection => Collection;
 
     /// <inheritdoc />
     public IChangeToken GetChangeToken() => Inner.GetChangeToken();

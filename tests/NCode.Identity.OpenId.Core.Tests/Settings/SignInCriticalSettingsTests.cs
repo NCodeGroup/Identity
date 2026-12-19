@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
+using NCode.LiveCollections;
 using NCode.Secrets;
 using Xunit;
 
@@ -38,10 +39,12 @@ public class SignInCriticalSettingsTests : BaseTests
         var algorithms = serviceCollection
             .BuildServiceProvider()
             .GetRequiredService<IAlgorithmCollectionProvider>();
+        var nullChangeToken = CreateStrictMock<INullChangeToken>().Object;
 
         var descriptors = new List<SettingDescriptor>();
         descriptors.AddRange(
             new DefaultSettingDescriptorDataSource(
+                nullChangeToken,
                 algorithms,
                 [],
                 [
@@ -53,8 +56,12 @@ public class SignInCriticalSettingsTests : BaseTests
                 new DefaultUiLocaleCatalog([])
             ).Collection
         );
-        descriptors.AddRange(new DefaultPasswordSettingDescriptorDataSource().Collection);
-        descriptors.AddRange(new DefaultEmailCodeSettingDescriptorDataSource().Collection);
+        descriptors.AddRange(
+            new DefaultPasswordSettingDescriptorDataSource(nullChangeToken).Collection
+        );
+        descriptors.AddRange(
+            new DefaultEmailCodeSettingDescriptorDataSource(nullChangeToken).Collection
+        );
 
         var actual = descriptors
             .Where(descriptor => descriptor.IsSignInCritical)

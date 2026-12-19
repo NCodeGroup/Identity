@@ -16,13 +16,15 @@ namespace NCode.Identity.OpenId.Authentication.Auditing;
 /// narrower scope may lower its parent's value but never raise it.
 /// </summary>
 // See ADR-1534.
-internal class DefaultAuditStreamSettingDescriptorDataSource
+internal class DefaultAuditStreamSettingDescriptorDataSource(INullChangeToken nullChangeToken)
     : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> Tenants { get; } = [OpenIdSettingScopes.Tenant];
 
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

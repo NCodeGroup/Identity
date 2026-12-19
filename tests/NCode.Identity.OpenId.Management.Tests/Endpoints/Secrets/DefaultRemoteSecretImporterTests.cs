@@ -537,12 +537,6 @@ public sealed class DefaultRemoteSecretImporterTests : IAsyncLifetime
             }
         }
 
-        public ValueTask<int> DecapsulateAsync(
-            RemoteDecapsulationRequest request,
-            Memory<byte> sharedSecret,
-            CancellationToken cancellationToken
-        ) => ValueTask.FromException<int>(new NotSupportedException());
-
         public ValueTask<int> DeriveSharedSecretAsync(
             RemoteKeyAgreementRequest request,
             Memory<byte> sharedSecret,

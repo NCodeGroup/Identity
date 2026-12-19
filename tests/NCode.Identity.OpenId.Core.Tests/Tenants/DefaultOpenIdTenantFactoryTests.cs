@@ -1100,7 +1100,7 @@ public sealed class DefaultOpenIdTenantFactoryTests
             .Verifiable();
 
         RefreshCollectionCallback<SecretKey, PersistedTenant>? refresh = null;
-        var dataSource = mocks.Create<IRefreshableCollectionDataSource<SecretKey>>();
+        var dataSource = mocks.Create<IAsyncDisposableCollectionDataSource<SecretKey>>();
         var dataSourceFactory = mocks.Create<ICollectionDataSourceFactory>();
         dataSourceFactory
             .Setup(x =>
@@ -1108,7 +1108,8 @@ public sealed class DefaultOpenIdTenantFactoryTests
                     persistedTenant,
                     It.IsAny<IReadOnlyCollection<SecretKey>>(),
                     It.IsAny<TimeSpan>(),
-                    It.IsAny<RefreshCollectionCallback<SecretKey, PersistedTenant>>()
+                    It.IsAny<RefreshCollectionCallback<SecretKey, PersistedTenant>>(),
+                    It.IsAny<HandleExceptionCallback?>()
                 )
             )
             .Callback(
@@ -1173,13 +1174,7 @@ public sealed class DefaultOpenIdTenantFactoryTests
             .Returns([CreateEnvironmentNameSetting()])
             .Verifiable();
         var dataSources = new List<ICollectionDataSource<Setting>>();
-        var composite = new CompositeCapture();
-        var factory = CreateSettingsFactory(
-            mocks,
-            resolver.Object,
-            dataSources,
-            capturedComposite: composite
-        );
+        var factory = CreateSettingsFactory(mocks, resolver.Object, dataSources);
 
         var lease = await factory.InvokeGetTenantSettingsAsync(
             Mock.Of<OpenIdEnvironment>(),
@@ -1190,9 +1185,7 @@ public sealed class DefaultOpenIdTenantFactoryTests
 
         Assert.Equal(2, dataSources.Count);
         await lease.DisposeAsync();
-        Assert.Same(composite.Composite, dataSources[0]);
-        var compositeSource = Assert.Single(composite.Sources);
-        Assert.Same(openIdTeam.Object.SettingsProvider, compositeSource);
+        Assert.Same(parentCollection.Object, dataSources[0].Collection);
         mocks.Verify();
     }
 
@@ -1316,11 +1309,10 @@ public sealed class DefaultOpenIdTenantFactoryTests
         List<ICollectionDataSource<Setting>> capturedDataSources,
         IStoreManagerFactory? storeManagerFactory = null,
         IAmbientTenantAccessor? ambientTenantAccessor = null,
-        PollingCapture? capturedPolling = null,
-        CompositeCapture? capturedComposite = null
+        PollingCapture? capturedPolling = null
     )
     {
-        var pollingSource = mocks.Create<IRefreshableCollectionDataSource<Setting>>();
+        var pollingSource = mocks.Create<IAsyncDisposableCollectionDataSource<Setting>>();
         var dataSourceFactory = mocks.Create<ICollectionDataSourceFactory>();
         dataSourceFactory
             .Setup(x =>
@@ -1328,7 +1320,8 @@ public sealed class DefaultOpenIdTenantFactoryTests
                     It.IsAny<It.IsAnyType>(),
                     It.IsAny<IReadOnlyCollection<Setting>>(),
                     It.IsAny<TimeSpan>(),
-                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>()
+                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>(),
+                    It.IsAny<HandleExceptionCallback?>()
                 )
             )
             .Callback(
@@ -1344,20 +1337,6 @@ public sealed class DefaultOpenIdTenantFactoryTests
             .Returns(pollingSource.Object)
             .Verifiable();
 
-        var composite = mocks.Create<IDisposableCollectionDataSource<Setting>>();
-        if (capturedComposite is not null)
-            capturedComposite.Composite = composite.Object;
-
-        dataSourceFactory
-            .Setup(x =>
-                x.CreateComposite(It.IsAny<IEnumerable<ICollectionDataSource<Setting>>>(), false)
-            )
-            .Callback(
-                (IEnumerable<ICollectionDataSource<Setting>> sources, bool _) =>
-                    capturedComposite?.Sources.AddRange(sources)
-            )
-            .Returns(composite.Object)
-            .Verifiable();
         var provider = mocks.Create<IReadOnlySettingCollectionProvider>();
         provider.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
         var providerFactory = mocks.Create<IReadOnlySettingCollectionProviderFactory>();
@@ -1426,12 +1405,6 @@ public sealed class DefaultOpenIdTenantFactoryTests
         string? issuer,
         string tenantId = "acme"
     ) => new PersistedTenantBuilder { TenantId = tenantId, Issuer = issuer }.Build();
-
-    private sealed class CompositeCapture
-    {
-        public IDisposableCollectionDataSource<Setting>? Composite { get; set; }
-        public List<ICollectionDataSource<Setting>> Sources { get; } = [];
-    }
 
     private sealed class PollingCapture
     {

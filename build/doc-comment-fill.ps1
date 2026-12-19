@@ -642,7 +642,7 @@ function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKin
     $lines = [regex]::Split($text, '\r?\n')
     $sets = [System.Collections.Generic.List[object]]::new()
     if ($FileKind -ceq 'md') {
-        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines ($RelativePath -cmatch '^docs/decisions/[0-9]{4}-[^/]+\.md$')) })
+        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines ($RelativePath -cmatch '^docs/decisions/[0-9]{4}-[^/]+\.md\z')) })
     }
     elseif ($FileKind -ceq 'ts') {
         $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })

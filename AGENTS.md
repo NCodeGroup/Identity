@@ -219,8 +219,9 @@ linked to it on the same line. The family numbers its records from 1000 and the 
 ([project-template ADR-0012](docs/decisions/project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md)),
 so a bare ADR number names one record. Eleven family records override template records:
 
-- [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md) supersedes
-  project-template ADR-0013, because `main` takes pull requests squash-merged through the merge queue.
+- [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)
+  supersedes project-template ADR-0013 and the merge method of project-template ADR-0904's queue, because `main` takes
+  pull requests squash-merged through the merge queue.
 - [ADR-1306](docs/decisions/1306-pending-work-is-tracked-as-github-issues-linked-by-address-in-repository-files.md) supersedes
   project-template ADR-0007, because a Markdown file links an issue by its address, which GitHub doesn't autolink in a
   file.
@@ -472,11 +473,11 @@ release and stores nothing a reader must keep
 ([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)),
 so `pre-release` is `untracked`; a pull request stays a draft until it is clean
 ([ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)),
-so `draft` is `yes`; the merge gate (the `main` ruleset, its required checks on an up-to-date branch, NCode Review's
-approver and the merge queue, project-template ADR-0064) is complete, so a clean pull request lands through auto-merge
-and `merge` is `auto` (project-template ADR-0065); the epics that span the family's repositories live in the
-organization's private planning repository, so `planning` is `NCodeGroup/planning` (project-template ADR-0057); `gate`
-is the push protocol's local pre-push gate
+so `draft` is `yes`; the merge gate (the `main` ruleset, its required checks, NCode Review's approver and the merge
+queue, which runs the checks on the merged result one pull request at a time, project-template ADR-0064 and ADR-0904) is
+complete, so a clean pull request lands through auto-merge and `merge` is `auto` (project-template ADR-0065); the epics
+that span the family's repositories live in the organization's private planning repository, so `planning` is
+`NCodeGroup/planning` (project-template ADR-0057); `gate` is the push protocol's local pre-push gate
 ([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md));
 NCode Review reviews every pull request (`.github/workflows/code-review.yml`), so `review-bots` is `ncode-review`; the
 gate's `brand kit` stage runs Node.js, so `prelude` is `./.template/Use-Node.ps1`, the project template's selector,

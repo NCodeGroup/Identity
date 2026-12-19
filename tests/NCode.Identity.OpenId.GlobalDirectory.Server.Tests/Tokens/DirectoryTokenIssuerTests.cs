@@ -7,7 +7,6 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Primitives;
 using Moq;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.Secrets.Persistence;
@@ -16,7 +15,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
 using NCode.Secrets.KeyMaterial;
@@ -100,7 +99,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             ringProvider.Object,
             ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             ServiceProvider.GetRequiredService<ICredentialSelector>(),
-            ServiceProvider.GetRequiredService<IJwtEncoder>(),
+            ServiceProvider.GetRequiredService<IJwtIssuer>(),
             ServiceProvider.GetRequiredService<IIssuerAccessTokenValidator>(),
             options
         );
@@ -150,20 +149,20 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             ["sub"] = subject,
             ["jti"] = jti ?? Guid.NewGuid().ToString("N"),
         };
-        var parameters = new JwtEncodingParameters
+        var parameters = new JwtIssuanceParameters
         {
             SigningCredentials = new JoseSigningCredentials(signingKey ?? CellKey, algorithm),
             EnsureTokenLifetime = false,
             Issuer = issuer,
-            Audience = new StringValues(audience),
+            Audiences = [audience],
             IssuedAt = now.AddMinutes(-1),
             NotBefore = now.AddMinutes(-1),
             Expires = now + (expiresIn ?? TimeSpan.FromMinutes(1)),
             ExtraPayloadClaims = claims,
         };
         return await ServiceProvider
-            .GetRequiredService<IJwtEncoder>()
-            .EncodeAsync(parameters, cancellationToken);
+            .GetRequiredService<IJwtIssuer>()
+            .IssueAsync(parameters, cancellationToken);
     }
 
     private async ValueTask<DirectoryClientAssertionResult> ValidateAsync(
@@ -405,19 +404,19 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
                     .Collection.TryGetSignatureAlgorithm("PS256", out var algorithm)
             );
             var now = DateTimeOffset.UtcNow;
-            var parameters = new JwtEncodingParameters
+            var parameters = new JwtIssuanceParameters
             {
                 SigningCredentials = new JoseSigningCredentials(key, algorithm),
                 TokenType = JoseTokenTypes.AccessTokenJwt,
                 EnsureTokenLifetime = false,
                 Issuer = issuer,
-                Audience = new StringValues(audience),
+                Audiences = [audience],
                 IssuedAt = now,
                 Expires = now.AddMinutes(2),
             };
             return await serviceProvider
-                .GetRequiredService<IJwtEncoder>()
-                .EncodeAsync(parameters, cancellationToken);
+                .GetRequiredService<IJwtIssuer>()
+                .IssueAsync(parameters, cancellationToken);
         }
     }
 

@@ -35,7 +35,6 @@ namespace NCode.Identity.OpenId.Settings;
 /// </remarks>
 // See ADR-1140 (domains), ADR-1149 (scopes), and ADR-1158 (resource-server bounds).
 internal class DefaultSettingDescriptorDataSource(
-    INullChangeToken nullChangeToken,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
     IEnumerable<ISecurityProfile> securityProfiles,
     IEnumerable<IRedirectUriKind> redirectUriKinds,
@@ -64,8 +63,6 @@ internal class DefaultSettingDescriptorDataSource(
     private const int MinUserCodeLength = 8;
     private const int MaxUserCodeLength = 32;
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
 
@@ -78,7 +75,7 @@ internal class DefaultSettingDescriptorDataSource(
     [.. redirectUriKinds.Select(kind => kind.KindName).Order(StringComparer.Ordinal)];
 
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection
@@ -724,7 +721,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.IdTokenEncryptedResponseEnc,
                 AppliesTo = Clients,
                 Rule = ContentEncryptionAlgorithm(),
-                Default = AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256,
+                Default = AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -790,7 +787,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.IdTokenSignedResponseAlg,
                 AppliesTo = Clients,
                 Rule = AsymmetricSignatureAlgorithm(),
-                Default = AlgorithmCodes.DigitalSignature.RsaSha256,
+                Default = AlgorithmNames.DigitalSignature.RsaSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -2190,7 +2187,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.UserInfoEncryptedResponseEnc,
                 AppliesTo = Clients,
                 Rule = ContentEncryptionAlgorithm(),
-                Default = AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256,
+                Default = AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -2259,7 +2256,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.IntrospectionSignedResponseAlg,
                 AppliesTo = Clients,
                 Rule = AsymmetricSignatureAlgorithm(),
-                Default = AlgorithmCodes.DigitalSignature.RsaSha256,
+                Default = AlgorithmNames.DigitalSignature.RsaSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -2301,7 +2298,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.IntrospectionEncryptedResponseEnc,
                 AppliesTo = Clients,
                 Rule = ContentEncryptionAlgorithm(),
-                Default = AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256,
+                Default = AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -2343,7 +2340,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.AuthorizationSignedResponseAlg,
                 AppliesTo = Clients,
                 Rule = AsymmetricSignatureAlgorithm(),
-                Default = AlgorithmCodes.DigitalSignature.RsaSha256,
+                Default = AlgorithmNames.DigitalSignature.RsaSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
@@ -2402,7 +2399,7 @@ internal class DefaultSettingDescriptorDataSource(
                 Name = OpenIdSettingNames.AuthorizationEncryptedResponseEnc,
                 AppliesTo = Clients,
                 Rule = ContentEncryptionAlgorithm(),
-                Default = AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256,
+                Default = AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,

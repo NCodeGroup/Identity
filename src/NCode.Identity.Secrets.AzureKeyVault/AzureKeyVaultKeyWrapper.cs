@@ -144,7 +144,7 @@ internal class AzureKeyVaultKeyWrapper(
         // never presented to another endpoint. The configured root key is not restricted.
         // See ADR-1414.
         var hostSuffixes = RootKeyOptions.Value.ReferencedKeyHostSuffixes;
-        if (!AzureKeyVaultKeyId.IsOnHostEndingWith(keyReference, hostSuffixes))
+        if (!IsOnHostEndingWith(keyReference, hostSuffixes))
         {
             failure =
                 "must name a key in an Azure Key Vault or Managed HSM, whose host ends with one of "
@@ -394,5 +394,25 @@ internal class AzureKeyVaultKeyWrapper(
         var span = destination.GetSpan(length);
         source.CopyTo(span[..length]);
         destination.Advance(length);
+    }
+
+    /// <summary>
+    /// Determines whether the host of a key identifier ends with one of the suffixes, compared without regard to case.
+    /// </summary>
+    /// <param name="keyId">The identifier of a key, with or without a version.</param>
+    /// <param name="hostSuffixes">The host suffixes, each starting with a dot.</param>
+    /// <returns><see langword="true"/> if the identifier has a host that ends with a suffix; otherwise,
+    /// <see langword="false"/>.</returns>
+    private static bool IsOnHostEndingWith(string keyId, IEnumerable<string> hostSuffixes)
+    {
+        // The caller has already matched IsKeyId, which requires an https scheme, an ASCII host and no whitespace, so
+        // Uri.TryCreate only splits out the host here.
+        if (!Uri.TryCreate(keyId, UriKind.Absolute, out var uri))
+            return false;
+
+        var host = uri.Host;
+        return hostSuffixes.Any(suffix =>
+            host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+        );
     }
 }

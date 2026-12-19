@@ -80,7 +80,7 @@ internal class TenantTransferApiEndpointHandler(
 
     private const string RecipientUse = SecretKeyUses.Encryption;
 
-    private const string RecipientAlgorithm = AlgorithmCodes.KeyManagement.EcdhEsAes256;
+    private const string RecipientAlgorithm = AlgorithmNames.KeyManagement.EcdhEsAes256;
 
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IClientKeyImporter ClientKeyImporter { get; } = clientKeyImporter;
@@ -550,43 +550,43 @@ internal class TenantTransferApiEndpointHandler(
         }
 
         ReadOnlyMemory<byte> content = payload.WrittenMemory;
-        var encryptionOptions = CreateEncryptionOptions(recipient);
-        var encoder = JoseSerializer.CreateEncoder(encryptionOptions);
+        var encryptionParameters = CreateEncryptionParameters(recipient);
+        var encoder = JoseSerializer.CreateEncoder(encryptionParameters);
         return await encoder.EncodeAsync(content, cancellationToken);
     }
 
-    private JoseEncryptionOptions CreateEncryptionOptions(SecretKey recipient)
+    private JoseEncryptionParameters CreateEncryptionParameters(SecretKey recipient)
     {
         var collection = AlgorithmCollectionProvider.Collection;
 
         if (
             !collection.TryGetKeyManagementAlgorithm(
-                AlgorithmCodes.KeyManagement.EcdhEsAes256,
+                AlgorithmNames.KeyManagement.EcdhEsAes256,
                 out var keyManagement
             )
         )
         {
             throw new InvalidOperationException(
-                $"The key management algorithm '{AlgorithmCodes.KeyManagement.EcdhEsAes256}' is not registered."
+                $"The key management algorithm '{AlgorithmNames.KeyManagement.EcdhEsAes256}' is not registered."
             );
         }
 
         if (
             !collection.TryGetAuthenticatedEncryptionAlgorithm(
-                AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm,
+                AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
                 out var encryption
             )
         )
         {
             throw new InvalidOperationException(
-                $"The authenticated encryption algorithm '{AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm}' is not registered."
+                $"The authenticated encryption algorithm '{AlgorithmNames.AuthenticatedEncryption.Aes256Gcm}' is not registered."
             );
         }
 
         var credentials = new JoseKeyManagementCredentials(recipient, keyManagement);
-        return new JoseEncryptionOptions(encryption)
+        return new JoseEncryptionParameters(encryption)
         {
-            Recipients = [new JoseRecipientOptions(credentials)],
+            Recipients = [new JoseRecipientParameters(credentials)],
         };
     }
 }

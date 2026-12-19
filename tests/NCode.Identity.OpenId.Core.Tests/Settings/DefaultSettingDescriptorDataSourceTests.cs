@@ -7,7 +7,6 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
-using NCode.LiveCollections;
 using NCode.Secrets;
 using Xunit;
 
@@ -30,10 +29,11 @@ public class DefaultSettingDescriptorDataSourceTests : BaseTests
             .GetRequiredService<IAlgorithmCollectionProvider>();
     }
 
-    private DefaultSettingDescriptorDataSource CreateDataSource(params string[] profileNames) =>
-        CreateDataSource(profileNames, uiLocaleTags: ["en"]);
+    private static DefaultSettingDescriptorDataSource CreateDataSource(
+        params string[] profileNames
+    ) => CreateDataSource(profileNames, uiLocaleTags: ["en"]);
 
-    private DefaultSettingDescriptorDataSource CreateDataSource(
+    private static DefaultSettingDescriptorDataSource CreateDataSource(
         string[] profileNames,
         string[] uiLocaleTags
     )
@@ -42,7 +42,6 @@ public class DefaultSettingDescriptorDataSourceTests : BaseTests
         var uiLocales = uiLocaleTags.Select(IUiLocale (tag) => new FakeUiLocale(tag));
 
         return new DefaultSettingDescriptorDataSource(
-            CreateStrictMock<INullChangeToken>().Object,
             AlgorithmCollectionProvider,
             profiles,
             [

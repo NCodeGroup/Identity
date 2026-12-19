@@ -15,16 +15,14 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// theme, and each value is checked against the shape the bundle themes with, so a stored value always renders.
 /// </summary>
 // See ADR-1253.
-internal partial class InteractiveSettingDescriptorDataSource(INullChangeToken nullChangeToken)
+internal partial class InteractiveSettingDescriptorDataSource
     : ICollectionDataSource<SettingDescriptor>
 {
     private const string LightColorMode = "light";
     private const string DarkColorMode = "dark";
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

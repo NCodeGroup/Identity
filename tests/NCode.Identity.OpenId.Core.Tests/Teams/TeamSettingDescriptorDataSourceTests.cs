@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Moq;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.Settings;
@@ -12,13 +11,11 @@ namespace NCode.Identity.OpenId.Core.Tests.Teams;
 
 public class TeamSettingDescriptorDataSourceTests : BaseTests
 {
-    private Mock<INullChangeToken> MockNullChangeToken { get; }
     private TeamSettingDescriptorDataSource DataSource { get; }
 
     public TeamSettingDescriptorDataSourceTests()
     {
-        MockNullChangeToken = CreateStrictMock<INullChangeToken>();
-        DataSource = new TeamSettingDescriptorDataSource(MockNullChangeToken.Object);
+        DataSource = new TeamSettingDescriptorDataSource();
     }
 
     private SettingDescriptor<int> GetDescriptor(string name) =>
@@ -36,7 +33,7 @@ public class TeamSettingDescriptorDataSourceTests : BaseTests
     [Fact]
     public void GetChangeToken_WhenCalled_ReturnsTheNullChangeToken()
     {
-        Assert.Same(MockNullChangeToken.Object, DataSource.GetChangeToken());
+        Assert.Same(NullChangeToken.Singleton, DataSource.GetChangeToken());
     }
 
     [Fact]

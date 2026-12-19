@@ -81,8 +81,8 @@ internal sealed class DefaultMasterKeyTransfer(
         ArgumentNullException.ThrowIfNull(recipient);
 
         var key = owner.Normalize();
-        var encryptionOptions = CreateEncryptionOptions(recipient);
-        var encoder = JoseSerializer.CreateEncoder(encryptionOptions);
+        var encryptionParameters = CreateEncryptionParameters(recipient);
+        var encoder = JoseSerializer.CreateEncoder(encryptionParameters);
 
         IReadOnlyList<PersistedMasterKey> rows;
         PersistedOwnerRootKey? rootKey;
@@ -202,39 +202,39 @@ internal sealed class DefaultMasterKeyTransfer(
         return new MasterKeyTransferResult(imported.Keys.Count);
     }
 
-    private JoseEncryptionOptions CreateEncryptionOptions(SecretKey recipient)
+    private JoseEncryptionParameters CreateEncryptionParameters(SecretKey recipient)
     {
         var collection = AlgorithmCollectionProvider.Collection;
 
         if (
             !collection.TryGetKeyManagementAlgorithm(
-                AlgorithmCodes.KeyManagement.EcdhEsAes256,
+                AlgorithmNames.KeyManagement.EcdhEsAes256,
                 out var keyManagement
             )
         )
         {
             throw new InvalidOperationException(
-                $"The key management algorithm '{AlgorithmCodes.KeyManagement.EcdhEsAes256}' is not registered."
+                $"The key management algorithm '{AlgorithmNames.KeyManagement.EcdhEsAes256}' is not registered."
             );
         }
 
         if (
             !collection.TryGetAuthenticatedEncryptionAlgorithm(
-                AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm,
+                AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
                 out var encryption
             )
         )
         {
             throw new InvalidOperationException(
-                $"The authenticated encryption algorithm '{AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm}' is not registered."
+                $"The authenticated encryption algorithm '{AlgorithmNames.AuthenticatedEncryption.Aes256Gcm}' is not registered."
             );
         }
 
         var credentials = new JoseKeyManagementCredentials(recipient, keyManagement);
 
-        return new JoseEncryptionOptions(encryption)
+        return new JoseEncryptionParameters(encryption)
         {
-            Recipients = [new JoseRecipientOptions(credentials)],
+            Recipients = [new JoseRecipientParameters(credentials)],
         };
     }
 

@@ -16,17 +16,13 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// that names no such provider is rejected rather than stored. It is a tenant setting that is not advertised in
 /// discovery and whose value belongs to the environment, so promotion never copies it.
 /// </summary>
-internal class TenantKeyProviderSettingDescriptorDataSource(
-    INullChangeToken nullChangeToken,
-    IRemoteKeyDescriptorCatalog catalog
-) : ICollectionDataSource<SettingDescriptor>
+internal class TenantKeyProviderSettingDescriptorDataSource(IRemoteKeyDescriptorCatalog catalog)
+    : ICollectionDataSource<SettingDescriptor>
 {
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     private IRemoteKeyDescriptorCatalog Catalog { get; } = catalog;
 
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

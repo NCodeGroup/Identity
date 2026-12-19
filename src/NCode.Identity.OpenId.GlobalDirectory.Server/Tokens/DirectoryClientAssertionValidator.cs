@@ -172,7 +172,7 @@ internal sealed class DirectoryClientAssertionValidator(
             .UseValidationKeys(keys)
             .ValidateIssuer(issuer)
             .ValidateAudience(tokenEndpointUrl, Options.Issuer)
-            .ValidateTokenLifeTime(lifetime =>
+            .ValidateTokenLifetime(lifetime =>
             {
                 lifetime.RequireNotBefore = true;
                 lifetime.RequireIssuedAt = true;

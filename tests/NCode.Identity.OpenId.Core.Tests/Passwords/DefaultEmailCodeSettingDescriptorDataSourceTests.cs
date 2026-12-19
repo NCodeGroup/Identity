@@ -4,15 +4,13 @@
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
-using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Passwords;
 
 public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
 {
-    private DefaultEmailCodeSettingDescriptorDataSource CreateDataSource() =>
-        new(CreateStrictMock<INullChangeToken>().Object);
+    private static DefaultEmailCodeSettingDescriptorDataSource CreateDataSource() => new();
 
     private static SettingDescriptor<T> GetDescriptor<T>(
         DefaultEmailCodeSettingDescriptorDataSource dataSource,

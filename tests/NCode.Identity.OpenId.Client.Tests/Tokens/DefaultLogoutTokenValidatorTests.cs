@@ -4,7 +4,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Primitives;
 using Moq;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Identity.SharedState;
@@ -12,7 +11,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 using NCode.Jwt.Validation;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -188,9 +187,9 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         return await ServiceProvider
-            .GetRequiredService<IJwtEncoder>()
-            .EncodeAsync(
-                new JwtEncodingParameters
+            .GetRequiredService<IJwtIssuer>()
+            .IssueAsync(
+                new JwtIssuanceParameters
                 {
                     SigningCredentials = new JoseSigningCredentials(
                         options.SigningKey ?? RsaKey,
@@ -199,7 +198,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
                     EnsureTokenLifetime = false,
                     TokenType = options.TokenType,
                     Issuer = options.Issuer,
-                    Audience = new StringValues(options.Audience),
+                    Audiences = [options.Audience],
                     IssuedAt = issuedAt,
                     NotBefore = issuedAt,
                     Expires =

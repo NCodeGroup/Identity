@@ -13,9 +13,9 @@ branch the one trunk and leaves release lines to a decision of each project. The
 lockstep ([ADR-1003](1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md));
 a consumer pins a `major.minor` and expects patches for it while `main` moves on.
 
-Nerdbank.GitVersioning stamps a clean version, with no commit-height suffix, only on the refs that
-`publicReleaseRefSpec` in [`version.json`](../../version.json) matches: `main`, the `release/vX.Y` lines and `v*` tags.
-project-template tags and publishes a release as its plan's pull request merges
+Nerdbank.GitVersioning stamps a clean version, with no `-g<commit>` suffix, only on the refs that `publicReleaseRefSpec`
+in [`version.json`](../../version.json) matches: `main`, the `release/vX.Y` lines and `v*` tags. project-template tags
+and publishes a release as its plan's pull request merges
 ([project-template ADR-0016](project-template/0016-releases-are-tagged-and-published-when-their-pull-request-merges.md)),
 and publishes a release's container images from that release alone
 ([project-template ADR-0071](project-template/0071-a-release-publishes-its-container-image-to-the-github-container-registry.md)).

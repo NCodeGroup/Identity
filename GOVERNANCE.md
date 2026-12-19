@@ -131,10 +131,11 @@ See [ADR-1502](docs/decisions/1502-code-a-self-hoster-could-use-is-public-and-id
   ([ADR-1302](docs/decisions/1302-the-main-branch-is-the-trunk-each-shipped-plan-is-a-release-tagged-on-it-release-lines-service-stable-versions-and-packages-use-trusted-publishing.md)).
 - **Release lines.** From the first stable release, each shipped `major.minor` is serviced from a long-lived
   `release/vX.Y` branch, cut from its `vX.Y.0` tag. These branches match `publicReleaseRefSpec`, so their builds carry a
-  clean version with no commit-height suffix. The ruleset `release-lines` (`release/v*`) protects them like `main`, but
+  clean version with no `-g<commit>` suffix. The ruleset `release-lines` (`release/v*`) protects them like `main`, but
   without a merge queue: every pull request runs the full gate on a branch up to date with its line
   ([ADR-1302](docs/decisions/1302-the-main-branch-is-the-trunk-each-shipped-plan-is-a-release-tagged-on-it-release-lines-service-stable-versions-and-packages-use-trusted-publishing.md);
-  [ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md) for the gate).
+  [ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)
+  for the gate).
 - **Tags.** A release is an annotated tag `vMAJOR.MINOR.PATCH`, signed with gitsign: on `main` for each shipped plan,
   and on a release line for a patch of a stable `major.minor`. A tag is immutable — one tag = one published set of
   packages, images, charts and OpenAPI document; the ruleset `release-tags` forbids deleting or moving a `v*` tag. A

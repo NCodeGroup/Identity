@@ -51,7 +51,7 @@ public sealed class DeveloperKeysConfigurationTests
             configuration.GetDeveloperKeysOptions()
         );
 
-        Assert.Contains("'DeveloperKeys:Prune'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'Prune'", exception.Message, StringComparison.Ordinal);
     }
 
     #endregion

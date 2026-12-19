@@ -105,7 +105,7 @@ internal class ProviderJwtValidator(
         }
             .ValidateIssuer(issuer)
             .ValidateAudience(registration.ClientId)
-            .ValidateTokenLifetime(profile.ConfigureLifetime);
+            .ValidateTokenLifeTime(profile.ConfigureLifetime);
 
         if (encryptionRequired)
         {

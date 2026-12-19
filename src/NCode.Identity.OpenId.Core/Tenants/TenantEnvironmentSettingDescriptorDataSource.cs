@@ -19,16 +19,19 @@ namespace NCode.Identity.OpenId.Tenants;
 // See ADR-1289.
 // See ADR-1425.
 internal class TenantEnvironmentSettingDescriptorDataSource(
+    INullChangeToken nullChangeToken,
     IEnumerable<ITenantEnvironmentType> types
 ) : ICollectionDataSource<SettingDescriptor>
 {
     private const int MaxEnvironmentNameLength = 64;
 
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     private ImmutableArray<string> TypeNames { get; } =
     [.. types.Select(type => type.TypeName).Order(StringComparer.Ordinal)];
 
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

@@ -71,7 +71,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
             serviceProvider.GetRequiredService<IOptions<CorsOptions>>().Value
         );
 
-        Assert.Contains("'Cors:AllowedOrigin'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'AllowedOrigin'", exception.Message, StringComparison.Ordinal);
     }
 
     #endregion

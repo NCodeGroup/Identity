@@ -13,10 +13,12 @@ namespace NCode.Identity.OpenId.Core.Tests.Tenants.Keys;
 
 public class TenantKeyProviderSettingDescriptorDataSourceTests : BaseTests
 {
+    private Mock<INullChangeToken> MockNullChangeToken { get; }
     private Mock<IRemoteKeyDescriptorCatalog> MockCatalog { get; }
 
     public TenantKeyProviderSettingDescriptorDataSourceTests()
     {
+        MockNullChangeToken = CreateStrictMock<INullChangeToken>();
         MockCatalog = CreateStrictMock<IRemoteKeyDescriptorCatalog>();
     }
 
@@ -30,7 +32,10 @@ public class TenantKeyProviderSettingDescriptorDataSourceTests : BaseTests
 
         MockCatalog.Setup(x => x.Providers).Returns(providers).Verifiable();
 
-        return new TenantKeyProviderSettingDescriptorDataSource(MockCatalog.Object);
+        return new TenantKeyProviderSettingDescriptorDataSource(
+            MockNullChangeToken.Object,
+            MockCatalog.Object
+        );
     }
 
     private static SettingDescriptor<string> GetDescriptor(
@@ -50,11 +55,14 @@ public class TenantKeyProviderSettingDescriptorDataSourceTests : BaseTests
     [Fact]
     public void GetChangeToken_WhenCalled_ReturnsTheNullChangeToken()
     {
-        var dataSource = new TenantKeyProviderSettingDescriptorDataSource(MockCatalog.Object);
+        var dataSource = new TenantKeyProviderSettingDescriptorDataSource(
+            MockNullChangeToken.Object,
+            MockCatalog.Object
+        );
 
         var result = dataSource.GetChangeToken();
 
-        Assert.Same(NullChangeToken.Singleton, result);
+        Assert.Same(MockNullChangeToken.Object, result);
     }
 
     #endregion
@@ -156,7 +164,10 @@ public class TenantKeyProviderSettingDescriptorDataSourceTests : BaseTests
                 new RemoteKeyProviderDescriptor { Name = "gcp-kms", CreatesKeys = false },
             ])
             .Verifiable();
-        var dataSource = new TenantKeyProviderSettingDescriptorDataSource(MockCatalog.Object);
+        var dataSource = new TenantKeyProviderSettingDescriptorDataSource(
+            MockNullChangeToken.Object,
+            MockCatalog.Object
+        );
         var descriptor = GetDescriptor(dataSource);
 
         Assert.True(descriptor.TryValidate("aws-kms", out var failure), failure);

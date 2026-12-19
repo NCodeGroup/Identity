@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Messages.Parameters;
 using NCode.Identity.OpenId.Messages.Parsers;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Endpoints.EndSession.Messages;
@@ -24,7 +25,7 @@ public class EndSessionRequestTests : BaseTests
     // list; a clone copies the parsed parameters and consults nothing.
     private void SetupKnownParameters()
     {
-        var dataSource = new DefaultCommonParameterDataSource();
+        var dataSource = new DefaultCommonParameterDataSource(NullChangeToken.Singleton);
         var knownParameters = dataSource.Collection.ToDictionary(knownParameter =>
             knownParameter.Name
         );

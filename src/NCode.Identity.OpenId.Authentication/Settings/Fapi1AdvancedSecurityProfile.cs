@@ -14,7 +14,7 @@ internal sealed class Fapi1AdvancedSecurityProfile : ISecurityProfile
 {
     // FAPI 1.0 Advanced §8.6 restricts signing to PS256 / ES256 (no EdDSA, unlike FAPI 2.0).
     private static string[] SigningAlgorithms { get; } =
-    [AlgorithmNames.DigitalSignature.RsaSsaPssSha256, AlgorithmNames.DigitalSignature.EcdsaSha256];
+    [AlgorithmCodes.DigitalSignature.RsaSsaPssSha256, AlgorithmCodes.DigitalSignature.EcdsaSha256];
 
     // FAPI 1.0 Advanced §5.2.2-14 permits only mutual-TLS or private_key_jwt client authentication.
     private static string[] TokenEndpointAuthMethods { get; } =
@@ -117,15 +117,15 @@ internal sealed class Fapi1AdvancedSecurityProfile : ISecurityProfile
         // that registers no algorithm would fail at issuance; PS256 is the compliant default (ADR-1148, ADR-1155).
         defaults.Set(
             OpenIdSettingKeys.IdTokenSignedResponseAlg,
-            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
+            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
         );
         defaults.Set(
             OpenIdSettingKeys.IntrospectionSignedResponseAlg,
-            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
+            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
         );
         defaults.Set(
             OpenIdSettingKeys.AuthorizationSignedResponseAlg,
-            AlgorithmNames.DigitalSignature.RsaSsaPssSha256
+            AlgorithmCodes.DigitalSignature.RsaSsaPssSha256
         );
 
         // FAPI 1.0 Advanced §5.2.2-6 requires support for mutual-TLS certificate-bound access tokens, so the server

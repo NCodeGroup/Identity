@@ -25,7 +25,7 @@ using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 using NCode.Mediator;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -42,7 +42,7 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
         MockMediator = CreateStrictMock<IMediator>();
         MockClientResolver = CreateStrictMock<IOpenIdClientResolver>();
         MockCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
-        MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
+        MockJwtEncoder = CreateStrictMock<IJwtEncoder>();
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
         MockClientPrincipalResolver = CreateStrictMock<IClientPrincipalResolver>();
 
@@ -69,7 +69,7 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
             TimeProvider.System,
             MockClientResolver.Object,
             MockCredentialSelector.Object,
-            MockJwtIssuer.Object,
+            MockJwtEncoder.Object,
             MockAuditEventRecorder.Object,
             MockClientPrincipalResolver.Object
         );
@@ -78,7 +78,7 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
     private Mock<IMediator> MockMediator { get; }
     private Mock<IOpenIdClientResolver> MockClientResolver { get; }
     private Mock<IClientJwtCredentialSelector> MockCredentialSelector { get; }
-    private Mock<IJwtIssuer> MockJwtIssuer { get; }
+    private Mock<IJwtEncoder> MockJwtEncoder { get; }
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
     private Mock<IClientPrincipalResolver> MockClientPrincipalResolver { get; }
     private Mock<OpenIdEnvironment> MockEnvironment { get; }
@@ -315,12 +315,12 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
             CreateLooseMock<SignatureAlgorithm>().Object
         );
         SetupCredentials(openIdClient, new ClientJwtCredentials(signingCredentials, null));
-        JwtIssuanceParameters? encoded = null;
-        MockJwtIssuer
+        JwtEncodingParameters? encoded = null;
+        MockJwtEncoder
             .Setup(x =>
-                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+                x.EncodeAsync(It.IsAny<JwtEncodingParameters>(), It.IsAny<CancellationToken>())
             )
-            .Callback<JwtIssuanceParameters, CancellationToken>(
+            .Callback<JwtEncodingParameters, CancellationToken>(
                 (parameters, _) => encoded = parameters
             )
             .ReturnsAsync("header.payload.signature")
@@ -337,7 +337,7 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
         Assert.NotNull(encoded);
         Assert.Same(signingCredentials, encoded.SigningCredentials);
         Assert.Equal(Issuer, encoded.Issuer);
-        Assert.Equal(ClientId, Assert.Single(encoded.Audiences));
+        Assert.Equal(ClientId, encoded.Audience.ToString());
         Assert.NotNull(encoded.ExtraPayloadClaims);
         Assert.Equal("principal-1", encoded.ExtraPayloadClaims["sub"]);
     }

@@ -33,14 +33,14 @@ namespace NCode.Identity.OpenId.Core.Tests.Tokens;
 // and keys an access token would actually be protected with.
 public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLifetime
 {
-    private const string Ps256 = AlgorithmNames.DigitalSignature.RsaSsaPssSha256;
-    private const string Rs256 = AlgorithmNames.DigitalSignature.RsaSha256;
-    private const string Es256 = AlgorithmNames.DigitalSignature.EcdsaSha256;
-    private const string RsaOaep256 = AlgorithmNames.KeyManagement.RsaOaep256;
-    private const string RsaOaep = AlgorithmNames.KeyManagement.RsaOaep;
-    private const string EcdhEs = AlgorithmNames.KeyManagement.EcdhEs;
-    private const string A128CbcHs256 = AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256;
-    private const string A256Gcm = AlgorithmNames.AuthenticatedEncryption.Aes256Gcm;
+    private const string Ps256 = AlgorithmCodes.DigitalSignature.RsaSsaPssSha256;
+    private const string Rs256 = AlgorithmCodes.DigitalSignature.RsaSha256;
+    private const string Es256 = AlgorithmCodes.DigitalSignature.EcdsaSha256;
+    private const string RsaOaep256 = AlgorithmCodes.KeyManagement.RsaOaep256;
+    private const string RsaOaep = AlgorithmCodes.KeyManagement.RsaOaep;
+    private const string EcdhEs = AlgorithmCodes.KeyManagement.EcdhEs;
+    private const string A128CbcHs256 = AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256;
+    private const string A256Gcm = AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm;
     private const string Jkt = OpenIdProtocol.ConfirmationMethods.JwkThumbprint;
     private const string X5tS256 = OpenIdProtocol
         .ConfirmationMethods
@@ -63,6 +63,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
         serviceCollection.AddSecretsLibrary().AddJoseLibrary();
         serviceCollection.AddSingleton<ICollectionDataSource<SettingDescriptor>>(
             sp => new DefaultSettingDescriptorDataSource(
+                sp.GetRequiredService<INullChangeToken>(),
                 sp.GetRequiredService<IAlgorithmCollectionProvider>(),
                 [],
                 [],
@@ -70,7 +71,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
             )
         );
         serviceCollection.AddSingleton<ICollectionDataSource<SettingScopeDescriptor>>(
-            sp => new DefaultSettingScopeDataSource()
+            sp => new DefaultSettingScopeDataSource(sp.GetRequiredService<INullChangeToken>())
         );
         serviceCollection.AddSettingsLibrary();
         ServiceProvider = serviceCollection.BuildServiceProvider();
@@ -361,7 +362,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
         var policy = Evaluate(client, Targeting());
 
         Assert.Same(TenantKey, policy.SigningCredentials.SecretKey);
-        Assert.Equal(Ps256, policy.SigningCredentials.SignatureAlgorithm.Name);
+        Assert.Equal(Ps256, policy.SigningCredentials.SignatureAlgorithm.Code);
     }
 
     [Fact]
@@ -382,7 +383,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
             [Rs256, Es256],
             policy.Settings.GetValue(OpenIdSettingKeys.AccessTokenSigningAlgValuesSupported)
         );
-        Assert.Equal(Rs256, policy.SigningCredentials.SignatureAlgorithm.Name);
+        Assert.Equal(Rs256, policy.SigningCredentials.SignatureAlgorithm.Code);
     }
 
     [Fact]
@@ -540,7 +541,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
 
         var credentials = Assert.IsType<JoseEncryptionCredentials>(policy.EncryptionCredentials);
         Assert.Same(ResourceServerKey, credentials.SecretKey);
-        Assert.Equal(RsaOaep256, credentials.KeyManagementAlgorithm.Name);
+        Assert.Equal(RsaOaep256, credentials.KeyManagementAlgorithm.Code);
     }
 
     [Fact]
@@ -574,7 +575,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
 
         var credentials = Assert.IsType<JoseEncryptionCredentials>(policy.EncryptionCredentials);
         Assert.Same(ResourceServerKey, credentials.SecretKey);
-        Assert.Equal(A256Gcm, credentials.AuthenticatedEncryptionAlgorithm.Name);
+        Assert.Equal(A256Gcm, credentials.AuthenticatedEncryptionAlgorithm.Code);
     }
 
     [Fact]
@@ -629,7 +630,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
 
         var credentials = Assert.IsType<JoseEncryptionCredentials>(policy.EncryptionCredentials);
         Assert.Same(tenantEncryptionKey, credentials.SecretKey);
-        Assert.Equal(EcdhEs, credentials.KeyManagementAlgorithm.Name);
+        Assert.Equal(EcdhEs, credentials.KeyManagementAlgorithm.Code);
     }
 
     [Fact]
@@ -701,7 +702,7 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
 
         var credentials = Assert.IsType<JoseEncryptionCredentials>(policy.EncryptionCredentials);
         Assert.Same(TenantKey, credentials.SecretKey);
-        Assert.Equal(RsaOaep, credentials.KeyManagementAlgorithm.Name);
+        Assert.Equal(RsaOaep, credentials.KeyManagementAlgorithm.Code);
     }
 
     [Fact]

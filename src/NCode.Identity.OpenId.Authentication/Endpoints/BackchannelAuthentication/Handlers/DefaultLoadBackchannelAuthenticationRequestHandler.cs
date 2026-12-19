@@ -79,8 +79,8 @@ internal class DefaultLoadBackchannelAuthenticationRequestHandler(
                 .UseValidationKeys(validationKeys)
                 .ValidateIssuer(openIdClient.ClientId)
                 .ValidateAudience(openIdContext.Tenant.Issuer)
-                .ValidateCertificateLifetime()
-                .ValidateTokenLifetime(options =>
+                .ValidateCertificateLifeTime()
+                .ValidateTokenLifeTime(options =>
                 {
                     // CIBA Core 1.0 §7.1.1: a signed authentication request carries 'iat', 'nbf', and 'exp', and is
                     // valid for a bounded time like any request object (ADR-1187).

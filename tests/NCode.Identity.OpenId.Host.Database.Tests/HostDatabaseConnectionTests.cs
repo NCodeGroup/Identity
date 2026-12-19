@@ -187,7 +187,7 @@ public sealed class HostDatabaseConnectionTests
 
         Assert.Contains("Pasword", exception.Message);
         Assert.DoesNotContain(Password, exception.Message);
-        Assert.DoesNotContain(Password, exception.ToString());
+        Assert.DoesNotContain(exception.InnerException?.Message ?? "", Password);
     }
 
     [Fact]

@@ -318,13 +318,6 @@ public sealed class TestRemoteKeyProvider
     }
 
     /// <inheritdoc />
-    public ValueTask<int> DecapsulateAsync(
-        RemoteDecapsulationRequest request,
-        Memory<byte> sharedSecret,
-        CancellationToken cancellationToken
-    ) => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public ValueTask<int> DeriveSharedSecretAsync(
         RemoteKeyAgreementRequest request,
         Memory<byte> sharedSecret,

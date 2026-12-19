@@ -12,11 +12,14 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// <see cref="IClientCertificateRevocationSource"/> it describes.
 /// </summary>
 // See ADR-1400.
-internal sealed class DefaultClientCertificateRevocationSourceDataSource
-    : ICollectionDataSource<ClientCertificateRevocationSourceDescriptor>
+internal sealed class DefaultClientCertificateRevocationSourceDataSource(
+    INullChangeToken nullChangeToken
+) : ICollectionDataSource<ClientCertificateRevocationSourceDescriptor>
 {
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<ClientCertificateRevocationSourceDescriptor> Collection

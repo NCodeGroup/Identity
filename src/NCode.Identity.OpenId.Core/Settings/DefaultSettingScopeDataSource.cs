@@ -13,10 +13,13 @@ namespace NCode.Identity.OpenId.Settings;
 /// an entity of its own contributes its scope through another data source, beneath the scope it inherits from.
 /// </summary>
 // See ADR-1149.
-internal class DefaultSettingScopeDataSource : ICollectionDataSource<SettingScopeDescriptor>
+internal class DefaultSettingScopeDataSource(INullChangeToken nullChangeToken)
+    : ICollectionDataSource<SettingScopeDescriptor>
 {
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<SettingScopeDescriptor> Collection

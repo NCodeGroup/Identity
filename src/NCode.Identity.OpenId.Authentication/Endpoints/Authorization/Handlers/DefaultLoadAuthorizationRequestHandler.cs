@@ -184,8 +184,8 @@ internal class DefaultLoadAuthorizationRequestHandler(
                 .UseValidationKeys(validationKeys)
                 .UseDecryptionKeys(openIdContext.Tenant.SecretsProvider.Collection)
                 .ValidateIssuer(openIdClient.ClientId)
-                .ValidateCertificateLifetime()
-                .ValidateTokenLifetime(options =>
+                .ValidateCertificateLifeTime()
+                .ValidateTokenLifeTime(options =>
                 {
                     // A request object expires, and is valid for a bounded time from its earliest 'iat' or 'nbf', so a
                     // pre-generated one cannot be held for later use; FAPI also requires 'nbf' (ADR-1187).
@@ -269,7 +269,7 @@ internal class DefaultLoadAuthorizationRequestHandler(
                 )
                 && string.Equals(
                     alg,
-                    AlgorithmNames.DigitalSignature.None,
+                    AlgorithmCodes.DigitalSignature.None,
                     StringComparison.OrdinalIgnoreCase
                 );
         }

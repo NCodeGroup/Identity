@@ -21,7 +21,7 @@ public class SettingAlgorithmsTests : BaseTests
     public void IsSelectable_WhenGivenCode_ReturnsExpected(string code, bool expected)
     {
         var mockAlgorithm = CreateStrictMock<Algorithm>();
-        mockAlgorithm.Setup(x => x.Name).Returns(code).Verifiable();
+        mockAlgorithm.Setup(x => x.Code).Returns(code).Verifiable();
 
         var result = SettingAlgorithms.IsSelectable(mockAlgorithm.Object);
 

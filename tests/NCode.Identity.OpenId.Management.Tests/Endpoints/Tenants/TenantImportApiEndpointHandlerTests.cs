@@ -278,13 +278,13 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
             .Collection;
         Assert.True(
             collection.TryGetKeyManagementAlgorithm(
-                AlgorithmNames.KeyManagement.EcdhEsAes256,
+                AlgorithmCodes.KeyManagement.EcdhEsAes256,
                 out var keyManagement
             )
         );
         Assert.True(
             collection.TryGetAuthenticatedEncryptionAlgorithm(
-                AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
+                AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm,
                 out var encryption
             )
         );
@@ -292,11 +292,11 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
         var encoder = serviceProvider
             .GetRequiredService<IJoseSerializer>()
             .CreateEncoder(
-                new JoseEncryptionParameters(encryption!)
+                new JoseEncryptionOptions(encryption!)
                 {
                     Recipients =
                     [
-                        new JoseRecipientParameters(
+                        new JoseRecipientOptions(
                             new JoseKeyManagementCredentials(transferKey, keyManagement!)
                         ),
                     ],

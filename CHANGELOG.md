@@ -6499,7 +6499,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   signing restricted to `PS256`/`ES256`/`EdDSA`, strong client authentication only (`private_key_jwt`,
   `tls_client_auth`, `self_signed_tls_client_auth`), `response_type=code` with PKCE `S256` only, required PKCE and PAR,
   and short authorization-code and PAR `request_uri` lifetimes. A tenant can mandate the profile and a client cannot
-  loosen it. `AlgorithmNames.DigitalSignature.EdDsa` names the EdDSA algorithm, implemented in the opt-in
+  loosen it. `AlgorithmCodes.DigitalSignature.EdDsa` names the EdDSA algorithm, implemented in the opt-in
   `NCode.Jose.EdDsa` package
   ([NCodeGroup/Jose ADR-1390](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1390-the-opt-in-eddsa-package-implements-ed25519-ed448-x25519-and-x448-clean-room-over-okp-keys.md)).
 

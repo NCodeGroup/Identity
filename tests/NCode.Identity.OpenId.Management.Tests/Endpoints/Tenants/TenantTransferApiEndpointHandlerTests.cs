@@ -303,7 +303,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         MockAlgorithmCollection
             .Setup(x =>
                 x.TryGetKeyManagementAlgorithm(
-                    AlgorithmNames.KeyManagement.EcdhEsAes256,
+                    AlgorithmCodes.KeyManagement.EcdhEsAes256,
                     out keyManagement
                 )
             )
@@ -312,7 +312,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         MockAlgorithmCollection
             .Setup(x =>
                 x.TryGetAuthenticatedEncryptionAlgorithm(
-                    AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
+                    AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm,
                     out encryption
                 )
             )
@@ -322,7 +322,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         MockJoseSerializer
             .Setup(x =>
                 x.CreateEncoder(
-                    It.Is<JoseEncryptionParameters>(options =>
+                    It.Is<JoseEncryptionOptions>(options =>
                         ReferenceEquals(options.EncryptionAlgorithm, MockEncryption.Object)
                         && options.Format == JoseSerializationFormat.Compact
                         && options.Recipients.Count == 1

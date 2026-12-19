@@ -89,7 +89,7 @@ internal sealed class ResponseAlgorithmCoherenceRule : IClientCoherenceRule
                 clientSettings.TryGetValue(response.EncryptedResponseEnc, out var registeredEnc)
                 && !string.IsNullOrEmpty(registeredEnc)
                     ? registeredEnc
-                    : AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256;
+                    : AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256;
 
             AddIfNotPermitted(
                 violations,

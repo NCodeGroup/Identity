@@ -100,13 +100,13 @@ public class RemoteEncryptionKeyTests
             .Collection;
         Assert.True(
             algorithmCollection.TryGetKeyManagementAlgorithm(
-                AlgorithmNames.KeyManagement.RsaOaep256,
+                AlgorithmCodes.KeyManagement.RsaOaep256,
                 out var keyManagementAlgorithm
             )
         );
         Assert.True(
             algorithmCollection.TryGetAuthenticatedEncryptionAlgorithm(
-                AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
+                AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm,
                 out var encryptionAlgorithm
             )
         );
@@ -115,7 +115,7 @@ public class RemoteEncryptionKeyTests
         const string payload = """{"sub":"alice"}""";
         var token = await joseSerializer
             .CreateEncoder(
-                new JoseEncryptionParameters(
+                new JoseEncryptionOptions(
                     new JoseEncryptionCredentials(
                         key,
                         keyManagementAlgorithm,

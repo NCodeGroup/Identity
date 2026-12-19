@@ -25,6 +25,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jwt.Validation;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Endpoints.Authorization.Handlers;
@@ -61,7 +62,7 @@ public class DefaultLoadAuthorizationRequestHandlerTests : BaseTests
     // The common parameters describe how each value a request carries is parsed.
     private void SetupKnownParameters()
     {
-        var dataSource = new DefaultCommonParameterDataSource();
+        var dataSource = new DefaultCommonParameterDataSource(NullChangeToken.Singleton);
         var knownParameters = dataSource.Collection.ToDictionary(knownParameter =>
             knownParameter.Name
         );

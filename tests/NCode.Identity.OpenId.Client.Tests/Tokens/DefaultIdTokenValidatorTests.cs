@@ -5,6 +5,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client.Tokens;
@@ -14,7 +15,7 @@ using NCode.Jose.Credentials;
 using NCode.Jose.EdDsa;
 using NCode.Jose.EdDsa.Keys;
 using NCode.Jwt;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 using NCode.Jwt.Validation;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -218,9 +219,9 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         return await ServiceProvider
-            .GetRequiredService<IJwtIssuer>()
-            .IssueAsync(
-                new JwtIssuanceParameters
+            .GetRequiredService<IJwtEncoder>()
+            .EncodeAsync(
+                new JwtEncodingParameters
                 {
                     SigningCredentials = new JoseSigningCredentials(
                         options.SigningKey ?? RsaKey,
@@ -229,7 +230,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
                     EnsureTokenLifetime = false,
                     TokenType = options.TokenType,
                     Issuer = options.Issuer,
-                    Audiences = [options.Audience],
+                    Audience = new StringValues(options.Audience),
                     IssuedAt = issuedAt,
                     NotBefore = issuedAt,
                     Expires = issuedAt + (options.ExpiresIn ?? TimeSpan.FromMinutes(5)),

@@ -53,7 +53,7 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
         serviceCollection.AddSingleton(
             new EccSignatureAlgorithmSpecification
             {
-                Name = BrainpoolAlgorithm,
+                Code = BrainpoolAlgorithm,
                 Curve = Brainpool256,
                 HashAlgorithmName = HashAlgorithmName.SHA256,
             }

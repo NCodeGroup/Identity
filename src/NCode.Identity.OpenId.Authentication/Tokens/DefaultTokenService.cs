@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Security.Claims;
+using Microsoft.Extensions.Primitives;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -18,7 +19,8 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Identity.Time;
 using NCode.Jose;
-using NCode.Jwt.Issuance;
+using NCode.Jose.Exceptions;
+using NCode.Jwt.Encoding;
 
 namespace NCode.Identity.OpenId.Authentication.Tokens;
 
@@ -29,7 +31,7 @@ internal class DefaultTokenService(
     ICryptoService cryptoService,
     IClientJwtCredentialSelector clientJwtCredentialSelector,
     IAccessTokenPolicyService accessTokenPolicyService,
-    IJwtIssuer jwtIssuer,
+    IJwtEncoder jwtEncoder,
     IPersistedGrantService persistedGrantService,
     IResourceServerCredentialResolver resourceServerCredentialResolver,
     IAuditEventRecorder auditEventRecorder
@@ -39,7 +41,7 @@ internal class DefaultTokenService(
     private IClientJwtCredentialSelector ClientJwtCredentialSelector { get; } =
         clientJwtCredentialSelector;
     private IAccessTokenPolicyService AccessTokenPolicyService { get; } = accessTokenPolicyService;
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
     private IPersistedGrantService PersistedGrantService { get; } = persistedGrantService;
     private IResourceServerCredentialResolver ResourceServerCredentialResolver { get; } =
         resourceServerCredentialResolver;
@@ -84,22 +86,6 @@ internal class DefaultTokenService(
         var filtered = claims.Where(claim => supported.Contains(claim.Type));
 
         return filtered;
-    }
-
-    // The issuer takes the subject claims as a collection: one that is already a collection passes through, and a lazy
-    // sequence is read into a list once.
-    private static IReadOnlyCollection<Claim> AsCollection(IEnumerable<Claim> claims)
-    {
-        if (claims is IReadOnlyCollection<Claim> collection)
-            return collection;
-
-        var list = new List<Claim>();
-        foreach (var claim in claims)
-        {
-            list.Add(claim);
-        }
-
-        return list;
     }
 
     private static bool IsEssentialAuthTime(IRequestClaims? requestClaims) =>
@@ -248,24 +234,18 @@ internal class DefaultTokenService(
 
         // Bind the access token audience to the resource servers resolved above (ADR-1026); fall back to the client
         // when no resource-server audience applies (for example, a scopeless token).
-        IReadOnlyList<string> audience;
+        StringValues audience;
         if (resolution.Audiences.Count > 0)
         {
-            var audienceValues = new List<string>(resolution.Audiences.Count);
-            foreach (var resolvedAudience in resolution.Audiences)
-            {
-                audienceValues.Add(resolvedAudience);
-            }
-
-            audience = audienceValues;
+            var audienceValues = resolution.Audiences.ToArray();
+            audience = new StringValues(audienceValues);
         }
         else
         {
-            audience = [openIdClient.ClientId];
+            audience = new StringValues(openIdClient.ClientId);
         }
 
-        var issuedSubjectClaims = AsCollection(effectiveClaims);
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             TokenType = settings.GetValue(OpenIdSettingKeys.AccessTokenType),
 
@@ -273,20 +253,20 @@ internal class DefaultTokenService(
             EncryptionCredentials = encryptionCredentials,
 
             Issuer = openIdTenant.Issuer,
-            Audiences = audience,
+            Audience = audience,
 
             IssuedAt = createdWhen,
             NotBefore = createdWhen,
             Expires = expiresWhen,
 
-            SubjectClaims = issuedSubjectClaims,
+            SubjectClaims = effectiveClaims,
             ExtraPayloadClaims = payloadClaims,
 
             ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
             ExtraEncryptionHeaderClaims = tokenRequest.ExtraEncryptionHeaderClaims,
         };
 
-        var jwt = await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        var jwt = await JwtEncoder.EncodeAsync(parameters, cancellationToken);
         var securityToken = new SecurityToken
         {
             TokenType = tokenContext.TokenType,
@@ -433,27 +413,26 @@ internal class DefaultTokenService(
                 ? EnsureAuthTime(openIdContext, ticket.Value, tokenRequest, filteredClaims)
                 : filteredClaims;
 
-        var issuedSubjectClaims = AsCollection(effectiveClaims);
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             SigningCredentials = signingCredentials,
             EncryptionCredentials = encryptionCredentials,
 
             Issuer = openIdTenant.Issuer,
-            Audiences = [openIdClient.ClientId],
+            Audience = openIdClient.ClientId,
 
             IssuedAt = createdWhen,
             NotBefore = createdWhen,
             Expires = expiresWhen,
 
-            SubjectClaims = issuedSubjectClaims,
+            SubjectClaims = effectiveClaims,
             ExtraPayloadClaims = payloadClaims,
 
             ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
             ExtraEncryptionHeaderClaims = tokenRequest.ExtraEncryptionHeaderClaims,
         };
 
-        var jwt = await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        var jwt = await JwtEncoder.EncodeAsync(parameters, cancellationToken);
         var securityToken = new SecurityToken
         {
             TokenType = tokenContext.TokenType,

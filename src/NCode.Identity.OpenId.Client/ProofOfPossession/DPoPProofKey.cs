@@ -30,7 +30,7 @@ internal sealed class DPoPProofKey(
         CancellationToken cancellationToken
     )
     {
-        var options = new DPoPProofCreationParameters
+        var options = new DPoPProofCreationOptions
         {
             SigningCredentials = Credentials,
             HttpMethod = method.Method,

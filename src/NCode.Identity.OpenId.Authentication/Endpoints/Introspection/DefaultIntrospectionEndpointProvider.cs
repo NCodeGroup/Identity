@@ -19,7 +19,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 using NCode.Jose.Time;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Introspection;
 
@@ -37,7 +37,7 @@ internal class DefaultIntrospectionEndpointProvider(
     IClientAuthenticationService clientAuthenticationService,
     IResourceServerCredentialResolver resourceServerCredentialResolver,
     IClientJwtCredentialSelector clientJwtCredentialSelector,
-    IJwtIssuer jwtIssuer
+    IJwtEncoder jwtEncoder
 ) : IEndpointProvider
 {
     private const string JwtResponseContentType = "application/token-introspection+jwt";
@@ -55,7 +55,7 @@ internal class DefaultIntrospectionEndpointProvider(
     private IClientJwtCredentialSelector ClientJwtCredentialSelector { get; } =
         clientJwtCredentialSelector;
 
-    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
+    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints) =>
@@ -295,7 +295,7 @@ internal class DefaultIntrospectionEndpointProvider(
             [ActiveMember] = result.Active,
         };
 
-        var parameters = new JwtIssuanceParameters
+        var parameters = new JwtEncodingParameters
         {
             TokenType = JoseTokenTypes.TokenIntrospectionJwt,
             EnsureTokenLifetime = false,
@@ -304,7 +304,7 @@ internal class DefaultIntrospectionEndpointProvider(
             EncryptionCredentials = credentials.EncryptionCredentials,
 
             Issuer = openIdContext.Tenant.Issuer,
-            Audiences = [resourceServer.Identifier],
+            Audience = resourceServer.Identifier,
             IssuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds(),
 
             ExtraPayloadClaims = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -313,6 +313,6 @@ internal class DefaultIntrospectionEndpointProvider(
             },
         };
 
-        return await JwtIssuer.IssueAsync(parameters, cancellationToken);
+        return await JwtEncoder.EncodeAsync(parameters, cancellationToken);
     }
 }

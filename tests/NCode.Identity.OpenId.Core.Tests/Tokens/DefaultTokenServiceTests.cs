@@ -22,7 +22,7 @@ using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
-using NCode.Jwt.Issuance;
+using NCode.Jwt.Encoding;
 using NCode.Mediator;
 using NCode.Secrets;
 using NCode.Secrets.Collections;
@@ -57,7 +57,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
                 .GetRequiredService<ICredentialSelector>()
                 .TryGetSigningCredentials(
                     ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>().Collection,
-                    [AlgorithmNames.DigitalSignature.RsaSsaPssSha256],
+                    [AlgorithmCodes.DigitalSignature.RsaSsaPssSha256],
                     [tenantKey],
                     out var signingCredentials
                 )
@@ -65,7 +65,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         SigningCredentials = signingCredentials;
 
         MockPolicyService = CreateStrictMock<IAccessTokenPolicyService>();
-        MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
+        MockJwtEncoder = CreateStrictMock<IJwtEncoder>();
         MockResolver = CreateStrictMock<IResourceServerCredentialResolver>();
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
         MockMediator = CreateStrictMock<IMediator>();
@@ -80,7 +80,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
             MockCryptoService.Object,
             CreateStrictMock<IClientJwtCredentialSelector>().Object,
             MockPolicyService.Object,
-            MockJwtIssuer.Object,
+            MockJwtEncoder.Object,
             MockPersistedGrantService.Object,
             MockResolver.Object,
             MockAuditEventRecorder.Object
@@ -89,7 +89,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
 
     private JoseSigningCredentials SigningCredentials { get; }
     private Mock<IAccessTokenPolicyService> MockPolicyService { get; }
-    private Mock<IJwtIssuer> MockJwtIssuer { get; }
+    private Mock<IJwtEncoder> MockJwtEncoder { get; }
     private Mock<IResourceServerCredentialResolver> MockResolver { get; }
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
     private Mock<IMediator> MockMediator { get; }
@@ -367,13 +367,13 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
             .Returns(policy)
             .Verifiable();
 
-        JwtIssuanceParameters? encoded = null;
-        MockJwtIssuer
+        JwtEncodingParameters? encoded = null;
+        MockJwtEncoder
             .Setup(x =>
-                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+                x.EncodeAsync(It.IsAny<JwtEncodingParameters>(), It.IsAny<CancellationToken>())
             )
             .Callback(
-                (JwtIssuanceParameters parameters, CancellationToken _) => encoded = parameters
+                (JwtEncodingParameters parameters, CancellationToken _) => encoded = parameters
             )
             .ReturnsAsync("access-token-jwt")
             .Verifiable();
@@ -404,7 +404,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         Assert.Null(encoded.EncryptionCredentials);
         Assert.Equal(JoseTokenTypes.AccessTokenJwt, encoded.TokenType);
         Assert.Equal(Issuer, encoded.Issuer);
-        Assert.Equal(Audience, Assert.Single(encoded.Audiences));
+        Assert.Equal(Audience, encoded.Audience.ToString());
         Assert.Equal(CreatedWhen + TimeSpan.FromMinutes(2), encoded.Expires);
     }
 

@@ -4,6 +4,7 @@
 using NCode.Identity.OpenId.Authentication.Pkce;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Pkce;
@@ -17,7 +18,10 @@ public class DefaultPkceSettingDescriptorDataSourceTests : BaseTests
         var mockProvider = CreateStrictMock<ICodeChallengeMethodCollectionProvider>();
         mockProvider.SetupGet(x => x.SupportedMethods).Returns(methodNames).Verifiable();
 
-        return new DefaultPkceSettingDescriptorDataSource(mockProvider.Object);
+        return new DefaultPkceSettingDescriptorDataSource(
+            CreateStrictMock<INullChangeToken>().Object,
+            mockProvider.Object
+        );
     }
 
     private static SettingDescriptor<IReadOnlyCollection<string>> GetDescriptor(

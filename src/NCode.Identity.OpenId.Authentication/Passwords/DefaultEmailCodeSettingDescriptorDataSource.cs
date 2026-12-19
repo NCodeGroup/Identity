@@ -17,7 +17,7 @@ namespace NCode.Identity.OpenId.Authentication.Passwords;
 /// setting is advertised.
 /// </summary>
 // See ADR-1533.
-internal class DefaultEmailCodeSettingDescriptorDataSource
+internal class DefaultEmailCodeSettingDescriptorDataSource(INullChangeToken nullChangeToken)
     : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> Tenants { get; } = [OpenIdSettingScopes.Tenant];
@@ -25,8 +25,10 @@ internal class DefaultEmailCodeSettingDescriptorDataSource
     private static ImmutableArray<string> TenantsAndConnections { get; } =
     [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Connection];
 
+    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
+
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public IChangeToken GetChangeToken() => NullChangeToken;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

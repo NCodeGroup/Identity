@@ -38,15 +38,14 @@ kind of client-signed JWT uses it through a lattice-bounded setting.**
 - **`iat` is a validated time claim.** `TokenLifetimeRequirement` validates `iat` like `nbf`: a present `iat` must be a
   valid `NumericDate` (fail closed, per
   [NCodeGroup/Jose ADR-1563](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1563-a-numericdate-and-a-whole-number-a-remote-party-sends-are-read-strictly-through-the-readers-of-ncode-jose-json.md))
-  and may not be later than the clock skew in the future. This holds for every `ValidateTokenLifetime` consumer.
-- **Optional maximum lifetime.** `MaxLifetime` (set through `ValidateTokenLifetimeOptions.MaxLifetime`; `null` means no
+  and may not be later than the clock skew in the future. This holds for every `ValidateTokenLifeTime` consumer.
+- **Optional maximum lifetime.** `MaxLifetime` (set through `ValidateTokenLifeTimeOptions.MaxLifetime`; `null` means no
   maximum) bounds `exp − start`, where the start is the earlier of `iat` and `nbf`, or the validation time plus the
   clock skew when the token asserts neither. A set maximum requires `exp`, since a token without one has an unbounded
   lifetime. Lifetime policy lives in the JWT validation requirement
-  ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)),
-  where every consumer reuses it.
+  ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)), where every consumer reuses it.
 - **A requirement can make `nbf` and `iat` mandatory.** `RequireNotBefore` and `RequireIssuedAt` on
-  `TokenLifetimeRequirement` and `ValidateTokenLifetimeOptions` make those claims mandatory, and a token without a
+  `TokenLifetimeRequirement` and `ValidateTokenLifeTimeOptions` make those claims mandatory, and a token without a
   required claim fails with a message that names it.
 - **`client_assertion_max_lifetime` bounds a client assertion.** It is a non-discoverable `TimeSpan` setting with a
   `Min` merge ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)),

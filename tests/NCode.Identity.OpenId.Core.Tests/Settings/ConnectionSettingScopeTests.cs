@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
+using NCode.LiveCollections;
 using NCode.Secrets;
 using Xunit;
 
@@ -32,7 +33,7 @@ public class ConnectionSettingScopeTests : BaseTests
         OpenIdSettingNames.LocalAccountIdentifier,
     ];
 
-    private static Dictionary<string, SettingDescriptor> CreateDescriptors()
+    private Dictionary<string, SettingDescriptor> CreateDescriptors()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -41,14 +42,16 @@ public class ConnectionSettingScopeTests : BaseTests
             .BuildServiceProvider()
             .GetRequiredService<IAlgorithmCollectionProvider>();
 
+        var nullChangeToken = CreateStrictMock<INullChangeToken>().Object;
         var core = new DefaultSettingDescriptorDataSource(
+            nullChangeToken,
             algorithms,
             [],
             [],
             new DefaultUiLocaleCatalog([])
         );
-        var password = new DefaultPasswordSettingDescriptorDataSource();
-        var emailCode = new DefaultEmailCodeSettingDescriptorDataSource();
+        var password = new DefaultPasswordSettingDescriptorDataSource(nullChangeToken);
+        var emailCode = new DefaultEmailCodeSettingDescriptorDataSource(nullChangeToken);
 
         return core
             .Collection.Concat(password.Collection)
@@ -59,7 +62,9 @@ public class ConnectionSettingScopeTests : BaseTests
     [Fact]
     public void Collection_WhenEnumerated_ContainsConnectionBeneathTenant()
     {
-        var dataSource = new DefaultSettingScopeDataSource();
+        var dataSource = new DefaultSettingScopeDataSource(
+            CreateStrictMock<INullChangeToken>().Object
+        );
 
         var scope = Assert.Single(
             dataSource.Collection,

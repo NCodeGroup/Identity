@@ -46,12 +46,18 @@ internal class DefaultDPoPProofValidator(
             AccessToken = request.AccessToken,
         };
 
-        var validation = ProofService.ValidateProof(request.ProofJwt, parameters);
-        if (validation is not { IsValid: true, Proof: { } proof })
+        if (
+            !ProofService.TryValidateProof(
+                request.ProofJwt,
+                parameters,
+                out var proof,
+                out var error
+            )
+        )
         {
             throw errorFactory
                 .Create(OpenIdProtocol.ErrorCodes.InvalidDPoPProof)
-                .WithDescription(validation.FailureReason)
+                .WithDescription(error)
                 .WithStatusCode(StatusCodes.Status400BadRequest)
                 .AsException();
         }

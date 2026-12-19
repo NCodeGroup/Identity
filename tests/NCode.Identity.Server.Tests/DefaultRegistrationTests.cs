@@ -1364,7 +1364,11 @@ public sealed class DefaultRegistrationTests : BaseTests
             exception.Message,
             StringComparison.Ordinal
         );
-        Assert.Contains("'Unknown'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "'SecretProtection:RemoteKeys:Unknown'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     #endregion

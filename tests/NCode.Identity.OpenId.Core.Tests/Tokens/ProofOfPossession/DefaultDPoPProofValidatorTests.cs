@@ -15,6 +15,7 @@ using NCode.Identity.Settings;
 using NCode.Jose.DPoP;
 using NCode.Jwk;
 using Xunit;
+using IDPoPNonceService = NCode.Identity.OpenId.Authentication.Tokens.IDPoPNonceService;
 
 namespace NCode.Identity.OpenId.Core.Tests.Tokens.ProofOfPossession;
 
@@ -85,7 +86,7 @@ public class DefaultDPoPProofValidatorTests : BaseTests
     {
         MockProofService
             .Setup(x =>
-                x.TryValidateProof(
+                x.ValidateProof(
                     ProofJwt,
                     It.Is<DPoPProofValidationParameters>(p =>
                         p.HttpMethod == HttpMethod
@@ -93,12 +94,17 @@ public class DefaultDPoPProofValidatorTests : BaseTests
                         && p.AccessToken == "access-token"
                         && p.Lifetime == Lifetime
                         && p.AllowedAlgorithms.SequenceEqual(new[] { "ES256" })
-                    ),
-                    out proof,
-                    out error
+                    )
                 )
             )
-            .Returns(proof is not null)
+            .Returns(
+                proof is null
+                    ? DPoPProofValidationResult.Fail(
+                        DPoPValidationFailureCodes.InvalidProof,
+                        error ?? "The proof is invalid."
+                    )
+                    : DPoPProofValidationResult.Success(proof)
+            )
             .Verifiable();
     }
 

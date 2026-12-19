@@ -20,13 +20,10 @@ namespace NCode.Identity.OpenId.Teams;
 // See ADR-1418.
 // See ADR-1426.
 // See ADR-1536.
-internal class TeamSettingDescriptorDataSource(INullChangeToken nullChangeToken)
-    : ICollectionDataSource<SettingDescriptor>
+internal class TeamSettingDescriptorDataSource : ICollectionDataSource<SettingDescriptor>
 {
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

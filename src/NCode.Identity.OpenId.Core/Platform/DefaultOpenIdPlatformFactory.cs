@@ -1,10 +1,13 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Disposables;
 using NCode.Identity.OpenId.Environments;
+using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
@@ -12,6 +15,7 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
 using NCode.LiveCollections;
+using NCode.LiveCollections.PeriodicPolling;
 using NCode.PropertyBag;
 
 namespace NCode.Identity.OpenId.Platform;
@@ -30,7 +34,8 @@ internal class DefaultOpenIdPlatformFactory(
     IStoreManagerFactory storeManagerFactory,
     ICollectionDataSourceFactory collectionDataSourceFactory,
     IReadOnlySettingCollectionProviderFactory settingCollectionProviderFactory,
-    ISecurityProfileCatalog securityProfileCatalog
+    ISecurityProfileCatalog securityProfileCatalog,
+    ILogger<DefaultOpenIdPlatformFactory> logger
 ) : IOpenIdPlatformFactory
 {
     // Read on use: Value runs the OpenIdOptions validators, which construct the client-authentication handlers, which depend on this factory (ADR-1204).
@@ -43,6 +48,11 @@ internal class DefaultOpenIdPlatformFactory(
     private IReadOnlySettingCollectionProviderFactory SettingCollectionProviderFactory { get; } =
         settingCollectionProviderFactory;
     private ISecurityProfileCatalog SecurityProfileCatalog { get; } = securityProfileCatalog;
+
+    /// <summary>
+    /// Gets the logger that reports a refresh of the platform's settings on the timer that failed.
+    /// </summary>
+    private ILogger<DefaultOpenIdPlatformFactory> Logger { get; } = logger;
 
     /// <inheritdoc />
     public async ValueTask<OpenIdPlatform> CreateAsync(
@@ -65,7 +75,7 @@ internal class DefaultOpenIdPlatformFactory(
 
             // Until the merged provider owns them, a failure disposes the data sources that exist.
             var dataSources = new List<object>(2) { rootSettingsDataSource };
-            RefreshableSettingsCollectionDataSource platformSettingsDataSource;
+            IRefreshableCollectionDataSource<Setting> platformSettingsDataSource;
             IReadOnlySettingCollectionProvider settingsProvider;
             try
             {
@@ -215,7 +225,9 @@ internal class DefaultOpenIdPlatformFactory(
     /// <summary>
     /// Used to create a data source for the platform's settings that are persisted in a store.
     /// </summary>
-    protected internal virtual ValueTask<RefreshableSettingsCollectionDataSource> CreatePlatformSettingsDataSourceAsync(
+    protected internal virtual ValueTask<
+        IRefreshableCollectionDataSource<Setting>
+    > CreatePlatformSettingsDataSourceAsync(
         OpenIdEnvironment openIdEnvironment,
         PersistedPlatform persistedPlatform,
         IPropertyBag propertyBag,
@@ -231,42 +243,53 @@ internal class DefaultOpenIdPlatformFactory(
             jsonOptions
         );
 
-        Func<CancellationToken, ValueTask<IReadOnlyCollection<Setting>?>> loadChangedSettingsAsync =
-            ct => LoadChangedSettingsAsync(openIdEnvironment, persistedPlatform, ct);
-
         // A committed change is read at once through OpenIdPlatform.RefreshSettingsAsync; the interval is the fallback
         // (ADR-1412).
-        var dataSource = ActivatorUtilities.CreateInstance<RefreshableSettingsCollectionDataSource>(
-            ServiceProvider,
+        var refreshState = new PlatformSettingsRefreshState(openIdEnvironment, persistedPlatform);
+        var dataSource = CollectionDataSourceFactory.CreatePeriodicPolling(
+            refreshState,
             initialSettings,
-            loadChangedSettingsAsync,
-            Options.Platform.SettingsPeriodicRefreshInterval
+            Options.Platform.SettingsPeriodicRefreshInterval,
+            RefreshSettingsAsync,
+            HandleRefreshExceptionAsync
         );
 
         return ValueTask.FromResult(dataSource);
     }
 
-    private async ValueTask<IReadOnlyCollection<Setting>?> LoadChangedSettingsAsync(
-        OpenIdEnvironment openIdEnvironment,
-        PersistedPlatform persistedPlatform,
+    /// <summary>
+    /// Reads the platform's persisted settings again for the periodic polling data source.
+    /// </summary>
+    /// <param name="state">The environment and the persisted platform that the refresh reads and updates.</param>
+    /// <param name="current">The settings the data source holds now.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the refresh.</param>
+    /// <returns>
+    /// Unchanged when the platform has no settings row or its concurrency token matches the one the last refresh read;
+    /// otherwise the expanded settings of the newer row, which also replaces the row on the persisted platform.
+    /// </returns>
+    private async ValueTask<RefreshCollectionResult<Setting>> RefreshSettingsAsync(
+        PlatformSettingsRefreshState state,
+        IReadOnlyCollection<Setting> current,
         CancellationToken cancellationToken
     )
     {
+        var persistedPlatform = state.PersistedPlatform;
+
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IPlatformStore>();
 
         var newSettings = await store.GetSettingsOrDefaultAsync(cancellationToken);
         if (newSettings is null)
-            return null;
+            return RefreshCollectionResultFactory.Unchanged<Setting>();
 
         var prevSettings = persistedPlatform.Settings;
         var prevConcurrencyToken = prevSettings.ConcurrencyToken;
         var newConcurrencyToken = newSettings.ConcurrencyToken;
 
         if (string.Equals(prevConcurrencyToken, newConcurrencyToken, StringComparison.Ordinal))
-            return null;
+            return RefreshCollectionResultFactory.Unchanged<Setting>();
 
-        var jsonOptions = openIdEnvironment.JsonSerializerOptions;
+        var jsonOptions = state.OpenIdEnvironment.JsonSerializerOptions;
         var settings = SecurityProfileCatalog.Expand(
             newSettings.Value,
             OpenIdSettingScopes.Platform,
@@ -276,6 +299,21 @@ internal class DefaultOpenIdPlatformFactory(
         // update the state after successfully deserializing the settings
         persistedPlatform.Settings = newSettings;
 
-        return settings;
+        return RefreshCollectionResultFactory.Changed(settings);
+    }
+
+    /// <summary>
+    /// Logs a refresh on the timer that failed. The current settings stay in force and polling goes on; a failure of an
+    /// on-demand refresh reaches its caller instead.
+    /// </summary>
+    /// <param name="exception">The captured exception of the failed refresh.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that is canceled when the data source is disposed.</param>
+    private ValueTask HandleRefreshExceptionAsync(
+        ExceptionDispatchInfo exception,
+        CancellationToken cancellationToken
+    )
+    {
+        Logger.PlatformSettingsRefreshFailed(exception.SourceException);
+        return ValueTask.CompletedTask;
     }
 }

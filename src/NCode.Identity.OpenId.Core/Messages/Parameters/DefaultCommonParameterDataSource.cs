@@ -9,13 +9,10 @@ namespace NCode.Identity.OpenId.Messages.Parameters;
 /// <summary>
 /// Provides the default implementation for a data source collection of <see cref="KnownParameter"/> instances supported by this library.
 /// </summary>
-internal class DefaultCommonParameterDataSource(INullChangeToken nullChangeToken)
-    : ICollectionDataSource<KnownParameter>
+internal class DefaultCommonParameterDataSource : ICollectionDataSource<KnownParameter>
 {
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<KnownParameter> Collection

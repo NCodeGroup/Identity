@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Moq;
 using NCode.Identity.OpenId.Messages.Parameters;
 using NCode.LiveCollections;
 using Xunit;
@@ -10,20 +9,18 @@ namespace NCode.Identity.OpenId.Core.Tests.Messages.Parameters;
 
 public class DefaultCommonParameterDataSourceTests : BaseTests
 {
-    private Mock<INullChangeToken> MockNullChangeToken { get; }
     private DefaultCommonParameterDataSource DataSource { get; }
 
     public DefaultCommonParameterDataSourceTests()
     {
-        MockNullChangeToken = CreateStrictMock<INullChangeToken>();
-        DataSource = new DefaultCommonParameterDataSource(MockNullChangeToken.Object);
+        DataSource = new DefaultCommonParameterDataSource();
     }
 
     [Fact]
-    public void GetChangeToken_Called_ReturnsMockNullChangeToken()
+    public void GetChangeToken_Called_ReturnsNullChangeToken()
     {
         var result = DataSource.GetChangeToken();
-        Assert.Same(MockNullChangeToken.Object, result);
+        Assert.Same(NullChangeToken.Singleton, result);
     }
 
     [Fact]

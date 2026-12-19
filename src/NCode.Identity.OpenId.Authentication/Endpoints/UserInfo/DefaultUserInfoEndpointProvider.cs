@@ -18,7 +18,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 using NCode.Jose.Time;
-using NCode.Jwt.Encoding;
+using NCode.Jwt.Issuance;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.UserInfo;
 
@@ -42,7 +42,7 @@ internal class DefaultUserInfoEndpointProvider(
     TimeProvider timeProvider,
     IOpenIdClientResolver clientResolver,
     IClientJwtCredentialSelector clientJwtCredentialSelector,
-    IJwtEncoder jwtEncoder,
+    IJwtIssuer jwtIssuer,
     IAuditEventRecorder auditEventRecorder,
     IClientPrincipalResolver clientPrincipalResolver
 ) : IEndpointProvider
@@ -60,7 +60,7 @@ internal class DefaultUserInfoEndpointProvider(
     private IClientJwtCredentialSelector ClientJwtCredentialSelector { get; } =
         clientJwtCredentialSelector;
 
-    private IJwtEncoder JwtEncoder { get; } = jwtEncoder;
+    private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
 
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
@@ -222,13 +222,13 @@ internal class DefaultUserInfoEndpointProvider(
         var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var lifetime = openIdClient.Settings.GetValue(OpenIdSettingKeys.IdTokenLifetime);
 
-        var parameters = new JwtEncodingParameters
+        var parameters = new JwtIssuanceParameters
         {
             SigningCredentials = credentials.SigningCredentials,
             EncryptionCredentials = credentials.EncryptionCredentials,
 
             Issuer = openIdContext.Tenant.Issuer,
-            Audience = openIdClient.ClientId,
+            Audiences = [openIdClient.ClientId],
 
             IssuedAt = issuedAt,
             NotBefore = issuedAt,
@@ -237,7 +237,7 @@ internal class DefaultUserInfoEndpointProvider(
             ExtraPayloadClaims = result.Claims,
         };
 
-        return await JwtEncoder.EncodeAsync(parameters, cancellationToken);
+        return await JwtIssuer.IssueAsync(parameters, cancellationToken);
     }
 
     // A token that authenticated but names no client the tenant serves discloses nothing; the tenant's settings decide

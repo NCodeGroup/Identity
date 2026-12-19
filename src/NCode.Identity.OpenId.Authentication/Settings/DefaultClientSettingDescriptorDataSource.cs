@@ -17,19 +17,16 @@ namespace NCode.Identity.OpenId.Authentication.Settings;
 /// </summary>
 // See ADR-1140 and ADR-1145.
 internal class DefaultClientSettingDescriptorDataSource(
-    INullChangeToken nullChangeToken,
     IClientAuthenticationMethodCatalog clientAuthenticationMethodCatalog
 ) : ICollectionDataSource<SettingDescriptor>
 {
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     private IClientAuthenticationMethodCatalog ClientAuthenticationMethodCatalog { get; } =
         clientAuthenticationMethodCatalog;
 
     private IReadOnlyList<string> AuthMethods => ClientAuthenticationMethodCatalog.MethodNames;
 
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

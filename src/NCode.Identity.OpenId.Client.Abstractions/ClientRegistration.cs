@@ -171,7 +171,7 @@ public sealed class ClientRegistration(
             if (
                 string.Equals(
                     algorithm,
-                    AlgorithmCodes.DigitalSignature.None,
+                    AlgorithmNames.DigitalSignature.None,
                     StringComparison.OrdinalIgnoreCase
                 )
             )

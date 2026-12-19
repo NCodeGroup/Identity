@@ -18,19 +18,16 @@ namespace NCode.Identity.OpenId.Authentication.Pkce;
 /// </summary>
 // See ADR-1144 and ADR-1140.
 internal class DefaultPkceSettingDescriptorDataSource(
-    INullChangeToken nullChangeToken,
     ICodeChallengeMethodCollectionProvider codeChallengeMethodCollectionProvider
 ) : ICollectionDataSource<SettingDescriptor>
 {
     private static string[] DefaultMethods { get; } = [OpenIdProtocol.CodeChallengeMethods.S256];
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     private ImmutableArray<string> MethodNames { get; } =
     [.. codeChallengeMethodCollectionProvider.SupportedMethods.Order(StringComparer.Ordinal)];
 
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

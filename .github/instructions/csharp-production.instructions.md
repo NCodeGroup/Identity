@@ -1100,7 +1100,7 @@ invariants, and the Law of Demeter. The family adds:
   lives in an `*.Abstractions` package; the pure form rules of the values a contract carries do. See
   [ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md).
 - **Bound a received JWT's lifetime through the lifetime requirement, never with ad-hoc `exp` arithmetic.** Cap a
-  client-supplied JWT (assertion, request object) with `ValidateTokenLifeTime(o => o.MaxLifetime = …)`, fed from a
+  client-supplied JWT (assertion, request object) with `ValidateTokenLifetime(o => o.MaxLifetime = …)`, fed from a
   `Min`-merged `*_max_lifetime` setting; it measures from the earliest asserted `iat`/`nbf` (or now plus skew), so the
   client cannot game it. A replay record for such a JWT is retained until `exp` plus the **effective** `clock_skew`, not
   a fixed margin. See

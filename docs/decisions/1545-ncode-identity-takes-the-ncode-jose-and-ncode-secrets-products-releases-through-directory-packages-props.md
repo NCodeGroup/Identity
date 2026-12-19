@@ -22,9 +22,10 @@ decision 6).
 **NCode.Identity takes each release of the NCode.Jose and NCode.Secrets products from nuget.org by pinning every
 package of that product at that release in `Directory.Packages.props`.**
 
-1. **One release per product.** Every package of a product is pinned at one version, the newest stable one nuget.org
-   lists when a plan takes it, also a package no project references. NCode.Secrets is pinned at the release the pinned
-   NCode.Jose release depends on, or a later one.
+1. **One release per product.** Every package of a product is pinned at one version, also a package no project
+   references: the newest stable release nuget.org lists when a plan takes it, or the release candidate of a product's
+   next major version when the plan that takes it names that release candidate. NCode.Secrets is pinned at the release
+   the pinned NCode.Jose release depends on, or a later one.
 2. **Taking a release is a plan.** A plan whose first step is `Take NCodeGroup/Jose <version>` or
    `Take NCodeGroup/Secrets <version>` raises that product's pins, and each pin of a dependency below the version a
    product package names; Dependabot's pull requests raise them as for any package. A release of NCode.Jose that takes
@@ -57,3 +58,4 @@ package of that product at that release in `Directory.Packages.props`.**
 - [#1012](https://github.com/NCodeGroup/identity/issues/1012) (this decision)
 - [#1047](https://github.com/NCodeGroup/identity/issues/1047) (builds it)
 - [#1106](https://github.com/NCodeGroup/identity/issues/1106) (pins NCode.Secrets)
+- [#1132](https://github.com/NCodeGroup/identity/issues/1132) (takes NCode.Jose 1.0.0-rc.1)

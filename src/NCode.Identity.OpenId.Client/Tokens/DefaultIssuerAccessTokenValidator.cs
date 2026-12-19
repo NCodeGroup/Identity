@@ -89,7 +89,7 @@ internal class DefaultIssuerAccessTokenValidator(
                 .ValidateTokenType(request.TokenType)
                 .ValidateIssuer(issuer)
                 .ValidateAudience(audience)
-                .ValidateTokenLifeTime();
+                .ValidateTokenLifetime();
 
             var result = await JwtValidator.ValidateAsync(token, parameters, cancellationToken);
             if (!result.IsValid)

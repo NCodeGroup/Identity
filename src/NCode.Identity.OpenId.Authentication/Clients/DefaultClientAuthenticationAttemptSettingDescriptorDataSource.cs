@@ -16,16 +16,13 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// has a default, so the limits hold unless a tenant changes them, and is not advertised.
 /// </summary>
 // See ADR-1399.
-internal sealed class DefaultClientAuthenticationAttemptSettingDescriptorDataSource(
-    INullChangeToken nullChangeToken
-) : ICollectionDataSource<SettingDescriptor>
+internal sealed class DefaultClientAuthenticationAttemptSettingDescriptorDataSource
+    : ICollectionDataSource<SettingDescriptor>
 {
     private static ImmutableArray<string> Tenants { get; } = [OpenIdSettingScopes.Tenant];
 
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<SettingDescriptor> Collection

@@ -12,13 +12,11 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// name of the <see cref="IClientAuthenticationHandler"/> that authenticates the method.
 /// </summary>
 // See ADR-1145.
-internal sealed class DefaultClientAuthenticationMethodDataSource(INullChangeToken nullChangeToken)
+internal sealed class DefaultClientAuthenticationMethodDataSource
     : ICollectionDataSource<ClientAuthenticationMethodDescriptor>
 {
-    private INullChangeToken NullChangeToken { get; } = nullChangeToken;
-
     /// <inheritdoc />
-    public IChangeToken GetChangeToken() => NullChangeToken;
+    public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
 
     /// <inheritdoc />
     public IEnumerable<ClientAuthenticationMethodDescriptor> Collection

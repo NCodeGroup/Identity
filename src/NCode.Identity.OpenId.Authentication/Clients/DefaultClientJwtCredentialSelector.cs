@@ -129,7 +129,7 @@ internal class DefaultClientJwtCredentialSelector(
             settings.TryGetValue(protectionSettings.EncryptedResponseEnc, out var registeredEnc)
             && !string.IsNullOrEmpty(registeredEnc)
                 ? registeredEnc
-                : AlgorithmCodes.AuthenticatedEncryption.Aes128CbcHmacSha256;
+                : AlgorithmNames.AuthenticatedEncryption.Aes128CbcHmacSha256;
 
         EnsurePermitted(
             openIdContext,

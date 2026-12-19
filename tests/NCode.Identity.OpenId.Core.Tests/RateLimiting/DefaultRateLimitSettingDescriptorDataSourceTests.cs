@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using NCode.Identity.OpenId.Authentication.RateLimiting;
-using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
 
 public class DefaultRateLimitSettingDescriptorDataSourceTests : BaseTests
 {
-    private DefaultRateLimitSettingDescriptorDataSource CreateDataSource() =>
-        new(CreateStrictMock<INullChangeToken>().Object);
+    private static DefaultRateLimitSettingDescriptorDataSource CreateDataSource() => new();
 
     #region Collection Property Tests
 

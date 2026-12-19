@@ -16,6 +16,5 @@
 
     <ItemGroup>
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
-        <PackageReference Include="NCode.Disposables" />
     </ItemGroup>
 </Project>

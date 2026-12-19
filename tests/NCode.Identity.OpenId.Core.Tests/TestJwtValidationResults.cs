@@ -21,7 +21,7 @@ internal static class TestJwtValidationResults
     )
     {
         var payload = JsonSerializer.SerializeToElement(payloadObject);
-        var compactJwt = new CompactJwt("JWS", default, encodedToken, []);
+        var compactJwt = new CompactJoseToken("JWS", default, encodedToken, []);
         var decodedJwt = new DecodedJwt(compactJwt, payload, signingKey: null!);
         return JwtValidationResult.Success(
             new JwtValidationParameters(),

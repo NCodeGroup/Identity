@@ -26,6 +26,7 @@
     <ItemGroup>
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
         <PackageReference Include="NCode.Buffers" />
+        <PackageReference Include="NCode.LiveCollections" />
         <PackageReference Include="Nerdbank.Streams" />
     </ItemGroup>
 </Project>

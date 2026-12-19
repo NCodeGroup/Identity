@@ -1,11 +1,14 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Identity.OpenId.Environments;
+using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Platform;
@@ -14,6 +17,7 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
 using NCode.LiveCollections;
+using NCode.LiveCollections.PeriodicPolling;
 using NCode.PropertyBag;
 using Xunit;
 
@@ -21,7 +25,7 @@ namespace NCode.Identity.OpenId.Core.Tests.Platform;
 
 public class DefaultOpenIdPlatformFactoryTests : BaseTests
 {
-    private static TimeSpan Interval { get; } = TimeSpan.FromMinutes(5.0);
+    private static TimeSpan Interval { get; } = TimeSpan.FromMinutes(7.0);
 
     #region Constructor Tests
 
@@ -36,7 +40,8 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             CreateStrictMock<IStoreManagerFactory>().Object,
             CreateStrictMock<ICollectionDataSourceFactory>().Object,
             CreateStrictMock<IReadOnlySettingCollectionProviderFactory>().Object,
-            CreateStrictMock<ISecurityProfileCatalog>().Object
+            CreateStrictMock<ISecurityProfileCatalog>().Object,
+            CreateLooseMock<ILogger<DefaultOpenIdPlatformFactory>>().Object
         );
 
         Assert.NotNull(factory);
@@ -53,26 +58,16 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         mockEnvironment.Setup(x => x.PropertyBag).Returns(new PropertyBagDictionary()).Verifiable();
 
         var mockRootDataSource = CreateStrictMock<IDisposableCollectionDataSource<Setting>>();
-        mockRootDataSource.Setup(x => x.Dispose()).Verifiable();
-
-        var mockTimer = CreateStrictMock<ITimer>();
-        mockTimer.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
-
-        var mockTimeProvider = CreateStrictMock<TimeProvider>();
-        mockTimeProvider
-            .Setup(x =>
-                x.CreateTimer(It.IsAny<TimerCallback>(), It.IsAny<object?>(), Interval, Interval)
-            )
-            .Returns(mockTimer.Object)
+        mockRootDataSource
+            .Setup(x => x.DisposeAsync())
+            .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        var platformSettingsDataSource = new RefreshableSettingsCollectionDataSource(
-            [],
-            _ => ValueTask.FromResult<IReadOnlyCollection<Setting>?>(null),
-            Interval,
-            mockTimeProvider.Object,
-            CreateLooseMock<ILogger<RefreshableSettingsCollectionDataSource>>().Object
-        );
+        var mockPlatformDataSource = CreateStrictMock<IRefreshableCollectionDataSource<Setting>>();
+        mockPlatformDataSource
+            .Setup(x => x.DisposeAsync())
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
 
         var mockProviderFactory = CreateStrictMock<IReadOnlySettingCollectionProviderFactory>();
         mockProviderFactory
@@ -84,14 +79,12 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             this,
             mockProviderFactory.Object,
             mockRootDataSource.Object,
-            platformSettingsDataSource
+            mockPlatformDataSource.Object
         );
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             factory.CreateAsync(mockEnvironment.Object, CancellationToken.None).AsTask()
         );
-
-        Assert.Throws<ObjectDisposedException>(() => platformSettingsDataSource.GetChangeToken());
     }
 
     private async ValueTask<(
@@ -100,7 +93,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         TestablePlatformFactory Factory,
         OpenIdPlatform Created,
         OpenIdPlatform Result,
-        RefreshableSettingsCollectionDataSource DataSource
+        Mock<IRefreshableCollectionDataSource<Setting>> DataSource
     )> CreatePlatformAsync(CancellationToken cancellationToken)
     {
         var markerKey = new PropertyBagKey<string>("Marker");
@@ -112,24 +105,13 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
 
         var mockRootDataSource = CreateStrictMock<IDisposableCollectionDataSource<Setting>>();
 
-        var mockTimer = CreateStrictMock<ITimer>();
-        mockTimer.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
-
-        var mockTimeProvider = CreateStrictMock<TimeProvider>();
-        mockTimeProvider
-            .Setup(x =>
-                x.CreateTimer(It.IsAny<TimerCallback>(), It.IsAny<object?>(), Interval, Interval)
-            )
-            .Returns(mockTimer.Object)
+        var platformSettingsDataSource = CreateStrictMock<
+            IRefreshableCollectionDataSource<Setting>
+        >();
+        platformSettingsDataSource
+            .Setup(x => x.DisposeAsync())
+            .Returns(ValueTask.CompletedTask)
             .Verifiable();
-
-        var platformSettingsDataSource = new RefreshableSettingsCollectionDataSource(
-            [],
-            _ => ValueTask.FromResult<IReadOnlyCollection<Setting>?>(null),
-            Interval,
-            mockTimeProvider.Object,
-            CreateLooseMock<ILogger<RefreshableSettingsCollectionDataSource>>().Object
-        );
 
         var mockProviderFactory = CreateStrictMock<IReadOnlySettingCollectionProviderFactory>();
         mockProviderFactory
@@ -144,7 +126,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             this,
             mockProviderFactory.Object,
             mockRootDataSource.Object,
-            platformSettingsDataSource,
+            platformSettingsDataSource.Object,
             createdPlatform
         );
 
@@ -166,7 +148,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             bag => Assert.Same(envBag, Assert.IsType<LayeredPropertyBag>(bag).Parent)
         );
 
-        await platformSettingsDataSource.DisposeAsync();
+        await platformSettingsDataSource.Object.DisposeAsync();
     }
 
     [Fact]
@@ -181,7 +163,261 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         Assert.NotSame(envBag, platformBag);
         Assert.Equal("environment", platformBag.GetValue(markerKey));
 
-        await platformSettingsDataSource.DisposeAsync();
+        await platformSettingsDataSource.Object.DisposeAsync();
+    }
+
+    #endregion
+
+    #region CreatePlatformSettingsDataSourceAsync Tests
+
+    private sealed class PollingCapture
+    {
+        public object? State { get; set; }
+        public TimeSpan Interval { get; set; }
+        public Delegate? Refresh { get; set; }
+        public HandleExceptionCallback? HandleException { get; set; }
+    }
+
+    private (
+        DefaultOpenIdPlatformFactory Factory,
+        Mock<ISecurityProfileCatalog> Catalog,
+        Mock<IStoreManagerFactory> StoreManagerFactory,
+        FakeLogger<DefaultOpenIdPlatformFactory> Logger,
+        Mock<IRefreshableCollectionDataSource<Setting>> DataSource,
+        PollingCapture Capture
+    ) CreatePollingFactory()
+    {
+        var capture = new PollingCapture();
+        var dataSource = CreateStrictMock<IRefreshableCollectionDataSource<Setting>>();
+        var dataSourceFactory = CreateStrictMock<ICollectionDataSourceFactory>();
+        dataSourceFactory
+            .Setup(x =>
+                x.CreatePeriodicPolling<Setting, It.IsAnyType>(
+                    It.IsAny<It.IsAnyType>(),
+                    It.IsAny<IReadOnlyCollection<Setting>>(),
+                    It.IsAny<TimeSpan>(),
+                    It.IsAny<RefreshCollectionCallback<Setting, It.IsAnyType>>(),
+                    It.IsAny<HandleExceptionCallback?>()
+                )
+            )
+            .Callback(
+                new InvocationAction(invocation =>
+                {
+                    capture.State = invocation.Arguments[0];
+                    capture.Interval = Assert.IsType<TimeSpan>(invocation.Arguments[2]);
+                    capture.Refresh = Assert.IsAssignableFrom<Delegate>(invocation.Arguments[3]);
+                    capture.HandleException = invocation.Arguments[4] as HandleExceptionCallback;
+                })
+            )
+            .Returns(dataSource.Object)
+            .Verifiable();
+
+        var catalog = CreateStrictMock<ISecurityProfileCatalog>();
+        var storeManagerFactory = CreateStrictMock<IStoreManagerFactory>();
+        var logger = new FakeLogger<DefaultOpenIdPlatformFactory>();
+        var factory = new DefaultOpenIdPlatformFactory(
+            Options.Create(
+                new OpenIdOptions { Platform = { SettingsPeriodicRefreshInterval = Interval } }
+            ),
+            CreateStrictMock<IServiceProvider>().Object,
+            storeManagerFactory.Object,
+            dataSourceFactory.Object,
+            CreateStrictMock<IReadOnlySettingCollectionProviderFactory>().Object,
+            catalog.Object,
+            logger
+        );
+        return (factory, catalog, storeManagerFactory, logger, dataSource, capture);
+    }
+
+    private Mock<OpenIdEnvironment> CreateEnvironment()
+    {
+        var mockEnvironment = CreateStrictMock<OpenIdEnvironment>();
+        mockEnvironment
+            .Setup(x => x.JsonSerializerOptions)
+            .Returns(new JsonSerializerOptions())
+            .Verifiable();
+        return mockEnvironment;
+    }
+
+    private static async ValueTask<RefreshCollectionResult<Setting>> InvokeRefreshAsync(
+        PollingCapture capture,
+        CancellationToken cancellationToken
+    )
+    {
+        var refresh = Assert.IsAssignableFrom<Delegate>(capture.Refresh);
+        var pending = refresh.DynamicInvoke(capture.State, new List<Setting>(), cancellationToken);
+        return await Assert.IsType<ValueTask<RefreshCollectionResult<Setting>>>(pending);
+    }
+
+    [Fact]
+    public async Task CreatePlatformSettingsDataSourceAsync_WhenCalled_PollsTheExpandedSettingsAtTheConfiguredInterval()
+    {
+        var (factory, catalog, _, _, dataSource, capture) = CreatePollingFactory();
+        var platform = CreatePlatform();
+        IReadOnlyCollection<Setting> expanded = [];
+        catalog
+            .Setup(x =>
+                x.Expand(
+                    It.Is<JsonElement>(v => JsonElement.DeepEquals(v, platform.Settings.Value)),
+                    OpenIdSettingScopes.Platform,
+                    It.IsAny<JsonSerializerOptions>()
+                )
+            )
+            .Returns(expanded)
+            .Verifiable();
+        var mockEnvironment = CreateEnvironment();
+
+        var result = await factory.CreatePlatformSettingsDataSourceAsync(
+            mockEnvironment.Object,
+            platform,
+            new PropertyBagDictionary(),
+            CancellationToken.None
+        );
+
+        Assert.Same(dataSource.Object, result);
+        Assert.Equal(Interval, capture.Interval);
+        Assert.NotNull(capture.HandleException);
+    }
+
+    [Fact]
+    public async Task Refresh_WhenTheSettingsAreUnchanged_ReturnsUnchanged()
+    {
+        var (factory, catalog, storeManagerFactory, _, _, capture) = CreatePollingFactory();
+        var platform = CreatePlatform();
+        catalog
+            .Setup(x =>
+                x.Expand(
+                    It.IsAny<JsonElement>(),
+                    OpenIdSettingScopes.Platform,
+                    It.IsAny<JsonSerializerOptions>()
+                )
+            )
+            .Returns([])
+            .Verifiable();
+        var (storeManager, store) = CreateStoreManager();
+        store
+            .Setup(x => x.GetSettingsOrDefaultAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(platform.Settings)
+            .Verifiable();
+        SetupStoreManagers(storeManagerFactory, storeManager);
+        await factory.CreatePlatformSettingsDataSourceAsync(
+            CreateEnvironment().Object,
+            platform,
+            new PropertyBagDictionary(),
+            CancellationToken.None
+        );
+
+        var result = await InvokeRefreshAsync(capture, CancellationToken.None);
+
+        Assert.True(result.IsUnchanged);
+    }
+
+    [Fact]
+    public async Task Refresh_WhenThePlatformHasNoSettingsRow_ReturnsUnchanged()
+    {
+        var (factory, catalog, storeManagerFactory, _, _, capture) = CreatePollingFactory();
+        var platform = CreatePlatform();
+        catalog
+            .Setup(x =>
+                x.Expand(
+                    It.IsAny<JsonElement>(),
+                    OpenIdSettingScopes.Platform,
+                    It.IsAny<JsonSerializerOptions>()
+                )
+            )
+            .Returns([])
+            .Verifiable();
+        var (storeManager, store) = CreateStoreManager();
+        store
+            .Setup(x => x.GetSettingsOrDefaultAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PersistedPlatformSettings?)null)
+            .Verifiable();
+        SetupStoreManagers(storeManagerFactory, storeManager);
+        await factory.CreatePlatformSettingsDataSourceAsync(
+            CreateEnvironment().Object,
+            platform,
+            new PropertyBagDictionary(),
+            CancellationToken.None
+        );
+
+        var result = await InvokeRefreshAsync(capture, CancellationToken.None);
+
+        Assert.True(result.IsUnchanged);
+    }
+
+    [Fact]
+    public async Task Refresh_WhenTheSettingsChanged_ReturnsTheExpandedSettingsAndKeepsTheNewRow()
+    {
+        var (factory, catalog, storeManagerFactory, _, _, capture) = CreatePollingFactory();
+        var platform = CreatePlatform();
+        var changed = new PersistedPlatformSettings
+        {
+            ConcurrencyToken = "newer-token",
+            Value = JsonElements.EmptyObject,
+        };
+        IReadOnlyCollection<Setting> initial = [];
+        IReadOnlyCollection<Setting> expanded = [];
+        var expands = 0;
+        catalog
+            .Setup(x =>
+                x.Expand(
+                    It.IsAny<JsonElement>(),
+                    OpenIdSettingScopes.Platform,
+                    It.IsAny<JsonSerializerOptions>()
+                )
+            )
+            .Returns(() => ++expands == 1 ? initial : expanded)
+            .Verifiable(Times.Exactly(2));
+        var (storeManager, store) = CreateStoreManager();
+        store
+            .Setup(x => x.GetSettingsOrDefaultAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(changed)
+            .Verifiable();
+        SetupStoreManagers(storeManagerFactory, storeManager);
+        await factory.CreatePlatformSettingsDataSourceAsync(
+            CreateEnvironment().Object,
+            platform,
+            new PropertyBagDictionary(),
+            CancellationToken.None
+        );
+
+        var result = await InvokeRefreshAsync(capture, CancellationToken.None);
+
+        Assert.True(result.IsChanged);
+        Assert.Same(expanded, result.NewCollection);
+        Assert.Same(changed, platform.Settings);
+    }
+
+    [Fact]
+    public async Task HandleException_WhenARefreshOnTheTimerFails_LogsTheFailure()
+    {
+        var (factory, catalog, _, logger, _, capture) = CreatePollingFactory();
+        catalog
+            .Setup(x =>
+                x.Expand(
+                    It.IsAny<JsonElement>(),
+                    OpenIdSettingScopes.Platform,
+                    It.IsAny<JsonSerializerOptions>()
+                )
+            )
+            .Returns([])
+            .Verifiable();
+        await factory.CreatePlatformSettingsDataSourceAsync(
+            CreateEnvironment().Object,
+            CreatePlatform(),
+            new PropertyBagDictionary(),
+            CancellationToken.None
+        );
+        var failure = new InvalidOperationException("store down");
+
+        var handler = Assert.IsType<HandleExceptionCallback>(capture.HandleException);
+        var dispatchInfo = ExceptionDispatchInfo.Capture(failure);
+        await handler(dispatchInfo, CancellationToken.None);
+
+        var record = logger.LatestRecord;
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Equal(EventIds.PlatformSettingsRefreshFailed, record.Id.Id);
+        Assert.Same(failure, record.Exception);
     }
 
     #endregion
@@ -200,7 +436,8 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             mockStoreManagerFactory.Object,
             CreateStrictMock<ICollectionDataSourceFactory>().Object,
             CreateStrictMock<IReadOnlySettingCollectionProviderFactory>().Object,
-            CreateStrictMock<ISecurityProfileCatalog>().Object
+            CreateStrictMock<ISecurityProfileCatalog>().Object,
+            CreateLooseMock<ILogger<DefaultOpenIdPlatformFactory>>().Object
         );
         return (factory, mockStoreManagerFactory);
     }
@@ -405,7 +642,7 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
         DefaultOpenIdPlatformFactoryTests tests,
         IReadOnlySettingCollectionProviderFactory settingCollectionProviderFactory,
         IDisposableCollectionDataSource<Setting> rootSettingsDataSource,
-        RefreshableSettingsCollectionDataSource platformSettingsDataSource,
+        IRefreshableCollectionDataSource<Setting> platformSettingsDataSource,
         OpenIdPlatform? createdPlatform = null
     )
         : DefaultOpenIdPlatformFactory(
@@ -414,7 +651,8 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             tests.CreateStrictMock<IStoreManagerFactory>().Object,
             tests.CreateStrictMock<ICollectionDataSourceFactory>().Object,
             settingCollectionProviderFactory,
-            tests.CreateStrictMock<ISecurityProfileCatalog>().Object
+            tests.CreateStrictMock<ISecurityProfileCatalog>().Object,
+            tests.CreateLooseMock<ILogger<DefaultOpenIdPlatformFactory>>().Object
         )
     {
         public List<IPropertyBag> OperationPropertyBags { get; } = [];
@@ -452,7 +690,9 @@ public class DefaultOpenIdPlatformFactoryTests : BaseTests
             return ValueTask.FromResult(rootSettingsDataSource);
         }
 
-        protected internal override ValueTask<RefreshableSettingsCollectionDataSource> CreatePlatformSettingsDataSourceAsync(
+        protected internal override ValueTask<
+            IRefreshableCollectionDataSource<Setting>
+        > CreatePlatformSettingsDataSourceAsync(
             OpenIdEnvironment openIdEnvironment,
             PersistedPlatform persistedPlatform,
             IPropertyBag propertyBag,

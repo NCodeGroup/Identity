@@ -190,7 +190,11 @@ public sealed class DefaultRegistrationTests : IDisposable
         );
 
         Assert.Contains("'InteractiveAuthentication'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'BundlePath'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "'InteractiveAuthentication:BundlePath'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

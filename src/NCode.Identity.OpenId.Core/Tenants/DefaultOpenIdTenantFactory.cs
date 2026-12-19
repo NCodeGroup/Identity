@@ -490,7 +490,8 @@ public class DefaultOpenIdTenantFactory(
 
         var dataSources = new List<ICollectionDataSource<Setting>>
         {
-            openIdTeam.SettingsProvider.AsDataSource(),
+            // The team's provider outlives this tenant's, so the composite that stands in for it does not own it.
+            CollectionDataSourceFactory.CreateComposite([openIdTeam.SettingsProvider], owns: false),
             periodicPollingSource,
         };
 

@@ -30,7 +30,6 @@ using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
-using NCode.Jose.Exceptions;
 using NCode.Secrets.Keys;
 using NCode.Secrets.RemoteKeys;
 
@@ -701,12 +700,12 @@ internal class TenantImportApiEndpointHandler(
         && HasHeaderValue(
             token.Header,
             JoseClaimNames.Header.Alg,
-            AlgorithmCodes.KeyManagement.EcdhEsAes256
+            AlgorithmNames.KeyManagement.EcdhEsAes256
         )
         && HasHeaderValue(
             token.Header,
             JoseClaimNames.Header.Enc,
-            AlgorithmCodes.AuthenticatedEncryption.Aes256Gcm
+            AlgorithmNames.AuthenticatedEncryption.Aes256Gcm
         );
 
     private static bool HasHeaderValue(JsonElement header, string name, string value) =>

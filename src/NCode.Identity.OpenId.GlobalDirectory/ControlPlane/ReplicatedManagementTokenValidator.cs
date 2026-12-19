@@ -239,7 +239,8 @@ internal sealed class ReplicatedManagementTokenValidator(
             AccessToken = accessToken,
         };
 
-        if (!ProofService.TryValidateProof(proofJwt, parameters, out var proof, out _))
+        var validation = ProofService.ValidateProof(proofJwt, parameters);
+        if (validation is not { IsValid: true, Proof: { } proof })
             return false;
 
         if (!string.Equals(proof.JwkThumbprint, thumbprint, StringComparison.Ordinal))

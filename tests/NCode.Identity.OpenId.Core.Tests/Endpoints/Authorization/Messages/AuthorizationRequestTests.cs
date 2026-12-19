@@ -14,7 +14,6 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Messages.Parameters;
 using NCode.Identity.OpenId.Messages.Parsers;
 using NCode.Identity.OpenId.Serialization;
-using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Endpoints.Authorization.Messages;
@@ -25,7 +24,7 @@ public class AuthorizationRequestTests : BaseTests
 
     private static Dictionary<string, KnownParameter> GetKnownParameters()
     {
-        var dataSource = new DefaultCommonParameterDataSource(NullChangeToken.Singleton);
+        var dataSource = new DefaultCommonParameterDataSource();
         var knownParameters = dataSource.Collection.ToDictionary(knownParameter =>
             knownParameter.Name
         );

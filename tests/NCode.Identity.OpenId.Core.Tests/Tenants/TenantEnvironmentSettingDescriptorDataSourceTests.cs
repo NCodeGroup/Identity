@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Moq;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
@@ -12,16 +11,15 @@ namespace NCode.Identity.OpenId.Core.Tests.Tenants;
 
 public class TenantEnvironmentSettingDescriptorDataSourceTests : BaseTests
 {
-    private Mock<INullChangeToken> MockNullChangeToken { get; }
     private TenantEnvironmentSettingDescriptorDataSource DataSource { get; }
 
     public TenantEnvironmentSettingDescriptorDataSourceTests()
     {
-        MockNullChangeToken = CreateStrictMock<INullChangeToken>();
-        DataSource = new TenantEnvironmentSettingDescriptorDataSource(
-            MockNullChangeToken.Object,
-            [new FakeType("staging"), new FakeType("production"), new FakeType("development")]
-        );
+        DataSource = new TenantEnvironmentSettingDescriptorDataSource([
+            new FakeType("staging"),
+            new FakeType("production"),
+            new FakeType("development"),
+        ]);
     }
 
     #region Helpers
@@ -41,7 +39,7 @@ public class TenantEnvironmentSettingDescriptorDataSourceTests : BaseTests
     {
         var result = DataSource.GetChangeToken();
 
-        Assert.Same(MockNullChangeToken.Object, result);
+        Assert.Same(NullChangeToken.Singleton, result);
     }
 
     #endregion

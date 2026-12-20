@@ -147,6 +147,12 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
         );
         Assert.True(result.IsValid);
 
+        var headerSegment = assertion.Split('.')[0];
+        var header = JsonElement.Parse(
+            BinaryTextEncoding.DecodeToArray(headerSegment, BinaryTextFormat.Base64UrlStrict)
+        );
+        Assert.Equal("client-authentication+jwt", header.GetProperty("typ").GetString());
+
         var payloadSegment = assertion.Split('.')[1];
         var payload = JsonElement.Parse(
             BinaryTextEncoding.DecodeToArray(payloadSegment, BinaryTextFormat.Base64UrlStrict)

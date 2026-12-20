@@ -34,34 +34,37 @@ Connect claims and the token hashes, and returns an invalid token as data.**
    `id_token_signed_response_alg` the client registered at the provider. It is per client because two clients of one
    process can register different algorithms. Its `init` accessor rejects a blank entry, `none` and a duplicate. An
    empty list accepts any registered asymmetric algorithm, because an ID token is always signed.
-4. **JWT-level claims.** The JWT validator checks `iss` equal to the discovered issuer, `aud` containing the client id,
-   and `exp` and `iat` (both required), with a clock skew of 5 minutes.
-5. **OpenID Connect claim checks, in this order.** After the JWT validator succeeds:
-   - When `typ` is present it must be `JWT`.
-   - `sub` must be a non-empty string, and when the request supplies an expected subject it must equal it ordinally
-     (OIDC Core §12.2), otherwise the failure code is `subject_mismatch`.
-   - When `azp` is present it must equal the client id.
-   - When the request supplies a nonce, `nonce` must equal it ordinally, otherwise the failure code is
-     `nonce_mismatch`.
-   - When the request supplies `max_age`, `auth_time` must be a NumericDate, otherwise the failure code is
-     `invalid_claim`, and the current time must not exceed `auth_time + max_age` plus the 5-minute skew, otherwise the
-     failure code is `max_age_exceeded`.
-   - Last come the hash claims of point 6.
-6. **Hash claims: present means it must match, absent is accepted.** For each pair (`at_hash`, access token),
-   (`c_hash`, authorization code) and (`s_hash`, state): when the request supplies the value and the claim is present,
-   the claim must verify, otherwise the failure code is `token_hash_mismatch`. An absent claim is accepted, because
-   these claims are optional in the code flow (OIDC Core §3.1.3.6, §3.1.3.8). The hybrid and implicit flows, which
-   require them, are not supported.
+4. **NCode.Jose's ID token profile checks the claims.** The JWT validation adds `ValidateIdToken`
+   (`NCode.Jwt.Profiles`), so the claims are checked with the signature, with a clock skew of 5 minutes: `typ`, when
+   present, is `JWT`; `iss` is the discovered issuer; `aud` holds the client id and no other audience, since the client
+   trusts none (OIDC Core §3.1.3.7 step 3), otherwise the failure code is `invalid_audience`; `azp`, when present, is
+   the client id, otherwise `invalid_authorized_party`; `exp` and `iat` are present; and `sub` is a non-empty string,
+   otherwise `missing_required_claim`. A malformed claim, such as an `azp` that is not a string, fails with
+   `invalid_claim`.
+5. **The request's checks.** The profile's options take the request's values. When the request supplies a nonce, `nonce`
+   must equal it ordinally, otherwise the failure code is `invalid_nonce`. When it supplies `max_age`, `auth_time` must
+   be present, otherwise `invalid_auth_time`, and a NumericDate, otherwise `invalid_claim`, and the current time must
+   not exceed `auth_time + max_age` plus the 5-minute skew, otherwise `invalid_auth_time`. An empty nonce or a negative
+   maximum age throws `ArgumentException`. Two checks are the client's own, because the profile has none: when the
+   request supplies an expected subject, `sub` must equal it ordinally (OIDC Core §12.2), otherwise the failure code is
+   `subject_mismatch`, and the `s_hash` check of point 6.
+6. **Hash claims: present means it must match, absent is accepted.** For each pair (`at_hash`, access token), (`c_hash`,
+   authorization code) and (`s_hash`, state): when the request supplies the value and the claim is present, the claim
+   must verify, otherwise the failure code is `invalid_at_hash`, `invalid_c_hash` or `invalid_s_hash`, and a claim that
+   is not a string fails with `invalid_claim`. The profile checks `at_hash` and `c_hash`, and the client adds
+   NCode.Jose's `TokenHashRequirement` for `s_hash` with `RequireClaim` off. An absent claim is accepted, because these
+   claims are optional in the code flow (OIDC Core §3.1.3.6, §3.1.3.8). The hybrid and implicit flows, which require
+   them, are not supported.
 7. **One shared hash helper.** The public static class `TokenHash` in `NCode.Jose.Abstractions`
    (`NCode.Jose.Algorithms`) has `Compute` and `Verify`. Each takes a `HashFunctionDelegate` and its size from
    `GetTokenHashFunction`
    ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)).
-   The server's ID-token payload handler computes `at_hash`, `c_hash` and `s_hash` through `Compute`, and the client
-   verifies them through `Verify`, so the left-most-half encoding has one implementation.
+   The server's ID-token payload handler computes `at_hash`, `c_hash` and `s_hash` through `Compute`, and NCode.Jose's
+   `TokenHashRequirement` verifies them through `Verify` in the client, so the left-most-half encoding has one
+   implementation.
 8. **Constant-time comparison.** `Verify` compares ASCII bytes with `CryptographicOperations.FixedTimeEquals`, because
    the hash covers the ASCII octets of the value (OIDC Core §3.1.3.6). It returns `false` for non-ASCII input, and
-   `Compute` throws `ArgumentException` for non-ASCII input. The three claims of a token share one caller-supplied
-   stack buffer.
+   `Compute` throws `ArgumentException` for non-ASCII input.
 9. **`ITokenClient` does not validate.** The caller runs the token request, then calls `IIdTokenValidator` with the
    nonce, code, access token and state it holds.
 
@@ -74,8 +77,10 @@ Connect claims and the token hashes, and returns an invalid token as data.**
   tokens from conforming providers.
 - **Throwing on an invalid token.** Rejected: the BFF needs the outcome as a value, as it does for an OAuth error
   response.
-- **Validating through `IIdTokenValidator` with a shared hash helper, results as data, and absent hash claims
-  accepted.** Chosen.
+- **Claim checks of the client's own.** Rejected: NCode.Jose's ID token profile makes the same checks and refuses the
+  untrusted audience that OIDC Core §3.1.3.7 step 3 requires refusing, so a copy would only drift from it.
+- **Validating through `IIdTokenValidator` with NCode.Jose's ID token profile and a shared hash helper, results as data,
+  and absent hash claims accepted.** Chosen.
 
 ## Consequences
 
@@ -97,4 +102,8 @@ Connect claims and the token hashes, and returns an invalid token as data.**
   function of a signature algorithm
 - [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md) — the shared provider-JWT core
 - OpenID Connect Core 1.0 §3.1.3.6–3.1.3.8 (ID token validation) and §12.2 (refresh token response)
-- Issue #335
+- [NCodeGroup/Jose ADR-1643](https://github.com/NCodeGroup/Jose/blob/v1.0.0/docs/decisions/1643-a-token-profile-is-one-validation-extension-method-and-one-encoding-builder-and-adds-a-handler-only-for-a-rule-no-requirement-expresses.md)
+  — a token profile is one validation method and one builder
+- [NCodeGroup/Jose ADR-1644](https://github.com/NCodeGroup/Jose/blob/v1.0.0/docs/decisions/1644-the-token-profiles-reuse-each-jwt-failure-code-whose-meaning-is-the-same-and-add-eleven-codes-to-the-open-set.md)
+  — the profiles' failure codes
+- Issues #335 and [#1135](https://github.com/NCodeGroup/Identity/issues/1135)

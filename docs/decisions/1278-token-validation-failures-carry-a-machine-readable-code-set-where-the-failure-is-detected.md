@@ -37,9 +37,10 @@ vocabularies and where each code is set.
 2. **Client codes.** `TokenValidationFailureCodes` is in `NCode.Identity.OpenId.Client.Abstractions`, which references
    `NCode.Jwt.Abstractions`, so a shared code is an alias (`= JwtValidationFailureCodes.X`) and each string is defined
    once. The aliases are `InvalidToken`, `AlgorithmNotPermitted`, `InvalidSignature`, `DecryptionFailed`,
-   `InvalidIssuer`, `InvalidAudience`, `Expired`, `NotYetValid`, `InvalidLifetime`, `InvalidTokenType` and
-   `InvalidClaim`. The client adds `subject_mismatch`, `nonce_mismatch`, `max_age_exceeded`, `token_hash_mismatch` and
-   `token_replayed`.
+   `InvalidIssuer`, `InvalidAudience`, `Expired`, `NotYetValid`, `InvalidLifetime`, `InvalidTokenType`, `InvalidClaim`,
+   and the codes of NCode.Jose's ID-token and logout-token profiles, `MissingRequiredClaim`, `ProhibitedClaim`,
+   `InvalidAuthorizedParty`, `InvalidNonce`, `InvalidAuthTime`, `InvalidAccessTokenHash`, `InvalidCodeHash` and
+   `InvalidEvents`. The client adds `subject_mismatch`, `invalid_s_hash` and `token_replayed`.
 3. **The client passes a JWT code through with no mapping table.** The one exception is an unverifiable signature,
    which is `invalid_signature`, or `decryption_failed` when it arose before the signing keys were resolved
    ([ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)).
@@ -89,4 +90,5 @@ vocabularies and where each code is set.
   ID-token validator
 - [ADR-1274](1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md): the
   logout-token validator
-- Issue [#343](https://github.com/NCodeGroup/Identity/issues/343)
+- Issues [#343](https://github.com/NCodeGroup/Identity/issues/343) and
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)

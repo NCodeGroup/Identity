@@ -108,6 +108,11 @@ try {
     Add-FixtureFile $fixture 'notes.md' "See [0001](docs/decisions/0001-t.md).`n"
     Assert-Problems 'a family path with a template number is reported' $fixture @('notes.md(1) points docs/decisions/0001-t.md at docs/decisions/')
 
+    $fixture = New-Fixture 'link-family-path-template-owned' @('1001-a.md') @('1001|1001-a.md')
+    Add-FixtureFile $fixture 'rules.md' "Write [ADR-0042](docs/decisions/0042-<title>.md).`n"
+    Add-FixtureFile $fixture '.template/template-owned.txt' "rules.md`n"
+    Assert-Problems 'a template-owned file may link a sample path at docs/decisions/' $fixture @()
+
     $fixture = New-Fixture 'cite-missing' @('1001-a.md') @('1001|1001-a.md')
     Add-FixtureFile $fixture 'notes.md' "See ADR-1003.`n"
     Assert-Problems 'a citation of a missing record is reported' $fixture @('notes.md(1) cites ADR-1003, which names no record')

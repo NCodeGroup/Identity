@@ -2590,15 +2590,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   requests through `ITokenClient` and revocation requests through `ITokenRevocationClient`, and
   `IProviderMetadataResolver` and `IProviderKeySetResolver` resolve and cache a provider's discovery document and JWKS.
   Client authentication is an open `IClientAuthenticator` collection with `client_secret_basic`, `client_secret_post`,
-  `private_key_jwt`, `tls_client_auth` and `self_signed_tls_client_auth`. A `ClientRegistration` names its signing keys
-  through a `KeyRing`, which selects a keyed `ISecretKeyCollectionProvider`. The package references
+  `private_key_jwt`, whose assertion NCode.Jose's client assertion builder writes, typed `client-authentication+jwt`,
+  `tls_client_auth` and `self_signed_tls_client_auth`. A `ClientRegistration` names its signing keys through a
+  `KeyRing`, which selects a keyed `ISecretKeyCollectionProvider`. The package references
   `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Http`,
   `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.Options` and `Microsoft.Extensions.Primitives`
   directly and not the `Microsoft.AspNetCore.App` shared framework, so a console app, worker or function runs it on the
   .NET runtime alone
   ([ADR-1285](docs/decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md),
   issues [#123](https://github.com/NCodeGroup/Identity/issues/123),
-  [#321](https://github.com/NCodeGroup/Identity/issues/321)).
+  [#321](https://github.com/NCodeGroup/Identity/issues/321),
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)).
 
 - **The protocol client's calls are bounded and retried.** Every call of `NCode.Identity.OpenId.Client`, mutual-TLS
   clients included, runs through a total and a per-attempt timeout: `OpenIdClientOptions.TotalTimeout` bounds a whole
@@ -2664,12 +2666,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   an `IdTokenValidationRequest` and returns an `IdTokenValidationResult` with `IsValid`, the `Payload`, a `FailureCode`
   and a `FailureReason`. The signature algorithm policy is asymmetric-only, never `none` or HMAC, and is limited by
   `ClientRegistration.IdTokenSigningAlgorithms` and the provider's `id_token_signing_alg_values_supported`. An unknown
-  `kid` triggers one rate-limited JWKS refresh. The `at_hash`/`c_hash`/`s_hash` claims are checked in constant time
+  `kid` triggers one rate-limited JWKS refresh. NCode.Jose's ID token profile checks the claims against the request's
+  nonce, maximum age, access token and authorization code, and the client checks the `s_hash` of the request's state and
+  the subject that a refreshed ID token keeps. The `at_hash`/`c_hash`/`s_hash` claims are checked in constant time
   through `SignatureAlgorithm.GetTokenHashFunction` by the shared `TokenHash` helper in `NCode.Jose.Algorithms`, which
   the server's ID-token payload handler also uses. The ID-token, logout-token and UserInfo validations share one
   validation core
   ([ADR-1273](docs/decisions/1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md),
-  issue [#335](https://github.com/NCodeGroup/Identity/issues/335)).
+  issues [#335](https://github.com/NCodeGroup/Identity/issues/335),
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)).
 
 - **The OpenID protocol client decrypts encrypted ID tokens and logout tokens.**
   `ClientRegistration.IdTokenKeyManagementAlgorithms` and `IdTokenContentEncryptionAlgorithms` mirror the registered
@@ -2684,23 +2689,26 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The OpenID protocol client validates back-channel logout tokens.** `ILogoutTokenValidator.ValidateAsync` takes a
   `ClientRegistration` and a `LogoutTokenValidationRequest` and returns a `LogoutTokenValidationResult` with `IsValid`,
   the `TokenId`, `ExpiresAt`, `Issuer`, `Subject`, `SessionId`, a `FailureCode` and a `FailureReason`. It applies the
-  ID-token signature policy, then requires the `logout+jwt` `typ`, the back-channel logout `events` claim and a `sid` or
-  `sub`, refuses a `nonce`, and bounds a token's lifetime to 10 minutes.
-  `ClientRegistration.BackchannelLogoutSessionRequired` makes the `sid` mandatory. `ValidateAsync` refuses a token whose
-  `jti` is recorded in `IExpiringKeySet`, and `TryRecordHandledAsync` records it once the client has ended the token's
-  sessions, so a delivery the client failed to handle validates again when the OP retries it; that needs a SharedState
-  adapter registered
+  ID-token signature policy and checks the claims with NCode.Jose's logout token profile: a `typ`, when present, of
+  `logout+jwt`, the back-channel logout `events` claim, a `sid` or `sub`, and no `nonce`; it bounds a token's lifetime
+  to 10 minutes. `ClientRegistration.BackchannelLogoutSessionRequired` makes the `sid` mandatory. `ValidateAsync`
+  refuses a token whose `jti` is recorded in `IExpiringKeySet`, and `TryRecordHandledAsync` records it once the client
+  has ended the token's sessions, so a delivery the client failed to handle validates again when the OP retries it; that
+  needs a SharedState adapter registered
   ([ADR-1274](docs/decisions/1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md),
   issues [#123](https://github.com/NCodeGroup/Identity/issues/123),
-  [#349](https://github.com/NCodeGroup/Identity/issues/349)).
+  [#349](https://github.com/NCodeGroup/Identity/issues/349),
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)).
 
 - **The protocol client's token validation failures carry a machine-readable code.** `IdTokenValidationResult` and
-  `LogoutTokenValidationResult` carry a `FailureCode` from the open `TokenValidationFailureCodes`, which extends the JWT
-  codes with `subject_mismatch`, `nonce_mismatch`, `max_age_exceeded`, `token_hash_mismatch` and `token_replayed`; their
-  failure constructors take `(failureCode, failureReason)`, and `FailureReason` is text without the token.
+  `LogoutTokenValidationResult` carry a `FailureCode` from the open `TokenValidationFailureCodes`, which names the JWT
+  codes, the codes of NCode.Jose's ID-token and logout-token profiles, such as `invalid_nonce`, `invalid_auth_time`,
+  `invalid_at_hash` and `invalid_events`, and the client's `subject_mismatch`, `invalid_s_hash` and `token_replayed`;
+  their failure constructors take `(failureCode, failureReason)`, and `FailureReason` is text without the token.
   `NCode.Identity.OpenId.Client.Abstractions` references `NCode.Jwt.Abstractions`
   ([ADR-1278](docs/decisions/1278-token-validation-failures-carry-a-machine-readable-code-set-where-the-failure-is-detected.md),
-  issue [#343](https://github.com/NCodeGroup/Identity/issues/343)).
+  issues [#343](https://github.com/NCodeGroup/Identity/issues/343),
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)).
 
 - **The protocol client reads UserInfo, plain or signed and encrypted.** `IUserInfoClient` requests the provider's
   UserInfo endpoint with an access token the way it was issued (bearer, DPoP with a nonce retry, or over mutual TLS to

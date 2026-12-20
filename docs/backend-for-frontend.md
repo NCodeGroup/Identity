@@ -365,13 +365,13 @@ The callback checks these guarantees **before** any token exchange:
 | 7   | Return URL               | It comes from the record, where it was allow-listed at `/bff/login`, never from the callback query.                                                       |
 
 After the token response validates, the **login gates** run ([§5.11](#511-extensibility-seams)). They can reject the
-login but cannot weaken any check. On success the BFF **always mints a new session handle**, so it never adopts a
-handle the browser already presented. It deletes any session the browser's old cookie pointed to, deletes the
-initiator cookie, and sets the session cookie. Every failure ends with a `bff.login.failed` event carrying a reason
-name from an open vocabulary (`unknown_state`, `initiator_mismatch`, `issuer_mismatch`, `token_error`,
-`id_token_invalid`, `nonce_mismatch`, `frontend_mismatch`, `rejected_by_gate`, …). The browser is then redirected to the frontend's
+login but cannot weaken any check. On success the BFF **always mints a new session handle**, so it never adopts a handle
+the browser already presented. It deletes any session the browser's old cookie pointed to, deletes the initiator cookie,
+and sets the session cookie. Every failure ends with a `bff.login.failed` event carrying a reason name from an open
+vocabulary (`unknown_state`, `initiator_mismatch`, `issuer_mismatch`, `token_error`, `id_token_invalid`,
+`nonce_mismatch`, `frontend_mismatch`, `rejected_by_gate`, …). The browser is then redirected to the frontend's
 configured error path, and no session is issued. The protocol client names why an ID token failed in
-`IdTokenValidationResult.FailureCode`, from the open `TokenValidationFailureCodes` vocabulary (`nonce_mismatch`,
+`IdTokenValidationResult.FailureCode`, from the open `TokenValidationFailureCodes` vocabulary (`invalid_nonce`,
 `expired`, `invalid_signature`, …), so the BFF picks the reason name without matching on text
 ([ADR-1278](decisions/1278-token-validation-failures-carry-a-machine-readable-code-set-where-the-failure-is-detected.md)).
 

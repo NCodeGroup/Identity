@@ -397,9 +397,12 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         var validator = new DefaultIdTokenValidator(metadataResolver, jwtValidator);
         var validateOptions = new IdTokenValidateOptions { Nonce = string.Empty };
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await ValidateAsync(validator, "id-token", validateOptions, CancellationToken.None)
         );
+
+        Assert.Equal("request", exception.ParamName);
+        Assert.StartsWith("The nonce of the request is empty.", exception.Message);
     }
 
     [Fact]
@@ -412,9 +415,12 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         var validator = new DefaultIdTokenValidator(metadataResolver, jwtValidator);
         var validateOptions = new IdTokenValidateOptions { MaxAge = TimeSpan.FromSeconds(-1) };
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await ValidateAsync(validator, "id-token", validateOptions, CancellationToken.None)
         );
+
+        Assert.Equal("request", exception.ParamName);
+        Assert.StartsWith("The maximum age of the request is negative.", exception.Message);
     }
 
     [Fact]

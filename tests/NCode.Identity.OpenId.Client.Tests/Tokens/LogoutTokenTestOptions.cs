@@ -22,6 +22,10 @@ internal sealed class LogoutTokenTestOptions
     /// </summary>
     public string Audience { get; init; } = DefaultLogoutTokenValidatorTests.ClientId;
 
+    /// <summary>
+    /// Gets the audiences that the audience claim of the logout token holds in place of <see cref="Audience"/>, or
+    /// <see langword="null"/> for a claim that holds <see cref="Audience"/> alone.
+    /// </summary>
     public IReadOnlyList<string>? Audiences { get; init; }
 
     /// <summary>

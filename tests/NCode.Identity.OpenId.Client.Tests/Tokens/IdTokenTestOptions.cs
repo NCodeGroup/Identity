@@ -27,6 +27,10 @@ internal sealed class IdTokenTestOptions
     /// </summary>
     public string Audience { get; init; } = DefaultIdTokenValidatorTests.ClientId;
 
+    /// <summary>
+    /// Gets the audiences that the audience claim of the ID token holds in place of <see cref="Audience"/>, or
+    /// <see langword="null"/> for a claim that holds <see cref="Audience"/> alone.
+    /// </summary>
     public IReadOnlyList<string>? Audiences { get; init; }
 
     /// <summary>

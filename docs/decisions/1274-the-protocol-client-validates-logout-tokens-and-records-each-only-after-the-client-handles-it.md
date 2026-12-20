@@ -35,18 +35,25 @@ reports that it handled the token. An invalid token is returned as data.**
    each contract keeps its claim rules exact. It validates under Back-Channel Logout 1.0 §2.6 through the shared
    provider-JWT core of [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md), with the
    ID-token signature policy.
-2. **Token checks.** The JWT validator checks the signature, `iss`, `aud`, `exp` and `iat` (both required), with a
-   5-minute clock skew and a 10-minute `MaxLifetime` measured from the earlier of `iat` and `nbf`. The specification
-   prefers at most two minutes and the NCode OP issues two; 10 minutes tolerates OPs that issue longer-lived tokens
-   while it bounds the replay window and the number of entries the replay store holds.
-3. **Claim checks, in this order.** After the JWT validator succeeds:
-   - `typ`, when present, is `logout+jwt`, which refuses an ID token's `JWT`.
-   - `sub` and `sid`, when present, are non-empty, and at least one of them is present.
-   - `sid` is present when `ClientRegistration.BackchannelLogoutSessionRequired` is set.
-   - `events` is an object whose `http://schemas.openid.net/event/backchannel-logout` member is an object.
-   - `nonce` is absent.
-   - `jti` is a non-empty string and `exp` is numeric, because the result and the replay key read them.
-   - The replay lookup of point 5 comes last.
+2. **Token checks.** The JWT validation adds NCode.Jose's logout token profile, `ValidateLogoutToken`
+   (`NCode.Jwt.Profiles`), which checks `iss`, `aud`, which holds the client id and no other audience, and `exp` and
+   `iat` (both required), with a 5-minute clock skew; the client adds a 10-minute `MaxLifetime` measured from the
+   earlier of `iat` and `nbf`. The specification prefers at most two minutes and the NCode OP issues two; 10 minutes
+   tolerates OPs that issue longer-lived tokens while it bounds the replay window and the number of entries the replay
+   store holds.
+3. **Claim checks.** The profile checks the claims with the signature:
+   - `typ`, when present, is `logout+jwt`. The profile accepts an untyped token, because §2.4 only recommends the type,
+     and so a token typed `JWT` too; the client adds a `TokenTypeRequirement` that refuses an ID token's `JWT`
+     ([NCodeGroup/Jose ADR-1645](https://github.com/NCodeGroup/Jose/blob/v1.0.0/docs/decisions/1645-each-token-profile-checks-typ-through-tokentyperequirement-and-accepts-an-untyped-token-only-where-its-specification-permits-one.md)).
+   - `sub` and `sid`, when present, are non-empty strings, otherwise the failure code is `invalid_claim`, and at least
+     one of them is present, otherwise `missing_required_claim`.
+   - `events` holds the `http://schemas.openid.net/event/backchannel-logout` event, and each of its events is an object,
+     otherwise `invalid_events`.
+   - `nonce` is absent, otherwise `prohibited_claim`.
+   - `jti` is a non-empty string, otherwise `missing_required_claim`.
+
+   The client's own checks follow: `sid` is present when `ClientRegistration.BackchannelLogoutSessionRequired` is set,
+   otherwise `missing_required_claim`, and the replay lookup of point 5 comes last.
 4. **`BackchannelLogoutSessionRequired` on `ClientRegistration`.** The property (default `false`) mirrors the registered
    `backchannel_logout_session_required`, as `IdTokenSigningAlgorithms` mirrors `id_token_signed_response_alg`. It is
    per client, not process configuration, because two clients of one process can register differently. The BFF sets it
@@ -126,3 +133,4 @@ reports that it handled the token. An invalid token is returned as data.**
   considerations)
 - Issue #123
 - [Issue #349](https://github.com/NCodeGroup/Identity/issues/349)
+- [Issue #1135](https://github.com/NCodeGroup/Identity/issues/1135)

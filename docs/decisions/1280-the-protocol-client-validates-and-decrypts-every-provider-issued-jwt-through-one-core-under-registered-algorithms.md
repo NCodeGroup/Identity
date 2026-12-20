@@ -36,7 +36,9 @@ the client registered encryption, every token must be encrypted.**
 
 1. **One validator, one profile per kind.** The internal `ProviderJwtValidator` validates every provider-issued JWT
    against an internal `ProviderJwtProfile`. The profile (`ForIdToken`, `ForLogoutToken`, `ForUserInfo`) names the
-   registered and advertised algorithms, the `typ`, the lifetime rules and the words of the failure reasons. Each kind
+   registered and advertised algorithms, the words of the failure reasons, and the requirements that its kind adds to
+   the JWT validation: the `typ`, the issuer, the audience, the lifetime rules and, for an ID token and a logout token,
+   NCode.Jose's token profiles. Each kind
    ([ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md),
    [ADR-1274](1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md),
    [ADR-1301](1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md))
@@ -85,9 +87,9 @@ the client registered encryption, every token must be encrypted.**
 10. **Provider failures and cancellation.** A provider failure throws `OpenIdProviderException`, rethrown from the JWT
     validation result. Cancellation propagates.
 11. **The order of checks is fixed.** The algorithm policy comes first. The JWT validator then decrypts, verifies the
-    signature and checks the issuer, audience and lifetime. The core then checks that a client that registered
-    encryption received a JWE, the replicated `iss` and the `typ`, and then the kind runs its claim checks. The logout replay lookup runs last, so a token that fails any other check
-    never records its `jti`.
+    signature and checks the requirements that the profile added. The core then checks that a client that registered
+    encryption received a JWE and the replicated `iss`, and then the kind runs the checks that no requirement covers.
+    The logout replay lookup runs last, so a token that fails any other check never records its `jti`.
 
 ## Options considered
 
@@ -140,4 +142,5 @@ the client registered encryption, every token must be encrypted.**
   failure codes
 - [ADR-1301](1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md) —
   the UserInfo claim checks
-- Issue [#347](https://github.com/NCodeGroup/Identity/issues/347)
+- Issues [#347](https://github.com/NCodeGroup/Identity/issues/347) and
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)

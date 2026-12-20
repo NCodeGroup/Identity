@@ -9,13 +9,22 @@ namespace NCode.Identity.OpenId.Client.Tokens;
 
 /// <summary>
 /// Describes a kind of JWT that the provider issues to the client: the signature and encryption algorithms the client
-/// registered for it, the signature algorithms the provider advertises for it, its <c>typ</c>, its lifetime rules, and
-/// the names that failure reasons use for it. <see cref="ProviderJwtValidator"/> validates a token against it.
+/// registered for it, the signature algorithms the provider advertises for it, the requirements of its <c>typ</c> and
+/// claims, and the names that failure reasons use for it. <see cref="ProviderJwtValidator"/> validates a token against
+/// it.
 /// </summary>
 // See ADR-1301.
 internal sealed record ProviderJwtProfile
 {
     private static TimeSpan LogoutTokenMaxLifetime { get; } = TimeSpan.FromMinutes(10);
+
+    // A typed logout token must be typed logout+jwt, so that a token typed JWT, such as an ID token, is never taken for
+    // one (OpenID Connect Back-Channel Logout 1.0 §4.1).
+    private static TokenTypeRequirement LogoutTokenType { get; } =
+        new([JoseTokenTypes.LogoutJwt]) { RequireTokenType = false };
+
+    private static TokenTypeRequirement UserInfoTokenType { get; } =
+        new([JoseTokenTypes.Jwt]) { RequireTokenType = false };
 
     /// <summary>
     /// Gets the client registration the token is issued to.
@@ -36,11 +45,6 @@ internal sealed record ProviderJwtProfile
     /// Gets the name of the token's encryption registration in failure reasons, such as <c>ID-token</c>.
     /// </summary>
     public required string EncryptionName { get; init; }
-
-    /// <summary>
-    /// Gets the <c>typ</c> header the token must carry when it carries one.
-    /// </summary>
-    public required string TokenType { get; init; }
 
     /// <summary>
     /// Gets the signature algorithms the client registered for the token; <see langword="null"/> or empty adds no
@@ -67,7 +71,8 @@ internal sealed record ProviderJwtProfile
 
     /// <summary>
     /// Gets the action that adds the token's claim requirements to the validation parameters, given the issuer
-    /// identifier of the provider: the issuer, audience and lifetime checks of its kind and the checks of its request.
+    /// identifier of the provider: the <c>typ</c>, issuer, audience, lifetime and claim checks of its kind and the
+    /// checks of its request.
     /// </summary>
     public required Action<JwtValidationParameters, string> AddRequirements { get; init; }
 
@@ -87,7 +92,6 @@ internal sealed record ProviderJwtProfile
             TokenName = "ID token",
             SigningName = "ID-token",
             EncryptionName = "ID-token",
-            TokenType = JoseTokenTypes.Jwt,
             SigningAlgorithms = registration.IdTokenSigningAlgorithms,
             AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
             KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
@@ -111,7 +115,6 @@ internal sealed record ProviderJwtProfile
             TokenName = "logout token",
             SigningName = "logout-token",
             EncryptionName = "ID-token",
-            TokenType = JoseTokenTypes.LogoutJwt,
             SigningAlgorithms = registration.IdTokenSigningAlgorithms,
             AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
             KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
@@ -123,6 +126,7 @@ internal sealed record ProviderJwtProfile
                         registration.ClientId,
                         static options => options.AllowUntypedToken = true
                     )
+                    .AddRequirement(LogoutTokenType)
                     .ValidateTokenLifetime(static options =>
                     {
                         options.RequireIssuedAt = true;
@@ -162,13 +166,13 @@ internal sealed record ProviderJwtProfile
             TokenName = "UserInfo response",
             SigningName = "UserInfo",
             EncryptionName = "UserInfo",
-            TokenType = JoseTokenTypes.Jwt,
             SigningAlgorithms = registration.UserInfoSigningAlgorithms,
             AdvertisedSigningAlgorithms = metadata.UserInfoSigningAlgValuesSupported,
             KeyManagementAlgorithms = registration.UserInfoKeyManagementAlgorithms,
             ContentEncryptionAlgorithms = registration.UserInfoContentEncryptionAlgorithms,
             AddRequirements = (parameters, issuer) =>
                 parameters
+                    .AddRequirement(UserInfoTokenType)
                     .ValidateIssuer(issuer)
                     .ValidateAudience(registration.ClientId)
                     .ValidateTokenLifetime(static options => options.RequireExpirationTime = false),

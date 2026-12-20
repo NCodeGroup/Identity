@@ -649,7 +649,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         Assert.False(result.IsValid);
         Assert.Equal(TokenValidationFailureCodes.InvalidTokenType, result.FailureCode);
         Assert.Equal(
-            "The 'typ' header of the logout token is not logout+jwt.",
+            "The logout token is invalid: The 'typ' header parameter 'JWT' is invalid because it does not match any of the expected token types.",
             result.FailureReason
         );
     }

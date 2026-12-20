@@ -108,15 +108,18 @@ and tenant it serves with the store's and evicts only those whose token differs 
 
 - [ADR-1205](1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md) — replicas announce changes through a
   broadcast port
-- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)
-  — settings converge through one reconciliation
-- [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)
-  — the interceptor manages concurrency tokens
+- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md): A
+  settings change reaches every replica at once and is reconciled per team against what changed — settings converge
+  through one reconciliation
+- [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md):
+  Concurrency tokens are interceptor-managed, and a lost race surfaces as a store-neutral exception — the interceptor
+  manages concurrency tokens
 - [ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md) — store
   query methods push filtering to the DBMS
 - [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest beneath a parent team
-- [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)
-  — a master key rotates, and its data keys are rewrapped in the background
+- [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): A master key
+  rotates, its data keys are rewrapped, and it is destroyed once unnamed — a master key rotates, and its data keys are
+  rewrapped in the background
 - [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — a tenant is provisioned
   through one pipeline
 - [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md) — a management write that loses a

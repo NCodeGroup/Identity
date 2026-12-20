@@ -104,8 +104,9 @@ change them.**
   a shared expiring counter set
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — plan-tier quotas are daily UTC
   counts enforced at the quota
-- [ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md)
-  — the management console reaches every owner's secrets and settings through one endpoint per operation
+- [ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md):
+  The management console addresses every owner's secrets, settings and roles through one owner value — the management
+  console reaches every owner's secrets and settings through one endpoint per operation
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the platform is the
   deployment root and a team groups a customer's tenants
 - [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest beneath a parent team

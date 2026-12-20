@@ -66,8 +66,9 @@ NCode.Identity's host composition contracts.**
   builders
 - [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) —
   strict configuration binding
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
-  — the package naming rule
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
+  Every package names one capability under the NCode.Identity prefix, as an abstractions and implementation pair — the
+  package naming rule
 - [NCodeGroup/Jose ADR-1538](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1538-the-jose-stack-is-the-ncode-jose-product-and-its-packages-are-named-for-the-specifications-they-implement.md)
   — the product's package names
 - [`IRegistrationMarker`](https://github.com/NCodeGroup/Registration/blob/v0.1.0/src/NCode.Registration/IRegistrationMarker.cs)

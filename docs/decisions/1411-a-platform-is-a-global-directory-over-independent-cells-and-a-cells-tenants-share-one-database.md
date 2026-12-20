@@ -307,10 +307,12 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) — the
   ambient-tenant query filter and fail-closed scoping
 - [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — roles and ownership
-- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)
-  — a stored settings document is a JSON object
-- [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)
-  — security profiles down the cascade
+- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md):
+  Setting names are a closed vocabulary changed outright, and settings the server cannot honor fail loudly — a stored
+  settings document is a JSON object
+- [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md):
+  A scope selects security profiles that accumulate down the cascade as ceilings, defaults and requirements — security
+  profiles down the cascade
 - [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md) — the registered
   setting scopes
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — vocabularies are open
@@ -321,13 +323,16 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) — the key hierarchy
 - [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md) —
   the platform master key
-- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
-  — the standalone directory, the dedicated control-plane cell and self-managed cells
+- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
+  A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and
+  is managed on its own — the standalone directory, the dedicated control-plane cell and self-managed cells
 - [ADR-1255](1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md) — console addresses
-- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)
-  — the schema-versioned envelope of stored payloads
+- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md):
+  Grant payloads have one versioned serializer, and a stored record missing written members fails closed — the
+  schema-versioned envelope of stored payloads
 - [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — nested teams
 - [ADR-1465](1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md) — the caller's home
 - [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md) — machine clients
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
-  — platform environments and regional hostnames
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
+  The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain —
+  platform environments and regional hostnames

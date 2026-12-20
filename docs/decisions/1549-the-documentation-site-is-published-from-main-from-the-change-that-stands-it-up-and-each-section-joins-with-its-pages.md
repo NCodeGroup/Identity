@@ -53,7 +53,8 @@ section is published by the change that writes its pages.**
 ## References
 
 - [NCodeGroup/docs `README.md`](https://github.com/NCodeGroup/docs/blob/v0.25.1/README.md) — "The caller workflow"
-- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md)
-  — the sections
+- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md):
+  The documentation site's sections are Start, Guides, Concepts, Deploy, Packages and Reference, in that order — the
+  sections
 - [ADR-1548](1548-the-documentation-site-is-served-at-identity-ncode-io.md) — the address
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

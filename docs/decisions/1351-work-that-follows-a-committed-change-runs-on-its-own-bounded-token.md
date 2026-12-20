@@ -127,6 +127,8 @@ Work that wholly follows a committed change runs on its own bounded token, never
   `DefaultManagementAuditRecorder`, `IPostCommitSecurityEffects`, `DefaultPostCommitSecurityEffects`,
   `IPostCommitCommandSender`, `DefaultPostCommitCommandSender`, `DefaultTeamDocumentApplier`, `ITeamRootKeyMirror` and
   `DefaultTeamRootKeyMirror`.
-- [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md).
-- [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md).
+- [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md): Calls
+  to caller-supplied URLs share one guarded, bounded client and one single-flight helper.
+- [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): A tenant can wrap its master keys
+  under a root key it controls.
 - [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md).

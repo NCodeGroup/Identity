@@ -219,18 +219,18 @@ linked to it on the same line. The family numbers its records from 1000 and the 
 ([project-template ADR-0012](docs/decisions/project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md)),
 so a bare ADR number names one record. Eleven family records override template records:
 
-- [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)
+- [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
   supersedes project-template ADR-0013 and the merge method of project-template ADR-0904's queue, because `main` takes
   pull requests squash-merged through the merge queue.
 - [ADR-1306](docs/decisions/1306-pending-work-is-tracked-as-github-issues-linked-by-address-in-repository-files.md) supersedes
   project-template ADR-0007, because a Markdown file links an issue by its address, which GitHub doesn't autolink in a
   file.
-- [ADR-1256](docs/decisions/1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)
+- [ADR-1256](docs/decisions/1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md):
   supersedes project-template ADR-0121, because a page that lists no form-action gets 'none', not 'self'.
 - [ADR-1314](docs/decisions/1314-protocol-endpoints-keep-the-http-methods-their-specifications-require.md) supersedes
   project-template ADR-0129's decision 2 for the authorization, continue and end-session endpoints, whose GET the OAuth
   2.0 and OpenID Connect specifications require.
-- [ADR-1424](docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
+- [ADR-1424](docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   supersedes project-template ADR-0129's decision 6 for the management API, which answers a caller without authority
   `403` for any identifier, because it authorizes at a node before it reads, so the answer discloses nothing.
 - [ADR-1315](docs/decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md) supersedes
@@ -243,14 +243,14 @@ so a bare ADR number names one record. Eleven family records override template r
 - [ADR-1160](docs/decisions/1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md) supersedes
   project-template ADR-0123 for tenants, whose identifier its creator chooses and which is never reissued, because a
   tenant's identifier is part of its address, so its issuer is known before it exists.
-- [ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)
-  overrides the project template's rule that production projects live under `src/`, because `src/` holds only the
-  published packages: the deployables, the build analyzers and the web apps' workspace live in `hosts/`, `analyzers/`
-  and `frontend/`.
-- [ADR-1508](docs/decisions/1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md)
-  supersedes project-template ADR-0010's consequence that a reversal is a new record superseding the old one, because
-  a family record is rewritten in place and relates only to template records.
-- [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
+- [ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md): overrides
+  the project template's rule that production projects live under `src/`, because `src/` holds only the published
+  packages: the deployables, the build analyzers and the web apps' workspace live in `hosts/`, `analyzers/` and
+  `frontend/`.
+- [ADR-1508](docs/decisions/1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md):
+  supersedes project-template ADR-0010's consequence that a reversal is a new record superseding the old one, because a
+  family record is rewritten in place and relates only to template records.
+- [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md):
   supersedes project-template ADR-0119's decision 5 and decision 3's Production condition, because a host runs the
   deployment posture in every environment unless `LocalDevelopment:Enabled` is set, and an environment name relaxes
   nothing.

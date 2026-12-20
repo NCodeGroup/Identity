@@ -126,15 +126,24 @@ identity of its own in the server's shapes.**
 
 ## References
 
-- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)
-- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)
-- [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)
-- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)
-- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)
-- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)
-- [ADR-1474](1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)
-- [ADR-1478](1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md)
-- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)
+- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): Vocabularies are open unless provably closed
+- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md): A
+  key wrapper is one open contract, and each key management service has a key-wrapper package
+- [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): A tenant can wrap its master keys
+  under a root key it controls
+- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md): The
+  management console is a confidential client whose own BFF host serves only the console
+- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md):
+  The host chart deploys the server and an opt-in management console and refuses unsafe releases
+- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md): A tenant's signing
+  and encryption keys can be held in a key management service
+- [ADR-1474](1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md):
+  NCode.Identity names each remote key's group under its own prefix, and each host registers the providers its role
+  needs
+- [ADR-1478](1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md): A
+  background job destroys the key management service keys that no stored secret names
+- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md): A protocol client's
+  and a BFF's keys can be held in a key management service
 - `charts/ncode-identity-host`, `.github/workflows/host-chart.yml`
 - Issues [#712](https://github.com/NCodeGroup/Identity/issues/712) and
   [#725](https://github.com/NCodeGroup/Identity/issues/725)

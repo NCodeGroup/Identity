@@ -104,8 +104,14 @@ listed key that no stored secret names and that is older than a grace period.**
 
 ## References
 
-- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)
-- [ADR-1474](1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)
-- [ADR-1476](1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md)
-- [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)
-- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)
+- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md): A tenant's signing
+  and encryption keys can be held in a key management service
+- [ADR-1474](1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md):
+  NCode.Identity names each remote key's group under its own prefix, and each host registers the providers its role
+  needs
+- [ADR-1476](1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md): The
+  management API creates a tenant's remote key and binds one only after proving it
+- [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md): Work that follows a committed
+  change runs on its own bounded token
+- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md): A protocol client's
+  and a BFF's keys can be held in a key management service

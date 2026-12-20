@@ -174,8 +174,8 @@ misordered pipeline fails every such request instead of serving it unguarded.**
 - [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md) — the logout
   form, a page form post
 - [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — the frontends
-- [ADR-1435](1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)
-  — pages and hubs
+- [ADR-1435](1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md):
+  Server-rendered and Blazor hosts use the BFF session through pages, hubs and opt-in packages — pages and hubs
 - [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md) —
   page security headers
 - [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md)

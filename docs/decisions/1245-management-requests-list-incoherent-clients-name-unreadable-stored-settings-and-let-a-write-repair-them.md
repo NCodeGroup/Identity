@@ -194,12 +194,14 @@ The chosen option is the typed exception, one filter, log-and-continue walks and
   [#301](https://github.com/NCodeGroup/Identity/issues/301).
 - [ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md) — a computed
   predicate cannot be pushed to the database.
-- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)
-  — configuration the server cannot honor fails loudly.
+- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md):
+  Setting names are a closed vocabulary changed outright, and settings the server cannot honor fail loudly —
+  configuration the server cannot honor fails loudly.
 - [ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md) —
   the resolver.
-- [ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)
-  — the coherence rules and the validator.
+- [ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md):
+  A client's settings are checked by registered coherence rules wherever they are written or bounded — the coherence
+  rules and the validator.
 - [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) — the reconciliation that
   reports the clients a change makes incoherent.
 - [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md) — authorization

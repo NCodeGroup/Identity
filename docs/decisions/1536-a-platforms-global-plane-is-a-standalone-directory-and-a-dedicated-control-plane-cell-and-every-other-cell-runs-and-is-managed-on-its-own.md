@@ -564,18 +564,21 @@ tokens with keys and authority replicated through the directory's change feed.**
   cells, the global directory, the feed and the control-plane cell
 - [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) —
   role assignments at nodes and `IControlPlaneAuthority`
-- [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)
-  — management tokens and `IManagementTokenValidator`
+- [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md):
+  A management request is authenticated by the control-plane tenant and scoped by its route's tenant — management tokens
+  and `IManagementTokenValidator`
 - [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md) — the
   console and its cell forwarders
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) — a cell fails alone,
   and serving never calls the directory
 - [ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md) — key activation
   delay and retirement grace
-- [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)
-  — setup and the root administrator
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
-  — the hosted platform's regions and domain
+- [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md):
+  An instance is set up once through a one-time setup token that creates a root global administrator — setup and the
+  root administrator
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
+  The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain — the
+  hosted platform's regions and domain
 - [`DirectoryAuthenticationGate`](../../src/NCode.Identity.OpenId.GlobalDirectory.Server/DirectoryAuthenticationGate.cs),
   [`DefaultCellTokenSource`](../../src/NCode.Identity.OpenId.GlobalDirectory/DefaultCellTokenSource.cs),
   [`ReplicatedManagementTokenValidator`](../../src/NCode.Identity.OpenId.GlobalDirectory/ControlPlane/ReplicatedManagementTokenValidator.cs),

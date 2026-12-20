@@ -97,8 +97,9 @@ supports.**
   removes its grants in one unit of work.
 - [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md) — a session ends when it is
   terminated.
-- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)
-  — options are validated at start.
+- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md):
+  Configuration binds strictly, and every option, timer period and retention is validated at startup — options are
+  validated at start.
 - Code: `NCode.Identity.OpenId.Authentication.Persistence.GrantPruneService`,
   `NCode.Identity.OpenId.Authentication.Persistence.GrantRetentionOptions`,
   `NCode.Identity.OpenId.Persistence.Stores.IGrantStore`,

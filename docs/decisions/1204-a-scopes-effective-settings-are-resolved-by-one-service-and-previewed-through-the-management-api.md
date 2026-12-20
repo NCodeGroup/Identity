@@ -114,8 +114,9 @@ a resource server, each addressed by route.
   `DefaultOpenIdPlatformFactory`, `RootSettingsCollectionDataSource`, `IClientCoherenceValidator`,
   `ISecurityProfileCatalog`, the `GetEffectiveSettingsAsync` methods of the platform, team, tenant, client and
   resource-server API endpoint handlers, and the `*EffectiveSettingsResource` contracts.
-- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)
-  (setting merge semantics).
+- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
+  Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults (setting
+  merge semantics).
 - [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md),
   [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md),
   [ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md),

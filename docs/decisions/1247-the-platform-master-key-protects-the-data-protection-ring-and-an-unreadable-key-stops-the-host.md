@@ -117,8 +117,8 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) — the key hierarchy
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the platform and the
   team
-- [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)
-  — master key rotation and destruction
+- [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): A master key
+  rotates, its data keys are rewrapped, and it is destroyed once unnamed — master key rotation and destruction
 - [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md) —
   the deployment posture and development conveniences
 - `src/NCode.Identity.Server/SecretProtection/` — `DataProtectionKeyRingGate`, `DataProtectionKeyRingOptions`,

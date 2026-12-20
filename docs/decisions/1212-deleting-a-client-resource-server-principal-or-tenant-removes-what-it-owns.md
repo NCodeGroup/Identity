@@ -118,8 +118,9 @@ that leaves a dependent behind (issue [#250](https://github.com/NCodeGroup/Ident
   the issuer of a deleted tenant are retired.
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
   outlives the tenant.
-- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)
-  — dynamic client registration and its deregistration.
+- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md):
+  Dynamic client registration rides the client and grant stores, authorized by single-use initial access tokens —
+  dynamic client registration and its deregistration.
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) —
   tenant-bound data access is scoped at the persistence layer.
 - [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md) — only a

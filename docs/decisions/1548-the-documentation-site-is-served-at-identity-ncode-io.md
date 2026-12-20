@@ -54,6 +54,7 @@ which carries the hosted platform's site and docs
 - [NCodeGroup/docs `README.md`](https://github.com/NCodeGroup/docs/blob/v0.25.1/README.md) — "One-time setup"
 - [NCodeGroup/Jose ADR-1551](https://github.com/NCodeGroup/Jose/blob/v0.7.2/docs/decisions/1551-the-documentation-site-is-narrative-guides-published-to-github-pages-and-served-at-jose-ncode-io.md)
   — `jose.ncode.io`
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
-  — the hosted platform's domains
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
+  The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain — the
+  hosted platform's domains
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

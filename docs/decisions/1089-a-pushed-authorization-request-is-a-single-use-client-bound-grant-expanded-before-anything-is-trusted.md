@@ -85,4 +85,5 @@ any of them.**
 - [RFC 9126, OAuth 2.0 Pushed Authorization Requests](https://www.rfc-editor.org/rfc/rfc9126)
 - [RFC 9101, JWT-Secured Authorization Request](https://www.rfc-editor.org/rfc/rfc9101)
 - [RFC 9700, OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9700)
-- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md)
+- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md):
+  Endpoints compose as a declarative group tree, and a protocol endpoint is a thin mediator-driven provider

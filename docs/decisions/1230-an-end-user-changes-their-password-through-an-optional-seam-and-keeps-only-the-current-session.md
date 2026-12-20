@@ -82,8 +82,9 @@ user but the current one and revokes every grant that was issued under no sessio
 
 ## References
 
-- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)
-  — the interactive surface and its credential verifier.
+- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
+  The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier — the interactive
+  surface and its credential verifier.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — an
   administrator's password reset ends every session, and the self-service pages require an active session.
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — every
@@ -94,8 +95,9 @@ user but the current one and revokes every grant that was issued under no sessio
   password.
 - [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) — the limit on failed attempts that the
   verification of the current password observes.
-- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
-  — the audit record of a password change.
+- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
+  An end user verifies an email address, resets a password and signs in with a second factor through one-time email
+  codes — the audit record of a password change.
 - [NIST SP 800-63B](https://pages.nist.gov/800-63-3/sp800-63b.html) — a change of an authenticator ends the sessions
   that it authenticated.
 - [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) V3.3.3 — terminate the other

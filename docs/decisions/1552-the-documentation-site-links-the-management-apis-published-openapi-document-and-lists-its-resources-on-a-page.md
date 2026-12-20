@@ -51,12 +51,15 @@ the management API's resources, one per tag; the site draws no OpenAPI document.
 
 ## References
 
-- [ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)
-  — the published document
-- [ADR-1481](1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)
-  — a host's API reference
-- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md)
-  — the Reference section
+- [ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md):
+  Every release publishes the host, console and directory images, the charts and the OpenAPI document at its version —
+  the published document
+- [ADR-1481](1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md):
+  The composition layer serves the API reference only where a host enables it, and each management problem says when it
+  occurs — a host's API reference
+- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md):
+  The documentation site's sections are Start, Guides, Concepts, Deploy, Packages and Reference, in that order — the
+  Reference section
 - [NCodeGroup/docs ADR-1000](https://github.com/NCodeGroup/docs/blob/v0.25.1/docs/decisions/1000-library-sites-are-built-with-astro-starlight-core-only.md)
   — Starlight core alone
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

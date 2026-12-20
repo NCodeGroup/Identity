@@ -150,18 +150,22 @@ management API read that one source.**
 
 ## References
 
-- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
-  — development conveniences and the pruning opt-in.
-- [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)
-  — the bootstrap administrator whose first token needs a key.
+- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md):
+  A host runs the deployment posture unless configured for local development, and always names its root key provider —
+  development conveniences and the pruning opt-in.
+- [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
+  The management API authenticates its own access tokens and a configured client bootstraps the first GlobalAdmin — the
+  bootstrap administrator whose first token needs a key.
 - [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — the seed
   pipeline.
 - [ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md) — key lifetimes
   and rollover.
-- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)
-  — the per-team reconciliation.
-- [ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md)
-  — effective settings.
+- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md): A
+  settings change reaches every replica at once and is reconciled per team against what changed — the per-team
+  reconciliation.
+- [ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md):
+  A scope's effective settings are resolved by one service and previewed through the management API — effective
+  settings.
 - [ADR-1212](1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md) — tenant deletion.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — keys named by an open vocabulary.
 - Code: `NCode.Identity.OpenId.Tenants.Keys.TenantKeySeedHandler`, `DefaultTenantKeyPolicy`,

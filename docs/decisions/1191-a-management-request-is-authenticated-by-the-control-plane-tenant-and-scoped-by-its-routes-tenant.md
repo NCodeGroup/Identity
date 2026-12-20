@@ -154,8 +154,9 @@ are independent: the first is the security domain that issued the caller's token
   control-plane cell and the platform root.
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) — the
   fail-closed ambient-scope query filter.
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
-  — the hosted platform's host layout.
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
+  The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain — the
+  hosted platform's host layout.
 - [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — one
   provisioning pipeline.
 - [ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md) — issued-token validation.

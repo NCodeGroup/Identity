@@ -106,4 +106,5 @@ Connect claims and the token hashes, and returns an invalid token as data.**
   — a token profile is one validation method and one builder
 - [NCodeGroup/Jose ADR-1644](https://github.com/NCodeGroup/Jose/blob/v1.0.0/docs/decisions/1644-the-token-profiles-reuse-each-jwt-failure-code-whose-meaning-is-the-same-and-add-eleven-codes-to-the-open-set.md)
   — the profiles' failure codes
-- Issues #335 and [#1135](https://github.com/NCodeGroup/Identity/issues/1135)
+- Issues [#335](https://github.com/NCodeGroup/Identity/issues/335) and
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -133,6 +134,29 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
         return provider.GetRequiredService<ClientKeyRings>().Get(RingName);
     }
 
+    // DSA is a family the key model has no key type for. The key is built by hand, since DSA.Create throws
+    // PlatformNotSupportedException on macOS; the key factory reads the algorithm identifier of a PKCS#8 key first and
+    // refuses a family it lacks before it reads the key.
+    private static string CreateDsaPkcs8Pem()
+    {
+        const string dsaAlgorithm = "1.2.840.10040.4.1";
+
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        {
+            writer.WriteInteger(0);
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier(dsaAlgorithm);
+            }
+
+            writer.WriteOctetString([0x02, 0x01, 0x01]);
+        }
+
+        var der = writer.Encode();
+        return PemEncoding.WriteString("PRIVATE KEY", der);
+    }
+
     #region StartingAsync Tests
 
     [Fact]
@@ -244,8 +268,7 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task StartingAsync_WithAKeyOfAFamilyTheKeyModelLacks_ThrowsNamingTheKeyRing()
     {
-        using var dsa = DSA.Create(1024);
-        var pem = dsa.ExportPkcs8PrivateKeyPem();
+        var pem = CreateDsaPkcs8Pem();
         var path = WritePem("dsa.pem", pem);
         var provider = BuildProvider(path);
 

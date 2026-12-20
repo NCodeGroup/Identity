@@ -42,7 +42,7 @@ public static class TokenValidationFailureCodes
     public const string InvalidIssuer = JwtValidationFailureCodes.InvalidIssuer;
 
     /// <summary>
-    /// The <c>aud</c> claim does not name the client; this also covers an <c>azp</c> claim that names another party.
+    /// The <c>aud</c> claim does not name the client, or names an audience that the client does not trust.
     /// </summary>
     public const string InvalidAudience = JwtValidationFailureCodes.InvalidAudience;
 
@@ -68,9 +68,56 @@ public static class TokenValidationFailureCodes
     public const string InvalidTokenType = JwtValidationFailureCodes.InvalidTokenType;
 
     /// <summary>
-    /// A required claim is missing or malformed, or a prohibited claim is present.
+    /// A claim is malformed, such as a <c>sub</c>, <c>sid</c> or <c>azp</c> claim that is not a string.
     /// </summary>
     public const string InvalidClaim = JwtValidationFailureCodes.InvalidClaim;
+
+    /// <summary>
+    /// A claim that the token must carry is missing or empty, such as the <c>sub</c> claim of an ID token or the
+    /// <c>jti</c> claim of a logout token.
+    /// </summary>
+    public const string MissingRequiredClaim = JwtValidationFailureCodes.MissingRequiredClaim;
+
+    /// <summary>
+    /// The token carries a claim that its kind prohibits, such as the <c>nonce</c> claim of a logout token.
+    /// </summary>
+    public const string ProhibitedClaim = JwtValidationFailureCodes.ProhibitedClaim;
+
+    /// <summary>
+    /// The <c>azp</c> claim of an ID token is not the client.
+    /// </summary>
+    public const string InvalidAuthorizedParty = JwtValidationFailureCodes.InvalidAuthorizedParty;
+
+    /// <summary>
+    /// The <c>nonce</c> claim of an ID token is missing or is not the nonce of the request.
+    /// </summary>
+    public const string InvalidNonce = JwtValidationFailureCodes.InvalidNonce;
+
+    /// <summary>
+    /// The <c>auth_time</c> claim of an ID token is missing, or the end-user authenticated longer ago than the
+    /// requested maximum age.
+    /// </summary>
+    public const string InvalidAuthTime = JwtValidationFailureCodes.InvalidAuthTime;
+
+    /// <summary>
+    /// The <c>at_hash</c> claim of an ID token does not match the access token.
+    /// </summary>
+    public const string InvalidAccessTokenHash = JwtValidationFailureCodes.InvalidAccessTokenHash;
+
+    /// <summary>
+    /// The <c>c_hash</c> claim of an ID token does not match the authorization code.
+    /// </summary>
+    public const string InvalidCodeHash = JwtValidationFailureCodes.InvalidCodeHash;
+
+    /// <summary>
+    /// The <c>s_hash</c> claim of an ID token does not match the state of the request.
+    /// </summary>
+    public const string InvalidStateHash = "invalid_s_hash";
+
+    /// <summary>
+    /// The <c>events</c> claim of a logout token is missing or malformed, or lacks the back-channel logout event.
+    /// </summary>
+    public const string InvalidEvents = JwtValidationFailureCodes.InvalidEvents;
 
     /// <summary>
     /// The <c>sub</c> claim is not the expected subject.

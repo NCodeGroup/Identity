@@ -186,31 +186,30 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
                 .Collection.TryGetSignatureAlgorithm("PS256", out var algorithm)
         );
 
+        var parameters = new JwtIssuanceParameters
+        {
+            SigningCredentials = new JoseSigningCredentials(
+                options.SigningKey ?? RsaKey,
+                algorithm
+            ),
+            EnsureTokenLifetime = false,
+            TokenType = options.TokenType,
+            Issuer = options.Issuer,
+            Audiences = options.Audiences ?? [options.Audience],
+            IssuedAt = issuedAt,
+            NotBefore = issuedAt,
+            Expires =
+                options.ExtraClaims is not null && options.ExtraClaims.ContainsKey("exp")
+                    ? null
+                    : issuedAt + (options.Lifetime ?? TimeSpan.FromMinutes(2)),
+            ExtraPayloadClaims = claims,
+            EncryptionCredentials = options.EncryptionCredentials,
+            ExtraEncryptionHeaderClaims = options.ExtraEncryptionHeaderClaims,
+        };
+
         return await ServiceProvider
             .GetRequiredService<IJwtIssuer>()
-            .IssueAsync(
-                new JwtIssuanceParameters
-                {
-                    SigningCredentials = new JoseSigningCredentials(
-                        options.SigningKey ?? RsaKey,
-                        algorithm
-                    ),
-                    EnsureTokenLifetime = false,
-                    TokenType = options.TokenType,
-                    Issuer = options.Issuer,
-                    Audiences = options.Audiences ?? [options.Audience],
-                    IssuedAt = issuedAt,
-                    NotBefore = issuedAt,
-                    Expires =
-                        options.ExtraClaims is not null && options.ExtraClaims.ContainsKey("exp")
-                            ? null
-                            : issuedAt + (options.Lifetime ?? TimeSpan.FromMinutes(2)),
-                    ExtraPayloadClaims = claims,
-                    EncryptionCredentials = options.EncryptionCredentials,
-                    ExtraEncryptionHeaderClaims = options.ExtraEncryptionHeaderClaims,
-                },
-                cancellationToken
-            );
+            .IssueAsync(parameters, cancellationToken);
     }
 
     private static ClientRegistration CreateEncryptingRegistration(
@@ -522,17 +521,17 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenAudienceHoldsAnUntrustedAudience_Fails()
     {
-        var validator = CreateValidator(CreateKeySetMock());
+        var keySetMock = CreateKeySetMock();
+        var validator = CreateValidator(keySetMock);
 
-        var logoutToken = await CreateLogoutTokenAsync(
-            new LogoutTokenTestOptions { Audiences = [ClientId, "other-client"] },
-            CancellationToken.None
-        );
+        var tokenOptions = new LogoutTokenTestOptions { Audiences = [ClientId, "other-client"] };
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
 
+        var validateOptions = new LogoutTokenValidateOptions();
         var result = await ValidateAsync(
             validator,
             logoutToken,
-            new LogoutTokenValidateOptions(),
+            validateOptions,
             CancellationToken.None
         );
 

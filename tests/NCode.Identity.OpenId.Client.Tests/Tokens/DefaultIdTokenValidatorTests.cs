@@ -215,29 +215,28 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
                 .Collection.TryGetSignatureAlgorithm(options.Alg, out var algorithm)
         );
 
+        var parameters = new JwtIssuanceParameters
+        {
+            SigningCredentials = new JoseSigningCredentials(
+                options.SigningKey ?? RsaKey,
+                algorithm
+            ),
+            EnsureTokenLifetime = false,
+            TokenType = options.TokenType,
+            Issuer = options.Issuer,
+            Audiences = options.Audiences ?? [options.Audience],
+            IssuedAt = issuedAt,
+            NotBefore = issuedAt,
+            Expires = issuedAt + (options.ExpiresIn ?? TimeSpan.FromMinutes(5)),
+            ExtraPayloadClaims = claims,
+            ExtraSignatureHeaderClaims = options.ExtraHeaderClaims,
+            EncryptionCredentials = options.EncryptionCredentials,
+            ExtraEncryptionHeaderClaims = options.ExtraEncryptionHeaderClaims,
+        };
+
         return await ServiceProvider
             .GetRequiredService<IJwtIssuer>()
-            .IssueAsync(
-                new JwtIssuanceParameters
-                {
-                    SigningCredentials = new JoseSigningCredentials(
-                        options.SigningKey ?? RsaKey,
-                        algorithm
-                    ),
-                    EnsureTokenLifetime = false,
-                    TokenType = options.TokenType,
-                    Issuer = options.Issuer,
-                    Audiences = options.Audiences ?? [options.Audience],
-                    IssuedAt = issuedAt,
-                    NotBefore = issuedAt,
-                    Expires = issuedAt + (options.ExpiresIn ?? TimeSpan.FromMinutes(5)),
-                    ExtraPayloadClaims = claims,
-                    ExtraSignatureHeaderClaims = options.ExtraHeaderClaims,
-                    EncryptionCredentials = options.EncryptionCredentials,
-                    ExtraEncryptionHeaderClaims = options.ExtraEncryptionHeaderClaims,
-                },
-                cancellationToken
-            );
+            .IssueAsync(parameters, cancellationToken);
     }
 
     private static Dictionary<string, object> Claims(string name, object value) =>
@@ -366,17 +365,17 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenAudienceHoldsAnUntrustedAudience_Fails()
     {
-        var validator = CreateValidator(CreateKeySetMock());
+        var keySetMock = CreateKeySetMock();
+        var validator = CreateValidator(keySetMock);
 
-        var idToken = await CreateIdTokenAsync(
-            new IdTokenTestOptions { Audiences = [ClientId, "other-client"] },
-            CancellationToken.None
-        );
+        var tokenOptions = new IdTokenTestOptions { Audiences = [ClientId, "other-client"] };
+        var idToken = await CreateIdTokenAsync(tokenOptions, CancellationToken.None);
 
+        var validateOptions = new IdTokenValidateOptions();
         var result = await ValidateAsync(
             validator,
             idToken,
-            new IdTokenValidateOptions(),
+            validateOptions,
             CancellationToken.None
         );
 
@@ -391,42 +390,30 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenNonceIsEmpty_ThrowsArgumentException()
     {
-        var validator = new DefaultIdTokenValidator(
-            CreateStrictMock<IProviderMetadataResolver>().Object,
-            CreateProviderJwtValidator(
-                CreateStrictMock<IProviderKeySetResolver>().Object,
-                CreateStrictMock<IClientKeyRingProvider>().Object
-            )
-        );
+        var metadataResolver = CreateStrictMock<IProviderMetadataResolver>().Object;
+        var keySetResolver = CreateStrictMock<IProviderKeySetResolver>().Object;
+        var keyRingProvider = CreateStrictMock<IClientKeyRingProvider>().Object;
+        var jwtValidator = CreateProviderJwtValidator(keySetResolver, keyRingProvider);
+        var validator = new DefaultIdTokenValidator(metadataResolver, jwtValidator);
+        var validateOptions = new IdTokenValidateOptions { Nonce = string.Empty };
 
         await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await ValidateAsync(
-                validator,
-                "id-token",
-                new IdTokenValidateOptions { Nonce = string.Empty },
-                CancellationToken.None
-            )
+            await ValidateAsync(validator, "id-token", validateOptions, CancellationToken.None)
         );
     }
 
     [Fact]
     public async Task ValidateAsync_WhenMaxAgeIsNegative_ThrowsArgumentException()
     {
-        var validator = new DefaultIdTokenValidator(
-            CreateStrictMock<IProviderMetadataResolver>().Object,
-            CreateProviderJwtValidator(
-                CreateStrictMock<IProviderKeySetResolver>().Object,
-                CreateStrictMock<IClientKeyRingProvider>().Object
-            )
-        );
+        var metadataResolver = CreateStrictMock<IProviderMetadataResolver>().Object;
+        var keySetResolver = CreateStrictMock<IProviderKeySetResolver>().Object;
+        var keyRingProvider = CreateStrictMock<IClientKeyRingProvider>().Object;
+        var jwtValidator = CreateProviderJwtValidator(keySetResolver, keyRingProvider);
+        var validator = new DefaultIdTokenValidator(metadataResolver, jwtValidator);
+        var validateOptions = new IdTokenValidateOptions { MaxAge = TimeSpan.FromSeconds(-1) };
 
         await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await ValidateAsync(
-                validator,
-                "id-token",
-                new IdTokenValidateOptions { MaxAge = TimeSpan.FromSeconds(-1) },
-                CancellationToken.None
-            )
+            await ValidateAsync(validator, "id-token", validateOptions, CancellationToken.None)
         );
     }
 

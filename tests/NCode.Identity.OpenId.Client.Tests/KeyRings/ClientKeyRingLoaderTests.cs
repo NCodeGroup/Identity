@@ -179,7 +179,8 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     public async Task StartingAsync_WithAnRsaPkcs8Pem_HoldsAKeyNamedAfterTheFile()
     {
         using var rsa = RSA.Create(2048);
-        var path = WritePem("pkcs8-rsa.pem", rsa.ExportPkcs8PrivateKeyPem());
+        var pem = rsa.ExportPkcs8PrivateKeyPem();
+        var path = WritePem("pkcs8-rsa.pem", pem);
         var provider = BuildProvider(path);
 
         var keyRing = await LoadAsync(provider, CancellationToken.None);

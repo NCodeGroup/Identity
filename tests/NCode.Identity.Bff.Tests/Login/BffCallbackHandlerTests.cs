@@ -384,7 +384,7 @@ public class BffCallbackHandlerTests : BaseTests
         SetupSuccessfulToken();
         SetupValidation(
             new IdTokenValidationResult(
-                TokenValidationFailureCodes.NonceMismatch,
+                TokenValidationFailureCodes.InvalidNonce,
                 "The nonce is wrong."
             )
         );

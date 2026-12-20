@@ -125,21 +125,6 @@ public static class TokenValidationFailureCodes
     public const string SubjectMismatch = "subject_mismatch";
 
     /// <summary>
-    /// The <c>nonce</c> claim is missing or is not the nonce of the request.
-    /// </summary>
-    public const string NonceMismatch = "nonce_mismatch";
-
-    /// <summary>
-    /// The end-user authenticated longer ago than the requested maximum age.
-    /// </summary>
-    public const string MaxAgeExceeded = "max_age_exceeded";
-
-    /// <summary>
-    /// An <c>at_hash</c>, <c>c_hash</c> or <c>s_hash</c> claim does not match the value it hashes.
-    /// </summary>
-    public const string TokenHashMismatch = "token_hash_mismatch";
-
-    /// <summary>
     /// The logout token has already been received.
     /// </summary>
     public const string TokenReplayed = "token_replayed";

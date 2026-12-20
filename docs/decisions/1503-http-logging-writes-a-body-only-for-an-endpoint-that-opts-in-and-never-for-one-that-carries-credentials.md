@@ -74,6 +74,7 @@ enables a body.**
 ## References
 
 - Issue [#778](https://github.com/NCodeGroup/Identity/issues/778)
-- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)
+- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md):
+  The host, console and directory images are chiseled, non-root, multi-arch, digest-pinned and log one-line JSON
 - `src/NCode.Identity.AspNetCore/GuardedHttpLoggingRegistration.cs`
 - `src/NCode.Identity.AspNetCore/HttpBodyLoggingEndpointConventionBuilderExtensions.cs`

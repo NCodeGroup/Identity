@@ -64,8 +64,10 @@ The site's tests live in `tests/NCode.Identity.Site.Tests`
   — the toolchain's `ApiMap`
 - [NCodeGroup/Jose ADR-1570](https://github.com/NCodeGroup/Jose/blob/v0.7.2/docs/decisions/1570-every-csharp-sample-in-the-readmes-and-on-the-site-is-a-compiled-test-and-the-api-map-is-generated-from-the-packages.md)
   — NCode.Jose's generated map
-- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md)
-  — the sections
-- [ADR-1550](1550-the-documentation-sites-samples-are-regions-of-a-site-test-project-that-compiles-them-against-the-packages-public-api.md)
-  — the site test project
+- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md):
+  The documentation site's sections are Start, Guides, Concepts, Deploy, Packages and Reference, in that order — the
+  sections
+- [ADR-1550](1550-the-documentation-sites-samples-are-regions-of-a-site-test-project-that-compiles-them-against-the-packages-public-api.md):
+  The documentation site's samples are regions of a site test project that compiles them against the packages' public
+  API — the site test project
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

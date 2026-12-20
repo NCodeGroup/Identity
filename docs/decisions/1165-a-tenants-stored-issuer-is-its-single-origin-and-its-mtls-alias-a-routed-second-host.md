@@ -142,5 +142,6 @@ bootstrap `issuer` is the serving tenant's
   provisioning pipeline.
 - [ADR-1182](1182-the-frontend-bootstraps-issuer-is-the-serving-tenants-and-its-api-base-is-root-relative.md) — the frontend bootstrap
   issuer.
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
-  — the hosted platform's domains.
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
+  The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain — the
+  hosted platform's domains.

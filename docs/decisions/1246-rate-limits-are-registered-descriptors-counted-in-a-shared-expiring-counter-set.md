@@ -189,11 +189,13 @@ The counter store fails open at a bounded cost.**
 ## References
 
 - [RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4) — `429 Too Many Requests`
-- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)
-  — an unset limit is unlimited
+- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
+  Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults — an
+  unset limit is unlimited
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — vocabularies are open
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)
-  — the shared expiring key set and its tenant-scoped keys
+- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
+  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters — the shared
+  expiring key set and its tenant-scoped keys
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — daily quotas and the
   bounded overage
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger

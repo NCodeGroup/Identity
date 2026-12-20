@@ -177,12 +177,19 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
   Instrument.
 - Issue [#861](https://github.com/NCodeGroup/Identity/issues/861)
 - Issue [#862](https://github.com/NCodeGroup/Identity/issues/862)
-- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)
-- [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md)
-- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)
-- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)
-- [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)
-- [ADR-1430](1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)
-- [ADR-1492](1492-the-familys-id-logo-is-vendored-from-an-ncodegroup-brand-release-and-every-web-app-shows-its-icon.md)
+- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): One
+  frontend platform of shared packages and thin app shells serves every web surface
+- [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md):
+  Every frontend workspace builds and tests from one preset that fails on warnings and oversized chunks
+- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md):
+  The host, console and directory images are chiseled, non-root, multi-arch, digest-pinned and log one-line JSON
+- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md): A
+  tenant brands its sign-in pages through settings, and the bundle mounts over the host's page
+- [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md):
+  Every page the server writes has a strict Content-Security-Policy and is framed only by design
+- [ADR-1430](1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md):
+  End-to-end suites run the BFF and the hosts' built pages in real browsers in their own gate
+- [ADR-1492](1492-the-familys-id-logo-is-vendored-from-an-ncodegroup-brand-release-and-every-web-app-shows-its-icon.md):
+  The family's {id} logo is vendored from an NCodeGroup/brand release, and every web app shows its icon
 - [project-template ADR-0008](project-template/0008-external-inputs-are-pinned-and-kept-current.md)
 - [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md)

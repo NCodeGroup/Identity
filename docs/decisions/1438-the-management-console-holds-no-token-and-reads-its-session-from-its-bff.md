@@ -79,6 +79,8 @@ console to its sign-in screen, and the user's click starts the login.**
 
 ## References
 
-- [ADR-1434](1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md)
-- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)
+- [ADR-1434](1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md): Open tabs learn
+  that a BFF session ended from its next answer, not a pushed event
+- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md): The
+  management console is a confidential client whose own BFF host serves only the console
 - [RFC 10017](https://datatracker.ietf.org/doc/html/rfc10017)

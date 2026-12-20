@@ -161,8 +161,9 @@ root lives outside the database.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) — no long-lived
   credentials; recoverable, off-vendor backups.
 - [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md) — the root key providers.
-- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)
-  — the versioned payload document.
+- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md):
+  Grant payloads have one versioned serializer, and a stored record missing written members fails closed — the versioned
+  payload document.
 - [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md) —
   spans, pooled writers and secure lifetimes for every buffer.
 - Auth0, "Customer Managed Keys" (envelope hierarchy: environment root key, tenant master key, namespace key, data key).

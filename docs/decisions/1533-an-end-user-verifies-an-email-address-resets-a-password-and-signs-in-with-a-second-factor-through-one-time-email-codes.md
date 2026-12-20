@@ -107,10 +107,12 @@ off until the tenant or the end user's connection turns it on.**
   the event seam that audit specializes.
 - [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) — the local account
   and its email address.
-- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)
-  — the interactive surface and its credential seams.
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)
-  — the shared state that holds a code.
+- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
+  The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier — the interactive
+  surface and its credential seams.
+- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
+  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters — the shared state
+  that holds a code.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the
   sessions that end with the account's standing.
 - [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) —
@@ -125,10 +127,12 @@ off until the tenant or the end user's connection turns it on.**
   record.
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — the bounded token that the
   post-commit effects run on.
-- [ADR-1402](1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md)
-  — the locale the pages render in.
-- [ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)
-  — the mail port that sends a code.
+- [ADR-1402](1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md):
+  The interactive surface renders in the locale the request prefers among the registered UI locales — the locale the
+  pages render in.
+- [ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md):
+  Outbound mail is a port that composes each queued message at delivery for a replaceable transport, with SMTP and
+  Amazon SES adapters — the mail port that sends a code.
 - [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) — the `otp` and `mfa` authentication method references.
 - [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) — email is not an out-of-band authenticator.
 - Issue [#911](https://github.com/NCodeGroup/Identity/issues/911).

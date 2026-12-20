@@ -23,7 +23,8 @@
       docs/decisions/project-template/ (a link that a rename or renumber broke); a URL into another repository names
       that repository's record and is not checked;
     - a tracked file that points a docs/decisions/0NNN path at docs/decisions/, because the family's records are
-      numbered from 1000 and the project template's records live in docs/decisions/project-template/;
+      numbered from 1000 and the project template's records live in docs/decisions/project-template/, unless
+      .template/template-owned.txt lists the file, since the template's text writes sample paths;
     - a tracked file that cites an ADR number (written ADR- and four digits from 1000) that names no record in
       docs/decisions/, template-owned files excepted; a citation written <owner>/<repo> ADR-NNNN whose line links
       into that repository names that repository's record and is not checked;
@@ -156,9 +157,17 @@ foreach ($match in Find-TrackedText '(https?://[^[:space:]()<>]*/|[^0-9]|^)[0-9]
 }
 
 # The family's records are numbered from 1000 and the template's live in project-template/, so a docs/decisions/0NNN
-# path is a template record linked at the wrong folder; only the template (0000-template.md) is in this folder.
+# path is a template record linked at the wrong folder; only the template (0000-template.md) is in this folder. A
+# file the project template owns, which .template/template-owned.txt lists, writes sample paths, so it is not searched.
+$ownedListPath = Join-Path $Root '.template/template-owned.txt'
+$ownedByTemplate = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+if (Test-Path -LiteralPath $ownedListPath -PathType Leaf) {
+    foreach ($owned in Get-Content -LiteralPath $ownedListPath) {
+        $null = $ownedByTemplate.Add($owned)
+    }
+}
 foreach ($match in Find-TrackedText 'docs/decisions/0[0-9]{3}[a-z0-9.-]*') {
-    if ($match.Text -cne 'docs/decisions/0000-template.md') {
+    if ($match.Text -cne 'docs/decisions/0000-template.md' -and -not $ownedByTemplate.Contains($match.Path)) {
         $problems.Add("$($match.Path)($($match.Line)) points $($match.Text) at docs/decisions/, where the family's records are numbered from 1000; the template's records are in docs/decisions/project-template/.")
     }
 }

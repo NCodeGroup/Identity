@@ -97,7 +97,8 @@ binds the projects that ship.**
   and [`Directory.Build.targets`](../../Directory.Build.targets)
 - [`.editorconfig`](../../.editorconfig), the `[*.cs]` and `[tests/**/*.cs]` blocks
 - [`BannedSymbols.txt`](../../BannedSymbols.txt) and [`BannedSymbols.Encoding.txt`](../../BannedSymbols.Encoding.txt)
-- [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)
+- [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md):
+  Binary data uses BufferFactory rentals with explicit sensitivity, and text only strict encodings
 - [project-template ADR-0100](project-template/0100-warnings-are-errors-in-every-project.md),
   [project-template ADR-0102](project-template/0102-disallowed-apis-are-banned-at-build-time.md) and
   [project-template ADR-0118](project-template/0118-the-null-forgiving-operator-is-banned-outside-tests.md)

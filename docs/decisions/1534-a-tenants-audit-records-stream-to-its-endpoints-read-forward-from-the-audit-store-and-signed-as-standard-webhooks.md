@@ -116,10 +116,12 @@ once the endpoint accepts them.**
   a master key's data
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — limits
   and their tiers
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
-  — management route authorization
-- [ADR-1527](1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md)
-  — audit retention and export
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
+  A management route authorizes at the node it names before it reads, through replaceable validators — management route
+  authorization
+- [ADR-1527](1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md):
+  The hosted platform keeps audit records for 90 days, and a customer exports them through the management API — audit
+  retention and export
 - [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
   — the signature
 - RFC 8935 — push-based security event token delivery

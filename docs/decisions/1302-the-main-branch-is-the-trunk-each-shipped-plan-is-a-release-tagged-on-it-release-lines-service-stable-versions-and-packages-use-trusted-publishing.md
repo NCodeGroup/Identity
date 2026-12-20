@@ -150,16 +150,19 @@ the first stable release, and a maintainer publishes a release's packages throug
   — the merge as the decision to release.
 - [project-template ADR-0071](project-template/0071-a-release-publishes-its-container-image-to-the-github-container-registry.md)
   — the images a release publishes.
-- [ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)
-  — what a release publishes.
+- [ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md):
+  Every release publishes the host, console and directory images, the charts and the OpenAPI document at its version —
+  what a release publishes.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md) — the
   greenfield pre-release posture this decision shares.
-- [ADR-1261](1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)
-  — the pull request rule on `main`.
+- [ADR-1261](1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
+  The main branch takes only reviewed pull requests, squash-merged by the merge queue past required checks — the pull
+  request rule on `main`.
 - [ADR-1263](1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md) — the gates
   of branches and release lines.
-- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)
-  — no write-scoped permission in the job that runs third-party code.
+- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md):
+  CI presents test results and hand-written-code coverage through job summaries, annotations and Codecov — no
+  write-scoped permission in the job that runs third-party code.
 - [`GOVERNANCE.md`](../../GOVERNANCE.md#releases-branches--tags), [`CONTRIBUTING.md`](../../CONTRIBUTING.md) and
   [`version.json`](../../version.json).
 - [nuget.org trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) and

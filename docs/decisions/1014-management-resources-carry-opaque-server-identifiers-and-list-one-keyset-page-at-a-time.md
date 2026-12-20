@@ -107,7 +107,10 @@ no general query protocol.
 - `CollectionResource<TResource>`, `PageRequest`, `PagedResult<T>`, `BaseStore`, `ManagementApiEndpointHandler`
 - [project-template ADR-0123](project-template/0123-resource-ids-are-server-generated-and-opaque.md)
 - [project-template ADR-0124](project-template/0124-collection-endpoints-use-keyset-pagination.md)
-- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)
+- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md): A tenant is named
+  by its creator, validated by its strategy, and never reissued
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): A
+  platform is a global directory over independent cells, and a cell's tenants share one database
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md):
+  Management authority is a role assignment at a node of the platform, team and tenant hierarchy
 - [#935](https://github.com/NCodeGroup/Identity/issues/935)

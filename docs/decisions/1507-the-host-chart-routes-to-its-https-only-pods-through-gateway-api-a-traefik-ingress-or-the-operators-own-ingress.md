@@ -115,7 +115,9 @@ gives a router the pods' private key: the Gateway API mode verifies the pods aga
 
 - Issue [#792](https://github.com/NCodeGroup/Identity/issues/792)
 - Issue [#920](https://github.com/NCodeGroup/Identity/issues/920)
-- [ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)
-- [ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md)
+- [ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md): The hosts serve HTTPS only and
+  verify their certificate at startup
+- [ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md):
+  The ingress controller holds a client certificate the pods can require and never read as an end client's
 - [GEP-3155: Complete Backend mutual TLS Configuration](https://gateway-api.sigs.k8s.io/geps/gep-3155/)
 - `charts/ncode-identity-host`

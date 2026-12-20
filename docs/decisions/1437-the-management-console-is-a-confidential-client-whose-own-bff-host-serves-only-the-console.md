@@ -181,12 +181,19 @@ management API at `/api` on the origin of its authority.**
 
 - [`docs/backend-for-frontend.md`](../backend-for-frontend.md) §5.15 and §11
 - [RFC 10017](https://datatracker.ietf.org/doc/html/rfc10017)
-- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)
-- [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)
-- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
-- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
-- [ADR-1425](1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md)
+- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md): A
+  BFF serves the frontends its configuration lists, each selected per request by an open rule
+- [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md): No URL the server
+  publishes or compares takes its origin from the request's Host
+- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md):
+  The host chart deploys the server and an opt-in management console and refuses unsafe releases
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): A
+  platform is a global directory over independent cells, and a cell's tenants share one database
+- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
+  A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and
+  is managed on its own
+- [ADR-1425](1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md): A team
+  promotes one tenant's configuration to another, and environment-bound values stay
 - `src/NCode.Identity.ManagementConsole/` and `hosts/NCode.Identity.ManagementConsole.Host/`
 - `charts/ncode-identity-host`, `.github/workflows/host-chart.yml`
 - Issues [#158](https://github.com/NCodeGroup/Identity/issues/158) and

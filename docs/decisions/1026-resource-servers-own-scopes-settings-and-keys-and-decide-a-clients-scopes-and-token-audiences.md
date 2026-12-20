@@ -170,9 +170,11 @@ database
   [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) and
   [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): concurrency
   tokens, opaque identifiers and tenant scoping that the entities reuse.
-- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)
-  and [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the
-  settings regime and the `resource_server` setting scope.
+- [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
+  Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults
+- [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): Settings
+  declare the scopes they apply to, and the scopes are a registered cascade — the settings regime and the
+  `resource_server` setting scope.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the
   Auth0-parity-plus philosophy.
 - [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md),

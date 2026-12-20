@@ -137,8 +137,10 @@ become text, only through a strict encoding.
 ## References
 
 - [project-template ADR-0112](project-template/0112-binary-data-uses-spans-pooled-buffers-and-cleared-secrets.md)
-- [ADR-1127](1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md)
-- [ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md)
+- [ADR-1127](1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md): Every
+  project builds with zero warnings, and the family's own banned APIs bind shipping code
+- [ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md): Primitives are
+  benchmarked in a project the build compiles and nothing runs
 - `BannedSymbols.Encoding.txt`, `BannedSymbols.Buffers.txt`, `Directory.Build.targets`
 - `NCode.Buffers` (`BufferFactory`, `SecureMemoryPool<T>`, `SecureEncoding`, `GetSpanLease`)
 - `BinaryTextEncoding` and `BinaryTextFormat.Base64UrlStrict` in `NCode.Buffers`

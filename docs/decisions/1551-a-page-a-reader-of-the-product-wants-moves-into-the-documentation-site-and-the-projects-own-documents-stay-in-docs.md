@@ -57,7 +57,8 @@ moves it deletes the file in `docs/` and points every link at the page's address
 
 - [project-template ADR-0023](project-template/0023-a-project-ships-the-documents-the-best-practices-silver-level-asks-for.md)
   — the documents every project ships
-- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md)
-  — the sections
+- [ADR-1547](1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md):
+  The documentation site's sections are Start, Guides, Concepts, Deploy, Packages and Reference, in that order — the
+  sections
 - [`docs/README.md`](../README.md) — the repository's documents
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

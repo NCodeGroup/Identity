@@ -88,8 +88,11 @@ The chosen option reads every such value through the readers of `NCode.Jose.Json
 - [RFC 6749 §5.1 — Successful Response](https://datatracker.ietf.org/doc/html/rfc6749#section-5.1)
 - [project-template ADR-0104](project-template/0104-no-cross-assembly-internalsvisibleto.md)
 - [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)
-- [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md)
-- [ADR-1275](1275-the-protocol-client-pushes-authorization-requests-whenever-the-provider-offers-par.md)
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+- [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md): A
+  client-signed JWT is short-lived, its lifetime capped from its earliest asserted start
+- [ADR-1275](1275-the-protocol-client-pushes-authorization-requests-whenever-the-provider-offers-par.md): The protocol
+  client pushes authorization requests whenever the provider offers PAR
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
+  Every package names one capability under the NCode.Identity prefix, as an abstractions and implementation pair
 - Issues [#33](https://github.com/NCodeGroup/Identity/issues/33),
   [#352](https://github.com/NCodeGroup/Identity/issues/352)

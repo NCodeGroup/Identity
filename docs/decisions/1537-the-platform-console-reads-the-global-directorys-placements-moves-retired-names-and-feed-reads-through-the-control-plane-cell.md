@@ -207,12 +207,14 @@ names the cell or the cell answers.**
 
 ## References
 
-- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
-  — the global plane, the anchor-only revisions listing, the feed and the consoles
+- [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
+  A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and
+  is managed on its own — the global plane, the anchor-only revisions listing, the feed and the consoles
 - [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md) — the
   console's cell forwarders and its Tenants page
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
-  — authorization before a read
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
+  A management route authorizes at the node it names before it reads, through replaceable validators — authorization
+  before a read
 - [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) — keyset
   pages and protected cursors
 - [ADR-1517](1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md) — no

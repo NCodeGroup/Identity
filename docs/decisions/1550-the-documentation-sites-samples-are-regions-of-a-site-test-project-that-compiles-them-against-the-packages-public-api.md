@@ -64,6 +64,6 @@ package grants `InternalsVisibleTo`, and `samples` in `site.config.json` names t
 - [NCodeGroup/Jose ADR-1570](https://github.com/NCodeGroup/Jose/blob/v0.7.2/docs/decisions/1570-every-csharp-sample-in-the-readmes-and-on-the-site-is-a-compiled-test-and-the-api-map-is-generated-from-the-packages.md)
   — NCode.Jose's site samples
 - [ADR-1501](1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md) — the project folders
-- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)
-  — coverage
+- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md):
+  CI presents test results and hand-written-code coverage through job summaries, annotations and Codecov — coverage
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

@@ -136,11 +136,12 @@ dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_a
 - RFC 8705 §2, §2.1 and §5: <https://www.rfc-editor.org/rfc/rfc8705>
 - RFC 8446 §4.4.2, Certificate: <https://www.rfc-editor.org/rfc/rfc8446#section-4.4.2>
 - RFC 5246 §7.4.6, Client Certificate: <https://www.rfc-editor.org/rfc/rfc5246#section-7.4.6>
-- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)
-  — the protocol client and its endpoint rule
+- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md):
+  The protocol client is a framework-free library over the family's JOSE stack and named key rings — the protocol client
+  and its endpoint rule
 - [ADR-1286](1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md) — DPoP
-- [ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md)
-  and
+- [ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md):
+  A mutual-TLS client is authenticated by its registered certificate, chained to configured trust anchors and
   [ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md) — the OP side
 - [NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md)
   — public-only certificates

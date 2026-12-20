@@ -107,14 +107,16 @@ merged result passed the full gate.
 
 ## References
 
-- [ADR-1261](1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)
-  — the protected trunk and its merge queue.
+- [ADR-1261](1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
+  The main branch takes only reviewed pull requests, squash-merged by the merge queue past required checks — the
+  protected trunk and its merge queue.
 - [ADR-1262](1262-minimal-api-request-delegates-are-generated-at-compile-time.md) — the compile-time delegates that
   shorten the test stage.
 - [ADR-1430](1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md) — the
   end-to-end gate.
-- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)
-  — how CI presents test results and coverage.
+- [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md):
+  CI presents test results and hand-written-code coverage through job summaries, annotations and Codecov — how CI
+  presents test results and coverage.
 - [`build/dod.ps1`](../../build/dod.ps1) and [`build/affected-tests.ps1`](../../build/affected-tests.ps1) — the gate and
   the selector; [`build/tests/affected-tests.tests.ps1`](../../build/tests/affected-tests.tests.ps1) — its tests.
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`frontend.yml`](../../.github/workflows/frontend.yml),

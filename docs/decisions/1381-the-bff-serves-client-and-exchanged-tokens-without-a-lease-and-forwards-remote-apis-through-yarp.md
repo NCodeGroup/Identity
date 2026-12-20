@@ -169,12 +169,19 @@ HTTP client that a host configures.
 ## References
 
 - [`docs/backend-for-frontend.md`](../backend-for-frontend.md) §5.5 and §5.6
-- [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)
-- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)
-- [ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)
-- [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)
-- [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)
-- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)
+- [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md): The BFF keeps
+  each session as an encrypted server-side record under a cookie handle
+- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md):
+  The BFF refreshes a session's token single-flight under a lease its winner releases by owner token
+- [ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md):
+  The BFF's cookie authenticates only guarded endpoints, which refuse cross-site requests and reload cookieless
+  navigations
+- [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md): No URL the server
+  publishes or compares takes its origin from the request's Host
+- [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md): A
+  BFF host checks every endpoint's BFF metadata at start and again whenever the endpoints change
+- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md): A
+  BFF serves the frontends its configuration lists, each selected per request by an open rule
 - RFC 6749 §4.4, RFC 8693, RFC 9449, RFC 9700
 - `src/NCode.Identity.Bff/Tokens/`, `src/NCode.Identity.Bff/RemoteApis/`
 - Issues [#395](https://github.com/NCodeGroup/Identity/issues/395) and

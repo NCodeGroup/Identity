@@ -126,8 +126,9 @@ claims once.
 - [RFC 8705 §5](https://www.rfc-editor.org/rfc/rfc8705#section-5) — mTLS endpoint aliases
 - [RFC 8725 §3.1, §3.2](https://www.rfc-editor.org/rfc/rfc8725#section-3.1) — algorithm verification and selection
 - [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md) — claim mapping
-- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)
-  — the shared validation core
+- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md):
+  The protocol client validates and decrypts every provider-issued JWT through one core under registered algorithms —
+  the shared validation core
 - [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md) — BFF sessions
 - Code: `IUserInfoClient`, `DefaultUserInfoClient`, `IClaimsIdentityFactory`, `BffCallbackHandler`
 - Issue [#421](https://github.com/NCodeGroup/Identity/issues/421)

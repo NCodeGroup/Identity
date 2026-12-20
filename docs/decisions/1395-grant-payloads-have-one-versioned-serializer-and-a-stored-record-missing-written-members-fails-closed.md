@@ -123,11 +123,16 @@ and opaque metadata bags.
 
 - [project-template ADR-0108](project-template/0108-persisted-documents-are-versioned-and-additive.md)
 - [project-template ADR-0015](project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)
-- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)
-- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)
-- [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)
-- [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md)
-- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)
+- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): The
+  family is greenfield and pre-release, tracks its public API, and models Auth0-parity-plus
+- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md):
+  Setting names are a closed vocabulary changed outright, and settings the server cannot honor fail loudly
+- [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md): An
+  end-user session is a grant keyed by its sid, bounded by idle and absolute lifetimes
+- [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md): A session that ends unused is
+  terminated once, in the background
+- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):
+  Stored secrets and grant payloads are protected by a key hierarchy under an external root key
 - [`DefaultPersistedPayloadSerializer`](../../src/NCode.Identity.Json/DefaultPersistedPayloadSerializer.cs)
 - [`SessionGrant`](../../src/NCode.Identity.OpenId.Authentication.Abstractions/Sessions/SessionGrant.cs)
 - [`DefaultSessionService`](../../src/NCode.Identity.OpenId.Authentication/Sessions/DefaultSessionService.cs)

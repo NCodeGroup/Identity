@@ -141,8 +141,9 @@ dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_a
   and its endpoint rule
 - [ADR-1286](1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md) — DPoP
 - [ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md):
-  A mutual-TLS client is authenticated by its registered certificate, chained to configured trust anchors and
-  [ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md) — the OP side
+  A mutual-TLS client is authenticated by its registered certificate, chained to configured trust anchors
+- [ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md): A forwarded
+  client certificate is decoded by the decoder registered for its format — the OP side
 - [NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md)
   — public-only certificates
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — open vocabularies

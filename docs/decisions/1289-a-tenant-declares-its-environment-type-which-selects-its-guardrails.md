@@ -140,5 +140,4 @@ a tenant that declares nothing is `production`.**
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — platform and teams
 - [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) — settings reconciliation
 - [ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md):
-  Management requests list incoherent clients, name unreadable stored settings, and let a write repair them — unreadable
-  stored settings
+  Management requests list incoherent clients, name unreadable stored settings, and let a write repair them

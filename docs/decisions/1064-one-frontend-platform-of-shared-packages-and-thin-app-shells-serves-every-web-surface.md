@@ -149,7 +149,9 @@ over shared, scoped `@ncodegroup/identity-*` packages, and a layering rule keeps
   [#40](https://github.com/NCodeGroup/Identity/issues/40) and [#150](https://github.com/NCodeGroup/Identity/issues/150)
 - [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
   The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier (the sign-in
-  bundle's stable-locator contract), [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) (open
-  vocabularies),
-  [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md)
-  (the shared build preset)
+  bundle's stable-locator contract)
+- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): Vocabularies are open unless provably closed (open
+  vocabularies)
+- [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md):
+  Every frontend workspace builds and tests from one preset that fails on warnings and oversized chunks (the shared
+  build preset)

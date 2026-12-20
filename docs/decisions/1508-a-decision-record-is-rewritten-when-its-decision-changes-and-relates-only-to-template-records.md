@@ -75,4 +75,5 @@ decided and recorded before it is built holds in full.
   [project-template ADR-0010](project-template/0010-a-change-consumers-can-observe-is-decided-before-it-is-built.md),
   [project-template ADR-0012](project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md),
   [project-template ADR-0015](project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)
-- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)
+- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): The
+  family is greenfield and pre-release, tracks its public API, and models Auth0-parity-plus

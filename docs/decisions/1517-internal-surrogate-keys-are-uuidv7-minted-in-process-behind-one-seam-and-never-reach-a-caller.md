@@ -134,8 +134,9 @@ identifiers only.**
   the key ring that protects cursors
 - [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) —
   an identifier is never a capability
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
-  — the abstractions and implementation pair
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
+  Every package names one capability under the NCode.Identity prefix, as an abstractions and implementation pair — the
+  abstractions and implementation pair
 - [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) — UUID version 7
 - `ISurrogateKeyGenerator`, `AddSurrogateKeyGenerator()`, `SurrogateKeyAttribute`, `SurrogateKeyConvention`,
   `IPageCursorProtector`, `DefaultPageCursorProtector`, `SurrogateKeyExposureAnalyzer` (`NCID0005`)

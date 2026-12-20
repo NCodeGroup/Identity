@@ -67,7 +67,11 @@ the `ConfigurationOptions` from the parts itself, so a password stays a password
 ## References
 
 - Issue [#780](https://github.com/NCodeGroup/Identity/issues/780)
-- [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)
-- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)
+- [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md):
+  The host chart passes a Postgres operator's Secret as the connection's parts, and the host assembles the Npgsql
+  connection
+- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md):
+  The host chart deploys the server and an opt-in management console and refuses unsafe releases
+- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
+  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters
 - `charts/ncode-identity-host`

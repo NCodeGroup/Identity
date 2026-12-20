@@ -112,8 +112,11 @@ password stays a password whatever characters it holds.**
 ## References
 
 - Issue [#780](https://github.com/NCodeGroup/Identity/issues/780)
-- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)
-- [ADR-1180](1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)
-- [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)
+- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md):
+  The host chart deploys the server and an opt-in management console and refuses unsafe releases
+- [ADR-1180](1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md): Each host
+  context's migrations run before the rollout and only expand the schema
+- [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md):
+  One PostgreSQL database holds the host's schema and key ring, migrated by a worker and drift-checked
 - `charts/ncode-identity-host`
 - `src/NCode.Identity.Persistence.Abstractions/PostgresConnectionRules.cs`

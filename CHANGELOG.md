@@ -2891,8 +2891,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#940](https://github.com/NCodeGroup/Identity/issues/940)).
 
 - **A BFF host and the identity server load their key rings through the protocol client when the host starts.**
-  `KeyRings:{name}:PemFiles` lists private-key PEM files, which the key model's `CreatePem` reads (PKCS#8 of any key
-  family, SEC1 EC or PKCS#1 RSA), each key's `kid` its file name without the extension, and
+  `KeyRings:{name}:PemFiles` lists private-key PEM files, which the key model's `CreatePem` reads (PKCS#8 of a family
+  the key model has, SEC1 EC or PKCS#1 RSA), each key's `kid` its file name without the extension, and
   `KeyRings:{name}:RemoteKeys:{kid}` names a key a KMS holds by its `Provider`, `KeyId`, `Algorithm`, `SecretType`,
   `KeySizeBits` and `Curve`, the provider's row deciding whether it signs or decrypts. Every configured key ring loads
   before the host serves: a remote key's public half is read from its KMS and the key proves it holds the private half,

@@ -65,9 +65,10 @@ internal sealed record ProviderJwtProfile
     public IReadOnlyList<string>? ContentEncryptionAlgorithms { get; init; }
 
     /// <summary>
-    /// Gets the lifetime rules of the token.
+    /// Gets the action that adds the token's claim requirements to the validation parameters, given the issuer
+    /// identifier of the provider: the issuer, audience and lifetime checks of its kind and the checks of its request.
     /// </summary>
-    public required Action<ValidateTokenLifetimeOptions> ConfigureLifetime { get; init; }
+    public required Action<JwtValidationParameters, string> AddRequirements { get; init; }
 
     /// <summary>
     /// Gets the profile of an ID token (OpenID Connect Core 1.0 §3.1.3.7), which must carry <c>iat</c> and <c>exp</c>.
@@ -87,7 +88,11 @@ internal sealed record ProviderJwtProfile
             AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
             KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
             ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
-            ConfigureLifetime = static options => options.RequireIssuedAt = true,
+            AddRequirements = (parameters, issuer) =>
+                parameters
+                    .ValidateIssuer(issuer)
+                    .ValidateAudience(registration.ClientId)
+                    .ValidateTokenLifetime(static options => options.RequireIssuedAt = true),
         };
 
     /// <summary>
@@ -103,11 +108,15 @@ internal sealed record ProviderJwtProfile
             TokenName = "logout token",
             SigningName = "logout-token",
             TokenType = JoseTokenTypes.LogoutJwt,
-            ConfigureLifetime = static options =>
-            {
-                options.RequireIssuedAt = true;
-                options.MaxLifetime = LogoutTokenMaxLifetime;
-            },
+            AddRequirements = (parameters, issuer) =>
+                parameters
+                    .ValidateIssuer(issuer)
+                    .ValidateAudience(registration.ClientId)
+                    .ValidateTokenLifetime(static options =>
+                    {
+                        options.RequireIssuedAt = true;
+                        options.MaxLifetime = LogoutTokenMaxLifetime;
+                    }),
         };
 
     /// <summary>
@@ -147,7 +156,11 @@ internal sealed record ProviderJwtProfile
             AdvertisedSigningAlgorithms = metadata.UserInfoSigningAlgValuesSupported,
             KeyManagementAlgorithms = registration.UserInfoKeyManagementAlgorithms,
             ContentEncryptionAlgorithms = registration.UserInfoContentEncryptionAlgorithms,
-            ConfigureLifetime = static options => options.RequireExpirationTime = false,
+            AddRequirements = (parameters, issuer) =>
+                parameters
+                    .ValidateIssuer(issuer)
+                    .ValidateAudience(registration.ClientId)
+                    .ValidateTokenLifetime(static options => options.RequireExpirationTime = false),
         };
     }
 }

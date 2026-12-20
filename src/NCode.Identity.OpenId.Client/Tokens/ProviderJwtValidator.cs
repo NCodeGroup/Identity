@@ -102,10 +102,8 @@ internal class ProviderJwtValidator(
                     ct
                 );
             },
-        }
-            .ValidateIssuer(issuer)
-            .ValidateAudience(registration.ClientId)
-            .ValidateTokenLifetime(profile.ConfigureLifetime);
+        };
+        profile.AddRequirements(parameters, issuer);
 
         if (encryptionRequired)
         {

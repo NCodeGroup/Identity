@@ -53,7 +53,8 @@ public class ClientDecryptionPolicyTests : BaseTests, IAsyncLifetime
                 IdTokenContentEncryptionAlgorithms = contentEncryption,
                 KeyRing = keyRing,
             },
-            new OpenIdProviderMetadata()
+            new OpenIdProviderMetadata(),
+            new IdTokenValidationRequest { IdToken = "id-token" }
         );
 
     #region IsEncryptionRegistered Tests

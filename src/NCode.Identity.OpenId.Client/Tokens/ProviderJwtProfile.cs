@@ -72,11 +72,14 @@ internal sealed record ProviderJwtProfile
     public required Action<JwtValidationParameters, string> AddRequirements { get; init; }
 
     /// <summary>
-    /// Gets the profile of an ID token (OpenID Connect Core 1.0 §3.1.3.7), which must carry <c>iat</c> and <c>exp</c>.
+    /// Gets the profile of an ID token (OpenID Connect Core 1.0 §3.1.3.7). NCode.Jose's ID token profile checks its
+    /// claims against the request: the nonce, the maximum age, and the hashes of the access token and the authorization
+    /// code. The <c>s_hash</c> check of the request's state is the client's own, since the profile has none.
     /// </summary>
     public static ProviderJwtProfile ForIdToken(
         ClientRegistration registration,
-        OpenIdProviderMetadata metadata
+        OpenIdProviderMetadata metadata,
+        IdTokenValidationRequest request
     ) =>
         new()
         {
@@ -90,10 +93,7 @@ internal sealed record ProviderJwtProfile
             KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
             ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
             AddRequirements = (parameters, issuer) =>
-                parameters
-                    .ValidateIssuer(issuer)
-                    .ValidateAudience(registration.ClientId)
-                    .ValidateTokenLifetime(static options => options.RequireIssuedAt = true),
+                AddIdTokenRequirements(parameters, issuer, registration.ClientId, request),
         };
 
     /// <summary>
@@ -174,4 +174,39 @@ internal sealed record ProviderJwtProfile
                     .ValidateTokenLifetime(static options => options.RequireExpirationTime = false),
         };
     }
+
+    private static void AddIdTokenRequirements(
+        JwtValidationParameters parameters,
+        string issuer,
+        string clientId,
+        IdTokenValidationRequest request
+    )
+    {
+        parameters.ValidateIdToken(
+            issuer,
+            clientId,
+            options =>
+            {
+                options.Nonce = request.Nonce;
+                options.MaxAge = request.MaxAge;
+                options.AccessToken = NullIfEmpty(request.AccessToken);
+                options.AuthorizationCode = NullIfEmpty(request.AuthorizationCode);
+            }
+        );
+
+        if (string.IsNullOrEmpty(request.State))
+            return;
+
+        var stateHash = new TokenHashRequirement(
+            JoseClaimNames.Payload.SHash,
+            request.State,
+            TokenValidationFailureCodes.InvalidStateHash
+        )
+        {
+            RequireClaim = false,
+        };
+        parameters.AddRequirement(stateHash);
+    }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 }

@@ -169,8 +169,6 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         keyRingMock ??= CreateStrictMock<IClientKeyRingProvider>();
 
         return new DefaultIdTokenValidator(
-            TimeProvider.System,
-            ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             mockMetadata.Object,
             CreateProviderJwtValidator(keySetMock.Object, keyRingMock.Object)
         );
@@ -229,7 +227,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
                     EnsureTokenLifetime = false,
                     TokenType = options.TokenType,
                     Issuer = options.Issuer,
-                    Audiences = [options.Audience],
+                    Audiences = options.Audiences ?? [options.Audience],
                     IssuedAt = issuedAt,
                     NotBefore = issuedAt,
                     Expires = issuedAt + (options.ExpiresIn ?? TimeSpan.FromMinutes(5)),
@@ -366,6 +364,73 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenAudienceHoldsAnUntrustedAudience_Fails()
+    {
+        var validator = CreateValidator(CreateKeySetMock());
+
+        var idToken = await CreateIdTokenAsync(
+            new IdTokenTestOptions { Audiences = [ClientId, "other-client"] },
+            CancellationToken.None
+        );
+
+        var result = await ValidateAsync(
+            validator,
+            idToken,
+            new IdTokenValidateOptions(),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAudience, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The claim 'aud' holds an audience that is not trusted.",
+            result.FailureReason
+        );
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenNonceIsEmpty_ThrowsArgumentException()
+    {
+        var validator = new DefaultIdTokenValidator(
+            CreateStrictMock<IProviderMetadataResolver>().Object,
+            CreateProviderJwtValidator(
+                CreateStrictMock<IProviderKeySetResolver>().Object,
+                CreateStrictMock<IClientKeyRingProvider>().Object
+            )
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await ValidateAsync(
+                validator,
+                "id-token",
+                new IdTokenValidateOptions { Nonce = string.Empty },
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenMaxAgeIsNegative_ThrowsArgumentException()
+    {
+        var validator = new DefaultIdTokenValidator(
+            CreateStrictMock<IProviderMetadataResolver>().Object,
+            CreateProviderJwtValidator(
+                CreateStrictMock<IProviderKeySetResolver>().Object,
+                CreateStrictMock<IClientKeyRingProvider>().Object
+            )
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await ValidateAsync(
+                validator,
+                "id-token",
+                new IdTokenValidateOptions { MaxAge = TimeSpan.FromSeconds(-1) },
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenExpired_Fails()
     {
         var validator = CreateValidator(CreateKeySetMock());
@@ -446,7 +511,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.MissingRequiredClaim, result.FailureCode);
     }
 
     [Fact]
@@ -485,7 +550,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidAudience, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAuthorizedParty, result.FailureCode);
     }
 
     [Fact]
@@ -503,7 +568,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.NonceMismatch, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidNonce, result.FailureCode);
     }
 
     [Fact]
@@ -524,7 +589,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.NonceMismatch, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidNonce, result.FailureCode);
     }
 
     [Fact]
@@ -566,7 +631,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.MaxAgeExceeded, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAuthTime, result.FailureCode);
     }
 
     [Fact]
@@ -605,7 +670,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAuthTime, result.FailureCode);
     }
 
     [Fact]
@@ -627,7 +692,10 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
 
         Assert.False(result.IsValid);
         Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
-        Assert.Equal("The ID token has no valid 'auth_time' claim.", result.FailureReason);
+        Assert.Equal(
+            "The ID token is invalid: The claim 'auth_time' is not a valid NumericDate.",
+            result.FailureReason
+        );
     }
 
     [Fact]
@@ -764,8 +832,11 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.TokenHashMismatch, result.FailureCode);
-        Assert.Equal("The ID token 'at_hash' does not match.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAccessTokenHash, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The claim 'at_hash' does not match the value it covers.",
+            result.FailureReason
+        );
     }
 
     [Theory]
@@ -796,8 +867,11 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.TokenHashMismatch, result.FailureCode);
-        Assert.Equal("The ID token 'c_hash' does not match.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.InvalidCodeHash, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The claim 'c_hash' does not match the value it covers.",
+            result.FailureReason
+        );
     }
 
     [Theory]
@@ -828,8 +902,11 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.TokenHashMismatch, result.FailureCode);
-        Assert.Equal("The ID token 's_hash' does not match.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.InvalidStateHash, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The claim 's_hash' does not match the value it covers.",
+            result.FailureReason
+        );
     }
 
     [Fact]
@@ -867,8 +944,11 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.TokenHashMismatch, result.FailureCode);
-        Assert.Equal("The ID token 'at_hash' does not match.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The claim 'at_hash' is not a JSON string.",
+            result.FailureReason
+        );
     }
 
     [Fact]
@@ -1062,8 +1142,6 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
     public async Task ValidateAsync_WhenIdTokenIsEmpty_Fails()
     {
         var validator = new DefaultIdTokenValidator(
-            TimeProvider.System,
-            ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             CreateStrictMock<IProviderMetadataResolver>().Object,
             CreateProviderJwtValidator(
                 CreateStrictMock<IProviderKeySetResolver>().Object,
@@ -1093,8 +1171,6 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
             .Verifiable();
         var mockKeySet = CreateStrictMock<IProviderKeySetResolver>();
         var validator = new DefaultIdTokenValidator(
-            TimeProvider.System,
-            ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             mockMetadata.Object,
             CreateProviderJwtValidator(
                 mockKeySet.Object,
@@ -1131,9 +1207,9 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidAudience, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
         Assert.Equal(
-            "The 'azp' claim of the ID token does not match the client.",
+            "The ID token is invalid: The claim 'azp' is not a JSON string.",
             result.FailureReason
         );
     }
@@ -1158,7 +1234,10 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
 
         Assert.False(result.IsValid);
         Assert.Equal(TokenValidationFailureCodes.InvalidTokenType, result.FailureCode);
-        Assert.Equal("The 'typ' header of the ID token is not JWT.", result.FailureReason);
+        Assert.Equal(
+            "The ID token is invalid: The 'typ' header parameter is not a non-empty string.",
+            result.FailureReason
+        );
     }
 
     [Fact]

@@ -1,29 +1,21 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using NCode.Jose;
-using NCode.Jose.Algorithms;
-using NCode.Jose.Json;
-using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client.Tokens;
 
 /// <summary>
 /// Provides a default implementation of <see cref="IIdTokenValidator"/> that first decrypts an encrypted ID token with
-/// the client's keys, then verifies its signature with the provider's signing keys, and then checks its claims
-/// (OpenID Connect Core §3.1.3.7).
+/// the client's keys, then verifies its signature with the provider's signing keys, and then checks its claims with
+/// NCode.Jose's ID token profile (OpenID Connect Core §3.1.3.7) and the client's own <c>s_hash</c> and expected-subject
+/// checks.
 /// </summary>
 internal class DefaultIdTokenValidator(
-    TimeProvider timeProvider,
-    IAlgorithmCollectionProvider algorithmCollectionProvider,
     IProviderMetadataResolver metadataResolver,
     ProviderJwtValidator providerJwtValidator
 ) : IIdTokenValidator
 {
-    private TimeProvider TimeProvider { get; } = timeProvider;
-    private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
-        algorithmCollectionProvider;
     private IProviderMetadataResolver MetadataResolver { get; } = metadataResolver;
     private ProviderJwtValidator ProviderJwtValidator { get; } = providerJwtValidator;
 
@@ -36,6 +28,15 @@ internal class DefaultIdTokenValidator(
     {
         ArgumentNullException.ThrowIfNull(registration);
         ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Nonce is { Length: 0 })
+            throw new ArgumentException("The nonce of the request is empty.", nameof(request));
+
+        if (request.MaxAge < TimeSpan.Zero)
+            throw new ArgumentException(
+                "The maximum age of the request is negative.",
+                nameof(request)
+            );
 
         if (string.IsNullOrEmpty(request.IdToken))
             return Fail(TokenValidationFailureCodes.InvalidToken, "The ID token is empty.");
@@ -51,7 +52,7 @@ internal class DefaultIdTokenValidator(
                 "The discovery document of the provider lacks the issuer."
             );
 
-        var jwtProfile = ProviderJwtProfile.ForIdToken(registration, metadata);
+        var jwtProfile = ProviderJwtProfile.ForIdToken(registration, metadata, request);
         var validation = await ProviderJwtValidator.ValidateAsync(
             request.IdToken,
             issuer,
@@ -61,181 +62,21 @@ internal class DefaultIdTokenValidator(
         if (!validation.IsValid)
             return Fail(validation.FailureCode, validation.FailureReason);
 
-        var decodedJwt = validation.DecodedJwt;
-        var header = decodedJwt.Header;
-        var payload = decodedJwt.Payload;
-
-        string? subValue = null;
-        if (
-            payload.TryGetProperty(JoseClaimNames.Payload.Sub, out var sub)
-            && sub.ValueKind == JsonValueKind.String
-        )
-        {
-            subValue = sub.GetString();
-        }
-
-        if (string.IsNullOrEmpty(subValue))
-            return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
-                "The ID token has no 'sub' claim."
-            );
-
+        // The ID token profile has checked that the 'sub' claim is a non-empty string; the subject that a refreshed ID
+        // token must keep is the client's own check (OpenID Connect Core 1.0 §12.2).
+        var payload = validation.DecodedJwt.Payload;
         if (request.Subject is { } expectedSubject)
         {
-            if (!string.Equals(subValue, expectedSubject, StringComparison.Ordinal))
+            var subject = payload.GetProperty(JoseClaimNames.Payload.Sub).GetString();
+            if (!string.Equals(subject, expectedSubject, StringComparison.Ordinal))
                 return Fail(
                     TokenValidationFailureCodes.SubjectMismatch,
                     "The 'sub' claim of the ID token does not match the expected subject."
                 );
         }
 
-        if (payload.TryGetProperty(JoseClaimNames.Payload.Azp, out var azp))
-        {
-            var azpValue = azp.ValueKind == JsonValueKind.String ? azp.GetString() : null;
-            if (!string.Equals(azpValue, registration.ClientId, StringComparison.Ordinal))
-                return Fail(
-                    TokenValidationFailureCodes.InvalidAudience,
-                    "The 'azp' claim of the ID token does not match the client."
-                );
-        }
-
-        if (request.Nonce is { } expectedNonce)
-        {
-            string? nonceValue = null;
-            if (
-                payload.TryGetProperty(JoseClaimNames.Payload.Nonce, out var nonce)
-                && nonce.ValueKind == JsonValueKind.String
-            )
-            {
-                nonceValue = nonce.GetString();
-            }
-
-            if (!string.Equals(nonceValue, expectedNonce, StringComparison.Ordinal))
-                return Fail(
-                    TokenValidationFailureCodes.NonceMismatch,
-                    "The 'nonce' claim of the ID token does not match the request."
-                );
-        }
-
-        if (request.MaxAge is { } maxAge)
-        {
-            if (
-                !payload.TryGetPropertyNumericDate(
-                    JoseClaimNames.Payload.AuthTime,
-                    out var authTime
-                )
-            )
-                return Fail(
-                    TokenValidationFailureCodes.InvalidClaim,
-                    "The ID token has no valid 'auth_time' claim."
-                );
-
-            if (TimeProvider.GetUtcNow() - authTime - ProviderJwtValidator.ClockSkew > maxAge)
-                return Fail(
-                    TokenValidationFailureCodes.MaxAgeExceeded,
-                    "The authentication of the ID token is older than the maximum age."
-                );
-        }
-
-        if (CheckHashes(header, payload, decodedJwt.SigningKey, request) is { } hashFailure)
-            return hashFailure;
-
         var identity = await validation.Result.GetClaimsIdentityAsync(cancellationToken);
         return new IdTokenValidationResult(payload) { Identity = identity };
-    }
-
-    private IdTokenValidationResult? CheckHashes(
-        JsonElement header,
-        JsonElement payload,
-        SecretKey signingKey,
-        IdTokenValidationRequest request
-    )
-    {
-        if (
-            string.IsNullOrEmpty(request.AccessToken)
-            && string.IsNullOrEmpty(request.AuthorizationCode)
-            && string.IsNullOrEmpty(request.State)
-        )
-            return null;
-
-        if (
-            !header.TryGetProperty(JoseClaimNames.Header.Alg, out var algElement)
-            || algElement.ValueKind != JsonValueKind.String
-            || algElement.GetString() is not { } headerAlg
-            || !AlgorithmCollectionProvider.Collection.TryGetSignatureAlgorithm(
-                headerAlg,
-                out var signatureAlgorithm
-            )
-        )
-            return Fail(
-                TokenValidationFailureCodes.AlgorithmNotPermitted,
-                "The ID token signing algorithm is not registered."
-            );
-
-        var hashFunction = signatureAlgorithm.GetTokenHashFunction(signingKey, out var hashSize);
-        Span<byte> hashBuffer = stackalloc byte[hashSize];
-
-        if (
-            CheckHash(
-                payload,
-                JoseClaimNames.Payload.AtHash,
-                request.AccessToken,
-                hashFunction,
-                hashBuffer
-            ) is
-            { } atHashFailure
-        )
-            return atHashFailure;
-
-        if (
-            CheckHash(
-                payload,
-                JoseClaimNames.Payload.CHash,
-                request.AuthorizationCode,
-                hashFunction,
-                hashBuffer
-            ) is
-            { } cHashFailure
-        )
-            return cHashFailure;
-
-        if (
-            CheckHash(
-                payload,
-                JoseClaimNames.Payload.SHash,
-                request.State,
-                hashFunction,
-                hashBuffer
-            ) is
-            { } sHashFailure
-        )
-            return sHashFailure;
-
-        return null;
-    }
-
-    private static IdTokenValidationResult? CheckHash(
-        JsonElement payload,
-        string claimName,
-        string? value,
-        HashFunction hashFunction,
-        Span<byte> hashBuffer
-    )
-    {
-        if (string.IsNullOrEmpty(value) || !payload.TryGetProperty(claimName, out var claim))
-            return null;
-
-        if (
-            claim.ValueKind != JsonValueKind.String
-            || claim.GetString() is not { } tokenHash
-            || !TokenHash.Verify(hashFunction, value, tokenHash, hashBuffer)
-        )
-            return Fail(
-                TokenValidationFailureCodes.TokenHashMismatch,
-                $"The ID token '{claimName}' does not match."
-            );
-
-        return null;
     }
 
     private static IdTokenValidationResult Fail(string failureCode, string reason) =>

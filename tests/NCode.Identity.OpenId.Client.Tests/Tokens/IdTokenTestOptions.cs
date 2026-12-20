@@ -27,6 +27,8 @@ internal sealed class IdTokenTestOptions
     /// </summary>
     public string Audience { get; init; } = DefaultIdTokenValidatorTests.ClientId;
 
+    public IReadOnlyList<string>? Audiences { get; init; }
+
     /// <summary>
     /// Gets how long after issuance the ID token expires, or <see langword="null"/> for the default lifetime of the
     /// tests.

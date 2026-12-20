@@ -233,7 +233,7 @@ internal class BffCallbackHandler(
         {
             var reason = string.Equals(
                 validation.FailureCode,
-                TokenValidationFailureCodes.NonceMismatch,
+                TokenValidationFailureCodes.InvalidNonce,
                 StringComparison.Ordinal
             )
                 ? BffLoginFailureReasons.NonceMismatch

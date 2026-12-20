@@ -1,8 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
-using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jwt.Validation;
 
@@ -11,9 +9,9 @@ namespace NCode.Identity.OpenId.Client.Tokens;
 /// <summary>
 /// Validates a JWT that the provider issues to the client, such as an ID token, a logout token or a signed UserInfo
 /// response: it decrypts the token with the client's keys when the client registered encryption for it, verifies its
-/// signature with the provider's signing keys under the algorithms both sides permit, and checks its issuer, audience,
-/// lifetime and <c>typ</c> as its <see cref="ProviderJwtProfile"/> says. The caller checks the claims particular to the
-/// kind of token.
+/// signature with the provider's signing keys under the algorithms both sides permit, and checks the requirements that
+/// its <see cref="ProviderJwtProfile"/> adds, such as its <c>typ</c>, issuer, audience, lifetime and claims. The caller
+/// checks what no requirement covers, such as the subject a refreshed ID token must keep.
 /// </summary>
 // See ADR-1301.
 internal class ProviderJwtValidator(
@@ -102,10 +100,8 @@ internal class ProviderJwtValidator(
                     ct
                 );
             },
-        }
-            .ValidateIssuer(issuer)
-            .ValidateAudience(registration.ClientId)
-            .ValidateTokenLifetime(profile.ConfigureLifetime);
+        };
+        profile.AddRequirements(parameters, issuer);
 
         if (encryptionRequired)
         {
@@ -149,16 +145,6 @@ internal class ProviderJwtValidator(
                 TokenValidationFailureCodes.InvalidIssuer,
                 $"The 'iss' header of the encrypted {profile.TokenName} does not match the issuer."
             );
-
-        if (result.DecodedJwt.Header.TryGetProperty(JoseClaimNames.Header.Typ, out var typ))
-        {
-            var typValue = typ.ValueKind == JsonValueKind.String ? typ.GetString() : null;
-            if (!JoseTokenTypes.AreSame(typValue, profile.TokenType))
-                return ProviderJwtValidationResult.Fail(
-                    TokenValidationFailureCodes.InvalidTokenType,
-                    $"The 'typ' header of the {profile.TokenName} is not {profile.TokenType}."
-                );
-        }
 
         return ProviderJwtValidationResult.Success(result);
     }

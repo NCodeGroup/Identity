@@ -382,12 +382,11 @@ public class BffCallbackHandlerTests : BaseTests
     {
         SetupTransaction(issSupported: false);
         SetupSuccessfulToken();
-        SetupValidation(
-            new IdTokenValidationResult(
-                TokenValidationFailureCodes.NonceMismatch,
-                "The nonce is wrong."
-            )
+        var failedValidation = new IdTokenValidationResult(
+            TokenValidationFailureCodes.InvalidNonce,
+            "The nonce is wrong."
         );
+        SetupValidation(failedValidation);
         SetupAudit(BffLoginFailureReasons.NonceMismatch);
 
         await AssertFailsAsync(

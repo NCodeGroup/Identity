@@ -41,20 +41,23 @@ public class ClientDecryptionPolicyTests : BaseTests, IAsyncLifetime
         IReadOnlyList<string>? keyManagement = null,
         IReadOnlyList<string>? contentEncryption = null,
         string? keyRing = null
-    ) =>
-        ProviderJwtProfile.ForIdToken(
-            new ClientRegistration(
-                Issuer,
-                ClientId,
-                OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
-            )
-            {
-                IdTokenKeyManagementAlgorithms = keyManagement,
-                IdTokenContentEncryptionAlgorithms = contentEncryption,
-                KeyRing = keyRing,
-            },
-            new OpenIdProviderMetadata()
-        );
+    )
+    {
+        var registration = new ClientRegistration(
+            Issuer,
+            ClientId,
+            OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
+        )
+        {
+            IdTokenKeyManagementAlgorithms = keyManagement,
+            IdTokenContentEncryptionAlgorithms = contentEncryption,
+            KeyRing = keyRing,
+        };
+        var metadata = new OpenIdProviderMetadata();
+        var request = new IdTokenValidationRequest { IdToken = "id-token" };
+
+        return ProviderJwtProfile.ForIdToken(registration, metadata, request);
+    }
 
     #region IsEncryptionRegistered Tests
 

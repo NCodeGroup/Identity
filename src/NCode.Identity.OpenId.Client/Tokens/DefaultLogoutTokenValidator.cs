@@ -3,11 +3,11 @@
 
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text.Json;
 using NCode.Buffers;
 using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Json;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Client.Tokens;
 
@@ -64,69 +64,21 @@ internal class DefaultLogoutTokenValidator(
         if (!validation.IsValid)
             return Fail(validation.FailureCode, validation.FailureReason);
 
-        var payload = validation.DecodedJwt.Payload;
-        string? sub = null;
-        if (payload.TryGetProperty(JoseClaimNames.Payload.Sub, out var subElement))
-        {
-            sub = subElement.ValueKind == JsonValueKind.String ? subElement.GetString() : null;
-            if (string.IsNullOrEmpty(sub))
-                return Fail(
-                    TokenValidationFailureCodes.InvalidClaim,
-                    "The 'sub' claim of the logout token is not a non-empty string."
-                );
-        }
-
-        string? sid = null;
-        if (payload.TryGetProperty(JoseClaimNames.Payload.Sid, out var sidElement))
-        {
-            sid = sidElement.ValueKind == JsonValueKind.String ? sidElement.GetString() : null;
-            if (string.IsNullOrEmpty(sid))
-                return Fail(
-                    TokenValidationFailureCodes.InvalidClaim,
-                    "The 'sid' claim of the logout token is not a non-empty string."
-                );
-        }
-
-        if (sub is null && sid is null)
-            return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
-                "The logout token has neither a 'sub' nor a 'sid' claim."
-            );
+        // NCode.Jose's logout token profile has checked the claims (OpenID Connect Back-Channel Logout 1.0 §2.6): a
+        // 'sub', a 'sid' or both, each a non-empty string, a non-empty string 'jti', the back-channel logout event and
+        // no 'nonce'.
+        var decodedJwt = validation.DecodedJwt;
+        var payload = decodedJwt.Payload;
+        var sub = payload.TryGetProperty(JoseClaimNames.Payload.Sub, out var subElement)
+            ? subElement.GetString()
+            : null;
+        var sid = decodedJwt.GetSessionId();
+        var jti = payload.GetProperty(JoseClaimNames.Payload.Jti).GetString() ?? string.Empty;
 
         if (registration.BackchannelLogoutSessionRequired && sid is null)
             return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
+                TokenValidationFailureCodes.MissingRequiredClaim,
                 "The logout token has no 'sid' claim, which the client requires."
-            );
-
-        if (
-            !payload.TryGetProperty(JoseClaimNames.Payload.Events, out var events)
-            || events.ValueKind != JsonValueKind.Object
-            || !events.TryGetProperty(
-                OpenIdProtocol.BackChannelLogout.EventName,
-                out var logoutEvent
-            )
-            || logoutEvent.ValueKind != JsonValueKind.Object
-        )
-            return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
-                "The 'events' claim of the logout token does not contain the back-channel logout event."
-            );
-
-        if (payload.TryGetProperty(JoseClaimNames.Payload.Nonce, out _))
-            return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
-                "The logout token contains a 'nonce' claim."
-            );
-
-        if (
-            !payload.TryGetProperty(JoseClaimNames.Payload.Jti, out var jtiElement)
-            || jtiElement.ValueKind != JsonValueKind.String
-            || jtiElement.GetString() is not { Length: > 0 } jti
-        )
-            return Fail(
-                TokenValidationFailureCodes.InvalidClaim,
-                "The logout token has no 'jti' claim."
             );
 
         if (!payload.TryGetPropertyNumericDate(JoseClaimNames.Payload.Exp, out var expiresAt))

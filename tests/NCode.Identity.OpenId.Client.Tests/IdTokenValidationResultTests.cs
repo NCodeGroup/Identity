@@ -29,12 +29,12 @@ public class IdTokenValidationResultTests
     public void Constructor_WhenFailure_ExposesCodeAndReason()
     {
         var result = new IdTokenValidationResult(
-            TokenValidationFailureCodes.NonceMismatch,
+            TokenValidationFailureCodes.InvalidNonce,
             "bad nonce"
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.NonceMismatch, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidNonce, result.FailureCode);
         Assert.Equal("bad nonce", result.FailureReason);
     }
 
@@ -48,7 +48,7 @@ public class IdTokenValidationResultTests
     public void Constructor_WhenFailureReasonIsEmpty_Throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            new IdTokenValidationResult(TokenValidationFailureCodes.NonceMismatch, "")
+            new IdTokenValidationResult(TokenValidationFailureCodes.InvalidNonce, "")
         );
     }
 

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -133,6 +134,29 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
         return provider.GetRequiredService<ClientKeyRings>().Get(RingName);
     }
 
+    // DSA is a family the key model has no key type for. The key is built by hand, since DSA.Create throws
+    // PlatformNotSupportedException on macOS; the key factory reads the algorithm identifier of a PKCS#8 key first and
+    // refuses a family it lacks before it reads the key.
+    private static string CreateDsaPkcs8Pem()
+    {
+        const string dsaAlgorithm = "1.2.840.10040.4.1";
+
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        {
+            writer.WriteInteger(0);
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier(dsaAlgorithm);
+            }
+
+            writer.WriteOctetString([0x02, 0x01, 0x01]);
+        }
+
+        var der = writer.Encode();
+        return PemEncoding.WriteString("PRIVATE KEY", der);
+    }
+
     #region StartingAsync Tests
 
     [Fact]
@@ -173,6 +197,87 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
         var key = Assert.Single(keyRing.Collection);
         Assert.Equal("sec1", key.KeyId);
         Assert.IsAssignableFrom<EccSecretKey>(key);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithAnRsaPkcs8Pem_HoldsAKeyNamedAfterTheFile()
+    {
+        using var rsa = RSA.Create(2048);
+        var pem = rsa.ExportPkcs8PrivateKeyPem();
+        var path = WritePem("pkcs8-rsa.pem", pem);
+        var provider = BuildProvider(path);
+
+        var keyRing = await LoadAsync(provider, CancellationToken.None);
+
+        var key = Assert.Single(keyRing.Collection);
+        Assert.Equal("pkcs8-rsa", key.KeyId);
+        Assert.IsAssignableFrom<RsaSecretKey>(key);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithAnEncryptedPem_ThrowsNamingTheKeyRing()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pbeParameters = new PbeParameters(
+            PbeEncryptionAlgorithm.Aes256Cbc,
+            HashAlgorithmName.SHA256,
+            iterationCount: 1000
+        );
+        var pem = ecdsa.ExportEncryptedPkcs8PrivateKeyPem("password", pbeParameters);
+        var path = WritePem("encrypted.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithTwoPrivateKeysInOneFile_ThrowsNamingTheKeyRing()
+    {
+        using var first = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var second = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pem = first.ExportPkcs8PrivateKeyPem() + "\n" + second.ExportPkcs8PrivateKeyPem();
+        var path = WritePem("two-keys.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithAPublicKeyBesideThePrivateKey_HoldsThePrivateKey()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pem = ecdsa.ExportPkcs8PrivateKeyPem() + "\n" + ecdsa.ExportSubjectPublicKeyInfoPem();
+        var path = WritePem("with-public-key.pem", pem);
+        var provider = BuildProvider(path);
+
+        var keyRing = await LoadAsync(provider, CancellationToken.None);
+
+        var key = Assert.Single(keyRing.Collection);
+        Assert.Equal("with-public-key", key.KeyId);
+        Assert.IsAssignableFrom<EccSecretKey>(key);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithAKeyOfAFamilyTheKeyModelLacks_ThrowsNamingTheKeyRing()
+    {
+        var pem = CreateDsaPkcs8Pem();
+        var path = WritePem("dsa.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+        Assert.IsAssignableFrom<NotSupportedException>(exception.InnerException);
     }
 
     [Fact]
@@ -232,7 +337,7 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Equal(
-            $"The key ring '{RingName}' cannot read '{path}': it holds no PEM-encoded EC or RSA private key.",
+            $"The key ring '{RingName}' cannot read '{path}': it holds no PEM-encoded private key that the key factory reads, or more than one.",
             exception.Message
         );
     }

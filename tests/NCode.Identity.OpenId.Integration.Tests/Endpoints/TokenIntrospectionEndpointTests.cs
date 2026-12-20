@@ -691,11 +691,61 @@ public class TokenIntrospectionEndpointTests
         Assert.Equal(OrdersAudience, payload.GetProperty("aud").GetString());
         Assert.True(payload.TryGetProperty("iat", out _));
         Assert.False(payload.TryGetProperty("exp", out _));
+        var hasNotBefore = payload.TryGetProperty("nbf", out _);
+        Assert.False(hasNotBefore);
         Assert.False(payload.TryGetProperty("sub", out _));
 
         var introspection = payload.GetProperty("token_introspection");
         Assert.True(introspection.GetProperty("active").GetBoolean());
         Assert.Equal(OrdersAudience, introspection.GetProperty("aud").GetString());
+    }
+
+    [Fact]
+    public async Task PostIntrospect_AsJwt_WithAnUnknownToken_ReportsOnlyThatItIsInactive()
+    {
+        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await factory.SeedResourceServerWithClientGrantAsync(
+            IssuingClientId,
+            OrdersResourceServerId,
+            OrdersAudience,
+            [OrdersScope],
+            CancellationToken.None
+        );
+        using var administrator = await factory.CreateAdministratorClientAsync(
+            CancellationToken.None
+        );
+        var (clientId, clientSecret) = await CreateResourceServerClientAsync(
+            administrator,
+            OrdersResourceServerId,
+            extraSettings: NoSettings,
+            CancellationToken.None
+        );
+        using var client = CreateHttpClient(factory);
+
+        using var response = await IntrospectAsync(
+            client,
+            clientId,
+            clientSecret,
+            "not-a-real-token",
+            JwtResponseMediaType,
+            CancellationToken.None
+        );
+
+        var jwt = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, jwt);
+
+        var header = DecodeSegment(jwt, 0);
+        var tokenType = header.GetProperty("typ").GetString();
+        Assert.Equal("token-introspection+jwt", tokenType);
+
+        // RFC 7662 §2.2: an inactive token is reported with its 'active' member alone.
+        var payload = DecodeSegment(jwt, 1);
+        var introspection = payload.GetProperty("token_introspection");
+        var members = introspection.EnumerateObject();
+        var member = Assert.Single(members);
+        Assert.Equal("active", member.Name);
+        var active = member.Value.GetBoolean();
+        Assert.False(active);
     }
 
     [Fact]

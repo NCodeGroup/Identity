@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Options;
-using NCode.Buffers;
 using NCode.Identity.OpenId.Client.Options;
-using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client.Authentication;
@@ -26,9 +25,6 @@ internal class PrivateKeyJwtClientAuthenticator(
 ) : IClientAuthenticator
 {
     private const string NoneAlgorithm = "none";
-    private const int JtiByteCount = 16;
-
-    private static TimeSpan AssertionLifetime { get; } = TimeSpan.FromSeconds(60);
 
     private static string[] DefaultPreferredAlgorithms { get; } =
     [
@@ -42,21 +38,6 @@ internal class PrivateKeyJwtClientAuthenticator(
         AlgorithmNames.DigitalSignature.RsaSha384,
         AlgorithmNames.DigitalSignature.RsaSha512,
     ];
-
-    /// <summary>
-    /// Creates the <c>jti</c> of a client assertion.
-    /// </summary>
-    /// <returns>The base64url text, without padding, of <see cref="JtiByteCount"/> random bytes, which are not
-    /// sensitive because the assertion publishes them.</returns>
-    private static string CreateJti()
-    {
-        using var owner = BufferFactory.RentRandom(
-            JtiByteCount,
-            isSensitive: false,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
 
     private TimeProvider TimeProvider { get; } = timeProvider;
     private IClientKeyRingProvider KeyRingProvider { get; } = keyRingProvider;
@@ -115,21 +96,11 @@ internal class PrivateKeyJwtClientAuthenticator(
                 $"The key ring '{keyRingName}' of the client '{clientId}' has no usable asymmetric signing key and algorithm."
             );
 
+        // NCode.Jose's builder writes the claims of RFC 7523 §3 and a one-minute lifetime, typed
+        // client-authentication+jwt.
         var now = TimeProvider.GetUtcNow();
-        var issuanceParameters = new JwtIssuanceParameters
-        {
-            SigningCredentials = credentials,
-            Issuer = clientId,
-            Audiences = [audience],
-            IssuedAt = now,
-            NotBefore = now,
-            Expires = now + AssertionLifetime,
-            ExtraPayloadClaims = new Dictionary<string, object>
-            {
-                [JoseClaimNames.Payload.Sub] = clientId,
-                [JoseClaimNames.Payload.Jti] = CreateJti(),
-            },
-        };
+        var assertionBuilder = new ClientAssertionBuilder(credentials, clientId, audience, now);
+        var issuanceParameters = assertionBuilder.Build();
         var assertion = await JwtIssuer.IssueAsync(issuanceParameters, cancellationToken);
 
         var clientAssertionTypeParameter = new KeyValuePair<string, string>(

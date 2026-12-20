@@ -28,6 +28,12 @@ internal sealed class IdTokenTestOptions
     public string Audience { get; init; } = DefaultIdTokenValidatorTests.ClientId;
 
     /// <summary>
+    /// Gets the audiences that the audience claim of the ID token holds in place of <see cref="Audience"/>, or
+    /// <see langword="null"/> for a claim that holds <see cref="Audience"/> alone.
+    /// </summary>
+    public IReadOnlyList<string>? Audiences { get; init; }
+
+    /// <summary>
     /// Gets how long after issuance the ID token expires, or <see langword="null"/> for the default lifetime of the
     /// tests.
     /// </summary>

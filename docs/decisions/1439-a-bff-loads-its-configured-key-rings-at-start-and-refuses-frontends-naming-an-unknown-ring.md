@@ -46,9 +46,10 @@ registers the keyed provider in code.**
    `ClientAuthentication:KeyRing` or `DPoP:KeyRing` refers to it. A ring lists `PemFiles`, `RemoteKeys` or both. Remote
    keys that a key management service holds are described in
    [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md).
-2. **The file formats.** Each PEM file holds one private key of one of the three standard encodings: PKCS#8, SEC1 (EC)
-   or PKCS#1 (RSA). The loader reads a file as an EC key first and as an RSA key when that fails. A file that holds
-   neither throws an `InvalidOperationException` that names the key ring and the path.
+2. **The file formats.** Each PEM file holds one private key, which the key factory's `CreatePem` (NCode.Secrets) reads:
+   PKCS#8 of any key family the key model has, SEC1 (EC) or PKCS#1 (RSA). It skips a block of another label, such as a
+   certificate or a public key, and refuses an encrypted key and a second private key. A file that holds no such key
+   throws an `InvalidOperationException` that names the key ring and the path.
 3. **The key id.** A key's `kid` is its file name without the extension, so `mgmt-client.pem` holds the key
    `mgmt-client`. A ring with several files holds several keys, and a rotation adds a file.
 4. **Sensitive buffers.** The loader reads a file into a sensitive buffer, decodes it into a sensitive character buffer
@@ -115,4 +116,5 @@ registers the keyed provider in code.**
 - `src/NCode.Identity.OpenId.Client/KeyRings/ClientPemKeyReader.cs`
 - `src/NCode.Identity.OpenId.Client/KeyRings/ClientKeyRingLoader.cs`
 - `src/NCode.Identity.Bff/Frontends/BffKeyRingCheck.cs`
-- Issue [#614](https://github.com/NCodeGroup/Identity/issues/614)
+- Issues [#614](https://github.com/NCodeGroup/Identity/issues/614) and
+  [#1139](https://github.com/NCodeGroup/Identity/issues/1139)

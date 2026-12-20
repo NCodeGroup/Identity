@@ -241,6 +241,22 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartingAsync_WithAKeyOfAFamilyTheKeyModelLacks_ThrowsNamingTheKeyRing()
+    {
+        using var dsa = DSA.Create(1024);
+        var pem = dsa.ExportPkcs8PrivateKeyPem();
+        var path = WritePem("dsa.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+        Assert.IsAssignableFrom<NotSupportedException>(exception.InnerException);
+    }
+
+    [Fact]
     public async Task StartingAsync_WithARelativePath_ResolvesItAgainstTheContentRoot()
     {
         WriteEcPem("relative.pem");

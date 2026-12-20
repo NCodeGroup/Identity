@@ -198,7 +198,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
                     EnsureTokenLifetime = false,
                     TokenType = options.TokenType,
                     Issuer = options.Issuer,
-                    Audiences = [options.Audience],
+                    Audiences = options.Audiences ?? [options.Audience],
                     IssuedAt = issuedAt,
                     NotBefore = issuedAt,
                     Expires =
@@ -520,6 +520,31 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenAudienceHoldsAnUntrustedAudience_Fails()
+    {
+        var validator = CreateValidator(CreateKeySetMock());
+
+        var logoutToken = await CreateLogoutTokenAsync(
+            new LogoutTokenTestOptions { Audiences = [ClientId, "other-client"] },
+            CancellationToken.None
+        );
+
+        var result = await ValidateAsync(
+            validator,
+            logoutToken,
+            new LogoutTokenValidateOptions(),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.InvalidAudience, result.FailureCode);
+        Assert.Equal(
+            "The logout token is invalid: The claim 'aud' holds an audience that is not trusted.",
+            result.FailureReason
+        );
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenExpired_Fails()
     {
         var validator = CreateValidator(CreateKeySetMock());
@@ -759,9 +784,9 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.MissingRequiredClaim, result.FailureCode);
         Assert.Equal(
-            "The logout token has neither a 'sub' nor a 'sid' claim.",
+            "The logout token is invalid: None of the claims 'sub', 'sid' is present.",
             result.FailureReason
         );
     }
@@ -836,7 +861,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.MissingRequiredClaim, result.FailureCode);
         Assert.Equal(
             "The logout token has no 'sid' claim, which the client requires.",
             result.FailureReason
@@ -864,7 +889,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         Assert.False(result.IsValid);
         Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
         Assert.Equal(
-            "The 'sid' claim of the logout token is not a non-empty string.",
+            "The logout token is invalid: The claim 'sid' is not a JSON String.",
             result.FailureReason
         );
     }
@@ -890,13 +915,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         Assert.False(result.IsValid);
         Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
         Assert.Equal(
-            "The 'sub' claim of the logout token is not a non-empty string.",
+            "The logout token is invalid: The claim 'sub' is not a JSON String.",
             result.FailureReason
         );
     }
 
     private const string EventsFailure =
-        "The 'events' claim of the logout token does not contain the back-channel logout event.";
+        "The logout token is invalid: The claim 'events' is missing, or is not a JSON object of event objects each named once.";
 
     [Fact]
     public async Task ValidateAsync_WhenEventsIsMissing_Fails()
@@ -916,7 +941,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidEvents, result.FailureCode);
         Assert.Equal(EventsFailure, result.FailureReason);
     }
 
@@ -945,8 +970,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
-        Assert.Equal(EventsFailure, result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.InvalidEvents, result.FailureCode);
+        Assert.Equal(
+            $"The logout token is invalid: The claim 'events' lacks the event '{LogoutEvent}'.",
+            result.FailureReason
+        );
     }
 
     [Fact]
@@ -971,7 +999,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidEvents, result.FailureCode);
         Assert.Equal(EventsFailure, result.FailureReason);
     }
 
@@ -994,8 +1022,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
-        Assert.Equal("The logout token contains a 'nonce' claim.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.ProhibitedClaim, result.FailureCode);
+        Assert.Equal(
+            "The logout token is invalid: The claim 'nonce' is prohibited.",
+            result.FailureReason
+        );
     }
 
     [Fact]
@@ -1016,8 +1047,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidClaim, result.FailureCode);
-        Assert.Equal("The logout token has no 'jti' claim.", result.FailureReason);
+        Assert.Equal(TokenValidationFailureCodes.MissingRequiredClaim, result.FailureCode);
+        Assert.Equal(
+            "The logout token is invalid: The claim 'jti' is missing.",
+            result.FailureReason
+        );
     }
 
     [Fact]

@@ -22,6 +22,8 @@ internal sealed class LogoutTokenTestOptions
     /// </summary>
     public string Audience { get; init; } = DefaultLogoutTokenValidatorTests.ClientId;
 
+    public IReadOnlyList<string>? Audiences { get; init; }
+
     /// <summary>
     /// Gets the offset from the current time at which the logout token is issued, or <see langword="null"/> for none.
     /// </summary>

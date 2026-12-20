@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using NCode.Jose;
+using NCode.Jwt.Profiles;
 using NCode.Jwt.Validation;
 
 namespace NCode.Identity.OpenId.Client.Tokens;
@@ -97,21 +98,31 @@ internal sealed record ProviderJwtProfile
 
     /// <summary>
     /// Gets the profile of a logout token (OpenID Connect Back-Channel Logout 1.0 §2.6), which is signed and encrypted
-    /// as the client's ID tokens are and lives at most ten minutes.
+    /// as the client's ID tokens are and lives at most ten minutes. NCode.Jose's logout token profile checks its
+    /// claims; it accepts an untyped token, because the specification only recommends the <c>logout+jwt</c> type.
     /// </summary>
     public static ProviderJwtProfile ForLogoutToken(
         ClientRegistration registration,
         OpenIdProviderMetadata metadata
     ) =>
-        ForIdToken(registration, metadata) with
+        new()
         {
+            Registration = registration,
             TokenName = "logout token",
             SigningName = "logout-token",
+            EncryptionName = "ID-token",
             TokenType = JoseTokenTypes.LogoutJwt,
+            SigningAlgorithms = registration.IdTokenSigningAlgorithms,
+            AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
+            KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
+            ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
             AddRequirements = (parameters, issuer) =>
                 parameters
-                    .ValidateIssuer(issuer)
-                    .ValidateAudience(registration.ClientId)
+                    .ValidateLogoutToken(
+                        issuer,
+                        registration.ClientId,
+                        static options => options.AllowUntypedToken = true
+                    )
                     .ValidateTokenLifetime(static options =>
                     {
                         options.RequireIssuedAt = true;

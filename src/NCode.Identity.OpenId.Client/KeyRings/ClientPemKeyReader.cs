@@ -9,7 +9,8 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Client.KeyRings;
 
 /// <summary>
-/// Reads one PEM-encoded EC or RSA private key of a client key ring; its id is the file name without the extension.
+/// Reads the one PEM-encoded private key of a file of a client key ring through the key factory's <c>CreatePem</c>; its
+/// id is the file name without the extension.
 /// </summary>
 // See ADR-1439.
 internal static class ClientPemKeyReader
@@ -21,7 +22,8 @@ internal static class ClientPemKeyReader
     /// <param name="keyRing">The name of the key ring within the configuration section.</param>
     /// <param name="path">The full path of the PEM file.</param>
     /// <returns>The <see cref="SecretKey"/> that holds the private key.</returns>
-    /// <exception cref="InvalidOperationException">The file holds no PEM-encoded EC or RSA private key.</exception>
+    /// <exception cref="InvalidOperationException">The file holds no PEM-encoded private key that the key factory
+    /// reads, or more than one.</exception>
     public static SecretKey Read(ISecretKeyFactory keyFactory, string keyRing, string path)
     {
         ArgumentNullException.ThrowIfNull(keyFactory);
@@ -50,21 +52,13 @@ internal static class ClientPemKeyReader
 
         try
         {
-            return keyFactory.CreateEccPem(metadata, pem);
+            return keyFactory.CreatePem(metadata, pem);
         }
-        catch (Exception ex) when (ex is CryptographicException or ArgumentException)
-        {
-            // The file holds no EC private key; it may hold an RSA one.
-        }
-
-        try
-        {
-            return keyFactory.CreateRsaPem(metadata, pem);
-        }
-        catch (Exception ex) when (ex is CryptographicException or ArgumentException)
+        catch (Exception ex)
+            when (ex is CryptographicException or ArgumentException or NotSupportedException)
         {
             throw new InvalidOperationException(
-                $"The key ring '{name}' cannot read '{path}': it holds no PEM-encoded EC or RSA private key.",
+                $"The key ring '{name}' cannot read '{path}': it holds no PEM-encoded private key that the key factory reads, or more than one.",
                 ex
             );
         }

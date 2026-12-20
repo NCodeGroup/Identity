@@ -226,6 +226,21 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartingAsync_WithAPublicKeyBesideThePrivateKey_HoldsThePrivateKey()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pem = ecdsa.ExportPkcs8PrivateKeyPem() + "\n" + ecdsa.ExportSubjectPublicKeyInfoPem();
+        var path = WritePem("with-public-key.pem", pem);
+        var provider = BuildProvider(path);
+
+        var keyRing = await LoadAsync(provider, CancellationToken.None);
+
+        var key = Assert.Single(keyRing.Collection);
+        Assert.Equal("with-public-key", key.KeyId);
+        Assert.IsAssignableFrom<EccSecretKey>(key);
+    }
+
+    [Fact]
     public async Task StartingAsync_WithARelativePath_ResolvesItAgainstTheContentRoot()
     {
         WriteEcPem("relative.pem");
@@ -282,7 +297,7 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Equal(
-            $"The key ring '{RingName}' cannot read '{path}': it holds no PEM-encoded EC or RSA private key.",
+            $"The key ring '{RingName}' cannot read '{path}': it holds no PEM-encoded private key that the key factory reads, or more than one.",
             exception.Message
         );
     }

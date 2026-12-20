@@ -17,9 +17,9 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Results;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Registration.AspNetCore;
-using NCode.Jose;
 using NCode.Jose.Time;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Introspection;
 
@@ -41,7 +41,6 @@ internal class DefaultIntrospectionEndpointProvider(
 ) : IEndpointProvider
 {
     private const string JwtResponseContentType = "application/token-introspection+jwt";
-    private const string TokenIntrospectionClaim = "token_introspection";
     private const string ActiveMember = "active";
 
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -259,8 +258,9 @@ internal class DefaultIntrospectionEndpointProvider(
     }
 
     // RFC 9701 §5: the response is a JWT typed 'token-introspection+jwt' that carries 'iss', the resource server as
-    // 'aud', 'iat', and the introspection response as 'token_introspection' — and no 'sub' or 'exp', so it cannot pass for
-    // an access token. It is signed and encrypted as the client registered (ADR-1155).
+    // 'aud', 'iat', and the introspection response as 'token_introspection' — and no 'sub', 'exp' or 'nbf', so it
+    // cannot pass for an access token. NCode.Jose's introspection response builder writes it, signed and encrypted as
+    // the client registered (ADR-1155).
     private async ValueTask<string> EncodeJwtResponseAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -287,6 +287,8 @@ internal class DefaultIntrospectionEndpointProvider(
                 .AsException();
         }
 
+        // An inactive result holds no claims, since HandleRouteAsync clears them, so its 'active' member stands alone,
+        // as the builder requires (RFC 7662 §2.2).
         var tokenIntrospection = new Dictionary<string, object>(
             result.Claims,
             StringComparer.Ordinal
@@ -295,23 +297,18 @@ internal class DefaultIntrospectionEndpointProvider(
             [ActiveMember] = result.Active,
         };
 
-        var parameters = new JwtIssuanceParameters
+        var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+        var responseBuilder = new IntrospectionResponseBuilder(
+            credentials.SigningCredentials,
+            openIdContext.Tenant.Issuer,
+            [resourceServer.Identifier],
+            issuedAt,
+            tokenIntrospection
+        )
         {
-            TokenType = JoseTokenTypes.TokenIntrospectionJwt,
-            EnsureTokenLifetime = false,
-
-            SigningCredentials = credentials.SigningCredentials,
             EncryptionCredentials = credentials.EncryptionCredentials,
-
-            Issuer = openIdContext.Tenant.Issuer,
-            Audiences = [resourceServer.Identifier],
-            IssuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds(),
-
-            ExtraPayloadClaims = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [TokenIntrospectionClaim] = tokenIntrospection,
-            },
         };
+        var parameters = responseBuilder.Build();
 
         return await JwtIssuer.IssueAsync(parameters, cancellationToken);
     }

@@ -18,11 +18,19 @@ internal sealed record ProviderJwtProfile
 {
     private static TimeSpan LogoutTokenMaxLifetime { get; } = TimeSpan.FromMinutes(10);
 
-    // A typed logout token must be typed logout+jwt, so that a token typed JWT, such as an ID token, is never taken for
-    // one (OpenID Connect Back-Channel Logout 1.0 §4.1).
+    /// <summary>
+    /// Gets the <c>typ</c> requirement of a logout token: a token that carries a <c>typ</c> must be typed
+    /// <c>logout+jwt</c>, so that a token typed <c>JWT</c>, such as an ID token, is never taken for one (OpenID Connect
+    /// Back-Channel Logout 1.0 §4.1), and a token without one satisfies it.
+    /// </summary>
     private static TokenTypeRequirement LogoutTokenType { get; } =
         new([JoseTokenTypes.LogoutJwt]) { RequireTokenType = false };
 
+    /// <summary>
+    /// Gets the <c>typ</c> requirement of a signed UserInfo response: a response that carries a <c>typ</c> must be
+    /// typed <c>JWT</c>, so that a token of another type, such as a logout token, is never taken for one, and a
+    /// response without one satisfies it.
+    /// </summary>
     private static TokenTypeRequirement UserInfoTokenType { get; } =
         new([JoseTokenTypes.Jwt]) { RequireTokenType = false };
 
@@ -197,6 +205,14 @@ internal sealed record ProviderJwtProfile
             AddRequirements = addRequirements,
         };
 
+    /// <summary>
+    /// Adds the requirements of an ID token to the validation parameters: NCode.Jose's ID token profile for the issuer
+    /// and the client, which checks the token's nonce, maximum age and the hashes of the access token and the
+    /// authorization code against the request, and the client's own <c>s_hash</c> requirement. The <c>s_hash</c>
+    /// requirement is added only when the request has a state: a token that carries an <c>s_hash</c> that doesn't hash
+    /// the state then fails with <see cref="TokenValidationFailureCodes.InvalidStateHash"/>, and a token without one
+    /// satisfies it.
+    /// </summary>
     private static void AddIdTokenRequirements(
         JwtValidationParameters parameters,
         string issuer,
@@ -230,5 +246,11 @@ internal sealed record ProviderJwtProfile
         parameters.AddRequirement(stateHash);
     }
 
+    /// <summary>
+    /// Returns <paramref name="value"/>, or <see langword="null"/> when it is <see langword="null"/> or empty. The ID
+    /// token profile checks the <c>at_hash</c> or <c>c_hash</c> claim against the access token or the authorization
+    /// code it is given, so an empty value of the request becomes <see langword="null"/> and the profile skips that
+    /// check.
+    /// </summary>
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 }

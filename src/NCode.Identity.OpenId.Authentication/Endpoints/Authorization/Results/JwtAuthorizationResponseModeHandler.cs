@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Time;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 
@@ -14,9 +15,10 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 /// Delivers a JWT-secured authorization response (JARM): the response parameters travel as the claims of one JWT —
 /// issued by the tenant, addressed to the client, short-lived, signed with the client's
 /// <c>authorization_signed_response_alg</c>, and encrypted when the client registers an encryption algorithm — in the
-/// single <c>response</c> parameter of the derived response mode. An error response is secured the same way. The
-/// credentials are the ones selected when the delivery was derived, before the user signed in, and travel on
-/// <see cref="AuthorizationResponseDelivery.SecuringCredentials"/>; this handler selects none.
+/// single <c>response</c> parameter of the derived response mode; NCode.Jose's authorization response builder writes
+/// its claims. An error response is secured the same way. The credentials are the ones selected when the delivery was
+/// derived, before the user signed in, and travel on <see cref="AuthorizationResponseDelivery.SecuringCredentials"/>;
+/// this handler selects none.
 /// </summary>
 // See ADR-1201.
 internal abstract class JwtAuthorizationResponseModeHandler(
@@ -68,20 +70,21 @@ internal abstract class JwtAuthorizationResponseModeHandler(
         }
 
         var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
-        var parameters = new JwtIssuanceParameters
+        var lifetime = openIdClient.Settings.GetValue(
+            OpenIdSettingKeys.AuthorizationResponseLifetime
+        );
+        var responseBuilder = new AuthorizationResponseBuilder(
+            signingCredentials,
+            openIdContext.Tenant.Issuer,
+            openIdClient.ClientId,
+            issuedAt,
+            claims
+        )
         {
-            SigningCredentials = signingCredentials,
+            Lifetime = lifetime,
             EncryptionCredentials = credentials.EncryptionCredentials,
-
-            Issuer = openIdContext.Tenant.Issuer,
-            Audiences = [openIdClient.ClientId],
-            IssuedAt = issuedAt,
-            Expires =
-                issuedAt
-                + openIdClient.Settings.GetValue(OpenIdSettingKeys.AuthorizationResponseLifetime),
-
-            ExtraPayloadClaims = claims,
         };
+        var parameters = responseBuilder.Build();
 
         var responseJwt = await JwtIssuer.IssueAsync(parameters, cancellationToken);
 

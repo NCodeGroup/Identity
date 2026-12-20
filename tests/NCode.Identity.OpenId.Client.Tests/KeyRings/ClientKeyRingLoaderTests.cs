@@ -176,6 +176,56 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartingAsync_WithAnRsaPkcs8Pem_HoldsAKeyNamedAfterTheFile()
+    {
+        using var rsa = RSA.Create(2048);
+        var path = WritePem("pkcs8-rsa.pem", rsa.ExportPkcs8PrivateKeyPem());
+        var provider = BuildProvider(path);
+
+        var keyRing = await LoadAsync(provider, CancellationToken.None);
+
+        var key = Assert.Single(keyRing.Collection);
+        Assert.Equal("pkcs8-rsa", key.KeyId);
+        Assert.IsAssignableFrom<RsaSecretKey>(key);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithAnEncryptedPem_ThrowsNamingTheKeyRing()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pbeParameters = new PbeParameters(
+            PbeEncryptionAlgorithm.Aes256Cbc,
+            HashAlgorithmName.SHA256,
+            iterationCount: 1000
+        );
+        var pem = ecdsa.ExportEncryptedPkcs8PrivateKeyPem("password", pbeParameters);
+        var path = WritePem("encrypted.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+    }
+
+    [Fact]
+    public async Task StartingAsync_WithTwoPrivateKeysInOneFile_ThrowsNamingTheKeyRing()
+    {
+        using var first = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var second = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pem = first.ExportPkcs8PrivateKeyPem() + "\n" + second.ExportPkcs8PrivateKeyPem();
+        var path = WritePem("two-keys.pem", pem);
+        var provider = BuildProvider(path);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await LoadAsync(provider, CancellationToken.None)
+        );
+
+        Assert.StartsWith($"The key ring '{RingName}' cannot read '{path}':", exception.Message);
+    }
+
+    [Fact]
     public async Task StartingAsync_WithARelativePath_ResolvesItAgainstTheContentRoot()
     {
         WriteEcPem("relative.pem");

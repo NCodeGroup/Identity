@@ -86,19 +86,14 @@ internal sealed record ProviderJwtProfile
         OpenIdProviderMetadata metadata,
         IdTokenValidationRequest request
     ) =>
-        new()
-        {
-            Registration = registration,
-            TokenName = "ID token",
-            SigningName = "ID-token",
-            EncryptionName = "ID-token",
-            SigningAlgorithms = registration.IdTokenSigningAlgorithms,
-            AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
-            KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
-            ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
-            AddRequirements = (parameters, issuer) =>
-                AddIdTokenRequirements(parameters, issuer, registration.ClientId, request),
-        };
+        CreateWithIdTokenAlgorithms(
+            registration,
+            metadata,
+            tokenName: "ID token",
+            signingName: "ID-token",
+            addRequirements: (parameters, issuer) =>
+                AddIdTokenRequirements(parameters, issuer, registration.ClientId, request)
+        );
 
     /// <summary>
     /// Gets the profile of a logout token (OpenID Connect Back-Channel Logout 1.0 §2.6), which is signed and encrypted
@@ -109,17 +104,12 @@ internal sealed record ProviderJwtProfile
         ClientRegistration registration,
         OpenIdProviderMetadata metadata
     ) =>
-        new()
-        {
-            Registration = registration,
-            TokenName = "logout token",
-            SigningName = "logout-token",
-            EncryptionName = "ID-token",
-            SigningAlgorithms = registration.IdTokenSigningAlgorithms,
-            AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
-            KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
-            ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
-            AddRequirements = (parameters, issuer) =>
+        CreateWithIdTokenAlgorithms(
+            registration,
+            metadata,
+            tokenName: "logout token",
+            signingName: "logout-token",
+            addRequirements: (parameters, issuer) =>
                 parameters
                     .ValidateLogoutToken(
                         issuer,
@@ -131,8 +121,8 @@ internal sealed record ProviderJwtProfile
                     {
                         options.RequireIssuedAt = true;
                         options.MaxLifetime = LogoutTokenMaxLifetime;
-                    }),
-        };
+                    })
+        );
 
     /// <summary>
     /// Gets the profile of a UserInfo response (OpenID Connect Core 1.0 §5.3.2). It is a JWT only when the client
@@ -178,6 +168,34 @@ internal sealed record ProviderJwtProfile
                     .ValidateTokenLifetime(static options => options.RequireExpirationTime = false),
         };
     }
+
+    /// <summary>
+    /// Creates the profile of a token that the provider signs and encrypts as it does the client's ID tokens, with the
+    /// ID-token signature and encryption algorithms that the client registered, the ID-token signature algorithms that
+    /// the provider advertises and the <c>ID-token</c> name of the encryption registration in failure reasons. The
+    /// ID-token and logout-token profiles both take these values from here, so the two keep one signature and
+    /// encryption policy. The caller gives the token's name and the name of its signing registration in failure
+    /// reasons, and the action that adds its requirements.
+    /// </summary>
+    private static ProviderJwtProfile CreateWithIdTokenAlgorithms(
+        ClientRegistration registration,
+        OpenIdProviderMetadata metadata,
+        string tokenName,
+        string signingName,
+        Action<JwtValidationParameters, string> addRequirements
+    ) =>
+        new()
+        {
+            Registration = registration,
+            TokenName = tokenName,
+            SigningName = signingName,
+            EncryptionName = "ID-token",
+            SigningAlgorithms = registration.IdTokenSigningAlgorithms,
+            AdvertisedSigningAlgorithms = metadata.IdTokenSigningAlgValuesSupported,
+            KeyManagementAlgorithms = registration.IdTokenKeyManagementAlgorithms,
+            ContentEncryptionAlgorithms = registration.IdTokenContentEncryptionAlgorithms,
+            AddRequirements = addRequirements,
+        };
 
     private static void AddIdTokenRequirements(
         JwtValidationParameters parameters,

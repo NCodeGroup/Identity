@@ -114,7 +114,8 @@ version numbers and identifiers, and models Auth0 with finer control where that 
 ## References
 
 - [project-template ADR-0015](project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)
-- [ADR-1026](1026-resource-servers-own-scopes-settings-and-keys-and-decide-a-clients-scopes-and-token-audiences.md)
+- [ADR-1026](1026-resource-servers-own-scopes-settings-and-keys-and-decide-a-clients-scopes-and-token-audiences.md):
+  Resource servers own scopes, settings and keys, and decide a client's scopes and token audiences
 - [#535](https://github.com/NCodeGroup/Identity/issues/535)
 - [`repository.instructions.md`](../../.github/instructions/repository.instructions.md)
 - [`docs/api-compatibility.md`](../api-compatibility.md)

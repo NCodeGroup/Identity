@@ -126,9 +126,10 @@ host never does and serves as a separate runtime role, and the build fails on dr
   expand-and-contract rule and the initial migration.
 - [ADR-1071](1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md):
   the AppHost that runs the database and the worker.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
-  and [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the
-  cell, and row-level security under the runtime role.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): A
+  platform is a global directory over independent cells, and a cell's tenants share one database and
+  [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the cell,
+  and row-level security under the runtime role.
 - `hosts/NCode.Identity.OpenId.Host.Database`, `hosts/NCode.Identity.OpenId.Host.MigrationService`,
   `build/dev-db-reset.ps1`, `build/dod.ps1`.
 - The Npgsql EF Core provider, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` `PersistKeysToDbContext`, and

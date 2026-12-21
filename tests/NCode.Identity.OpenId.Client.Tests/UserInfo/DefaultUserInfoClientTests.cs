@@ -720,7 +720,10 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetUserInfoAsync_WithUserInfoEncryption_WhenTheReplicatedSubjectDiffers_FailsWithInvalidReplicatedClaim()
     {
-        var headerClaims = new Dictionary<string, object> { ["sub"] = "user-2" };
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Sub] = "user-2",
+        };
         var jwtOptions = new UserInfoJwtTestOptions
         {
             Encrypted = true,
@@ -746,7 +749,10 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetUserInfoAsync_WithUserInfoEncryption_WhenTheReplicatedSubjectMatches_Succeeds()
     {
-        var headerClaims = new Dictionary<string, object> { ["sub"] = "user-1" };
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Sub] = "user-1",
+        };
         var jwtOptions = new UserInfoJwtTestOptions
         {
             Encrypted = true,
@@ -763,7 +769,7 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
         var result = await client.GetUserInfoAsync(registration, request, CancellationToken.None);
 
         Assert.True(result.IsSuccess, result.FailureReason);
-        var email = result.Identity.FindFirst("email")?.Value;
+        var email = result.Identity.FindFirst(JoseClaimNames.Payload.Email)?.Value;
         Assert.Equal("ada@example.com", email);
     }
 

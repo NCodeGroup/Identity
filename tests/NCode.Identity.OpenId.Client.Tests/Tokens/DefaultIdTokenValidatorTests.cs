@@ -1423,7 +1423,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
             keyRingMock: CreateKeyRingMock(EncryptionKey)
         );
         var credentials = CreateEncryptionCredentials(EncryptionKey);
-        var headerClaims = Claims("iss", "https://evil.example.test");
+        var headerClaims = Claims(JoseClaimNames.Payload.Iss, "https://evil.example.test");
         var idToken = await CreateIdTokenAsync(
             new IdTokenTestOptions
             {
@@ -1484,7 +1484,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         var keyRingMock = CreateKeyRingMock(EncryptionKey);
         var validator = CreateValidator(keySetMock, keyRingMock: keyRingMock);
         var credentials = CreateEncryptionCredentials(EncryptionKey);
-        var headerClaims = Claims("sub", "user-2");
+        var headerClaims = Claims(JoseClaimNames.Payload.Sub, "user-2");
         var tokenOptions = new IdTokenTestOptions
         {
             EncryptionCredentials = credentials,

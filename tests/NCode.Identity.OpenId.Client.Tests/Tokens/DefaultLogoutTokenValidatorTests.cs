@@ -420,7 +420,10 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
             keyRingMock: CreateKeyRingMock(EncryptionKey)
         );
         var credentials = CreateEncryptionCredentials(EncryptionKey);
-        var headerClaims = new Dictionary<string, object> { ["iss"] = "https://evil.example.test" };
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Iss] = "https://evil.example.test",
+        };
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions
             {
@@ -483,7 +486,10 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         var keyRingMock = CreateKeyRingMock(EncryptionKey);
         var validator = CreateValidator(keySetMock, keyRingMock: keyRingMock);
         var credentials = CreateEncryptionCredentials(EncryptionKey);
-        var headerClaims = new Dictionary<string, object> { ["aud"] = "other-client" };
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Aud] = "other-client",
+        };
         var tokenOptions = new LogoutTokenTestOptions
         {
             EncryptionCredentials = credentials,

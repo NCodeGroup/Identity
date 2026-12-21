@@ -1887,15 +1887,18 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1218](docs/decisions/1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md)).
 
 - **RP-Initiated Logout is served at the discovery-advertised `end_session_endpoint`, and Back-Channel Logout notifies
-  relying parties server to server** (issue [#39](https://github.com/NCodeGroup/Identity/issues/39),
+  relying parties server to server** (issues [#39](https://github.com/NCodeGroup/Identity/issues/39) and
+  [#1160](https://github.com/NCodeGroup/Identity/issues/1160),
   [ADR-1380](docs/decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)).
   The endpoint loads a typed `IEndSessionRequest` through `LoadEndSessionRequestCommand`, validates the `id_token_hint`,
   clears the OP login, ends the session through the termination seam and redirects to a validated
   `post_logout_redirect_uri`, echoing `state`. The pluggable `IBackChannelLogoutNotifier` delivers a signed
   `logout_token`, typed `logout+jwt` (`JoseTokenTypes.LogoutJwt` is the single definition of its `typ`,
-  [#355](https://github.com/NCodeGroup/Identity/issues/355)), to each client's `backchannel_logout_uri`. The client
-  settings are `post_logout_redirect_uris`, `backchannel_logout_uri` and `backchannel_logout_session_required`, and
-  discovery advertises `backchannel_logout_supported` and `backchannel_logout_session_supported`.
+  [#355](https://github.com/NCodeGroup/Identity/issues/355)), to each client's `backchannel_logout_uri`. The default
+  notifier builds the token with NCode.Jose's `LogoutTokenBuilder`, which writes the claims of Back-Channel Logout 1.0
+  §2.4 and no `nonce`, and replicates `iss` in the JWE header of an encrypted token. The client settings are
+  `post_logout_redirect_uris`, `backchannel_logout_uri` and `backchannel_logout_session_required`, and discovery
+  advertises `backchannel_logout_supported` and `backchannel_logout_session_supported`.
 
 - **Front-Channel Logout 1.0 and Session Management 1.0 are available behind opt-in settings, off by default** (issue
   [#22](https://github.com/NCodeGroup/Identity/issues/22),

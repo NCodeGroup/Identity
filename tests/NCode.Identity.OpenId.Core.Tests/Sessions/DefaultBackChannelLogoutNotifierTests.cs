@@ -241,11 +241,9 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         var mockContext = CreateContext(issuesToken: true);
         var mockClient = CreateClient(LogoutUri);
         SetupClientId(mockClient);
-        SetupCredentials(
-            mockContext,
-            mockClient,
-            new ClientJwtCredentials(CreateSigningCredentials(), null)
-        );
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
         SetupDispatch();
@@ -263,19 +261,22 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         var parameters = captured[0];
         Assert.False(parameters.EnsureTokenLifetime);
         Assert.Equal(UtcNow, parameters.IssuedAt);
-        Assert.Equal(UtcNow.AddMinutes(2), parameters.Expires);
+        var expectedExpires = UtcNow.AddMinutes(2);
+        Assert.Equal(expectedExpires, parameters.Expires);
         Assert.Null(parameters.NotBefore);
         var claims = parameters.ExtraPayloadClaims;
         Assert.NotNull(claims);
-        Assert.False(
-            string.IsNullOrEmpty(Assert.IsType<string>(claims[JoseClaimNames.Payload.Jti]))
-        );
-        var events = Assert.IsType<Dictionary<string, object>>(
-            claims[JoseClaimNames.Payload.Events]
-        );
-        Assert.Equal(SecurityEventTypes.BackChannelLogout, Assert.Single(events).Key);
-        Assert.False(claims.ContainsKey(JoseClaimNames.Payload.Sub));
-        Assert.False(claims.ContainsKey(JoseClaimNames.Payload.Nonce));
+        var jtiClaim = claims[JoseClaimNames.Payload.Jti];
+        var jti = Assert.IsType<string>(jtiClaim);
+        Assert.NotEmpty(jti);
+        var eventsClaim = claims[JoseClaimNames.Payload.Events];
+        var events = Assert.IsType<Dictionary<string, object>>(eventsClaim);
+        var eventEntry = Assert.Single(events);
+        Assert.Equal(SecurityEventTypes.BackChannelLogout, eventEntry.Key);
+        var hasSubject = claims.ContainsKey(JoseClaimNames.Payload.Sub);
+        Assert.False(hasSubject);
+        var hasNonce = claims.ContainsKey(JoseClaimNames.Payload.Nonce);
+        Assert.False(hasNonce);
     }
 
     [Fact]

@@ -5,7 +5,6 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using NCode.Identity.Cryptography;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Logging;
@@ -21,6 +20,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 using NCode.Secrets.Keys;
 using Xunit;
 
@@ -39,7 +39,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture);
 
     private FakeTimeProvider TimeProvider { get; } = new(UtcNow);
-    private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
     private Mock<IJwtIssuer> MockJwtIssuer { get; }
     private Mock<ISubjectIdentifierService> MockSubjectIdentifierService { get; }
@@ -51,7 +50,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
 
     public DefaultBackChannelLogoutNotifierTests()
     {
-        MockCryptoService = CreateStrictMock<ICryptoService>();
         MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
         MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
         MockSubjectIdentifierService = CreateStrictMock<ISubjectIdentifierService>();
@@ -60,7 +58,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
 
         Notifier = new DefaultBackChannelLogoutNotifier(
             TimeProvider,
-            MockCryptoService.Object,
             MockClientJwtCredentialSelector.Object,
             MockJwtIssuer.Object,
             MockSubjectIdentifierService.Object,
@@ -146,12 +143,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .ReturnsAsync(credentials)
             .Verifiable();
 
-    private void SetupTokenGeneration(JwtIssuanceParameters[] captured)
-    {
-        MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url))
-            .Returns("jti-value")
-            .Verifiable();
+    private void SetupTokenGeneration(JwtIssuanceParameters[] captured) =>
         MockJwtIssuer
             .Setup(x =>
                 x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
@@ -161,7 +153,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             )
             .ReturnsAsync(LogoutToken)
             .Verifiable();
-    }
 
     private void SetupDispatch() =>
         MockJobDispatcher
@@ -235,13 +226,56 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         var parameters = captured[0];
         Assert.Equal(JoseTokenTypes.LogoutJwt, parameters.TokenType);
         Assert.Null(parameters.EncryptionCredentials);
+        Assert.Null(parameters.ExtraEncryptionHeaderClaims);
         Assert.Equal(Issuer, parameters.Issuer);
         Assert.Equal(ClientId, Assert.Single(parameters.Audiences));
         Assert.NotNull(parameters.ExtraPayloadClaims);
         // the logout_token carries the projected (pairwise) subject, not the raw principal id
         Assert.Equal("pairwise-sub", parameters.ExtraPayloadClaims[JoseClaimNames.Payload.Sub]);
         Assert.Equal(SessionId, parameters.ExtraPayloadClaims[JoseClaimNames.Payload.Sid]);
-        Assert.True(parameters.ExtraPayloadClaims.ContainsKey(JoseClaimNames.Payload.Events));
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenConfigured_IssuesTheLogoutTokenProfile()
+    {
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        SetupCredentials(
+            mockContext,
+            mockClient,
+            new ClientJwtCredentials(CreateSigningCredentials(), null)
+        );
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            subjectId: null,
+            SessionId,
+            CancellationToken.None
+        );
+
+        // NCode.Jose's logout token profile: 'iat' now, 'exp' two minutes later, no 'nbf', a random 'jti' and the
+        // back-channel logout event (OpenID Connect Back-Channel Logout 1.0 §2.4)
+        var parameters = captured[0];
+        Assert.False(parameters.EnsureTokenLifetime);
+        Assert.Equal(UtcNow, parameters.IssuedAt);
+        Assert.Equal(UtcNow.AddMinutes(2), parameters.Expires);
+        Assert.Null(parameters.NotBefore);
+        var claims = parameters.ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.False(
+            string.IsNullOrEmpty(Assert.IsType<string>(claims[JoseClaimNames.Payload.Jti]))
+        );
+        var events = Assert.IsType<Dictionary<string, object>>(
+            claims[JoseClaimNames.Payload.Events]
+        );
+        Assert.Equal(SecurityEventTypes.BackChannelLogout, Assert.Single(events).Key);
+        Assert.False(claims.ContainsKey(JoseClaimNames.Payload.Sub));
+        Assert.False(claims.ContainsKey(JoseClaimNames.Payload.Nonce));
     }
 
     [Fact]

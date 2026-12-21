@@ -1416,7 +1416,7 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ValidateAsync_WhenReplicatedIssuerDiffers_FailsWithInvalidIssuer()
+    public async Task ValidateAsync_WhenReplicatedIssuerDiffers_FailsWithInvalidReplicatedClaim()
     {
         var validator = CreateValidator(
             CreateKeySetMock(),
@@ -1441,9 +1441,9 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidIssuer, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
         Assert.Equal(
-            "The 'iss' header of the encrypted ID token does not match the issuer.",
+            "The ID token is invalid: The 'iss' the JWE header replicates is not the payload's claim.",
             result.FailureReason
         );
     }
@@ -1475,6 +1475,38 @@ public class DefaultIdTokenValidatorTests : BaseTests, IAsyncLifetime
 
         Assert.True(result.IsValid);
         Assert.Null(result.FailureCode);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenReplicatedSubjectDiffers_FailsWithInvalidReplicatedClaim()
+    {
+        var keySetMock = CreateKeySetMock();
+        var keyRingMock = CreateKeyRingMock(EncryptionKey);
+        var validator = CreateValidator(keySetMock, keyRingMock: keyRingMock);
+        var credentials = CreateEncryptionCredentials(EncryptionKey);
+        var headerClaims = Claims("sub", "user-2");
+        var tokenOptions = new IdTokenTestOptions
+        {
+            EncryptionCredentials = credentials,
+            ExtraEncryptionHeaderClaims = headerClaims,
+        };
+        var idToken = await CreateIdTokenAsync(tokenOptions, CancellationToken.None);
+        var registration = CreateEncryptingRegistration();
+        var validateOptions = new IdTokenValidateOptions { Registration = registration };
+
+        var result = await ValidateAsync(
+            validator,
+            idToken,
+            validateOptions,
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
+        Assert.Equal(
+            "The ID token is invalid: The 'sub' the JWE header replicates is not the payload's claim.",
+            result.FailureReason
+        );
     }
 
     [Fact]

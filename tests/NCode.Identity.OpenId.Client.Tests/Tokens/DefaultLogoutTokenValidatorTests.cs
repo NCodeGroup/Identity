@@ -413,7 +413,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ValidateAsync_WhenReplicatedIssuerDiffers_FailsWithInvalidIssuer()
+    public async Task ValidateAsync_WhenReplicatedIssuerDiffers_FailsWithInvalidReplicatedClaim()
     {
         var validator = CreateValidator(
             CreateKeySetMock(),
@@ -438,9 +438,9 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.InvalidIssuer, result.FailureCode);
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
         Assert.Equal(
-            "The 'iss' header of the encrypted logout token does not match the issuer.",
+            "The logout token is invalid: The 'iss' the JWE header replicates is not the payload's claim.",
             result.FailureReason
         );
     }
@@ -474,6 +474,38 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         Assert.True(result.IsValid, result.FailureReason);
         Assert.Null(result.FailureCode);
         Assert.Equal("jti-1", result.TokenId);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenReplicatedAudienceDiffers_FailsWithInvalidReplicatedClaim()
+    {
+        var keySetMock = CreateKeySetMock();
+        var keyRingMock = CreateKeyRingMock(EncryptionKey);
+        var validator = CreateValidator(keySetMock, keyRingMock: keyRingMock);
+        var credentials = CreateEncryptionCredentials(EncryptionKey);
+        var headerClaims = new Dictionary<string, object> { ["aud"] = "other-client" };
+        var tokenOptions = new LogoutTokenTestOptions
+        {
+            EncryptionCredentials = credentials,
+            ExtraEncryptionHeaderClaims = headerClaims,
+        };
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
+        var registration = CreateEncryptingRegistration();
+        var validateOptions = new LogoutTokenValidateOptions { Registration = registration };
+
+        var result = await ValidateAsync(
+            validator,
+            logoutToken,
+            validateOptions,
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
+        Assert.Equal(
+            "The logout token is invalid: The 'aud' the JWE header replicates is not the payload's claim.",
+            result.FailureReason
+        );
     }
 
     [Fact]

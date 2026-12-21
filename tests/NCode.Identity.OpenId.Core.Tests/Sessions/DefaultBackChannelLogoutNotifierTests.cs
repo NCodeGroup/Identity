@@ -256,8 +256,8 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             CancellationToken.None
         );
 
-        // NCode.Jose's logout token profile: 'iat' now, 'exp' two minutes later, no 'nbf', a random 'jti' and the
-        // back-channel logout event (OpenID Connect Back-Channel Logout 1.0 §2.4)
+        // NCode.Jose's logout token profile: 'iat' is the time the token is built, 'exp' two minutes later, no 'nbf', a
+        // random 'jti' and the back-channel logout event (OpenID Connect Back-Channel Logout 1.0 §2.4)
         var parameters = captured[0];
         Assert.False(parameters.EnsureTokenLifetime);
         Assert.Equal(UtcNow, parameters.IssuedAt);

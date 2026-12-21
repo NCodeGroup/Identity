@@ -2683,11 +2683,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   `ClientRegistration.IdTokenKeyManagementAlgorithms` and `IdTokenContentEncryptionAlgorithms` mirror the registered
   `id_token_encrypted_response_alg` and `id_token_encrypted_response_enc` (`enc` defaults to `A128CBC-HS256`). When they
   are set, `IIdTokenValidator` and `ILogoutTokenValidator` decrypt with the asymmetric keys of the client's `KeyRing`,
-  accept only RSA-OAEP and ECDH-ES and no compression, require every token to be encrypted, and check a replicated `iss`
-  header. An undecryptable token fails with `TokenValidationFailureCodes.DecryptionFailed` (`decryption_failed`), and a
-  client that registers no encryption refuses an encrypted token with `algorithm_not_permitted`
+  accept only RSA-OAEP and ECDH-ES and no compression, and require every token to be encrypted. An undecryptable token
+  fails with `TokenValidationFailureCodes.DecryptionFailed` (`decryption_failed`), and a client that registers no
+  encryption refuses an encrypted token with `algorithm_not_permitted`. A JWE header that replicates `iss`, `sub` or
+  `aud` must carry the payload's claim, in an encrypted ID token, logout token or UserInfo response alike, or the token
+  fails with `TokenValidationFailureCodes.InvalidReplicatedClaim` (`invalid_replicated_claim`)
   ([ADR-1280](docs/decisions/1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md),
-  issue [#347](https://github.com/NCodeGroup/Identity/issues/347)).
+  issues [#347](https://github.com/NCodeGroup/Identity/issues/347) and
+  [#1160](https://github.com/NCodeGroup/Identity/issues/1160)).
 
 - **The OpenID protocol client validates back-channel logout tokens.** `ILogoutTokenValidator.ValidateAsync` takes a
   `ClientRegistration` and a `LogoutTokenValidationRequest` and returns a `LogoutTokenValidationResult` with `IsValid`,

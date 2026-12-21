@@ -509,6 +509,38 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenReplicatedIssuerIsNotAString_FailsWithInvalidReplicatedClaim()
+    {
+        var keySetMock = CreateKeySetMock();
+        var keyRingMock = CreateKeyRingMock(EncryptionKey);
+        var validator = CreateValidator(keySetMock, keyRingMock: keyRingMock);
+        var credentials = CreateEncryptionCredentials(EncryptionKey);
+        var headerClaims = new Dictionary<string, object> { [JoseClaimNames.Payload.Iss] = 42 };
+        var tokenOptions = new LogoutTokenTestOptions
+        {
+            EncryptionCredentials = credentials,
+            ExtraEncryptionHeaderClaims = headerClaims,
+        };
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
+        var registration = CreateEncryptingRegistration();
+        var validateOptions = new LogoutTokenValidateOptions { Registration = registration };
+
+        var result = await ValidateAsync(
+            validator,
+            logoutToken,
+            validateOptions,
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
+        Assert.Equal(
+            "The logout token is invalid: The 'iss' the JWE header replicates is not the payload's claim.",
+            result.FailureReason
+        );
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenIssuerDiffers_Fails()
     {
         var validator = CreateValidator(CreateKeySetMock());

@@ -453,6 +453,69 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
+    public async Task NotifyAsync_WhenTheSessionIdIsEmpty_DispatchesALogoutTokenWithTheSubjectAlone()
+    {
+        const string projectedSubject = "pairwise-sub";
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        MockSubjectIdentifierService
+            .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
+            .Returns(projectedSubject)
+            .Verifiable();
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            SubjectId,
+            sessionId: string.Empty,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(projectedSubject, claims[JoseClaimNames.Payload.Sub]);
+        var hasSessionId = claims.ContainsKey(JoseClaimNames.Payload.Sid);
+        Assert.False(hasSessionId);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenTheSubjectIdIsEmpty_DispatchesALogoutTokenWithTheSessionAlone()
+    {
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            subjectId: string.Empty,
+            SessionId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(SessionId, claims[JoseClaimNames.Payload.Sid]);
+        var hasSubject = claims.ContainsKey(JoseClaimNames.Payload.Sub);
+        Assert.False(hasSubject);
+    }
+
+    [Fact]
     public async Task NotifyAsync_WhenClientRegistersIdTokenEncryption_EncryptsLogoutTokenWithIssuerInHeader()
     {
         var mockContext = CreateContext(issuesToken: true);

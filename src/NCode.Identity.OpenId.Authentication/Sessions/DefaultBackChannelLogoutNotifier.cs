@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
-using NCode.Identity.Cryptography;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Logging;
@@ -10,23 +9,22 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.OpenId.Settings;
-using NCode.Jose;
 using NCode.Jose.Time;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Authentication.Sessions;
 
 /// <summary>
 /// Provides a default implementation of <see cref="IBackChannelLogoutNotifier"/> that builds a signed
-/// <c>logout_token</c> (OpenID Connect Back-Channel Logout 1.0) and dispatches a retryable
-/// <see cref="BackChannelLogoutDeliveryJob"/> that <c>POST</c>s it to the relying party's registered
-/// <c>backchannel_logout_uri</c>. The token is protected like the client's ID tokens. A client without a configured
-/// endpoint or without a resolvable subject/session is skipped, and one whose registered protection cannot be honored
-/// is skipped with a warning; neither fails logout. A reachable-but-failing endpoint is retried out of band.
+/// <c>logout_token</c> (OpenID Connect Back-Channel Logout 1.0) with NCode.Jose's <see cref="LogoutTokenBuilder"/> and
+/// dispatches a retryable <see cref="BackChannelLogoutDeliveryJob"/> that <c>POST</c>s it to the relying party's
+/// registered <c>backchannel_logout_uri</c>. The token is protected like the client's ID tokens. A client without a
+/// configured endpoint or without a resolvable subject/session is skipped, and one whose registered protection cannot
+/// be honored is skipped with a warning; neither fails logout. A reachable-but-failing endpoint is retried out of band.
 /// </summary>
 internal class DefaultBackChannelLogoutNotifier(
     TimeProvider timeProvider,
-    ICryptoService cryptoService,
     IClientJwtCredentialSelector clientJwtCredentialSelector,
     IJwtIssuer jwtIssuer,
     ISubjectIdentifierService subjectIdentifierService,
@@ -34,11 +32,7 @@ internal class DefaultBackChannelLogoutNotifier(
     ILogger<DefaultBackChannelLogoutNotifier> logger
 ) : IBackChannelLogoutNotifier
 {
-    // https://openid.net/specs/openid-connect-backchannel-1_0.html#LogoutToken
-    private static TimeSpan LogoutTokenLifetime { get; } = TimeSpan.FromMinutes(2);
-
     private TimeProvider TimeProvider { get; } = timeProvider;
-    private ICryptoService CryptoService { get; } = cryptoService;
     private IClientJwtCredentialSelector ClientJwtCredentialSelector { get; } =
         clientJwtCredentialSelector;
     private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
@@ -114,51 +108,29 @@ internal class DefaultBackChannelLogoutNotifier(
             return;
         }
 
-        var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+        // Project to the client's per-sector pseudonym so a pairwise client's logout_token carries the same `sub` it
+        // saw in its id_token (OpenID Connect Core 1.0 §8).
+        var subject = string.IsNullOrEmpty(subjectId)
+            ? null
+            : SubjectIdentifierService.ProjectSubjectId(openIdContext, openIdClient, subjectId);
 
-        var payloadClaims = new Dictionary<string, object>(StringComparer.Ordinal)
+        // NCode.Jose's logout token builder writes the claims of OpenID Connect Back-Channel Logout 1.0 §2.4: 'iss',
+        // 'aud', 'iat', an 'exp' two minutes later, a random 'jti', the back-channel logout event in 'events', and the
+        // 'sub' and 'sid' that are set, typed logout+jwt and without a 'nonce', so the token can't pass for an ID
+        // token. An encrypted token replicates 'iss' in its JWE header.
+        var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+        var logoutTokenBuilder = new LogoutTokenBuilder(
+            signingCredentials,
+            openIdTenant.Issuer,
+            openIdClient.ClientId,
+            issuedAt
+        )
         {
-            [JoseClaimNames.Payload.Jti] = CryptoService.GenerateUrlSafeKey(),
-            [JoseClaimNames.Payload.Events] = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [OpenIdProtocol.BackChannelLogout.EventName] = new Dictionary<string, object>(),
-            },
-        };
-
-        if (!string.IsNullOrEmpty(subjectId))
-        {
-            // Project to the client's per-sector pseudonym so a pairwise client's logout_token carries the same `sub`
-            // it saw in its id_token (OpenID Connect Core 1.0 §8).
-            payloadClaims[JoseClaimNames.Payload.Sub] = SubjectIdentifierService.ProjectSubjectId(
-                openIdContext,
-                openIdClient,
-                subjectId
-            );
-        }
-
-        if (!string.IsNullOrEmpty(sessionId))
-        {
-            payloadClaims[JoseClaimNames.Payload.Sid] = sessionId;
-        }
-
-        var parameters = new JwtIssuanceParameters
-        {
-            TokenType = JoseTokenTypes.LogoutJwt,
-            SigningCredentials = signingCredentials,
+            Subject = subject,
+            SessionId = string.IsNullOrEmpty(sessionId) ? null : sessionId,
             EncryptionCredentials = credentials.EncryptionCredentials,
-            Issuer = openIdTenant.Issuer,
-            Audiences = [openIdClient.ClientId],
-            IssuedAt = createdWhen,
-            NotBefore = createdWhen,
-            Expires = createdWhen + LogoutTokenLifetime,
-            ExtraPayloadClaims = payloadClaims,
-            // An encrypted logout token replicates its issuer in the JWE header (OpenID Connect Back-Channel Logout
-            // 1.0 §2.4).
-            ExtraEncryptionHeaderClaims = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [JoseClaimNames.Payload.Iss] = openIdTenant.Issuer,
-            },
         };
+        var parameters = logoutTokenBuilder.Build();
 
         var logoutToken = await JwtIssuer.IssueAsync(parameters, cancellationToken);
 

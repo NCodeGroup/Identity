@@ -9,8 +9,9 @@ namespace NCode.Identity.OpenId.Client.Tokens;
 /// <summary>
 /// Validates a JWT that the provider issues to the client, such as an ID token, a logout token or a signed UserInfo
 /// response: it decrypts the token with the client's keys when the client registered encryption for it, verifies its
-/// signature with the provider's signing keys under the algorithms both sides permit, and checks the requirements that
-/// its <see cref="ProviderJwtProfile"/> adds, such as its <c>typ</c>, issuer, audience, lifetime and claims. The caller
+/// signature with the provider's signing keys under the algorithms both sides permit, checks that each claim the JWE
+/// header of an encrypted token replicates is the payload's, and checks the requirements that its
+/// <see cref="ProviderJwtProfile"/> adds, such as its <c>typ</c>, issuer, audience, lifetime and claims. The caller
 /// checks what no requirement covers, such as the subject a refreshed ID token must keep.
 /// </summary>
 // See ADR-1301.
@@ -103,6 +104,10 @@ internal class ProviderJwtValidator(
         };
         profile.AddRequirements(parameters, issuer);
 
+        // A JWE header that replicates 'iss', 'sub' or 'aud' must carry the payload's claim (RFC 7519 §5.3), so the
+        // profile's issuer and audience checks hold for the header too (OpenID Connect Back-Channel Logout 1.0 §2.4).
+        parameters.ValidateReplicatedClaims();
+
         if (encryptionRequired)
         {
             var decryptionKeys = ClientDecryptionPolicy.GetDecryptionKeys(KeyRingProvider, profile);
@@ -138,12 +143,6 @@ internal class ProviderJwtValidator(
             return ProviderJwtValidationResult.Fail(
                 TokenValidationFailureCodes.InvalidToken,
                 $"The {profile.TokenName} is not encrypted, but the client registered {profile.EncryptionName} encryption."
-            );
-
-        if (!ClientDecryptionPolicy.IsReplicatedIssuerValid(encryptionHeader, issuer))
-            return ProviderJwtValidationResult.Fail(
-                TokenValidationFailureCodes.InvalidIssuer,
-                $"The 'iss' header of the encrypted {profile.TokenName} does not match the issuer."
             );
 
         return ProviderJwtValidationResult.Success(result);

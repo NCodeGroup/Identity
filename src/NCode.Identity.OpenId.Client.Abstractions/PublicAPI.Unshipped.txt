@@ -17,6 +17,7 @@ const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidEvents = "
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidIssuer = "invalid_issuer" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidLifetime = "invalid_lifetime" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidNonce = "invalid_nonce" -> string!
+const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidReplicatedClaim = "invalid_replicated_claim" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidSignature = "invalid_signature" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidStateHash = "invalid_s_hash" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.InvalidToken = "invalid_token" -> string!

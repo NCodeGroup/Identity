@@ -51,4 +51,9 @@ internal sealed class UserInfoJwtTestOptions
     /// Gets a value indicating whether the UserInfo response is encrypted to the client.
     /// </summary>
     public bool Encrypted { get; init; }
+
+    /// <summary>
+    /// Gets the claims to add to the encryption header of the UserInfo response, or <see langword="null"/> for none.
+    /// </summary>
+    public IReadOnlyDictionary<string, object>? ExtraEncryptionHeaderClaims { get; init; }
 }

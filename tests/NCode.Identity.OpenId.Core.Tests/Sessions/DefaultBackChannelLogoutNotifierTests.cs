@@ -368,6 +368,40 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
+    public async Task NotifyAsync_WhenThereIsNoSession_DispatchesALogoutTokenWithTheSubjectAlone()
+    {
+        const string projectedSubject = "pairwise-sub";
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        MockSubjectIdentifierService
+            .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
+            .Returns(projectedSubject)
+            .Verifiable();
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            SubjectId,
+            sessionId: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(projectedSubject, claims[JoseClaimNames.Payload.Sub]);
+        var hasSessionId = claims.ContainsKey(JoseClaimNames.Payload.Sid);
+        Assert.False(hasSessionId);
+    }
+
+    [Fact]
     public async Task NotifyAsync_WhenClientRegistersIdTokenEncryption_EncryptsLogoutTokenWithIssuerInHeader()
     {
         var mockContext = CreateContext(issuesToken: true);

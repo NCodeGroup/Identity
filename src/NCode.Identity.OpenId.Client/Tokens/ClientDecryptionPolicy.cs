@@ -1,10 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
-using NCode.Jose;
 using NCode.Jose.Algorithms;
-using NCode.Jose.Json;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client.Tokens;
@@ -116,23 +113,5 @@ internal static class ClientDecryptionPolicy
 
         var keys = keyRingProvider.GetKeyRing(keyRing);
         return [.. keys.OfType<AsymmetricSecretKey>()];
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether the <c>iss</c> header parameter that the encryption header replicates, if any,
-    /// equals the specified issuer. An unencrypted token or a header without <c>iss</c> is valid.
-    /// </summary>
-    public static bool IsReplicatedIssuerValid(JsonElement? encryptionHeader, string issuer)
-    {
-        // A JWE may replicate the claim of the enclosed JWT as a header parameter; when it does, it must agree with
-        // the issuer (RFC 7519 §5.3, OpenID Connect Back-Channel Logout 1.0 §2.4).
-        if (
-            encryptionHeader is not { } header
-            || !header.TryGetProperty(JoseClaimNames.Payload.Iss, out _)
-        )
-            return true;
-
-        return header.TryGetPropertyValue<string>(JoseClaimNames.Payload.Iss, out var replicated)
-            && string.Equals(replicated, issuer, StringComparison.Ordinal);
     }
 }

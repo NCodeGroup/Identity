@@ -13,8 +13,8 @@ logout token
 a signed UserInfo response
 ([ADR-1301](1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md)).
 Each kind checks its own claims, but the work around the claims is the same: choose the permitted algorithms, resolve
-the provider's keys, decrypt, check a replicated issuer, verify the signature and word the failure. That work must exist
-once, so a fix to it reaches every kind.
+the provider's keys, decrypt, check the claims a JWE header replicates, verify the signature and word the failure. That
+work must exist once, so a fix to it reaches every kind.
 
 The NCode OP encrypts both the ID token and the logout token to a client that registers
 `id_token_encrypted_response_alg`. A protocol client that registered encryption therefore cannot validate any token the
@@ -72,9 +72,11 @@ the client registered encryption, every token must be encrypted.**
    ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)), passed to the JWT
    validator with `UseDecryptionKeys`. A decryption key carries `use` `enc`. A client that registered encryption but has
    no key ring throws `InvalidOperationException`.
-8. **A replicated `iss` header must agree with the issuer.** When the JWE header replicates `iss` (OpenID Connect
-   Back-Channel Logout 1.0 §2.4, RFC 7519 §5.3), it must be a string equal to the issuer, or the token fails with
-   `invalid_issuer`.
+8. **A replicated claim must be the payload's.** The core adds NCode.Jose's `ValidateReplicatedClaims()` to the
+   requirements of every profile: when the JWE header replicates `iss`, `sub` or `aud` (RFC 7519 §5.3, OpenID Connect
+   Back-Channel Logout 1.0 §2.4), it must be identical to the payload's claim of the same name, or the token fails with
+   `invalid_replicated_claim`. The profile's issuer and audience checks then hold for the replicated `iss` and `aud`
+   too.
 9. **A decryption failure has its own code, and failure text never carries the token.** The JWT validator resolves the
    signing keys only for the enclosed JWS, which exists only after decryption. A `JwtDecodeException` or
    `JwtSecretKeyNotFoundException` raised before `ResolveValidationKeysAsync` ran therefore came from decryption and
@@ -87,9 +89,9 @@ the client registered encryption, every token must be encrypted.**
 10. **Provider failures and cancellation.** A provider failure throws `OpenIdProviderException`, rethrown from the JWT
     validation result. Cancellation propagates.
 11. **The order of checks is fixed.** The algorithm policy comes first. The JWT validator then decrypts, verifies the
-    signature and checks the requirements that the profile added. The core then checks that a client that registered
-    encryption received a JWE and the replicated `iss`, and then the kind runs the checks that no requirement covers.
-    The logout replay lookup runs last, so a token that fails any other check never records its `jti`.
+    signature and checks the requirements that the profile and the core added. The core then checks that a client that
+    registered encryption received a JWE, and then the kind runs the checks that no requirement covers. The logout
+    replay lookup runs last, so a token that fails any other check never records its `jti`.
 
 ## Options considered
 

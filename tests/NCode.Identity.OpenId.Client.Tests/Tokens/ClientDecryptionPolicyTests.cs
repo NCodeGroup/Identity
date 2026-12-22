@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
@@ -274,62 +273,6 @@ public class ClientDecryptionPolicyTests : BaseTests, IAsyncLifetime
 
         var key = Assert.Single(result);
         Assert.Same(rsaKey, key);
-    }
-
-    #endregion
-
-    #region IsReplicatedIssuerValid Tests
-
-    [Fact]
-    public void IsReplicatedIssuerValid_WhenNotEncrypted_ReturnsTrue()
-    {
-        var result = ClientDecryptionPolicy.IsReplicatedIssuerValid(null, Issuer);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void IsReplicatedIssuerValid_WhenHeaderHasNoIssuer_ReturnsTrue()
-    {
-        var header = JsonElement.Parse("""{"alg":"RSA-OAEP-256","enc":"A256GCM"}""");
-
-        var result = ClientDecryptionPolicy.IsReplicatedIssuerValid(header, Issuer);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void IsReplicatedIssuerValid_WhenIssuerMatches_ReturnsTrue()
-    {
-        var header = JsonElement.Parse(
-            """{"alg":"RSA-OAEP-256","iss":"https://op.example.test"}"""
-        );
-
-        var result = ClientDecryptionPolicy.IsReplicatedIssuerValid(header, Issuer);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void IsReplicatedIssuerValid_WhenIssuerDiffers_ReturnsFalse()
-    {
-        var header = JsonElement.Parse(
-            """{"alg":"RSA-OAEP-256","iss":"https://evil.example.test"}"""
-        );
-
-        var result = ClientDecryptionPolicy.IsReplicatedIssuerValid(header, Issuer);
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void IsReplicatedIssuerValid_WhenIssuerIsNotAString_ReturnsFalse()
-    {
-        var header = JsonElement.Parse("""{"alg":"RSA-OAEP-256","iss":42}""");
-
-        var result = ClientDecryptionPolicy.IsReplicatedIssuerValid(header, Issuer);
-
-        Assert.False(result);
     }
 
     #endregion

@@ -207,29 +207,27 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
             );
         }
 
-        return await JwtProvider
-            .GetRequiredService<IJwtIssuer>()
-            .IssueAsync(
-                new JwtIssuanceParameters
-                {
-                    SigningCredentials = new JoseSigningCredentials(
-                        options.SigningKey ?? ProviderKey,
-                        signatureAlgorithm
-                    ),
-                    EncryptionCredentials = encryptionCredentials,
-                    EnsureTokenLifetime = false,
-                    TokenType = options.TokenType,
-                    Issuer = options.Issuer,
-                    Audiences = [options.Audience],
-                    Expires = options.Expires,
-                    ExtraPayloadClaims = new Dictionary<string, object>
-                    {
-                        [JoseClaimNames.Payload.Sub] = options.Subject,
-                        ["email"] = "ada@example.com",
-                    },
-                },
-                cancellationToken
-            );
+        var parameters = new JwtIssuanceParameters
+        {
+            SigningCredentials = new JoseSigningCredentials(
+                options.SigningKey ?? ProviderKey,
+                signatureAlgorithm
+            ),
+            EncryptionCredentials = encryptionCredentials,
+            ExtraEncryptionHeaderClaims = options.ExtraEncryptionHeaderClaims,
+            EnsureTokenLifetime = false,
+            TokenType = options.TokenType,
+            Issuer = options.Issuer,
+            Audiences = [options.Audience],
+            Expires = options.Expires,
+            ExtraPayloadClaims = new Dictionary<string, object>
+            {
+                [JoseClaimNames.Payload.Sub] = options.Subject,
+                ["email"] = "ada@example.com",
+            },
+        };
+        var issuer = JwtProvider.GetRequiredService<IJwtIssuer>();
+        return await issuer.IssueAsync(parameters, cancellationToken);
     }
 
     private static HttpResponseMessage CreateChallenge(
@@ -717,6 +715,62 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
 
         Assert.True(result.IsSuccess, result.FailureReason);
         Assert.Equal("ada@example.com", result.Identity.FindFirst("email")?.Value);
+    }
+
+    [Fact]
+    public async Task GetUserInfoAsync_WithUserInfoEncryption_WhenTheReplicatedSubjectDiffers_FailsWithInvalidReplicatedClaim()
+    {
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Sub] = "user-2",
+        };
+        var jwtOptions = new UserInfoJwtTestOptions
+        {
+            Encrypted = true,
+            ExtraEncryptionHeaderClaims = headerClaims,
+        };
+        var jwt = await CreateUserInfoJwtAsync(jwtOptions, CancellationToken.None);
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, jwt, "application/jwt");
+        var keySetMock = CreateKeySetMock();
+        var keyRingMock = CreateKeyRingMock();
+        var client = CreateClient(handler, keySetMock: keySetMock, keyRingMock: keyRingMock);
+        var registration = CreateSigningRegistration(keyManagementAlgorithms: ["RSA-OAEP-256"]);
+        var request = new UserInfoRequest(AccessToken, "user-1");
+
+        var result = await client.GetUserInfoAsync(registration, request, CancellationToken.None);
+
+        Assert.Equal(TokenValidationFailureCodes.InvalidReplicatedClaim, result.FailureCode);
+        Assert.Equal(
+            "The UserInfo response is invalid: The 'sub' the JWE header replicates is not the payload's claim.",
+            result.FailureReason
+        );
+    }
+
+    [Fact]
+    public async Task GetUserInfoAsync_WithUserInfoEncryption_WhenTheReplicatedSubjectMatches_Succeeds()
+    {
+        var headerClaims = new Dictionary<string, object>
+        {
+            [JoseClaimNames.Payload.Sub] = "user-1",
+        };
+        var jwtOptions = new UserInfoJwtTestOptions
+        {
+            Encrypted = true,
+            ExtraEncryptionHeaderClaims = headerClaims,
+        };
+        var jwt = await CreateUserInfoJwtAsync(jwtOptions, CancellationToken.None);
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, jwt, "application/jwt");
+        var keySetMock = CreateKeySetMock();
+        var keyRingMock = CreateKeyRingMock();
+        var client = CreateClient(handler, keySetMock: keySetMock, keyRingMock: keyRingMock);
+        var registration = CreateSigningRegistration(keyManagementAlgorithms: ["RSA-OAEP-256"]);
+        var request = new UserInfoRequest(AccessToken, "user-1");
+
+        var result = await client.GetUserInfoAsync(registration, request, CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.FailureReason);
+        var email = result.Identity.FindFirst(JoseClaimNames.Payload.Email)?.Value;
+        Assert.Equal("ada@example.com", email);
     }
 
     [Fact]

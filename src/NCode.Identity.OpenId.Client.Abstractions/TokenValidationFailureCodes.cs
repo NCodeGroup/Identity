@@ -84,6 +84,12 @@ public static class TokenValidationFailureCodes
     public const string ProhibitedClaim = JwtValidationFailureCodes.ProhibitedClaim;
 
     /// <summary>
+    /// A claim that the JWE header of an encrypted token replicates, such as <c>iss</c>, <c>sub</c> or <c>aud</c>, is
+    /// not the payload's claim of the same name, or the payload doesn't carry it (RFC 7519 §5.3).
+    /// </summary>
+    public const string InvalidReplicatedClaim = JwtValidationFailureCodes.InvalidReplicatedClaim;
+
+    /// <summary>
     /// The <c>azp</c> claim of an ID token is not the client.
     /// </summary>
     public const string InvalidAuthorizedParty = JwtValidationFailureCodes.InvalidAuthorizedParty;

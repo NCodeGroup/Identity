@@ -5022,15 +5022,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   a plain program name or path. Each selector names only the vulnerable range, so it lifts nothing once the dependents
   ask for a fixed release. Where the dependent's range already admits a fixed release, the lockfile resolves it with no
   override: the `ws` Storybook brings in is 8.23.0 or later, clear of GHSA-37g9-w4hg-h9qr, a memory-exhaustion denial of
-  service through unbounded automatic Pong responses, and the `semver` Babel brings in is 6.3.2 or later, clear of
-  GHSA-rfgr-cjwv-66j6, a regular expression denial of service in range parsing. The `vite` that the apps and packages
-  declare is 8.3.7 or later, clear of GHSA-p4f5-76q4-ffq7, a remote code execution through a network-exposed development
-  server ([Dependabot alert #61](https://github.com/NCodeGroup/Identity/security/dependabot/61),
+  service through unbounded automatic Pong responses, the `semver` Babel brings in is 6.3.2 or later, clear of
+  GHSA-rfgr-cjwv-66j6, a regular expression denial of service in range parsing, and the `parse5` jsdom brings in is
+  8.1.1 or later, clear of GHSA-wp8c-jm64-5g84, a denial of service through incorrect low-surrogate pairing. The `vite`
+  that the apps and packages declare is 8.3.7 or later, clear of GHSA-p4f5-76q4-ffq7, a remote code execution through a
+  network-exposed development server
+  ([Dependabot alert #61](https://github.com/NCodeGroup/Identity/security/dependabot/61),
   [Dependabot alert #62](https://github.com/NCodeGroup/Identity/security/dependabot/62),
   [Dependabot alert #63](https://github.com/NCodeGroup/Identity/security/dependabot/63),
   [Dependabot alert #64](https://github.com/NCodeGroup/Identity/security/dependabot/64),
   [Dependabot alert #65](https://github.com/NCodeGroup/Identity/security/dependabot/65),
   [Dependabot alert #66](https://github.com/NCodeGroup/Identity/security/dependabot/66),
+  [Dependabot alert #68](https://github.com/NCodeGroup/Identity/security/dependabot/68),
+  [#1165](https://github.com/NCodeGroup/Identity/issues/1165),
   [ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 
 - **Dependabot raises security updates, and version updates are held.** The `nuget` and `npm` ecosystems in

@@ -205,6 +205,9 @@
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.Valkey" Version="13.6.5" />
+    <!-- Cooldown exception (project-template ADR-0009 decision 3): 18.1.2, published 2026-12-20, is the first release clear of GHSA-r5w3-c3gf-w53h. -->
+    <!-- Transitive pin: Aspire.Hosting and KubernetesClient bring YamlDotNet 18.1.0, which fails NuGet's audit. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <!-- Test stack -->

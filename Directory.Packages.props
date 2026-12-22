@@ -109,22 +109,26 @@
     <PackageVersion Include="NCode.PropertyBag" Version="2.2.1" />
     <PackageVersion Include="NCode.PropertyBag.Abstractions" Version="2.2.1" />
     <PackageVersion Include="NCode.Registration" Version="1.5.1" />
-    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). Release 1.0.0, the product's first stable release, is taken before it is three days old (published 2026-12-19): an explicit exception under project-template ADR-0009, decision 3, until 2026-12-22, removed once the version ages. -->
-    <PackageVersion Include="NCode.Cose" Version="1.0.0" />
-    <PackageVersion Include="NCode.Cose.Abstractions" Version="1.0.0" />
-    <PackageVersion Include="NCode.Cwt" Version="1.0.0" />
-    <PackageVersion Include="NCode.Cwt.Abstractions" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose.Abstractions" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose.EdDsa" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose.Json" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose.Secp256k1" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jose.Time" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jwk" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jwt" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jwt.Abstractions" Version="1.0.0" />
-    <PackageVersion Include="NCode.Jwt.SdJwt" Version="1.0.0" />
-    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release (ADR-1545). Release 1.9.0 is NCode.Jose 1.0.0's key model release (it needs 1.8.0 or later) and is taken before it is three days old (published 2026-12-18): an explicit exception under project-template ADR-0009, decision 3, removed once the version ages. -->
+    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). Release 1.2.0, the newest, is taken before it is three days old (published 2026-12-21): an explicit exception under project-template ADR-0009, decision 3, until 2026-12-24, removed once the version ages. -->
+    <PackageVersion Include="NCode.Cose" Version="1.2.0" />
+    <PackageVersion Include="NCode.Cose.Abstractions" Version="1.2.0" />
+    <PackageVersion Include="NCode.Cwt" Version="1.2.0" />
+    <PackageVersion Include="NCode.Cwt.Abstractions" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Abstractions" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Discovery" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Discovery.Abstractions" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.DPoP.Http" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.EdDsa" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Json" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Secp256k1" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jose.Time" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jwk" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jwt" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jwt.Abstractions" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jwt.AspNetCore" Version="1.2.0" />
+    <PackageVersion Include="NCode.Jwt.SdJwt" Version="1.2.0" />
+    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release (ADR-1545). Release 1.9.0, the newest, meets NCode.Jose 1.2.0's need of NCode.Secrets 1.8.0 or later. -->
     <PackageVersion Include="NCode.Secrets" Version="1.9.0" />
     <PackageVersion Include="NCode.Secrets.Abstractions" Version="1.9.0" />
     <PackageVersion Include="NCode.Secrets.AwsKms" Version="1.9.0" />

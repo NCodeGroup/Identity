@@ -5,7 +5,6 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using NCode.Identity.Cryptography;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Logging;
@@ -21,6 +20,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 using NCode.Secrets.Keys;
 using Xunit;
 
@@ -39,7 +39,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture);
 
     private FakeTimeProvider TimeProvider { get; } = new(UtcNow);
-    private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
     private Mock<IJwtIssuer> MockJwtIssuer { get; }
     private Mock<ISubjectIdentifierService> MockSubjectIdentifierService { get; }
@@ -51,7 +50,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
 
     public DefaultBackChannelLogoutNotifierTests()
     {
-        MockCryptoService = CreateStrictMock<ICryptoService>();
         MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
         MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
         MockSubjectIdentifierService = CreateStrictMock<ISubjectIdentifierService>();
@@ -60,7 +58,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
 
         Notifier = new DefaultBackChannelLogoutNotifier(
             TimeProvider,
-            MockCryptoService.Object,
             MockClientJwtCredentialSelector.Object,
             MockJwtIssuer.Object,
             MockSubjectIdentifierService.Object,
@@ -146,12 +143,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .ReturnsAsync(credentials)
             .Verifiable();
 
-    private void SetupTokenGeneration(JwtIssuanceParameters[] captured)
-    {
-        MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url))
-            .Returns("jti-value")
-            .Verifiable();
+    private void SetupTokenGeneration(JwtIssuanceParameters[] captured) =>
         MockJwtIssuer
             .Setup(x =>
                 x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
@@ -161,7 +153,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             )
             .ReturnsAsync(LogoutToken)
             .Verifiable();
-    }
 
     private void SetupDispatch() =>
         MockJobDispatcher
@@ -195,6 +186,31 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
                 )
             )
             .Verifiable();
+    }
+
+    private async ValueTask<JwtIssuanceParameters> IssueSessionLogoutTokenAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            subjectId: null,
+            SessionId,
+            cancellationToken
+        );
+
+        return captured[0];
     }
 
     #endregion
@@ -235,13 +251,83 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         var parameters = captured[0];
         Assert.Equal(JoseTokenTypes.LogoutJwt, parameters.TokenType);
         Assert.Null(parameters.EncryptionCredentials);
+        Assert.Null(parameters.ExtraEncryptionHeaderClaims);
         Assert.Equal(Issuer, parameters.Issuer);
         Assert.Equal(ClientId, Assert.Single(parameters.Audiences));
         Assert.NotNull(parameters.ExtraPayloadClaims);
         // the logout_token carries the projected (pairwise) subject, not the raw principal id
         Assert.Equal("pairwise-sub", parameters.ExtraPayloadClaims[JoseClaimNames.Payload.Sub]);
         Assert.Equal(SessionId, parameters.ExtraPayloadClaims[JoseClaimNames.Payload.Sid]);
-        Assert.True(parameters.ExtraPayloadClaims.ContainsKey(JoseClaimNames.Payload.Events));
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenConfigured_IssuesATwoMinuteTokenWithoutNbf()
+    {
+        var expectedExpires = UtcNow.AddMinutes(2);
+
+        var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+
+        // 'iat' is the time the token is built and 'exp' two minutes later, and the issuer adds no 'nbf' (OpenID
+        // Connect Back-Channel Logout 1.0 §2.4).
+        Assert.False(parameters.EnsureTokenLifetime);
+        Assert.Equal(UtcNow, parameters.IssuedAt);
+        Assert.Equal(expectedExpires, parameters.Expires);
+        Assert.Null(parameters.NotBefore);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenConfigured_WritesAFreshJtiForEachToken()
+    {
+        var firstParameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+        var secondParameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+
+        var firstClaims = firstParameters.ExtraPayloadClaims;
+        Assert.NotNull(firstClaims);
+        var secondClaims = secondParameters.ExtraPayloadClaims;
+        Assert.NotNull(secondClaims);
+        var firstJtiClaim = firstClaims[JoseClaimNames.Payload.Jti];
+        var firstJti = Assert.IsType<string>(firstJtiClaim);
+        var secondJtiClaim = secondClaims[JoseClaimNames.Payload.Jti];
+        var secondJti = Assert.IsType<string>(secondJtiClaim);
+        Assert.NotEmpty(firstJti);
+        Assert.NotEqual(firstJti, secondJti);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenConfigured_WritesTheBackChannelLogoutEvent()
+    {
+        var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+
+        var claims = parameters.ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        var eventsClaim = claims[JoseClaimNames.Payload.Events];
+        var events = Assert.IsType<Dictionary<string, object>>(eventsClaim);
+        var eventEntry = Assert.Single(events);
+        Assert.Equal(SecurityEventTypes.BackChannelLogout, eventEntry.Key);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenThereIsNoSubject_IssuesALogoutTokenWithoutSub()
+    {
+        var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+
+        var claims = parameters.ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        var hasSubject = claims.ContainsKey(JoseClaimNames.Payload.Sub);
+        Assert.False(hasSubject);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenConfigured_IssuesALogoutTokenWithoutNonce()
+    {
+        var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
+
+        // A logout token carries no 'nonce', so it can't pass for an ID token (OpenID Connect Back-Channel Logout 1.0
+        // §2.4).
+        var claims = parameters.ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        var hasNonce = claims.ContainsKey(JoseClaimNames.Payload.Nonce);
+        Assert.False(hasNonce);
     }
 
     [Fact]
@@ -330,6 +416,103 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         Assert.NotNull(claims);
         Assert.Equal(SubjectId, claims[JoseClaimNames.Payload.Sub]);
         Assert.False(claims.ContainsKey(JoseClaimNames.Payload.Sid));
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenThereIsNoSession_DispatchesALogoutTokenWithTheSubjectAlone()
+    {
+        const string projectedSubject = "pairwise-sub";
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        MockSubjectIdentifierService
+            .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
+            .Returns(projectedSubject)
+            .Verifiable();
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            SubjectId,
+            sessionId: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(projectedSubject, claims[JoseClaimNames.Payload.Sub]);
+        var hasSessionId = claims.ContainsKey(JoseClaimNames.Payload.Sid);
+        Assert.False(hasSessionId);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenTheSessionIdIsEmpty_DispatchesALogoutTokenWithTheSubjectAlone()
+    {
+        const string projectedSubject = "pairwise-sub";
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        MockSubjectIdentifierService
+            .Setup(x => x.ProjectSubjectId(mockContext.Object, mockClient.Object, SubjectId))
+            .Returns(projectedSubject)
+            .Verifiable();
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            SubjectId,
+            sessionId: string.Empty,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(projectedSubject, claims[JoseClaimNames.Payload.Sub]);
+        var hasSessionId = claims.ContainsKey(JoseClaimNames.Payload.Sid);
+        Assert.False(hasSessionId);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_WhenTheSubjectIdIsEmpty_DispatchesALogoutTokenWithTheSessionAlone()
+    {
+        var mockContext = CreateContext(issuesToken: true);
+        var mockClient = CreateClient(LogoutUri);
+        SetupClientId(mockClient);
+        var signingCredentials = CreateSigningCredentials();
+        var credentials = new ClientJwtCredentials(signingCredentials, null);
+        SetupCredentials(mockContext, mockClient, credentials);
+        var captured = new JwtIssuanceParameters[1];
+        SetupTokenGeneration(captured);
+        SetupDispatch();
+
+        await Notifier.NotifyAsync(
+            mockContext.Object,
+            mockClient.Object,
+            subjectId: string.Empty,
+            SessionId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(LogoutToken, CapturedJob?.LogoutToken);
+        var claims = captured[0].ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal(SessionId, claims[JoseClaimNames.Payload.Sid]);
+        var hasSubject = claims.ContainsKey(JoseClaimNames.Payload.Sub);
+        Assert.False(hasSubject);
     }
 
     [Fact]

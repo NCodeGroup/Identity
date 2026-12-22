@@ -38,9 +38,9 @@ vocabularies and where each code is set.
    `NCode.Jwt.Abstractions`, so a shared code is an alias (`= JwtValidationFailureCodes.X`) and each string is defined
    once. The aliases are `InvalidToken`, `AlgorithmNotPermitted`, `InvalidSignature`, `DecryptionFailed`,
    `InvalidIssuer`, `InvalidAudience`, `Expired`, `NotYetValid`, `InvalidLifetime`, `InvalidTokenType`, `InvalidClaim`,
-   and the codes of NCode.Jose's ID-token and logout-token profiles, `MissingRequiredClaim`, `ProhibitedClaim`,
-   `InvalidAuthorizedParty`, `InvalidNonce`, `InvalidAuthTime`, `InvalidAccessTokenHash`, `InvalidCodeHash` and
-   `InvalidEvents`. The client adds `subject_mismatch`, `invalid_s_hash` and `token_replayed`.
+   `InvalidReplicatedClaim`, and the codes of NCode.Jose's ID-token and logout-token profiles, `MissingRequiredClaim`,
+   `ProhibitedClaim`, `InvalidAuthorizedParty`, `InvalidNonce`, `InvalidAuthTime`, `InvalidAccessTokenHash`,
+   `InvalidCodeHash` and `InvalidEvents`. The client adds `subject_mismatch`, `invalid_s_hash` and `token_replayed`.
 3. **The client passes a JWT code through with no mapping table.** The one exception is an unverifiable signature,
    which is `invalid_signature`, or `decryption_failed` when it arose before the signing keys were resolved
    ([ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)).

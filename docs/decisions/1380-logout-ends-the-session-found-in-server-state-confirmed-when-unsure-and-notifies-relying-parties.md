@@ -103,8 +103,10 @@ it renders a confirmation.
 
 ### Notifying relying parties
 
-`IBackChannelLogoutNotifier` builds a signed `logout_token` for each participating relying party, with `typ`
-`logout+jwt` and the claims `iss`, `aud`, `iat`, `jti`, `sid` and/or `sub`, and `events`. The `sub` is projected per
+`IBackChannelLogoutNotifier` builds a signed `logout_token` for each participating relying party. The default notifier
+builds it with NCode.Jose's `LogoutTokenBuilder`, which writes `typ` `logout+jwt` and the claims of Back-Channel Logout
+1.0 §2.4, `iss`, `aud`, `iat`, an `exp` two minutes later, `jti`, `events`, and `sid` and/or `sub`, and no `nonce`, so
+the token can't pass for an ID token; an encrypted token replicates `iss` in its JWE header. The `sub` is projected per
 client ([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)). The
 default notifier dispatches a `BackChannelLogoutDeliveryJob` through `IJobDispatcher`
 ([ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md))
@@ -150,7 +152,8 @@ keeps a client's registration within what its tenant supports.
 
 - [OpenID Connect RP-Initiated Logout 1.0](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) section 2 and
   [Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html).
-- Issue [#494](https://github.com/NCodeGroup/Identity/issues/494).
+- Issues [#494](https://github.com/NCodeGroup/Identity/issues/494) and
+  [#1160](https://github.com/NCodeGroup/Identity/issues/1160).
 - [`DefaultResolveEndSessionSubjectHandler.cs`](../../src/NCode.Identity.OpenId.Authentication/Endpoints/EndSession/Handlers/DefaultResolveEndSessionSubjectHandler.cs),
   [`DefaultEndSessionHandler.cs`](../../src/NCode.Identity.OpenId.Authentication/Endpoints/EndSession/Handlers/DefaultEndSessionHandler.cs),
   [`DefaultEndSessionContinueProvider.cs`](../../src/NCode.Identity.OpenId.Authentication/Endpoints/EndSession/DefaultEndSessionContinueProvider.cs),

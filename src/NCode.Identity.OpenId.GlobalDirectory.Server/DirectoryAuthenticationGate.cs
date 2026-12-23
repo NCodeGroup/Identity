@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Jose;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 
@@ -142,9 +143,8 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
     private static bool TryGetClientId(JsonElement payload, out string clientId)
     {
         if (
-            payload.TryGetProperty(ClientIdClaimType, out var element)
-            && element.ValueKind == JsonValueKind.String
-            && element.GetString() is { Length: > 0 } value
+            payload.TryGetPropertyValue<string>(ClientIdClaimType, out var value)
+            && value.Length > 0
         )
         {
             clientId = value;

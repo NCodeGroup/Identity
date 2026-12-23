@@ -4,10 +4,10 @@
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
-using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
@@ -71,35 +71,6 @@ internal sealed class DirectoryTokenIssuer(
     internal static string GetClientId(string cellName) =>
         GlobalDirectoryProtocol.CellClientIdPrefix + cellName;
 
-    /// <summary>
-    /// Gets the registered signature algorithms that accept only asymmetric keys, excluding <c>none</c>.
-    /// </summary>
-    /// <param name="algorithms">The registered algorithms.</param>
-    /// <returns>The codes of the permitted algorithms.</returns>
-    internal static IReadOnlyList<string> GetAsymmetricSignatureAlgorithms(
-        IAlgorithmCollection algorithms
-    )
-    {
-        var result = new List<string>();
-        foreach (var algorithm in algorithms)
-        {
-            if (
-                algorithm is not SignatureAlgorithm signatureAlgorithm
-                || !signatureAlgorithm.AcceptsOnly<AsymmetricSecretKey>()
-                || string.Equals(
-                    signatureAlgorithm.Name,
-                    AlgorithmNames.DigitalSignature.None,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-                continue;
-
-            result.Add(signatureAlgorithm.Name);
-        }
-
-        return result;
-    }
-
     private TimeProvider TimeProvider { get; } = timeProvider;
     private IClientKeyRingProvider KeyRingProvider { get; } = keyRingProvider;
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
@@ -141,22 +112,21 @@ internal sealed class DirectoryTokenIssuer(
         var clientId = GetClientId(cellName);
         var now = TimeProvider.GetUtcNow();
         var jti = CreateJti();
-        var parameters = new JwtIssuanceParameters
+        var expires = now + Options.TokenLifetime;
+        var builder = new AccessTokenBuilder(
+            credentials,
+            Options.Issuer,
+            audiences: [GlobalDirectoryProtocol.DirectoryAudience],
+            subject: clientId,
+            clientId,
+            tokenId: jti,
+            issuedAt: now,
+            expires
+        )
         {
-            TokenType = JoseTokenTypes.AccessTokenJwt,
-            SigningCredentials = credentials,
-            Issuer = Options.Issuer,
-            Audiences = [GlobalDirectoryProtocol.DirectoryAudience],
-            IssuedAt = now,
-            Expires = now + Options.TokenLifetime,
-            ExtraPayloadClaims = new Dictionary<string, object>
-            {
-                [JoseClaimNames.Payload.Sub] = clientId,
-                [JoseClaimNames.Payload.Jti] = jti,
-                [JoseClaimNames.Payload.ClientId] = clientId,
-                [JoseClaimNames.Payload.Scope] = GlobalDirectoryProtocol.DirectoryScope,
-            },
+            Scopes = [GlobalDirectoryProtocol.DirectoryScope],
         };
+        var parameters = builder.Build();
         return await JwtIssuer.IssueAsync(parameters, cancellationToken);
     }
 

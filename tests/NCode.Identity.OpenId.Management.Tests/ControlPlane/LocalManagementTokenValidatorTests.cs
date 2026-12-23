@@ -160,6 +160,8 @@ public sealed class LocalManagementTokenValidatorTests : IDisposable
     [InlineData("DPoP access-token", null)]
     [InlineData("DPoP access-token", "{}")]
     [InlineData("DPoP access-token", "not-json")]
+    [InlineData("DPoP access-token", """{"jkt":""}""")]
+    [InlineData("DPoP access-token", """{"jkt":42}""")]
     public async Task ValidateAsync_WhenThePlatformHasADirectory_RefusesAnUnboundOrBearerToken(
         string authorization,
         string? confirmation

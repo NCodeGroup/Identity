@@ -8,6 +8,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.GlobalDirectory;
 
@@ -61,9 +62,11 @@ internal sealed class DefaultCellTokenSource : ICellTokenSource
             var json = JsonSerializer.Deserialize<JsonElement>(body);
             return
                 json.ValueKind == JsonValueKind.Object
-                && json.TryGetProperty(OpenIdProtocol.Parameters.ErrorCode, out var error)
-                && error.ValueKind == JsonValueKind.String
-                ? error.GetString()
+                && json.TryGetPropertyValue<string>(
+                    OpenIdProtocol.Parameters.ErrorCode,
+                    out var error
+                )
+                ? error
                 : null;
         }
         catch (JsonException)

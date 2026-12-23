@@ -1300,6 +1300,12 @@ says for a pre-release project.
   by a fill, encode, decode or copy; a secret kept in a field is a `Secret<T>`, and random bytes are never drawn with
   `RandomNumberGenerator.GetBytes(int)`. See
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
+- 👁 **Zero a secret `stackalloc` with `GetSecureLifetime()`, and compare secret text with `FixedTimeEquals<T>`.** Write
+  `using var keyLifetime = key.GetSecureLifetime();` (`NCode.Buffers`) right after the `stackalloc`, never a `try` and
+  `finally` that calls `CryptographicOperations.ZeroMemory`; `ZeroMemory` stays for an array an API returned and for a
+  caller's destination after a failure. Compare two `char` spans with
+  `CryptographicOperations.FixedTimeEquals<char>(expected, actual)`, never through `MemoryMarshal.AsBytes`. See
+  [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - ✅ **Binary text goes only through `BinaryTextEncoding`.** Base64, base64url and hexadecimal text is encoded, decoded,
   validated and sized only through `BinaryTextEncoding` (`NCode.Buffers`), and base64url only in
   `BinaryTextFormat.Base64UrlStrict`, which refuses padding, whitespace, a one-character remainder and non-zero trailing

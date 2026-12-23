@@ -64,7 +64,7 @@ internal class DefaultCryptoService : ICryptoService
         var encoder = GetBinaryEncoder(binaryEncoding);
         using var lease = BufferFactory.RentRandom(
             byteLength,
-            isSensitive: false,
+            isSensitive: true,
             out Span<byte> bytes
         );
         return encoder.Encode(bytes);
@@ -146,7 +146,7 @@ internal class DefaultCryptoService : ICryptoService
         var effectiveEncoding = encoding ?? SecureEncoding.UTF8;
         using var lease = effectiveEncoding.RentBytes(
             data,
-            isSensitive: false,
+            isSensitive: true,
             out Span<byte> dataBytes
         );
         return HashValue(dataBytes, hashAlgorithm, binaryEncoding);

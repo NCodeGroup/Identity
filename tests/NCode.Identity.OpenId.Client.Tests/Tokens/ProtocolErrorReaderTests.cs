@@ -31,7 +31,7 @@ public class ProtocolErrorReaderTests
     [InlineData("""{"error":""}""")]
     [InlineData("""{"error":42}""")]
     [InlineData("""["error"]""")]
-    public void TryRead_WhenTheErrorIsNotText_ReadsNothing(string json)
+    public void TryRead_WhenTheBodyHasNoNonEmptyError_ReadsNothing(string json)
     {
         var response = new ProviderHttpResponse(400, JsonElement.Parse(json));
 

@@ -271,7 +271,7 @@ public class DefaultPublicJwksReaderTests : BaseTests
     [InlineData("")]
     [InlineData("\"kid\":\"\",")]
     [InlineData("\"kid\":42,")]
-    public void TryRead_WhenKeyHasNoKid_ReturnsFalse(string kidMember)
+    public void TryRead_WhenKeyHasNoTextKid_ReturnsFalse(string kidMember)
     {
         var withoutKid = EcJwk("x").Replace("\"kid\":\"x\",", kidMember, StringComparison.Ordinal);
 

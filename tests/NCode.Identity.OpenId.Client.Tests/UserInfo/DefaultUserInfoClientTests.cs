@@ -384,7 +384,7 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
     [InlineData("""{"sub":"user-1","iss":"https://evil.example.test"}""")]
     [InlineData("""{"sub":"user-1","iss":42}""")]
     [InlineData("""{"sub":"user-1","iss":null}""")]
-    public async Task GetUserInfoAsync_WhenTheResponseNamesAnotherIssuer_FailsWithInvalidIssuer(
+    public async Task GetUserInfoAsync_WhenTheIssIsNotTheProvidersIssuer_FailsWithInvalidIssuer(
         string body
     )
     {

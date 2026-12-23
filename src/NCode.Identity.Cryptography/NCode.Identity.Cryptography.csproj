@@ -16,7 +16,6 @@
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="NCode.Buffers" />
-        <PackageReference Include="NCode.Disposables" />
         <PackageReference Include="NCode.Registration" />
     </ItemGroup>
 </Project>

@@ -12,6 +12,7 @@ using NCode.Identity.OpenId.Authentication.Settings;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose;
+using NCode.Jose.Json;
 using NCode.Jwt.Validation;
 using NCode.Mediator;
 
@@ -94,18 +95,12 @@ internal class DefaultLoadBackchannelAuthenticationRequestHandler(
                 .RequireAssertion(
                     static (context, _) =>
                     {
-                        var isValid = false;
-                        if (
-                            context.DecodedJwt.Payload.TryGetProperty(
+                        var isValid =
+                            context.DecodedJwt.Payload.TryGetPropertyValue<string>(
                                 JoseClaimNames.Payload.Jti,
                                 out var jti
                             )
-                            && jti.ValueKind == JsonValueKind.String
-                        )
-                        {
-                            var jtiValue = jti.GetString();
-                            isValid = !string.IsNullOrEmpty(jtiValue);
-                        }
+                            && jti.Length > 0;
 
                         return ValueTask.FromResult(isValid);
                     }

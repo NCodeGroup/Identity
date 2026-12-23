@@ -1,9 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
@@ -218,12 +218,7 @@ internal class DefaultValidateAuthorizationCodeGrantHandler(
 
         var expectedCodeChallenge = codeChallengeMethodHandler.ComputeChallenge(codeVerifier);
 
-        var expectedChallengeSpan = expectedCodeChallenge.AsSpan();
-        var expectedChallengeBytes = MemoryMarshal.AsBytes(expectedChallengeSpan);
-        var actualChallengeSpan = codeChallenge.AsSpan();
-        var actualChallengeBytes = MemoryMarshal.AsBytes(actualChallengeSpan);
-
-        if (!CryptographicOperations.FixedTimeEquals(expectedChallengeBytes, actualChallengeBytes))
+        if (!CryptographicOperations.FixedTimeEquals<char>(expectedCodeChallenge, codeChallenge))
             throw errorFactory
                 .InvalidGrant("PKCE verification failed.")
                 .WithStatusCode(StatusCodes.Status400BadRequest)

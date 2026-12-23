@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using NCode.Identity.OpenId.Connections;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Accounts.Stores;
 
@@ -22,9 +23,8 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     /// <returns>The store name, or <see langword="null"/> when the options name none.</returns>
     private static string? ReadStore(JsonElement options) =>
         options.ValueKind == JsonValueKind.Object
-        && options.TryGetProperty(StoreProperty, out var store)
-        && store.ValueKind == JsonValueKind.String
-            ? store.GetString()
+        && options.TryGetPropertyValue<string>(StoreProperty, out var store)
+            ? store
             : null;
 
     /// <inheritdoc/>
@@ -41,16 +41,12 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
             return "The options of a local connection must be a JSON object.";
         }
 
-        if (
-            !options.TryGetProperty(StoreProperty, out var store)
-            || store.ValueKind != JsonValueKind.String
-        )
+        if (!options.TryGetPropertyValue<string>(StoreProperty, out var storeName))
         {
             return $"The options of a local connection must have a string '{StoreProperty}' that names a local-account store.";
         }
 
-        var storeName = store.GetString();
-        if (storeName is null || !catalog.Contains(storeName))
+        if (!catalog.Contains(storeName))
         {
             return $"The local-account store '{storeName}' is not registered.";
         }

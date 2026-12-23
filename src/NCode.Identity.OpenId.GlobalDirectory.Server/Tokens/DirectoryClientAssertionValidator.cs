@@ -127,11 +127,13 @@ internal sealed class DirectoryClientAssertionValidator(
             return Refuse(cellName, $"The cell's registered keys are unusable: {keyError}");
 
         var algorithmCollection = AlgorithmCollectionProvider.Collection;
-        var algorithms = GlobalDirectoryProtocol
-            .ClientAssertionSigningAlgorithms.Where(name =>
-                algorithmCollection.TryGetAsymmetricSignatureAlgorithm(name, out _)
-            )
-            .ToList();
+        var configuredAlgorithms = GlobalDirectoryProtocol.ClientAssertionSigningAlgorithms;
+        var algorithms = new List<string>(configuredAlgorithms.Count);
+        foreach (var name in configuredAlgorithms)
+        {
+            if (algorithmCollection.TryGetAsymmetricSignatureAlgorithm(name, out _))
+                algorithms.Add(name);
+        }
         var parameters = new JwtValidationParameters
         {
             ClockSkew = ClockSkew,

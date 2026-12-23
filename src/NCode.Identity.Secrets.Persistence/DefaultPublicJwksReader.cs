@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NCode.Jose.Json;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwk;
 using NCode.Secrets.Keys;
@@ -116,9 +117,8 @@ internal sealed class DefaultPublicJwksReader(
         }
 
         if (
-            !element.TryGetProperty(JsonWebKeyParameterNames.KeyId, out var kidElement)
-            || kidElement.ValueKind != JsonValueKind.String
-            || kidElement.GetString() is not { Length: > 0 } kid
+            !element.TryGetPropertyValue<string>(JsonWebKeyParameterNames.KeyId, out var kid)
+            || kid.Length == 0
         )
         {
             error = "Every key in the JSON Web Key Set must have a 'kid'.";
@@ -174,7 +174,5 @@ internal sealed class DefaultPublicJwksReader(
     }
 
     private static string? GetString(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var member) && member.ValueKind == JsonValueKind.String
-            ? member.GetString()
-            : null;
+        element.TryGetPropertyValue<string>(name, out var value) ? value : null;
 }

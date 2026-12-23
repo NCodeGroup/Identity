@@ -46,15 +46,10 @@ internal static class BffKeyDerivation
     public static string CreateSecret()
     {
         Span<byte> bytes = stackalloc byte[SecretByteCount];
+        using var bytesLifetime = bytes.GetSecureLifetime();
+
         RandomNumberGenerator.Fill(bytes);
-        try
-        {
-            return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(bytes);
-        }
+        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
     }
 
     /// <summary>
@@ -73,36 +68,31 @@ internal static class BffKeyDerivation
             return false;
 
         Span<byte> buffer = stackalloc byte[SecretByteCount + 2];
+        using var bufferLifetime = buffer.GetSecureLifetime();
+
+        int written;
         try
         {
-            int written;
-            try
-            {
-                if (
-                    !BinaryTextEncoding.TryDecode(
-                        secret,
-                        BinaryTextFormat.Base64UrlStrict,
-                        buffer,
-                        out written
-                    )
+            if (
+                !BinaryTextEncoding.TryDecode(
+                    secret,
+                    BinaryTextFormat.Base64UrlStrict,
+                    buffer,
+                    out written
                 )
-                    return false;
-            }
-            catch (FormatException)
-            {
+            )
                 return false;
-            }
-
-            if (written != SecretByteCount)
-                return false;
-
-            buffer[..SecretByteCount].CopyTo(destination32);
-            return true;
         }
-        finally
+        catch (FormatException)
         {
-            CryptographicOperations.ZeroMemory(buffer);
+            return false;
         }
+
+        if (written != SecretByteCount)
+            return false;
+
+        buffer[..SecretByteCount].CopyTo(destination32);
+        return true;
     }
 
     /// <summary>
@@ -119,18 +109,13 @@ internal static class BffKeyDerivation
     )
     {
         Span<byte> ikm = stackalloc byte[SecretByteCount];
-        try
-        {
-            if (!TryDecodeSecret(secret, ikm))
-                return false;
+        using var ikmLifetime = ikm.GetSecureLifetime();
 
-            HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, destination32, salt: [], info: purpose);
-            return true;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(ikm);
-        }
+        if (!TryDecodeSecret(secret, ikm))
+            return false;
+
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, destination32, salt: [], info: purpose);
+        return true;
     }
 
     /// <summary>
@@ -147,21 +132,16 @@ internal static class BffKeyDerivation
     )
     {
         Span<byte> key = stackalloc byte[SecretByteCount];
-        try
-        {
-            if (!TryDeriveKey(secret, purpose, key))
-            {
-                identifier = null;
-                return false;
-            }
+        using var keyLifetime = key.GetSecureLifetime();
 
-            identifier = BinaryTextEncoding.EncodeToString(key, BinaryTextFormat.Base64UrlStrict);
-            return true;
-        }
-        finally
+        if (!TryDeriveKey(secret, purpose, key))
         {
-            CryptographicOperations.ZeroMemory(key);
+            identifier = null;
+            return false;
         }
+
+        identifier = BinaryTextEncoding.EncodeToString(key, BinaryTextFormat.Base64UrlStrict);
+        return true;
     }
 
     /// <summary>

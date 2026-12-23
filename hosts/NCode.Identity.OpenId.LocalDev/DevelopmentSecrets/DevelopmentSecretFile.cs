@@ -65,7 +65,9 @@ internal static class DevelopmentSecretFile
         var temporaryPath = Path.Combine(directory, $"{fileName}.{temporaryId:N}.tmp");
 
         Span<byte> key = stackalloc byte[32];
+        using var keyLifetime = key.GetSecureLifetime();
         Span<byte> text = stackalloc byte[43];
+        using var textLifetime = text.GetSecureLifetime();
         try
         {
             RandomNumberGenerator.Fill(key);
@@ -104,9 +106,6 @@ internal static class DevelopmentSecretFile
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(key);
-            CryptographicOperations.ZeroMemory(text);
-
             try
             {
                 if (File.Exists(temporaryPath))

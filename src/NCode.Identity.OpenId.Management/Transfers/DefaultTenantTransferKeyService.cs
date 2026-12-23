@@ -5,7 +5,9 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using NCode.Buffers;
 using NCode.Identity.SharedState;
+using NCode.Jose.Algorithms;
 using NCode.Jose.JsonWebKeys;
+using NCode.Secrets;
 using NCode.Secrets.KeyMaterial;
 using NCode.Secrets.Keys;
 
@@ -38,12 +40,12 @@ internal sealed class DefaultTenantTransferKeyService(
     /// <summary>
     /// The <c>use</c> of a transfer key.
     /// </summary>
-    internal const string KeyUse = "enc";
+    internal const string KeyUse = SecretKeyUses.Encryption;
 
     /// <summary>
     /// The <c>alg</c> of a transfer key.
     /// </summary>
-    internal const string KeyAlgorithm = "ECDH-ES+A256KW";
+    internal const string KeyAlgorithm = AlgorithmNames.KeyManagement.EcdhEsAes256;
 
     private const int KeyIdSizeBytes = 16;
 

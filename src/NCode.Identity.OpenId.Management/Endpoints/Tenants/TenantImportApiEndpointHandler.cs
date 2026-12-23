@@ -30,6 +30,7 @@ using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Json;
 using NCode.Secrets.Keys;
 using NCode.Secrets.RemoteKeys;
 
@@ -764,7 +765,10 @@ internal class TenantImportApiEndpointHandler(
 
         if (
             root.ValueKind != JsonValueKind.Object
-            || !TryReadInt32(root, TenantTransferPackage.VersionMember, out var versionValue)
+            || !root.TryGetPropertyValue<int>(
+                TenantTransferPackage.VersionMember,
+                out var versionValue
+            )
             || !TryReadString(root, TenantTransferPackage.RegionMember, out var regionValue)
             || !TryReadString(root, TenantTransferPackage.TargetCellMember, out var targetCellValue)
             || !TryReadString(root, TenantTransferPackage.TenantIdMember, out var tenantIdValue)
@@ -806,32 +810,11 @@ internal class TenantImportApiEndpointHandler(
         return true;
     }
 
-    private static bool TryReadInt32(JsonElement element, string propertyName, out int value)
-    {
-        value = 0;
-        return element.TryGetProperty(propertyName, out var property)
-            && property.ValueKind == JsonValueKind.Number
-            && property.TryGetInt32(out value);
-    }
-
     private static bool TryReadString(
         JsonElement element,
         string propertyName,
         [NotNullWhen(true)] out string? value
-    )
-    {
-        value = null;
-        if (
-            !element.TryGetProperty(propertyName, out var property)
-            || property.ValueKind != JsonValueKind.String
-        )
-        {
-            return false;
-        }
-
-        value = property.GetString();
-        return !string.IsNullOrEmpty(value);
-    }
+    ) => element.TryGetPropertyValue<string>(propertyName, out value) && value.Length > 0;
 
     private static ProblemHttpResult Unprocessable(string detail) =>
         TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status422UnprocessableEntity);

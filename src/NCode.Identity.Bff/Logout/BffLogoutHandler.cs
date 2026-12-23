@@ -1,10 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Client;
 using NCode.Identity.Bff.Frontends;
@@ -159,14 +159,8 @@ internal class BffLogoutHandler(
         httpContext.Response.Redirect(location);
     }
 
-    private static bool IsGuardMatch(string sid, string guard)
-    {
-        var sidChars = sid.AsSpan();
-        var sidBytes = MemoryMarshal.AsBytes(sidChars);
-        var guardChars = guard.AsSpan();
-        var guardBytes = MemoryMarshal.AsBytes(guardChars);
-        return CryptographicOperations.FixedTimeEquals(sidBytes, guardBytes);
-    }
+    private static bool IsGuardMatch(string sid, string guard) =>
+        CryptographicOperations.FixedTimeEquals<char>(sid, guard);
 
     private static ValueTask WriteInvalidRequestAsync(
         HttpContext httpContext,

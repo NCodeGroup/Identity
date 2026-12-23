@@ -105,27 +105,22 @@ internal sealed class DefaultLocalAccountEmailCodes(
         code = RandomNumberGenerator.GetInt32(CodeUpperBound);
 
         Span<char> digits = stackalloc char[CodeDigits];
-        try
-        {
-            var formatted = new EmailCodeText(code).TryFormat(
-                digits,
-                out var written,
-                format: default,
-                CultureInfo.InvariantCulture
-            );
-            if (!formatted || written != CodeDigits)
-            {
-                throw new InvalidOperationException("The code does not format as six digits.");
-            }
+        using var digitsLifetime = digits.GetSecureLifetime();
 
-            var codeHash = default(EmailCodeHash);
-            HashCode(flowId, digits, codeHash);
-            return codeHash;
-        }
-        finally
+        var formatted = new EmailCodeText(code).TryFormat(
+            digits,
+            out var written,
+            format: default,
+            CultureInfo.InvariantCulture
+        );
+        if (!formatted || written != CodeDigits)
         {
-            digits.Clear();
+            throw new InvalidOperationException("The code does not format as six digits.");
         }
+
+        var codeHash = default(EmailCodeHash);
+        HashCode(flowId, digits, codeHash);
+        return codeHash;
     }
 
     /// <summary>

@@ -44,15 +44,10 @@ internal sealed class Sha256SecretVerifier(KeyMetadata metadata, Secret<byte> di
     {
         // Both digests are 32 bytes, so the comparison takes the same time for every presented secret.
         Span<byte> computed = stackalloc byte[SHA256.HashSizeInBytes];
-        try
-        {
-            SHA256.HashData(secret, computed);
-            return Digest.FixedTimeEquals(computed);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(computed);
-        }
+        using var computedLifetime = computed.GetSecureLifetime();
+
+        SHA256.HashData(secret, computed);
+        return Digest.FixedTimeEquals(computed);
     }
 
     /// <inheritdoc />

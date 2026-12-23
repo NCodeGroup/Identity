@@ -6,6 +6,7 @@ using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
+using NCode.Buffers;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Verifiers;
 using NCode.Secrets.Keys;
@@ -55,33 +56,22 @@ internal sealed class Pbkdf2SecretVerifierScheme(
 
         Span<byte> salt = stackalloc byte[SaltByteCount];
         Span<byte> derivedKey = stackalloc byte[DerivedKeyByteCount];
-        try
-        {
-            RandomNumberGenerator.Fill(salt);
-            Rfc2898DeriveBytes.Pbkdf2(
-                secret,
-                salt,
-                derivedKey,
-                iterations,
-                HashAlgorithmName.SHA256
-            );
+        using var derivedKeyLifetime = derivedKey.GetSecureLifetime();
 
-            var iterationsText = destination.GetSpan(11);
-            if (!Utf8Formatter.TryFormat(iterations, iterationsText, out var iterationsLength))
-            {
-                throw new InvalidOperationException("The iteration count could not be formatted.");
-            }
+        RandomNumberGenerator.Fill(salt);
+        Rfc2898DeriveBytes.Pbkdf2(secret, salt, derivedKey, iterations, HashAlgorithmName.SHA256);
 
-            destination.Advance(iterationsLength);
-            SecretVerifierFormat.WriteSeparator(destination);
-            SecretVerifierFormat.WriteBase64Url(salt, destination);
-            SecretVerifierFormat.WriteSeparator(destination);
-            SecretVerifierFormat.WriteBase64Url(derivedKey, destination);
-        }
-        finally
+        var iterationsText = destination.GetSpan(11);
+        if (!Utf8Formatter.TryFormat(iterations, iterationsText, out var iterationsLength))
         {
-            CryptographicOperations.ZeroMemory(derivedKey);
+            throw new InvalidOperationException("The iteration count could not be formatted.");
         }
+
+        destination.Advance(iterationsLength);
+        SecretVerifierFormat.WriteSeparator(destination);
+        SecretVerifierFormat.WriteBase64Url(salt, destination);
+        SecretVerifierFormat.WriteSeparator(destination);
+        SecretVerifierFormat.WriteBase64Url(derivedKey, destination);
     }
 
     /// <inheritdoc />

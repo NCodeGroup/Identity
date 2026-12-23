@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.CodeAnalysis;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -934,45 +933,40 @@ internal class AuditStreamApiEndpointHandler(
         );
 
         Span<byte> secretBytes = stackalloc byte[SigningSecretByteLength];
-        try
-        {
-            CryptoService.GenerateBytes(secretBytes);
+        using var secretLifetime = secretBytes.GetSecureLifetime();
 
-            var context = SecretProtectionContext.ForAuditStreamSigningSecret(secretId);
-            var protectedValue = protector.ProtectToString(secretBytes, context);
-            var signingSecretValue = string.Create(
-                SigningSecretPrefix.Length + SigningSecretTextLength,
-                (ReadOnlySpan<byte>)secretBytes,
-                static (chars, bytes) =>
-                {
-                    SigningSecretPrefix.CopyTo(chars);
-                    var text = chars[SigningSecretPrefix.Length..];
-                    if (
-                        !BinaryTextEncoding.TryEncode(
-                            bytes,
-                            BinaryTextFormat.Base64,
-                            text,
-                            out var written
-                        )
-                        || written != text.Length
-                    )
-                        throw new InvalidOperationException(
-                            "The signing secret does not fit its buffer."
-                        );
-                }
-            );
+        CryptoService.GenerateBytes(secretBytes);
 
-            var signingSecret = new PersistedAuditStreamSigningSecret
+        var context = SecretProtectionContext.ForAuditStreamSigningSecret(secretId);
+        var protectedValue = protector.ProtectToString(secretBytes, context);
+        var signingSecretValue = string.Create(
+            SigningSecretPrefix.Length + SigningSecretTextLength,
+            (ReadOnlySpan<byte>)secretBytes,
+            static (chars, bytes) =>
             {
-                SecretId = secretId,
-                ProtectedValue = protectedValue,
-                CreatedTime = createdTime,
-            };
-            return (signingSecret, signingSecretValue);
-        }
-        finally
+                SigningSecretPrefix.CopyTo(chars);
+                var text = chars[SigningSecretPrefix.Length..];
+                if (
+                    !BinaryTextEncoding.TryEncode(
+                        bytes,
+                        BinaryTextFormat.Base64,
+                        text,
+                        out var written
+                    )
+                    || written != text.Length
+                )
+                    throw new InvalidOperationException(
+                        "The signing secret does not fit its buffer."
+                    );
+            }
+        );
+
+        var signingSecret = new PersistedAuditStreamSigningSecret
         {
-            CryptographicOperations.ZeroMemory(secretBytes);
-        }
+            SecretId = secretId,
+            ProtectedValue = protectedValue,
+            CreatedTime = createdTime,
+        };
+        return (signingSecret, signingSecretValue);
     }
 }

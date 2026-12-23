@@ -4,6 +4,7 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
+using NCode.Buffers;
 using NCode.Identity.Secrets.Verifiers;
 using NCode.Secrets.Keys;
 
@@ -24,15 +25,10 @@ internal sealed class Sha256SecretVerifierScheme : ISecretVerifierScheme
     public void WriteParameters(ReadOnlySpan<byte> secret, IBufferWriter<byte> destination)
     {
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
-        try
-        {
-            SHA256.HashData(secret, digest);
-            SecretVerifierFormat.WriteBase64Url(digest, destination);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(digest);
-        }
+        using var digestLifetime = digest.GetSecureLifetime();
+
+        SHA256.HashData(secret, digest);
+        SecretVerifierFormat.WriteBase64Url(digest, destination);
     }
 
     /// <inheritdoc />

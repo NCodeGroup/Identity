@@ -478,13 +478,13 @@ public class DefaultAuthorizationRequestClientTests : BaseTests, IAsyncLifetime
         );
     }
 
-    [Fact]
-    public async Task CreateAuthorizationUriAsync_WithParMissingRequestUri_Throws()
+    [Theory]
+    [InlineData("""{"expires_in":60}""")]
+    [InlineData("""{"expires_in":60,"request_uri":""}""")]
+    [InlineData("""{"expires_in":60,"request_uri":42}""")]
+    public async Task CreateAuthorizationUriAsync_WithParMissingRequestUri_Throws(string body)
     {
-        var handler = StubHttpMessageHandler.Respond(
-            HttpStatusCode.Created,
-            """{"expires_in":60}"""
-        );
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.Created, body);
         var client = CreateClient(
             handler,
             CreateMetadata(parEndpoint: ParEndpoint),

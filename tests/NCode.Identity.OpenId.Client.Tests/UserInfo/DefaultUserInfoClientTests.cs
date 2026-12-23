@@ -380,13 +380,15 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
         Assert.Null(result.Identity);
     }
 
-    [Fact]
-    public async Task GetUserInfoAsync_WhenTheResponseNamesAnotherIssuer_FailsWithInvalidIssuer()
+    [Theory]
+    [InlineData("""{"sub":"user-1","iss":"https://evil.example.test"}""")]
+    [InlineData("""{"sub":"user-1","iss":42}""")]
+    [InlineData("""{"sub":"user-1","iss":null}""")]
+    public async Task GetUserInfoAsync_WhenTheResponseNamesAnotherIssuer_FailsWithInvalidIssuer(
+        string body
+    )
     {
-        var handler = StubHttpMessageHandler.Respond(
-            HttpStatusCode.OK,
-            """{"sub":"user-1","iss":"https://evil.example.test","email":"ada@example.com"}"""
-        );
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, body);
         var client = CreateClient(handler);
 
         var result = await client.GetUserInfoAsync(

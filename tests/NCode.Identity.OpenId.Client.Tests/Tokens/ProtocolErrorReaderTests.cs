@@ -25,6 +25,36 @@ public class ProtocolErrorReaderTests
         Assert.Equal(statusCode, error.StatusCode);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"error":null}""")]
+    [InlineData("""{"error":""}""")]
+    [InlineData("""{"error":42}""")]
+    [InlineData("""["error"]""")]
+    public void TryRead_WhenTheErrorIsNotText_ReadsNothing(string json)
+    {
+        var response = new ProviderHttpResponse(400, JsonElement.Parse(json));
+
+        var result = ProtocolErrorReader.TryRead(response, out var error);
+
+        Assert.False(result);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void TryRead_WhenTheDescriptionIsNotAString_ReadsTheErrorWithoutIt()
+    {
+        var json = JsonElement.Parse("""{"error":"x","error_description":42,"error_uri":"u"}""");
+        var response = new ProviderHttpResponse(400, json);
+
+        var result = ProtocolErrorReader.TryRead(response, out var error);
+
+        Assert.True(result);
+        Assert.NotNull(error);
+        Assert.Null(error.ErrorDescription);
+        Assert.Equal("u", error.ErrorUri);
+    }
+
     #endregion
 
     #region TryReadChallenge Tests

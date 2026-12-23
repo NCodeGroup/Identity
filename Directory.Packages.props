@@ -99,7 +99,7 @@
 
   <!-- NCode building blocks (published separately on nuget.org) -->
   <ItemGroup>
-    <!-- NCode.Buffers, NCode.LiveCollections, NCode.PropertyBag and NCode.Registration are, like the NCode.Jose and NCode.Secrets products below, the family's own packages: their newest release is taken without the three-day cooldown (project-template ADR-0009, decision 3). -->
+    <!-- NCode.Buffers, NCode.LiveCollections, NCode.PropertyBag and NCode.Registration are the family's own packages: their newest release is taken without the three-day cooldown (project-template ADR-0009, decision 3). -->
     <PackageVersion Include="NCode.Buffers" Version="5.8.1" />
     <PackageVersion Include="NCode.Disposables" Version="9.2.0" />
     <PackageVersion Include="NCode.LiveCollections" Version="5.3.0" />
@@ -109,7 +109,7 @@
     <PackageVersion Include="NCode.PropertyBag" Version="2.2.1" />
     <PackageVersion Include="NCode.PropertyBag.Abstractions" Version="2.2.1" />
     <PackageVersion Include="NCode.Registration" Version="1.5.1" />
-    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). -->
+    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). Release 1.2.0, the newest, is taken before it is three days old (published 2026-12-21): an explicit exception under project-template ADR-0009, decision 3, until 2026-12-24, removed once the version ages. -->
     <PackageVersion Include="NCode.Cose" Version="1.2.0" />
     <PackageVersion Include="NCode.Cose.Abstractions" Version="1.2.0" />
     <PackageVersion Include="NCode.Cwt" Version="1.2.0" />
@@ -128,7 +128,7 @@
     <PackageVersion Include="NCode.Jwt.Abstractions" Version="1.2.0" />
     <PackageVersion Include="NCode.Jwt.AspNetCore" Version="1.2.0" />
     <PackageVersion Include="NCode.Jwt.SdJwt" Version="1.2.0" />
-    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release, also one no project references (ADR-1545). -->
+    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release, also one no project references (ADR-1545). Release 1.11.1, the newest, meets NCode.Jose 1.2.0's need of NCode.Secrets 1.8.0 or later and is taken before it is three days old (published 2026-12-23): an explicit exception under project-template ADR-0009, decision 3, until 2026-12-26, removed once the version ages. -->
     <PackageVersion Include="NCode.Secrets" Version="1.11.1" />
     <PackageVersion Include="NCode.Secrets.Abstractions" Version="1.11.1" />
     <PackageVersion Include="NCode.Secrets.AwsKms" Version="1.11.1" />

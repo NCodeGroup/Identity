@@ -309,6 +309,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         var result = await ValidateAsync(assertion);
 
         Assert.False(result.IsValid);
+        Assert.Equal("The assertion is invalid.", result.FailureReason);
     }
 
     [Fact]
@@ -320,6 +321,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         var result = await ValidateAsync(assertion);
 
         Assert.False(result.IsValid);
+        Assert.Equal("The assertion is invalid.", result.FailureReason);
     }
 
     [Fact]

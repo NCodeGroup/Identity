@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Frozen;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using NCode.Buffers;
@@ -19,6 +20,7 @@ namespace NCode.Identity.Cryptography;
 internal class DefaultCryptoService : ICryptoService
 {
     private const int MaxHashByteCount = 512 >> 3;
+    private const int MaxStackAlloc = 512 >> 3;
 
     private FrozenDictionary<string, IBinaryEncoder> BinaryEncoders { get; }
 
@@ -144,6 +146,18 @@ internal class DefaultCryptoService : ICryptoService
         ArgumentNullException.ThrowIfNull(data);
 
         var effectiveEncoding = encoding ?? SecureEncoding.UTF8;
+        var dataByteLength = effectiveEncoding.GetByteCount(data);
+        if (dataByteLength <= MaxStackAlloc)
+        {
+            Span<byte> stackBytes = stackalloc byte[dataByteLength];
+            using var stackLifetime = stackBytes.GetSecureLifetime();
+
+            var bytesWritten = effectiveEncoding.GetBytes(data, stackBytes);
+            Debug.Assert(bytesWritten == dataByteLength);
+
+            return HashValue(stackBytes, hashAlgorithm, binaryEncoding);
+        }
+
         using var lease = effectiveEncoding.RentBytes(
             data,
             isSensitive: true,

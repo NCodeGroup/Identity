@@ -113,12 +113,11 @@ internal class DefaultAuthorizationRequestClient(
         )
         {
             if (
-                !json.TryGetProperty(
+                !json.TryGetPropertyValue<string>(
                     OpenIdProtocol.Parameters.RequestUri,
-                    out var requestUriElement
+                    out var requestUri
                 )
-                || requestUriElement.ValueKind != JsonValueKind.String
-                || requestUriElement.GetString() is not { Length: > 0 } requestUri
+                || requestUri.Length == 0
                 || !json.TryGetPropertyWholeInt32(
                     OpenIdProtocol.Parameters.ExpiresIn,
                     out var expiresIn

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Options;
+using NCode.Jose.Algorithms;
 
 namespace NCode.Identity.OpenId.Client.Options;
 
@@ -70,7 +71,13 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
                     $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.ClientAssertionSigningAlgorithms)} must not contain a null, empty or whitespace entry."
                 );
             }
-            else if (string.Equals(algorithm, "none", StringComparison.OrdinalIgnoreCase))
+            else if (
+                string.Equals(
+                    algorithm,
+                    AlgorithmNames.DigitalSignature.None,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 failures.Add(
                     $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.ClientAssertionSigningAlgorithms)} must not contain 'none'; an unsecured client assertion is never acceptable."

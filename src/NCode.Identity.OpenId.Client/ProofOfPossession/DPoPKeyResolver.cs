@@ -24,8 +24,6 @@ internal class DPoPKeyResolver(
     DPoPNonceCache nonceCache
 )
 {
-    private const string NoneAlgorithm = "none";
-
     private static string[] DefaultPreferredAlgorithms { get; } =
     [
         AlgorithmNames.DigitalSignature.EcdsaSha256,
@@ -152,8 +150,11 @@ internal class DPoPKeyResolver(
         foreach (var algorithm in supported)
         {
             if (
-                !string.Equals(algorithm, NoneAlgorithm, StringComparison.Ordinal)
-                && !result.Contains(algorithm, StringComparer.Ordinal)
+                !string.Equals(
+                    algorithm,
+                    AlgorithmNames.DigitalSignature.None,
+                    StringComparison.Ordinal
+                ) && !result.Contains(algorithm, StringComparer.Ordinal)
             )
                 result.Add(algorithm);
         }

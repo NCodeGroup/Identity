@@ -169,6 +169,19 @@ public class DefaultCellTokenSourceTests : BaseTests
     }
 
     [Fact]
+    public async Task GetAccessTokenAsync_WhenTheErrorIsNotAString_ThrowsDirectoryUnavailable()
+    {
+        Handler.Respond = (_, _) =>
+            Task.FromResult(Json(HttpStatusCode.Unauthorized, "{\"error\":[\"invalid_client\"]}"));
+
+        var exception = await Assert.ThrowsAsync<DirectoryUnavailableException>(async () =>
+            await TokenSource.GetAccessTokenAsync(CancellationToken.None)
+        );
+
+        Assert.IsNotType<DirectoryClientNotRegisteredException>(exception);
+    }
+
+    [Fact]
     public async Task GetAccessTokenAsync_WhenTheEndpointCannotBeReached_ThrowsDirectoryUnavailable()
     {
         Handler.Respond = (_, _) => throw new HttpRequestException("connection refused");

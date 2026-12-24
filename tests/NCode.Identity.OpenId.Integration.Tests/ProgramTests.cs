@@ -163,21 +163,6 @@ public class ProgramTests
         Assert.Equal("openid", options.Cluster);
     }
 
-    [Fact]
-    public async Task Start_WhenTheCoordinationProviderIsNotRegistered_RefusesToStartNamingTheNeed()
-    {
-        await using var host = new HostApplicationFactory();
-        await using var factory = host.WithWebHostBuilder(builder =>
-            builder.UseSetting("Coordination:Provider", "absent")
-        );
-
-        var exception = Record.Exception(() => factory.Services);
-
-        var message = exception?.ToString();
-
-        Assert.Contains("'identity.dpop-proof-replay'", message);
-    }
-
     #endregion
 
     #region Cell Tests

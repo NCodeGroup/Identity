@@ -135,6 +135,12 @@
     <PackageVersion Include="NCode.Secrets.AzureKeyVault" Version="1.11.1" />
     <PackageVersion Include="NCode.Secrets.GoogleCloudKms" Version="1.11.1" />
     <PackageVersion Include="NCode.Secrets.KeyRing" Version="1.11.1" />
+    <!-- The NCode.Coordination product, which NCodeGroup/Coordination publishes; every package NCode.Identity references at one release, as NCodeGroup/Coordination decides. Release 0.36.0, the newest, is taken before it is three days old (published 2026-12-24): an explicit exception under project-template ADR-0009, decision 3, for a package of the family's own organization, until 2026-12-27, removed once the version ages. -->
+    <PackageVersion Include="NCode.Coordination" Version="0.36.0" />
+    <PackageVersion Include="NCode.Coordination.Abstractions" Version="0.36.0" />
+    <PackageVersion Include="NCode.Coordination.Hosting" Version="0.36.0" />
+    <PackageVersion Include="NCode.Coordination.PostgreSql" Version="0.36.0" />
+    <PackageVersion Include="NCode.Coordination.Resp" Version="0.36.0" />
     <PackageVersion Include="Nerdbank.Streams" Version="2.14.416" />
   </ItemGroup>
 
@@ -145,9 +151,10 @@
   </ItemGroup>
 
   <!-- Shared state (NCode.Identity.SharedState.Valkey only). StackExchange.Redis speaks the Redis protocol that Valkey
-       implements: a fully managed client that runs on every runtime identifier the host image targets. -->
+       implements: a fully managed client that runs on every runtime identifier the host image targets. NCode.Coordination.Resp
+       0.36.0 needs 3.6.0 or later. -->
   <ItemGroup>
-    <PackageVersion Include="StackExchange.Redis" Version="3.4.5" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
   </ItemGroup>
 
   <!-- Outbound mail. MailKit submits mail over SMTP with STARTTLS or implicit TLS (NCode.Identity.Mail.Smtp only), and

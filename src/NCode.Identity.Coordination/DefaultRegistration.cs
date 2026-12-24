@@ -139,9 +139,7 @@ public static class DefaultRegistration
             ArgumentException.ThrowIfNullOrWhiteSpace(cluster);
 
             // A misspelled key must not fall back silently to the single-node provider.
-            configuration
-                .GetSection(SectionName)
-                .ThrowOnUnknownChildren(["Provider", "Host"]);
+            configuration.GetSection(SectionName).ThrowOnUnknownChildren(["Provider", "Host"]);
 
             var provider =
                 configuration[ProviderKey] ?? InProcessCoordinationBuilderExtensions.ProviderName;

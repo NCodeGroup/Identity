@@ -113,7 +113,8 @@ public class DefaultRegistrationTests
         );
         Assert.Contains(
             serviceCollection,
-            descriptor => descriptor.ServiceType == typeof(IConfigureOptions<HealthCheckServiceOptions>)
+            descriptor =>
+                descriptor.ServiceType == typeof(IConfigureOptions<HealthCheckServiceOptions>)
         );
     }
 

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.AspNetCore;
 using Xunit;
 
@@ -66,6 +67,39 @@ public sealed class DirectoryHostTests
         using var response = await client.GetAsync(HealthProbeDefaults.ReadinessPath);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    #endregion
+
+    #region Coordination Tests
+
+    [Fact]
+    public async Task Coordination_WhenTheHostStarts_HoldsASessionInItsCluster()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var factory = new DirectoryHostFactory();
+
+        var sessionService = factory.Services.GetRequiredService<IHostSessionService>();
+        await sessionService.WaitForSessionAsync(cancellation.Token);
+        var options = factory
+            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
+            .Value;
+
+        Assert.Equal(HostSessionState.Active, sessionService.State);
+        Assert.Equal("directory", options.Cluster);
+    }
+
+    [Fact]
+    public async Task Start_WhenTheCoordinationProviderIsNotRegistered_RefusesToStartNamingTheNeed()
+    {
+        await using var host = new DirectoryHostFactory();
+        await using var factory = host.WithWebHostBuilder(builder =>
+            builder.UseSetting("Coordination:Provider", "absent")
+        );
+
+        var exception = Record.Exception(() => factory.Services);
+
+        Assert.Contains("'identity.dpop-proof-replay'", exception?.ToString());
     }
 
     #endregion

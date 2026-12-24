@@ -148,7 +148,10 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   ([ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
   `NCode.Identity.SharedState(.Abstractions)` (state every replica sees) and its opt-in
   `NCode.Identity.SharedState.Valkey` adapter
-  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md))
+  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)),
+  and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the NCode.Coordination
+  product, its provider binding and each need's guarantees —
+  [ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
 - **Composition** — the registration builder `IServiceBuilder<TMarker>`, from the `NCode.Registration` package that
   `NCodeGroup/Registration` publishes
   ([ADR-1541](docs/decisions/1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)),

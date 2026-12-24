@@ -18,10 +18,11 @@ public class DefaultRegistrationTests
 
     private static IConfiguration CreateConfiguration(
         params IEnumerable<(string Key, string? Value)> values
-    ) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(values.Select(x => KeyValuePair.Create(x.Key, x.Value)))
-            .Build();
+    )
+    {
+        var pairs = values.Select(x => KeyValuePair.Create(x.Key, x.Value));
+        return new ConfigurationBuilder().AddInMemoryCollection(pairs).Build();
+    }
 
     private static IHost BuildHost(
         IConfiguration configuration,

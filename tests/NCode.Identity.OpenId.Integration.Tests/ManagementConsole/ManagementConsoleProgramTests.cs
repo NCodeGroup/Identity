@@ -34,7 +34,8 @@ public sealed class ManagementConsoleProgramTests
     [Fact]
     public async Task Coordination_WhenTheHostStarts_HoldsASessionInItsCluster()
     {
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var timeout = TimeSpan.FromSeconds(30);
+        using var cancellation = new CancellationTokenSource(timeout);
         await using var factory = new ManagementConsoleApplicationFactory();
 
         var sessionService = factory.Services.GetRequiredService<IHostSessionService>();
@@ -57,7 +58,9 @@ public sealed class ManagementConsoleProgramTests
 
         var exception = Record.Exception(() => factory.Services);
 
-        Assert.Contains("'identity.dpop-proof-replay'", exception?.ToString());
+        var message = exception?.ToString();
+
+        Assert.Contains("'identity.dpop-proof-replay'", message);
     }
 
     #endregion

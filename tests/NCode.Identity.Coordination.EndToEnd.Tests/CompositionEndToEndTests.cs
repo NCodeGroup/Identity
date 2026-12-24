@@ -36,16 +36,12 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         using var cancellation = new CancellationTokenSource(Timeout);
         var connectionString =
             provider == "resp" ? fixture.RespConnectionString : fixture.PostgreSqlConnectionString;
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    [DefaultRegistration.ProviderKey] = provider,
-                    ["ConnectionStrings:" + DefaultRegistration.ConnectionStringName] =
-                        connectionString,
-                }
-            )
-            .Build();
+        var values = new Dictionary<string, string?>
+        {
+            [DefaultRegistration.ProviderKey] = provider,
+            ["ConnectionStrings:" + DefaultRegistration.ConnectionStringName] = connectionString,
+        };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var settings = new HostApplicationBuilderSettings();
         var builder = Host.CreateEmptyApplicationBuilder(settings);
         builder.Services.AddLogging();

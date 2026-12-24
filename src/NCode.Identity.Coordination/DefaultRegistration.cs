@@ -49,9 +49,8 @@ public static class DefaultRegistration
     }
 
     /// <summary>
-    /// Registers the built-in provider that <paramref name="provider"/> names. A name that no built-in provider
-    /// takes registers nothing, so it binds to a provider the host registers itself through
-    /// <c>AddCoordination</c>.
+    /// Registers the built-in provider that <paramref name="provider"/> names. A name that no built-in provider takes
+    /// registers nothing, so it binds to a provider the host registers itself through <c>AddCoordination</c>.
     /// </summary>
     /// <param name="builder">The coordination builder.</param>
     /// <param name="configuration">The host's configuration.</param>
@@ -88,8 +87,8 @@ public static class DefaultRegistration
     }
 
     /// <summary>
-    /// Composes the host's coordination: the provider, the binding of every primitive to it, the host session and
-    /// each need's requirement.
+    /// Composes the host's coordination: the provider, the binding of every primitive to it, the host session and each
+    /// need's requirement.
     /// </summary>
     /// <param name="builder">The coordination builder.</param>
     /// <param name="configuration">The host's configuration.</param>
@@ -125,9 +124,8 @@ public static class DefaultRegistration
         /// <returns>The service collection, for chaining.</returns>
         /// <exception cref="ArgumentNullException">The service collection or the configuration is null.</exception>
         /// <exception cref="ArgumentException">The cluster is null, empty or white space.</exception>
-        /// <exception cref="InvalidOperationException">A networked provider is named without its connection
-        /// string, or the <c>Coordination</c> section holds a key other than <c>Provider</c> and
-        /// <c>Host</c>.</exception>
+        /// <exception cref="InvalidOperationException">A networked provider is named without its connection string, or
+        /// the <c>Coordination</c> section holds a key other than <c>Provider</c> and <c>Host</c>.</exception>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
             IConfiguration configuration,

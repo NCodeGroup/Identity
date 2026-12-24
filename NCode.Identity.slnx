@@ -102,6 +102,7 @@
         <Project Path="tests/NCode.Identity.Bff.Server.Tests/NCode.Identity.Bff.Server.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Bff.Tests/NCode.Identity.Bff.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Claims.Tests/NCode.Identity.Claims.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Coordination.Tests/NCode.Identity.Coordination.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Cryptography.Tests/NCode.Identity.Cryptography.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Dispatch.Tests/NCode.Identity.Dispatch.Tests.csproj" />
         <Project Path="tests/NCode.Identity.EndToEnd.TestSupport.Tests/NCode.Identity.EndToEnd.TestSupport.Tests.csproj" />

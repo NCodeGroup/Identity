@@ -16,7 +16,8 @@ public sealed class ProviderContainersFixture : IAsyncLifetime
     private const string ValkeyImage =
         "valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056";
 
-    private const string PostgreSqlImage = "postgres:18";
+    private const string PostgreSqlImage =
+        "postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579";
 
     private const ushort ValkeyPort = 6379;
 

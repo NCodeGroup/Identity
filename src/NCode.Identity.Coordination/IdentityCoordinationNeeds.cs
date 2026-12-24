@@ -14,8 +14,12 @@ namespace NCode.Identity.Coordination;
 [PublicAPI]
 public static class IdentityCoordinationNeeds
 {
-    // Each need but change notification relies on a primitive that is linearizable until a failover, on the server's
-    // clock.
+    /// <summary>
+    /// Creates a need that relies on a primitive that is linearizable until a failover, on the server's clock.
+    /// </summary>
+    /// <param name="feature">The name of the feature that has the need.</param>
+    /// <param name="primitive">The primitive the need uses.</param>
+    /// <returns>The requirement that names both guarantees.</returns>
     private static FeatureRequirement Linearizable(string feature, Primitive primitive) =>
         new(feature, primitive, Guarantees.LinearizableUntilFailover, Guarantees.ServerClock);
 

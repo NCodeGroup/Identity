@@ -19,7 +19,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromMinutes(1);
 
-    #region AddIdentityCoordination
+    #region AddIdentityCoordination Tests
 
     [Theory]
     [InlineData("resp", "openid")]

@@ -17,6 +17,7 @@
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
         <PackageReference Include="NCode.Coordination" />
+        <PackageReference Include="NCode.Registration" />
         <PackageReference Include="NCode.Coordination.Hosting" />
         <PackageReference Include="NCode.Coordination.PostgreSql" />
         <PackageReference Include="NCode.Coordination.Resp" />

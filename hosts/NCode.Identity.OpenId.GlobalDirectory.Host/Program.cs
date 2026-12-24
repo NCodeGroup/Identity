@@ -3,6 +3,7 @@
 
 using NCode.Identity.AspNetCore;
 using NCode.Identity.AspNetCore.OpenTelemetry;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Client.KeyRings;
 using NCode.Identity.OpenId.GlobalDirectory.Host;
@@ -65,6 +66,10 @@ builder.WebHost.ConfigureKestrel(kestrel =>
         https.RequestProxyClientCertificate(proxyClientCertificate)
     )
 );
+
+// Coordination binds every primitive to the provider 'Coordination:Provider' names and fails the host's start when that
+// provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).
+serviceCollection.AddIdentityCoordination(configuration, "directory");
 
 // The directory issues the cells' tokens itself: a cell authenticates at the token endpoint with a signed client
 // assertion that the anchor's registered keys verify, and the directory signs the token with the key ring that

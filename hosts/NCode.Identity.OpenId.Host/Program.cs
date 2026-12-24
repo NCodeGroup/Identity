@@ -3,6 +3,7 @@
 
 using NCode.Identity.AspNetCore;
 using NCode.Identity.AspNetCore.OpenTelemetry;
+using NCode.Identity.Coordination;
 using NCode.Identity.Mail.AmazonSes;
 using NCode.Identity.Mail.Smtp;
 using NCode.Identity.OpenId.Accounts.Authentication;
@@ -133,6 +134,10 @@ identityServer.AddFrontendBootstrap(configuration);
 // goes to Valkey when the 'valkey' connection string is configured (the AppHost injects it), and otherwise stays
 // in-process, which is correct only for a single replica (ADR-1164).
 identityServer.SharedStateLibraryBuilder.AddValkey(configuration);
+
+// Coordination binds every primitive to the provider 'Coordination:Provider' names and fails the host's start when that
+// provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).
+serviceCollection.AddIdentityCoordination(configuration, "openid");
 
 // Mail — verification, password-reset and sign-in codes — goes to the SMTP server the 'Mail:Smtp' section names, or
 // through Amazon SES when the 'Mail:AmazonSes' section names its region; a host configures one. Without either

@@ -1478,6 +1478,7 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
     | `35000`–`35999` | `NCode.Identity.Mail.AmazonSes`                     |
     | `36000`–`36999` | `NCode.Identity.OpenId.GlobalDirectory.Host`        |
     | `37000`–`37999` | `NCode.Identity.OpenId.GlobalDirectory.Server`      |
+    | `38000`–`38999` | `NCode.Identity.Coordination`                       |
 
 ### Metrics
 

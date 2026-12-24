@@ -4,6 +4,7 @@
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Hardening;
+using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole;
 using NCode.Identity.SharedState.Valkey;
 using NCode.Secrets.AwsKms;
@@ -20,6 +21,10 @@ builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();
 
 var managementConsole = builder.Services.AddManagementConsole(builder.Configuration);
 managementConsole.IdentityBffBuilder.SharedStateLibraryBuilder.AddValkey(builder.Configuration);
+
+// Coordination binds every primitive to the provider 'Coordination:Provider' names and fails the host's start when that
+// provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).
+builder.Services.AddIdentityCoordination(builder.Configuration, "management-console");
 
 // AWS KMS can hold the console's client, decryption and DPoP keys (KeyRings:{name}:RemoteKeys). The provider
 // reads each key where its ARN names, so it registers without a region and creates no key.

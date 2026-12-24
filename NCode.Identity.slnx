@@ -31,6 +31,7 @@
         <Project Path="src/NCode.Identity.Bff/NCode.Identity.Bff.csproj" />
         <Project Path="src/NCode.Identity.Claims.Abstractions/NCode.Identity.Claims.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Claims/NCode.Identity.Claims.csproj" />
+        <Project Path="src/NCode.Identity.Coordination/NCode.Identity.Coordination.csproj" />
         <Project Path="src/NCode.Identity.Cryptography.Abstractions/NCode.Identity.Cryptography.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Cryptography/NCode.Identity.Cryptography.csproj" />
         <Project Path="src/NCode.Identity.Dispatch.Abstractions/NCode.Identity.Dispatch.Abstractions.csproj" />
@@ -101,6 +102,8 @@
         <Project Path="tests/NCode.Identity.Bff.Server.Tests/NCode.Identity.Bff.Server.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Bff.Tests/NCode.Identity.Bff.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Claims.Tests/NCode.Identity.Claims.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Coordination.EndToEnd.Tests/NCode.Identity.Coordination.EndToEnd.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Coordination.Tests/NCode.Identity.Coordination.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Cryptography.Tests/NCode.Identity.Cryptography.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Dispatch.Tests/NCode.Identity.Dispatch.Tests.csproj" />
         <Project Path="tests/NCode.Identity.EndToEnd.TestSupport.Tests/NCode.Identity.EndToEnd.TestSupport.Tests.csproj" />

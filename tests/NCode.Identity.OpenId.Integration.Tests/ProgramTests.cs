@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Logging.EventSource;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Dispatch.Options;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.SharedState.Valkey.Options;
@@ -139,6 +140,27 @@ public class ProgramTests
         var options = factory.Services.GetRequiredService<IOptions<ValkeyOptions>>().Value;
 
         Assert.Equal("ncode-identity:program-tests:", options.KeyPrefix);
+    }
+
+    #endregion
+
+    #region Coordination Tests
+
+    [Fact]
+    public async Task Coordination_WhenTheHostStarts_HoldsASessionInItsCluster()
+    {
+        var timeout = TimeSpan.FromSeconds(30);
+        using var cancellation = new CancellationTokenSource(timeout);
+        await using var factory = new HostApplicationFactory();
+
+        var sessionService = factory.Services.GetRequiredService<IHostSessionService>();
+        await sessionService.WaitForSessionAsync(cancellation.Token);
+        var options = factory
+            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
+            .Value;
+
+        Assert.Equal(HostSessionState.Active, sessionService.State);
+        Assert.Equal("openid", options.Cluster);
     }
 
     #endregion

@@ -1,0 +1,103 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using JetBrains.Annotations;
+using NCode.Coordination;
+
+namespace NCode.Identity.Coordination;
+
+/// <summary>
+/// The needs NCode.Identity meets through NCode.Coordination, each a <see cref="FeatureRequirement"/> that names the
+/// primitive the need uses and the guarantees it relies on, so a host's start fails when the provider bound to that
+/// primitive cannot keep them.
+/// </summary>
+[PublicAPI]
+public static class IdentityCoordinationNeeds
+{
+    // Each need but change notification relies on a primitive that is linearizable until a failover, on the server's
+    // clock.
+    private static FeatureRequirement Linearizable(string feature, Primitive primitive) =>
+        new(feature, primitive, Guarantees.LinearizableUntilFailover, Guarantees.ServerClock);
+
+    /// <summary>
+    /// Gets the need that a DPoP proof's <c>jti</c> is accepted once across every node (RFC 9449).
+    /// </summary>
+    public static FeatureRequirement DPoPProofReplay { get; } =
+        Linearizable("identity.dpop-proof-replay", Primitives.Occurrence);
+
+    /// <summary>
+    /// Gets the need that a client assertion's <c>jti</c> is accepted once across every node (RFC 7523).
+    /// </summary>
+    public static FeatureRequirement ClientAssertionReplay { get; } =
+        Linearizable("identity.client-assertion-replay", Primitives.Occurrence);
+
+    /// <summary>
+    /// Gets the need that any node recognizes a DPoP nonce the server issued.
+    /// </summary>
+    public static FeatureRequirement DPoPNonce { get; } =
+        Linearizable("identity.dpop-nonce", Primitives.Occurrence);
+
+    /// <summary>
+    /// Gets the need that a login transaction is redeemed exactly once.
+    /// </summary>
+    public static FeatureRequirement LoginTransaction { get; } =
+        Linearizable("identity.login-transaction", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry.
+    /// </summary>
+    public static FeatureRequirement Session { get; } =
+        Linearizable("identity.session", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that sessions are found by the provider's <c>sid</c> or <c>sub</c> for back-channel logout.
+    /// </summary>
+    public static FeatureRequirement SessionIndex { get; } =
+        Linearizable("identity.session-index", Primitives.Set);
+
+    /// <summary>
+    /// Gets the need that a refresh token is presented at most once across nodes.
+    /// </summary>
+    public static FeatureRequirement RefreshTokenLease { get; } =
+        Linearizable("identity.refresh-token-lease", Primitives.Lease);
+
+    /// <summary>
+    /// Gets the need that rate limits and daily quotas are counted across nodes.
+    /// </summary>
+    public static FeatureRequirement RateLimit { get; } =
+        Linearizable("identity.rate-limit", Primitives.Counter);
+
+    /// <summary>
+    /// Gets the need that a periodic pass, such as grant pruning or key rollover, runs on one node per interval.
+    /// </summary>
+    public static FeatureRequirement PeriodicPass { get; } =
+        Linearizable("identity.periodic-pass", Primitives.Claim);
+
+    /// <summary>
+    /// Gets the need that tenant, team, platform-settings and master-key changes reach every node, and that a node that
+    /// may have missed one knows so and revalidates.
+    /// </summary>
+    public static FeatureRequirement ChangeNotification { get; } =
+        new(
+            "identity.change-notification",
+            Primitives.Notification,
+            Guarantees.AtMostOnceWithGapDetection
+        );
+
+    /// <summary>
+    /// Gets every need, in the order this type declares them.
+    /// </summary>
+    public static IReadOnlyList<FeatureRequirement> All { get; } =
+    [
+        DPoPProofReplay,
+        ClientAssertionReplay,
+        DPoPNonce,
+        LoginTransaction,
+        Session,
+        SessionIndex,
+        RefreshTokenLease,
+        RateLimit,
+        PeriodicPass,
+        ChangeNotification,
+    ];
+}

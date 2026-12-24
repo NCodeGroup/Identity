@@ -3,9 +3,9 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
-using System.Text.Json;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Json;
 using NCode.Secrets.Collections;
 using NCode.Secrets.Keys;
 
@@ -105,18 +105,9 @@ internal static class ProviderSignaturePolicy
     /// <param name="token">The token.</param>
     /// <param name="kid">The <c>kid</c> header when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when the header holds a non-empty string <c>kid</c>.</returns>
-    private static bool TryGetKeyId(JoseToken token, [NotNullWhen(true)] out string? kid)
-    {
-        kid = null;
-        if (
-            !token.Header.TryGetProperty(JoseClaimNames.Header.Kid, out var kidElement)
-            || kidElement.ValueKind != JsonValueKind.String
-        )
-            return false;
-
-        kid = kidElement.GetString();
-        return kid is { Length: > 0 };
-    }
+    private static bool TryGetKeyId(JoseToken token, [NotNullWhen(true)] out string? kid) =>
+        token.Header.TryGetPropertyValue<string>(JoseClaimNames.Header.Kid, out kid)
+        && kid.Length > 0;
 
     /// <summary>
     /// Rethrows a validation failure that is a cancellation or a provider failure, preserving its stack trace, because

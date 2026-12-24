@@ -6,6 +6,7 @@ using NCode.Identity.Bff.Navigation;
 using NCode.Identity.Bff.RemoteApis;
 using NCode.Identity.OpenId;
 using NCode.Identity.Time;
+using NCode.Jose;
 using NCode.Jose.Algorithms;
 
 namespace NCode.Identity.Bff.Options;
@@ -17,7 +18,19 @@ namespace NCode.Identity.Bff.Options;
 internal static class BffFrontendOptionsValidation
 {
     private static string[] ReservedUserClaims { get; } =
-    ["iss", "sid", "nonce", "at_hash", "c_hash", "s_hash", "aud", "azp", "exp", "iat", "nbf"];
+    [
+        JoseClaimNames.Payload.Iss,
+        JoseClaimNames.Payload.Sid,
+        JoseClaimNames.Payload.Nonce,
+        JoseClaimNames.Payload.AtHash,
+        JoseClaimNames.Payload.CHash,
+        JoseClaimNames.Payload.SHash,
+        JoseClaimNames.Payload.Aud,
+        JoseClaimNames.Payload.Azp,
+        JoseClaimNames.Payload.Exp,
+        JoseClaimNames.Payload.Iat,
+        JoseClaimNames.Payload.Nbf,
+    ];
 
     private static string[] AllowedLoginParameters { get; } =
     [

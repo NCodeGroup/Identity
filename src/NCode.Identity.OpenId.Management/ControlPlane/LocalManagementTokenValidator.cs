@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.PrincipalResolution;
 using NCode.Jose;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Management.ControlPlane;
 
@@ -44,28 +45,16 @@ internal sealed class LocalManagementTokenValidator(
         {
             var confirmation = JsonElement.Parse(value);
             return confirmation.ValueKind == JsonValueKind.Object
-                && confirmation.TryGetProperty(
+                && confirmation.TryGetPropertyValue<string>(
                     OpenIdProtocol.ConfirmationMethods.JwkThumbprint,
                     out var thumbprint
                 )
-                && thumbprint.ValueKind == JsonValueKind.String
-                && HasText(thumbprint);
+                && thumbprint.Length > 0;
         }
         catch (JsonException)
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// Determines whether a JSON string element holds text.
-    /// </summary>
-    /// <param name="element">The JSON string <see cref="JsonElement"/> to check.</param>
-    /// <returns><see langword="true"/> when the string is not empty; otherwise, <see langword="false"/>.</returns>
-    private static bool HasText(JsonElement element)
-    {
-        var text = element.GetString();
-        return !string.IsNullOrEmpty(text);
     }
 
     /// <summary>

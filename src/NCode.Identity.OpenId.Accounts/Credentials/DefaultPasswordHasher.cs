@@ -170,17 +170,12 @@ internal sealed class DefaultPasswordHasher : IPasswordHasher
 
         Span<byte> salt = stackalloc byte[Options.SaltByteCount];
         Span<byte> hash = stackalloc byte[Options.HashByteCount];
-        try
-        {
-            RandomNumberGenerator.Fill(salt);
-            Rfc2898DeriveBytes.Pbkdf2(password, salt, hash, iterations, Algorithm);
+        using var hashLifetime = hash.GetSecureLifetime();
 
-            return Format(iterations, salt, hash);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(hash);
-        }
+        RandomNumberGenerator.Fill(salt);
+        Rfc2898DeriveBytes.Pbkdf2(password, salt, hash, iterations, Algorithm);
+
+        return Format(iterations, salt, hash);
     }
 
     private PasswordVerificationResult VerifyCore(
@@ -192,55 +187,44 @@ internal sealed class DefaultPasswordHasher : IPasswordHasher
         // The buffers have the fixed size MaxByteCount, so the stack use of a verification does not depend on the stored
         // text, and each result is sliced by the length the decoder wrote.
         Span<byte> saltBuffer = stackalloc byte[MaxByteCount];
+        using var saltLifetime = saltBuffer.GetSecureLifetime();
         Span<byte> hashBuffer = stackalloc byte[MaxByteCount];
-        try
-        {
-            if (
-                !TryParse(
-                    hashedPassword,
-                    saltBuffer,
-                    hashBuffer,
-                    out var iterations,
-                    out var saltLength,
-                    out var hashLength
-                )
+        using var hashLifetime = hashBuffer.GetSecureLifetime();
+
+        if (
+            !TryParse(
+                hashedPassword,
+                saltBuffer,
+                hashBuffer,
+                out var iterations,
+                out var saltLength,
+                out var hashLength
             )
-            {
-                // A stored hash this hasher cannot read takes as long to refuse as a wrong password. The dummy hash
-                // always reads, so this recursion is one level deep. See ADR-1239.
-                _ = VerifyCore(DummyPasswordHash, password);
-                return PasswordVerificationResult.Failed;
-            }
-
-            ReadOnlySpan<byte> salt = saltBuffer[..saltLength];
-            ReadOnlySpan<byte> expectedHash = hashBuffer[..hashLength];
-
-            var matched = false;
-            Span<byte> computed = stackalloc byte[hashLength];
-            try
-            {
-                Rfc2898DeriveBytes.Pbkdf2(password, salt, computed, iterations, Algorithm);
-                matched = CryptographicOperations.FixedTimeEquals(computed, expectedHash);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(computed);
-            }
-
-            if (!matched)
-            {
-                return PasswordVerificationResult.Failed;
-            }
-
-            return iterations < Options.Iterations
-                ? PasswordVerificationResult.SuccessRehashNeeded
-                : PasswordVerificationResult.Success;
-        }
-        finally
+        )
         {
-            CryptographicOperations.ZeroMemory(saltBuffer);
-            CryptographicOperations.ZeroMemory(hashBuffer);
+            // A stored hash this hasher cannot read takes as long to refuse as a wrong password. The dummy hash always
+            // reads, so this recursion is one level deep. See ADR-1239.
+            _ = VerifyCore(DummyPasswordHash, password);
+            return PasswordVerificationResult.Failed;
         }
+
+        ReadOnlySpan<byte> salt = saltBuffer[..saltLength];
+        ReadOnlySpan<byte> expectedHash = hashBuffer[..hashLength];
+
+        Span<byte> computed = stackalloc byte[hashLength];
+        using var computedLifetime = computed.GetSecureLifetime();
+
+        Rfc2898DeriveBytes.Pbkdf2(password, salt, computed, iterations, Algorithm);
+        var matched = CryptographicOperations.FixedTimeEquals(computed, expectedHash);
+
+        if (!matched)
+        {
+            return PasswordVerificationResult.Failed;
+        }
+
+        return iterations < Options.Iterations
+            ? PasswordVerificationResult.SuccessRehashNeeded
+            : PasswordVerificationResult.Success;
     }
 
     private static bool TryParse(

@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Logging;
@@ -52,33 +51,6 @@ internal sealed class DirectoryClientAssertionValidator(
     /// The kind of record the assertion replay keys hold.
     /// </summary>
     internal const string ReplayPurpose = "directory_assertion_jti";
-
-    /// <summary>
-    /// Reads a numeric date claim of a validated payload.
-    /// </summary>
-    /// <param name="payload">The validated payload.</param>
-    /// <param name="name">The name of the claim.</param>
-    /// <param name="instant">The claim's instant when the method returns <c>true</c>; otherwise, the default.</param>
-    /// <returns><c>true</c> when the claim is present and is a valid numeric date; otherwise, <c>false</c>.</returns>
-    private static bool TryGetInstant(JsonElement payload, string name, out DateTimeOffset instant)
-    {
-        instant = default;
-        if (!payload.TryGetProperty(name, out var element))
-            return false;
-
-        return element.TryGetNumericDate(out instant);
-    }
-
-    /// <summary>
-    /// Reads a string claim of a validated payload, which is <c>null</c> when the claim is absent or not a string.
-    /// </summary>
-    /// <param name="payload">The validated payload.</param>
-    /// <param name="name">The name of the claim.</param>
-    /// <returns>The claim's string, or <c>null</c> when it is absent or not a string.</returns>
-    private static string? GetString(JsonElement payload, string name) =>
-        payload.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String
-            ? element.GetString()
-            : null;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ICellClientKeyStore Store { get; } = store;
@@ -154,13 +126,14 @@ internal sealed class DirectoryClientAssertionValidator(
         if (!JwksReader.TryRead(jwksElement, out var keys, out var keyError))
             return Refuse(cellName, $"The cell's registered keys are unusable: {keyError}");
 
-        var algorithms = DirectoryTokenIssuer
-            .GetAsymmetricSignatureAlgorithms(AlgorithmCollectionProvider.Collection)
-            .Intersect(
-                GlobalDirectoryProtocol.ClientAssertionSigningAlgorithms,
-                StringComparer.Ordinal
-            )
-            .ToList();
+        var algorithmCollection = AlgorithmCollectionProvider.Collection;
+        var configuredAlgorithms = GlobalDirectoryProtocol.ClientAssertionSigningAlgorithms;
+        var algorithms = new List<string>(configuredAlgorithms.Count);
+        foreach (var name in configuredAlgorithms)
+        {
+            if (algorithmCollection.TryGetAsymmetricSignatureAlgorithm(name, out _))
+                algorithms.Add(name);
+        }
         var parameters = new JwtValidationParameters
         {
             ClockSkew = ClockSkew,
@@ -183,19 +156,23 @@ internal sealed class DirectoryClientAssertionValidator(
             return Refuse(cellName, "The assertion failed validation.", result.Exception);
 
         var payload = result.DecodedJwt.Payload;
-        var subject = GetString(payload, JoseClaimNames.Payload.Sub);
-        if (!string.Equals(subject, issuer, StringComparison.Ordinal))
+        if (
+            !payload.TryGetPropertyValue<string>(JoseClaimNames.Payload.Sub, out var subject)
+            || !string.Equals(subject, issuer, StringComparison.Ordinal)
+        )
             return Refuse(cellName, "The assertion's subject is not its issuer.");
 
-        if (!TryGetInstant(payload, JoseClaimNames.Payload.Exp, out var expires))
+        if (!payload.TryGetPropertyNumericDate(JoseClaimNames.Payload.Exp, out var expires))
             return Refuse(cellName, "The assertion has no expiry.");
 
         var now = TimeProvider.GetUtcNow();
         if (expires - now > MaxLifetime + ClockSkew)
             return Refuse(cellName, "The assertion's expiry is too far ahead.");
 
-        var jti = GetString(payload, JoseClaimNames.Payload.Jti);
-        if (string.IsNullOrEmpty(jti))
+        if (
+            !payload.TryGetPropertyValue<string>(JoseClaimNames.Payload.Jti, out var jti)
+            || jti.Length == 0
+        )
             return Refuse(cellName, "The assertion has no identifier.");
 
         // The key is a digest of the length-prefixed jti, scoped to the cell, so a caller's jti cannot lengthen it or

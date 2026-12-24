@@ -267,11 +267,13 @@ public class DefaultPublicJwksReaderTests : BaseTests
         Assert.Contains("not unique", error);
     }
 
-    [Fact]
-    public void TryRead_WhenKeyHasNoKid_ReturnsFalse()
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"kid\":\"\",")]
+    [InlineData("\"kid\":42,")]
+    public void TryRead_WhenKeyHasNoTextKid_ReturnsFalse(string kidMember)
     {
-        var withoutKid = EcJwk("x")
-            .Replace("\"kid\":\"x\",", string.Empty, StringComparison.Ordinal);
+        var withoutKid = EcJwk("x").Replace("\"kid\":\"x\",", kidMember, StringComparison.Ordinal);
 
         var result = Reader.TryRead(Set(withoutKid), out _, out var error);
 

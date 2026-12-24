@@ -16,8 +16,6 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.GlobalDirectory
 /// </summary>
 internal static class ReplicatedDocumentComposer
 {
-    private const string SignatureUse = "sig";
-
     private static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
     /// <summary>
@@ -113,7 +111,7 @@ internal static class ReplicatedDocumentComposer
 
             if (
                 secret.Use is not null
-                && !string.Equals(secret.Use, SignatureUse, StringComparison.Ordinal)
+                && !string.Equals(secret.Use, SecretKeyUses.Signature, StringComparison.Ordinal)
             )
                 continue;
 
@@ -134,7 +132,7 @@ internal static class ReplicatedDocumentComposer
                 KeyId = keyId,
                 SecretType = secret.SecretType,
                 Algorithm = secret.Algorithm ?? string.Empty,
-                Use = SignatureUse,
+                Use = SecretKeyUses.Signature,
                 KeySizeBits = secret.KeySizeBits,
                 PublicKey = publicKey,
                 ActivatesWhen = secret.ActivatesWhen,

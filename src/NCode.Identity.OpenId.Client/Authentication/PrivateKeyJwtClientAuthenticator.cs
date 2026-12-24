@@ -24,8 +24,6 @@ internal class PrivateKeyJwtClientAuthenticator(
     IOptions<OpenIdClientOptions> options
 ) : IClientAuthenticator
 {
-    private const string NoneAlgorithm = "none";
-
     private static string[] DefaultPreferredAlgorithms { get; } =
     [
         AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
@@ -140,8 +138,11 @@ internal class PrivateKeyJwtClientAuthenticator(
         foreach (var algorithm in supported)
         {
             if (
-                !string.Equals(algorithm, NoneAlgorithm, StringComparison.Ordinal)
-                && !result.Contains(algorithm, StringComparer.Ordinal)
+                !string.Equals(
+                    algorithm,
+                    AlgorithmNames.DigitalSignature.None,
+                    StringComparison.Ordinal
+                ) && !result.Contains(algorithm, StringComparer.Ordinal)
             )
                 result.Add(algorithm);
         }

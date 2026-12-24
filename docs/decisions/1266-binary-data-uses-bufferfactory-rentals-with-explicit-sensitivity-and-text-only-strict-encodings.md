@@ -45,9 +45,12 @@ become text, only through a strict encoding.
    `Directory.Build.targets` adds to every project that is not a test project, bans them with `RS0030`; test projects
    may build their own fixtures with them.
 3. **Sensitivity.** `isSensitive: true` rents from the pinned `SecureMemoryPool`, zeroed when returned. It is always
-   used for keys, passwords, nonces, decrypted JWE plaintext and a payload serialized or compressed before
-   encryption. `isSensitive: false` delegates to `MemoryPool<T>.Shared`. Sensitive text is encoded once with
-   `SecureEncoding`.
+   used for keys, passwords, nonces, decrypted JWE plaintext and a payload serialized or compressed before encryption.
+   `isSensitive: false` delegates to `MemoryPool<T>.Shared`. Sensitive text is encoded once with `SecureEncoding`. A
+   `stackalloc` that holds a secret is followed by a `using` of NCode.Buffers' `GetSecureLifetime()`, which zeroes it
+   when its scope ends; a `PooledTextBuilder` that takes the `stackalloc` with `isSensitive: true` zeroes it itself.
+   `CryptographicOperations.ZeroMemory` clears only what no such scope covers: an array an API returned, or a caller's
+   destination after a failure.
 4. **Contiguous spans.** A consumer that needs one contiguous span of a `Sequence<T>` (a cryptographic primitive, a
    base64url codec) takes `GetSpanLease(isSensitive:)`, which returns the single segment without copying and
    otherwise a pooled copy. Any other consumer reads segment by segment.
@@ -101,6 +104,8 @@ become text, only through a strict encoding.
     fixture never builds or accepts base64url text the product refuses: a test that checks that non-canonical text is
     refused, such as text with padding, whitespace or non-zero trailing bits, writes that text as a literal.
     `BannedSymbols.Buffers.txt` bans `RandomNumberGenerator.GetBytes(int)` in every project that is not a test project.
+13. **Fixed-time comparison.** Secret text and any other secret span that isn't bytes is compared with NCode.Buffers'
+    `CryptographicOperations.FixedTimeEquals<T>`, never through `MemoryMarshal.AsBytes`.
 
 ## Options considered
 
@@ -142,7 +147,8 @@ become text, only through a strict encoding.
 - [ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md): Primitives are
   benchmarked in a project the build compiles and nothing runs
 - `BannedSymbols.Encoding.txt`, `BannedSymbols.Buffers.txt`, `Directory.Build.targets`
-- `NCode.Buffers` (`BufferFactory`, `SecureMemoryPool<T>`, `SecureEncoding`, `GetSpanLease`)
+- `NCode.Buffers` (`BufferFactory`, `SecureMemoryPool<T>`, `SecureEncoding`, `GetSpanLease`, `GetSecureLifetime`,
+  `FixedTimeEquals<T>`)
 - `BinaryTextEncoding` and `BinaryTextFormat.Base64UrlStrict` in `NCode.Buffers`
 - `Utf8TextResults` in `NCode.Identity.OpenId.Authentication.Endpoints`
 - `DefaultDPoPProofService`, `ExpiringKeys`, `SecretProtectionFormat`, `SettingsFingerprint`

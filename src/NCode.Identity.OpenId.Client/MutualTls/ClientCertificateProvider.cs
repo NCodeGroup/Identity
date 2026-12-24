@@ -7,6 +7,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using NCode.Buffers;
+using NCode.Secrets;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client.MutualTls;
@@ -73,7 +74,7 @@ internal class ClientCertificateProvider(
             if (key is not (RsaSecretKey or EccSecretKey) || !key.HasCertificate)
                 continue;
 
-            if (string.Equals(key.Metadata.Use, "enc", StringComparison.Ordinal))
+            if (string.Equals(key.Metadata.Use, SecretKeyUses.Encryption, StringComparison.Ordinal))
                 continue;
 
             var certificateHash = SHA256.HashData(key.CertificateRawData.Value.Span);
@@ -88,7 +89,7 @@ internal class ClientCertificateProvider(
                     key.CertificateRawData.Value.Span
                 );
 
-                if (!AllowsClientAuthentication(publicCertificate) || !HasPrivateKey(key))
+                if (!AllowsClientAuthentication(publicCertificate) || !key.HasPrivateKey)
                     continue;
 
                 var certificate = Materialize(key, publicCertificate, clientId, keyRing);
@@ -220,59 +221,11 @@ internal class ClientCertificateProvider(
         return true;
     }
 
-    private static bool HasPrivateKey(AsymmetricSecretKey key)
-    {
-        try
-        {
-            switch (key)
-            {
-                case RsaSecretKey rsaKey:
-                    using (var rsa = rsaKey.ExportRSA())
-                    {
-                        var parameters = rsa.ExportParameters(includePrivateParameters: true);
-                        ZeroMemory(
-                            parameters.D,
-                            parameters.P,
-                            parameters.Q,
-                            parameters.DP,
-                            parameters.DQ,
-                            parameters.InverseQ
-                        );
-                    }
-                    return true;
-
-                case EccSecretKey eccKey:
-                    using (var ecdsa = eccKey.ExportECDsa())
-                    {
-                        var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
-                        ZeroMemory(parameters.D);
-                    }
-                    return true;
-
-                default:
-                    return false;
-            }
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
-
     private static void DisposeCertificates(X509Certificate2Collection certificates)
     {
         foreach (var certificate in certificates)
         {
             certificate.Dispose();
-        }
-    }
-
-    private static void ZeroMemory(params byte[]?[] buffers)
-    {
-        foreach (var buffer in buffers)
-        {
-            if (buffer is not null)
-                CryptographicOperations.ZeroMemory(buffer);
         }
     }
 

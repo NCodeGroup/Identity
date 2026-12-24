@@ -301,6 +301,22 @@ public class DirectoryEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Request_WithATokenWhoseClientIdIsNotAString_AnswersUnauthorized()
+    {
+        var services = (App ?? throw new InvalidOperationException()).Services;
+        var token = await DirectoryServerTestOptions.CreateTokenAsync(
+            services,
+            ClientIdOf(CellName),
+            extraClaims: new Dictionary<string, object> { ["client_id"] = 42 }
+        );
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await Client.GetAsync("/directory/v1/cells");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Request_WithAKeyBoundToken_AnswersUnauthorized()
     {
         var services = (App ?? throw new InvalidOperationException()).Services;

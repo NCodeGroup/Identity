@@ -133,7 +133,8 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         string subject = ClientId,
         string audience = TokenEndpoint,
         TimeSpan? expiresIn = null,
-        string? jti = null,
+        object? jti = null,
+        string algorithmName = "PS256",
         CancellationToken cancellationToken = default
     )
     {
@@ -141,7 +142,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         Assert.True(
             ServiceProvider
                 .GetRequiredService<IAlgorithmCollectionProvider>()
-                .Collection.TryGetSignatureAlgorithm("PS256", out var algorithm)
+                .Collection.TryGetSignatureAlgorithm(algorithmName, out var algorithm)
         );
 
         var claims = new Dictionary<string, object>
@@ -295,6 +296,32 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             .GetRequiredService<IExpiringKeySet>()
             .ContainsAsync(expectedKey, CancellationToken.None);
         Assert.True(recorded);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(42)]
+    public async Task ValidateAssertionAsync_WhenTheJtiIsNotText_IsRefused(object jti)
+    {
+        await RegisterCellAsync();
+        var assertion = await CreateAssertionAsync(jti: jti);
+
+        var result = await ValidateAsync(assertion);
+
+        Assert.False(result.IsValid);
+        Assert.Equal("The assertion is invalid.", result.FailureReason);
+    }
+
+    [Fact]
+    public async Task ValidateAssertionAsync_WhenTheAlgorithmIsNotPermitted_IsRefused()
+    {
+        await RegisterCellAsync();
+        var assertion = await CreateAssertionAsync(algorithmName: "RS256");
+
+        var result = await ValidateAsync(assertion);
+
+        Assert.False(result.IsValid);
+        Assert.Equal("The assertion is invalid.", result.FailureReason);
     }
 
     [Fact]

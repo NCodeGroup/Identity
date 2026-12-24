@@ -68,22 +68,17 @@ internal sealed class Pbkdf2SecretVerifier(
         // The derived key has the stored key's length whatever the presented secret is, so the comparison takes the
         // same time for every presented secret.
         Span<byte> computed = stackalloc byte[DerivedKey.Length];
-        try
-        {
-            var saltBytes = Salt.Reveal();
-            Rfc2898DeriveBytes.Pbkdf2(
-                secret,
-                saltBytes,
-                computed,
-                Iterations,
-                HashAlgorithmName.SHA256
-            );
-            return DerivedKey.FixedTimeEquals(computed);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(computed);
-        }
+        using var computedLifetime = computed.GetSecureLifetime();
+
+        var saltBytes = Salt.Reveal();
+        Rfc2898DeriveBytes.Pbkdf2(
+            secret,
+            saltBytes,
+            computed,
+            Iterations,
+            HashAlgorithmName.SHA256
+        );
+        return DerivedKey.FixedTimeEquals(computed);
     }
 
     /// <inheritdoc />

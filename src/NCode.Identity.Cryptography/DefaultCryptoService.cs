@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using NCode.Buffers;
-using NCode.Disposables;
 
 namespace NCode.Identity.Cryptography;
 
@@ -20,6 +19,7 @@ namespace NCode.Identity.Cryptography;
 // See ADR-1150.
 internal class DefaultCryptoService : ICryptoService
 {
+    private const int MaxHashByteCount = 512 >> 3;
     private const int MaxStackAlloc = 512 >> 3;
 
     private FrozenDictionary<string, IBinaryEncoder> BinaryEncoders { get; }
@@ -64,29 +64,12 @@ internal class DefaultCryptoService : ICryptoService
     public string GenerateKey(int byteLength, string binaryEncoding)
     {
         var encoder = GetBinaryEncoder(binaryEncoding);
-        IDisposable lease = Disposable.Empty;
-        try
-        {
-            // ReSharper disable once UseCollectionExpression
-            Span<byte> bytes = stackalloc byte[0];
-
-            if (byteLength <= MaxStackAlloc)
-            {
-                bytes = stackalloc byte[byteLength];
-            }
-            else
-            {
-                lease = BufferFactory.Rent(byteLength, isSensitive: false, out bytes);
-            }
-
-            GenerateBytes(bytes);
-
-            return encoder.Encode(bytes);
-        }
-        finally
-        {
-            lease.Dispose();
-        }
+        using var lease = BufferFactory.RentRandom(
+            byteLength,
+            isSensitive: true,
+            out Span<byte> bytes
+        );
+        return encoder.Encode(bytes);
     }
 
     /// <inheritdoc />
@@ -94,8 +77,11 @@ internal class DefaultCryptoService : ICryptoService
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(byteLength);
 
-        using var lease = BufferFactory.Rent(byteLength, isSensitive: true, out Span<byte> bytes);
-        GenerateBytes(bytes);
+        using var lease = BufferFactory.RentRandom(
+            byteLength,
+            isSensitive: true,
+            out Span<byte> bytes
+        );
 
         var encodedLength = BinaryTextEncoding.GetEncodedLength(
             byteLength,
@@ -132,7 +118,7 @@ internal class DefaultCryptoService : ICryptoService
         var encoder = GetBinaryEncoder(binaryEncoding);
 
         // A buffer the size of a SHA-512 digest fits every framework hash; a longer digest falls back to the heap.
-        Span<byte> hashBytes = stackalloc byte[MaxStackAlloc];
+        Span<byte> hashBytes = stackalloc byte[MaxHashByteCount];
         if (
             CryptographicOperations.TryHashData(
                 hashAlgorithm,
@@ -157,31 +143,26 @@ internal class DefaultCryptoService : ICryptoService
         Encoding? encoding = null
     )
     {
+        ArgumentNullException.ThrowIfNull(data);
+
         var effectiveEncoding = encoding ?? SecureEncoding.UTF8;
-        IDisposable lease = Disposable.Empty;
-        try
+        var dataByteLength = effectiveEncoding.GetByteCount(data);
+        if (dataByteLength <= MaxStackAlloc)
         {
-            // ReSharper disable once UseCollectionExpression
-            Span<byte> dataBytes = stackalloc byte[0];
+            Span<byte> stackBytes = stackalloc byte[dataByteLength];
+            using var stackLifetime = stackBytes.GetSecureLifetime();
 
-            var dataByteLength = effectiveEncoding.GetByteCount(data);
-            if (dataByteLength <= MaxStackAlloc)
-            {
-                dataBytes = stackalloc byte[dataByteLength];
-            }
-            else
-            {
-                lease = BufferFactory.Rent(dataByteLength, isSensitive: false, out dataBytes);
-            }
-
-            var bytesWritten = effectiveEncoding.GetBytes(data, dataBytes);
+            var bytesWritten = effectiveEncoding.GetBytes(data, stackBytes);
             Debug.Assert(bytesWritten == dataByteLength);
 
-            return HashValue(dataBytes, hashAlgorithm, binaryEncoding);
+            return HashValue(stackBytes, hashAlgorithm, binaryEncoding);
         }
-        finally
-        {
-            lease.Dispose();
-        }
+
+        using var lease = effectiveEncoding.RentBytes(
+            data,
+            isSensitive: true,
+            out Span<byte> dataBytes
+        );
+        return HashValue(dataBytes, hashAlgorithm, binaryEncoding);
     }
 }

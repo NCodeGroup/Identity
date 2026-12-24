@@ -9,7 +9,9 @@ using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management.ControlPlane;
 using NCode.Identity.SharedState;
 using NCode.Jose;
+using NCode.Jose.Algorithms;
 using NCode.Jose.DPoP;
+using NCode.Jose.Json;
 using NCode.Jwt;
 using NCode.Secrets.Collections;
 
@@ -33,7 +35,6 @@ internal sealed class ReplicatedManagementTokenValidator(
 ) : IManagementTokenValidator
 {
     private const string AuthenticationType = "ControlPlaneDPoP";
-    private const string ConfirmationKeyThumbprint = "jkt";
 
     /// <summary>
     /// The kind of record that the management DPoP replay keys hold.
@@ -45,7 +46,15 @@ internal sealed class ReplicatedManagementTokenValidator(
     private static TimeSpan ProofLifetime { get; } = TimeSpan.FromSeconds(ProofLifetimeSeconds);
 
     private static string[] AllowedAlgorithms { get; } =
-    ["ES256", "ES384", "ES512", "PS256", "PS384", "PS512", "EdDSA"];
+    [
+        AlgorithmNames.DigitalSignature.EcdsaSha256,
+        AlgorithmNames.DigitalSignature.EcdsaSha384,
+        AlgorithmNames.DigitalSignature.EcdsaSha512,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha384,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha512,
+        AlgorithmNames.DigitalSignature.EdDsa,
+    ];
 
     /// <summary>
     /// Gets the thumbprint of the key that an access token confirms.
@@ -59,7 +68,7 @@ internal sealed class ReplicatedManagementTokenValidator(
             && confirmation.ValueKind == JsonValueKind.Object
         )
         {
-            return GetString(confirmation, ConfirmationKeyThumbprint);
+            return GetString(confirmation, OpenIdProtocol.ConfirmationMethods.JwkThumbprint);
         }
 
         return null;
@@ -115,16 +124,8 @@ internal sealed class ReplicatedManagementTokenValidator(
     /// <param name="element">The JSON object to read.</param>
     /// <param name="name">The name of the property to read.</param>
     /// <returns>The value, or <c>null</c> when the property is absent, is not a string or is empty.</returns>
-    private static string? GetString(JsonElement element, string name)
-    {
-        if (element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
-        {
-            var text = value.GetString();
-            return string.IsNullOrEmpty(text) ? null : text;
-        }
-
-        return null;
-    }
+    private static string? GetString(JsonElement element, string name) =>
+        element.TryGetPropertyValue<string>(name, out var value) && value.Length > 0 ? value : null;
 
     private IIssuerAccessTokenValidator AccessTokenValidator { get; } = accessTokenValidator;
     private IControlPlaneReplica Replica { get; } = replica;

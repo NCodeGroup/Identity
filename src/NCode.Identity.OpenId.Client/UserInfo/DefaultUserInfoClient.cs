@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Client.Http;
 using NCode.Identity.OpenId.Client.ProofOfPossession;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
+using NCode.Jose.Json;
 using NCode.Jwt.Claims;
 
 namespace NCode.Identity.OpenId.Client.UserInfo;
@@ -240,8 +241,10 @@ internal class DefaultUserInfoClient(
 
         if (
             claims is not { ValueKind: JsonValueKind.Object } claimSet
-            || !claimSet.TryGetProperty(JoseClaimNames.Payload.Sub, out var sub)
-            || sub.ValueKind != JsonValueKind.String
+            || !claimSet.TryGetPropertyValue<string>(
+                JoseClaimNames.Payload.Sub,
+                out var actualSubject
+            )
         )
             return new UserInfoResult(
                 UserInfoFailureCodes.InvalidResponse,
@@ -249,7 +252,6 @@ internal class DefaultUserInfoClient(
             );
 
         // OpenID Connect Core 1.0 §5.3.2: a response about another subject must not be used.
-        var actualSubject = sub.GetString();
         if (!string.Equals(actualSubject, request.ExpectedSubject, StringComparison.Ordinal))
             return new UserInfoResult(
                 UserInfoFailureCodes.SubjectMismatch,
@@ -257,15 +259,14 @@ internal class DefaultUserInfoClient(
             );
 
         // A provider must not label UserInfo claims with another issuer, which the claims identity would adopt.
-        if (claimSet.TryGetProperty(JoseClaimNames.Payload.Iss, out var iss))
-        {
-            if (iss.ValueKind != JsonValueKind.String)
-                return new UserInfoResult(UserInfoFailureCodes.InvalidIssuer, IssuerMismatch);
-
-            var issValue = iss.GetString();
-            if (!string.Equals(issValue, metadata.Issuer, StringComparison.Ordinal))
-                return new UserInfoResult(UserInfoFailureCodes.InvalidIssuer, IssuerMismatch);
-        }
+        if (
+            claimSet.TryGetProperty(JoseClaimNames.Payload.Iss, out var iss)
+            && !(
+                iss.TryGetValue<string>(out var actualIssuer)
+                && string.Equals(actualIssuer, metadata.Issuer, StringComparison.Ordinal)
+            )
+        )
+            return new UserInfoResult(UserInfoFailureCodes.InvalidIssuer, IssuerMismatch);
 
         var identity = ClaimsIdentityFactory.CreateClaimsIdentity(
             claimSet,

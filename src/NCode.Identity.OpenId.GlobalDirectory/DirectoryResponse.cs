@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text.Json;
 using NCode.Buffers;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.GlobalDirectory;
 
@@ -96,12 +97,11 @@ internal sealed class DirectoryResponse(
             );
             if (
                 problem.ValueKind == JsonValueKind.Object
-                && problem.TryGetProperty("detail", out var detail)
-                && detail.ValueKind == JsonValueKind.String
-                && detail.GetString() is { Length: > 0 } text
+                && problem.TryGetPropertyValue<string>("detail", out var detail)
+                && detail.Length > 0
             )
             {
-                return text;
+                return detail;
             }
         }
         catch (JsonException)

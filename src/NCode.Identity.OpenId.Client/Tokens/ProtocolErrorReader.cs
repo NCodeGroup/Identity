@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using NCode.Identity.OpenId.Client.Http;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Client.Tokens;
 
@@ -127,7 +128,5 @@ internal static class ProtocolErrorReader
     }
 
     private static string? ReadString(JsonElement json, string name) =>
-        json.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
-            ? property.GetString()
-            : null;
+        json.TryGetPropertyValue<string>(name, out var value) ? value : null;
 }

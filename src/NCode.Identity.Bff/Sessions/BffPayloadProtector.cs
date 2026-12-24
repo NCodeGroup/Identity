@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using System.Security.Cryptography;
+using NCode.Buffers;
 
 namespace NCode.Identity.Bff.Sessions;
 
@@ -46,24 +47,19 @@ internal static class BffPayloadProtector
             );
 
         Span<byte> key = stackalloc byte[KeyLength];
-        try
-        {
-            if (!BffKeyDerivation.TryDeriveKey(secret, purpose, key))
-                throw new ArgumentException("The secret is not valid.", nameof(secret));
+        using var keyLifetime = key.GetSecureLifetime();
 
-            var nonce = destination[..NonceLength];
-            var ciphertext = destination.Slice(NonceLength, plaintext.Length);
-            var tag = destination.Slice(NonceLength + plaintext.Length, TagLength);
+        if (!BffKeyDerivation.TryDeriveKey(secret, purpose, key))
+            throw new ArgumentException("The secret is not valid.", nameof(secret));
 
-            RandomNumberGenerator.Fill(nonce);
+        var nonce = destination[..NonceLength];
+        var ciphertext = destination.Slice(NonceLength, plaintext.Length);
+        var tag = destination.Slice(NonceLength + plaintext.Length, TagLength);
 
-            using var aes = new AesGcm(key, TagLength);
-            aes.Encrypt(nonce, plaintext, ciphertext, tag, associatedData);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(key);
-        }
+        RandomNumberGenerator.Fill(nonce);
+
+        using var aes = new AesGcm(key, TagLength);
+        aes.Encrypt(nonce, plaintext, ciphertext, tag, associatedData);
     }
 
     /// <summary>
@@ -87,33 +83,28 @@ internal static class BffPayloadProtector
             return false;
 
         Span<byte> key = stackalloc byte[KeyLength];
+        using var keyLifetime = key.GetSecureLifetime();
+
+        if (!BffKeyDerivation.TryDeriveKey(secret, purpose, key))
+            return false;
+
+        var length = protectedData.Length - NonceLength - TagLength;
+        var nonce = protectedData[..NonceLength];
+        var ciphertext = protectedData.Slice(NonceLength, length);
+        var tag = protectedData[(NonceLength + length)..];
+
+        using var aes = new AesGcm(key, TagLength);
+        var destination = plaintext.GetSpan(length);
         try
         {
-            if (!BffKeyDerivation.TryDeriveKey(secret, purpose, key))
-                return false;
-
-            var length = protectedData.Length - NonceLength - TagLength;
-            var nonce = protectedData[..NonceLength];
-            var ciphertext = protectedData.Slice(NonceLength, length);
-            var tag = protectedData[(NonceLength + length)..];
-
-            using var aes = new AesGcm(key, TagLength);
-            var destination = plaintext.GetSpan(length);
-            try
-            {
-                aes.Decrypt(nonce, ciphertext, tag, destination[..length], associatedData);
-            }
-            catch (CryptographicException)
-            {
-                return false;
-            }
-
-            plaintext.Advance(length);
-            return true;
+            aes.Decrypt(nonce, ciphertext, tag, destination[..length], associatedData);
         }
-        finally
+        catch (CryptographicException)
         {
-            CryptographicOperations.ZeroMemory(key);
+            return false;
         }
+
+        plaintext.Advance(length);
+        return true;
     }
 }

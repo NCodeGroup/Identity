@@ -44,7 +44,10 @@ any package may reference.**
    `NCode.Identity.OpenId.Persistence.Abstractions` holds the OpenID provider's persisted models and store contracts,
    and `NCode.Identity.OpenId.Persistence.EntityFramework` and its slices hold their stores, so no package carries the
    capability's bare name without code
-   ([ADR-1501](1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)).
+   ([ADR-1501](1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)). A package whose
+   contracts another product publishes has no `.Abstractions` pair: `NCode.Identity.Coordination` composes
+   NCode.Coordination, whose contracts are `NCode.Coordination.Abstractions`
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 3. **Implementations depend on abstractions.** An implementation references `*.Abstractions`, foundation packages and
    the registration builder `NCode.Registration`
    ([ADR-1541](1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)),

@@ -42,13 +42,22 @@ internal static class SingleNodeCoordination
     }
 
     /// <summary>
+    /// Creates the host options of the <see cref="Cluster"/> cluster.
+    /// </summary>
+    /// <returns>The host options.</returns>
+    public static IOptions<CoordinationHostOptions> CreateHostOptions()
+    {
+        var hostOptions = new CoordinationHostOptions { Cluster = Cluster };
+        return Options.Create(hostOptions);
+    }
+
+    /// <summary>
     /// Creates the tenant keyspaces of the <see cref="Cluster"/> cluster.
     /// </summary>
     /// <returns>The tenant keyspaces.</returns>
     public static TenantKeyspaces CreateTenantKeyspaces()
     {
-        var hostOptions = new CoordinationHostOptions { Cluster = Cluster };
-        var options = Options.Create(hostOptions);
+        var options = CreateHostOptions();
         return new TenantKeyspaces(options);
     }
 }

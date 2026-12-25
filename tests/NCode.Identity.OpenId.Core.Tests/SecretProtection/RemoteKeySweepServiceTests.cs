@@ -1,17 +1,20 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.OpenId.SecretProtection;
 using NCode.Identity.Secrets.Persistence.Options;
-using NCode.Identity.SharedState;
 using NCode.Secrets.RemoteKeys;
 using Xunit;
 
@@ -27,7 +30,9 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     private Mock<IRemoteKeyDescriptorCatalog> Catalog { get; }
     private Mock<IJobDispatcher> Dispatcher { get; }
     private Mock<IAmbientTenantAccessor> AmbientTenantAccessor { get; }
-    private Mock<IExpiringKeySet> KeySet { get; }
+    private Mock<IClaimService> ClaimService { get; }
+    private Microsoft.Extensions.Options.IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private Mock<OpenIdPlatform> Platform { get; }
     private RemoteKeySweepService Service { get; }
     private List<RemoteKeySweepJob> Dispatched { get; } = [];
@@ -38,10 +43,11 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
         Catalog = CreateStrictMock<IRemoteKeyDescriptorCatalog>();
         Dispatcher = CreateStrictMock<IJobDispatcher>();
         AmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
-        KeySet = CreateStrictMock<IExpiringKeySet>();
+        ClaimService = CreateStrictMock<IClaimService>();
         Platform = CreateStrictMock<OpenIdPlatform>();
 
-        Service = CreateService(CreateLooseMock<ILogger<RemoteKeySweepService>>().Object);
+        var logger = CreateLooseMock<ILogger<RemoteKeySweepService>>().Object;
+        Service = CreateService(logger, ClaimService.Object);
     }
 
     protected override void Dispose(bool disposing)
@@ -53,12 +59,19 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     }
 
     private RemoteKeySweepService CreateService(ILogger<RemoteKeySweepService> logger) =>
+        CreateService(logger, ClaimService.Object);
+
+    private RemoteKeySweepService CreateService(
+        ILogger<RemoteKeySweepService> logger,
+        IClaimService claimService
+    ) =>
         new(
             PlatformAccessor.Object,
             Catalog.Object,
             Dispatcher.Object,
             AmbientTenantAccessor.Object,
-            KeySet.Object,
+            claimService,
+            HostOptions,
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions { RemoteKeys = KeyOptions }
             ),
@@ -113,21 +126,27 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
             )
             .Verifiable();
 
-    private void SetupLease(bool acquired)
+    private void SetupClaim(bool claimed)
     {
-        KeySet
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var name = PeriodicPassClaims.CreateName(hostOptions.Value, RemoteKeySweepService.PassName);
+        var window = TimeWindow.Containing(Now, KeyOptions.SweepInterval);
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    RemoteKeySweepService.LeaseKey,
-                    Now + KeyOptions.SweepInterval / 2,
+                x.TryClaimAsync(
+                    name,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired)
+            .ReturnsAsync(status)
             .Verifiable(Times.Once());
 
-        // A pass that wins the lease dispatches in an unscoped scope.
-        if (acquired)
+        // A pass that claims the window dispatches in an unscoped scope.
+        if (claimed)
         {
             AmbientTenantAccessor
                 .Setup(x => x.BeginUnscoped("remote key sweep dispatch"))
@@ -154,10 +173,10 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     #region RunAsync Tests
 
     [Fact]
-    public async Task RunAsync_WhenTheLeaseIsWon_DispatchesOneJobPerProviderInOrder()
+    public async Task RunAsync_WhenTheWindowIsClaimed_DispatchesOneJobPerProviderInOrder()
     {
         SetupProviders("google", "aws", "azure");
-        SetupLease(true);
+        SetupClaim(true);
         SetupDispatch();
 
         await Service.RunAsync(CancellationToken.None);
@@ -169,7 +188,7 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     public async Task RunAsync_WhenAProviderCreatesNoKeys_DispatchesNoJobForIt()
     {
         SetupProviders(["google", "azure"], ["aws"]);
-        SetupLease(true);
+        SetupClaim(true);
         SetupDispatch();
 
         await Service.RunAsync(CancellationToken.None);
@@ -178,9 +197,9 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheLeaseIsTaken_DispatchesNothing()
+    public async Task RunAsync_WhenTheWindowIsTaken_DispatchesNothing()
     {
-        SetupLease(false);
+        SetupClaim(false);
 
         await Service.RunAsync(CancellationToken.None);
 
@@ -193,7 +212,7 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     public async Task RunAsync_WhenADispatchFails_LogsTheProviderAndDispatchesTheOthers()
     {
         SetupProviders("aws", "google");
-        SetupLease(true);
+        SetupClaim(true);
         SetupDispatch();
         Dispatcher
             .Setup(x =>
@@ -218,17 +237,20 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheLeaseFails_LogsThePassFailure()
+    public async Task RunAsync_WhenTheClaimFails_LogsThePassFailure()
     {
-        KeySet
+        var failure = new InvalidOperationException("boom");
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Throws(new InvalidOperationException("boom"))
+            .ThrowsAsync(failure)
             .Verifiable(Times.Once());
         var entries = new List<(LogLevel Level, int EventId)>();
         using var service = CreateService(CreateCapturingLogger(entries));
@@ -246,20 +268,48 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        KeySet
+        var failure = new OperationCanceledException(cancelled.Token);
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Throws(new OperationCanceledException(cancelled.Token))
+            .ThrowsAsync(failure)
             .Verifiable(Times.Once());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await Service.RunAsync(cancelled.Token)
         );
+    }
+
+    [Fact]
+    public async Task RunAsync_OnTwoNodes_DispatchesOncePerWindow()
+    {
+        SetupProviders("aws");
+        SetupDispatch();
+        var scope = Mock.Of<IDisposable>();
+        AmbientTenantAccessor
+            .Setup(x => x.BeginUnscoped("remote key sweep dispatch"))
+            .Returns(scope)
+            .Verifiable(Times.Exactly(2));
+        await using var serviceProvider = SingleNodeCoordination.CreateServiceProvider(Time);
+        var claimService = serviceProvider.GetRequiredService<IClaimService>();
+        var logger = CreateLooseMock<ILogger<RemoteKeySweepService>>().Object;
+        using var first = CreateService(logger, claimService);
+        using var second = CreateService(logger, claimService);
+
+        await first.RunAsync(CancellationToken.None);
+        await second.RunAsync(CancellationToken.None);
+        Time.Advance(KeyOptions.SweepInterval);
+        await second.RunAsync(CancellationToken.None);
+
+        var providers = Dispatched.Select(job => job.Provider);
+        Assert.Equal(["aws", "aws"], providers);
     }
 
     #endregion
@@ -276,7 +326,7 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
         await Service.StopAsync(CancellationToken.None);
 
         Assert.Empty(PlatformAccessor.Invocations);
-        Assert.Empty(KeySet.Invocations);
+        Assert.Empty(ClaimService.Invocations);
         Assert.Empty(Dispatcher.Invocations);
     }
 
@@ -290,7 +340,7 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
         await Service.StopAsync(CancellationToken.None);
 
         Assert.Empty(PlatformAccessor.Invocations);
-        Assert.Empty(KeySet.Invocations);
+        Assert.Empty(ClaimService.Invocations);
         Assert.Empty(Dispatcher.Invocations);
     }
 
@@ -304,7 +354,7 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
         await Service.StopAsync(CancellationToken.None);
 
         Assert.Empty(PlatformAccessor.Invocations);
-        Assert.Empty(KeySet.Invocations);
+        Assert.Empty(ClaimService.Invocations);
         Assert.Empty(Dispatcher.Invocations);
     }
 
@@ -317,18 +367,20 @@ public sealed class RemoteKeySweepServiceTests : BaseTests
             .Returns(new ValueTask<OpenIdPlatform>(Platform.Object))
             .Verifiable(Times.Once());
 
-        // The lease answers false, so a pass takes the lease and does nothing else.
+        // The claim answers taken, so a pass claims the window and does nothing else.
         using var leased = new SemaphoreSlim(0);
-        KeySet
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    RemoteKeySweepService.LeaseKey,
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
             .Callback(() => leased.Release())
-            .ReturnsAsync(false)
+            .ReturnsAsync(ClaimStatus.Taken)
             .Verifiable(Times.AtLeast(2));
 
         await Service.StartAsync(CancellationToken.None);

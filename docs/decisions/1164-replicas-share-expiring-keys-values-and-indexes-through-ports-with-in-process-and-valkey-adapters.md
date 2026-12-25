@@ -130,7 +130,9 @@ composition root chooses: in-process for one replica, Valkey for several.**
    they key the same digest (of the nonce; the proof's key thumbprint and `jti`; the client identifier and `jti`) in the
    tenant's keyspace. `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the
    request's `OpenIdContext`, as `IDPoPNonceService` does, to scope the record by tenant. The library registers no
-   `IDistributedCache`.
+   `IDistributedCache`. A periodic pass records nothing here: one replica runs each interval's pass, the one that claims
+   the interval's window through NCode.Coordination's claim primitive
+   ([ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md)).
 8. **The reference hosts and local development use the shared adapter.** The hosts call
    `SharedStateLibraryBuilder.AddValkey(configuration)`; the Aspire AppHost
    ([ADR-1071](1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md))

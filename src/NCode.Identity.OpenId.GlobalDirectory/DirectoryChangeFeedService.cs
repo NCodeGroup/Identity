@@ -4,9 +4,9 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory.Logging;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.GlobalDirectory;
 
@@ -18,13 +18,13 @@ namespace NCode.Identity.OpenId.GlobalDirectory;
 /// <see cref="IPlatformDocumentApplier"/> and each replicated document through
 /// <see cref="IReplicatedDocumentApplier"/>, and raises the checkpoint to the last change it applied after each page,
 /// so a change that leaves no row behind is not listed again. A change that loses a concurrency race is applied again,
-/// which reads its rows again, at most <see cref="ConcurrencyAttempts"/> times. One replica runs each pass, under a
-/// lease on the shared-state port keyed by the poll window. The replica that holds the lease also reconciles every
-/// mirrored team's root key for the cell's region through <see cref="ITeamRootKeyMirror.ReconcileAsync"/> after the
-/// change pages, on its first pass and then once <c>RootKeyReconcileInterval</c> has passed, so a key that failed its
-/// probe or its rotation cooldown is applied once it can be. A directory that cannot be reached throws
-/// <see cref="DirectoryUnavailableException"/>, which is logged and waits for the next interval, and so does any other
-/// pass that fails.
+/// which reads its rows again, at most <see cref="ConcurrencyAttempts"/> times. One replica runs each poll interval's
+/// pass, the one that claims the interval's window through <see cref="PeriodicPassClaims"/>. The replica that claims it
+/// also reconciles every mirrored team's root key for the cell's region through
+/// <see cref="ITeamRootKeyMirror.ReconcileAsync"/> after the change pages, on its first pass and then once
+/// <c>RootKeyReconcileInterval</c> has passed, so a key that failed its probe or its rotation cooldown is applied once
+/// it can be. A directory that cannot be reached throws <see cref="DirectoryUnavailableException"/>, which is logged
+/// and waits for the next interval, and so does any other pass that fails.
 /// </summary>
 /// <remarks>
 /// The service does nothing when <see cref="CellOptions.IsControlPlane"/> is <c>true</c>, because the control-plane
@@ -39,7 +39,8 @@ internal sealed class DirectoryChangeFeedService(
     IReplicatedDocumentApplier replicatedDocumentApplier,
     IDirectoryFeedCheckpoint feedCheckpoint,
     DirectoryReplicaHealth replicaHealth,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<CellOptions> cellOptions,
     IOptions<DirectoryClientOptions> directoryClientOptions,
     TimeProvider timeProvider,
@@ -47,9 +48,9 @@ internal sealed class DirectoryChangeFeedService(
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that prefixes the key of the lease that one replica takes for each poll window.
+    /// The name of the pass, which names the claim of each poll interval's window.
     /// </summary>
-    internal const string LeasePurpose = "directory-change-feed";
+    internal const string PassName = "directory-change-feed";
 
     /// <summary>
     /// The most changes that one page of the feed holds.
@@ -74,7 +75,8 @@ internal sealed class DirectoryChangeFeedService(
         replicatedDocumentApplier;
     private IDirectoryFeedCheckpoint FeedCheckpoint { get; } = feedCheckpoint;
     private DirectoryReplicaHealth ReplicaHealth { get; } = replicaHealth;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IOptions<CellOptions> CellOptionsAccessor { get; } = cellOptions;
     private IOptions<DirectoryClientOptions> Options { get; } = directoryClientOptions;
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -111,8 +113,8 @@ internal sealed class DirectoryChangeFeedService(
     }
 
     /// <summary>
-    /// Runs one pass, when this replica wins the pass's lease. A pass that fails is logged and run again at the next
-    /// interval.
+    /// Runs one pass, when this replica claims the poll interval's window. A pass that fails is logged and run again at
+    /// the next interval.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
@@ -134,7 +136,7 @@ internal sealed class DirectoryChangeFeedService(
     }
 
     /// <summary>
-    /// Runs one pass unless another replica holds the lease of the current poll window: applies the directory's changes
+    /// Runs one pass unless another replica claimed the current poll interval's window: applies the directory's changes
     /// after the highest sequence the cell has applied, page by page, raises the checkpoint to the last change applied
     /// after each page, then reconciles the mirrored teams' root keys when <see cref="RootKeyReconcileInterval"/> has
     /// passed. A change that loses a concurrency race is applied again, up to <see cref="ConcurrencyAttempts"/> times.
@@ -143,13 +145,18 @@ internal sealed class DirectoryChangeFeedService(
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     private async ValueTask RunCoreAsync(CancellationToken cancellationToken)
     {
-        // Replicas that run in one poll window share the key, so one of them runs the pass, and the lease expires at
-        // the window's end, so the next window's pass takes a lease of its own.
-        var pollInterval = PollInterval;
-        var window = TimeProvider.GetUtcNow().UtcTicks / pollInterval.Ticks;
-        var windowKey = $"{LeasePurpose}:{window}";
-        var leaseExpiresWhen = new DateTimeOffset((window + 1) * pollInterval.Ticks, TimeSpan.Zero);
-        if (!await ExpiringKeySet.TryAddAsync(windowKey, leaseExpiresWhen, cancellationToken))
+        // Replicas that run in one poll window claim the same name, so one of them runs the pass, and the next window's
+        // pass claims a window of its own.
+        var now = TimeProvider.GetUtcNow();
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            PollInterval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
             return;
 
         var after = await FeedCheckpoint.GetAppliedSequenceAsync(cancellationToken);

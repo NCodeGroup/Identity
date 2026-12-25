@@ -129,12 +129,13 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     [ADR-1408](1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md). A
     tenant's key reaches the tenant's master keys; any other owner's key reaches the owner's, those of every owner under
     it and every master key still under the key it names, so a team's key reaches its tenants.
-17. **Re-validation runs on one replica and the ring checks the rest.** `OwnerRootKeyValidationService` takes a lease
-    every `RetryInterval` and validates an `active` key every `ValidationInterval`, an `unavailable` or `removing` key
-    every `RetryInterval`. Every state change calls `IOwnerRootKeyChangeObserver`, whose OpenId.Core implementation
-    sends the tenant-changed command, evicting the tenant's keys on every replica. The ring unwraps an owner-rooted
-    master key again every `ValidationInterval` without cached material, refuses an `unavailable` owner and one whose
-    load failed for `RetryInterval`, so a revocation takes effect within `ValidationInterval` on every replica.
+17. **Re-validation runs on one replica and the ring checks the rest.** `OwnerRootKeyValidationService` runs on the one
+    replica that claims the window of each `RetryInterval` through NCode.Coordination's claim primitive and validates an
+    `active` key every `ValidationInterval`, an `unavailable` or `removing` key every `RetryInterval`. Every state
+    change calls `IOwnerRootKeyChangeObserver`, whose OpenId.Core implementation sends the tenant-changed command,
+    evicting the tenant's keys on every replica. The ring unwraps an owner-rooted master key again every
+    `ValidationInterval` without cached material, refuses an `unavailable` owner and one whose load failed for
+    `RetryInterval`, so a revocation takes effect within `ValidationInterval` on every replica.
 18. **The server fails closed.** `OwnerRootKeyUnavailableException` does not derive from `CryptographicException`, so
     development pruning never deletes a tenant-keyed owner's master keys. `OwnerRootKeyUnavailableEndpointFilter` on the
     management route group answers `503` with `Retry-After` and `retryAfterSeconds`

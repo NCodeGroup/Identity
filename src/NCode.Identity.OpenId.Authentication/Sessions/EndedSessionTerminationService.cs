@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -12,18 +14,17 @@ using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Authentication.Sessions;
 
 /// <summary>
 /// Terminates the sessions that ended while no request used them, every
 /// <see cref="EndedSessionTerminationOptions.Interval"/>, once the replica has materialized its platform. One replica
-/// runs each interval's pass: it reads the sessions that are not revoked and have ended in pages of
-/// <see cref="PageSize"/> sessions, and terminates each in the context of its tenant, which revokes the grants issued
-/// under it, notifies its relying parties, and audits the termination. A session that cannot be terminated, such as a
-/// malformed one, is logged and skipped, so the pass terminates the sessions after it. A pass that fails is logged and
-/// run again at the next interval.
+/// runs each interval's pass, the one that claims the interval's window through <see cref="PeriodicPassClaims"/>: it
+/// reads the sessions that are not revoked and have ended in pages of <see cref="PageSize"/> sessions, and terminates
+/// each in the context of its tenant, which revokes the grants issued under it, notifies its relying parties, and
+/// audits the termination. A session that cannot be terminated, such as a malformed one, is logged and skipped, so the
+/// pass terminates the sessions after it. A pass that fails is logged and run again at the next interval.
 /// </summary>
 // See ADR-1223 and ADR-1395.
 internal sealed class EndedSessionTerminationService(
@@ -33,16 +34,17 @@ internal sealed class EndedSessionTerminationService(
     IAmbientTenantAccessor ambientTenantAccessor,
     IOpenIdContextFactory openIdContextFactory,
     ISessionService sessionService,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<EndedSessionTerminationOptions> optionsAccessor,
     TimeProvider timeProvider,
     ILogger<EndedSessionTerminationService> logger
 ) : BackgroundService
 {
     /// <summary>
-    /// Contains the purpose that prefixes the key of the lease that one replica takes for each interval.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "ended-session-termination";
+    internal const string PassName = "ended-session-termination";
 
     /// <summary>
     /// The number of sessions read in one page.
@@ -56,7 +58,8 @@ internal sealed class EndedSessionTerminationService(
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
     private IOpenIdContextFactory OpenIdContextFactory { get; } = openIdContextFactory;
     private ISessionService SessionService { get; } = sessionService;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IOptions<EndedSessionTerminationOptions> OptionsAccessor { get; } = optionsAccessor;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ILogger<EndedSessionTerminationService> Logger { get; } = logger;
@@ -86,7 +89,7 @@ internal sealed class EndedSessionTerminationService(
     }
 
     /// <summary>
-    /// Terminates the sessions that ended while no request used them, unless another replica holds the lease of this
+    /// Terminates the sessions that ended while no request used them, unless another replica claimed the window of this
     /// interval. A pass that fails is logged and does not throw.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -97,13 +100,17 @@ internal sealed class EndedSessionTerminationService(
         {
             var now = TimeProvider.GetUtcNow();
 
-            // Replicas that run in one interval share the key, so one of them runs the pass. A pass that two replicas
-            // run anyway is harmless because each session is terminated once.
-            var interval = Options.Interval;
-            var window = now.UtcTicks / interval.Ticks;
-            var leaseKey = $"{LeasePurpose}:{window}";
-            var leaseExpiresWhen = new DateTimeOffset((window + 1) * interval.Ticks, TimeSpan.Zero);
-            if (!await ExpiringKeySet.TryAddAsync(leaseKey, leaseExpiresWhen, cancellationToken))
+            // Replicas that run in one interval claim the same window, so one of them runs the pass. A pass that two
+            // replicas run anyway is harmless because each session is terminated once.
+            var claimed = await PeriodicPassClaims.TryClaimAsync(
+                ClaimService,
+                HostOptions.Value,
+                PassName,
+                Options.Interval,
+                now,
+                cancellationToken
+            );
+            if (!claimed)
                 return;
 
             var count = 0;

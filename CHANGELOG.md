@@ -931,8 +931,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   provisioned. A provisioned key names the rollover in `PersistedSecret.ManagedBy` (`SecretManagers.TenantKeyRollover`,
   shown as `managedBy`), and a key an operator generated or imported through the management API is never retired,
   extended or removed. The seed applies the plan whenever the tenant is materialized, and `TenantKeyRolloverService`
-  applies it in the background every `OpenId:Tenant:KeyRollover:Interval` (one hour), one replica per interval under a
-  lease on the shared-state port that lasts half the interval, walking each enabled team's tenants under that team's
+  applies it in the background every `OpenId:Tenant:KeyRollover:Interval` (one hour), one replica per interval, the one
+  that claims the interval's window through NCode.Coordination, walking each enabled team's tenants under that team's
   effective settings (a team that is disabled, or beneath a disabled team, is skipped, and a team that fails is logged
   before the next one runs), each tenant in its own unit of work under its optimistic concurrency, and announces every
   tenant it changed so every replica serves its keys as they are. A team's settings reconciliation seeds a tenant whose
@@ -4503,14 +4503,15 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Master keys rotate, rekey on demand and are rewrapped and destroyed in the background.** An owner's active master
   key (the platform's or a tenant's) rotates after `SecretProtection:MasterKeys:RotationPeriod` (365 days) in a daily
-  pass that one replica runs under a lease, or at once through `POST /api/tenants/{tenantId}/encryption-keys/rekey` and
-  `POST /api/platform/encryption-keys/rekey`; `GET .../encryption-keys` reports the keys by id, version, state,
-  instants, root key provider and recovery key id, and carries no key material. The scopes are `read:encryption_keys`
-  and `update:encryption_keys` for a tenant and `read:platform_encryption_keys` and `update:platform_encryption_keys`
-  for the platform. A rekey within twice `RefreshInterval` of the owner's last rotation answers `409` with `Retry-After`
-  and the same wait in the problem's `retryAfterSeconds`, and one that loses a race to another rekey answers `412`, as
-  every management write that loses a race does. A rotation creates the successor's key material before it retires the
-  active key, and a store failure re-activates the retired key. Every replica reloads an owner's keys within
+  pass that one replica runs under a claim of its window, or at once through
+  `POST /api/tenants/{tenantId}/encryption-keys/rekey` and `POST /api/platform/encryption-keys/rekey`;
+  `GET .../encryption-keys` reports the keys by id, version, state, instants, root key provider and recovery key id, and
+  carries no key material. The scopes are `read:encryption_keys` and `update:encryption_keys` for a tenant and
+  `read:platform_encryption_keys` and `update:platform_encryption_keys` for the platform. A rekey within twice
+  `RefreshInterval` of the owner's last rotation answers `409` with `Retry-After` and the same wait in the problem's
+  `retryAfterSeconds`, and one that loses a race to another rekey answers `412`, as every management write that loses a
+  race does. A rotation creates the successor's key material before it retires the active key, and a store failure
+  re-activates the retired key. Every replica reloads an owner's keys within
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes) without a KMS call and drops a destroyed key, and a
   notification makes them reload at once. The data keys that a retired key wraps are rewrapped under the active key by
   `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients and its

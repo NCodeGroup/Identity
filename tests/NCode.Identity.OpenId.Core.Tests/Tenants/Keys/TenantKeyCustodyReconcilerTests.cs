@@ -1,10 +1,13 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -12,7 +15,6 @@ using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Tenants.Keys;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Tenants.Keys;
@@ -28,7 +30,9 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
-    private Mock<IExpiringKeySet> MockExpiringKeySet { get; }
+    private Mock<IClaimService> MockClaimService { get; }
+    private IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private FakeTimeProvider TimeProvider { get; } =
         new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
     private FakeLogger<TenantKeyCustodyReconciler> Logger { get; } = new();
@@ -43,7 +47,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
         MockStoreManager = CreateStrictMock<IStoreManager>();
         MockTenantStore = CreateStrictMock<ITenantStore>();
         MockAmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
-        MockExpiringKeySet = CreateStrictMock<IExpiringKeySet>();
+        MockClaimService = CreateStrictMock<IClaimService>();
 
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
@@ -54,30 +58,35 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
             .Setup(x => x.BeginUnscoped("tenant key custody reconciliation"))
             .Returns(Mock.Of<IDisposable>());
 
-        Reconciler = new TenantKeyCustodyReconciler(
+        Reconciler = CreateReconciler(MockClaimService.Object);
+    }
+
+    private TenantKeyCustodyReconciler CreateReconciler(IClaimService claimService) =>
+        new(
             MockTopology.Object,
             MockTenantDirectory.Object,
             MockStoreManagerFactory.Object,
             MockAmbientTenantAccessor.Object,
-            MockExpiringKeySet.Object,
+            claimService,
+            HostOptions,
             Options.Create(new CellOptions { Name = CellName }),
             TimeProvider,
             Logger
         );
-    }
 
-    private void SetupLease(bool acquired) =>
-        MockExpiringKeySet
+    private void SetupClaim(bool claimed) =>
+        MockClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.Is<string>(key =>
-                        key.StartsWith(TenantKeyCustodyReconciler.LeasePurpose + ":")
-                    ),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired);
+            .ReturnsAsync(claimed ? ClaimStatus.Claimed : ClaimStatus.Taken)
+            .Verifiable(Times.Once());
 
     private void SetupIncoming(params string[] tenantIds) =>
         MockTenantStore
@@ -143,18 +152,20 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
         var thirdPass = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        var leases = 0;
-        MockExpiringKeySet
+        var claims = 0;
+        MockClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
             .Returns(() =>
             {
-                switch (++leases)
+                switch (++claims)
                 {
                     case 1:
                         throw new InvalidOperationException("unreachable");
@@ -166,7 +177,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
                         break;
                 }
 
-                return ValueTask.FromResult(false);
+                return ValueTask.FromResult(ClaimStatus.Taken);
             })
             .Verifiable(Times.Exactly(3));
         using var reconciler = new TenantKeyCustodyReconciler(
@@ -174,7 +185,8 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
             MockTenantDirectory.Object,
             MockStoreManagerFactory.Object,
             MockAmbientTenantAccessor.Object,
-            MockExpiringKeySet.Object,
+            MockClaimService.Object,
+            HostOptions,
             Options.Create(
                 new CellOptions { Name = CellName, KeyCustodyReconcileInterval = interval }
             ),
@@ -192,7 +204,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
 
         Assert.NotNull(reconciler.ExecuteTask);
         Assert.True(reconciler.ExecuteTask.IsCompletedSuccessfully);
-        Assert.Equal(3, leases);
+        Assert.Equal(3, claims);
         Assert.Single(
             Logger.Collector.GetSnapshot(),
             x => x.Id.Id == EventIds.TenantKeyCustodyPassFailed
@@ -203,7 +215,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenTenantIsNoLongerIncoming_LeavesItsCustody()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1");
         SetupPlacement("t1", CellName);
         SetupStoredCustody("t1", TenantKeyCustody.Outgoing);
@@ -234,7 +246,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenTheSaveConflicts_LeavesTheTenantForTheNextPass()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1");
         SetupPlacement("t1", CellName);
         SetupStoredCustody("t1", TenantKeyCustody.Incoming);
@@ -268,7 +280,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenDirectoryPlacesTenantHere_SetsHeld()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1");
         SetupPlacement("t1", CellName);
         SetupStoredCustody("t1", TenantKeyCustody.Incoming);
@@ -295,7 +307,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenDirectoryPlacesTenantElsewhereOrNowhere_LeavesIncoming()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1", "t2");
         SetupPlacement("t1", OtherCell);
         SetupPlacement("t2", null);
@@ -318,7 +330,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenDirectoryUnavailable_SkipsThePass()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1", "t2");
         MockTenantDirectory
             .Setup(x => x.GetPlacementOrDefaultAsync("t1", It.IsAny<CancellationToken>()))
@@ -336,7 +348,7 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     public async Task ReconcileAsync_WhenOneTenantFails_HoldsTheNextTenant()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(true);
+        SetupClaim(true);
         SetupIncoming("t1", "t2");
         MockTenantDirectory
             .Setup(x => x.GetPlacementOrDefaultAsync("t1", It.IsAny<CancellationToken>()))
@@ -372,14 +384,15 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
     }
 
     [Fact]
-    public async Task ReconcileAsync_WithAConfiguredInterval_LeasesTheWindowOfThatLength()
+    public async Task ReconcileAsync_WithAConfiguredInterval_ClaimsTheWindowOfThatLength()
     {
         var reconciler = new TenantKeyCustodyReconciler(
             MockTopology.Object,
             MockTenantDirectory.Object,
             MockStoreManagerFactory.Object,
             MockAmbientTenantAccessor.Object,
-            MockExpiringKeySet.Object,
+            MockClaimService.Object,
+            HostOptions,
             Options.Create(
                 new CellOptions
                 {
@@ -391,26 +404,57 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
             Logger
         );
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        MockExpiringKeySet
+        var start = TimeProvider.GetUtcNow();
+        var length = TimeSpan.FromHours(1);
+        var window = new TimeWindow(start, length);
+        MockClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    new DateTimeOffset(2030, 1, 1, 1, 0, 0, TimeSpan.Zero),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(false);
+            .ReturnsAsync(ClaimStatus.Taken);
 
         await reconciler.ReconcileAsync(CancellationToken.None);
 
-        MockExpiringKeySet.VerifyAll();
+        MockClaimService.VerifyAll();
     }
 
     [Fact]
-    public async Task ReconcileAsync_WhenAnotherReplicaHoldsTheLease_DoesNothing()
+    public async Task ReconcileAsync_OnTwoNodes_RunsOncePerWindow()
     {
         MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
-        SetupLease(false);
+        SetupIncoming();
+        await using var coordination = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        var claimService = coordination.GetRequiredService<IClaimService>();
+        using var first = CreateReconciler(claimService);
+        using var second = CreateReconciler(claimService);
+
+        await first.ReconcileAsync(CancellationToken.None);
+        await second.ReconcileAsync(CancellationToken.None);
+        var interval = TimeSpan.FromMinutes(15);
+        TimeProvider.Advance(interval);
+        await second.ReconcileAsync(CancellationToken.None);
+
+        MockTenantStore.Verify(
+            x =>
+                x.ListTenantIdsByKeyCustodyAsync(
+                    TenantKeyCustody.Incoming,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Exactly(2)
+        );
+    }
+
+    [Fact]
+    public async Task ReconcileAsync_WhenAnotherReplicaClaimedTheWindow_DoesNothing()
+    {
+        MockTopology.SetupGet(x => x.HasDirectory).Returns(true);
+        SetupClaim(false);
 
         await Reconciler.ReconcileAsync(CancellationToken.None);
 
@@ -427,14 +471,6 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
 
         await Reconciler.ReconcileAsync(CancellationToken.None);
 
-        MockExpiringKeySet.Verify(
-            x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
-                    It.IsAny<CancellationToken>()
-                ),
-            Times.Never
-        );
+        Assert.Empty(MockClaimService.Invocations);
     }
 }

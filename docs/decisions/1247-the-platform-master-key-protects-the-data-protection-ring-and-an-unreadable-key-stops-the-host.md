@@ -64,13 +64,13 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
    has a repository, and the gate would then judge keys that an earlier run wrote under another master key. Each
    `HostApplicationFactory` uses its own in-memory `DeveloperDataProtectionDbContext`, and a bare test host uses an
    in-memory `XmlRepository`.
-8. **Rotation and destruction follow ADR-1407.** The platform master key rotates and is destroyed under those rules:
-   new ring keys and host data use the new version. An existing ring key is never re-encrypted
+8. **Rotation and destruction follow ADR-1407.** The platform master key rotates and is destroyed under those rules: new
+   ring keys and host data use the new version. An existing ring key is never re-encrypted
    (`DataProtectionKeyRingValueSource.RewrapAsync` rewraps nothing), so a retired version stays while a live ring key
    names it, and the warmup loads it. A host that protects its own data under the platform registers a protected-value
-   source for it. The maintenance lease is `master-key-maintenance:platform`. `GET /api/platform/encryption-keys` and
-   `POST /api/platform/encryption-keys/rekey` use the `platform_encryption_keys` scope family, authorized at the
-   platform node
+   source for it. The maintenance pass claims each interval's window under the name `master-key-maintenance`.
+   `GET /api/platform/encryption-keys` and `POST /api/platform/encryption-keys/rekey` use the `platform_encryption_keys`
+   scope family, authorized at the platform node
    ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)).
 9. **Developer key pruning starts the platform over.** Only with `DeveloperKeys:PruneUnreadableKeys=true`
    (`AddDeveloperKeyPruning()`, never an `IsDevelopment()` check, as

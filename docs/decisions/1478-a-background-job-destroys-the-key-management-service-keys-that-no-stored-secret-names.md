@@ -56,10 +56,11 @@ listed key that no stored secret names and that is older than a grace period.**
    page, CancellationToken)` pages, by surrogate id, the key identifiers of every stored `remote` secret of the
    provider, for every owner.
 4. **A hosted service dispatches the sweep.** `RemoteKeySweepService` (a `BackgroundService` in
-   `NCode.Identity.OpenId.Core`) waits for the platform, then at start and every `SweepInterval`, under the shared-state
-   lease `remote-key-sweep:platform` that lasts half the interval, dispatches one `RemoteKeySweepJob { Provider }` per
-   provider that creates keys through `IJobDispatcher`. The dispatch port gives each provider its own retries and lets
-   a durable dispatcher run it. A failed dispatch is logged, and the rest continue.
+   `NCode.Identity.OpenId.Core`) waits for the platform, then at start and every `SweepInterval`, on the one replica
+   that claims the interval's window through NCode.Coordination's claim primitive, dispatches one
+   `RemoteKeySweepJob { Provider }` per provider that creates keys through `IJobDispatcher`. The dispatch port gives
+   each provider its own retries and lets a durable dispatcher run it. A failed dispatch is logged, and the rest
+   continue.
 5. **A job handler sweeps one provider.** `RemoteKeySweepJobHandler` lists the provider's keys created at or before now
    minus `SweepGracePeriod`, only then reads every stored reference of that provider, and destroys each listed key that
    no reference names through `IRemoteSecretDestroyer.DestroyKeyAsync(RemoteKeyReference)`. Listing before reading

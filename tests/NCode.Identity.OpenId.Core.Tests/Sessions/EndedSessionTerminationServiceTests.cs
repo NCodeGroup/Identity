@@ -9,16 +9,19 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Moq.Protected;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 using Xunit;
+using ISessionService = NCode.Identity.OpenId.Authentication.Sessions.ISessionService;
 
 namespace NCode.Identity.OpenId.Core.Tests.Sessions;
 
@@ -26,11 +29,8 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 23, 12, 0, 30, TimeSpan.Zero);
 
-    private static string LeaseKey { get; } =
-        $"{EndedSessionTerminationService.LeasePurpose}:{Now.UtcTicks / TimeSpan.FromMinutes(1).Ticks}";
-
-    private static DateTimeOffset LeaseExpiresWhen { get; } =
-        new(2026, 10, 23, 12, 1, 0, TimeSpan.Zero);
+    private static TimeSpan Interval { get; } = TimeSpan.FromMinutes(1);
+    private static TimeWindow Window { get; } = TimeWindow.Containing(Now, Interval);
 
     private Mock<IMaterializedPlatformAccessor> MockMaterializedPlatformAccessor { get; }
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
@@ -39,7 +39,9 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     private Mock<IGrantStore> MockGrantStore { get; }
     private Mock<IOpenIdContextFactory> MockOpenIdContextFactory { get; }
     private Mock<ISessionService> MockSessionService { get; }
-    private Mock<IExpiringKeySet> MockExpiringKeySet { get; }
+    private Mock<IClaimService> MockClaimService { get; }
+    private IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private FakeTimeProvider TimeProvider { get; } = new(Now);
     private FakeLogger<EndedSessionTerminationService> Logger { get; } = new();
     private ServiceProvider RootServiceProvider { get; }
@@ -54,7 +56,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
         MockGrantStore = CreateStrictMock<IGrantStore>();
         MockOpenIdContextFactory = CreateStrictMock<IOpenIdContextFactory>();
         MockSessionService = CreateStrictMock<ISessionService>();
-        MockExpiringKeySet = CreateStrictMock<IExpiringKeySet>();
+        MockClaimService = CreateStrictMock<IClaimService>();
         RootServiceProvider = new ServiceCollection().BuildServiceProvider();
         Service = new EndedSessionTerminationService(
             MockMaterializedPlatformAccessor.Object,
@@ -63,7 +65,8 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
             MockAmbientTenantAccessor.Object,
             MockOpenIdContextFactory.Object,
             MockSessionService.Object,
-            MockExpiringKeySet.Object,
+            MockClaimService.Object,
+            HostOptions,
             Options.Create(new EndedSessionTerminationOptions()),
             TimeProvider,
             Logger
@@ -111,11 +114,18 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
         return mockContext;
     }
 
-    private void SetupLease(bool acquired, CancellationToken cancellationToken = default)
+    private void SetupClaim(bool claimed, CancellationToken cancellationToken = default)
     {
-        MockExpiringKeySet
-            .Setup(x => x.TryAddAsync(LeaseKey, LeaseExpiresWhen, cancellationToken))
-            .ReturnsAsync(acquired)
+        var name = PeriodicPassClaims.CreateName(
+            HostOptions.Value,
+            EndedSessionTerminationService.PassName
+        );
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        MockClaimService
+            .Setup(x =>
+                x.TryClaimAsync(name, Window, It.IsAny<TimeToLive>(), null, cancellationToken)
+            )
+            .ReturnsAsync(status)
             .Verifiable();
     }
 
@@ -198,9 +208,9 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     #region TerminateEndedSessionsAsync Tests
 
     [Fact]
-    public async Task TerminateEndedSessionsAsync_WhenAnotherReplicaHoldsTheLease_ReadsNoSessions()
+    public async Task TerminateEndedSessionsAsync_WhenAnotherReplicaClaimedTheWindow_ReadsNoSessions()
     {
-        SetupLease(acquired: false);
+        SetupClaim(claimed: false);
 
         await Service.TerminateEndedSessionsAsync(CancellationToken.None);
 
@@ -213,7 +223,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     [Fact]
     public async Task TerminateEndedSessionsAsync_TerminatesEachEndedSessionInItsTenantsContext()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStores();
         SetupPage(
             cursor: null,
@@ -231,7 +241,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     [Fact]
     public async Task TerminateEndedSessionsAsync_WhenATenantsContextCannotBeCreated_TerminatesTheOtherTenantsSessions()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStores();
         SetupPage(cursor: null, nextCursor: null, CreateGrant("t1", "s1"), CreateGrant("t2", "s3"));
         MockAmbientTenantAccessor
@@ -256,7 +266,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     [Fact]
     public async Task TerminateEndedSessionsAsync_WhenASessionIsMalformed_LogsItAndTerminatesTheTenantsOtherSessions()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStores();
         SetupPage(cursor: null, nextCursor: null, CreateGrant("t1", "s1"), CreateGrant("t1", "s2"));
         var mockContext = CreateContext();
@@ -284,7 +294,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         var cancellationToken = cancellationTokenSource.Token;
-        SetupLease(acquired: true, cancellationToken);
+        SetupClaim(claimed: true, cancellationToken);
         SetupStores();
         SetupPage(cursor: null, nextCursor: null, [CreateGrant("t1", "s1")], cancellationToken);
         var mockContext = CreateContext();
@@ -314,7 +324,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     [Fact]
     public async Task TerminateEndedSessionsAsync_WhenAPageHasANextCursor_ReadsTheNextPage()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStores();
         SetupPage(cursor: null, nextCursor: "next", CreateGrant("t1", "s1"));
         SetupPage(cursor: "next", nextCursor: null, CreateGrant("t2", "s3"));
@@ -327,7 +337,7 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
     [Fact]
     public async Task TerminateEndedSessionsAsync_WhenTheStoreFails_DoesNotThrow()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStores();
         MockGrantStore
             .Setup(x =>

@@ -362,16 +362,17 @@ material.
 | `ValidationInterval`                        | 1 hour   | How often an `active` key is probed, and how long a replica reuses master key material unwrapped under a tenant key before it unwraps it again. Between one minute and one day. |
 | `RetryInterval`                             | 1 minute | How often an `unavailable` or `removing` key is retried, and how long a replica refuses a tenant whose key failed before it tries again. Between one second and `ValidationInterval`. |
 
-**Failing closed.** One replica, under a lease, probes each key that comes due, and every state change reaches every
-replica through the tenant-change notification. A replica also unwraps a tenant-keyed master key again at least every
-`ValidationInterval`, with no cached material reused, so a revoked or destroyed key stops it within that interval even
-when no probe runs. A replica whose unwrap through the key fails logs the failure and refuses the tenant for
-`RetryInterval`; only a failed probe sets the stored state to `unavailable`. While a tenant's key is `unavailable`, the
-host reads and writes none of the tenant's secrets: the management API answers `503 Service Unavailable` with a
-`Retry-After`, and the same wait in the problem's `retryAfterSeconds`, for that tenant, a protocol request answers as
-for any unhandled failure, the host logs the failure, and the audit trail records `root_key.unavailable` (see
-[Audit records](../audit-records.md#root-keys)). The next successful probe restores the key (`root_key.restored`), and
-the tenant is readable again. Development pruning never deletes a tenant-keyed owner's master keys.
+**Failing closed.** One replica, the one that claims each interval's window, probes each key that comes due, and every
+state change reaches every replica through the tenant-change notification. A replica also unwraps a tenant-keyed master
+key again at least every `ValidationInterval`, with no cached material reused, so a revoked or destroyed key stops it
+within that interval even when no probe runs. A replica whose unwrap through the key fails logs the failure and refuses
+the tenant for `RetryInterval`; only a failed probe sets the stored state to `unavailable`. While a tenant's key is
+`unavailable`, the host reads and writes none of the tenant's secrets: the management API answers
+`503 Service Unavailable` with a `Retry-After`, and the same wait in the problem's `retryAfterSeconds`, for that tenant,
+a protocol request answers as for any unhandled failure, the host logs the failure, and the audit trail records
+`root_key.unavailable` (see [Audit records](../audit-records.md#root-keys)). The next successful probe restores the key
+(`root_key.restored`), and the tenant is readable again. Development pruning never deletes a tenant-keyed owner's master
+keys.
 
 **Backups.** A backup taken before the key was set holds the earlier master keys under the deployment's root key and
 their recovery copies, so the values in it stay readable to whoever holds that backup and the deployment's root key

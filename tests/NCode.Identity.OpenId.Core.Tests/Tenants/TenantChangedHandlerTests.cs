@@ -162,6 +162,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
             .Setup(x => x.SeedAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreatePersistedTenant())
             .Verifiable();
+        var notificationFailure = new InvalidOperationException("The notification failed.");
         MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
@@ -170,7 +171,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The notification failed."))
+            .ThrowsAsync(notificationFailure)
             .Verifiable();
 
         await Handler.HandleAsync(

@@ -141,6 +141,7 @@ public sealed class TeamChangedHandlerTests : IDisposable
     public async Task HandleAsync_WhenTheAnnouncementFails_CompletesTheChange()
     {
         SetupEviction();
+        var notificationFailure = new InvalidOperationException("The notification failed.");
         MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
@@ -149,7 +150,7 @@ public sealed class TeamChangedHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The notification failed."))
+            .ThrowsAsync(notificationFailure)
             .Verifiable();
 
         await Handler.HandleAsync(

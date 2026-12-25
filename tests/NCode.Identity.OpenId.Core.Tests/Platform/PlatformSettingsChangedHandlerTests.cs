@@ -109,6 +109,7 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
+        var notificationFailure = new InvalidOperationException("The notification failed.");
         MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
@@ -117,7 +118,7 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The notification failed."))
+            .ThrowsAsync(notificationFailure)
             .Verifiable();
 
         await Handler.HandleAsync(CreateCommand(), CancellationToken.None);

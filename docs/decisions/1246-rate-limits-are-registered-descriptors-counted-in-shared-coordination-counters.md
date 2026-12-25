@@ -84,11 +84,11 @@ in one batch of increments to the shared coordination counters, and a request ov
    `quota_tenant_token_requests_overage_per_day` and the meters `token_requests` and `token_requests_overage`. The order
    makes the address limit refuse before the tenant limit counts, and no per-minute refusal spends a quota.
 4. **Selectors.** The address selector counts an IPv6 address by its `/64`, the smallest block a host is usually
-   assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address. The client
-   selector counts only confidential clients, by client ID: a confidential client has proven its identity before the
-   limit is judged, and a public client's `client_id` is public (the address limit covers its callers). The tenant and
-   daily selectors count every request in one partition. Behind a proxy, a deployment must forward the client address
-   for the address limit to count callers, not the proxy.
+   assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address. The client selector
+   counts only confidential clients, by client ID: a confidential client has proven its identity before the limit is
+   judged, and a public client's `client_id` is public (the address limit covers its callers). The tenant and daily
+   selectors count every request in one partition. Behind a proxy, a deployment must forward the client address for the
+   address limit to count callers, not the proxy.
 5. **The per-minute limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`) merged
    with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others to
    tenants. The authority that writes a limit is
@@ -138,7 +138,8 @@ in one batch of increments to the shared coordination counters, and a request ov
     - A request admitted without the store counts as `store_unavailable` and still adds its usage meters.
     - The coordination store is a readiness dependency
       ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
-      the single-use key set fails closed without it.
+      the password and client-authentication attempt limiters count on the same coordination counters and fail closed
+      without it.
 11. **A catalog validates the descriptors.** The internal `IRateLimitDescriptorCatalog`, built on first use, throws an
     `InvalidOperationException` naming a misregistered descriptor: a blank or duplicate name, a blank stage, a window
     that is not positive, a missing selector, a key that names no registered `int` setting, a sliding window with an
@@ -167,9 +168,9 @@ in one batch of increments to the shared coordination counters, and a request ov
 
 ## Consequences
 
-- A stage costs one batch per 16 limits plus a read per sliding limit, on a networked provider a round trip each; a
-  package adds a limit by registering a descriptor, and a `request` limit adds an increment to the batch, not a round
-  trip.
+- A stage costs one batch per 16 limits plus the reads of its sliding limits, which are separate calls from the batch,
+  started together, so on a networked provider a stage costs one round trip for the reads and one per batch; a package
+  adds a limit by registering a descriptor, and a `request` limit adds an increment to the batch, not a round trip.
 - A package's stage judged inside an endpoint of the OpenID endpoint group is billed by the same filter; one judged
   elsewhere records its own usage through `ITenantUsageRecorder`.
 - A deployment of several replicas sets `Coordination:Provider` to a networked provider for its limits to hold across
@@ -190,11 +191,11 @@ in one batch of increments to the shared coordination counters, and a request ov
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
   The hosts compose NCode.Coordination through one package that binds the configured provider and requires each need's
   guarantees — the counters and the store's readiness
-- [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — daily quotas and the
-  bounded overage
+- [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — daily quotas and
+  the bounded overage
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
-- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md) — registered descriptors and
-  their catalog
+- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md) —
+  registered descriptors and their catalog
 - [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) —
   `ResetAsync` and the password limiter
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who

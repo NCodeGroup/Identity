@@ -71,7 +71,7 @@ the result.**
 ## Consequences
 
 - Every failed attempt costs a password hash whether or not the account exists, and the request rate limiter bounds the
-  rate ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)).
+  rate ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 - Tests record that the hasher verified the dummy hash, never the time, because elapsed time is flaky in a parallel run.
 - `IPasswordHasher` exposes `DummyPasswordHash`, which a custom hasher implements.
 
@@ -81,7 +81,8 @@ the result.**
   cannot be deduced from failed authentication.
 - [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) —
   the responses to a failed authentication are the same whether or not the account exists.
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — the request rate limiter.
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — the request rate
+  limiter.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — a locked-out user's
   password is not verified.
 - [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) — the limit on failed attempts.

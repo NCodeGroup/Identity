@@ -3192,7 +3192,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   default, which `AddIdentityServer` registers beside the in-process key set, and `AddValkey` registers in its place a
   Valkey adapter that runs `INCR` and `PEXPIRE` as one script, so every replica counts against one counter. It is the
   foundation of per-tenant rate limiting
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   issue [#84](https://github.com/NCodeGroup/Identity/issues/84)).
 
 - **Shared state holds versioned expiring values and membership indexes.** `IExpiringValueSet` stores an opaque,
@@ -3675,7 +3675,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   `RateLimitEndpointFilter` records the usage meters once the endpoint has run. A stage counts its limits in one
   `IncrementBatchAsync` call to NCode.Coordination's `ICounterService`, after one read of the previous window for each
   sliding limit, in the tenant's keyspace (`TenantKeyspaces`), and the `RateLimitExceeded` log event names the window
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [#232](https://github.com/NCodeGroup/Identity/issues/232),
   [#1197](https://github.com/NCodeGroup/Identity/issues/1197)).
 
@@ -3683,8 +3683,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   together to 100 ms and, after a failure, the limiter stops calling the store for 10 s, admitting every request
   uncounted (`store_unavailable`) before trying it again. The failure that opens the pause logs one warning and the
   answer that ends it logs one information message (`RateLimitStoreRecovered`), so an outage is logged once per replica.
-  The coordination store stays a readiness dependency, since single-use state fails closed without it
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)).
+  The coordination store stays a readiness dependency, since the password and client-authentication attempt limiters
+  count on the same counters and fail closed without it
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 - **Per-tenant daily quotas.** Two tenant settings bound a tenant's consumption per UTC calendar day for plan tiers:
   `quota_tenant_requests_per_day` (requests to its metered protocol endpoints, judged after the per-minute rate limits)
@@ -6605,7 +6606,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   counters with a two-window sliding estimate, so the limits hold across replicas that share a store. A refused request
   is answered `429 Too Many Requests` with `temporarily_unavailable`, `Retry-After`, and `Cache-Control: no-store`, and
   is neither handled nor audited
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [ADR-1418](docs/decisions/1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md),
   [#84](https://github.com/NCodeGroup/Identity/issues/84), [#563](https://github.com/NCodeGroup/Identity/issues/563)).
 

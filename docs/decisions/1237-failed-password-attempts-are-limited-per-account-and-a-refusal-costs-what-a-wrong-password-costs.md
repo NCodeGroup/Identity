@@ -9,7 +9,7 @@
 The interactive sign-in, the password grant and the self-service change of a password
 ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md))
 verify a password as often as they are asked, so a password can be guessed without end. The request rate limiter
-([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) counts requests per
+([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) counts requests per
 tenant, per address and per client, never per account, so a guesser that spreads its attempts across addresses is not
 limited by it.
 
@@ -122,7 +122,7 @@ user name.**
     to live of that increment, and resetting a counter that is absent or expired does nothing.
 12. **A failure of the counter store fails closed.** `DefaultPasswordAttemptLimiter` lets the exception propagate, so
     the sign-in, the grant or the change fails. The request rate limiter fails open, because it guards capacity
-    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)); this limit is
+    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)); this limit is
     a security control, and an outage of the coordination store must not lift it.
 13. **The ASP.NET Core Identity adapter keeps its own meaning of lockout.** It never calls `AccessFailedAsync`, and
     Identity's lockout means that the account is disabled
@@ -178,7 +178,7 @@ user name.**
   attempts.
 - [OWASP ASVS 5.0 V6](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md) — V6.3.8, valid users
   cannot be deduced from failed authentication.
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — the shared
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — the shared
   coordination counters and the tenant's keyspace.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the
   lockout of ASP.NET Core Identity is a disabled account.

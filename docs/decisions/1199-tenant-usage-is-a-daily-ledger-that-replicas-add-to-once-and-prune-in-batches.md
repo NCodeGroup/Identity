@@ -40,10 +40,10 @@ prunes the days past retention in bounded batches.**
    `token_requests`, `requests_overage` and `token_requests_overage` (`TenantUsageMeters`), and a package records its
    own through `ITenantUsageRecorder.Record`, which refuses a name the ledger cannot store, so a bad name fails at its
    caller rather than at every flush.
-3. **Every tenant is metered, with or without a quota.** `RateLimitEndpointFilter` records the meters that the
-   limiter's stages added once the endpoint has run, unless a stage refused the request
-   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)). Public metadata and
-   refused requests are not usage. Each meter is recorded at most once per request.
+3. **Every tenant is metered, with or without a quota.** `RateLimitEndpointFilter` records the meters that the limiter's
+   stages added once the endpoint has run, unless a stage refused the request
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). Public metadata
+   and refused requests are not usage. Each meter is recorded at most once per request.
 4. **Replicas count in memory and add to the ledger.** `ITenantUsageRecorder.Record` increments an in-memory count
    under a lock and costs no I/O on the request path. `TenantUsageFlushService` drains the counts every
    `TenantUsageOptions.FlushInterval` (one minute) in batches of 256 rows, each read with one query per day and saved as
@@ -125,7 +125,7 @@ prunes the days past retention in bounded batches.**
   protocol metrics
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — daily quotas and
   the overage meters
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — rate-limit stages
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — rate-limit stages
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) and
   [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — teams and team paths
 - `src/NCode.Identity.OpenId.Authentication/Usage/`,

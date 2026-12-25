@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Contexts;
@@ -12,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Clients;
 
-public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
+public sealed class DefaultClientAssertionReplayCacheTests : BaseTests, IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
 
@@ -22,26 +23,14 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
 
     private ServiceProvider ServiceProvider { get; }
 
-    private OpenIdContext Context { get; }
-
     public DefaultClientAssertionReplayCacheTests()
     {
         ServiceProvider = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
-
-        var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.Setup(x => x.TenantId).Returns("tenant-1");
-
-        var mockContext = CreateStrictMock<OpenIdContext>();
-        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object);
-        Context = mockContext.Object;
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            ServiceProvider.Dispose();
-        base.Dispose(disposing);
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await ServiceProvider.DisposeAsync();
 
     /// <summary>
     /// Creates a replay cache as one node of the deployment, sharing the provider with every other node.
@@ -53,23 +42,35 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
         return new DefaultClientAssertionReplayCache(occurrences, keyspaces, TimeProvider);
     }
 
-    private ValueTask<bool> RecordAsync(
+    private OpenIdContext CreateContext()
+    {
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        mockTenant.Setup(x => x.TenantId).Returns("tenant-1").Verifiable();
+
+        var mockContext = CreateStrictMock<OpenIdContext>();
+        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        return mockContext.Object;
+    }
+
+    private static ValueTask<bool> RecordAsync(
         DefaultClientAssertionReplayCache cache,
+        OpenIdContext context,
         string clientId,
         DateTimeOffset expiresWhen,
         CancellationToken cancellationToken = default
-    ) => cache.TryRecordAsync(Context, clientId, "jti-1", expiresWhen, cancellationToken);
+    ) => cache.TryRecordAsync(context, clientId, "jti-1", expiresWhen, cancellationToken);
 
     #region TryRecordAsync Tests
 
     [Fact]
     public async Task TryRecordAsync_WhenAnotherNodeRecordedTheAssertion_RefusesIt()
     {
+        var context = CreateContext();
         var nodeA = CreateNode();
         var nodeB = CreateNode();
 
-        var first = await RecordAsync(nodeA, "client-1", ExpiresWhen);
-        var second = await RecordAsync(nodeB, "client-1", ExpiresWhen);
+        var first = await RecordAsync(nodeA, context, "client-1", ExpiresWhen);
+        var second = await RecordAsync(nodeB, context, "client-1", ExpiresWhen);
 
         Assert.True(first);
         Assert.False(second);
@@ -78,10 +79,11 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
     [Fact]
     public async Task TryRecordAsync_ScopesTheAssertionByClient()
     {
+        var context = CreateContext();
         var cache = CreateNode();
 
-        var first = await RecordAsync(cache, "client-1", ExpiresWhen);
-        var otherClient = await RecordAsync(cache, "client-2", ExpiresWhen);
+        var first = await RecordAsync(cache, context, "client-1", ExpiresWhen);
+        var otherClient = await RecordAsync(cache, context, "client-2", ExpiresWhen);
 
         Assert.True(first);
         Assert.True(otherClient);
@@ -90,10 +92,11 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
     [Fact]
     public async Task TryRecordAsync_WhenTheAssertionHasNoExpiry_RecordsItOnce()
     {
+        var context = CreateContext();
         var cache = CreateNode();
 
-        var first = await RecordAsync(cache, "client-1", DateTimeOffset.MaxValue);
-        var second = await RecordAsync(cache, "client-1", DateTimeOffset.MaxValue);
+        var first = await RecordAsync(cache, context, "client-1", DateTimeOffset.MaxValue);
+        var second = await RecordAsync(cache, context, "client-1", DateTimeOffset.MaxValue);
 
         Assert.True(first);
         Assert.False(second);
@@ -102,13 +105,45 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
     [Fact]
     public async Task TryRecordAsync_WhenTheAssertionHasExpired_RefusesIt()
     {
+        var context = CreateStrictMock<OpenIdContext>().Object;
         var cache = CreateNode();
 
         var expired = Now.AddSeconds(-1);
 
-        var recorded = await RecordAsync(cache, "client-1", expired);
+        var recorded = await RecordAsync(cache, context, "client-1", expired);
 
         Assert.False(recorded);
+    }
+
+    [Fact]
+    public async Task TryRecordAsync_WhenTheProviderFails_Throws()
+    {
+        var context = CreateContext();
+        var failure = new InvalidOperationException("provider unavailable");
+        var mockOccurrences = CreateStrictMock<IOccurrenceService>();
+        mockOccurrences
+            .Setup(x =>
+                x.TryRecordAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws(failure)
+            .Verifiable();
+        var keyspaces = SingleNodeCoordination.CreateTenantKeyspaces();
+        var cache = new DefaultClientAssertionReplayCache(
+            mockOccurrences.Object,
+            keyspaces,
+            TimeProvider
+        );
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await RecordAsync(cache, context, "client-1", ExpiresWhen)
+        );
+
+        Assert.Same(failure, thrown);
     }
 
     #endregion

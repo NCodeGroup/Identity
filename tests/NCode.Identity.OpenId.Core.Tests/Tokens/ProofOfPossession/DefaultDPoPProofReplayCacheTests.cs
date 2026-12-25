@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Tokens.ProofOfPossession;
 using NCode.Identity.OpenId.Contexts;
@@ -12,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Tokens.ProofOfPossession;
 
-public sealed class DefaultDPoPProofReplayCacheTests : BaseTests
+public sealed class DefaultDPoPProofReplayCacheTests : BaseTests, IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
 
@@ -27,12 +28,9 @@ public sealed class DefaultDPoPProofReplayCacheTests : BaseTests
         ServiceProvider = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            ServiceProvider.Dispose();
-        base.Dispose(disposing);
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await ServiceProvider.DisposeAsync();
 
     /// <summary>
     /// Creates a replay cache as one node of the deployment, sharing the provider with every other node.
@@ -55,10 +53,10 @@ public sealed class DefaultDPoPProofReplayCacheTests : BaseTests
     private OpenIdContext CreateContext(string tenantId)
     {
         var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.Setup(x => x.TenantId).Returns(tenantId);
+        mockTenant.Setup(x => x.TenantId).Returns(tenantId).Verifiable();
 
         var mockContext = CreateStrictMock<OpenIdContext>();
-        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object);
+        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
         return mockContext.Object;
     }
 
@@ -121,6 +119,58 @@ public sealed class DefaultDPoPProofReplayCacheTests : BaseTests
         var recorded = await RecordAsync(cache, context, "thumbprint-1", Now);
 
         Assert.False(recorded);
+    }
+
+    [Fact]
+    public async Task TryRecordAsync_WhenTheProviderFails_Throws()
+    {
+        var context = CreateContext("tenant-1");
+        var failure = new InvalidOperationException("provider unavailable");
+        var mockOccurrences = CreateStrictMock<IOccurrenceService>();
+        mockOccurrences
+            .Setup(x =>
+                x.TryRecordAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws(failure)
+            .Verifiable();
+        var keyspaces = SingleNodeCoordination.CreateTenantKeyspaces();
+        var cache = new DefaultDPoPProofReplayCache(
+            mockOccurrences.Object,
+            keyspaces,
+            TimeProvider
+        );
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await RecordAsync(cache, context, "thumbprint-1", ExpiresWhen)
+        );
+
+        Assert.Same(failure, thrown);
+    }
+
+    [Fact]
+    public async Task TryRecordAsync_WhenPresentedConcurrently_RecordsTheProofExactlyOnce()
+    {
+        const int presentations = 8;
+        var context = CreateContext("tenant-1");
+        var gate = new TaskCompletionSource();
+        var nodes = Enumerable.Range(0, presentations).Select(_ => CreateNode()).ToArray();
+
+        var tasks = nodes
+            .Select(async node =>
+            {
+                await gate.Task;
+                return await RecordAsync(node, context, "thumbprint-1", ExpiresWhen);
+            })
+            .ToArray();
+        gate.SetResult();
+        var results = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(1, results.Count(recorded => recorded));
     }
 
     #endregion

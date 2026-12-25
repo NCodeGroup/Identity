@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Tokens.ProofOfPossession;
 using NCode.Identity.OpenId.Contexts;
@@ -12,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Tokens.ProofOfPossession;
 
-public sealed class DefaultDPoPNonceServiceTests : BaseTests
+public sealed class DefaultDPoPNonceServiceTests : BaseTests, IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
 
@@ -25,12 +26,9 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
         ServiceProvider = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            ServiceProvider.Dispose();
-        base.Dispose(disposing);
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await ServiceProvider.DisposeAsync();
 
     /// <summary>
     /// Creates a nonce service as one node of the deployment, sharing the provider with every other node.
@@ -45,10 +43,10 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
     private OpenIdContext CreateContext(string tenantId)
     {
         var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.Setup(x => x.TenantId).Returns(tenantId);
+        mockTenant.Setup(x => x.TenantId).Returns(tenantId).Verifiable();
 
         var mockContext = CreateStrictMock<OpenIdContext>();
-        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object);
+        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
         return mockContext.Object;
     }
 
@@ -63,8 +61,46 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
         var first = await service.IssueNonceAsync(context, CancellationToken.None);
         var second = await service.IssueNonceAsync(context, CancellationToken.None);
 
-        Assert.Equal(32, first.Length);
         Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task IssueNonceAsync_ReturnsA32CharacterNonce()
+    {
+        var context = CreateContext("tenant-1");
+        var service = CreateNode();
+
+        var nonce = await service.IssueNonceAsync(context, CancellationToken.None);
+
+        Assert.Equal(32, nonce.Length);
+    }
+
+    [Fact]
+    public async Task IssueNonceAsync_WhenTheProviderFails_Throws()
+    {
+        var context = CreateContext("tenant-1");
+        var failure = new InvalidOperationException("provider unavailable");
+        var mockRecords = CreateStrictMock<IRecordService>();
+        mockRecords
+            .Setup(x =>
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws(failure)
+            .Verifiable();
+        var keyspaces = SingleNodeCoordination.CreateTenantKeyspaces();
+        var service = new DefaultDPoPNonceService(mockRecords.Object, keyspaces);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await service.IssueNonceAsync(context, CancellationToken.None)
+        );
+
+        Assert.Same(failure, thrown);
     }
 
     #endregion
@@ -124,6 +160,46 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
         var valid = await service.ValidateNonceAsync(context, nonce, CancellationToken.None);
 
         Assert.False(valid);
+    }
+
+    [Fact]
+    public async Task ValidateNonceAsync_WhenJustBeforeFiveMinutesPassed_AcceptsTheNonce()
+    {
+        var context = CreateContext("tenant-1");
+        var service = CreateNode();
+        var almostLifetime = TimeSpan.FromMinutes(5) - TimeSpan.FromTicks(1);
+
+        var nonce = await service.IssueNonceAsync(context, CancellationToken.None);
+        TimeProvider.Advance(almostLifetime);
+        var valid = await service.ValidateNonceAsync(context, nonce, CancellationToken.None);
+
+        Assert.True(valid);
+    }
+
+    [Fact]
+    public async Task ValidateNonceAsync_WhenTheProviderFails_Throws()
+    {
+        var context = CreateContext("tenant-1");
+        var failure = new InvalidOperationException("provider unavailable");
+        var mockRecords = CreateStrictMock<IRecordService>();
+        mockRecords
+            .Setup(x =>
+                x.ReadAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws(failure)
+            .Verifiable();
+        var keyspaces = SingleNodeCoordination.CreateTenantKeyspaces();
+        var service = new DefaultDPoPNonceService(mockRecords.Object, keyspaces);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await service.ValidateNonceAsync(context, "nonce-1", CancellationToken.None)
+        );
+
+        Assert.Same(failure, thrown);
     }
 
     [Fact]

@@ -36,7 +36,9 @@ internal static class SingleNodeCoordination
             builder.AddInProcessProvider().UseSingleNode().Bind(binding)
         );
 
-        return serviceCollection.BuildServiceProvider();
+        return serviceCollection.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
+        );
     }
 
     /// <summary>

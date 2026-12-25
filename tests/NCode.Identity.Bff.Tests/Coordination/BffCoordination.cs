@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.Bff.Sessions;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.Bff.Tests.Coordination;
 
@@ -41,7 +40,7 @@ internal static class BffCoordination
     }
 
     /// <summary>
-    /// Builds a service provider that holds the in-process provider on a single node and the in-process value set.
+    /// Builds a service provider that holds the in-process provider on a single node.
     /// </summary>
     /// <param name="timeProvider">The clock that the provider expires records and set members by.</param>
     /// <returns>The service provider.</returns>
@@ -50,14 +49,12 @@ internal static class BffCoordination
         var serviceCollection = new ServiceCollection();
         var options = new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true };
         serviceCollection.AddSingleton(timeProvider);
-        serviceCollection.AddSharedStateServices().AddInProcessExpiringValueSet();
         AddSingleNodeCoordination(serviceCollection);
         return serviceCollection.BuildServiceProvider(options);
     }
 
     /// <summary>
-    /// Creates a session store over the provider's records, sets and value set. Two stores over one provider act as two
-    /// nodes.
+    /// Creates a session store over the provider's records and sets. Two stores over one provider act as two nodes.
     /// </summary>
     /// <param name="provider">The service provider that holds the in-process provider.</param>
     /// <returns>The session store.</returns>
@@ -65,10 +62,9 @@ internal static class BffCoordination
     {
         var records = provider.GetRequiredService<IRecordService>();
         var sets = provider.GetRequiredService<ISetService>();
-        var values = provider.GetRequiredService<IExpiringValueSet>();
         var hostOptions = provider.GetRequiredService<IOptions<CoordinationHostOptions>>();
         var timeProvider = provider.GetRequiredService<TimeProvider>();
-        return new DefaultBffSessionStore(records, sets, values, hostOptions, timeProvider);
+        return new DefaultBffSessionStore(records, sets, hostOptions, timeProvider);
     }
 
     /// <summary>

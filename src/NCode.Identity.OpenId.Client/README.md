@@ -13,8 +13,8 @@ requests.
 rings of the top-level `KeyRings` section, from PEM files and from keys a key management service holds, when the host
 starts, and `AddClientAuthenticator(…)` registers a client authentication method.
 
-Logout-token validation records each handled token in the shared `IExpiringKeySet`, so the host registers a shared-state
-adapter: the in-process one for one replica, Valkey for several.
+Logout-token validation records each handled token in a record of NCode.Coordination's `IRecordService`, so the host
+composes coordination and names its cluster, as `AddIdentityCoordination` does.
 
 ## Related Packages
 

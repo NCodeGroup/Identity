@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Client.Authentication;
 using NCode.Identity.OpenId.Client.Authorization;
 using NCode.Identity.OpenId.Client.Discovery;
@@ -15,7 +16,6 @@ using NCode.Identity.OpenId.Client.Options;
 using NCode.Identity.OpenId.Client.ProofOfPossession;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Identity.OpenId.Client.UserInfo;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -84,7 +84,8 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     )
     {
         JwtBuilder.AddOpenIdClientLibrary();
-        Services.AddSingleton(new Mock<IExpiringKeySet>(MockBehavior.Strict).Object);
+        var recordService = new Mock<IRecordService>(MockBehavior.Strict).Object;
+        Services.AddSingleton(recordService);
 
         var descriptor = Assert.Single(Services, x => x.ServiceType == serviceType);
         Assert.Equal(implementationType, descriptor.ImplementationType);

@@ -3,8 +3,9 @@
 
 using System.Globalization;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
-using NCode.Identity.SharedState;
+using NCode.Coordination;
 using NCode.Jose;
 using NCode.Jose.Json;
 using NCode.Jwt.Profiles;
@@ -14,21 +15,31 @@ namespace NCode.Identity.OpenId.Client.Tokens;
 /// <summary>
 /// Provides a default implementation of <see cref="ILogoutTokenValidator"/> that first decrypts an encrypted logout
 /// token with the client's keys, then verifies its signature with the provider's signing keys, checks its claims
-/// (OpenID Connect Back-Channel Logout 1.0 §2.6) and refuses a token whose <c>jti</c> is already recorded;
-/// <see cref="TryRecordHandledAsync"/> records it.
+/// (OpenID Connect Back-Channel Logout 1.0 §2.6) and refuses a token whose <c>jti</c> has a record in the
+/// <see cref="IRecordService"/>; <see cref="TryRecordHandledAsync"/> creates that record, once, until the token's
+/// expiry plus the clock skew.
 /// </summary>
 // See ADR-1274.
 internal class DefaultLogoutTokenValidator(
     IProviderMetadataResolver metadataResolver,
     ProviderJwtValidator providerJwtValidator,
-    IExpiringKeySet expiringKeySet
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
+    TimeProvider timeProvider
 ) : ILogoutTokenValidator
 {
     private const string ReplayKeyPurpose = "logout_token_jti";
 
+    /// <summary>
+    /// Contains the segment after the host's keyspace that holds the client's records.
+    /// </summary>
+    internal const string KeyspaceSegment = "client";
+
     private IProviderMetadataResolver MetadataResolver { get; } = metadataResolver;
     private ProviderJwtValidator ProviderJwtValidator { get; } = providerJwtValidator;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IRecordService RecordService { get; } = recordService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
     public async ValueTask<LogoutTokenValidationResult> ValidateAsync(
@@ -88,7 +99,12 @@ internal class DefaultLogoutTokenValidator(
             );
 
         var replayKey = CreateReplayKey(issuer, registration.ClientId, jti);
-        if (await ExpiringKeySet.ContainsAsync(replayKey, cancellationToken))
+        var replayRecord = await RecordService.ReadAsync(
+            replayKey,
+            options: null,
+            cancellationToken
+        );
+        if (replayRecord is not null)
             return Fail(
                 TokenValidationFailureCodes.TokenReplayed,
                 "The logout token has already been handled."
@@ -98,7 +114,7 @@ internal class DefaultLogoutTokenValidator(
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> TryRecordHandledAsync(
+    public async ValueTask<bool> TryRecordHandledAsync(
         ClientRegistration registration,
         LogoutTokenValidationResult result,
         CancellationToken cancellationToken
@@ -113,15 +129,37 @@ internal class DefaultLogoutTokenValidator(
                 nameof(result)
             );
 
+        // A token that expires past the longest time to live is guarded for that long, which outlasts any real one.
+        var clockSkew = ProviderJwtValidator.ClockSkew;
+        var now = TimeProvider.GetUtcNow();
+        var latestExpiry = now + TimeToLive.MaxDuration - clockSkew;
+        var expiresAt = result.ExpiresAt < latestExpiry ? result.ExpiresAt : latestExpiry;
+        if (!TimeToLive.TryCreateUntil(expiresAt, now, clockSkew, out var timeToLive))
+            return false;
+
         var replayKey = CreateReplayKey(result.Issuer, registration.ClientId, result.TokenId);
-        return ExpiringKeySet.TryAddAsync(
+        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var created = await RecordService.CreateAsync(
             replayKey,
-            result.ExpiresAt + ProviderJwtValidator.ClockSkew,
+            ReadOnlyMemory<byte>.Empty,
+            lifetime,
+            options: null,
             cancellationToken
         );
+        return created.IsWritten;
     }
 
-    private static string CreateReplayKey(string issuer, string clientId, string jti)
+    /// <summary>
+    /// Creates the coordination key of the replay record for one logout token.
+    /// </summary>
+    /// <param name="issuer">The issuer of the logout token.</param>
+    /// <param name="clientId">The identifier of the client the logout token is for.</param>
+    /// <param name="jti">The <c>jti</c> claim of the logout token.</param>
+    /// <returns>
+    /// A key in the host's keyspace, under the <c>client</c> segment, named by the SHA-256 digest of the issuer, client
+    /// and <paramref name="jti"/>. The host options are read on use.
+    /// </returns>
+    private CoordinationKey CreateReplayKey(string issuer, string clientId, string jti)
     {
         var material = string.Create(
             CultureInfo.InvariantCulture,
@@ -131,10 +169,15 @@ internal class DefaultLogoutTokenValidator(
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
         var materialBytes = SecureEncoding.UTF8.GetBytes(material);
         SHA256.HashData(materialBytes, digest);
+        var encodedDigest = BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.HexLower);
 
-        return ReplayKeyPurpose
-            + ":"
-            + BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.HexLower);
+        // Built on use, so composing the validator never reads the host options.
+        var options = HostOptions.Value;
+        var keyspace = new Keyspace(
+            options.Cluster,
+            [.. options.KeyspaceSegments, KeyspaceSegment]
+        );
+        return keyspace.CreateKey(ReplayKeyPurpose, encodedDigest);
     }
 
     private static LogoutTokenValidationResult Fail(string failureCode, string reason) =>

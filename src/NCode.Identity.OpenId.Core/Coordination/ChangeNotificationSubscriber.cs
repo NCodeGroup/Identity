@@ -47,9 +47,15 @@ internal sealed class ChangeNotificationSubscriber(
         return Task.WhenAll(subscriptions);
     }
 
+    /// <summary>
+    /// Keeps this node subscribed to one topic until it stops: it opens the subscription, hands each notification to
+    /// the handlers of the topic, and after a failure, including one that builds the topic's key, logs it and opens the
+    /// subscription again after <see cref="RetryDelay"/>. The provider starts each new subscription with a resync.
+    /// </summary>
+    /// <param name="topic">The name of the topic to subscribe to.</param>
+    /// <param name="stoppingToken">Signals that the host is stopping.</param>
     private async ValueTask SubscribeAsync(string topic, CancellationToken stoppingToken)
     {
-        var key = Topics.ForTopic(topic);
         var topicHandlers = Handlers.Where(handler =>
             string.Equals(handler.Topic, topic, StringComparison.Ordinal)
         );
@@ -59,6 +65,7 @@ internal sealed class ChangeNotificationSubscriber(
         {
             try
             {
+                var key = Topics.ForTopic(topic);
                 var notifications = NotificationService.SubscribeAsync(
                     key,
                     options: null,
@@ -89,6 +96,16 @@ internal sealed class ChangeNotificationSubscriber(
         }
     }
 
+    /// <summary>
+    /// Hands one notification to each handler of its topic in turn: a resync goes to
+    /// <see cref="IChangeNotificationHandler.HandleResyncAsync"/> and a message to
+    /// <see cref="IChangeNotificationHandler.HandleAsync"/>. A handler that fails is logged and the
+    /// next handler still runs; only a cancellation the host requested ends the dispatch.
+    /// </summary>
+    /// <param name="topic">The name of the topic the notification arrived on.</param>
+    /// <param name="handlersOfTopic">The handlers registered for the topic.</param>
+    /// <param name="notification">The notification to deliver.</param>
+    /// <param name="cancellationToken">Signals that the host is stopping.</param>
     private async ValueTask DispatchAsync(
         string topic,
         IReadOnlyList<IChangeNotificationHandler> handlersOfTopic,

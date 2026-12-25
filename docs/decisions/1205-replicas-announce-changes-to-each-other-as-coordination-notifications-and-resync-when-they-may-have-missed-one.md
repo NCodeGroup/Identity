@@ -95,7 +95,7 @@ so a replica learns of a gap without guessing at one.
 
 - A deployment of several replicas announces its changes through the coordination provider it already configures. With
   the in-process provider a change reaches the replica's own handlers, and that provider declares a single node.
-- A change reaches every replica at once, and a replica that may have missed one revalidates when the provider says
+- - A change reaches every replica at once, and a replica that may have missed one revalidates when the provider says
   so.
 - A provider outage fails no management write: the publisher logs the failure and the replicas converge as decision 7
   describes.

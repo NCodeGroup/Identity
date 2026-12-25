@@ -7,12 +7,12 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Represents a mediator command that announces a committed change to a tenant: its record, its settings, or its secrets
-/// changed, or it was deleted. Every registered handler runs. The default handler evicts the tenant from this
+/// Represents a mediator command that announces a committed change to a tenant: its record, its settings, or its
+/// secrets changed, or it was deleted. Every registered handler runs. The default handler evicts the tenant from this
 /// replica's <see cref="IOpenIdTenantCache"/>, so the change takes effect at once, announces the change as a change
-/// notification on the <c>tenant-changed</c> topic so that every other replica evicts the tenant too, and re-seeds the tenant when its
-/// settings changed, so a key its new settings require is provisioned without waiting for the tenant to be
-/// materialized again. Send it after the change commits; handlers must be idempotent, because one change may be
+/// notification on the <c>tenant-changed</c> topic so that every other replica evicts the tenant too, and re-seeds the
+/// tenant when its settings changed, so a key its new settings require is provisioned without waiting for the tenant to
+/// be materialized again. Send it after the change commits; handlers must be idempotent, because one change may be
 /// announced more than once.
 /// </summary>
 /// <param name="TenantId">The identifier of the tenant that changed.</param>

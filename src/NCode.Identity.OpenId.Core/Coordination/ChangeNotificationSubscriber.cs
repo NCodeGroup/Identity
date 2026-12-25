@@ -97,10 +97,10 @@ internal sealed class ChangeNotificationSubscriber(
     }
 
     /// <summary>
-    /// Hands one notification to each handler of its topic in turn: a resync goes to
-    /// <see cref="IChangeNotificationHandler.HandleResyncAsync"/> and a message to
-    /// <see cref="IChangeNotificationHandler.HandleAsync"/>. A handler that fails is logged and the
-    /// next handler still runs; only a cancellation the host requested ends the dispatch.
+    /// Hands one notification to each handler of its topic in turn: a resync goes to <see
+    /// cref="IChangeNotificationHandler.HandleResyncAsync"/> and a message to <see
+    /// cref="IChangeNotificationHandler.HandleAsync"/>. A handler that fails is logged and the next handler still runs;
+    /// only a cancellation the host requested ends the dispatch.
     /// </summary>
     /// <param name="topic">The name of the topic the notification arrived on.</param>
     /// <param name="handlersOfTopic">The handlers registered for the topic.</param>

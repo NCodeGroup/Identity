@@ -53,17 +53,17 @@ user name.**
    tenant's identifier, and the management API clears the count of the addressed tenant without materializing it.
    `DefaultPasswordAttemptLimiter` is registered by `AddPasswordServices()`. The limiter sits above
    `ILocalAccountStore`, so it applies to every store.
-2. **One counter holds the failures of one account.** The key is `ExpiringKeys.Create("password-attempts", tenantId,
-   connectionId, digest)`, so attempts are counted per `(tenant, connection, account)`. The digest is the SHA-256 of the
-   length-prefixed UTF-8 bytes of the account key, so the shared state holds no user name. The account key is `account:`
-   plus the found account's `LocalAccountId`, or `identifier:` plus the submitted identifier when no account matches,
-   folded, so a submitted identifier never shares an account's count. The folding is
-   `Normalize(NormalizationForm.FormKC)`, then `ToUpperInvariant()`, then `ToLowerInvariant()`. The lookup of the
-   verification itself finds the account. The store compares names in its database,
-   whose collation can match spellings that differ in .NET, such as a trailing space under a padding collation or an
-   accent under an accent-insensitive one, so every spelling that matches an account shares that account's count. The
-   folding gives the spellings of a name that no account has one count as well: the Entity Framework store lower-cases a
-   name, and ASP.NET Core Identity composes and upper-cases it.
+2. **One counter holds the failures of one account.** The key is the purpose `password-attempts` and a digest of the
+   connection's identifier and the account key, in the tenant's keyspace, so attempts are counted per
+   `(tenant, connection, account)`. The digest is the SHA-256 of the length-prefixed UTF-8 components, so the
+   coordination provider holds no user name. The account key is `account:` plus the found account's `LocalAccountId`, or
+   `identifier:` plus the submitted identifier when no account matches, folded, so a submitted identifier never shares
+   an account's count. The folding is `Normalize(NormalizationForm.FormKC)`, then `ToUpperInvariant()`, then
+   `ToLowerInvariant()`. The lookup of the verification itself finds the account. The store compares names in its
+   database, whose collation can match spellings that differ in .NET, such as a trailing space under a padding collation
+   or an accent under an accent-insensitive one, so every spelling that matches an account shares that account's count.
+   The folding gives the spellings of a name that no account has one count as well: the Entity Framework store
+   lower-cases a name, and ASP.NET Core Identity composes and upper-cases it.
 3. **One store call verifies.** `ILocalAccountStore.VerifyCredentialAsync(userName, password, isRefusedAsync,
    cancellationToken)` returns a `LocalAccountVerificationResult`. The store looks the account up once, calls
    `isRefusedAsync` once with the user name that the account holds, or the submitted one when none has it, and then
@@ -141,7 +141,7 @@ user name.**
   name a lasting denial of service. The throttle already bounds the guesses to the limit in each window.
 - **Reuse `AccessFailedAsync` of ASP.NET Core Identity.** Rejected: it limits one store only, and its lockout reads as a
   disabled account.
-- **Fail open like the request rate limiter.** Rejected: an outage of the shared state would lift the limit.
+- **Fail open like the request rate limiter.** Rejected: an outage of the coordination provider would lift the limit.
 - **Never reset the count.** Rejected: the typing errors of a legitimate end user accumulate toward the limit.
 - **A second, claim-free lookup to name the counted user name.** Rejected: it is two queries, and the account can change
   between them, so the user name that is counted may not be the one that is verified.

@@ -83,15 +83,15 @@ for a configured time, and the soft-fail mode is the one opt-in that accepts an 
     answers a cached value or a remembered failure without joining a retrieval, and it alone logs the suppression.
     The `jwks_uri` resolver checks its caches the same way
     ([ADR-1106](1106-a-clients-jwks-uri-key-set-is-fetched-when-needed-shared-between-callers-and-never-served-stale.md)).
-11. **Every revocation cache is process-local.** The caches are `IMemoryCache`, never the shared-state port
-    ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)):
+11. **Every revocation cache is process-local.** The caches are `IMemoryCache`, never a coordination record
+    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
     lists are large and rebuildable, and one replica's network failure must not stop the others. The remembered failure
     is the back-off between retrievals, and the guarded client's GET retry runs within `FetchTimeout`.
 
 ## Options considered
 
-- **A shared-state cache.** Rejected: lists are large and rebuildable, and one replica's network failure must not stop
-  the others.
+- **A cache in coordination records.** Rejected: lists are large and rebuildable, and one replica's network failure must
+  not stop the others.
 - **A soft-fail boolean setting.** Rejected: one policy setting states one policy, and a boolean beside `none` has a
   meaningless combination.
 - **Per-tenant timeouts or per-tenant source selection.** Rejected: one retrieval serves every tenant that names the

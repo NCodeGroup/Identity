@@ -20,7 +20,7 @@ different, valid-looking one, and two distinct inputs can then collide. The same
 - The DPoP `ath` claim hashes the access token; with a lenient ASCII encoding, `accéss-token` would hash like
   `acc?ss-token`.
 - Lone surrogates collapse to U+FFFD, so different strings would produce the same hashed key, derived key or
-  authenticated data in `ExpiringKeys`, `SecretProtectionFormat` (the HKDF info and the length-prefixed AAD fields)
+  authenticated data in `CoordinationKeys`, `SecretProtectionFormat` (the HKDF info and the length-prefixed AAD fields)
   and `SettingsFingerprint`.
 
 NCode.Jose applies the same rules to its own code
@@ -129,7 +129,7 @@ become text, only through a strict encoding.
 - Sensitive buffers are zeroed on return, and the rental call shows at review whether a buffer is sensitive.
 - The compact `b64=false` JWS signs and verifies the payload's real bytes. A DPoP proof is rejected when the access
   token is not ASCII (`Ascii.IsValid` in `DefaultDPoPProofService`). A lone surrogate throws instead of colliding with
-  U+FFFD in `ExpiringKeys`, `SecretProtectionFormat` and `SettingsFingerprint`.
+  U+FFFD in `CoordinationKeys`, `SecretProtectionFormat` and `SettingsFingerprint`.
 - `text/plain` responses declare `charset=utf-8`, and `application/jwt` responses declare none.
 - A new use of a lenient encoding fails the build with `RS0030`; the two allowed text-result calls rely on review.
 - A bare buffer source in code that is not a test fails the build with `RS0030`.
@@ -151,4 +151,4 @@ become text, only through a strict encoding.
   `FixedTimeEquals<T>`)
 - `BinaryTextEncoding` and `BinaryTextFormat.Base64UrlStrict` in `NCode.Buffers`
 - `Utf8TextResults` in `NCode.Identity.OpenId.Authentication.Endpoints`
-- `DefaultDPoPProofService`, `ExpiringKeys`, `SecretProtectionFormat`, `SettingsFingerprint`
+- `DefaultDPoPProofService`, `CoordinationKeys`, `SecretProtectionFormat`, `SettingsFingerprint`

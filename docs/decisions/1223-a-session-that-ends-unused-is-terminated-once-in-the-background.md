@@ -39,12 +39,16 @@ interval, and the grant prune keeps a session until it is terminated.**
    while the host starts. It then ticks a `PeriodicTimer` on `EndedSessionTerminationOptions.Interval` with the
    registered `TimeProvider` and runs one pass per tick. It never throws on stop, and it logs a failed pass and runs
    again at the next tick.
-3. **One replica runs each interval.** A pass takes the lease `ended-session-termination:{window}` with
-   `IExpiringKeySet.TryAddAsync`
-   ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)). The `window` is the
-   UTC ticks of the pass's time divided by the ticks of the interval, and the key expires at the end of the window. A
-   replica that loses the lease skips the pass. The claim of decision 1 makes a pass that two replicas run anyway
-   harmless.
+3. **One replica runs each interval.** A pass claims its interval's window through NCode.Coordination's claim primitive,
+   under the `identity.periodic-pass` need
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+   with the name `periodic-pass`, `ended-session-termination` in the host's keyspace. The window is the interval,
+   counted from the Unix epoch, that holds the pass's time, so every replica's tick in that interval names the same
+   window however late it fires. The claim lasts until a minute after the window ends, so a replica whose clock runs
+   behind still finds it taken. A replica that finds the window taken skips the pass, and a replica that restarts within
+   a window does not run it again. A window in which no replica's timer ticks, which drift can leave now and then, is
+   not run, and the next window's pass covers it. A claim that fails is logged as a failed pass and runs again at the
+   next tick. The claim of decision 1 makes a pass that two replicas run anyway harmless.
 4. **The pass reads the ended sessions that are not revoked.**
    `IGrantStore.GetUnrevokedExpiredPageAsync(grantType, expiredAt, page, cancellationToken)` selects the unrevoked
    grants of the type whose expiry is at or before `expiredAt`, in tenants that are not disabled, ordered by `Id` with a
@@ -79,7 +83,7 @@ interval, and the grant prune keeps a session until it is terminated.**
   terminated up to an hour late.
 - **A dispatched job for each session.** Rejected: the in-process dispatcher loses its jobs when the process restarts,
   and a session that no job reaches would never be terminated.
-- **A pass on every replica without a lease.** Rejected: every replica would read the same pages and claim the same
+- **A pass on every replica without a claim.** Rejected: every replica would read the same pages and claim the same
   sessions, and all but one claim of each would find the session already revoked.
 - **Revoke the session's grants in the dispatch rather than in the claim.** Rejected: a failure or a cancellation
   between the claim and the dispatch leaves the refresh tokens of an ended session active, and no later request or pass
@@ -88,7 +92,7 @@ interval, and the grant prune keeps a session until it is terminated.**
   are revoked but not marked, and revoking the grants in the unit of work of the claim already closes the gap that
   matters, the tokens.
 - **Chosen:** a claim that revokes the session and its grants in one unit of work, a background pass under a
-  per-interval lease, and a prune that waits for the termination.
+  per-interval claim, and a prune that waits for the termination.
 
 ## Consequences
 
@@ -111,8 +115,8 @@ interval, and the grant prune keeps a session until it is terminated.**
 
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the termination seam that the pass
   dispatches.
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md) — the expiring key set that
-  holds the lease of an interval.
+- [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
+  — the claim primitive that holds the window of an interval.
 - [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — the grant prune that keeps a session until it
   is terminated.
 - [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) — the session bounds and the
@@ -126,8 +130,8 @@ interval, and the grant prune keeps a session until it is terminated.**
 - Issue [#281](https://github.com/NCodeGroup/Identity/issues/281).
 - Code: `NCode.Identity.OpenId.Authentication.Sessions.EndedSessionTerminationService`,
   `NCode.Identity.OpenId.Authentication.Sessions.EndedSessionTerminationOptions`,
+  `NCode.Identity.OpenId.Authentication.Coordination.PeriodicPassClaims`,
   `NCode.Identity.OpenId.Authentication.Sessions.DefaultSessionService`,
   `NCode.Identity.OpenId.Authentication.Persistence.DefaultPersistedGrantService`,
   `NCode.Identity.OpenId.Authentication.Persistence.GrantPruneService`,
-  `NCode.Identity.OpenId.Persistence.Stores.IGrantStore`,
-  `NCode.Identity.OpenId.Contexts.IOpenIdContextFactory`.
+  `NCode.Identity.OpenId.Persistence.Stores.IGrantStore`, `NCode.Identity.OpenId.Contexts.IOpenIdContextFactory`.

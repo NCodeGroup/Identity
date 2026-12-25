@@ -88,13 +88,14 @@ a retired key is destroyed once a scan finds no value that still names it. The p
     rotation dispatches a `MasterKeyRewrapJob` delayed by twice the refresh interval, by which time every replica has
     reloaded. The dispatcher is not durable, so the job only brings the work forward.
 11. **A background pass is the durable path.** `MasterKeyMaintenanceService` waits for the platform to materialize and
-    then runs every `MaintenanceInterval` (one day).
-    One replica takes the lease `master-key-maintenance:platform` for half the interval and rotates every active key
-    older than `RotationPeriod` (365 days), then rewraps and destroys for every owner that has retired keys, which it
-    reads in keyset pages that carry only the owner of each retired row. Each owner runs in its own try block, and the
-    audit event of a change is published after its commit through `PostCommitWork`
-    ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The pass never runs on
-    the dispatcher.
+    then runs every `MaintenanceInterval` (one day). One replica, the one that claims the interval's window through
+    NCode.Coordination's claim primitive
+    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+    rotates every active key older than `RotationPeriod` (365 days), then rewraps and destroys for every owner that has
+    retired keys, which it reads in keyset pages that carry only the owner of each retired row. Each owner runs in its
+    own try block, and the audit event of a change is published after its commit through `PostCommitWork`
+    ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The pass never runs on the
+    dispatcher.
 12. **Options are validated when the host starts.** `SecretProtection:MasterKeys` binds strictly
     ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)):
     `RotationPeriod` (at least one day), `RefreshInterval` (one second to one hour), `RetirementGrace` (at least twice
@@ -123,7 +124,7 @@ a retired key is destroyed once a scan finds no value that still names it. The p
   protects.
 - **Rewrapping Data Protection ring keys in the database.** `IXmlRepository` never rewrites an element, and editing its
   table behind it bypasses Data Protection's own cache and format.
-- **Rotating on the Dispatch port alone.** The dispatcher is not durable. The pass under a lease is the durable path and
+- **Rotating on the Dispatch port alone.** The dispatcher is not durable. The pass under a claim is the durable path and
   the job only makes it prompt.
 - **Destroying at retirement.** In-flight protectors, replicas that missed a broadcast and cookies protected by a ring
   key just before it expired still need the key.

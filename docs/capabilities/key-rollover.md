@@ -125,19 +125,18 @@ key does. A key an operator generated or imported keeps its own lifecycle. See
 ## The planner and the two paths
 
 One planner, `DefaultTenantKeyRolloverPlanner`, decides from the keys a tenant holds and its effective settings what
-changes at an instant: the keys to generate, the published keys to activate at once, the keys to retire, the keys
-whose expiry moves to the end of a raised grace, and the expired keys to remove. It touches only the keys the rollover
+changes at an instant: the keys to generate, the published keys to activate at once, the keys to retire, the keys whose
+expiry moves to the end of a raised grace, and the expired keys to remove. It touches only the keys the rollover
 provisioned, which carry `managedBy: tenant_key_rollover`. The seed contributor applies the plan whenever the tenant is
 materialized, in the seed's unit of work, and `TenantKeyRolloverService` applies it in the background: one replica per
-interval takes one platform-wide lease on the shared-state port, for half the interval so the next tick finds it free,
-and walks each enabled team in turn, judging that team's seeded tenants, and only those, against that team's effective
-settings. A disabled team is skipped, and a team the pass cannot handle is logged before the next one runs. Each
-tenant is changed in its own unit of work under the tenant's optimistic concurrency, so an overlapping seed or pass
-loses the race for that tenant and leaves it to the winner. The audit events of a change are published once its unit
-of work has committed, so a lost race records nothing; they are the one record of the change, and the publishing and
-the announcement that follow a commit run on their own bounded token, so a stopping host or a failed publish leaves
-the committed change in place. A tenant the pass changed is announced, so every replica evicts it and serves its keys
-as they are.
+interval, the one that claims the interval's window through NCode.Coordination, walks each enabled team in turn, judging
+that team's seeded tenants, and only those, against that team's effective settings. A disabled team is skipped, and a
+team the pass cannot handle is logged before the next one runs. Each tenant is changed in its own unit of work under the
+tenant's optimistic concurrency, so an overlapping seed or pass loses the race for that tenant and leaves it to the
+winner. The audit events of a change are published once its unit of work has committed, so a lost race records nothing;
+they are the one record of the change, and the publishing and the announcement that follow a commit run on their own
+bounded token, so a stopping host or a failed publish leaves the committed change in place. A tenant the pass changed is
+announced, so every replica evicts it and serves its keys as they are.
 
 A cell changes only the keys of a tenant it holds. Before the seed or the pass applies a plan that changes keys,
 `ITenantKeyCustodyGuard` reads the tenant's key-custody fence from the cell's own database. A tenant whose keys are

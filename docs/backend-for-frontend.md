@@ -458,11 +458,12 @@ logout form from `HttpContext.User`. A provider claim never carries either type.
 
 ### 5.4 State every replica sees
 
-`IExpiringKeySet` ([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)) records
-only whether a key is present. That is enough for the logout-token `jti` replay check. It cannot hold a session or a
-login transaction, and the refresh lease is not a key in it either: the lease is an `IExpiringValueSet` entry held
-through `IBffSessionStore`, so the winner can release it when the provider does not rotate the refresh token.
-SharedState therefore gains a second primitive next to it:
+`IExpiringKeySet`
+([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md))
+records only whether a key is present. That is enough for the logout-token `jti` replay check. It cannot hold a session
+or a login transaction, and the refresh lease is not a key in it either: it is an NCode.Coordination lease, so the
+winner can release it when the provider does not rotate the refresh token. SharedState therefore gains a second
+primitive next to it:
 
 - **Versioned expiring values** (`IExpiringValueSet`). `TryAddAsync` succeeds only when the key is absent. `GetAsync`
   returns the value and its version. `TryReplaceAsync` succeeds only when the version still matches. `TryTakeAsync`
@@ -499,18 +500,19 @@ theft. The NCode OP's default `refresh_token_reuse_policy=revoke_all` then **rev
 
 1. Within one replica, a lock per session collapses concurrent refreshes into one, and a wait on another replica's lease
    delays only that session.
-2. Across replicas, the replica that refreshes must first win a **lease**: `IBffSessionStore.TryAcquireRefreshLeaseAsync`
-   on `{storeKey}:{refresh-token fingerprint}`, an `IExpiringValueSet` entry that lasts `Tokens:RefreshLeaseDuration`
-   (startup refuses a duration shorter than twice the protocol client's request timeout plus 10 seconds). The lease's
-   value is a random owner token, and `ReleaseRefreshLeaseAsync` removes the lease only while that owner holds it
+2. Across replicas, the replica that refreshes must first win a **lease**: an NCode.Coordination lease on the session's
+   store key and the refresh token's fingerprint that lasts `Tokens:RefreshLeaseDuration` (startup refuses a duration
+   shorter than twice the protocol client's request timeout plus 10 seconds). Before it presents, the winner raises a
+   **fence** record to the grant's fencing token, renews the grant, and re-reads the session, and it presents only when
+   the fence and the grant admit it and the refresh token is unchanged
    ([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 3. The winner refreshes, then writes the rotated refresh token and the new access token with a version-checked
-   `TryReplace`. It then releases its own lease, however long the refresh took. A release that fails is logged and
-   changes nothing: the lease expires on its own. The browser cannot cancel either step: once the lease is won, the
-   token request and the write-back run to completion, bounded by the client's request timeout, because dropping the
-   rotated refresh token would make the next refresh a reuse.
-4. The losers wait (with bounded backoff) for the session version to change, reload, and use the new token. If the
-   wait times out, they answer `503`. They **never** retry the refresh with the old refresh token.
+   `TryReplace`. It then releases its own lease by the grant's owner token, however long the refresh took. A release
+   that fails is logged and changes nothing: the lease expires on its own. The browser cannot cancel either step: once
+   the lease is won, the token request and the write-back run to completion, bounded by the client's request timeout,
+   because dropping the rotated refresh token would make the next refresh a reuse.
+4. The losers poll the session with bounded backoff, try the lease on each poll, and use the new token once it appears.
+   If the wait times out, they answer `503`. They never present a refresh token the fence did not admit.
 
 ```mermaid
 sequenceDiagram
@@ -529,12 +531,13 @@ sequenceDiagram
     else expired or about to expire
         F->>L: TryAdd the refresh lease, keyed by the refresh token
         alt lease won
+            F->>L: raise the fence, renew the lease, reload the session
             F->>O: refresh_token grant with resource and DPoP proof
             O-->>F: new access token and rotated refresh token
             F->>S: compare-and-swap the session with the new tokens
-            F->>L: release the lease, only while this replica's owner token holds it
+            F->>L: release the lease, by the grant's owner token
         else another replica holds the lease
-            F->>S: wait for the session version to change, then reload
+            F->>S: poll the session with backoff, trying the lease again
         end
         F->>R: GET /orders with DPoP-bound token and proof
     end

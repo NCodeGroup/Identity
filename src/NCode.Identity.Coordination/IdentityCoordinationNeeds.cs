@@ -66,7 +66,8 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.refresh-token-lease", Primitives.Lease);
 
     /// <summary>
-    /// Gets the need that rate limits and daily quotas are counted across nodes.
+    /// Gets the need that rate limits, daily quotas and failed password and client authentication attempts are counted
+    /// across nodes.
     /// </summary>
     public static FeatureRequirement RateLimit { get; } =
         Linearizable("identity.rate-limit", Primitives.Counter);

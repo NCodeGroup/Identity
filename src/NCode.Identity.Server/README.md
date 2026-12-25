@@ -19,8 +19,9 @@ var server = builder.Services.AddIdentityServer();
 server.AddConfiguration(builder.Configuration);
 ```
 
-The host adds its storage, such as `AddEntityFrameworkCorePersistence<TDbContext>()`, its root key provider, and the
-opt-in capabilities, such as the interactive surface, local accounts and instance setup.
+The host adds its storage, such as `AddEntityFrameworkCorePersistence<TDbContext>()`, its coordination, such as
+`AddIdentityCoordination(configuration, "openid")` from `NCode.Identity.Coordination`, which the rate limits and the
+attempt limits count through, its root key provider, and the opt-in capabilities, such as the interactive surface, local accounts and instance setup.
 
 ## Related Packages
 

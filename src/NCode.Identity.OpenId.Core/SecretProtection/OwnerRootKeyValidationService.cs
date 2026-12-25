@@ -4,8 +4,10 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
@@ -15,18 +17,17 @@ using NCode.Identity.Secrets.Persistence.Auditing;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.SecretProtection;
 
 /// <summary>
-/// Validates the root keys that owners bring in the background, once the replica's platform is materialized and then every
-/// <see cref="OwnerRootKeyOptions.RetryInterval"/>: it probes the keys that come due, which are an active key every
-/// <see cref="OwnerRootKeyOptions.ValidationInterval"/> and an unavailable or removing key every retry interval, and
-/// completes a rotation or a removal that an earlier call left unfinished. One replica runs each pass, under a lease on
-/// the shared-state port that lasts half the retry interval, and each owner is handled in its own try block, so one
-/// owner that fails is logged and the others still run. The audit events of a change are published once it has
-/// committed, on their own bounded token.
+/// Validates the root keys that owners bring in the background, once the replica's platform is materialized and then
+/// every <see cref="OwnerRootKeyOptions.RetryInterval"/>: it probes the keys that come due, which are an active key
+/// every <see cref="OwnerRootKeyOptions.ValidationInterval"/> and an unavailable or removing key every retry interval,
+/// and completes a rotation or a removal that an earlier call left unfinished. One replica runs each retry interval's
+/// pass, the one that claims the interval's window through <see cref="PeriodicPassClaims"/>, and each owner is handled
+/// in its own try block, so one owner that fails is logged and the others still run. The audit events of a change are
+/// published once it has committed, on their own bounded token.
 /// </summary>
 /// <remarks>
 /// A key that fails its probe makes the owner fail closed on every replica: the manager tells the observers, which evict
@@ -39,7 +40,8 @@ internal sealed class OwnerRootKeyValidationService(
     IOwnerRootKeyManager ownerRootKeyManager,
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IEventPublisher eventPublisher,
     IOptions<SecretProtectionOptions> options,
     TimeProvider timeProvider,
@@ -47,14 +49,9 @@ internal sealed class OwnerRootKeyValidationService(
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that names the lease one replica takes on each pass.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "owner-root-key-validation";
-
-    /// <summary>
-    /// The key of the lease, which the one platform of the deployment shares.
-    /// </summary>
-    internal const string LeaseKey = $"{LeasePurpose}:platform";
+    internal const string PassName = "owner-root-key-validation";
 
     private const int PageSize = 100;
 
@@ -63,7 +60,8 @@ internal sealed class OwnerRootKeyValidationService(
     private IOwnerRootKeyManager OwnerRootKeyManager { get; } = ownerRootKeyManager;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IEventPublisher EventPublisher { get; } = eventPublisher;
     private IOptions<SecretProtectionOptions> Options { get; } = options;
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -95,8 +93,8 @@ internal sealed class OwnerRootKeyValidationService(
     }
 
     /// <summary>
-    /// Runs one pass, when this replica wins the pass's lease. A pass that fails is logged and run again at the next
-    /// interval.
+    /// Runs one pass, when this replica claims the interval's window. A pass that fails is logged and run again at the
+    /// next interval.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
@@ -115,16 +113,16 @@ internal sealed class OwnerRootKeyValidationService(
 
     private async ValueTask RunCoreAsync(CancellationToken cancellationToken)
     {
-        // The lease lasts half the interval: one that lasted the whole interval would still be held when the same
-        // replica's timer ticks next.
         var now = TimeProvider.GetUtcNow();
-        if (
-            !await ExpiringKeySet.TryAddAsync(
-                LeaseKey,
-                now + RootKeys.RetryInterval / 2,
-                cancellationToken
-            )
-        )
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            RootKeys.RetryInterval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
         {
             return;
         }

@@ -1,11 +1,15 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.OpenId.SecretProtection;
@@ -14,7 +18,6 @@ using NCode.Identity.Secrets.Persistence.Auditing;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.SecretProtection;
@@ -33,7 +36,9 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     private Mock<IOwnerRootKeyStore> Store { get; }
     private Mock<IStoreManager> StoreManager { get; }
     private Mock<IAmbientTenantAccessor> AmbientTenantAccessor { get; }
-    private Mock<IExpiringKeySet> KeySet { get; }
+    private Mock<IClaimService> ClaimService { get; }
+    private Microsoft.Extensions.Options.IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private Mock<IEventPublisher> Publisher { get; }
     private OwnerRootKeyValidationService Service { get; }
     private List<AuditEvent> Published { get; } = [];
@@ -46,15 +51,20 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
         Store = CreateStrictMock<IOwnerRootKeyStore>();
         StoreManager = CreateStrictMock<IStoreManager>();
         AmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
-        KeySet = CreateStrictMock<IExpiringKeySet>();
+        ClaimService = CreateStrictMock<IClaimService>();
         Publisher = CreateStrictMock<IEventPublisher>();
 
-        Service = new OwnerRootKeyValidationService(
+        Service = CreateService(ClaimService.Object);
+    }
+
+    private OwnerRootKeyValidationService CreateService(IClaimService claimService) =>
+        new(
             PlatformAccessor.Object,
             Manager.Object,
             StoreManagerFactory.Object,
             AmbientTenantAccessor.Object,
-            KeySet.Object,
+            claimService,
+            HostOptions,
             Publisher.Object,
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions { OwnerRootKeys = RootKeyOptions }
@@ -62,7 +72,6 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
             Time,
             CreateLooseMock<Microsoft.Extensions.Logging.ILogger<OwnerRootKeyValidationService>>().Object
         );
-    }
 
     protected override void Dispose(bool disposing)
     {
@@ -97,21 +106,30 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
             failure
         );
 
-    private void SetupLease(bool acquired)
+    private void SetupClaim(bool claimed)
     {
-        KeySet
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var name = PeriodicPassClaims.CreateName(
+            hostOptions.Value,
+            OwnerRootKeyValidationService.PassName
+        );
+        var window = TimeWindow.Containing(Now, RootKeyOptions.RetryInterval);
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    OwnerRootKeyValidationService.LeaseKey,
-                    Now + RootKeyOptions.RetryInterval / 2,
+                x.TryClaimAsync(
+                    name,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired)
+            .ReturnsAsync(status)
             .Verifiable(Times.Once());
 
-        // A pass that wins the lease validates in an unscoped scope.
-        if (acquired)
+        // A pass that claims the window validates in an unscoped scope.
+        if (claimed)
         {
             AmbientTenantAccessor
                 .Setup(x => x.BeginUnscoped("owner root key validation"))
@@ -164,17 +182,37 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     private static MasterKeyRewrapResult NoRewrap { get; } = new(0, 0, 0, 0);
 
     [Fact]
-    public async Task Run_WhenTheLeaseIsLost_RunsNothing()
+    public async Task Run_WhenTheWindowIsTaken_RunsNothing()
     {
-        SetupLease(acquired: false);
+        SetupClaim(claimed: false);
 
         await Service.RunAsync(CancellationToken.None);
     }
 
     [Fact]
+    public async Task Run_OnTwoNodesInOneWindow_RunsOnePass()
+    {
+        SetupDuePage();
+        var scope = Mock.Of<IDisposable>();
+        AmbientTenantAccessor
+            .Setup(x => x.BeginUnscoped("owner root key validation"))
+            .Returns(scope)
+            .Verifiable(Times.Once());
+        await using var serviceProvider = SingleNodeCoordination.CreateServiceProvider(Time);
+        var claimService = serviceProvider.GetRequiredService<IClaimService>();
+        using var first = CreateService(claimService);
+        using var second = CreateService(claimService);
+
+        await first.RunAsync(CancellationToken.None);
+        await second.RunAsync(CancellationToken.None);
+
+        Assert.Single(AmbientTenantAccessor.Invocations);
+    }
+
+    [Fact]
     public async Task Run_ValidatesEachDueOwnerInItsOwnTryBlock()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner), Row(OtherOwner));
         Manager
             .Setup(x => x.ValidateAsync(TenantOwner, It.IsAny<CancellationToken>()))
@@ -204,7 +242,7 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     [Fact]
     public async Task Run_AnUnavailableChange_PublishesRootKeyUnavailableWithAFailureOutcome()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner));
         SetupPublisher();
         SetupValidate(
@@ -232,7 +270,7 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     [Fact]
     public async Task Run_ARestoredChange_PublishesRootKeyRestored()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner));
         SetupPublisher();
         SetupValidate(
@@ -257,7 +295,7 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     [Fact]
     public async Task Run_ARotation_PublishesMasterKeyRotatedWithTheRootKeyChangedReason()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner));
         SetupPublisher();
         var retired = new MasterKeyInfo(
@@ -306,7 +344,7 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     [Fact]
     public async Task Run_WithNoChange_PublishesNothing()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner));
         SetupValidate(
             TenantOwner,
@@ -326,7 +364,7 @@ public sealed class OwnerRootKeyValidationServiceTests : BaseTests
     [Fact]
     public async Task Run_WhenThePublisherFails_StillHandlesTheNextOwner()
     {
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupDuePage(Row(TenantOwner), Row(OtherOwner));
         Publisher
             .Setup(x => x.PublishAsync(It.IsAny<AuditEvent>(), It.IsAny<CancellationToken>()))

@@ -407,23 +407,14 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
         for (var i = 0; i < ClientLimit; i++)
         {
             var node = i % 2 == 0 ? nodeOne : nodeTwo;
-            await node.RecordFailureAsync(
-                CreateContext("203.0.113.5"),
-                ClientId,
-                CancellationToken.None
-            );
+            var failureContext = CreateContext("203.0.113.5");
+            await node.RecordFailureAsync(failureContext, ClientId, CancellationToken.None);
         }
 
-        var decisionOne = await nodeOne.CheckAsync(
-            CreateContext("203.0.113.5"),
-            ClientId,
-            CancellationToken.None
-        );
-        var decisionTwo = await nodeTwo.CheckAsync(
-            CreateContext("203.0.113.5"),
-            ClientId,
-            CancellationToken.None
-        );
+        var contextOne = CreateContext("203.0.113.5");
+        var decisionOne = await nodeOne.CheckAsync(contextOne, ClientId, CancellationToken.None);
+        var contextTwo = CreateContext("203.0.113.5");
+        var decisionTwo = await nodeTwo.CheckAsync(contextTwo, ClientId, CancellationToken.None);
 
         Assert.True(decisionOne.IsRejected);
         Assert.True(decisionTwo.IsRejected);
@@ -434,22 +425,13 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
     {
         var nodeOne = CreateLimiter(SharedCounterService);
         var nodeTwo = CreateLimiter(SharedCounterService);
-        await nodeOne.RecordFailureAsync(
-            CreateContext("203.0.113.5"),
-            ClientId,
-            CancellationToken.None
-        );
-        await nodeTwo.RecordFailureAsync(
-            CreateContext("203.0.113.5"),
-            ClientId,
-            CancellationToken.None
-        );
+        var failureContextOne = CreateContext("203.0.113.5");
+        await nodeOne.RecordFailureAsync(failureContextOne, ClientId, CancellationToken.None);
+        var failureContextTwo = CreateContext("203.0.113.5");
+        await nodeTwo.RecordFailureAsync(failureContextTwo, ClientId, CancellationToken.None);
 
-        var decision = await nodeOne.CheckAsync(
-            CreateContext("203.0.113.5"),
-            ClientId,
-            CancellationToken.None
-        );
+        var checkContext = CreateContext("203.0.113.5");
+        var decision = await nodeOne.CheckAsync(checkContext, ClientId, CancellationToken.None);
 
         Assert.False(decision.IsRejected);
     }

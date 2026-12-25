@@ -17,11 +17,13 @@ public sealed class CoordinationHelpersTests
     {
         var hostOptions = new CoordinationHostOptions { Cluster = "openid" };
         hostOptions.KeyspaceSegments.Add("eu");
-        var keyspaces = new TenantKeyspaces(Options.Create(hostOptions));
+        var options = Options.Create(hostOptions);
+        var keyspaces = new TenantKeyspaces(options);
 
         var keyspace = keyspaces.ForTenant("tenant-1");
 
-        Assert.Equal(new Keyspace("openid", "eu", "tenant-1"), keyspace);
+        var expected = new Keyspace("openid", "eu", "tenant-1");
+        Assert.Equal(expected, keyspace);
     }
 
     #endregion

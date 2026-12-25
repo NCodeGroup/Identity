@@ -203,10 +203,9 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var context = CreateContext();
         var connection = CreateConnectionWithWindow(window);
         var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        var ttl = new TimeToLive(window);
         MockCounterService
-            .Setup(x =>
-                x.IncrementAsync(key, 1, new TimeToLive(window), null, CancellationToken.None)
-            )
+            .Setup(x => x.IncrementAsync(key, 1, ttl, null, CancellationToken.None))
             .ReturnsAsync(1)
             .Verifiable();
 
@@ -220,10 +219,9 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var context = CreateContext();
         var connection = CreateConnectionWithWindow(window);
         var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        var ttl = new TimeToLive(window);
         MockCounterService
-            .Setup(x =>
-                x.IncrementAsync(key, 1, new TimeToLive(window), null, CancellationToken.None)
-            )
+            .Setup(x => x.IncrementAsync(key, 1, ttl, null, CancellationToken.None))
             .ThrowsAsync(new InvalidOperationException("The counter store is down."))
             .Verifiable();
 
@@ -260,22 +258,15 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var nodeOne = CreateNode();
         var nodeTwo = CreateNode();
 
-        await nodeOne.RecordFailureAsync(
-            context,
-            CreateConnectionWithWindow(window),
-            UserName,
-            CancellationToken.None
-        );
-        await nodeTwo.RecordFailureAsync(
-            context,
-            CreateConnectionWithWindow(window),
-            "ALICE",
-            CancellationToken.None
-        );
+        var connectionOne = CreateConnectionWithWindow(window);
+        await nodeOne.RecordFailureAsync(context, connectionOne, UserName, CancellationToken.None);
+        var connectionTwo = CreateConnectionWithWindow(window);
+        await nodeTwo.RecordFailureAsync(context, connectionTwo, "ALICE", CancellationToken.None);
 
+        var limitConnection = CreateConnectionWithLimit(2);
         var result = await nodeOne.IsLimitReachedAsync(
             context,
-            CreateConnectionWithLimit(2),
+            limitConnection,
             UserName,
             CancellationToken.None
         );
@@ -291,17 +282,14 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var nodeOne = CreateNode();
         var nodeTwo = CreateNode();
 
-        await nodeOne.RecordFailureAsync(
-            context,
-            CreateConnectionWithWindow(window),
-            UserName,
-            CancellationToken.None
-        );
+        var connection = CreateConnectionWithWindow(window);
+        await nodeOne.RecordFailureAsync(context, connection, UserName, CancellationToken.None);
         await nodeTwo.ResetAsync(TenantId, ConnectionId, UserName, CancellationToken.None);
 
+        var limitConnection = CreateConnectionWithLimit(1);
         var result = await nodeOne.IsLimitReachedAsync(
             context,
-            CreateConnectionWithLimit(1),
+            limitConnection,
             UserName,
             CancellationToken.None
         );
@@ -316,17 +304,15 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var window = TimeSpan.FromMinutes(15);
         var node = CreateNode();
 
-        await node.RecordFailureAsync(
-            context,
-            CreateConnectionWithWindow(window),
-            UserName,
-            CancellationToken.None
-        );
-        TimeProvider.Advance(window + TimeSpan.FromSeconds(1));
+        var connection = CreateConnectionWithWindow(window);
+        await node.RecordFailureAsync(context, connection, UserName, CancellationToken.None);
+        var interval = TimeSpan.FromSeconds(1);
+        TimeProvider.Advance(window + interval);
 
+        var limitConnection = CreateConnectionWithLimit(1);
         var result = await node.IsLimitReachedAsync(
             context,
-            CreateConnectionWithLimit(1),
+            limitConnection,
             UserName,
             CancellationToken.None
         );
@@ -358,16 +344,10 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     [Fact]
     public void CreateKey_SeparatesTenants()
     {
-        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(
-            Keyspaces.ForTenant("a"),
-            ConnectionId,
-            UserName
-        );
-        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(
-            Keyspaces.ForTenant("b"),
-            ConnectionId,
-            UserName
-        );
+        var keyspaceA = Keyspaces.ForTenant("a");
+        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(keyspaceA, ConnectionId, UserName);
+        var keyspaceB = Keyspaces.ForTenant("b");
+        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(keyspaceB, ConnectionId, UserName);
 
         Assert.NotEqual(firstKey, secondKey);
     }

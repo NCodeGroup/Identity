@@ -46,6 +46,7 @@ internal static class SingleNodeCoordination
     public static TenantKeyspaces CreateTenantKeyspaces()
     {
         var hostOptions = new CoordinationHostOptions { Cluster = Cluster };
-        return new TenantKeyspaces(Options.Create(hostOptions));
+        var options = Options.Create(hostOptions);
+        return new TenantKeyspaces(options);
     }
 }

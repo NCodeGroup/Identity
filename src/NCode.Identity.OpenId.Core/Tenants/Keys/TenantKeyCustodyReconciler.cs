@@ -4,24 +4,25 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Sets the key custody of an incoming tenant to held once the global directory places the tenant in this cell. The
 /// service does nothing on a platform without a directory. Every <see cref="CellOptions.KeyCustodyReconcileInterval"/>
-/// one replica runs a pass, under a lease on the shared-state port keyed by the window: it lists the tenants whose
-/// custody is <see cref="TenantKeyCustody.Incoming"/>, reads each one's placement, and sets the custody of each tenant
-/// that the directory places in this cell to <see cref="TenantKeyCustody.Held"/> while it is still incoming, so a
-/// tenant whose custody changed since the pass listed it is left unchanged. A directory that cannot be reached skips
-/// the pass, and a tenant that cannot be handled is logged and left for the next pass.
+/// one replica runs a pass, the one that claims the interval's window through <see cref="PeriodicPassClaims"/>: it
+/// lists the tenants whose custody is <see cref="TenantKeyCustody.Incoming"/>, reads each one's placement, and sets the
+/// custody of each tenant that the directory places in this cell to <see cref="TenantKeyCustody.Held"/> while it is
+/// still incoming, so a tenant whose custody changed since the pass listed it is left unchanged. A directory that
+/// cannot be reached skips the pass, and a tenant that cannot be handled is logged and left for the next pass.
 /// </summary>
 // See ADR-1536.
 internal sealed class TenantKeyCustodyReconciler(
@@ -29,22 +30,24 @@ internal sealed class TenantKeyCustodyReconciler(
     ITenantDirectory tenantDirectory,
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<CellOptions> cellOptions,
     TimeProvider timeProvider,
     ILogger<TenantKeyCustodyReconciler> logger
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that prefixes the key of the lease that one replica takes for each window.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "tenant-key-custody-reconciler";
+    internal const string PassName = "tenant-key-custody-reconciler";
 
     private IPlatformTopology PlatformTopology { get; } = platformTopology;
     private ITenantDirectory TenantDirectory { get; } = tenantDirectory;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IOptions<CellOptions> CellOptionsAccessor { get; } = cellOptions;
     private TimeSpan Interval => CellOptionsAccessor.Value.KeyCustodyReconcileInterval;
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -73,8 +76,8 @@ internal sealed class TenantKeyCustodyReconciler(
     }
 
     /// <summary>
-    /// Runs one pass, when this replica wins the lease of the current window. A pass that fails is logged and run again
-    /// at the next interval.
+    /// Runs one pass, when this replica claims the current window. A pass that fails is logged and run again at the
+    /// next interval.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
@@ -96,8 +99,8 @@ internal sealed class TenantKeyCustodyReconciler(
     }
 
     /// <summary>
-    /// Runs one reconciliation pass: when this replica wins the window's lease, it holds the key custody of each
-    /// incoming tenant that the directory places in this cell.
+    /// Runs one reconciliation pass: when this replica claims the window, it holds the key custody of each incoming
+    /// tenant that the directory places in this cell.
     /// </summary>
     /// <param name="cancellationToken">The token that cancels the pass.</param>
     private async ValueTask ReconcileCoreAsync(CancellationToken cancellationToken)
@@ -105,12 +108,18 @@ internal sealed class TenantKeyCustodyReconciler(
         if (!PlatformTopology.HasDirectory)
             return;
 
-        // Replicas that run in one window share the key, so one of them runs the pass, and the lease expires at the
-        // window's end, so the next window's pass takes a lease of its own.
-        var window = TimeProvider.GetUtcNow().UtcTicks / Interval.Ticks;
-        var windowKey = $"{LeasePurpose}:{window}";
-        var leaseExpiresWhen = new DateTimeOffset((window + 1) * Interval.Ticks, TimeSpan.Zero);
-        if (!await ExpiringKeySet.TryAddAsync(windowKey, leaseExpiresWhen, cancellationToken))
+        // Replicas that run in one window claim the same name, so one of them runs the pass, and the next window's pass
+        // claims a window of its own.
+        var now = TimeProvider.GetUtcNow();
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            Interval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
             return;
 
         // The pass reads the tenants of every team, outside any request.

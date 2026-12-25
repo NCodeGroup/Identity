@@ -195,7 +195,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         Assert.Equal(7, result.Version);
         Assert.Equal("sid-1", result.Metadata.SessionId);
         Assert.Equal(Absolute, result.Metadata.AbsoluteExpiresAt);
-        Assert.Equal(new byte[] { 1, 2, 3 }, result.ProtectedPayload.ToArray());
+        var payload = result.ProtectedPayload.ToArray();
+        Assert.Equal(new byte[] { 1, 2, 3 }, payload);
     }
 
     [Fact]
@@ -297,7 +298,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     {
         using var source = new CancellationTokenSource();
         await source.CancelAsync();
-        var store = CreateFailingStore(new OperationCanceledException(source.Token));
+        var canceled = new OperationCanceledException(source.Token);
+        var store = CreateFailingStore(canceled);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await store.GetAsync("store-key", source.Token)
@@ -406,7 +408,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         var second = await Store.TryTakeTransactionAsync("tx-key", CancellationToken.None);
 
         Assert.NotNull(first);
-        Assert.Equal(value, first.Value.ToArray());
+        var taken = first.Value.ToArray();
+        Assert.Equal(value, taken);
         Assert.Null(second);
     }
 

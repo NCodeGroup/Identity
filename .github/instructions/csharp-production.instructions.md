@@ -226,15 +226,15 @@ than inlining the rationale.
 - 👁 **An `.Abstractions` package holds contracts, data and the pure form rules of the values its contracts carry**
   (`TenantIdentifierRules`, `CellLabelRules`, `AbsoluteUri`, `DatabaseRoleNameRules` with the Postgres identifier
   quoting and runtime-role grant statements built on it, `PostgresIdentifiers` and `RuntimeRoleGrants`, and
-  `ExpiringKeys`, `ConnectionNameRules`, and the UUIDv7 default of `ISurrogateKeyGenerator` with
-  `AddSurrogateKeyGenerator()`, and `LocalAccountStoreCatalog`, `LocalConnectionStrategy`,
-  `LocalAccountStoreCatalogWarmup` (resolves the catalog as the host starts, so a bad registration stops the host) and
-  `AddLocalAccountStore()`, which every local-account store registration calls, `LocalAccountIdentifierShadowing`,
-  which the management validator and the seeded-account validator of `NCode.Identity.Server` both call and which
-  implementation packages that cannot reference each other cannot host, and `PageCursorProtectorExtensions`,
-  the big-endian cursor position of a surrogate key), so every implementation of a contract applies one rule; it holds
-  no service logic and never logs. See
-  [ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) and
+  `ConnectionNameRules`, and the UUIDv7 default of `ISurrogateKeyGenerator` with `AddSurrogateKeyGenerator()`, and
+  `LocalAccountStoreCatalog`, `LocalConnectionStrategy`, `LocalAccountStoreCatalogWarmup` (resolves the catalog as the
+  host starts, so a bad registration stops the host) and `AddLocalAccountStore()`, which every local-account store
+  registration calls, `LocalAccountIdentifierShadowing`, which the management validator and the seeded-account validator
+  of `NCode.Identity.Server` both call and which implementation packages that cannot reference each other cannot host,
+  and `PageCursorProtectorExtensions`, the big-endian cursor position of a surrogate key), so every implementation of a
+  contract applies one rule; it holds no service logic and never logs. See
+  [ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  and
   [ADR-1517](../../docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md).
 - 👁 **Mark infrastructure-public types** — template [Public API](csharp.instructions.md#public-api), with the summary
   _"This API supports the NCode.Identity infrastructure and is not intended to be used directly from your code."_
@@ -388,12 +388,12 @@ than inlining the rationale.
 - 👁 **State derived from settings converges by reconciliation, not by replaying an event.** A background pass reads the
   current state and repairs what differs, so a pass that a restart interrupted is run again and nothing depends on a
   queued job that a restart loses. Record durably what the pass reconciled against — the input itself beside its
-  fingerprint (`PersistedTeam.ReconciledSettings`, `ReconciledSettingsFingerprint`) — and let each handler compare
-  it with the current input (`ReconcileTeamSettingsCommand.PreviousSettings`) to skip what the change cannot affect,
+  fingerprint (`PersistedTeam.ReconciledSettings`, `ReconciledSettingsFingerprint`) — and let each handler compare it
+  with the current input (`ReconcileTeamSettingsCommand.PreviousSettings`) to skip what the change cannot affect,
   reconciling everything when there is nothing to compare with. Mark the record stale in the unit of work that changes
-  its input, discard the compared input when a second change arrives before the first was reconciled, write the
-  record alone so it never overwrites a concurrent write, and take an `IExpiringKeySet` lease keyed by the input's
-  version so one replica runs each pass
+  its input, discard the compared input when a second change arrives before the first was reconciled, write the record
+  alone so it never overwrites a concurrent write, and create a coordination record keyed by the input's version so one
+  replica runs each pass
   ([ADR-1412](../../docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)).
 - 👁 **Build a protocol endpoint to the canonical shape** per
   [ADR-1086](../../docs/decisions/1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md):
@@ -583,12 +583,11 @@ than inlining the rationale.
   or drop it to a naked collection. Register a stateless capability as a singleton; register a long-running loop as an
   `AddHostedService<T>` over a `BackgroundService`. Wire-up stays out of the type that does the work, so the work stays
   constructor-injectable and testable.
-- 👁 **A registration that supersedes another package's default registers with `Replace`.** A package whose
-  registration exists to supersede another package's default for the same service — the global directory's remote
-  adapters over the local tenant, team, platform and cell directories, the team-chain `ISecretOwnerParentResolver`
-  over the secret persistence library's, the Valkey shared-state sets over the in-process ones — registers with
-  `Replace` (or `RemoveAll` then `Add`), so the order of the `Add…` calls cannot leave the default in place. `TryAdd*`
-  stays the rule for a package's own defaults.
+- 👁 **A registration that supersedes another package's default registers with `Replace`.** A package whose registration
+  exists to supersede another package's default for the same service — the global directory's remote adapters over the
+  local tenant, team, platform and cell directories, and the team-chain `ISecretOwnerParentResolver` over the secret
+  persistence library's — registers with `Replace` (or `RemoveAll` then `Add`), so the order of the `Add…` calls cannot
+  leave the default in place. `TryAdd*` stays the rule for a package's own defaults.
 - 👁 **The package that owns a consumer registers that consumer's ambient dependencies** — template
   [DI Registration and Extension Methods](csharp.instructions.md#di-registration-and-extension-methods), so composing
   the server (`AddIdentityServer()`) is turnkey: the owning package registers routing, `IHttpClientFactory`,
@@ -603,8 +602,9 @@ than inlining the rationale.
   per-request state on the request (`HttpContext.Items`, the `OpenIdContext`).
 - 👁 **Correctness never depends on process-local state** — template
   [Distributed State and Background Work](csharp.instructions.md#distributed-state-and-background-work): the host runs
-  as interchangeable replicas ([ADR-1134](../../docs/decisions/1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)), and state
-  another replica must see goes to the database or the shared-state port.
+  as interchangeable replicas
+  ([ADR-1134](../../docs/decisions/1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)),
+  and state another replica must see goes to the database or to NCode.Coordination.
 - 👁 **A hosted service whose `StopAsync` does work runs it once and never throws** — template
   [Distributed State and Background Work](csharp.instructions.md#distributed-state-and-background-work)
   (`TenantUsageFlushService.StopAsync`,
@@ -632,22 +632,23 @@ than inlining the rationale.
   providers as it is composed on every host start. A `SecretProtectionOptions` validator resolves no key wrapper; an
   adapter's registration test composes it with `ValidateOnBuild` to keep the graph acyclic
   ([ADR-1414](../../docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
-- 👁 **A single-use or freshness check records into `IExpiringKeySet`, never a get-then-set** — template
-  [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state). A replay guard (a `jti`) or a
-  server-issued nonce is an atomic add-if-absent on the shared-state port (`NCode.Identity.SharedState.Abstractions`),
-  in process for one replica and Valkey for several. Build the key with `ExpiringKeys.Create`, which puts the tenant in
-  braces, the key's hash tag, so one script touches one tenant's keys on a clustered Valkey, and every Valkey adapter
-  call goes through `ValkeySharedStateMetrics.MeasureAsync`
-  ([ADR-1164](../../docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
-- 👁 **A record every replica must read and update is an `IExpiringValueSet` value, and a lookup by an attribute is an
-  `IExpiringIndexSet`.** Take a single-use record with `TryTakeAsync`, never `GetAsync` then `RemoveAsync`. Update a
-  record with `TryReplaceAsync`, naming the version you read; on `false` reload the record rather than overwrite it.
-  The value is opaque bytes the caller serializes, and encrypts when it holds secrets. Keep an index's members and
-  their records on the same expiry, and remove both. A store failure throws, and the caller fails closed. See
-  [ADR-1164](../../docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md).
+- 👁 **A single-use or freshness check records an occurrence through `IOccurrenceService.TryRecordAsync`, never a
+  get-then-set** — template [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state). A
+  replay guard (a `jti`) or a server-issued nonce is an atomic add-if-absent in NCode.Coordination, whose configured
+  provider is in process for one replica and networked for several. Build the key with `CoordinationKeys.Create` in the
+  tenant's keyspace, which names the purpose and hashes the length-prefixed components, and declare the need the feature
+  requires
+  ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+- 👁 **A record every replica must read and update is an `IRecordService` record, and a lookup by an attribute is an
+  `ISetService` set.** Take a single-use record with `TakeAsync`, never a read then a delete. Update a record with
+  `CompareAndSwapAsync`, naming the revision you read; on a conflict reload the record rather than overwrite it. The
+  value is opaque bytes the caller serializes, and encrypts when it holds secrets. Keep a set's members and their
+  records on the same expiry, and remove both. A provider failure throws `CoordinationException`, and the caller fails
+  closed. See
+  [ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md).
 - 👁 **A credential with a stored grant is spent through `IPersistedGrantService.ConsumeOnceOrDefault`, after every
-  check passes and before its effect.** A refused request leaves it usable. `IExpiringKeySet` is for single-use state
-  with no durable row. See
+  check passes and before its effect.** A refused request leaves it usable. A coordination occurrence is for single-use
+  state with no durable row. See
   [ADR-1192](../../docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md).
 - 👁 **Every grant that issues tokens for a subject validates it before it spends its credential.** A token grant sends
   `ValidateSubjectAuthenticationCommand` through `TokenGrantSubjectValidation.ValidateAsync` from its
@@ -836,15 +837,14 @@ than inlining the rationale.
   from `new PropertyBagDictionary()`; no code constructs a bag through `IPropertyBagFactory` or `PropertyBagFactory`,
   which `BannedSymbols.PropertyBag.txt` bans. See
   [ADR-1518](../../docs/decisions/1518-a-long-lived-openid-object-owns-a-concurrent-property-bag-and-an-operation-layers-a-child-over-its-owners.md).
-- 👁 **A count every replica must agree on increments `IExpiringCounterSet`, never a get-then-set.** A counter is
-  incremented with the port's atomic `IncrementAsync`, which starts a counter for one fixed window, or, for the limits
-  of a rate-limit stage, with `IncrementUntilExceededAsync`; a read followed by a write loses concurrent requests. Read
-  a counter this request does not add to (the previous window) with `GetAsync`, or as an increment's `ReferenceKey`
-  within the batch. Count what is requested, not what later succeeds: counting only an outcome needs a read before the
-  work and an increment after it. A rate limit or quota is a `RateLimitDescriptor` registered through
+- 👁 **A count every replica must agree on increments an `ICounterService` counter, never a get-then-set.** A counter is
+  incremented with the atomic `IncrementAsync`, which starts a counter for one fixed window, or, for the limits of a
+  rate-limit stage, with `IncrementBatchAsync` in batches of at most `CoordinationLimits.MaxBatchIncrements`; a read
+  followed by a write loses concurrent requests. Read a counter this request does not add to (the previous window) with
+  `ReadAsync`. Count what is requested, not what later succeeds: counting only an outcome needs a read before the work
+  and an increment after it. A rate limit or quota is a `RateLimitDescriptor` registered through
   `ICollectionDataSource<RateLimitDescriptor>` and judged by `IRequestRateLimiter.AcquireAsync` at its stage, which
-  counts the stage's limits in one `IncrementUntilExceededAsync` call; never call the counter set for a limit from an
-  endpoint. See
+  counts the stage's limits in batches; never call the counter service for a limit from an endpoint. See
   [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)
   and
   [ADR-1198](../../docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md).
@@ -855,17 +855,17 @@ than inlining the rationale.
   is a registered `IPasswordBlocklist`, never a check in one caller, and a store's own password validators are not the
   policy
   ([ADR-1236](../../docs/decisions/1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)).
-- 👁 **Every password verification goes through `IPasswordAttemptLimiter`, inside the store's one lookup.** Pass
-  the `IsRefusedAsync` of a `PasswordAttemptGate`, which asks `IsLimitReachedAsync`, as the `isRefusedAsync` of
+- 👁 **Every password verification goes through `IPasswordAttemptLimiter`, inside the store's one lookup.** Pass the
+  `IsRefusedAsync` of a `PasswordAttemptGate`, which asks `IsLimitReachedAsync`, as the `isRefusedAsync` of
   `ILocalAccountStore.VerifyCredentialAsync`, which receives the account key (the found account's id, or the submitted
-  identifier when none matches), and answer the result of its `Enforce`, which fails a store that never
-  asked and refuses a result verified after a refusal: the store looks the account up once, asks it about the user
-  name the account holds (or the submitted name when none has it), and verifies a refused password against its dummy
-  hash, so a refusal costs and answers what a wrong password does. Call `RecordFailureAsync` with
-  `CancellationToken.None` and the result's `UserName` for every result that is not verified, a refusal included; after
-  a verified password, call `ResetAsync`; after a password an administrator sets commits, clear the count through
+  identifier when none matches), and answer the result of its `Enforce`, which fails a store that never asked and
+  refuses a result verified after a refusal: the store looks the account up once, asks it about the user name the
+  account holds (or the submitted name when none has it), and verifies a refused password against its dummy hash, so a
+  refusal costs and answers what a wrong password does. Call `RecordFailureAsync` with `CancellationToken.None` and the
+  result's `UserName` for every result that is not verified, a refusal included; after a verified password, call
+  `ResetAsync`; after a password an administrator sets commits, clear the count through
   `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync`. Never look the account up a second time to name the count. A
-  count of a run of events that ends is cleared with `IExpiringCounterSet.RemoveAsync`
+  count of a run of events that ends is cleared with `ICounterService.ResetAsync`
   ([ADR-1237](../../docs/decisions/1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md),
   [ADR-1351](../../docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
 - 👁 **A password is judged, hashed and verified in its Unicode Normalization Form C (NFC), and a failed verification
@@ -1458,8 +1458,6 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
     | `13000`–`13999` | `NCode.Identity.OpenId.Host`                        |
     | `14000`–`14999` | `NCode.Identity.Events`                             |
     | `15000`–`15999` | `NCode.Identity.Dispatch`                           |
-    | `16000`–`16999` | `NCode.Identity.SharedState`                        |
-    | `17000`–`17999` | `NCode.Identity.SharedState.Valkey`                 |
     | `18000`–`18999` | `NCode.Identity.OpenId.Client`                      |
     | `19000`–`19999` | `NCode.Identity.Bff`                                |
     | `20000`–`20999` | `NCode.Identity.OpenId.Host.MigrationService`       |
@@ -1488,7 +1486,7 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces) and
   [ADR-1197](../../docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md):
   enrich `http.server.request.duration` through `IHttpMetricsTagsFeature`, count domain outcomes through the event
-  seam's counter, and add a family instrument only for a mechanism such as rate limiting or shared state.
+  seam's counter, and add a family instrument only for a mechanism such as rate limiting.
 - 👁 **Create meters through `IMeterFactory`** — template [Metrics and Traces](csharp.instructions.md#metrics-and-traces);
   a package's instruments live in one internal `…Metrics` singleton, and a meter name starts with `NCode.Identity.`, so
   the host's `AddOpenTelemetryMetrics` subscribes to it without a change.

@@ -155,7 +155,7 @@ seams, facades, and `InternalsVisibleTo` wiring that make code mockable — live
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`ISecretGenerator.ImportSharedSecretVerifier`).
 - 👁 **Compute a setup's expected value outside the Moq expression** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`CS8640`, `CS9226`):
-  `var expectedKey = ExpiringKeys.Create(…);`.
+  `var expectedKey = CoordinationKeys.Create(…);`.
 - 👁 **Stop the unit at the mediator to inspect a command it builds midway** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`DefaultTokenExchangeGrantHandlerTests`).
 - 👁 **Run a function argument through a strict setup.** When the unit passes a function that the collaborator calls
@@ -182,10 +182,10 @@ seams, facades, and `InternalsVisibleTo` wiring that make code mockable — live
   [Time and Concurrency](csharp-tests.instructions.md#time-and-concurrency). A test project that reads time references
   `Microsoft.Extensions.TimeProvider.Testing` in its own `.csproj`, as it references `Moq`. Start the clock at a fixed
   instant and move it with `Advance`, or with `SetUtcNow` to an exact later instant; it never moves back, so a test that
-  needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `DefaultInProcessExpiringKeySetTests` show
-  it. Never write a `TimeProvider` subclass or mock `GetUtcNow`. A strict `TimeProvider` mock stays only where a test
-  drives a timer loop through the captured `CreateTimer` callback, below, whose setup pins the period. A test that moves
-  the clock under a running service moves it from a collaborator call that the service's loop makes, never from the test
+  needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `DefaultDPoPProofReplayCacheTests` show it.
+  Never write a `TimeProvider` subclass or mock `GetUtcNow`. A strict `TimeProvider` mock stays only where a test drives
+  a timer loop through the captured `CreateTimer` callback, below, whose setup pins the period. A test that moves the
+  clock under a running service moves it from a collaborator call that the service's loop makes, never from the test
   thread: the service may have read the clock and not yet armed the timer it computed from it, which then wakes too late
   (`ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline`). Rolling out: the strict `GetUtcNow` mocks
   still in other test classes move to it ([#509](https://github.com/NCodeGroup/Identity/issues/509)).
@@ -198,15 +198,14 @@ seams, facades, and `InternalsVisibleTo` wiring that make code mockable — live
   fails the test (`ExecuteAsync_WhenAPruneFails_PrunesAgainAtTheNextTick` in `AuditRecordPruneServiceTests`,
   `GrantPruneServiceTests` and `TenantUsagePruneServiceTests`).
 - 👁 **Capture an event handler a strict mock receives and invoke it directly** — template
-  [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`ValkeyReplicaBroadcastSubscriberTests`).
+  [Setup Techniques](csharp-tests.instructions.md#setup-techniques).
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques): swap in a new `CancellationTokenSource` before
   cancelling the old one (`TeamSettingsReconciliationServiceTests`).
 - 👁 **Test the rate limiter with descriptors of the test's own.** `DefaultRequestRateLimiterTests` mocks
   `IRateLimitDescriptorCatalog` and declares sliding and fixed descriptors, so the built-in table is tested only in
   `DefaultRateLimitDescriptorDataSourceTests`; match the batch with
-  `It.Is<IReadOnlyList<ExpiringCounterIncrement>>(x => x.SequenceEqual(expected))`, and build the `RedisValue` arrays a
-  Valkey test expects from the same CLR types the adapter passes (`long`, `double`).
+  `It.Is<IReadOnlyList<CounterIncrement>>(actual => IsSameBatch(actual, expected))`.
 - 👁 **Prove a shared retrieval with a gated stub handler.** The handler awaits a `TaskCompletionSource`: start two
   calls, release the gate, and assert one request; cancel the first caller and dispose the input it passed to prove that
   the retrieval runs on its own token and its own copy (`DefaultClientCertificateRevocationCheckerTests`).

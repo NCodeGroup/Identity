@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Connections;
 using NCode.Identity.OpenId.Authentication.Consent;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Endpoints;
 using NCode.Identity.OpenId.Authentication.Messages;
 using NCode.Identity.OpenId.Authentication.OutboundHttp;
@@ -69,6 +70,7 @@ public static class DefaultRegistration
                 .AddClientSettingServices()
                 .AddConnectionServices()
                 .AddConsentServices()
+                .AddCoordinationServices()
                 .AddEndpoints()
                 .AddMessageServices()
                 .AddOutboundHttpServices()

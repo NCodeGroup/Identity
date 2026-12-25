@@ -7,12 +7,17 @@ using NCode.Coordination;
 namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 
 /// <summary>
-/// The record and set services of one in-process coordination provider, which several BFF hosts share as the nodes of
-/// one cluster.
+/// The record, set and lease services of one in-process coordination provider, which several BFF hosts share as the
+/// nodes of one cluster.
 /// </summary>
 /// <param name="Records">The record service.</param>
 /// <param name="Sets">The set service.</param>
-internal sealed record BffCoordinationState(IRecordService Records, ISetService Sets)
+/// <param name="Leases">The lease service.</param>
+internal sealed record BffCoordinationState(
+    IRecordService Records,
+    ISetService Sets,
+    ILeaseService Leases
+)
 {
     /// <summary>
     /// The cluster that the host options name.
@@ -27,6 +32,7 @@ internal sealed record BffCoordinationState(IRecordService Records, ISetService 
     {
         serviceCollection.AddSingleton(Records);
         serviceCollection.AddSingleton(Sets);
+        serviceCollection.AddSingleton(Leases);
         serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = Cluster);
     }
 }

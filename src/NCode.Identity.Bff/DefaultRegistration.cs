@@ -49,7 +49,7 @@ public static class DefaultRegistration
         /// manager, the retirement of the sessions of removed frontends, the audit recorder and the cookie writer,
         /// layered on the <see cref="OpenIdClientLibrary"/>. The composition root registers NCode.Coordination
         /// (<c>AddIdentityCoordination</c>), whose records and sets hold the sessions, the login transactions and their
-        /// indexes, and the shared-state adapters, whose value set holds the refresh leases
+        /// indexes and whose leases fence the refresh of a session's tokens, and the shared-state adapters
         /// (<c>AddSharedStateServices().AddInProcessExpiringKeySet().AddInProcessExpiringValueSet()</c> for one
         /// replica, Valkey for several).
         /// </summary>
@@ -158,6 +158,7 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<BffJwksHandler>();
 
             serviceCollection.TryAddSingleton<BffRefreshLocks>();
+            serviceCollection.TryAddSingleton<BffRefreshLeases>();
             serviceCollection.TryAddSingleton<BffTokenContexts>();
             serviceCollection.TryAddSingleton<IBffUserTokenService, DefaultBffUserTokenService>();
             serviceCollection.TryAddSingleton<BffGrantClient>();

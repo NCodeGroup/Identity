@@ -11,8 +11,9 @@ namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
 /// The default <see cref="IBffSessionStore"/>, which keeps sessions and login transactions in NCode.Coordination
-/// records and indexes the sessions in its sets, under the host's keyspace and the segment <c>bff</c>, and keeps
-/// refresh leases in the shared-state value set.
+/// records and indexes the sessions in its sets, under the host's keyspace and the segment <c>bff</c>. The refresh of a
+/// session's tokens is leased by <c>BffRefreshLeases</c> in NCode.Coordination, not by this store; the store keeps only
+/// the leases that session retirement takes in the shared-state value set.
 /// </summary>
 internal class DefaultBffSessionStore(
     IRecordService records,

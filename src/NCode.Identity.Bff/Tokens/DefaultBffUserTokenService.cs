@@ -22,7 +22,7 @@ namespace NCode.Identity.Bff.Tokens;
 /// </summary>
 internal class DefaultBffUserTokenService(
     IBffSessionManager sessionManager,
-    BffInstrumentedSessionStore sessionStore,
+    BffRefreshLeases refreshLeases,
     ITokenClient tokenClient,
     BffRefreshLocks refreshLocks,
     BffMetrics metrics,
@@ -33,7 +33,7 @@ internal class DefaultBffUserTokenService(
 ) : IBffUserTokenService
 {
     private IBffSessionManager SessionManager { get; } = sessionManager;
-    private BffInstrumentedSessionStore SessionStore { get; } = sessionStore;
+    private BffRefreshLeases RefreshLeases { get; } = refreshLeases;
     private ITokenClient TokenClient { get; } = tokenClient;
     private BffRefreshLocks RefreshLocks { get; } = refreshLocks;
     private BffMetrics Metrics { get; } = metrics;
@@ -240,16 +240,9 @@ internal class DefaultBffUserTokenService(
         return BffTokenResult.Success(token);
     }
 
-    private static string GetLeaseKey(BffSessionState session, string refreshToken)
-    {
-        // the lease guards the invariant itself: a refresh token is never presented twice
-        var fingerprint = BffKeyDerivation.Fingerprint(refreshToken);
-        return $"{session.StoreKey}:{fingerprint}";
-    }
-
     /// <summary>
-    /// Serves a fresh cached token or tries to win the lease and refresh; returns <c>null</c> when
-    /// another replica holds the lease.
+    /// Serves a fresh cached token, or tries to win the lease, pass its fence and refresh; returns <c>null</c> when
+    /// another replica holds the lease, the fence refuses this one or the session's refresh token changed meanwhile.
     /// </summary>
     private async ValueTask<BffTokenResult?> AcquireAndRefreshAsync(
         IBffSessionScope scope,
@@ -270,34 +263,53 @@ internal class DefaultBffUserTokenService(
         if (refreshToken is null)
             return await EndRefreshFailedAsync(scope, current);
 
-        var leaseKey = GetLeaseKey(current, refreshToken);
-        var leaseExpiresAt = now + tokenOptions.RefreshLeaseDuration;
-        var acquired = await SessionStore.TryAcquireRefreshLeaseAsync(
-            leaseKey,
-            leaseExpiresAt,
+        var duration = tokenOptions.RefreshLeaseDuration;
+        var hold = await RefreshLeases.TryAcquireAsync(
+            current.StoreKey,
+            refreshToken,
+            duration,
             cancellationToken
         );
-        if (acquired is not { } lease)
+        if (hold is null)
             return null;
 
-        attempt.Presented = true;
         try
         {
-            return await RequestAndStoreAsync(scope, current, refreshToken, request, now);
+            // a holder whose grant passed to another, or that a newer holder fenced off, never presents
+            if (!await RefreshLeases.TryAdmitAsync(hold, cancellationToken))
+                return null;
+
+            // a winner writes its tokens before it releases, so the session read before the lease may be stale
+            var latest = await SessionManager.LoadAsync(current.Handle, cancellationToken);
+            if (latest is null)
+                return BffTokenResult.Failure(
+                    StatusCodes.Status401Unauthorized,
+                    BffTokenFailureReasons.SessionRequired
+                );
+
+            var fresher = TryGetFresh(latest.Payload, request, now);
+            if (fresher is not null)
+                return fresher;
+
+            if (!string.Equals(latest.Payload.RefreshToken, refreshToken, StringComparison.Ordinal))
+                return null;
+
+            attempt.Presented = true;
+            return await RequestAndStoreAsync(scope, latest, refreshToken, request, now);
         }
         finally
         {
             // releases only this hold: a lease another replica took after this one expired has another owner and stays
-            await ReleaseLeaseAsync(lease);
+            await ReleaseLeaseAsync(hold);
         }
     }
 
     /// <summary>
-    /// Releases the refresh lease that <paramref name="lease"/> holds, logging a session store that cannot be reached
-    /// instead of failing. A lease that is not released expires on its own, so a store that cannot be reached never
-    /// changes the refresh's result or hides its failure.
+    /// Releases the refresh lease that <paramref name="hold"/> holds, logging a provider that cannot be reached instead
+    /// of failing. A lease that is not released expires on its own, so a store that cannot be reached never changes the
+    /// refresh's result or hides its failure.
     /// </summary>
-    /// <param name="lease">The refresh lease to release.</param>
+    /// <param name="hold">The refresh lease to release.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     // See ADR-1291.
     [SuppressMessage(
@@ -305,11 +317,11 @@ internal class DefaultBffUserTokenService(
         "NCID0003",
         Justification = "The work must complete whatever the caller does, so it runs on its own token and takes none (ADR-1291)."
     )]
-    private async ValueTask ReleaseLeaseAsync(BffRefreshLease lease)
+    private async ValueTask ReleaseLeaseAsync(BffRefreshHold hold)
     {
         try
         {
-            await SessionStore.ReleaseRefreshLeaseAsync(lease, CancellationToken.None);
+            await RefreshLeases.ReleaseAsync(hold, CancellationToken.None);
         }
         catch (BffStoreUnavailableException exception)
         {
@@ -325,9 +337,7 @@ internal class DefaultBffUserTokenService(
         CancellationToken cancellationToken
     )
     {
-        // the old refresh token is never presented again: wait for the winner's write
-        var seenToken = seen.Payload.RefreshToken ?? string.Empty;
-        var leaseKey = GetLeaseKey(seen, seenToken);
+        // a refresh token is presented only under a lease this replica wins and the fence admits
         var deadline =
             TimeProvider.GetUtcNow() + Frontends.Current.Options.Tokens.RefreshLeaseDuration;
         var delay = TimeSpan.FromMilliseconds(50);
@@ -350,24 +360,15 @@ internal class DefaultBffUserTokenService(
             if (fresh is not null)
                 return fresh;
 
-            var loadedToken = loaded.Payload.RefreshToken;
-            var changed = !string.Equals(loadedToken, seenToken, StringComparison.Ordinal);
-            if (changed || !await SessionStore.IsRefreshLeaseHeldAsync(leaseKey, cancellationToken))
-            {
-                var result = await AcquireAndRefreshAsync(
-                    scope,
-                    loaded,
-                    request,
-                    attempt,
-                    cancellationToken
-                );
-                if (result is not null)
-                    return result;
-
-                seen = loaded;
-                seenToken = loadedToken ?? string.Empty;
-                leaseKey = GetLeaseKey(seen, seenToken);
-            }
+            var result = await AcquireAndRefreshAsync(
+                scope,
+                loaded,
+                request,
+                attempt,
+                cancellationToken
+            );
+            if (result is not null)
+                return result;
 
             if (TimeProvider.GetUtcNow() >= deadline)
                 return BffTokenResult.Failure(

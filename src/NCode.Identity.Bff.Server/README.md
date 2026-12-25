@@ -10,8 +10,8 @@ configuration, and loads the key rings the configuration names when the host sta
 section, and the local development relaxations from the `LocalDevelopment` section, and returns `IIdentityBffBuilder`.
 The host's `AllowedHosts` must list the deployment's host names, unless `LocalDevelopment:Enabled` is true. The host
 still provides what is unsafe to default: the key rings its configuration names, NCode.Coordination through
-`AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions, and a shared-state adapter,
-such as Valkey's, when it runs several replicas.
+`AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions and whose leases fence the
+refresh of their tokens, and a shared-state adapter, such as Valkey's, when it runs several replicas.
 
 ```csharp
 builder.Services.AddIdentityBff(builder.Configuration);

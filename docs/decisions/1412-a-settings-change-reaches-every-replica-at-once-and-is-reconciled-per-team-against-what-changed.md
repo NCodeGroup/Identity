@@ -51,11 +51,12 @@ cache lifetime and the per-team reconciliation pass that refine
    `PersistedTeam.ReconciledSettings` record what the team was last reconciled against; the platform row keeps none.
    The fingerprint is the base64url SHA-256 over the setting names and JSON values in name order, with a list of strings
    hashed in ordinal order because every rule reads it as a set, and an equal fingerprint means nothing to do.
-6. **A lease serializes a pass.** A pass takes the lease `team-settings-reconciliation:{teamId}:{rowToken}:{fingerprint}`
-   in `IExpiringKeySet` for `OpenId:Team:ReconciliationLeaseDuration`, 10 minutes by default. An unsettled pass retries
-   after the lease or at the next signal, so an interrupted pass reruns within one lease. Replicas that observe one
-   change share one key, so one of them runs the pass, and every write to the team row changes its token, so a return
-   to an earlier state, such as a write that restores a list or a rollback, is a new key.
+6. **A lease serializes a pass.** A pass creates the lease, an NCode.Coordination record named by the parts
+   `team-settings-reconciliation`, the team, its row token and the fingerprint in the host's `teams` keyspace, which
+   expires after `OpenId:Team:ReconciliationLeaseDuration`, 10 minutes by default. An unsettled pass retries after the
+   lease or at the next signal, so an interrupted pass reruns within one lease. Replicas that observe one change share
+   one key, so one of them runs the pass, and every write to the team row changes its token, so a return to an earlier
+   state, such as a write that restores a list or a rollback, is a new key.
 7. **A command carries the previous settings.** `ReconcileTeamSettingsCommand(TeamId, Settings) { PreviousSettings }`
    carries the record read back through `ISettingSerializer.DeserializeSettings` at the team scope. `PreviousSettings`
    is `null` when the record is absent or unreadable (`ReconciledTeamSettingsUnreadable`), and every tenant and client

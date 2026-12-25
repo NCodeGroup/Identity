@@ -677,7 +677,9 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         var key = BffCoordination.Keyspace.CreateKey("bff:lease:l1");
         var stored = await records.ReadAsync(key, options: null, CancellationToken.None);
         Assert.NotNull(stored);
-        Assert.Equal(SecureEncoding.UTF8.GetBytes(result.Value.Owner), stored.Value.ToArray());
+        var expectedOwner = SecureEncoding.UTF8.GetBytes(result.Value.Owner);
+        var storedOwner = stored.Value.ToArray();
+        Assert.Equal(expectedOwner, storedOwner);
     }
 
     [Fact]
@@ -795,10 +797,9 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ReleaseRefreshLeaseAsync_NotHeld_DoesNothing()
     {
-        await Store.ReleaseRefreshLeaseAsync(
-            new BffRefreshLease("l1", "owner-1"),
-            CancellationToken.None
-        );
+        var lease = new BffRefreshLease("l1", "owner-1");
+
+        await Store.ReleaseRefreshLeaseAsync(lease, CancellationToken.None);
 
         var held = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
         Assert.False(held);

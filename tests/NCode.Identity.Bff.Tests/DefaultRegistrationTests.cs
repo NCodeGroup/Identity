@@ -20,6 +20,7 @@ using NCode.Identity.Bff.Hosting;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Bff.RemoteApis;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.SharedState;
@@ -57,6 +58,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
             .AddInProcessExpiringKeySet()
             .AddInProcessExpiringValueSet()
             .AddInProcessExpiringIndexSet();
+        BffCoordination.AddSingleNodeCoordination(Services);
         Services.AddSingleton(new Mock<IHostEnvironment>().Object);
     }
 

@@ -3,10 +3,11 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using NCode.Coordination;
 using NCode.Identity.Bff.Login;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tests.Diagnostics;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Login;
@@ -20,19 +21,17 @@ public class BffLoginTransactionServiceTests : IAsyncLifetime
 
     public BffLoginTransactionServiceTests()
     {
-        var serviceCollection = new ServiceCollection();
-        serviceCollection.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
-        serviceCollection
-            .AddSharedStateServices()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
-        Provider = serviceCollection.BuildServiceProvider();
+        var timeProvider = new FakeTimeProvider(Now);
+        Provider = BffCoordination.CreateServiceProvider(timeProvider);
+        Service = CreateService();
+    }
 
-        var values = Provider.GetRequiredService<IExpiringValueSet>();
-        var indexes = Provider.GetRequiredService<IExpiringIndexSet>();
-        Service = new BffLoginTransactionService(
-            BffTestTelemetry.Instrument(new DefaultBffSessionStore(values, indexes))
-        );
+    // Each service has a store of its own over the one provider, as a node of the cluster has.
+    private BffLoginTransactionService CreateService()
+    {
+        var store = BffCoordination.CreateStore(Provider);
+        var instrumentedStore = BffTestTelemetry.Instrument(store);
+        return new BffLoginTransactionService(instrumentedStore);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -137,20 +136,25 @@ public class BffLoginTransactionServiceTests : IAsyncLifetime
                 out var key
             )
         );
-        var storeKey = BffStoreKeys.Transaction(key);
-        var values = Provider.GetRequiredService<IExpiringValueSet>();
-        var stored = await values.GetAsync(storeKey, CancellationToken.None);
+        var segment = BffStoreKeys.Transaction(key);
+        var storeKey = BffCoordination.Keyspace.CreateKey(segment);
+        var records = Provider.GetRequiredService<IRecordService>();
+        var stored = await records.ReadAsync(storeKey, null, CancellationToken.None);
         Assert.NotNull(stored);
-        var tampered = stored.Value.Value.ToArray();
+        var tampered = stored.Value.ToArray();
         tampered[^1] ^= 0xFF;
-        var replaced = await values.TryReplaceAsync(
+        var tenMinutes = TimeSpan.FromMinutes(10);
+        var timeToLive = new TimeToLive(tenMinutes);
+        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var replaced = await records.CompareAndSwapAsync(
             storeKey,
-            stored.Value.Version,
+            stored.Revision,
             tampered,
-            ExpiresWhen,
+            lifetime,
+            null,
             CancellationToken.None
         );
-        Assert.True(replaced);
+        Assert.True(replaced.IsWritten);
 
         var result = await Service.TakeAsync(state, initiator, CancellationToken.None);
 

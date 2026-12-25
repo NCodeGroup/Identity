@@ -79,7 +79,7 @@ assertion's signing-key family, verified against the client's keys, and accepted
 - Confidential clients authenticate with asymmetric keys from a stored set or a `jwks_uri`, advancing the
   strong-client-authentication leg of FAPI readiness ([#54](https://github.com/NCodeGroup/Identity/issues/54)).
 - Both methods are advertised independently, and a deployment that registers only one advertises only that one.
-- The replay guard is correct on every replica because it lives in the shared-state port.
+- The replay guard is correct on every replica because it is a coordination occurrence.
 - A smell: a handler that authenticates an assertion whose algorithm belongs to its sibling's family.
 - Tests cover deferral, family ownership, `iss`/`sub` equality, algorithm permission, audience, lifetime, replay and the
   limiter.
@@ -93,8 +93,8 @@ assertion's signing-key family, verified against the client's keys, and accepted
   `IssuerOnlyAssertionAudienceRequirement`.
 - [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md),
   [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
-  [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md),
   [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md),
   [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md),
   [ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md),
-  [ADR-1399](1399-failed-client-authentications-are-limited-per-remote-address-by-default.md).
+  [ADR-1399](1399-failed-client-authentications-are-limited-per-remote-address-by-default.md),
+  [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md).

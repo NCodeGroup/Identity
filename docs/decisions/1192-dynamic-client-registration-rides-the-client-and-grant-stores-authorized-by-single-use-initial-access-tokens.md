@@ -113,12 +113,13 @@ creates.** No table, store or migration is added.
   it again. A token that cannot be spent (already spent, expired or revoked) is `invalid_token` (`401`) and nothing is
   stored. A failure storing the client after the spend leaves the token spent: registration fails closed and an
   administrator mints another.
-- The default spends the grant through `IPersistedGrantService.ConsumeOnceOrDefault`, not through `IExpiringKeySet`
-  ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
-  `IExpiringKeySet` holds single-use state with no durable row of its own, such as a proof's `jti`. The token already
-  has a row in the grant store, and a second record would have to agree with it. The grant row's concurrency token
-  makes the spend atomic across replicas without a shared-state adapter: of two registrations presenting one token at
-  once at most one succeeds, and the other is answered `invalid_token`
+- The default spends the grant through `IPersistedGrantService.ConsumeOnceOrDefault`, not through a coordination
+  occurrence
+  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+  An occurrence holds single-use state with no durable row of its own, such as a proof's `jti`. The token already has a
+  row in the grant store, and a second record would have to agree with it. The grant row's concurrency token makes the
+  spend atomic across replicas without a coordination primitive: of two registrations presenting one token at once at
+  most one succeeds, and the other is answered `invalid_token`
   ([ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)).
 - A custom validator implements `TryConsumeAsync` too and returns `false` when the token does not authorize
   registration.
@@ -167,8 +168,8 @@ creates.** No table, store or migration is added.
   initial access token is already the authority the server issues and revokes.
 - **Ignore a presented token where anonymous registration is allowed.** Rejected. A scoped token would register an
   ordinary client and nobody would be told.
-- **Spend the token through `IExpiringKeySet`.** Rejected, for the reason under the decision: the grant row already
-  carries single-use state.
+- **Spend the token through a coordination occurrence.** Rejected, for the reason under the decision: the grant row
+  already carries single-use state.
 - **Registration through the persisted-grant payloads, the client store and one endpoint family.** Chosen.
 
 ## Consequences

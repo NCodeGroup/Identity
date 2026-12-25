@@ -90,8 +90,8 @@ prunes the days past retention in bounded batches.**
   database and on every event sink.
 - **Bulk update or set-based delete statements.** Rejected: not every Entity Framework provider supports them, the
   InMemory provider included, and a concurrency token and the change tracker give the same correctness.
-- **Store usage in the shared-state store (Valkey).** Rejected: shared state is for short-lived coordination and may be
-  evicted; billing data belongs with the tenant's other durable records.
+- **Store usage in coordination counters.** Rejected: coordination is for short-lived state and its counters expire;
+  billing data belongs with the tenant's other durable records.
 - **A marker row per batch.** Rejected: it grows with every flush of every replica and needs its own prune; one
   checkpoint row per replica carries the same fact.
 - **Per-replica absolute totals.** Rejected: the ledger row sums several replicas, so a total per replica needs a

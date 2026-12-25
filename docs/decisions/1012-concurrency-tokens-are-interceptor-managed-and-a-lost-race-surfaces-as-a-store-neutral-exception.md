@@ -24,12 +24,12 @@ Two kinds of token live on the mutable entities and must not be conflated:
 
 A single-use grant is spent by `IPersistedGrantService.ConsumeOnceOrDefault`: it reads the grant, refuses one that is
 unknown, expired or already consumed, stamps `ConsumedWhen` and saves. The grant row's concurrency token makes the spend
-atomic across replicas without a shared-state adapter: of two requests that spend one grant at the same moment, at most
-one save succeeds, because the `UPDATE` of the other carries a stale token. Entity Framework reports the lost race as a
-`DbUpdateConcurrencyException`, the type of one store technology. `NCode.Identity.OpenId.Authentication` does not
-reference Entity Framework and a store need not be built on it, so a caller that handles the race must not depend on that
-type. A loser that reached its client as `500` would answer a concurrent second spend differently from a sequential one,
-which carries its protocol error.
+atomic across replicas without a coordination primitive: of two requests that spend one grant at the same moment, at
+most one save succeeds, because the `UPDATE` of the other carries a stale token. Entity Framework reports the lost race
+as a `DbUpdateConcurrencyException`, the type of one store technology. `NCode.Identity.OpenId.Authentication` does not
+reference Entity Framework and a store need not be built on it, so a caller that handles the race must not depend on
+that type. A loser that reached its client as `500` would answer a concurrent second spend differently from a sequential
+one, which carries its protocol error.
 
 ## Decision
 
@@ -93,8 +93,9 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
   keeps the DTO and entity boundary intact.
 - **A conditional `ExecuteUpdateAsync` that spends the grant row.** Rejected: the EF InMemory provider does not support
   it, and it bypasses the interceptor-managed token.
-- **An `IExpiringKeySet` spend record.** Rejected: the grant already has a row, and a second record would have to agree
-  with it ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+- **A coordination record of the spend.** Rejected: the grant already has a row, and a second record would have to agree
+  with it
+  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 - **The interceptor for the row tokens, `StoreConcurrencyException` for the race, and the grant row's token as the spend
   (chosen).**
 
@@ -117,10 +118,10 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
 
 - [project-template ADR-0109](project-template/0109-a-lost-concurrency-race-is-a-store-neutral-exception.md)
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
-  [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md),
   [ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md),
   [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md),
-  [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)
+  [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md),
+  [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
 - Code: `NCode.Identity.OpenId.Persistence.EntityFramework.Configuration.ConcurrencyTokenSaveChangesInterceptor`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Stores.BaseStore`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Stores.EntityStoreManager`,

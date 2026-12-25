@@ -131,8 +131,8 @@ composed the server first. `AddDeveloperCors`, a plain CORS policy that augments
 bare-collection extension.
 
 `AddIdentityServer()` is the one composition root and the one place that references implementation packages. It returns
-`IIdentityServerBuilder : IServiceBuilder<IdentityServer>`, whose `…LibraryBuilder` properties (shared state, secrets,
-secret persistence, JOSE, JWT, settings, claims, cryptography, OpenID core, authentication, management) and
+`IIdentityServerBuilder : IServiceBuilder<IdentityServer>`, whose `…LibraryBuilder` properties (secrets, secret
+persistence, JOSE, JWT, settings, claims, cryptography, OpenID core, authentication, management) and
 `DataProtectionBuilder` hosts chain bolt-ons off. Hosts compose by chaining on that builder, never by calling capability
 methods on the bare `IServiceCollection`.
 

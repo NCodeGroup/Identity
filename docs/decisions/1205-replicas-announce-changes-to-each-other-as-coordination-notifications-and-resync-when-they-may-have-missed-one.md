@@ -20,8 +20,8 @@ replica does not reach the others. A replica that keeps a cached tenant would:
 - advertise an algorithm that the tenant's settings began to permit before it published the key, because the replica
   that seeded the key and the replica that served the request are not the same.
 
-A materialized tenant holds live providers and keys and cannot be shared, so a replica that changes shared state tells
-the others, and each drops what it cached. A change notice is a best-effort hint carrying an identifier, as
+A materialized tenant holds live providers and keys and cannot be shared, so a replica that changes a tenant's stored
+state tells the others, and each drops what it cached. A change notice is a best-effort hint carrying an identifier, as
 project-template ADR-0140 decides.
 
 The hosts compose NCode.Coordination and declare the change-notification need, `identity.change-notification`, as
@@ -79,9 +79,9 @@ so a replica learns of a gap without guessing at one.
 
 ## Options considered
 
-- **The shared-state broadcast port.** Rejected: its Valkey adapter cannot tell a replica that it missed a message, so a
-  replica revalidates on every reconnection, and a deployment needs Valkey beside its coordination provider for its
-  announcements.
+- **A broadcast of NCode.Identity's own over Valkey pub/sub.** Rejected: pub/sub cannot tell a replica that it missed a
+  message, so a replica revalidates on every reconnection, and a deployment needs Valkey beside its coordination
+  provider for its announcements.
 - **NCode.Coordination's cache-invalidation service.** Rejected: it ships in the implementation package, which only the
   hosts reference, and its keyed invalidations would still need a topic per feature to carry an identifier.
 - **Redis Streams with consumer groups.** Rejected: delivery is at least once, but each replica needs its own consumer
@@ -95,11 +95,9 @@ so a replica learns of a gap without guessing at one.
 
 - A deployment of several replicas announces its changes through the coordination provider it already configures. With
   the in-process provider a change reaches the replica's own handlers, and that provider declares a single node.
-- - A change reaches every replica at once, and a replica that may have missed one revalidates when the provider says
-  so.
+- A change reaches every replica at once, and a replica that may have missed one revalidates when the provider says so.
 - A provider outage fails no management write: the publisher logs the failure and the replicas converge as decision 7
   describes.
-- The shared-state `IReplicaBroadcaster` port carries no feature's announcements.
 
 ## References
 

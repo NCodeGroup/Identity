@@ -106,8 +106,9 @@ midnight UTC. A tier opts in to an overage by setting an allowance per quota, an
 
 - A tenant with a quota and no allowance is refused for the rest of the UTC day once it spends the quota; nothing is
   limited by default.
-- A tier opts in per quota by setting its allowance; nothing is billed while no allowance is set. The bill is bounded:
-  a tenant is never served more than the quota plus the allowance in a UTC day, except during a shared-state outage.
+- A tier opts in per quota by setting its allowance; nothing is billed while no allowance is set. The bill is bounded: a
+  tenant is never served more than the quota plus the allowance in a UTC day, except during an outage of the
+  coordination provider.
 - Anonymous traffic to a metered endpoint spends the request quota, as it spends the tenant's per-minute limit; the
   per-address limit bounds how much of it one address can spend. Anonymous traffic to discovery and the JSON Web Key
   Set spends only the per-minute limits. The token-request quota cannot be spent without a confidential client's

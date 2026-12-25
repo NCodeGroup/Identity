@@ -14,7 +14,6 @@
         <PackageReference Include="NCode.Secrets.AwsKms" />
         <PackageReference Include="NCode.Secrets.AzureKeyVault" />
         <PackageReference Include="NCode.Secrets.GoogleCloudKms" />
-        <ProjectReference Include="..\..\src\NCode.Identity.SharedState.Valkey\NCode.Identity.SharedState.Valkey.csproj" />
     </ItemGroup>
 
     <ItemGroup>

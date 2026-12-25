@@ -150,9 +150,9 @@
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 
-  <!-- Shared state (NCode.Identity.SharedState.Valkey only). StackExchange.Redis speaks the Redis protocol that Valkey
-       implements: a fully managed client that runs on every runtime identifier the host image targets. NCode.Coordination.Resp
-       0.36.0 needs 3.6.0 or later. -->
+  <!-- Coordination over Valkey. NCode.Coordination.Resp speaks the Redis protocol that Valkey implements through
+       StackExchange.Redis, a fully managed client that runs on every runtime identifier the host image targets;
+       NCode.Coordination.Resp 0.36.0 needs 3.6.0 or later. -->
   <ItemGroup>
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
   </ItemGroup>

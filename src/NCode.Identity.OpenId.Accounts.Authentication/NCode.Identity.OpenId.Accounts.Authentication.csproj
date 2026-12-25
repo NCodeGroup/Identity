@@ -21,7 +21,6 @@
         <ProjectReference Include="..\NCode.Identity.OpenId.Authentication.Interactive.Abstractions\NCode.Identity.OpenId.Authentication.Interactive.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.Abstractions\NCode.Identity.OpenId.Persistence.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Persistence.Abstractions\NCode.Identity.Persistence.Abstractions.csproj" />
-        <ProjectReference Include="..\NCode.Identity.SharedState.Abstractions\NCode.Identity.SharedState.Abstractions.csproj" />
     </ItemGroup>
 
     <ItemGroup>

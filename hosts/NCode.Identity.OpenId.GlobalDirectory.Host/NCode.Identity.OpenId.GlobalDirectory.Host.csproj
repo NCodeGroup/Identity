@@ -23,7 +23,6 @@
         <PackageReference Include="NCode.Secrets.AzureKeyVault" />
         <PackageReference Include="NCode.Secrets.GoogleCloudKms" />
         <ProjectReference Include="..\..\src\NCode.Identity.Secrets.Persistence\NCode.Identity.Secrets.Persistence.csproj" />
-        <ProjectReference Include="..\..\src\NCode.Identity.SharedState\NCode.Identity.SharedState.csproj" />
     </ItemGroup>
 
     <ItemGroup>

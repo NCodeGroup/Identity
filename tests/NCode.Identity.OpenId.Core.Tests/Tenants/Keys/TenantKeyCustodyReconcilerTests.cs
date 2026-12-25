@@ -85,7 +85,8 @@ public sealed class TenantKeyCustodyReconcilerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(claimed ? ClaimStatus.Claimed : ClaimStatus.Taken);
+            .ReturnsAsync(claimed ? ClaimStatus.Claimed : ClaimStatus.Taken)
+            .Verifiable(Times.Once());
 
     private void SetupIncoming(params string[] tenantIds) =>
         MockTenantStore

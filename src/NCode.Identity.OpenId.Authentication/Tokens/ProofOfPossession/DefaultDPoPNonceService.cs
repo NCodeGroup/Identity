@@ -21,7 +21,9 @@ internal sealed class DefaultDPoPNonceService(IRecordService records, TenantKeys
     private const string Purpose = "dpop-nonce";
     private const int NonceByteLength = 16;
 
-    private static TimeToLive NonceLifetime { get; } = new(TimeSpan.FromMinutes(5));
+    private static TimeSpan NonceDuration { get; } = TimeSpan.FromMinutes(5);
+
+    private static TimeToLive NonceLifetime { get; } = new(NonceDuration);
 
     /// <summary>
     /// Gets the value of a nonce's record, which only marks that the nonce was issued.

@@ -103,16 +103,11 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
     public async Task ValidateNonceAsync_WhenAnotherTenantIssuedTheNonce_RefusesIt()
     {
         var service = CreateNode();
+        var issuingContext = CreateContext("tenant-1");
+        var otherContext = CreateContext("tenant-2");
 
-        var nonce = await service.IssueNonceAsync(
-            CreateContext("tenant-1"),
-            CancellationToken.None
-        );
-        var valid = await service.ValidateNonceAsync(
-            CreateContext("tenant-2"),
-            nonce,
-            CancellationToken.None
-        );
+        var nonce = await service.IssueNonceAsync(issuingContext, CancellationToken.None);
+        var valid = await service.ValidateNonceAsync(otherContext, nonce, CancellationToken.None);
 
         Assert.False(valid);
     }
@@ -122,9 +117,10 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
     {
         var context = CreateContext("tenant-1");
         var service = CreateNode();
+        var lifetime = TimeSpan.FromMinutes(5);
 
         var nonce = await service.IssueNonceAsync(context, CancellationToken.None);
-        TimeProvider.Advance(TimeSpan.FromMinutes(5));
+        TimeProvider.Advance(lifetime);
         var valid = await service.ValidateNonceAsync(context, nonce, CancellationToken.None);
 
         Assert.False(valid);

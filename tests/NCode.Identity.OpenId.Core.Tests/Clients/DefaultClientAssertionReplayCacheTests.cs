@@ -104,7 +104,9 @@ public sealed class DefaultClientAssertionReplayCacheTests : BaseTests
     {
         var cache = CreateNode();
 
-        var recorded = await RecordAsync(cache, "client-1", Now.AddSeconds(-1));
+        var expired = Now.AddSeconds(-1);
+
+        var recorded = await RecordAsync(cache, "client-1", expired);
 
         Assert.False(recorded);
     }

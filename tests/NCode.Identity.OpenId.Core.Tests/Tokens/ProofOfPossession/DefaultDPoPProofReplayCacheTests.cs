@@ -100,14 +100,13 @@ public sealed class DefaultDPoPProofReplayCacheTests : BaseTests
         var context = CreateContext("tenant-1");
         var cache = CreateNode();
 
+        var elapsed = TimeSpan.FromMinutes(6);
+
         var first = await RecordAsync(cache, context, "thumbprint-1", ExpiresWhen);
-        TimeProvider.Advance(TimeSpan.FromMinutes(6));
-        var later = await RecordAsync(
-            cache,
-            context,
-            "thumbprint-1",
-            TimeProvider.GetUtcNow().AddMinutes(5)
-        );
+        TimeProvider.Advance(elapsed);
+        var laterNow = TimeProvider.GetUtcNow();
+        var laterExpiresWhen = laterNow.AddMinutes(5);
+        var later = await RecordAsync(cache, context, "thumbprint-1", laterExpiresWhen);
 
         Assert.True(first);
         Assert.True(later);

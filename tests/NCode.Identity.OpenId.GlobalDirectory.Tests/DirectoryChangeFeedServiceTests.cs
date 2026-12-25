@@ -101,7 +101,8 @@ public class DirectoryChangeFeedServiceTests : BaseTests
 
     private void SetupClaim(bool claimed)
     {
-        var window = TimeWindow.Containing(TimeProvider.GetUtcNow(), PollInterval);
+        var now = TimeProvider.GetUtcNow();
+        var window = TimeWindow.Containing(now, PollInterval);
         var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
         ClaimServiceMock
             .Setup(x =>

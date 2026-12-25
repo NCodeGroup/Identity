@@ -16,6 +16,7 @@ using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory;
+using NCode.Identity.OpenId.Management.Transfers;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Teams;
@@ -218,6 +219,15 @@ public sealed class DefaultRegistrationTests : BaseTests
         Assert.NotNull(host.Services.GetRequiredService<IDPoPNonceService>());
         Assert.NotNull(host.Services.GetRequiredService<IDPoPProofReplayCache>());
         Assert.NotNull(host.Services.GetRequiredService<IClientAssertionReplayCache>());
+    }
+
+    [Fact]
+    public void AddIdentityServer_ResolvesTheTransferKeyServiceOverTheHostCoordination()
+    {
+        // The transfer keys are records of the coordination primitives the host composes.
+        using var host = BuildHost([]);
+
+        Assert.NotNull(host.Services.GetRequiredService<ITenantTransferKeyService>());
     }
 
     [Fact]

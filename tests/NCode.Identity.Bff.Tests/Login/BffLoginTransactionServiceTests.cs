@@ -215,5 +215,54 @@ public class BffLoginTransactionServiceTests : IAsyncLifetime
         );
     }
 
+    [Fact]
+    public async Task TakeAsync_OnAnotherNode_RedeemsTheTransactionOnce()
+    {
+        var state = BffKeyDerivation.CreateSecret();
+        var initiator = BffKeyDerivation.CreateSecret();
+        var transaction = CreateTransaction();
+        await Service.StoreAsync(
+            state,
+            initiator,
+            transaction,
+            ExpiresWhen,
+            CancellationToken.None
+        );
+        var otherNode = CreateService();
+
+        var first = await otherNode.TakeAsync(state, initiator, CancellationToken.None);
+        var second = await Service.TakeAsync(state, initiator, CancellationToken.None);
+
+        Assert.Equal(transaction, first.Transaction);
+        Assert.Equal(BffLoginFailureReasons.UnknownState, second.FailureReason);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ConcurrentOnTwoNodes_ExactlyOneWins()
+    {
+        var state = BffKeyDerivation.CreateSecret();
+        var initiator = BffKeyDerivation.CreateSecret();
+        var transaction = CreateTransaction();
+        await Service.StoreAsync(
+            state,
+            initiator,
+            transaction,
+            ExpiresWhen,
+            CancellationToken.None
+        );
+        var otherNode = CreateService();
+
+        var firstTake = Task.Run(async () =>
+            await Service.TakeAsync(state, initiator, CancellationToken.None)
+        );
+        var secondTake = Task.Run(async () =>
+            await otherNode.TakeAsync(state, initiator, CancellationToken.None)
+        );
+        var results = await Task.WhenAll(firstTake, secondTake);
+
+        Assert.Single(results, x => x.Transaction is not null);
+        Assert.Single(results, x => x.FailureReason == BffLoginFailureReasons.UnknownState);
+    }
+
     #endregion
 }

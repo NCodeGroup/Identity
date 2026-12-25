@@ -9,7 +9,6 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Client.KeyRings;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -26,9 +25,6 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
 {
     /// <inheritdoc />
     public IServiceCollection ServiceCollection { get; }
-
-    /// <inheritdoc />
-    public IServiceBuilder<SharedStateLibrary> SharedStateLibraryBuilder { get; }
 
     /// <inheritdoc />
     public IServiceBuilder<EventsLibrary> EventsLibraryBuilder { get; }
@@ -60,14 +56,6 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
     {
         ServiceCollection = serviceCollection;
         serviceCollection.AddRegistrationMarker<IdentityBff>();
-
-        // The in-process adapters stay registered until the shared-state packages are removed; the BFF keeps its
-        // sessions and indexes in NCode.Coordination, not in them.
-        SharedStateLibraryBuilder = serviceCollection
-            .AddSharedStateServices()
-            .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
 
         EventsLibraryBuilder = serviceCollection.AddEventServices();
 

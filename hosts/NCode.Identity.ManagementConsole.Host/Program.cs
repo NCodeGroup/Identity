@@ -6,7 +6,6 @@ using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Hardening;
 using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole;
-using NCode.Identity.SharedState.Valkey;
 using NCode.Secrets.AwsKms;
 using NCode.Secrets.AzureKeyVault;
 using NCode.Secrets.GoogleCloudKms;
@@ -20,7 +19,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();
 
 var managementConsole = builder.Services.AddManagementConsole(builder.Configuration);
-managementConsole.IdentityBffBuilder.SharedStateLibraryBuilder.AddValkey(builder.Configuration);
 
 // Coordination binds every primitive to the provider 'Coordination:Provider' names and fails the host's start when that
 // provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).

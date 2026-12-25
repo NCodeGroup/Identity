@@ -9,8 +9,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
@@ -40,7 +40,15 @@ public class DirectoryChangeFeedServiceTests : BaseTests
 
     private Mock<IDirectoryFeedCheckpoint> FeedCheckpointMock { get; }
 
-    private Mock<IExpiringKeySet> ExpiringKeySetMock { get; }
+    private Mock<IClaimService> ClaimServiceMock { get; }
+
+    private static CoordinationHostOptions HostOptionsValue { get; } = new() { Cluster = "test" };
+
+    private static IOptions<CoordinationHostOptions> HostOptions { get; } =
+        Options.Create(HostOptionsValue);
+
+    private static CoordinationKey ClaimName { get; } =
+        PeriodicPassClaims.CreateName(HostOptions.Value, DirectoryChangeFeedService.PassName);
 
     private DirectoryReplicaHealth ReplicaHealth { get; }
 
@@ -52,7 +60,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         PlatformDocumentApplierMock = CreateStrictMock<IPlatformDocumentApplier>();
         ReplicatedDocumentApplierMock = CreateStrictMock<IReplicatedDocumentApplier>();
         FeedCheckpointMock = CreateStrictMock<IDirectoryFeedCheckpoint>();
-        ExpiringKeySetMock = CreateStrictMock<IExpiringKeySet>();
+        ClaimServiceMock = CreateStrictMock<IClaimService>();
         ReplicaHealth = new DirectoryReplicaHealth(
             TimeProvider,
             new DirectoryMetrics(MeterFactory),
@@ -69,6 +77,12 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     }
 
     private DirectoryChangeFeedService CreateService(bool isControlPlane = false) =>
+        CreateService(ClaimServiceMock.Object, isControlPlane);
+
+    private DirectoryChangeFeedService CreateService(
+        IClaimService claimService,
+        bool isControlPlane = false
+    ) =>
         new(
             TeamDirectoryMock.Object,
             TeamDocumentApplierMock.Object,
@@ -77,42 +91,58 @@ public class DirectoryChangeFeedServiceTests : BaseTests
             ReplicatedDocumentApplierMock.Object,
             FeedCheckpointMock.Object,
             ReplicaHealth,
-            ExpiringKeySetMock.Object,
+            claimService,
+            HostOptions,
             Options.Create(new CellOptions { IsControlPlane = isControlPlane }),
             Options.Create(new DirectoryClientOptions { PollInterval = PollInterval }),
             TimeProvider,
             NullLogger<DirectoryChangeFeedService>.Instance
         );
 
-    private void SetupLease(bool acquired)
+    private void SetupClaim(bool claimed)
     {
-        var window = TimeProvider.GetUtcNow().UtcTicks / PollInterval.Ticks;
-        ExpiringKeySetMock
+        var window = TimeWindow.Containing(TimeProvider.GetUtcNow(), PollInterval);
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        ClaimServiceMock
             .Setup(x =>
-                x.TryAddAsync(
-                    $"{DirectoryChangeFeedService.LeasePurpose}:{window}",
-                    new DateTimeOffset((window + 1) * PollInterval.Ticks, TimeSpan.Zero),
+                x.TryClaimAsync(
+                    ClaimName,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired)
+            .ReturnsAsync(status)
             .Verifiable(Times.Once);
     }
 
-    private static bool IsWindowLeaseKey(string key) =>
-        key.StartsWith($"{DirectoryChangeFeedService.LeasePurpose}:", StringComparison.Ordinal);
-
-    private void SetupLeases(int count) =>
-        ExpiringKeySetMock
+    private void SetupClaims(int count) =>
+        ClaimServiceMock
             .Setup(x =>
-                x.TryAddAsync(
-                    It.Is<string>(key => IsWindowLeaseKey(key)),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    ClaimName,
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(true)
+            .ReturnsAsync(ClaimStatus.Claimed)
             .Verifiable(Times.Exactly(count));
+
+    private static ServiceProvider CreateCoordination(TimeProvider timeProvider)
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton(timeProvider);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
 
     private void SetupAppliedSequence(long sequence) =>
         FeedCheckpointMock
@@ -154,7 +184,12 @@ public class DirectoryChangeFeedServiceTests : BaseTests
 
     private void SetupEmptyPasses(int count)
     {
-        SetupLeases(count);
+        SetupClaims(count);
+        SetupEmptyPassReads(count);
+    }
+
+    private void SetupEmptyPassReads(int count)
+    {
         FeedCheckpointMock
             .Setup(x => x.GetAppliedSequenceAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(0)
@@ -185,25 +220,43 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     #region RunAsync Tests
 
     [Fact]
-    public async Task RunAsync_Always_TakesALeaseKeyedByThePollWindowThatExpiresAtItsEnd()
+    public async Task RunAsync_Always_ClaimsThePollWindowThatHoldsTheCurrentInstant()
     {
-        var windowStart = TimeProvider.GetUtcNow();
-        var window = windowStart.UtcTicks / PollInterval.Ticks;
+        var start = TimeProvider.GetUtcNow();
+        var window = new TimeWindow(start, PollInterval);
         TimeProvider.Advance(TimeSpan.FromSeconds(10));
-        ExpiringKeySetMock
+        ClaimServiceMock
             .Setup(x =>
-                x.TryAddAsync(
-                    $"{DirectoryChangeFeedService.LeasePurpose}:{window}",
-                    new DateTimeOffset(2030, 1, 1, 0, 0, 30, TimeSpan.Zero),
+                x.TryClaimAsync(
+                    ClaimName,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(false)
+            .ReturnsAsync(ClaimStatus.Taken)
             .Verifiable(Times.Once);
 
         using var service = CreateService();
 
         await service.RunAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RunAsync_OnTwoNodes_RunsOncePerWindow()
+    {
+        SetupEmptyPassReads(2);
+        SetupReconcile(Times.Exactly(2));
+        await using var coordination = CreateCoordination(TimeProvider);
+        var claimService = coordination.GetRequiredService<IClaimService>();
+        using var first = CreateService(claimService);
+        using var second = CreateService(claimService);
+
+        await first.RunAsync(CancellationToken.None);
+        await second.RunAsync(CancellationToken.None);
+        TimeProvider.Advance(PollInterval);
+        await second.RunAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -213,7 +266,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var second = CreateTeamDocument("team-b", 9);
         var third = CreateTeamDocument("team-c", 12);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(7);
         SetupPage(7, TeamChange(8, first), TeamChange(9, second));
         SetupPage(9, TeamChange(12, third));
@@ -244,7 +297,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     {
         var platform = new PlatformDocument { Settings = JsonElement.Parse("{}"), Sequence = 4 };
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(3);
         SetupPage(3, new DirectoryChange { Sequence = 4, Platform = platform });
         SetupPage(4);
@@ -270,7 +323,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
             Content = JsonElement.Parse("{}"),
         };
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(3);
         SetupPage(3, new DirectoryChange { Sequence = 4, Replicated = replicated });
         SetupPage(4);
@@ -297,7 +350,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         };
         var second = CreateTeamDocument("team-b", 2);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(
             0,
@@ -322,7 +375,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     [Fact]
     public async Task RunAsync_WhenATeamChangeHasNoDocument_RetiresTheTeam()
     {
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(2);
         SetupPage(2, new DirectoryChange { Sequence = 3, TeamId = "team-a" });
         SetupPage(3);
@@ -368,9 +421,9 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheLeaseIsHeld_DoesNothing()
+    public async Task RunAsync_WhenAnotherReplicaClaimedTheWindow_DoesNothing()
     {
-        SetupLease(false);
+        SetupClaim(false);
 
         using var service = CreateService();
 
@@ -380,7 +433,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     [Fact]
     public async Task RunAsync_WhenTheDirectoryIsUnavailable_DoesNotThrow()
     {
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         TeamDirectoryMock
             .Setup(x =>
@@ -403,7 +456,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     {
         var document = CreateTeamDocument("team-a", 1);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(0, TeamChange(1, document));
         SetupReconcile(Times.Once());
@@ -423,7 +476,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var first = CreateTeamDocument("team-a", 1);
         var second = CreateTeamDocument("team-b", 2);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(0, TeamChange(1, first), TeamChange(2, second));
         SetupReconcile(Times.Once());
@@ -448,7 +501,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var second = CreateTeamDocument("team-b", 6);
         var third = CreateTeamDocument("team-c", 9);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(3);
         SetupPage(3, TeamChange(4, first), TeamChange(6, second), TeamChange(9, third));
         SetupPage(9);
@@ -474,7 +527,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var second = CreateTeamDocument("team-b", 2);
         var third = CreateTeamDocument("team-c", 3);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(0, TeamChange(1, first), TeamChange(2, second), TeamChange(3, third));
         SetupRecordedSequence(2);
@@ -503,7 +556,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var document = CreateTeamDocument("team-a", 1);
         var attempts = 0;
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(0, TeamChange(1, document));
         SetupPage(1);
@@ -531,7 +584,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var first = CreateTeamDocument("team-a", 1);
         var second = CreateTeamDocument("team-b", 2);
 
-        SetupLease(true);
+        SetupClaim(true);
         SetupAppliedSequence(0);
         SetupPage(0, TeamChange(1, first), TeamChange(2, second));
         SetupReconcile(Times.Once());
@@ -556,7 +609,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     {
         var recorded = 2L;
 
-        SetupLeases(2);
+        SetupClaims(2);
         SetupPage(2, new DirectoryChange { Sequence = 3, TeamId = "team-a" });
         SetupReconcile(Times.Once());
         TeamDirectoryMock
@@ -599,7 +652,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var recorded = 2L;
         var listings = 0;
 
-        SetupLeases(2);
+        SetupClaims(2);
         SetupReconcile(Times.Once());
         SetupPage(2, TeamChange(3, child));
         SetupPage(6);
@@ -671,11 +724,13 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         var secondPass = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        ExpiringKeySetMock
+        ClaimServiceMock
             .Setup(x =>
-                x.TryAddAsync(
-                    It.Is<string>(key => IsWindowLeaseKey(key)),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    ClaimName,
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -683,7 +738,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
             {
                 if (Interlocked.Increment(ref passes) == 2)
                     secondPass.TrySetResult();
-                return ValueTask.FromResult(false);
+                return ValueTask.FromResult(ClaimStatus.Taken);
             })
             .Verifiable(Times.AtLeast(2));
 

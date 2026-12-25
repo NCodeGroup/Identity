@@ -719,38 +719,6 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateGuard_WhenTwoNodesShareTheRecordService_HoldsUntilReleasedOrExpired()
-    {
-        await using var coordinationServices = CreateCoordinationServices(Time);
-        var recordService = coordinationServices.GetRequiredService<IRecordService>();
-        var nodeA = CreateHandler(recordService);
-        var nodeB = CreateHandler(recordService);
-        var guardKey = nodeA.CreateGuardKey(TenantId);
-
-        var takenByA = await nodeA.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
-        var refusedToB = await nodeB.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
-        Assert.NotNull(takenByA);
-        Assert.Null(refusedToB);
-        Assert.Equal(CreateGuardKey, guardKey);
-
-        await nodeA.ReleaseCreateGuardAsync(TenantId, guardKey, takenByA);
-        var takenByB = await nodeB.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
-        Assert.NotNull(takenByB);
-
-        // A stale release names A's revision, so it leaves B's guard in place.
-        await nodeA.ReleaseCreateGuardAsync(TenantId, guardKey, takenByA);
-        var refusedToA = await nodeA.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
-        Assert.Null(refusedToA);
-
-        Time.Advance(GuardLifetime);
-        var takenAfterExpiry = await nodeA.TryTakeCreateGuardAsync(
-            guardKey,
-            CancellationToken.None
-        );
-        Assert.NotNull(takenAfterExpiry);
-    }
-
-    [Fact]
     public async Task CreateAsync_WhenTheGuardReleaseFails_StillReturnsCreated()
     {
         CryptoService.ResourceIds.Enqueue(NewStreamId);
@@ -873,6 +841,112 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         var auditText = auditValues.Value.GetRawText();
         Assert.DoesNotContain(expectedSecret, auditText);
         Assert.DoesNotContain(storedSecret.ProtectedValue, auditText);
+    }
+
+    #endregion
+
+    #region TryTakeCreateGuardAsync Tests
+
+    private sealed record TwoNodes(
+        ServiceProvider Services,
+        AuditStreamApiEndpointHandler NodeA,
+        AuditStreamApiEndpointHandler NodeB,
+        CoordinationKey GuardKey
+    ) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
+    }
+
+    private TwoNodes CreateTwoNodes()
+    {
+        var services = CreateCoordinationServices(Time);
+        var recordService = services.GetRequiredService<IRecordService>();
+        var nodeA = CreateHandler(recordService);
+        var nodeB = CreateHandler(recordService);
+        return new TwoNodes(services, nodeA, nodeB, nodeA.CreateGuardKey(TenantId));
+    }
+
+    [Fact]
+    public async Task TryTakeCreateGuardAsync_WhenAnotherNodeHoldsTheGuard_ReturnsNull()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeCreateGuardAsync(nodes.GuardKey, CancellationToken.None);
+
+        var result = await nodes.NodeB.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task TryTakeCreateGuardAsync_WhenTheGuardWasTaken_UsesTheCreateGuardKey()
+    {
+        await using var nodes = CreateTwoNodes();
+
+        var result = await nodes.NodeA.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal(CreateGuardKey, nodes.GuardKey);
+    }
+
+    [Fact]
+    public async Task TryTakeCreateGuardAsync_WhenTheHolderReleasedTheGuard_ReturnsItsRevision()
+    {
+        await using var nodes = CreateTwoNodes();
+        var takenByA = await nodes.NodeA.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+        Assert.NotNull(takenByA);
+        await nodes.NodeA.ReleaseCreateGuardAsync(TenantId, nodes.GuardKey, takenByA);
+
+        var result = await nodes.NodeB.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task TryTakeCreateGuardAsync_WhenAStaleReleaseNamedTheOlderRevision_ReturnsNull()
+    {
+        await using var nodes = CreateTwoNodes();
+        var takenByA = await nodes.NodeA.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+        Assert.NotNull(takenByA);
+        await nodes.NodeA.ReleaseCreateGuardAsync(TenantId, nodes.GuardKey, takenByA);
+        await nodes.NodeB.TryTakeCreateGuardAsync(nodes.GuardKey, CancellationToken.None);
+        await nodes.NodeA.ReleaseCreateGuardAsync(TenantId, nodes.GuardKey, takenByA);
+
+        var result = await nodes.NodeA.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task TryTakeCreateGuardAsync_WhenTheGuardExpired_ReturnsARevision()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeCreateGuardAsync(nodes.GuardKey, CancellationToken.None);
+        Time.Advance(GuardLifetime);
+
+        var result = await nodes.NodeB.TryTakeCreateGuardAsync(
+            nodes.GuardKey,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(result);
     }
 
     #endregion

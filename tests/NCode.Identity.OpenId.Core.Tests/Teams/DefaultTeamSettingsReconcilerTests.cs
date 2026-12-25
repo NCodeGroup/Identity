@@ -31,6 +31,10 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
     private static SettingDescriptor<bool> FlagDescriptor { get; } =
         new() { Name = "flag", AppliesTo = ["team"] };
 
+    private static Revision LeaseRevision { get; } = new(1);
+
+    private static TimeSpan LeaseDuration { get; } = TimeSpan.FromMinutes(7);
+
     private OpenIdOptions OpenIdOptions { get; } = new();
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
@@ -49,8 +53,6 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
             ConcurrencyToken,
             Fingerprint
         );
-
-    private static Revision LeaseRevision { get; } = new(1);
 
     private Mock<IRecordService> MockRecordService { get; }
     private Mock<IMediator> MockMediator { get; }
@@ -210,50 +212,6 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
     }
 
     [Fact]
-    public async Task TryTakeLeaseAsync_WhenTwoNodesShareTheRecordService_LetsOneReconcileUntilTheLeaseExpires()
-    {
-        var leaseDuration = TimeSpan.FromMinutes(7);
-        OpenIdOptions.Team.ReconciliationLeaseDuration = leaseDuration;
-        var time = new FakeTimeProvider();
-        await using var coordinationServices = SingleNodeCoordination.CreateServiceProvider(time);
-        var recordService = coordinationServices.GetRequiredService<IRecordService>();
-        var nodeA = CreateReconciler(recordService);
-        var nodeB = CreateReconciler(recordService);
-        var cancellationToken = CancellationToken.None;
-
-        var takenByA = await nodeA.TryTakeLeaseAsync(
-            TeamId,
-            ConcurrencyToken,
-            Fingerprint,
-            cancellationToken
-        );
-        var refusedToB = await nodeB.TryTakeLeaseAsync(
-            TeamId,
-            ConcurrencyToken,
-            Fingerprint,
-            cancellationToken
-        );
-        var nextChange = await nodeB.TryTakeLeaseAsync(
-            TeamId,
-            "token-2",
-            Fingerprint,
-            cancellationToken
-        );
-        time.Advance(leaseDuration);
-        var takenAfterExpiry = await nodeB.TryTakeLeaseAsync(
-            TeamId,
-            ConcurrencyToken,
-            Fingerprint,
-            cancellationToken
-        );
-
-        Assert.True(takenByA);
-        Assert.False(refusedToB);
-        Assert.True(nextChange);
-        Assert.True(takenAfterExpiry);
-    }
-
-    [Fact]
     public async Task ReconcileAsync_WhenSettingsWereReconciledBefore_SendsThemAsThePreviousSettings()
     {
         Setting[] previousList = [new Setting<bool>(FlagDescriptor, false)];
@@ -377,6 +335,98 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
             .Verifiable();
 
         var result = await Reconciler.ReconcileAsync(TeamId, CancellationToken.None);
+
+        Assert.True(result);
+    }
+
+    #endregion
+
+    #region TryTakeLeaseAsync Tests
+
+    private sealed record TwoNodes(
+        FakeTimeProvider Time,
+        ServiceProvider Services,
+        DefaultTeamSettingsReconciler NodeA,
+        DefaultTeamSettingsReconciler NodeB
+    ) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
+    }
+
+    private TwoNodes CreateTwoNodes()
+    {
+        OpenIdOptions.Team.ReconciliationLeaseDuration = LeaseDuration;
+        var time = new FakeTimeProvider();
+        var services = SingleNodeCoordination.CreateServiceProvider(time);
+        var recordService = services.GetRequiredService<IRecordService>();
+        return new TwoNodes(
+            time,
+            services,
+            CreateReconciler(recordService),
+            CreateReconciler(recordService)
+        );
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenAnotherNodeHoldsTheLeaseForTheSameChange_ReturnsFalse()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenTheRowTokenChanged_ReturnsTrue()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            "token-2",
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenTheLeaseExpired_ReturnsTrue()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+        nodes.Time.Advance(LeaseDuration);
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
 
         Assert.True(result);
     }

@@ -6,8 +6,8 @@ using NCode.Coordination;
 namespace NCode.Identity.OpenId.Core.Tests.Coordination;
 
 /// <summary>
-/// Forwards every call to an <see cref="ICounterService"/> and counts the reads and the increments it serves, so a
-/// test can assert how many round trips a caller made.
+/// Forwards every call to an <see cref="ICounterService"/> and counts the reads and the increments it serves, so a test
+/// can assert how many round trips a caller made.
 /// </summary>
 /// <param name="inner">The counter service that serves the calls.</param>
 internal sealed class CountingCounterService(ICounterService inner) : ICounterService

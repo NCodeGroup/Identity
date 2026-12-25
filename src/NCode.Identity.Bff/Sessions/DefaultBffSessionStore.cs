@@ -28,8 +28,19 @@ internal class DefaultBffSessionStore(
     /// </summary>
     internal const int ClientIndexBuckets = 64;
 
+    private const string Base64UrlAlphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+    /// <summary>
+    /// Gets the keyspace of the BFF under the host's cluster and keyspace segments.
+    /// </summary>
     private Keyspace Keyspace { get; } = CreateKeyspace(hostOptions.Value);
 
+    /// <summary>
+    /// Creates the keyspace of the BFF: the host's keyspace segments followed by <c>bff</c>.
+    /// </summary>
+    /// <param name="options">The host's coordination options.</param>
+    /// <returns>The keyspace.</returns>
     private static Keyspace CreateKeyspace(CoordinationHostOptions options) =>
         new(options.Cluster, [.. options.KeyspaceSegments, "bff"]);
 
@@ -116,6 +127,8 @@ internal class DefaultBffSessionStore(
     /// <summary>
     /// Gets the time to live that ends at <paramref name="expiresWhen"/>, or <see langword="null"/> when it has passed.
     /// </summary>
+    /// <param name="expiresWhen">The instant at which the stored item expires.</param>
+    /// <returns>The time to live; or <see langword="null"/> when <paramref name="expiresWhen"/> has passed.</returns>
     private TimeToLive? GetTimeToLive(DateTimeOffset expiresWhen)
     {
         var now = timeProvider.GetUtcNow();
@@ -124,46 +137,92 @@ internal class DefaultBffSessionStore(
             : null;
     }
 
+    /// <summary>
+    /// Gets the key of the record of a session.
+    /// </summary>
+    /// <param name="storeKey">The key of the session.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey SessionKey(string storeKey)
     {
         var segment = BffStoreKeys.Session(storeKey);
         return Keyspace.CreateKey(segment);
     }
 
+    /// <summary>
+    /// Gets the key of the record of a login transaction.
+    /// </summary>
+    /// <param name="transactionKey">The key of the login transaction.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey TransactionKey(string transactionKey)
     {
         var segment = BffStoreKeys.Transaction(transactionKey);
         return Keyspace.CreateKey(segment);
     }
 
+    /// <summary>
+    /// Gets the key of the set that indexes the sessions of an issuer's session id.
+    /// </summary>
+    /// <param name="issuer">The issuer.</param>
+    /// <param name="sessionId">The session id.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey SessionIdIndexKey(string issuer, string sessionId)
     {
         var segment = BffStoreKeys.SessionIdIndex(issuer, sessionId);
         return Keyspace.CreateKey(segment);
     }
 
+    /// <summary>
+    /// Gets the key of the set that indexes the sessions of an issuer's subject.
+    /// </summary>
+    /// <param name="issuer">The issuer.</param>
+    /// <param name="subject">The subject.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey SubjectIndexKey(string issuer, string subject)
     {
         var segment = BffStoreKeys.SubjectIndex(issuer, subject);
         return Keyspace.CreateKey(segment);
     }
 
+    /// <summary>
+    /// Gets the key of one bucket of the set that indexes the sessions of a client.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    /// <param name="bucket">The bucket, below <see cref="ClientIndexBuckets"/>.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey ClientIndexKey(BffSessionClient client, long bucket)
     {
         var segment = BffStoreKeys.ClientIndex(client);
         return Keyspace.CreateKey(segment, bucket);
     }
 
+    /// <summary>
+    /// Gets the key of the set that indexes the clients that have sessions.
+    /// </summary>
+    /// <returns>The key.</returns>
     private CoordinationKey ClientsIndexKey() => Keyspace.CreateKey(BffStoreKeys.ClientsIndex);
 
+    /// <summary>
+    /// Gets the key of the record that holds the client of a member of the clients index.
+    /// </summary>
+    /// <param name="member">The member of the clients index.</param>
+    /// <returns>The key.</returns>
     private CoordinationKey ClientMemberValueKey(string member)
     {
         var segment = BffStoreKeys.ClientMemberValue(member);
         return Keyspace.CreateKey(segment);
     }
 
-    // The first character of a store key, a base64url secret, spreads the sessions of a client across the buckets.
-    private static long ClientIndexBucket(string storeKey) => storeKey[0] % ClientIndexBuckets;
+    /// <summary>
+    /// Gets the bucket of a session in its client's index. The first character of a store key, a base64url secret,
+    /// spreads the sessions of a client evenly across the buckets by its 6-bit value.
+    /// </summary>
+    /// <param name="storeKey">The key of the session.</param>
+    /// <returns>The bucket, below <see cref="ClientIndexBuckets"/>.</returns>
+    private static long ClientIndexBucket(string storeKey)
+    {
+        var index = Base64UrlAlphabet.IndexOf(storeKey[0]);
+        return index >= 0 ? index : storeKey[0] % ClientIndexBuckets;
+    }
 
     /// <inheritdoc />
     public async ValueTask<bool> TryCreateAsync(
@@ -355,13 +414,26 @@ internal class DefaultBffSessionStore(
         }
     }
 
+    /// <summary>
+    /// Lists the members of a set as strings.
+    /// </summary>
+    /// <param name="key">The key of the set.</param>
+    /// <param name="cancellationToken">The token to cancel the read.</param>
+    /// <returns>The members.</returns>
     private async ValueTask<IReadOnlyList<string>> ListMembersAsync(
         CoordinationKey key,
         CancellationToken cancellationToken
     )
     {
         var members = await sets.ListAsync(key, options: null, cancellationToken);
-        return [.. members.Select(member => member.ToString())];
+        var list = new List<string>();
+        foreach (var member in members)
+        {
+            var text = member.ToString();
+            list.Add(text);
+        }
+
+        return list;
     }
 
     /// <inheritdoc />
@@ -450,6 +522,7 @@ internal class DefaultBffSessionStore(
     }
 
     /// <inheritdoc />
+    /// <remarks>One lookup reads every one of the <see cref="ClientIndexBuckets"/> sets, concurrently.</remarks>
     public async ValueTask<IReadOnlyList<string>> FindByClientAsync(
         BffSessionClient client,
         CancellationToken cancellationToken
@@ -457,13 +530,17 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var storeKeys = new List<string>();
-            for (var bucket = 0L; bucket < ClientIndexBuckets; bucket++)
+            var reads = new Task<IReadOnlyList<string>>[ClientIndexBuckets];
+            for (var bucket = 0; bucket < ClientIndexBuckets; bucket++)
             {
                 var indexKey = ClientIndexKey(client, bucket);
-                var members = await ListMembersAsync(indexKey, cancellationToken);
-                storeKeys.AddRange(members);
+                reads[bucket] = ListMembersAsync(indexKey, cancellationToken).AsTask();
             }
+
+            var lists = await Task.WhenAll(reads);
+            var storeKeys = new List<string>();
+            foreach (var members in lists)
+                storeKeys.AddRange(members);
 
             return storeKeys;
         }

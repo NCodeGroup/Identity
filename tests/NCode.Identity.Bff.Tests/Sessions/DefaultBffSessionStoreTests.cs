@@ -121,10 +121,105 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         );
     }
 
+    private DefaultBffSessionStore CreateStoreOver(IRecordService records)
+    {
+        var sets = Provider.GetRequiredService<ISetService>();
+        var hostOptions = BffCoordination.CreateHostOptions();
+        return new DefaultBffSessionStore(records, sets, MockValues.Object, hostOptions, Time);
+    }
+
+    private Mock<IRecordService> CreateRecordsOverProvider()
+    {
+        var inner = Provider.GetRequiredService<IRecordService>();
+        var records = new Mock<IRecordService>();
+        records
+            .Setup(x =>
+                x.ReadAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (CoordinationKey key, OperationOptions? options, CancellationToken token) =>
+                    inner.ReadAsync(key, options, token)
+            );
+        records
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    Revision revision,
+                    ReadOnlyMemory<byte> value,
+                    RecordLifetime lifetime,
+                    OperationOptions? options,
+                    CancellationToken token
+                ) => inner.CompareAndSwapAsync(key, revision, value, lifetime, options, token)
+            );
+        return records;
+    }
+
+    #region TryReplaceAsync Tests
+
+    [Fact]
+    public async Task TryReplaceAsync_WrittenByAnotherNodeAfterTheRead_IsRefused()
+    {
+        await CreateAsync(Store, "store-key", null, CancellationToken.None);
+        var inner = Provider.GetRequiredService<IRecordService>();
+        var records = CreateRecordsOverProvider();
+        var otherNode = CreateStore(MockValues.Object);
+        records
+            .Setup(x =>
+                x.ReadAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (CoordinationKey key, OperationOptions? options, CancellationToken token) =>
+                {
+                    var read = await inner.ReadAsync(key, options, token);
+                    await ReplaceAsync(otherNode, 1, token);
+                    return read;
+                }
+            );
+        var store = CreateStoreOver(records.Object);
+
+        var replaced = await ReplaceAsync(store, 1, CancellationToken.None);
+
+        var result = await Store.GetAsync("store-key", CancellationToken.None);
+        Assert.False(replaced);
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Version);
+    }
+
+    [Fact]
+    public async Task TryReplaceAsync_AlreadyExpired_ReturnsFalse()
+    {
+        await CreateAsync(Store, "store-key", null, CancellationToken.None);
+        Time.SetUtcNow(Idle);
+
+        var replaced = await ReplaceAsync(Store, 1, CancellationToken.None);
+
+        Assert.False(replaced);
+    }
+
+    #endregion
+
     #region Session Tests
 
     [Fact]
-    public async Task TryReplaceAsync_StaleVersionOnAnotherNode_IsRefused()
+    public async Task TryReplaceAsync_StaleVersion_IsRefused()
     {
         var otherNode = CreateStore(MockValues.Object);
         await CreateAsync(Store, "store-key", null, CancellationToken.None);
@@ -311,19 +406,53 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     #region Lookup Tests
 
     [Fact]
-    public async Task FindBySessionIdAndSubject_SessionsOfTwoNodes_ReturnEverySession()
+    public async Task FindBySessionIdAsync_SessionsOfTwoNodes_ReturnsEverySession()
     {
         var otherNode = CreateStore(MockValues.Object);
         await CreateAsync(Store, "store-key-1", null, CancellationToken.None);
         await CreateAsync(otherNode, "store-key-2", null, CancellationToken.None);
 
         var bySessionId = await Store.FindBySessionIdAsync(Issuer, "sid-1", CancellationToken.None);
-        var bySubject = await otherNode.FindBySubjectAsync(Issuer, "sub-1", CancellationToken.None);
 
         var sessionIdKeys = Sorted(bySessionId);
-        var subjectKeys = Sorted(bySubject);
         Assert.Equal(["store-key-1", "store-key-2"], sessionIdKeys);
+    }
+
+    [Fact]
+    public async Task FindBySubjectAsync_SessionsOfTwoNodes_ReturnsEverySession()
+    {
+        var otherNode = CreateStore(MockValues.Object);
+        await CreateAsync(Store, "store-key-1", null, CancellationToken.None);
+        await CreateAsync(otherNode, "store-key-2", null, CancellationToken.None);
+
+        var bySubject = await otherNode.FindBySubjectAsync(Issuer, "sub-1", CancellationToken.None);
+
+        var subjectKeys = Sorted(bySubject);
         Assert.Equal(["store-key-1", "store-key-2"], subjectKeys);
+    }
+
+    [Fact]
+    public async Task TryCreateAsync_KeysOfEveryBase64UrlCharacter_FillEveryClientBucket()
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        var sets = Provider.GetRequiredService<ISetService>();
+        foreach (var character in alphabet)
+            await CreateAsync(Store, $"{character}key", null, CancellationToken.None);
+
+        var filled = 0;
+        var segment = BffStoreKeys.ClientIndex(Client);
+        for (var bucket = 0L; bucket < DefaultBffSessionStore.ClientIndexBuckets; bucket++)
+        {
+            var key = BffCoordination.Keyspace.CreateKey(segment, bucket);
+            var members = await sets.ListAsync(key, options: null, CancellationToken.None);
+            var count = 0;
+            foreach (var member in members)
+                count++;
+            if (count == 1)
+                filled++;
+        }
+
+        Assert.Equal(DefaultBffSessionStore.ClientIndexBuckets, filled);
     }
 
     [Fact]
@@ -394,6 +523,51 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         Assert.Empty(result);
     }
 
+    [Fact]
+    public async Task FindClientsAsync_MemberRecordOfAnotherClient_SkipsIt()
+    {
+        var other = new BffSessionClient("default", Issuer, "client-2");
+        var member = BffStoreKeys.ClientMember(Client, Absolute);
+        using var lease = BffSessionClientSerializer.Serialize(other, out var otherValue);
+        await AddClientMemberAsync(member, otherValue, CancellationToken.None);
+
+        var result = await Store.FindClientsAsync([], CancellationToken.None);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task FindClientsAsync_MalformedMemberRecord_SkipsIt()
+    {
+        var member = BffStoreKeys.ClientMember(Client, Absolute);
+        await AddClientMemberAsync(member, new byte[] { 1, 2 }, CancellationToken.None);
+
+        var result = await Store.FindClientsAsync([], CancellationToken.None);
+
+        Assert.Empty(result);
+    }
+
+    private async ValueTask AddClientMemberAsync(
+        string member,
+        ReadOnlyMemory<byte> value,
+        CancellationToken cancellationToken
+    )
+    {
+        var sets = Provider.GetRequiredService<ISetService>();
+        var records = Provider.GetRequiredService<IRecordService>();
+        var clientsKey = BffCoordination.Keyspace.CreateKey(BffStoreKeys.ClientsIndex);
+        var memberKey = BffCoordination.Keyspace.CreateKey(BffStoreKeys.ClientMemberValue(member));
+        var lifetime = RecordLifetime.ForTimeToLive(FiveMinutes);
+        await sets.AddAsync(clientsKey, member, FiveMinutes, options: null, cancellationToken);
+        await records.CreateAsync(
+            memberKey,
+            value,
+            lifetime,
+            options: null,
+            CancellationToken.None
+        );
+    }
+
     #endregion
 
     #region Transaction Tests
@@ -427,6 +601,73 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(second);
+    }
+
+    [Fact]
+    public async Task TryAddTransactionAsync_AlreadyExpired_ReturnsFalse()
+    {
+        var added = await Store.TryAddTransactionAsync(
+            "transaction-key",
+            new byte[] { 1 },
+            Now,
+            CancellationToken.None
+        );
+
+        Assert.False(added);
+    }
+
+    [Fact]
+    public async Task TryAddTransactionAsync_ProviderFails_ThrowsStoreUnavailable()
+    {
+        var exception = new CoordinationException("unavailable", false, "The provider is down.");
+        var records = CreateStrictMock<IRecordService>();
+        records
+            .Setup(x =>
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(exception);
+        var store = CreateStoreOver(records.Object);
+
+        var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await store.TryAddTransactionAsync(
+                "transaction-key",
+                new byte[] { 1 },
+                Idle,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Same(exception, thrown.InnerException);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_ProviderFails_ThrowsStoreUnavailable()
+    {
+        var exception = new CoordinationException("unavailable", false, "The provider is down.");
+        var records = CreateStrictMock<IRecordService>();
+        records
+            .Setup(x =>
+                x.TakeAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(exception);
+        var store = CreateStoreOver(records.Object);
+        var record = CreateRecord();
+
+        var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await store.RemoveAsync("store-key", record.Metadata, CancellationToken.None)
+        );
+
+        Assert.Same(exception, thrown.InnerException);
     }
 
     #endregion

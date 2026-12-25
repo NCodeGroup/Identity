@@ -400,7 +400,23 @@ public class BffOptionsValidatorTests : BaseTests
 
         Assert.Contains(
             result.Failures ?? [],
-            x => x == "Bff:Frontends:web:Session:AbsoluteLifetime must be at most 365 days."
+            x =>
+                x
+                == "Bff:Frontends:web:Session:AbsoluteLifetime must be at most 365 days; it is 366.00:00:00."
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenAbsoluteLifetimeIsAYear_Succeeds()
+    {
+        var options = CreateValidOptions();
+        Frontend(options).Session.AbsoluteLifetime = TimeSpan.FromDays(365);
+
+        var result = CreateValidator().Validate(null, options);
+
+        Assert.DoesNotContain(
+            result.Failures ?? [],
+            x => x.Contains("Bff:Frontends:web:Session:AbsoluteLifetime")
         );
     }
 

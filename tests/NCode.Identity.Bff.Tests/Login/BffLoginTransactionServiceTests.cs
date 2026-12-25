@@ -252,12 +252,18 @@ public class BffLoginTransactionServiceTests : IAsyncLifetime
         );
         var otherNode = CreateService();
 
+        var gate = new TaskCompletionSource();
         var firstTake = Task.Run(async () =>
-            await Service.TakeAsync(state, initiator, CancellationToken.None)
-        );
+        {
+            await gate.Task;
+            return await Service.TakeAsync(state, initiator, CancellationToken.None);
+        });
         var secondTake = Task.Run(async () =>
-            await otherNode.TakeAsync(state, initiator, CancellationToken.None)
-        );
+        {
+            await gate.Task;
+            return await otherNode.TakeAsync(state, initiator, CancellationToken.None);
+        });
+        gate.SetResult();
         var results = await Task.WhenAll(firstTake, secondTake);
 
         Assert.Single(results, x => x.Transaction is not null);

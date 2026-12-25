@@ -31,12 +31,12 @@ factor at sign-in, each with a six-digit code mailed to the account's address, b
 off until the tenant or the end user's connection turns it on.**
 
 1. **The code is six digits, hashed, short-lived and used once.** It is six decimal digits from a cryptographic random
-   generator, kept in the flow's coordination record only as a SHA-256 hash bound to the flow's handle, for `email_code_lifetime` (10
-   minutes by default, 1 minute to 1 hour, a narrower scope may only shorten it). Five guesses end the flow, each
-   counted before it is judged, and a code is used once: a flow is spent by one atomic take after every check has passed
-   and before its effect, so two requests that present the right code at once never both run the effect. An account
-   receives at most `email_code_sends_per_hour` codes for one purpose (5 by default, 1 to 20, a narrower scope may only
-   lower it), so an attacker gets at most 25 guesses an hour at a space of a million.
+   generator, kept in the flow's coordination record only as a SHA-256 hash bound to the flow's handle, for
+   `email_code_lifetime` (10 minutes by default, 1 minute to 1 hour, a narrower scope may only shorten it). Five guesses
+   end the flow, each counted before it is judged, and a code is used once: a flow is spent by one atomic take after
+   every check has passed and before its effect, so two requests that present the right code at once never both run the
+   effect. An account receives at most `email_code_sends_per_hour` codes for one purpose (5 by default, 1 to 20, a
+   narrower scope may only lower it), so an attacker gets at most 25 guesses an hour at a space of a million.
 2. **A 256-bit flow handle names the flow.** The handle is random and rides on the page that started the flow, so the
    code alone opens nothing. A code is also bound to the address it was mailed to and authorizes nothing once the
    account's address differs, so an administrator who changes the address while a code is outstanding leaves the old
@@ -66,8 +66,8 @@ off until the tenant or the end user's connection turns it on.**
    refused for a tenant that requires the second factor, because it cannot carry one.
 6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter`, `IInteractiveEmailVerifier` and
    `IInteractiveSignInCodeChallenge` default to supporting nothing. The local-account capability implements them over
-   the account store, coordination records and counters and `IMailSender`, and mails in the locale the page renders in, under the
-   tenant's branding display name.
+   the account store, coordination records and counters and `IMailSender`, and mails in the locale the page renders in,
+   under the tenant's branding display name.
 7. **The pages have a baseline and the mail is localized.** The forgot-password, reset-password and sign-in-code pages
    have the no-JavaScript baseline the login page has
    ([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)),
@@ -114,8 +114,8 @@ off until the tenant or the end user's connection turns it on.**
 - [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
   Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters.
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
-  The hosts compose NCode.Coordination through one package that binds the configured provider and requires each
-  need's guarantees — the records and counters that hold a code.
+  The hosts compose NCode.Coordination through one package that binds the configured provider and requires each need's
+  guarantees — the records and counters that hold a code.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the
   sessions that end with the account's standing.
 - [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) —

@@ -622,7 +622,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(exception);
+            .ThrowsAsync(exception)
+            .Verifiable(Times.Once);
         var store = CreateStoreOver(records.Object);
 
         var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
@@ -832,7 +833,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         Assert.NotNull(first);
         var inner = Provider.GetRequiredService<IRecordService>();
         var otherNode = CreateStore();
-        var records = new Mock<IRecordService>();
+        var records = CreateStrictMock<IRecordService>();
         records
             .Setup(x =>
                 x.ReadAsync(
@@ -849,7 +850,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
                     await otherNode.TryAcquireRefreshLeaseAsync("l1", Absolute, token);
                     return read;
                 }
-            );
+            )
+            .Verifiable(Times.Once);
         records
             .Setup(x =>
                 x.CompareAndDeleteAsync(

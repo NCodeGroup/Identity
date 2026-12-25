@@ -61,8 +61,8 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
         ServiceCollection = serviceCollection;
         serviceCollection.AddRegistrationMarker<IdentityBff>();
 
-        // The in-process adapters are the defaults, correct for a single replica; a deployment that runs several swaps
-        // in shared adapters (AddValkey) on SharedStateLibraryBuilder, or registers its own first.
+        // The in-process adapters stay registered until the shared-state packages are removed; the BFF keeps its
+        // sessions and indexes in NCode.Coordination, not in them.
         SharedStateLibraryBuilder = serviceCollection
             .AddSharedStateServices()
             .AddInProcessExpiringKeySet()

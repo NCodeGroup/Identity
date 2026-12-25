@@ -47,10 +47,11 @@ public static class DefaultRegistration
         /// Registers the BFF library: its options, the frontends (the selection rules, the frontend-set checks, the
         /// catalog and the routing policy that keeps a request's endpoints to its frontend), the session store and
         /// manager, the retirement of the sessions of removed frontends, the audit recorder and the cookie writer,
-        /// layered on the <see cref="OpenIdClientLibrary"/>. The composition root registers the shared-state adapters
-        /// (<c>AddSharedStateServices().AddInProcessExpiringKeySet().AddInProcessExpiringValueSet().AddInProcessExpiringIndexSet()</c>
-        /// for one replica, Valkey for several), and NCode.Coordination (<c>AddIdentityCoordination</c>), whose leases
-        /// and records fence the refresh of a session's tokens.
+        /// layered on the <see cref="OpenIdClientLibrary"/>. The composition root registers NCode.Coordination
+        /// (<c>AddIdentityCoordination</c>), whose records and sets hold the sessions, the login transactions and their
+        /// indexes and whose leases fence the refresh of a session's tokens, and the shared-state adapters
+        /// (<c>AddSharedStateServices().AddInProcessExpiringKeySet().AddInProcessExpiringValueSet()</c> for one
+        /// replica, Valkey for several).
         /// </summary>
         /// <param name="events">The <see cref="IServiceBuilder{T}"/> for <see cref="EventsLibrary"/> that proves the
         /// event services are registered.</param>

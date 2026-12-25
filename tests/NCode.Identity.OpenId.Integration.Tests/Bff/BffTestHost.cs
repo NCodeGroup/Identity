@@ -51,56 +51,34 @@ internal sealed class BffTestHost : IAsyncDisposable
     public static string CallbackUri { get; } = new Uri(BaseAddress, "bff/callback").AbsoluteUri;
 
     /// <summary>
-    /// Gets the in-process coordination provider that every BFF host shares as a node of one cluster. A session's
-    /// refresh leases are keyed by its own store key, so the hosts of different tests never meet in it.
-    /// </summary>
-    private static ServiceProvider SharedCoordination { get; } = CreateSharedCoordination();
-
-    private static ServiceProvider CreateSharedCoordination()
-    {
-        var serviceCollection = new ServiceCollection();
-        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
-        serviceCollection.AddLogging();
-        serviceCollection.AddMetrics();
-        serviceCollection.AddCoordination(builder =>
-            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
-        );
-        return serviceCollection.BuildServiceProvider();
-    }
-
-    /// <summary>
-    /// Registers the shared coordination services in a BFF host.
-    /// </summary>
-    /// <param name="serviceCollection">The host's service collection.</param>
-    public static void AddSharedCoordination(IServiceCollection serviceCollection)
-    {
-        var records = SharedCoordination.GetRequiredService<IRecordService>();
-        var leases = SharedCoordination.GetRequiredService<ILeaseService>();
-        serviceCollection.AddSingleton(records);
-        serviceCollection.AddSingleton(leases);
-        serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = "bff");
-    }
-
-    /// <summary>
-    /// Creates the shared-state instances that several hosts can share.
+    /// Creates the shared-state instances and the coordination services that several hosts can share.
     /// </summary>
     public static (
         IExpiringKeySet KeySet,
         IExpiringValueSet ValueSet,
-        IExpiringIndexSet IndexSet
+        BffCoordinationState Coordination
     ) CreateSharedState()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection
             .AddSharedStateServices()
             .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
+            .AddInProcessExpiringValueSet();
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
         var provider = serviceCollection.BuildServiceProvider();
+        var records = provider.GetRequiredService<IRecordService>();
+        var sets = provider.GetRequiredService<ISetService>();
+        var leases = provider.GetRequiredService<ILeaseService>();
+        var coordination = new BffCoordinationState(records, sets, leases);
         return (
             provider.GetRequiredService<IExpiringKeySet>(),
             provider.GetRequiredService<IExpiringValueSet>(),
-            provider.GetRequiredService<IExpiringIndexSet>()
+            coordination
         );
     }
 
@@ -111,7 +89,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         HostApplicationFactory factory,
         IExpiringKeySet keySet,
         IExpiringValueSet valueSet,
-        IExpiringIndexSet indexSet,
+        BffCoordinationState coordination,
         BffTestHostOptions options,
         CancellationToken cancellationToken
     )
@@ -159,8 +137,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         var serviceCollection = builder.Services;
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
-        serviceCollection.AddSingleton(indexSet);
-        AddSharedCoordination(serviceCollection);
+        coordination.AddTo(serviceCollection);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             KeyRing,
             (serviceProvider, _) =>

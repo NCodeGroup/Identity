@@ -2,19 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Bff.Auditing;
 using NCode.Identity.Bff.Cookies;
 using NCode.Identity.Bff.Login;
 using NCode.Identity.Bff.Options;
-using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tests.Diagnostics;
 using NCode.Identity.Bff.Tests.Frontends;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Client;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Login;
@@ -251,19 +249,12 @@ public class BffLoginHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_Success_StoresTransactionSetsCookieAndRedirects()
     {
-        var serviceCollection = new ServiceCollection();
-        // The in-process value set expires entries by its TimeProvider, so it shares the handler's fixed clock.
-        serviceCollection.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
-        serviceCollection
-            .AddSharedStateServices()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
-        await using var provider = serviceCollection.BuildServiceProvider();
-        var values = provider.GetRequiredService<IExpiringValueSet>();
-        var indexes = provider.GetRequiredService<IExpiringIndexSet>();
-        var transactionService = new BffLoginTransactionService(
-            BffTestTelemetry.Instrument(new DefaultBffSessionStore(values, indexes))
-        );
+        // The in-process provider expires records by its TimeProvider, so it shares the handler's fixed clock.
+        var timeProvider = new FakeTimeProvider(Now);
+        await using var provider = BffCoordination.CreateServiceProvider(timeProvider);
+        var store = BffCoordination.CreateStore(provider);
+        var instrumentedStore = BffTestTelemetry.Instrument(store);
+        var transactionService = new BffLoginTransactionService(instrumentedStore);
 
         var httpContext = CreateHttpContext("?returnUrl=/app");
         var authorizationUri = new Uri("https://op.example.com/authorize?client_id=bff");

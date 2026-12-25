@@ -38,7 +38,7 @@ public class DefaultRegistrationTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    // The BFF reads the host environment, which a host's builder registers.
+    // The BFF reads the host environment and keeps its sessions in the coordination services, which a host registers.
     private static ServiceCollection CreateServices()
     {
         var serviceCollection = new ServiceCollection();

@@ -10,16 +10,18 @@
 The [backend-for-frontend design](../backend-for-frontend.md) (issue #123) makes an ASP.NET Core application the
 confidential OAuth client of its browser frontend: the browser holds only an `HttpOnly` cookie, and the tokens stay on
 the server. The core of that library is built on the protocol client
-([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)) and on the versioned
-expiring values and membership indexes of SharedState
+([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
+and on NCode.Coordination's records and sets
+([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+with the refresh lease in the versioned expiring values of SharedState
 ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
 Four things need a decision: how the packages are named (§11.5), how a session record is keyed, encrypted and laid out,
 how the login is bound to the browser that started it, and what the session principal holds. The refresh, the cookie
 acceptance rules and logout have their own records
 ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
 [ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md),
-[ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)), and a
-deployment serves several frontends, each with its own cookies and sessions
+[ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)), and
+a deployment serves several frontends, each with its own cookies and sessions
 ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
 
 ## Decision
@@ -57,12 +59,16 @@ without the cookie.**
 6. **The store seam.** `IBffSessionStore` is a public, replaceable service. It holds opaque records, the `sid`, `sub`
    and client membership indexes, the plaintext client of each member of `bff:clients`, login transactions and refresh
    leases, so a replacement only ever sees a payload as ciphertext and cannot skip the encryption. The default store
+   keeps the sessions, the client of each member and the login transactions in NCode.Coordination records and the
+   indexes in its sets, in the host's keyspace under the segment `bff`, each key one segment that holds the key below; a
+   session's record holds its version as a big-endian 64-bit integer before the envelope, and each client's index is
+   spread across 64 sets by the first character of the store key, so no set nears the provider's 10,000 members. It
    prefixes its keys `bff:session:`, `bff:txn:` and `bff:lease:`. Index keys are `bff:sid:` or `bff:sub:` plus
    base64url(SHA-256) of the length-prefixed issuer and value, and `bff:client:` plus the same digest of the frontend
    and the digest of the authority and the client id, with `bff:clients` listing the clients and `bff:client-member:`
    plus a member of that list (its UTC day and the client digest) holding that client in plaintext, so the key space
-   names no client and a value an attacker supplies cannot make a key ambiguous or unbounded.
-   Any adapter exception surfaces as `BffStoreUnavailableException`, which is answered with `503`, never `401`
+   names no client and a value an attacker supplies cannot make a key ambiguous or unbounded. Any adapter exception
+   surfaces as `BffStoreUnavailableException`, which is answered with `503`, never `401`
    ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 7. **The login transaction** (issuer, redirect URI, PKCE verifier, nonce, return URL, the DPoP `jkt`, `max_age` and the
    frontend) is stored under base64url(HKDF(state, `ncode.bff.login.id`)) and encrypted under HKDF(initiator secret,
@@ -86,7 +92,8 @@ without the cookie.**
    [ADR-1441](1441-a-bff-connection-ends-with-its-session-even-when-idle-and-every-watcher-learns-at-once.md)), never on
    `/bff/user`, and only once a tenth of `IdleTimeout` has passed since the last write, so polling the user endpoint
    cannot keep a session alive and a busy session does not write on every call. Every session write is a
-   read-modify-write with `TryReplaceAsync`, retried up to five times on a version conflict.
+   read-modify-write that compares the record's revision and swaps it (`CompareAndSwapAsync`), so a write another node
+   made since the read is refused, retried up to five times on a version conflict.
 10. **The session principal** is the ID token's claims as the family's JWT stack maps them
     ([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)): the protocol client exposes
     `IdTokenValidationResult.Identity`, so the BFF never maps JSON to claims itself. The BFF drops `nonce`, `at_hash`,
@@ -141,7 +148,10 @@ without the cookie.**
 - [Backend-for-frontend design](../backend-for-frontend.md) §5.2–§5.4, §5.7, §5.11, §11.5, D1, D2 and D4
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — abstractions-only dependencies
 - [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md) — claim mapping
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md) — versioned values and indexes
+- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)
+  — versioned values
+- [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
+  — records and sets
 - [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
 - [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — frontends
 - RFC 5869 (HKDF), RFC 6265bis (`__Host-` prefix, `SameSite`), RFC 9207 (`iss`), RFC 7636 (PKCE)

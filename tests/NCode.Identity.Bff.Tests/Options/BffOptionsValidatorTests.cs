@@ -391,6 +391,36 @@ public class BffOptionsValidatorTests : BaseTests
     }
 
     [Fact]
+    public void Validate_WhenAbsoluteLifetimeAboveAYear_Fails()
+    {
+        var options = CreateValidOptions();
+        Frontend(options).Session.AbsoluteLifetime = TimeSpan.FromDays(366);
+
+        var result = CreateValidator().Validate(null, options);
+
+        Assert.Contains(
+            result.Failures ?? [],
+            x =>
+                x
+                == "Bff:Frontends:web:Session:AbsoluteLifetime must be at most 365 days; it is 366.00:00:00."
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenAbsoluteLifetimeIsAYear_Succeeds()
+    {
+        var options = CreateValidOptions();
+        Frontend(options).Session.AbsoluteLifetime = TimeSpan.FromDays(365);
+
+        var result = CreateValidator().Validate(null, options);
+
+        Assert.DoesNotContain(
+            result.Failures ?? [],
+            x => x.Contains("Bff:Frontends:web:Session:AbsoluteLifetime")
+        );
+    }
+
+    [Fact]
     public void Validate_RevalidationIntervalZero_Fails()
     {
         var options = CreateValidOptions();

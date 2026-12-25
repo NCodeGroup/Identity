@@ -54,10 +54,10 @@ assertion's signing-key family, verified against the client's keys, and accepted
   ([ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md)) and
   refuses a key's `x5c` certificate outside its validity.
 - **An assertion is single-use.** `jti` is required and recorded for tenant, `client_id` and `jti` through
-  `IClientAssertionReplayCache`. Its default, `DefaultClientAssertionReplayCache`, adds the entry atomically to the
-  shared-state `IExpiringKeySet`
-  ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md))
-  until `exp` plus the clock skew, so every replica detects replay.
+  `IClientAssertionReplayCache`. Its default, `DefaultClientAssertionReplayCache`, records the entry as an
+  NCode.Coordination occurrence in the tenant's keyspace
+  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
+  until `exp` plus the clock skew, so every node detects replay.
 - **Every refusal is conclusive.** Each is an `invalid_client` counted by the failed-authentication limiter
   ([ADR-1399](1399-failed-client-authentications-are-limited-per-remote-address-by-default.md)). Success yields a
   confidential client whose credential is the verifying key.

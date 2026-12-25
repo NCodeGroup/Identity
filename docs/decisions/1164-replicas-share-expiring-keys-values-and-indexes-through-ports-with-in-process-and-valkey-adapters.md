@@ -121,12 +121,14 @@ composition root chooses: in-process for one replica, Valkey for several.**
      the server answers.
    - The adapters use StackExchange.Redis, a fully managed client that runs on every runtime identifier the host image
      targets (`linux-arm64` included), speaking the Redis protocol Valkey implements.
-7. **The consumers record tenant-scoped, unambiguous, bounded keys.** The DPoP nonce service, the DPoP proof replay cache
-   and the client-assertion replay cache record into `IExpiringKeySet` under `{purpose}:{tenant}:{digest}`: the tenant in
-   braces is the key's hash tag
-   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)), and the digest is the
-   base64url SHA-256 of the length-prefixed UTF-8 components (the proof's key thumbprint and `jti`; the client identifier
-   and `jti`; the nonce). `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the
+7. **The consumers record tenant-scoped, unambiguous, bounded keys.** A consumer records into `IExpiringKeySet` under
+   `{purpose}:{tenant}:{digest}`: the tenant in braces is the key's hash tag
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)), and the digest
+   is the base64url SHA-256 of the length-prefixed UTF-8 components. The DPoP nonce service, the DPoP proof replay cache
+   and the client-assertion replay cache have moved to NCode.Coordination
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
+   they key the same digest (of the nonce; the proof's key thumbprint and `jti`; the client identifier and `jti`) in the
+   tenant's keyspace. `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the
    request's `OpenIdContext`, as `IDPoPNonceService` does, to scope the record by tenant. The library registers no
    `IDistributedCache`.
 8. **The reference hosts and local development use the shared adapter.** The hosts call

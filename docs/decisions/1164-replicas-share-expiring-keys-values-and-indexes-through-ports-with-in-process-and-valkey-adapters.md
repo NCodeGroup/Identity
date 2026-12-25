@@ -83,9 +83,10 @@ composition root chooses: in-process for one replica, Valkey for several.**
    threads of one process, treat expired entries as absent and sweep them at most once a minute. The value set copies a
    value on write, so a caller that reuses its buffer cannot change a stored entry. `AddIdentityServer()` registers the
    key set, the counter set and the broadcaster and exposes the builder as
-   `IIdentityServerBuilder.SharedStateLibraryBuilder`; the OP uses neither the value nor the index set, so the BFF
-   composition registers them. The BFF keeps only its refresh leases in the value set: its sessions, login transactions
-   and indexes are NCode.Coordination records and sets
+   `IIdentityServerBuilder.SharedStateLibraryBuilder`; the OP uses neither the value nor the index set. The BFF
+   composition registers both only until the shared-state packages are removed. The BFF keeps nothing in the value set:
+   its sessions, login transactions, indexes and the leases that retire the sessions of removed frontends are
+   NCode.Coordination records and sets
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 6. **The Valkey adapters** come from `AddValkey(IConfiguration)`:
    - The server address and credentials come from the `ConnectionStrings:valkey` connection string, which accepts every

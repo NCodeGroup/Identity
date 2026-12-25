@@ -61,7 +61,8 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.tenant-transfer-key", Primitives.Record);
 
     /// <summary>
-    /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry.
+    /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry, and that the lease that
+    /// retires the sessions of a removed frontend is created once and deleted only by its owner.
     /// </summary>
     public static FeatureRequirement Session { get; } =
         Linearizable("identity.session", Primitives.Record);

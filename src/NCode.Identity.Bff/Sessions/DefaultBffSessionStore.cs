@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.Bff.Sessions;
 
@@ -13,12 +13,12 @@ namespace NCode.Identity.Bff.Sessions;
 /// The default <see cref="IBffSessionStore"/>, which keeps sessions and login transactions in NCode.Coordination
 /// records and indexes the sessions in its sets, under the host's keyspace and the segment <c>bff</c>. The refresh of a
 /// session's tokens is leased by <c>BffRefreshLeases</c> in NCode.Coordination, not by this store; the store keeps only
-/// the leases that session retirement takes in the shared-state value set.
+/// the leases that session retirement takes, each a record whose value is its owner token and which only that owner
+/// deletes.
 /// </summary>
 internal class DefaultBffSessionStore(
     IRecordService records,
     ISetService sets,
-    IExpiringValueSet values,
     IOptions<CoordinationHostOptions> hostOptions,
     TimeProvider timeProvider
 ) : IBffSessionStore
@@ -194,6 +194,17 @@ internal class DefaultBffSessionStore(
     {
         var segment = BffStoreKeys.ClientIndex(client);
         return Keyspace.CreateKey(segment, bucket);
+    }
+
+    /// <summary>
+    /// Gets the key of the record of a lease.
+    /// </summary>
+    /// <param name="leaseKey">The key of the lease.</param>
+    /// <returns>The key.</returns>
+    private CoordinationKey LeaseKey(string leaseKey)
+    {
+        var segment = BffStoreKeys.Lease(leaseKey);
+        return Keyspace.CreateKey(segment);
     }
 
     /// <summary>
@@ -627,11 +638,21 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var key = BffStoreKeys.Lease(leaseKey);
+            if (GetTimeToLive(expiresWhen) is not { } timeToLive)
+                return null;
+
+            var key = LeaseKey(leaseKey);
             var owner = BffKeyDerivation.CreateSecret();
             using var lease = RentOwnerBytes(owner, out var value);
-            var added = await values.TryAddAsync(key, value, expiresWhen, cancellationToken);
-            return added ? new BffRefreshLease(leaseKey, owner) : null;
+            var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+            var created = await records.CreateAsync(
+                key,
+                value,
+                lifetime,
+                options: null,
+                cancellationToken
+            );
+            return created.IsWritten ? new BffRefreshLease(leaseKey, owner) : null;
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -647,8 +668,8 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var key = BffStoreKeys.Lease(leaseKey);
-            var stored = await values.GetAsync(key, cancellationToken);
+            var key = LeaseKey(leaseKey);
+            var stored = await records.ReadAsync(key, options: null, cancellationToken);
             return stored is not null;
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
@@ -665,9 +686,23 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var key = BffStoreKeys.Lease(lease.LeaseKey);
+            var key = LeaseKey(lease.LeaseKey);
+            var stored = await records.ReadAsync(key, options: null, cancellationToken);
+            if (stored is null)
+                return;
+
             using var ownerLease = RentOwnerBytes(lease.Owner, out var owner);
-            await values.TryRemoveAsync(key, owner, cancellationToken);
+            if (!CryptographicOperations.FixedTimeEquals(stored.Value.Span, owner.Span))
+                return;
+
+            // The revision the read returned refuses the delete when the lease expired since the read and another owner
+            // took it again.
+            await records.CompareAndDeleteAsync(
+                key,
+                stored.Revision,
+                options: null,
+                cancellationToken
+            );
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {

@@ -8,7 +8,6 @@ using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Bff.Tests.Coordination;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Sessions;
@@ -26,27 +25,25 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
 
     private FakeTimeProvider Time { get; } = new(Now);
     private ServiceProvider Provider { get; }
-    private Mock<IExpiringValueSet> MockValues { get; }
     private DefaultBffSessionStore Store { get; }
 
-    // The sessions, transactions and indexes are in the in-process provider; the refresh leases are in the mock.
+    // The sessions, transactions, indexes and leases are in the in-process provider.
     public DefaultBffSessionStoreTests()
     {
         Provider = BffCoordination.CreateServiceProvider(Time);
-        MockValues = CreateStrictMock<IExpiringValueSet>();
-        Store = CreateStore(MockValues.Object);
+        Store = CreateStore();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync() => await Provider.DisposeAsync();
 
-    private DefaultBffSessionStore CreateStore(IExpiringValueSet values)
+    private DefaultBffSessionStore CreateStore()
     {
         var records = Provider.GetRequiredService<IRecordService>();
         var sets = Provider.GetRequiredService<ISetService>();
         var hostOptions = BffCoordination.CreateHostOptions();
-        return new DefaultBffSessionStore(records, sets, values, hostOptions, Time);
+        return new DefaultBffSessionStore(records, sets, hostOptions, Time);
     }
 
     private static BffSessionRecord CreateRecord(
@@ -112,20 +109,14 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
             .Verifiable(Times.Once);
         var sets = Provider.GetRequiredService<ISetService>();
         var hostOptions = BffCoordination.CreateHostOptions();
-        return new DefaultBffSessionStore(
-            records.Object,
-            sets,
-            MockValues.Object,
-            hostOptions,
-            Time
-        );
+        return new DefaultBffSessionStore(records.Object, sets, hostOptions, Time);
     }
 
     private DefaultBffSessionStore CreateStoreOver(IRecordService records)
     {
         var sets = Provider.GetRequiredService<ISetService>();
         var hostOptions = BffCoordination.CreateHostOptions();
-        return new DefaultBffSessionStore(records, sets, MockValues.Object, hostOptions, Time);
+        return new DefaultBffSessionStore(records, sets, hostOptions, Time);
     }
 
     private Mock<IRecordService> CreateRecordsOverProvider()
@@ -176,7 +167,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         await CreateAsync(Store, "store-key", null, CancellationToken.None);
         var inner = Provider.GetRequiredService<IRecordService>();
         var records = CreateRecordsOverProvider();
-        var otherNode = CreateStore(MockValues.Object);
+        var otherNode = CreateStore();
         records
             .Setup(x =>
                 x.ReadAsync(
@@ -221,7 +212,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task TryReplaceAsync_StaleVersion_IsRefused()
     {
-        var otherNode = CreateStore(MockValues.Object);
+        var otherNode = CreateStore();
         await CreateAsync(Store, "store-key", null, CancellationToken.None);
         var first = await ReplaceAsync(Store, 1, CancellationToken.None);
 
@@ -408,7 +399,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task FindBySessionIdAsync_SessionsOfTwoNodes_ReturnsEverySession()
     {
-        var otherNode = CreateStore(MockValues.Object);
+        var otherNode = CreateStore();
         await CreateAsync(Store, "store-key-1", null, CancellationToken.None);
         await CreateAsync(otherNode, "store-key-2", null, CancellationToken.None);
 
@@ -421,7 +412,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task FindBySubjectAsync_SessionsOfTwoNodes_ReturnsEverySession()
     {
-        var otherNode = CreateStore(MockValues.Object);
+        var otherNode = CreateStore();
         await CreateAsync(Store, "store-key-1", null, CancellationToken.None);
         await CreateAsync(otherNode, "store-key-2", null, CancellationToken.None);
 
@@ -631,7 +622,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(exception);
+            .ThrowsAsync(exception)
+            .Verifiable(Times.Once);
         var store = CreateStoreOver(records.Object);
 
         var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
@@ -675,70 +667,49 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     #region Lease Tests
 
     [Fact]
-    public async Task TryAcquireRefreshLeaseAsync_WhenAdded_ReturnsTheLeaseWithTheStoredOwner()
+    public async Task TryAcquireRefreshLeaseAsync_WhenFree_StoresTheOwnerInTheLeaseRecord()
     {
-        byte[]? stored = null;
-        MockValues
-            .Setup(x =>
-                x.TryAddAsync(
-                    "bff:lease:l1",
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Idle,
-                    CancellationToken.None
-                )
-            )
-            .Callback(
-                (string _, ReadOnlyMemory<byte> value, DateTimeOffset _, CancellationToken _) =>
-                    stored = value.ToArray()
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
-
         var result = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
 
         Assert.NotNull(result);
         Assert.Equal("l1", result.Value.LeaseKey);
         Assert.Equal(43, result.Value.Owner.Length);
-        Assert.Equal(SecureEncoding.UTF8.GetBytes(result.Value.Owner), stored);
+        var records = Provider.GetRequiredService<IRecordService>();
+        var key = BffCoordination.Keyspace.CreateKey("bff:lease:l1");
+        var stored = await records.ReadAsync(key, options: null, CancellationToken.None);
+        Assert.NotNull(stored);
+        var expectedOwner = SecureEncoding.UTF8.GetBytes(result.Value.Owner);
+        var storedOwner = stored.Value.ToArray();
+        Assert.Equal(expectedOwner, storedOwner);
     }
 
     [Fact]
-    public async Task TryAcquireRefreshLeaseAsync_WhenHeld_ReturnsNull()
+    public async Task TryAcquireRefreshLeaseAsync_WhenAnotherNodeHoldsIt_ReturnsNull()
     {
-        MockValues
-            .Setup(x =>
-                x.TryAddAsync(
-                    "bff:lease:l1",
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Idle,
-                    CancellationToken.None
-                )
-            )
-            .ReturnsAsync(false)
-            .Verifiable();
-
-        var result = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
-
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task TryAcquireRefreshLeaseAsync_CalledTwice_UsesDistinctOwners()
-    {
-        MockValues
-            .Setup(x =>
-                x.TryAddAsync(
-                    "bff:lease:l1",
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Idle,
-                    CancellationToken.None
-                )
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
-
+        var otherNode = CreateStore();
         var first = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
-        var second = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
+
+        var second = await otherNode.TryAcquireRefreshLeaseAsync(
+            "l1",
+            Idle,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(first);
+        Assert.Null(second);
+    }
+
+    [Fact]
+    public async Task TryAcquireRefreshLeaseAsync_AfterTheLeaseExpires_GrantsANewOwner()
+    {
+        var first = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
+        Time.SetUtcNow(Idle);
+
+        var second = await Store.TryAcquireRefreshLeaseAsync(
+            "l1",
+            Absolute,
+            CancellationToken.None
+        );
 
         Assert.NotNull(first);
         Assert.NotNull(second);
@@ -746,12 +717,44 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task IsRefreshLeaseHeldAsync_Present_ReturnsTrue()
+    public async Task TryAcquireRefreshLeaseAsync_AlreadyExpired_ReturnsNull()
     {
-        MockValues
-            .Setup(x => x.GetAsync("bff:lease:l1", CancellationToken.None))
-            .ReturnsAsync(new ExpiringValue(new byte[] { 0x31 }, 1))
-            .Verifiable();
+        var result = await Store.TryAcquireRefreshLeaseAsync("l1", Now, CancellationToken.None);
+
+        var held = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.Null(result);
+        Assert.False(held);
+    }
+
+    [Fact]
+    public async Task TryAcquireRefreshLeaseAsync_ProviderFails_ThrowsStoreUnavailable()
+    {
+        var exception = new CoordinationException("unavailable", false, "The provider is down.");
+        var records = CreateStrictMock<IRecordService>();
+        records
+            .Setup(x =>
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(exception);
+        var store = CreateStoreOver(records.Object);
+
+        var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None)
+        );
+
+        Assert.Same(exception, thrown.InnerException);
+    }
+
+    [Fact]
+    public async Task IsRefreshLeaseHeldAsync_Held_ReturnsTrue()
+    {
+        await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
 
         var result = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
 
@@ -761,55 +764,130 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task IsRefreshLeaseHeldAsync_Absent_ReturnsFalse()
     {
-        MockValues
-            .Setup(x => x.GetAsync("bff:lease:l1", CancellationToken.None))
-            .ReturnsAsync((ExpiringValue?)null)
-            .Verifiable();
-
         var result = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
 
         Assert.False(result);
     }
 
     [Fact]
-    public async Task ReleaseRefreshLeaseAsync_Called_RemovesOnlyTheOwnersValue()
+    public async Task ReleaseRefreshLeaseAsync_ByItsOwner_DeletesTheLease()
     {
-        var expected = "owner-1"u8.ToArray();
-        MockValues
-            .Setup(x =>
-                x.TryRemoveAsync(
-                    "bff:lease:l1",
-                    It.Is<ReadOnlyMemory<byte>>(v => v.ToArray().SequenceEqual(expected)),
-                    CancellationToken.None
-                )
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        var lease = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
+        Assert.NotNull(lease);
+
+        await Store.ReleaseRefreshLeaseAsync(lease.Value, CancellationToken.None);
+
+        var held = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.False(held);
+    }
+
+    [Fact]
+    public async Task ReleaseRefreshLeaseAsync_ByAnotherOwner_KeepsTheLease()
+    {
+        await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
 
         await Store.ReleaseRefreshLeaseAsync(
             new BffRefreshLease("l1", "owner-1"),
             CancellationToken.None
         );
+
+        var held = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.True(held);
+    }
+
+    [Fact]
+    public async Task ReleaseRefreshLeaseAsync_NotHeld_DoesNothing()
+    {
+        var lease = new BffRefreshLease("l1", "owner-1");
+
+        await Store.ReleaseRefreshLeaseAsync(lease, CancellationToken.None);
+
+        var held = await Store.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.False(held);
+    }
+
+    [Fact]
+    public async Task ReleaseRefreshLeaseAsync_AfterAnotherNodeTookTheExpiredLease_KeepsItsLease()
+    {
+        var otherNode = CreateStore();
+        var first = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
+        Assert.NotNull(first);
+        Time.SetUtcNow(Idle);
+        var second = await otherNode.TryAcquireRefreshLeaseAsync(
+            "l1",
+            Absolute,
+            CancellationToken.None
+        );
+        Assert.NotNull(second);
+
+        await Store.ReleaseRefreshLeaseAsync(first.Value, CancellationToken.None);
+
+        var held = await otherNode.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.True(held);
+    }
+
+    [Fact]
+    public async Task ReleaseRefreshLeaseAsync_RetakenByAnotherNodeAfterTheRead_KeepsItsLease()
+    {
+        var first = await Store.TryAcquireRefreshLeaseAsync("l1", Idle, CancellationToken.None);
+        Assert.NotNull(first);
+        var inner = Provider.GetRequiredService<IRecordService>();
+        var otherNode = CreateStore();
+        var records = CreateStrictMock<IRecordService>();
+        records
+            .Setup(x =>
+                x.ReadAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (CoordinationKey key, OperationOptions? options, CancellationToken token) =>
+                {
+                    var read = await inner.ReadAsync(key, options, token);
+                    Time.SetUtcNow(Idle);
+                    await otherNode.TryAcquireRefreshLeaseAsync("l1", Absolute, token);
+                    return read;
+                }
+            )
+            .Verifiable(Times.Once);
+        records
+            .Setup(x =>
+                x.CompareAndDeleteAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    Revision revision,
+                    OperationOptions? options,
+                    CancellationToken token
+                ) => inner.CompareAndDeleteAsync(key, revision, options, token)
+            )
+            .Verifiable(Times.Once);
+        var store = CreateStoreOver(records.Object);
+
+        await store.ReleaseRefreshLeaseAsync(first.Value, CancellationToken.None);
+
+        var held = await otherNode.IsRefreshLeaseHeldAsync("l1", CancellationToken.None);
+        Assert.True(held);
+        records.Verify();
     }
 
     [Fact]
     public async Task ReleaseRefreshLeaseAsync_WhenTheStoreTimesOut_ThrowsStoreUnavailable()
     {
         var timeout = new TaskCanceledException("timed out");
-        MockValues
-            .Setup(x =>
-                x.TryRemoveAsync(
-                    "bff:lease:l1",
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    CancellationToken.None
-                )
-            )
-            .ThrowsAsync(timeout)
-            .Verifiable();
+        var store = CreateFailingStore(timeout);
         var lease = new BffRefreshLease("l1", "owner-1");
 
         var exception = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
-            await Store.ReleaseRefreshLeaseAsync(lease, CancellationToken.None)
+            await store.ReleaseRefreshLeaseAsync(lease, CancellationToken.None)
         );
 
         Assert.Same(timeout, exception.InnerException);
@@ -822,20 +900,11 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         var cancellationToken = cancellationTokenSource.Token;
         await cancellationTokenSource.CancelAsync();
         var cancellation = new OperationCanceledException(cancellationToken);
-        MockValues
-            .Setup(x =>
-                x.TryRemoveAsync(
-                    "bff:lease:l1",
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    cancellationToken
-                )
-            )
-            .ThrowsAsync(cancellation)
-            .Verifiable();
+        var store = CreateFailingStore(cancellation);
         var lease = new BffRefreshLease("l1", "owner-1");
 
         var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await Store.ReleaseRefreshLeaseAsync(lease, cancellationToken)
+            await store.ReleaseRefreshLeaseAsync(lease, cancellationToken)
         );
 
         Assert.Same(cancellation, exception);

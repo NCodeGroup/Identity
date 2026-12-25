@@ -1,4 +1,4 @@
-# 1246. Rate limits are registered descriptors counted in a shared expiring counter set
+# 1246. Rate limits are registered descriptors counted in shared coordination counters
 
 - **Status:** Accepted
 - **Date:** 2026-10-24
@@ -175,7 +175,6 @@ in one batch of increments to the shared coordination counters, and a request ov
 - A deployment of several replicas sets `Coordination:Provider` to a networked provider for its limits to hold across
   them; with the in-process provider each replica enforces the limit alone.
 - `AddIdentityServer` alone fails to resolve the limiter until the host calls `AddIdentityCoordination`.
-- Counts kept by an earlier store are not read.
 - A brief outage of the coordination store lets traffic through unlimited for at least the breaker's 10 seconds, and
   costs at most one 100 ms wait per replica per 10 seconds. Brute-force protection for credentials is a separate
   control.

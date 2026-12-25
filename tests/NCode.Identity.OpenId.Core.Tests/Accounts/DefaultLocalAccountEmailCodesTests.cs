@@ -940,6 +940,14 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     }
 
     [Fact]
+    public void ForTenant_Always_MatchesTheTenantKeyspaces()
+    {
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var expected = new TenantKeyspaces(hostOptions).ForTenant(TenantId);
+        Assert.Equal(expected, EmailCodes.ForTenant(TenantId));
+    }
+
+    [Fact]
     public void CreateKey_Always_MatchesTheCoordinationKeysOfTheOtherLimits()
     {
         var expected = CoordinationKeys.Create(TenantKeyspace, "purpose", "a", "b:c");

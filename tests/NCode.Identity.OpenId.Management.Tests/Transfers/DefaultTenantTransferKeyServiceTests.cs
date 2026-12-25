@@ -297,6 +297,17 @@ public sealed class DefaultTenantTransferKeyServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TakeAsync_WhenTheKeyIdIsOversized_ReturnsNone()
+    {
+        var keyId = new string('k', 1_000_000);
+        SetupTakeResult(KeyFor(keyId), record: null);
+
+        var secretKey = await Service.TakeAsync(keyId, CancellationToken.None);
+
+        Assert.Null(secretKey);
+    }
+
+    [Fact]
     public async Task TakeAsync_WhenTheStoredValueIsNotProtectedByTheService_ReturnsNone()
     {
         var key = KeyFor("kid-1");

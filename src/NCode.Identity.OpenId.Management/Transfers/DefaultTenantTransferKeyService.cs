@@ -42,6 +42,8 @@ internal sealed class DefaultTenantTransferKeyService(
     /// <summary>
     /// The segment the host's keyspace segments end with in the keyspace of the stored keys.
     /// </summary>
+    private const int MaxStackKeyIdBytes = 256;
+
     internal const string KeyspaceSegment = "management";
 
     /// <summary>
@@ -91,7 +93,9 @@ internal sealed class DefaultTenantTransferKeyService(
     internal static CoordinationKey CreateKey(Keyspace keyspace, string keyId)
     {
         var byteCount = SecureEncoding.UTF8.GetByteCount(keyId);
-        Span<byte> keyIdBytes = stackalloc byte[byteCount];
+        // A caller supplies the kid, so only a short one is encoded on the stack.
+        Span<byte> keyIdBytes =
+            byteCount <= MaxStackKeyIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
         SecureEncoding.UTF8.GetBytes(keyId, keyIdBytes);
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(keyIdBytes, digest);

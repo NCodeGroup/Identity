@@ -298,7 +298,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
     /// <returns>The keyspace.</returns>
     // A copy of TenantKeyspaces.ForTenant in NCode.Identity.OpenId.Authentication, which this assembly does not
     // reference: change both together.
-    private Keyspace ForTenant(string tenantId)
+    internal Keyspace ForTenant(string tenantId)
     {
         var options = HostOptions.Value;
         return new Keyspace(options.Cluster, [.. options.KeyspaceSegments, tenantId]);

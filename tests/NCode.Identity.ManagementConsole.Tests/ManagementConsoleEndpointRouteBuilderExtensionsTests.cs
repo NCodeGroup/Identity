@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
 using NCode.Identity.Bff;
+using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole.Options;
 using Xunit;
 using Yarp.ReverseProxy.Forwarder;
@@ -52,7 +53,9 @@ public class ManagementConsoleEndpointRouteBuilderExtensionsTests : BaseTests
             new WebApplicationOptions { EnvironmentName = Environments.Production }
         );
         var serviceCollection = builder.Services;
-        serviceCollection.AddManagementConsole(CreateConfiguration());
+        var configuration = CreateConfiguration();
+        serviceCollection.AddManagementConsole(configuration);
+        serviceCollection.AddIdentityCoordination(configuration, "management-console");
         if (withCells)
         {
             // Configured in code and out of ordinal order: configuration hands the binder its keys sorted.

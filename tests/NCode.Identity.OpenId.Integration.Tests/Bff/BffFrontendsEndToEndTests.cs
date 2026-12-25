@@ -48,12 +48,12 @@ public class BffFrontendsEndToEndTests
             [AdminCallbackUri],
             CancellationToken.None
         );
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions
             {
                 ExtraConfiguration = new Dictionary<string, string?>

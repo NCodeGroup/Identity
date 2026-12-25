@@ -50,13 +50,13 @@ public class BffEndToEndTests
     {
         using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions
             {
                 ExtraConfiguration = new Dictionary<string, string?>
@@ -103,13 +103,13 @@ public class BffEndToEndTests
             },
             CancellationToken.None
         );
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions
             {
                 ExtraConfiguration = new Dictionary<string, string?>
@@ -164,13 +164,13 @@ public class BffEndToEndTests
             CancellationToken.None
         );
 
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions
             {
                 ExtraConfiguration = new Dictionary<string, string?>
@@ -301,12 +301,12 @@ public class BffEndToEndTests
     {
         using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions(),
             CancellationToken.None
         );
@@ -403,12 +403,12 @@ public class BffEndToEndTests
     {
         using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         await using var host = await BffTestHost.StartAsync(
             factory,
             keySet,
             valueSet,
-            indexSet,
+            coordination,
             new BffTestHostOptions(),
             CancellationToken.None
         );

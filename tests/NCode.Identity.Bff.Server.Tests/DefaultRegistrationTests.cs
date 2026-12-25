@@ -8,6 +8,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.SharedState;
 using NCode.Registration;
@@ -37,11 +38,13 @@ public class DefaultRegistrationTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    // The BFF reads the host environment, which a host's builder registers.
+    // The BFF reads the host environment and keeps its sessions in the coordination services, which a host registers.
     private static ServiceCollection CreateServices()
     {
         var serviceCollection = new ServiceCollection();
+        var coordinationConfiguration = new ConfigurationBuilder().Build();
         serviceCollection.AddLogging();
+        serviceCollection.AddIdentityCoordination(coordinationConfiguration, "bff");
         serviceCollection.AddSingleton(CreateLooseMock<IHostEnvironment>().Object);
         return serviceCollection;
     }

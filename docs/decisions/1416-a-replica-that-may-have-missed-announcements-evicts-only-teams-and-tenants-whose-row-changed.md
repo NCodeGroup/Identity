@@ -12,7 +12,7 @@ A replica serves teams and tenants from `IOpenIdTeamCache` and `IOpenIdTenantCac
 ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)).
 A replica whose subscription was interrupted may have missed a message, which the broadcast port tells its handler
 through `IReplicaBroadcastHandler.HandleMissedMessagesAsync`
-([ADR-1205](1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md)). This record decides what the `team-changed`
+([ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)). This record decides what the `team-changed`
 and `tenant-changed` handlers do with that call.
 
 Clearing every cached team, tenant and master key whenever a channel may have missed a message re-materializes
@@ -64,7 +64,7 @@ and tenant it serves with the store's and evicts only those whose token differs 
    ([ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md)).
 9. **Master keys of tenants the replica does not cache are left to the `master-key-changed` handler.** That handler
    evicts every owner's master keys when it may have missed a message
-   ([ADR-1205](1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md)).
+   ([ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
 10. **The team change feed evicts mirrored teams.** A cell other than the control-plane cell holds each team as a row
     that `DirectoryChangeFeedService` mirrors from the team documents the directory publishes
     ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
@@ -86,7 +86,7 @@ and tenant it serves with the store's and evicts only those whose token differs 
   records and compare two stores, where the tenant row already commits to every change. Rejected.
 - **A change journal read since the disconnect.** It needs a change-time column on the row, the instant the
   subscription dropped and a margin for clock skew between replicas. Rejected.
-- **Polling a version column.** [ADR-1205](1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md) rejects
+- **Polling a version column.** [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md) rejects
   continuous polling. Rejected.
 - **Compare row tokens.** A restored connection evicts only what changed and needs no new column or clock. Chosen.
 
@@ -106,7 +106,7 @@ and tenant it serves with the store's and evicts only those whose token differs 
 
 ## References
 
-- [ADR-1205](1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md) — replicas announce changes through a
+- [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md) — replicas announce changes through a
   broadcast port
 - [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md): A
   settings change reaches every replica at once and is reconciled per team against what changed — settings converge

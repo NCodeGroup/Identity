@@ -33,36 +33,40 @@ several hosted providers issue one only for `offline_access`.
 ## Decision
 
 **A refresh token is presented to the provider at most once: inside a replica a lock per session serializes the
-refreshes of that session, and across replicas a lease keyed by the refresh token's fingerprint admits one refresher,
-which releases exactly its own lease by the owner token it holds when it finishes.**
+refreshes of that session, and across replicas an NCode.Coordination lease keyed by the refresh token's fingerprint
+admits one refresher, which a fence checks by the grant's fencing token and which releases exactly its own lease by the
+grant's owner token when it finishes.**
 
 1. **The local lock.** `BffRefreshLocks` (purpose `user`, keyed by session store key, reference-counted and dropped when
    its last waiter leaves) serializes a session's refreshes inside a replica, so a replica never takes its own lease
    twice and a wait on another replica's lease delays only that session.
 2. **The lease.** The lease key is `{storeKey}:{SHA-256 of the refresh token}`, so it guards the invariant itself: one
-   refresh token, one presentation. The lease is an `IExpiringValueSet` entry held through `IBffSessionStore`
-   (`bff:lease:`), not an `IExpiringKeySet` key, because it must be released when the provider does not rotate. Under
-   the local lock the replica re-reads the session and serves a token another request has just refreshed; otherwise it
-   takes the lease for the refresh token it read.
-3. **The owner token.** `IBffSessionStore.TryAcquireRefreshLeaseAsync` stores a fresh 256-bit random owner token as the
-   lease value and returns `BffRefreshLease(LeaseKey, Owner)`, or `null` when the lease is held.
-   `ReleaseRefreshLeaseAsync(BffRefreshLease)` compare-and-removes the lease by that owner through
-   `IExpiringValueSet.TryRemoveAsync`, which removes the live value only while its bytes equal the expected value
-   ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
-   The comparison uses `SequenceEqual`, not a constant-time compare: the owner never leaves the store.
+   refresh token, one presentation. The lease is an NCode.Coordination lease, `refresh-lease` in the host's keyspace
+   under `bff` (the `identity.refresh-token-lease` need of
+   [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+   not an `IExpiringKeySet` key, because it must be released when the provider does not rotate. Under the local lock the
+   replica re-reads the session and serves a token another request has just refreshed; otherwise it takes the lease for
+   the refresh token it read.
+3. **The fence.** `BffRefreshLeases` admits a winner only after it raises a fence record (`refresh-fence`, same key
+   parts) to its grant's fencing token
+   ([NCodeGroup/Coordination ADR-1013](https://github.com/NCodeGroup/Coordination/blob/HEAD/docs/decisions/1013-ownership-is-granted-with-a-fencing-token-and-an-owner-token-and-bound-to-a-session-or-a-time-to-live.md)),
+   by create or compare-and-swap, refusing it when the fence holds an equal or greater token; the record lives twice the
+   lease duration and is never deleted. The winner then renews its grant, which fails once the grant has passed to
+   another holder, and re-reads the session, presenting only when the refresh token is still the one it leased: a winner
+   writes before it releases, so an earlier read may hold a spent token.
 4. **The winner always releases.** `DefaultBffUserTokenService` releases a won lease when the refresh ends, in a
-   `finally` with `CancellationToken.None`. A lease another replica took after this one expired has another owner, so
-   the release leaves it in place. A release that fails on the store (`BffStoreUnavailableException`) is logged
-   (`RefreshLeaseReleaseFailed`, event 19004, Warning) and changes nothing else: the refresh's own result or exception
-   stands, and the lease expires on its own after the lease duration.
+   `finally` with `CancellationToken.None`, by its grant's owner token. A lease another replica took after this one
+   expired has another owner, so the release leaves it in place. A release that fails on the coordination provider
+   (`BffStoreUnavailableException`) is logged (`RefreshLeaseReleaseFailed`, event 19004, Warning) and changes nothing
+   else: the refresh's own result or exception stands, and the lease expires on its own after the lease duration.
 5. **The lease duration.** `Bff:Tokens:RefreshLeaseDuration` is 40 s, within 10 s to 5 min.
    `BffRefreshLeaseStartupCheck` in `NCode.Identity.Bff.Server` refuses at start a lease shorter than twice
    `OpenIdClientOptions.TotalTimeout` plus 10 s, because a DPoP nonce retry sends the refresh request twice under one
    lease ([ADR-1336](1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)).
 6. **The losers.** A replica that cannot take the lease polls the session with backoff (50 ms, doubling to 800 ms) until
-   a fresh token appears. When the refresh token changes or the lease is gone, it tries to take the lease for the
-   refresh token it now reads. It never presents a refresh token whose lease another replica holds, and it answers
-   `503` (`refresh_wait_timeout`) at the lease duration.
+   a fresh token appears, and tries the lease for the refresh token it reads on each poll. It presents a refresh token
+   only under a lease it won and the fence admitted, and it answers `503` (`refresh_wait_timeout`) at the lease
+   duration.
 7. **The write-back.** Once the lease is won, the token request and the write-back run with `CancellationToken.None`,
    because a caller that aborted after the provider rotated the token would leave the old refresh token in the session
    and the next refresh would present it again. The refreshed tokens are written with the session's read-modify-write;
@@ -139,8 +143,9 @@ which releases exactly its own lease by the owner token it holds when it finishe
 - A refresh blocked by a dead winner, or a store outage during the release, costs the losers at most one lease
   duration, then `503`; a release failure never turns a refresh whose tokens were written into a failure and never
   hides the refresh's own failure.
-- A custom `IExpiringValueSet` adapter and a custom `IBffSessionStore` implement the compare-and-remove and the owner
-  token.
+- A stale winner never presents once a newer one holds the lease or has passed the fence. One that stalls longer than
+  the lease between renewing and sending still can, as the OP checks no fencing token; item 5 bounds that stall.
+- Every host that adds the BFF composes NCode.Coordination (`AddIdentityCoordination`).
 - A BFF against Keycloak, or any OP that issues refresh tokens for the code exchange, keeps the OP's login session and
   receives its back-channel logout; the end-to-end interop suite proves this against Keycloak. A BFF against the NCode
   OP, or another OP that issues refresh tokens only for `offline_access`, lists it in `Scopes`; without it the session
@@ -161,4 +166,4 @@ which releases exactly its own lease by the owner token it holds when it finishe
 - RFC 9700 §4.14.2 (refresh-token rotation), RFC 9449 §7 and §8 (DPoP resource proofs and nonces)
 - OpenID Connect Core 1.0 §11 (Offline Access); OpenID Connect Back-Channel Logout 1.0 §2.7
 - Issues #123, #394, #422 and #462
-- `DefaultBffUserTokenService.cs`, `DefaultBffSessionStore.cs`, `BffLoginHandler`, `BffOptions`
+- `DefaultBffUserTokenService.cs`, `BffRefreshLeases.cs`, `BffLoginHandler`, `BffOptions`

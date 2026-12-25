@@ -23,7 +23,8 @@ public static class DefaultRegistration
         /// must list the deployment's host names and not be empty or contain <c>*</c>, unless
         /// <c>LocalDevelopment:Enabled</c> is true. The host still provides what is unsafe to default: the key rings
         /// its configuration names, NCode.Coordination (<c>AddIdentityCoordination</c>), whose records and sets hold
-        /// the sessions, and a shared-state adapter when it runs several replicas.
+        /// the sessions and whose leases fence the refresh of their tokens, and a shared-state adapter when it runs
+        /// several replicas.
         /// </summary>
         /// <param name="configuration">
         /// The configuration whose <c>Bff</c> section configures the BFF, whose <c>KeyRings</c> section configures its

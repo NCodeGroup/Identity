@@ -1,83 +1,69 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Moq;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Tokens.ProofOfPossession;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Tenants;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Tokens.ProofOfPossession;
 
 public sealed class DefaultDPoPNonceServiceTests : BaseTests
 {
-    private const string TenantId = "tenant-1";
-
     private static DateTimeOffset Now { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
-
-    private Mock<IExpiringKeySet> MockKeySet { get; }
 
     private FakeTimeProvider TimeProvider { get; } = new(Now);
 
-    private Mock<OpenIdContext> MockContext { get; }
-
-    private DefaultDPoPNonceService Service { get; }
+    private ServiceProvider ServiceProvider { get; }
 
     public DefaultDPoPNonceServiceTests()
     {
-        MockKeySet = CreateStrictMock<IExpiringKeySet>();
-        MockContext = CreateStrictMock<OpenIdContext>();
-        Service = new DefaultDPoPNonceService(MockKeySet.Object, TimeProvider);
+        ServiceProvider = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
     }
 
-    private void SetupTenant()
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            ServiceProvider.Dispose();
+        base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Creates a nonce service as one node of the deployment, sharing the provider with every other node.
+    /// </summary>
+    private DefaultDPoPNonceService CreateNode()
+    {
+        var records = ServiceProvider.GetRequiredService<IRecordService>();
+        var keyspaces = SingleNodeCoordination.CreateTenantKeyspaces();
+        return new DefaultDPoPNonceService(records, keyspaces);
+    }
+
+    private OpenIdContext CreateContext(string tenantId)
     {
         var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.Setup(x => x.TenantId).Returns(TenantId).Verifiable();
-        MockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockTenant.Setup(x => x.TenantId).Returns(tenantId);
+
+        var mockContext = CreateStrictMock<OpenIdContext>();
+        mockContext.Setup(x => x.Tenant).Returns(mockTenant.Object);
+        return mockContext.Object;
     }
 
     #region IssueNonceAsync Tests
 
     [Fact]
-    public async Task IssueNonceAsync_RecordsTheTenantScopedNonceForFiveMinutes()
-    {
-        SetupTenant();
-        string? recordedKey = null;
-        MockKeySet
-            .Setup(x =>
-                x.TryAddAsync(It.IsAny<string>(), Now.AddMinutes(5), CancellationToken.None)
-            )
-            .Callback<string, DateTimeOffset, CancellationToken>((key, _, _) => recordedKey = key)
-            .ReturnsAsync(true)
-            .Verifiable();
-
-        var nonce = await Service.IssueNonceAsync(MockContext.Object, CancellationToken.None);
-
-        Assert.Equal(32, nonce.Length);
-        Assert.Equal(ExpiringKeys.Create("dpop_nonce", TenantId, nonce), recordedKey);
-    }
-
-    [Fact]
     public async Task IssueNonceAsync_WhenCalledTwice_IssuesDistinctNonces()
     {
-        SetupTenant();
-        MockKeySet
-            .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
-                    CancellationToken.None
-                )
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        var context = CreateContext("tenant-1");
+        var service = CreateNode();
 
-        var first = await Service.IssueNonceAsync(MockContext.Object, CancellationToken.None);
-        var second = await Service.IssueNonceAsync(MockContext.Object, CancellationToken.None);
+        var first = await service.IssueNonceAsync(context, CancellationToken.None);
+        var second = await service.IssueNonceAsync(context, CancellationToken.None);
 
+        Assert.Equal(32, first.Length);
         Assert.NotEqual(first, second);
     }
 
@@ -85,35 +71,72 @@ public sealed class DefaultDPoPNonceServiceTests : BaseTests
 
     #region ValidateNonceAsync Tests
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ValidateNonceAsync_ReturnsWhetherTheTenantScopedNonceIsRecorded(bool recorded)
+    [Fact]
+    public async Task ValidateNonceAsync_WhenAnotherNodeIssuedTheNonce_AcceptsItEachTime()
     {
-        SetupTenant();
-        var expectedKey = ExpiringKeys.Create("dpop_nonce", TenantId, "nonce-1");
-        MockKeySet
-            .Setup(x => x.ContainsAsync(expectedKey, CancellationToken.None))
-            .ReturnsAsync(recorded)
-            .Verifiable();
+        var context = CreateContext("tenant-1");
+        var nodeA = CreateNode();
+        var nodeB = CreateNode();
 
-        var valid = await Service.ValidateNonceAsync(
-            MockContext.Object,
-            "nonce-1",
+        var nonce = await nodeA.IssueNonceAsync(context, CancellationToken.None);
+        var first = await nodeB.ValidateNonceAsync(context, nonce, CancellationToken.None);
+        var second = await nodeB.ValidateNonceAsync(context, nonce, CancellationToken.None);
+
+        Assert.True(first);
+        Assert.True(second);
+    }
+
+    [Fact]
+    public async Task ValidateNonceAsync_WhenTheNonceWasNeverIssued_RefusesItEachTime()
+    {
+        var context = CreateContext("tenant-1");
+        var service = CreateNode();
+
+        var first = await service.ValidateNonceAsync(context, "nonce-1", CancellationToken.None);
+        var second = await service.ValidateNonceAsync(context, "nonce-1", CancellationToken.None);
+
+        Assert.False(first);
+        Assert.False(second);
+    }
+
+    [Fact]
+    public async Task ValidateNonceAsync_WhenAnotherTenantIssuedTheNonce_RefusesIt()
+    {
+        var service = CreateNode();
+
+        var nonce = await service.IssueNonceAsync(
+            CreateContext("tenant-1"),
+            CancellationToken.None
+        );
+        var valid = await service.ValidateNonceAsync(
+            CreateContext("tenant-2"),
+            nonce,
             CancellationToken.None
         );
 
-        Assert.Equal(recorded, valid);
+        Assert.False(valid);
+    }
+
+    [Fact]
+    public async Task ValidateNonceAsync_WhenFiveMinutesPassed_RefusesTheNonce()
+    {
+        var context = CreateContext("tenant-1");
+        var service = CreateNode();
+
+        var nonce = await service.IssueNonceAsync(context, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(5));
+        var valid = await service.ValidateNonceAsync(context, nonce, CancellationToken.None);
+
+        Assert.False(valid);
     }
 
     [Fact]
     public async Task ValidateNonceAsync_WhenEmpty_ReturnsFalseWithoutALookup()
     {
-        var valid = await Service.ValidateNonceAsync(
-            MockContext.Object,
-            string.Empty,
-            CancellationToken.None
-        );
+        var context = CreateStrictMock<OpenIdContext>().Object;
+        var service = CreateNode();
+
+        var valid = await service.ValidateNonceAsync(context, string.Empty, CancellationToken.None);
 
         Assert.False(valid);
     }

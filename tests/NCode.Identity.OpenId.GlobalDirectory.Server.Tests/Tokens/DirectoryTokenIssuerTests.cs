@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -82,21 +83,45 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
     // Each validator stands for a node of the directory; all of them share the provider's records, as a cluster's nodes
     // share its store.
-    private DirectoryClientAssertionValidator CreateValidator()
+    private DirectoryClientAssertionValidator CreateValidator(
+        IRecordService? recordService = null,
+        ILogger<DirectoryClientAssertionValidator>? logger = null
+    )
     {
-        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
+        recordService ??= ServiceProvider.GetRequiredService<IRecordService>();
         var hostOptions = ServiceProvider.GetRequiredService<IOptions<CoordinationHostOptions>>();
+        var algorithmCollectionProvider =
+            ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>();
+        var jwtValidator = ServiceProvider.GetRequiredService<NCode.Jwt.Validation.IJwtValidator>();
         return new(
             System.TimeProvider.System,
             CellClientKeys,
             JwksReader,
-            ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
-            ServiceProvider.GetRequiredService<NCode.Jwt.Validation.IJwtValidator>(),
+            algorithmCollectionProvider,
+            jwtValidator,
             recordService,
             hostOptions,
             ServerOptions,
-            NullLogger<DirectoryClientAssertionValidator>.Instance
+            logger ?? NullLogger<DirectoryClientAssertionValidator>.Instance
         );
+    }
+
+    private sealed class MessageLogger : ILogger<DirectoryClientAssertionValidator>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add(formatter(state, exception));
     }
 
     private DirectoryTokenIssuer CreateIssuer(
@@ -282,12 +307,16 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         await RegisterCellAsync();
         var assertion = await CreateAssertionAsync(jti: "same");
         var replay = await CreateAssertionAsync(jti: "same");
+        var logger = new MessageLogger();
+        var validator = CreateValidator(logger: logger);
 
-        var first = await ValidateAsync(assertion);
-        var second = await ValidateAsync(replay);
+        var first = await validator.ValidateAsync(assertion, TokenEndpoint, CancellationToken.None);
+        var second = await validator.ValidateAsync(replay, TokenEndpoint, CancellationToken.None);
 
         Assert.True(first.IsValid, first.FailureReason);
         Assert.False(second.IsValid);
+        Assert.Equal("The assertion is invalid.", second.FailureReason);
+        Assert.Contains("The assertion was used before.", Assert.Single(logger.Messages));
     }
 
     [Fact]
@@ -305,6 +334,10 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         var keyspace = new Keyspace(DirectoryServerTestOptions.Cluster, "directory");
         var expectedKey = keyspace.CreateKey("directory_assertion_jti", "cell-a", encodedDigest);
         var recordService = ServiceProvider.GetRequiredService<IRecordService>();
+        Assert.Equal(
+            "test/directory:directory_assertion_jti/cell-a/tGFBNCCecq--n7UUc5KkknZoGAun0HLs6_1RBYyqwrQ",
+            expectedKey.ToString()
+        );
 
         var result = await ValidateAsync(assertion);
 
@@ -318,7 +351,8 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     {
         await RegisterCellAsync();
         var assertion = await CreateAssertionAsync(jti: "shared");
-        var otherNode = CreateValidator();
+        var logger = new MessageLogger();
+        var otherNode = CreateValidator(logger: logger);
 
         var first = await ValidateAsync(assertion);
         var second = await otherNode.ValidateAsync(
@@ -329,6 +363,61 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
         Assert.True(first.IsValid, first.FailureReason);
         Assert.False(second.IsValid);
+        Assert.Equal("The assertion is invalid.", second.FailureReason);
+        Assert.Contains("The assertion was used before.", Assert.Single(logger.Messages));
+    }
+
+    [Fact]
+    public async Task ValidateAssertionAsync_WhenTheAssertionIsGood_KeepsItsRecordUntilExpiryAndClockSkew()
+    {
+        await RegisterCellAsync();
+        var expiresIn = TimeSpan.FromMinutes(1);
+        var assertion = await CreateAssertionAsync(expiresIn: expiresIn);
+        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
+        TimeSpan? captured = null;
+        var capturing = new Mock<IRecordService>();
+        capturing
+            .Setup(x =>
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    ReadOnlyMemory<byte> value,
+                    RecordLifetime lifetime,
+                    OperationOptions? options,
+                    CancellationToken cancellationToken
+                ) =>
+                {
+                    captured = lifetime.TimeToLive?.Duration;
+                    return recordService.CreateAsync(
+                        key,
+                        value,
+                        lifetime,
+                        options,
+                        cancellationToken
+                    );
+                }
+            );
+        var validator = CreateValidator(capturing.Object);
+
+        var result = await validator.ValidateAsync(
+            assertion,
+            TokenEndpoint,
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsValid, result.FailureReason);
+        Assert.NotNull(captured);
+        var expected = expiresIn + DirectoryClientAssertionValidator.ClockSkew;
+        var actual = captured.Value;
+        Assert.InRange(actual, expected - TimeSpan.FromSeconds(10), expected);
     }
 
     [Theory]

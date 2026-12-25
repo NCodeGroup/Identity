@@ -115,7 +115,13 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
             BinaryTextFormat.Base64UrlStrict
         );
         var keyspace = new Keyspace("test", "control-plane");
-        return keyspace.CreateKey("management_dpop_jti", CellName, encodedDigest);
+        var key = keyspace.CreateKey("management_dpop_jti", CellName, encodedDigest);
+        if (jti == Jti)
+            Assert.Equal(
+                "test/control-plane:management_dpop_jti/cell-a/VRSfsc_BnN8E1xl4fA2ja6bdEAsMeCEmSB2JcLBToOw",
+                key.ToString()
+            );
+        return key;
     }
 
     private static DefaultHttpContext CreateHttpContext(
@@ -522,6 +528,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         var validation = await CreateValidator().ValidateAsync(httpContext, CancellationToken.None);
 
         Assert.False(validation.IsAuthenticated);
+        Assert.Empty(ReplayKeysMock.Invocations);
     }
 
     [Fact]

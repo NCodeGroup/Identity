@@ -62,14 +62,14 @@ internal static class DirectoryServerTestOptions
     /// Registers the in-process coordination provider for one node, whose records the assertion validator keeps, and
     /// its host options in the <see cref="Cluster"/> cluster.
     /// </summary>
-    public static void AddSingleNodeCoordination(IServiceCollection services)
+    public static void AddSingleNodeCoordination(IServiceCollection serviceCollection)
     {
         var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
-        services.AddMetrics();
-        services.AddCoordination(coordination =>
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(coordination =>
             coordination.AddInProcessProvider().UseSingleNode().Bind(binding)
         );
-        services.Configure<CoordinationHostOptions>(options => options.Cluster = Cluster);
+        serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = Cluster);
     }
 
     /// <summary>

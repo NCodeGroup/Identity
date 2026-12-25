@@ -105,6 +105,12 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.team-settings-reconciliation-lease", Primitives.Record);
 
     /// <summary>
+    /// Gets the need that a logout token's <c>jti</c> is handled once across every node.
+    /// </summary>
+    public static FeatureRequirement LogoutTokenReplay { get; } =
+        Linearizable("identity.logout-token-replay", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that tenant, team, platform-settings and master-key changes reach every node, and that a node that
     /// may have missed one knows so and revalidates.
     /// </summary>
@@ -133,6 +139,7 @@ public static class IdentityCoordinationNeeds
         PeriodicPass,
         AuditStreamCreateGuard,
         TeamSettingsReconciliationLease,
+        LogoutTokenReplay,
         ChangeNotification,
     ];
 }

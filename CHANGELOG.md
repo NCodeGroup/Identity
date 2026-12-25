@@ -2698,13 +2698,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   ID-token signature policy and checks the claims with NCode.Jose's logout token profile: a `typ`, when present, of
   `logout+jwt`, the back-channel logout `events` claim, a `sid` or `sub`, and no `nonce`; it bounds a token's lifetime
   to 10 minutes. `ClientRegistration.BackchannelLogoutSessionRequired` makes the `sid` mandatory. `ValidateAsync`
-  refuses a token whose `jti` is recorded in `IExpiringKeySet`, and `TryRecordHandledAsync` records it once the client
-  has ended the token's sessions, so a delivery the client failed to handle validates again when the OP retries it; that
-  needs a SharedState adapter registered
+  refuses a token whose `jti` is recorded in an NCode.Coordination record, and `TryRecordHandledAsync` records it once
+  the client has ended the token's sessions, so a delivery the client failed to handle validates again when the OP
+  retries it; that needs coordination composed with the host's cluster
   ([ADR-1274](docs/decisions/1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md),
   issues [#123](https://github.com/NCodeGroup/Identity/issues/123),
   [#349](https://github.com/NCodeGroup/Identity/issues/349),
-  [#1135](https://github.com/NCodeGroup/Identity/issues/1135)).
+  [#1135](https://github.com/NCodeGroup/Identity/issues/1135),
+  [#1225](https://github.com/NCodeGroup/Identity/issues/1225)).
 
 - **The protocol client's token validation failures carry a machine-readable code.** `IdTokenValidationResult` and
   `LogoutTokenValidationResult` carry a `FailureCode` from the open `TokenValidationFailureCodes`, which names the JWT

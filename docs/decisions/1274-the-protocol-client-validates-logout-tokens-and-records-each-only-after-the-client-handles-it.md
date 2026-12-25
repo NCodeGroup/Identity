@@ -58,25 +58,25 @@ reports that it handled the token. An invalid token is returned as data.**
    `backchannel_logout_session_required`, as `IdTokenSigningAlgorithms` mirrors `id_token_signed_response_alg`. It is
    per client, not process configuration, because two clients of one process can register differently. The BFF sets it
    from its frontend option, which defaults to `true`.
-5. **The replay key.** `logout_token_jti:` followed by the lowercase hexadecimal SHA-256 of the UTF-8 text
-   `$"{issuer.Length}:{issuer}{clientId.Length}:{clientId}{jti}"`, held in `IExpiringKeySet`
-   ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+5. **The replay key.** The parts `logout_token_jti` and the lowercase hexadecimal SHA-256 of the UTF-8 text
+   `$"{issuer.Length}:{issuer}{clientId.Length}:{clientId}{jti}"`, in the host's keyspace and its `client` segment, name
+   an empty NCode.Coordination record
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
    A `jti` is therefore scoped to its issuer and client, distinct component lists never collide, and request text never
-   reaches the store. There is no hash tag, because each operation touches a single key. The client package references
-   only `NCode.Identity.SharedState.Abstractions`
+   reaches the store. The client package references only `NCode.Coordination.Abstractions` and its hosting options
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
-6. **`ValidateAsync` only looks the key up.** The replay check calls `IExpiringKeySet.ContainsAsync`. A present key
-   fails validation with the code `token_replayed` and the reason `"The logout token has already been handled."`.
-   Validation never adds the key, so a token whose delivery failed validates again on the OP's retry.
+6. **`ValidateAsync` only looks the key up.** The replay check reads the record. A present record fails validation with
+   the code `token_replayed` and the reason `"The logout token has already been handled."`. Validation never adds the
+   key, so a token whose delivery failed validates again on the OP's retry.
 7. **`TryRecordHandledAsync` records the key.**
    `ValueTask<bool> TryRecordHandledAsync(ClientRegistration registration, LogoutTokenValidationResult result, CancellationToken cancellationToken)`
-   on the validator adds the same key with the expiry `ExpiresAt` plus the 5-minute skew, the last instant the token
-   could validate. It returns `true` when it added the key and `false` when the key was already present (a concurrent
-   delivery recorded it) or the expiry has passed. It throws `ArgumentNullException` for null arguments and
-   `ArgumentException` for a result whose `IsValid` is `false`. The `Try` prefix follows `IExpiringKeySet.TryAddAsync`
-   and `IDPoPProofReplayCache.TryRecordAsync`. The method lives on the validator, not on the result or a new service,
-   so the result stays plain data that consumers and test doubles construct, and the key scheme and the skew stay in the
-   one class that both looks them up and records them.
+   on the validator creates the record, which expires at `ExpiresAt` plus the 5-minute skew, the last instant the token
+   could validate, held to the store's longest time to live. It returns `true` when it created the record and `false`
+   when the record was already present (a concurrent delivery recorded it) or the expiry has passed. It throws
+   `ArgumentNullException` for null arguments and `ArgumentException` for a result whose `IsValid` is `false`. The `Try`
+   prefix follows `IDPoPProofReplayCache.TryRecordAsync`. The method lives on the validator, not on the result or a new
+   service, so the result stays plain data that consumers and test doubles construct, and the key scheme and the skew
+   stay in the one class that both looks them up and records them.
 8. **The caller's order is fixed.** Validate, end the sessions, `TryRecordHandledAsync`, then answer `200`. When ending
    the sessions fails, the caller answers `400` without recording, so the OP retries (Back-Channel Logout §2.8) and the
    retry validates again.
@@ -115,7 +115,7 @@ reports that it handled the token. An invalid token is returned as data.**
   delivery the client failed to handle validates again when the OP retries it, and a handled token is refused.
 - A caller that validates a token calls `TryRecordHandledAsync` after it handles the token, or the token validates again
   until its replay window passes. The BFF follows the order of point 8.
-- A replay is refused on every replica that shares the `IExpiringKeySet`, and the store holds an entry only for the
+- A replay is refused on every node of the cluster that shares the records, and the store holds an entry only for the
   window in which its token could still validate.
 - Two deliveries of one token that run at the same time can both end the sessions; that is idempotent.
 
@@ -123,7 +123,8 @@ reports that it handled the token. An invalid token is returned as data.**
 
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — implementation packages depend only on
   abstractions
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md) — the atomic expiring key set
+- [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
+  — coordination needs
 - [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
 - [ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md) — ID-token validation
   and the signature policy

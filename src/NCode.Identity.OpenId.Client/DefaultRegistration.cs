@@ -39,9 +39,9 @@ public static class DefaultRegistration
         /// DPoP proofs and nonces, and ID-token and logout-token validation, and validation of another issuer's access
         /// tokens, layered on the <see cref="JwtLibrary"/>. Every HTTP call is bounded by a total and a per-attempt
         /// timeout with bounded retries of safe requests. Logout-token validation looks each token's <c>jti</c> up, and
-        /// <c>TryRecordHandledAsync</c> records it, in the shared <c>IExpiringKeySet</c>, whose adapter the composition
-        /// root registers (<c>AddSharedStateServices().AddInProcessExpiringKeySet()</c> for one replica, Valkey for
-        /// several).
+        /// <c>TryRecordHandledAsync</c> records it, in a record of NCode.Coordination's <c>IRecordService</c>, which
+        /// the composition root registers with the <c>CoordinationHostOptions</c> that name its cluster
+        /// (<c>AddIdentityCoordination</c> in a host).
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> so that additional calls can be chained.</returns>
         public IServiceBuilder<OpenIdClientLibrary> AddOpenIdClientLibrary()

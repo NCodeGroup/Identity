@@ -7,7 +7,7 @@
 ## Context
 
 A shared cell serves many tenants from the same replicas. A tenant's rate limits and quotas
-([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
 [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)) are ceilings, not
 reservations: they cap what one tenant may send, and promise no tenant a place when the replica is busy (hosting
 analysis §12).
@@ -88,7 +88,7 @@ count reaches the tenant's share of the replica's concurrency limit, so a tier w
   telemetry attributes
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — quotas and a plan
   tier's limits
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — rate limits
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — rate limits
 - [ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md) — the secret
   verification gate bounds its own process
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who

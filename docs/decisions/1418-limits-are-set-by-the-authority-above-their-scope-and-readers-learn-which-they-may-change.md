@@ -17,9 +17,9 @@ rate limit a tenant wrote on the client. A value set above is advice, not a limi
 The settings merge declares which scopes a setting applies to
 ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)). It does not
 declare who may write the setting in a given scope's document, and the plan tier's quotas
-([ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)) and the tenant rate limits
-([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) are the settings that most need a
-writer above their scope.
+([ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)) and the tenant rate
+limits ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) are the
+settings that most need a writer above their scope.
 
 A console that edits the whole document would also offer limits the caller cannot change, and the caller would learn
 so only from the `403` after saving. The settings document resource cannot carry the answer: it is the audit snapshot
@@ -100,8 +100,8 @@ change them.**
 
 - [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md) — settings
   declare the scopes they apply to
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — tenants are rate limited through
-  a shared expiring counter set
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — tenants are rate
+  limited through shared counters
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — plan-tier quotas are daily UTC
   counts enforced at the quota
 - [ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md):

@@ -3192,7 +3192,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   default, which `AddIdentityServer` registers beside the in-process key set, and `AddValkey` registers in its place a
   Valkey adapter that runs `INCR` and `PEXPIRE` as one script, so every replica counts against one counter. It is the
   foundation of per-tenant rate limiting
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   issue [#84](https://github.com/NCodeGroup/Identity/issues/84)).
 
 - **Shared state holds versioned expiring values and membership indexes.** `IExpiringValueSet` stores an opaque,
@@ -3672,19 +3672,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   `RateLimitPartitions` names the five built-ins. `IRequestRateLimiter.AcquireAsync(stage, RateLimitContext,
   CancellationToken)` and `RateLimitDecision` are public in `NCode.Identity.OpenId.Authentication.Abstractions`, so a
   package judges a stage of its own (`RateLimitStages`); the limiter marks a refused request, and
-  `RateLimitEndpointFilter` records the usage meters once the endpoint has run.
-  `IExpiringCounterSet.IncrementUntilExceededAsync`, which every implementation of the port implements, counts a stage's
-  limits in one call (one Valkey script, measured as `counter.increment_until_exceeded`). Shared-state keys carry the
-  tenant in braces as a hash tag, and the `RateLimitExceeded` log event names the window
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
-  [#232](https://github.com/NCodeGroup/Identity/issues/232)).
+  `RateLimitEndpointFilter` records the usage meters once the endpoint has run. A stage counts its limits in one
+  `IncrementBatchAsync` call to NCode.Coordination's `ICounterService`, after one read of the previous window for each
+  sliding limit, in the tenant's keyspace (`TenantKeyspaces`), and the `RateLimitExceeded` log event names the window
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
+  [#232](https://github.com/NCodeGroup/Identity/issues/232),
+  [#1197](https://github.com/NCodeGroup/Identity/issues/1197)).
 
-- **The rate limiter bounds its store calls and pauses them during an outage.** Each counter call is bounded to 100 ms
-  and, after a failure, the limiter stops calling the store for 10 s, admitting every request uncounted
-  (`store_unavailable`) before trying it again. The failure that opens the pause logs one warning and the answer that
-  ends it logs one information message (`RateLimitStoreRecovered`), so an outage is logged once per replica. Valkey
-  stays a readiness dependency, since single-use state fails closed without it
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)).
+- **The rate limiter bounds its store calls and pauses them during an outage.** A stage's counter calls are bounded
+  together to 100 ms and, after a failure, the limiter stops calling the store for 10 s, admitting every request
+  uncounted (`store_unavailable`) before trying it again. The failure that opens the pause logs one warning and the
+  answer that ends it logs one information message (`RateLimitStoreRecovered`), so an outage is logged once per replica.
+  The coordination store stays a readiness dependency, since the password and client-authentication attempt limiters
+  count on the same counters and fail closed without it
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 - **Per-tenant daily quotas.** Two tenant settings bound a tenant's consumption per UTC calendar day for plan tiers:
   `quota_tenant_requests_per_day` (requests to its metered protocol endpoints, judged after the per-minute rate limits)
@@ -3693,7 +3694,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   is refused with `429 Too Many Requests`, `temporarily_unavailable`, and `Retry-After` until midnight UTC. Both are
   unlimited when unset and merged with `Min`, so the platform's value caps every tenant. They are limits: the platform
   writes a plan tier's quotas on a team, and a team's administrators may set lower ones on its tenants. They are counted
-  in the shared `IExpiringCounterSet` and reported under the rate-limiting partitions `daily_requests` and
+  in the shared coordination counters and reported under the rate-limiting partitions `daily_requests` and
   `daily_token_requests`
   ([ADR-1198](docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),
   [ADR-1418](docs/decisions/1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md),
@@ -5160,7 +5161,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   refused at the limit nor counted, and an address at its limit cannot deny the public clients behind it; a Basic header
   that carries no credential is answered without a count. The mutual-TLS handlers ask once the resolved client's
   registration says the request is theirs, so a refusal is audited with the method the client is registered for. The
-  default limiter counts failures in the shared `IExpiringCounterSet`, so the limits hold across replicas, in fixed
+  default limiter counts failures in the shared coordination counters, so the limits hold across replicas, in fixed
   windows of `client_authentication_failed_attempts_window` (15 minutes by default, one minute to one day) and in two
   partitions: one remote address with one `client_id`, limited by `client_authentication_failed_attempts_limit` (10 by
   default, at most 100), and one remote address across every `client_id`, limited by
@@ -6020,7 +6021,7 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Failed password attempts are limited per account, and a password refused at the limit costs what a wrong one
   costs.** `IPasswordAttemptLimiter` counts failed passwords per account for the interactive sign-in, the password grant
-  and the self-service change in `IExpiringCounterSet` (which offers `RemoveAsync`); once
+  and the self-service change in the shared coordination counters (`ResetAsync` clears one); once
   `password_failed_attempts_limit` failures (10 by default, at most 100) fall within `password_failed_attempts_window`
   of the first (15 minutes by default), every password for the account is refused with the answer a wrong password gets
   until the window ends. A verified password, and a password an administrator sets, clear the count.
@@ -6601,11 +6602,11 @@ Until the first stable release, the [Unreleased] section describes the product a
   `rate_limit_tenant_per_minute` (every request), `rate_limit_address_per_minute` (one remote address, an IPv6 address
   counted by its `/64`), and `rate_limit_client_per_minute` (one authenticated confidential client, set on the tenant or
   the client). Each is unset (unlimited) by default and merges with `Min`, and each is a limit, set by the
-  administrators above the tenant or client whose settings carry it. The limiter counts in the shared
-  `IExpiringCounterSet` with a two-window sliding estimate, so the limits hold across replicas that share Valkey. A
-  refused request is answered `429 Too Many Requests` with `temporarily_unavailable`, `Retry-After`, and
-  `Cache-Control: no-store`, and is neither handled nor audited
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  administrators above the tenant or client whose settings carry it. The limiter counts in the shared coordination
+  counters with a two-window sliding estimate, so the limits hold across replicas that share a store. A refused request
+  is answered `429 Too Many Requests` with `temporarily_unavailable`, `Retry-After`, and `Cache-Control: no-store`, and
+  is neither handled nor audited
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [ADR-1418](docs/decisions/1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md),
   [#84](https://github.com/NCodeGroup/Identity/issues/84), [#563](https://github.com/NCodeGroup/Identity/issues/563)).
 

@@ -3,19 +3,21 @@
 
 using System.Net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Contexts;
-using NCode.Identity.OpenId.Core.Tests.SharedState;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Clients;
@@ -39,15 +41,35 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
 
     private FakeLogger<DefaultClientAuthenticationAttemptLimiter> Logger { get; } = new();
 
-    private TestExpiringCounterSet CounterSet { get; }
+    private ServiceProvider CoordinationServices { get; }
+
+    private ICounterService SharedCounterService { get; }
+
+    private TenantKeyspaces Keyspaces { get; } = SingleNodeCoordination.CreateTenantKeyspaces();
+
+    private CountingCounterService CounterService { get; }
 
     private DefaultClientAuthenticationAttemptLimiter Limiter { get; }
 
     public DefaultClientAuthenticationAttemptLimiterTests()
     {
-        CounterSet = new TestExpiringCounterSet(TimeProvider);
-        Limiter = new DefaultClientAuthenticationAttemptLimiter(CounterSet, TimeProvider, Logger);
+        CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
+        CounterService = new CountingCounterService(SharedCounterService);
+        Limiter = CreateLimiter(CounterService);
     }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            CoordinationServices.Dispose();
+
+        base.Dispose(disposing);
+    }
+
+    private DefaultClientAuthenticationAttemptLimiter CreateLimiter(
+        ICounterService counterService
+    ) => new(counterService, Keyspaces, TimeProvider, Logger);
 
     #region Scaffolding
 
@@ -121,18 +143,14 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
         );
 
         Assert.False(decision.IsRejected);
-        Assert.Equal(1, CounterSet.ReadCount);
+        Assert.Equal(1, CounterService.ReadCount);
     }
 
     [Fact]
     public async Task CheckAsync_WithoutARemoteAddress_AdmitsWithoutReading()
     {
-        var mockCounterSet = CreateStrictMock<IExpiringCounterSet>();
-        var limiter = new DefaultClientAuthenticationAttemptLimiter(
-            mockCounterSet.Object,
-            TimeProvider,
-            Logger
-        );
+        var mockCounterService = CreateStrictMock<ICounterService>();
+        var limiter = CreateLimiter(mockCounterService.Object);
 
         var decision = await limiter.CheckAsync(
             CreateContext(null),
@@ -147,12 +165,8 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
     public async Task CheckAsync_WithoutARemoteAddress_WarnsOnce()
     {
         // The limit is off for every request such a host sees, so the operator is told once, never per request.
-        var mockCounterSet = CreateStrictMock<IExpiringCounterSet>();
-        var limiter = new DefaultClientAuthenticationAttemptLimiter(
-            mockCounterSet.Object,
-            TimeProvider,
-            Logger
-        );
+        var mockCounterService = CreateStrictMock<ICounterService>();
+        var limiter = CreateLimiter(mockCounterService.Object);
         var context = CreateContext(null);
 
         await limiter.CheckAsync(context, ClientId, CancellationToken.None);
@@ -313,22 +327,18 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
         await Limiter.CheckAsync(context, ClientId, CancellationToken.None);
         await Limiter.CheckAsync(context, ClientId, CancellationToken.None);
 
-        Assert.Equal(1, CounterSet.ReadCount);
+        Assert.Equal(1, CounterService.ReadCount);
     }
 
     [Fact]
     public async Task CheckAsync_WhenTheStoreThrows_Propagates()
     {
-        var mockCounterSet = CreateStrictMock<IExpiringCounterSet>();
-        mockCounterSet
-            .Setup(x => x.GetAsync(It.IsAny<string>(), CancellationToken.None))
+        var mockCounterService = CreateStrictMock<ICounterService>();
+        mockCounterService
+            .Setup(x => x.ReadAsync(It.IsAny<CoordinationKey>(), null, CancellationToken.None))
             .ThrowsAsync(new InvalidOperationException("store down"))
             .Verifiable();
-        var limiter = new DefaultClientAuthenticationAttemptLimiter(
-            mockCounterSet.Object,
-            TimeProvider,
-            Logger
-        );
+        var limiter = CreateLimiter(mockCounterService.Object);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await limiter.CheckAsync(CreateContext("203.0.113.5"), ClientId, CancellationToken.None)
@@ -348,44 +358,82 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(1, CounterSet.IncrementCallCount);
+        Assert.Equal(1, CounterService.IncrementCallCount);
         var windowStart = new DateTimeOffset(2026, 11, 3, 12, 0, 0, TimeSpan.Zero);
-        Assert.Equal(
-            1,
-            await CounterSet.GetAsync(
-                DefaultClientAuthenticationAttemptLimiter.CreateAddressKey(
-                    TenantId,
-                    "203.0.113.5",
-                    windowStart
-                ),
-                CancellationToken.None
-            )
+        var keyspace = Keyspaces.ForTenant(TenantId);
+        var addressKey = DefaultClientAuthenticationAttemptLimiter.CreateAddressKey(
+            keyspace,
+            "203.0.113.5",
+            windowStart
         );
-        Assert.Equal(
-            1,
-            await CounterSet.GetAsync(
-                DefaultClientAuthenticationAttemptLimiter.CreateAddressClientKey(
-                    TenantId,
-                    "203.0.113.5",
-                    ClientId,
-                    windowStart
-                ),
-                CancellationToken.None
-            )
+        var addressClientKey = DefaultClientAuthenticationAttemptLimiter.CreateAddressClientKey(
+            keyspace,
+            "203.0.113.5",
+            ClientId,
+            windowStart
         );
+        var addressCount = await SharedCounterService.ReadAsync(
+            addressKey,
+            null,
+            CancellationToken.None
+        );
+        var addressClientCount = await SharedCounterService.ReadAsync(
+            addressClientKey,
+            null,
+            CancellationToken.None
+        );
+        Assert.Equal(1, addressCount);
+        Assert.Equal(1, addressClientCount);
     }
 
     [Fact]
     public async Task RecordFailureAsync_WithoutARemoteAddress_CountsNothing()
     {
-        var mockCounterSet = CreateStrictMock<IExpiringCounterSet>();
-        var limiter = new DefaultClientAuthenticationAttemptLimiter(
-            mockCounterSet.Object,
-            TimeProvider,
-            Logger
-        );
+        var mockCounterService = CreateStrictMock<ICounterService>();
+        var limiter = CreateLimiter(mockCounterService.Object);
 
         await limiter.RecordFailureAsync(CreateContext(null), ClientId, CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Shared Store Tests
+
+    [Fact]
+    public async Task CheckAsync_WhenFailuresAreSpreadAcrossNodes_RefusesOnEveryNode()
+    {
+        var nodeOne = CreateLimiter(SharedCounterService);
+        var nodeTwo = CreateLimiter(SharedCounterService);
+        for (var i = 0; i < ClientLimit; i++)
+        {
+            var node = i % 2 == 0 ? nodeOne : nodeTwo;
+            var failureContext = CreateContext("203.0.113.5");
+            await node.RecordFailureAsync(failureContext, ClientId, CancellationToken.None);
+        }
+
+        var contextOne = CreateContext("203.0.113.5");
+        var decisionOne = await nodeOne.CheckAsync(contextOne, ClientId, CancellationToken.None);
+        var contextTwo = CreateContext("203.0.113.5");
+        var decisionTwo = await nodeTwo.CheckAsync(contextTwo, ClientId, CancellationToken.None);
+
+        Assert.True(decisionOne.IsRejected);
+        Assert.True(decisionTwo.IsRejected);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WhenFailuresAreSpreadAcrossNodesBelowTheLimit_Admits()
+    {
+        var nodeOne = CreateLimiter(SharedCounterService);
+        var nodeTwo = CreateLimiter(SharedCounterService);
+        var failureContextOne = CreateContext("203.0.113.5");
+        await nodeOne.RecordFailureAsync(failureContextOne, ClientId, CancellationToken.None);
+        var failureContextTwo = CreateContext("203.0.113.5");
+        await nodeTwo.RecordFailureAsync(failureContextTwo, ClientId, CancellationToken.None);
+
+        var checkContext = CreateContext("203.0.113.5");
+        var decision = await nodeOne.CheckAsync(checkContext, ClientId, CancellationToken.None);
+
+        Assert.False(decision.IsRejected);
     }
 
     #endregion

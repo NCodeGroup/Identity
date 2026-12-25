@@ -4,24 +4,26 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using NCode.Coordination;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
-/// Provides the default <see cref="IClientAuthenticationAttemptLimiter"/>. It counts failed client authentications in
-/// the shared <see cref="IExpiringCounterSet"/> in fixed windows of <c>client_authentication_failed_attempts_window</c>
-/// that start at multiples of the window's length, in two partitions: the request's remote address, limited by
+/// Provides the default <see cref="IClientAuthenticationAttemptLimiter"/>. It counts failed client authentications
+/// through the coordination store's <see cref="ICounterService"/>, in the tenant's keyspace, so every node of a
+/// deployment counts the same failures, in fixed windows of <c>client_authentication_failed_attempts_window</c> that
+/// start at multiples of the window's length, in two partitions: the request's remote address, limited by
 /// <c>client_authentication_failed_attempts_address_limit</c>, and the remote address with the presented
 /// <c>client_id</c>, limited by <c>client_authentication_failed_attempts_limit</c>. A partition at its limit refuses
-/// every client authentication it covers until its window ends. A request without a remote address is not limited,
-/// and the first such request logs a warning, so a host whose proxy does not forward the client's address learns that
-/// the limit is off. A counter store that throws propagates the exception, so the limit fails closed: brute-force
+/// every client authentication it covers until its window ends. A request without a remote address is not limited, and
+/// the first such request logs a warning, so a host whose proxy does not forward the client's address learns that the
+/// limit is off. A counter store that throws propagates the exception, so the limit fails closed: brute-force
 /// protection is a correctness guard, unlike the request rate limiter, a capacity guard, which fails open.
 /// </summary>
 /// <remarks>
@@ -33,7 +35,8 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// </remarks>
 // See ADR-1399.
 internal sealed class DefaultClientAuthenticationAttemptLimiter(
-    IExpiringCounterSet counterSet,
+    ICounterService counterService,
+    TenantKeyspaces keyspaces,
     TimeProvider timeProvider,
     ILogger<DefaultClientAuthenticationAttemptLimiter> logger
 ) : IClientAuthenticationAttemptLimiter
@@ -55,7 +58,9 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
     // Set once the warning about a request without a remote address is logged, so a flood of such requests logs one.
     private int _warnedWithoutRemoteAddress;
 
-    private IExpiringCounterSet CounterSet { get; } = counterSet;
+    private ICounterService CounterService { get; } = counterService;
+
+    private TenantKeyspaces Keyspaces { get; } = keyspaces;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
 
@@ -76,11 +81,15 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
         if (state.AddressCount is not { } addressCount)
         {
             var addressKey = CreateAddressKey(
-                scope.TenantId,
+                scope.Keyspace,
                 scope.AddressValue,
                 scope.WindowStart
             );
-            addressCount = await CounterSet.GetAsync(addressKey, cancellationToken);
+            addressCount = await CounterService.ReadAsync(
+                addressKey,
+                options: null,
+                cancellationToken
+            );
             state.AddressCount = addressCount;
         }
 
@@ -93,12 +102,16 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
         if (!state.ClientCounts.TryGetValue(clientId, out var clientCount))
         {
             var clientKey = CreateAddressClientKey(
-                scope.TenantId,
+                scope.Keyspace,
                 scope.AddressValue,
                 clientId,
                 scope.WindowStart
             );
-            clientCount = await CounterSet.GetAsync(clientKey, cancellationToken);
+            clientCount = await CounterService.ReadAsync(
+                clientKey,
+                options: null,
+                cancellationToken
+            );
             state.ClientCounts[clientId] = clientCount;
         }
 
@@ -118,43 +131,49 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
         if (!TryGetScope(openIdContext, out var scope))
             return;
 
+        // A counter lasts until its window ends, which always lies after now.
         var windowEnd = scope.WindowStart + scope.Window;
+        var timeToLive = new TimeToLive(windowEnd - scope.Now);
 
         // One batch, one round trip: the address's counter first, then the counter of the address and the client_id,
         // which the batch skips once the address is past its limit, so it never counts more than the address.
-        List<ExpiringCounterIncrement> increments =
-        [
-            new()
-            {
-                Key = CreateAddressKey(scope.TenantId, scope.AddressValue, scope.WindowStart),
-                ExpiresWhen = windowEnd,
-                Limit = scope.AddressLimit,
-            },
-        ];
+        var addressKey = CreateAddressKey(scope.Keyspace, scope.AddressValue, scope.WindowStart);
+        var addressIncrement = new CounterIncrement(
+            addressKey,
+            amount: 1,
+            scope.AddressLimit,
+            timeToLive
+        );
+        List<CounterIncrement> increments = [addressIncrement];
         if (clientId is not null)
         {
-            var clientIncrement = new ExpiringCounterIncrement
-            {
-                Key = CreateAddressClientKey(
-                    scope.TenantId,
-                    scope.AddressValue,
-                    clientId,
-                    scope.WindowStart
-                ),
-                ExpiresWhen = windowEnd,
-                Limit = scope.ClientLimit,
-            };
+            var clientKey = CreateAddressClientKey(
+                scope.Keyspace,
+                scope.AddressValue,
+                clientId,
+                scope.WindowStart
+            );
+            var clientIncrement = new CounterIncrement(
+                clientKey,
+                amount: 1,
+                scope.ClientLimit,
+                timeToLive
+            );
             increments.Add(clientIncrement);
         }
 
-        var counts = await CounterSet.IncrementUntilExceededAsync(increments, cancellationToken);
+        var result = await CounterService.IncrementBatchAsync(
+            increments,
+            options: null,
+            cancellationToken
+        );
 
         // The request goes on with the counts it just made, should another handler ask again.
+        var counts = result.Counts;
         var state = GetState(openIdContext.Http, scope.WindowStart);
-        if (counts.Count > 0)
-            state.AddressCount = counts[0].Count;
-        if (clientId is not null && counts.Count > 1)
-            state.ClientCounts[clientId] = counts[1].Count;
+        state.AddressCount = counts[0];
+        if (clientId is not null && counts.Length > 1)
+            state.ClientCounts[clientId] = counts[1];
     }
 
     // A check and a count read the request's address, its tenant's limits and the window the same way, so the keys a
@@ -182,8 +201,11 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
         );
         var windowStart = GetWindowStart(now, window);
 
+        var keyspace = Keyspaces.ForTenant(tenant.TenantId);
+
         scope = new AttemptScope(
             tenant.TenantId,
+            keyspace,
             addressValue,
             addressLimit,
             clientLimit,
@@ -245,27 +267,33 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
     private static DateTimeOffset GetWindowStart(DateTimeOffset now, TimeSpan window) =>
         new(now.UtcTicks - now.UtcTicks % window.Ticks, TimeSpan.Zero);
 
-    internal static string CreateAddressKey(
-        string tenantId,
+    internal static CoordinationKey CreateAddressKey(
+        Keyspace keyspace,
         string addressValue,
         DateTimeOffset windowStart
     )
     {
         var windowTicks = windowStart.UtcTicks.ToString(CultureInfo.InvariantCulture);
-        return ExpiringKeys.Create(Purpose, tenantId, AddressPartition, addressValue, windowTicks);
+        return CoordinationKeys.Create(
+            keyspace,
+            Purpose,
+            AddressPartition,
+            addressValue,
+            windowTicks
+        );
     }
 
-    internal static string CreateAddressClientKey(
-        string tenantId,
+    internal static CoordinationKey CreateAddressClientKey(
+        Keyspace keyspace,
         string addressValue,
         string clientId,
         DateTimeOffset windowStart
     )
     {
         var windowTicks = windowStart.UtcTicks.ToString(CultureInfo.InvariantCulture);
-        return ExpiringKeys.Create(
+        return CoordinationKeys.Create(
+            keyspace,
             Purpose,
-            tenantId,
             AddressClientPartition,
             addressValue,
             clientId,
@@ -274,11 +302,12 @@ internal sealed class DefaultClientAuthenticationAttemptLimiter(
     }
 
     /// <summary>
-    /// What a check and a count of one request share: the tenant, the partitioned remote address, the tenant's limits,
-    /// and the window the request falls in.
+    /// What a check and a count of one request share: the tenant and its keyspace, the partitioned remote address, the
+    /// tenant's limits, and the window the request falls in.
     /// </summary>
     private readonly record struct AttemptScope(
         string TenantId,
+        Keyspace Keyspace,
         string AddressValue,
         int AddressLimit,
         int ClientLimit,

@@ -20,9 +20,9 @@ internal static class DefaultRegistration
     {
         /// <summary>
         /// Configures the request rate limiter and the rate-limit setting descriptors; the OpenID endpoint group
-        /// installs the limiter's endpoint filter. The limiter counts in the
-        /// <see cref="NCode.Identity.SharedState.IExpiringCounterSet"/> the composition root registers, so the limits
-        /// hold across every replica that shares it.
+        /// installs the limiter's endpoint filter. The limiter counts through the
+        /// <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the limits hold across
+        /// every node that shares its coordination store.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddRateLimitingServices()

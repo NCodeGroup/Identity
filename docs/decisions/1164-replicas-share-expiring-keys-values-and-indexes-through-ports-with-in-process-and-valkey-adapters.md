@@ -50,7 +50,7 @@ composition root chooses: in-process for one replica, Valkey for several.**
    ([ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md)):
    a `SharedStateLibrary` marker minted by `AddSharedStateServices()`, and adapters as opt-ins on its builder. The ports
    are `IExpiringKeySet`, `IExpiringValueSet`, `IExpiringIndexSet`, `IExpiringCounterSet`
-   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) and
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) and
    `IReplicaBroadcaster`, through which no feature announces a change
    ([ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
 2. **The key set.** `IExpiringKeySet.TryAddAsync(key, expiresWhen)` atomically adds a key unless it is present and
@@ -123,7 +123,7 @@ composition root chooses: in-process for one replica, Valkey for several.**
      targets (`linux-arm64` included), speaking the Redis protocol Valkey implements.
 7. **The consumers record tenant-scoped, unambiguous, bounded keys.** A consumer records into `IExpiringKeySet` under
    `{purpose}:{tenant}:{digest}`: the tenant in braces is the key's hash tag
-   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)), and the digest
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)), and the digest
    is the base64url SHA-256 of the length-prefixed UTF-8 components. The DPoP nonce service, the DPoP proof replay cache
    and the client-assertion replay cache record through NCode.Coordination
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
@@ -191,7 +191,7 @@ composition root chooses: in-process for one replica, Valkey for several.**
 - [ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md),
   [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md),
   [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md),
-  [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md),
   [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md),
   [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)

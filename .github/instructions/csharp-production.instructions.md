@@ -845,7 +845,8 @@ than inlining the rationale.
   `ICollectionDataSource<RateLimitDescriptor>` and judged by `IRequestRateLimiter.AcquireAsync` at its stage, which
   counts the stage's limits in one `IncrementUntilExceededAsync` call; never call the counter set for a limit from an
   endpoint. See
-  [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) and
+  [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)
+  and
   [ADR-1198](../../docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md).
 - 👁 **A password is judged by `IPasswordPolicy` wherever it is set.** The management API's create and reset, an
   `IInteractivePasswordChanger`, and a configuration seeder pass the tenant's effective settings, the account's user
@@ -901,14 +902,15 @@ than inlining the rationale.
   [ADR-1514](../../docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
 - 👁 **Public metadata is unmetered, and a limit an endpoint enforces refuses through `RateLimitErrors.Refuse`.** An
   endpoint any anonymous caller or cache fetches (discovery, the JSON Web Key Set) is marked `WithOpenIdMetered(false)`,
-  so it spends only the per-minute limits, never the tenant's daily quota or billable usage. The limiter marks a
-  request it refuses and adds the usage meters of each admitting stage to the request, and `RateLimitEndpointFilter`
-  records them after the endpoint runs unless a stage refused it, so a meter is a descriptor's `UsageMeter` or
+  so it spends only the per-minute limits, never the tenant's daily quota or billable usage. The limiter marks a request
+  it refuses and adds the usage meters of each admitting stage to the request, and `RateLimitEndpointFilter` records
+  them after the endpoint runs unless a stage refused it, so a meter is a descriptor's `UsageMeter` or
   `OverageUsageMeter`, never an `ITenantUsageRecorder.Record` call beside a limit; answer a refusal with
   `RateLimitErrors.Refuse`. See
   [ADR-1198](../../docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),
-  [ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) and
-  [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md).
+  [ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)
+  and
+  [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md).
 - 👁 **A response that reveals a secret is marked `.WithNoStore()`.** Map every endpoint whose response can carry
   secret material (a generated secret or key, an initial access token, a `client_secret` or
   `registration_access_token`, or a one-time credential: a `request_uri`, a `device_code` and `user_code`, or an

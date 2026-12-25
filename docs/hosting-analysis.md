@@ -103,7 +103,7 @@ Decided in [ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environme
   homelab cluster. It never uses the platform domain, so no issuer under `ncodeid.net` ever points at a developer's
   network.
 - **Production therefore carries customers' dev/test traffic too:** per-tenant rate limits
-  ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) and
+  ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) and
   quotas ([ADR-1198](decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md))
   keep one tenant's load test from starving another.
 
@@ -528,9 +528,10 @@ vCPU and 2 GB each), a 3-node 1 GB managed PostgreSQL, and Valkey in the cluster
    until custom domains exist.
 
 **Why tenant count matters little:** a tenant is a few database rows, its keys and its settings, and only recently used
-tenants are in memory — [DefaultOpenIdTenantCache](../src/NCode.Identity.OpenId.Core/Tenants/DefaultOpenIdTenantCache.cs)
-evicts each one 15 minutes after it loads. Per-tenant rate limits and quotas keep one noisy tenant from slowing the
-others ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+tenants are in memory —
+[DefaultOpenIdTenantCache](../src/NCode.Identity.OpenId.Core/Tenants/DefaultOpenIdTenantCache.cs) evicts each one 15
+minutes after it loads. Per-tenant rate limits and quotas keep one noisy tenant from slowing the others
+([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
 [ADR-1198](decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)). The tenant
 cache has no size limit, so a crawler touching thousands of tenant hostnames grows replica memory; each cached tenant
 probably takes tens to a few hundred KB, which is unmeasured.
@@ -913,7 +914,7 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
   release publishes the images, the charts and the OpenAPI document
   ([ADR-1505](decisions/1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)).
 - **Per-tenant rate limits and quotas**
-  ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md),
+  ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [ADR-1198](decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)), and
   **mutual TLS behind the proxy** ([§6](#6-traefik-mtls-and-tenant-pki)).
 

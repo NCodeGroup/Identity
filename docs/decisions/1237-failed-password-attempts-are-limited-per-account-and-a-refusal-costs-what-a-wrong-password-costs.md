@@ -9,7 +9,7 @@
 The interactive sign-in, the password grant and the self-service change of a password
 ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md))
 verify a password as often as they are asked, so a password can be guessed without end. The request rate limiter
-([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) counts requests per
+([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) counts requests per
 tenant, per address and per client, never per account, so a guesser that spreads its attempts across addresses is not
 limited by it.
 
@@ -38,11 +38,11 @@ the work and in the count. Otherwise three differences tell a caller something:
 ## Decision
 
 **The interactive sign-in, the password grant and the self-service change count a failed password per account in the
-shared `IExpiringCounterSet`, and refuse every password for an account that reached the tenant's limit, until the window
-of its first failure ends, with exactly the answer, and the work, that a wrong password gets. The store looks the account
-up once, asks its caller whether to refuse the password with the user name the account holds, and verifies a refused
-password against its dummy hash; every result that is not verified, a refusal included, is counted under that user
-name.**
+shared coordination counters, and refuse every password for an account that reached the tenant's limit, until the window
+of its first failure ends, with exactly the answer, and the work, that a wrong password gets. The store looks the
+account up once, asks its caller whether to refuse the password with the user name the account holds, and verifies a
+refused password against its dummy hash; every result that is not verified, a refusal included, is counted under that
+user name.**
 
 1. **The seam has three members.** `IPasswordAttemptLimiter` is in `NCode.Identity.OpenId.Authentication.Abstractions`,
    namespace `NCode.Identity.OpenId.Authentication.Passwords`, beside the password policy
@@ -85,13 +85,12 @@ name.**
    store that never calls `isRefusedAsync` fails the verification with an `InvalidOperationException`, so no store lifts
    the limit.
 6. **Every result that is not verified is counted.** The caller calls `RecordFailureAsync` with the `UserName` of the
-   result on `CancellationToken.None`, so a client that disconnects after it submits a guess does not skip the count, and
-   a refusal does exactly the work of a failed verification: one increment of the counter. `IncrementAsync` sets an
-   expiry of the current time plus `password_failed_attempts_window`. The counter set starts a counter at one with that
-   expiry and leaves the expiry of a live counter unchanged
-   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)), so the window
-   starts at the first failure, and a refusal is counted and does not extend it. The limit is reached when the count is at
-   least `password_failed_attempts_limit`, and the refusal lasts until the window ends.
+   result on `CancellationToken.None`, so a client that disconnects after it submits a guess does not skip the count,
+   and a refusal does exactly the work of a failed verification: one increment of the counter.
+   `ICounterService.IncrementAsync` adds one with a time to live of `password_failed_attempts_window`, which the store
+   applies when the increment creates the counter and leaves unchanged on a live one, so the window starts at the first
+   failure, and a refusal is counted and does not extend it. The limit is reached when the count is at least
+   `password_failed_attempts_limit`, and the refusal lasts until the window ends.
 7. **A refusal answers like a wrong password.** The sign-in redirects to the login page with `invalid_credentials`, the
    password grant answers its failed authentication, and the change reports `invalid_current_password`. The grant audits
    the refusal as a failed subject authentication with the reason `attempt_limit_reached`, so an operator tells it from a
@@ -119,14 +118,12 @@ name.**
     items 4 and 6, neither the answer nor the work of a refusal differs from that of a failed verification, so a count
     that a collation shares among spellings tells nothing, and the deployment's collation keeps deciding which spellings
     sign in.
-11. **`IExpiringCounterSet.RemoveAsync(key, cancellationToken)` removes a counter.** The next increment starts the counter
-    again at one with the expiry of that increment, and removing a counter that is absent or expired does nothing. The
-    in-process adapter deletes the entry from its dictionary, and `ValkeyExpiringCounterSet` runs `DEL` on the key and
-    records the operation `counter.remove` in the metric of the shared-state operations ([metrics](../metrics.md)).
-12. **A failure of the counter store fails closed.** `DefaultPasswordAttemptLimiter` lets the exception propagate, so the
-    sign-in, the grant or the change fails. The request rate limiter fails open, because it guards capacity
-    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)); this limit is a
-    security control, and an outage of the shared state must not lift it.
+11. **`ICounterService.ResetAsync` deletes a counter.** The next increment starts the counter again at one with the time
+    to live of that increment, and resetting a counter that is absent or expired does nothing.
+12. **A failure of the counter store fails closed.** `DefaultPasswordAttemptLimiter` lets the exception propagate, so
+    the sign-in, the grant or the change fails. The request rate limiter fails open, because it guards capacity
+    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)); this limit is
+    a security control, and an outage of the coordination store must not lift it.
 13. **The ASP.NET Core Identity adapter keeps its own meaning of lockout.** It never calls `AccessFailedAsync`, and
     Identity's lockout means that the account is disabled
     ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)). The
@@ -166,14 +163,14 @@ name.**
   incremented after it.
 - A sign-in, a password grant or a change of a password runs the lookups its connection's identifier mode names,
   whatever matches, one read of the counter, and one increment or, after a verified password, one removal of it, each a
-  round trip to the shared state when a deployment uses Valkey. The change finds the signed-in account by its identifier
+  round trip when a deployment uses a networked provider. The change finds the signed-in account by its identifier
   before it, and the grant resolves the principal of a verified password in a second store manager.
 - A password refused at the limit costs one dummy verification and one counter increment, and answers as a wrong password
   does, so neither the answer nor the work tells whether an account has the user name under any spelling that a database
   collation matches.
 - A guesser that invents user names creates a counter for each of them, and each expires with its window.
 - A custom `ILocalAccountStore` calls `isRefusedAsync` once, between its lookup and its verification, and a store that
-  never calls it fails every verification. A custom `IExpiringCounterSet` implements `RemoveAsync`.
+  never calls it fails every verification.
 
 ## References
 
@@ -181,10 +178,8 @@ name.**
   attempts.
 - [OWASP ASVS 5.0 V6](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md) — V6.3.8, valid users
   cannot be deduced from failed authentication.
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md) — the
-  shared state that the replicas use.
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — the counter set and
-  its increment.
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — the shared
+  coordination counters and the tenant's keyspace.
 - [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the
   lockout of ASP.NET Core Identity is a disabled account.
 - [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) — the
@@ -197,8 +192,8 @@ name.**
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — post-commit work on its own
   bounded token.
 - Code: `NCode.Identity.OpenId.Authentication.Passwords.IPasswordAttemptLimiter`,
-  `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordAttemptLimiter`,
-  `NCode.Identity.SharedState.IExpiringCounterSet`, `NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore`,
+  `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordAttemptLimiter`, `NCode.Coordination.ICounterService`,
+  `NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore`,
   `NCode.Identity.OpenId.Accounts.Stores.LocalAccountVerificationResult`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores.LocalAccountStore`,
   `NCode.Identity.OpenId.Accounts.AspNetIdentity.AspNetIdentityLocalAccountStore`,

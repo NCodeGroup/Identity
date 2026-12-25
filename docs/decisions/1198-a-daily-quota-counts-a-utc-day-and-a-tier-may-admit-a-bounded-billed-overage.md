@@ -6,22 +6,24 @@
 
 ## Context
 
-Per-minute rate limits ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md))
-protect capacity from bursts, but they do not bound what a tenant consumes over a day. The hosted platform sells plan
-tiers, and a tier is defined by how much a tenant may use: requests to its protocol endpoints and token requests.
-Customers also run their dev and test environments as tenants on the production platform
+Per-minute rate limits
+([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) protect capacity
+from bursts, but they do not bound what a tenant consumes over a day. The hosted platform sells plan tiers, and a tier
+is defined by how much a tenant may use: requests to its protocol endpoints and token requests. Customers also run their
+dev and test environments as tenants on the production platform
 ([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)),
 so a load test that stays under the per-minute limit for hours still has to stop somewhere.
 
 A quota must hold across replicas, as a limit does, and the family already has the primitive: the shared, atomic
-`IExpiringCounterSet` with its in-process default and Valkey adapter. Four questions arise: the window (a calendar day
-in UTC, or a rolling 24 hours), what happens at the quota (refuse, or admit and bill an overage), how far an admitting
-tier may go, and how the overage reaches the customer. A tier that admits an overage needs a durable usage record to
-bill from, which the usage ledger of [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) is.
+counters of NCode.Coordination, which the hosts compose. Four questions arise: the window (a calendar day in UTC, or a
+rolling 24 hours), what happens at the quota (refuse, or admit and bill an overage), how far an admitting tier may go,
+and how the overage reaches the customer. A tier that admits an overage needs a durable usage record to bill from, which
+the usage ledger of [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)
+is.
 
 ## Decision
 
-**A quota is one fixed window per UTC calendar day, counted exactly in the shared counter set and expiring at the next
+**A quota is one fixed window per UTC calendar day, counted exactly in the shared counters and expiring at the next
 midnight UTC. A tier opts in to an overage by setting an allowance per quota, and the allowance is the hard ceiling.**
 
 1. **The window is the UTC calendar day.** A tenant's count starts at midnight UTC and its counter expires at the next
@@ -97,8 +99,8 @@ midnight UTC. A tier opts in to an overage by setting an allowance per quota, an
   to what was served past the quota.
 - **A dedicated overage endpoint.** Rejected: the usage report already lists every meter, and a billing system reads
   one shape for all of them.
-- **Chosen:** a UTC-day fixed window in the shared counter set, an opt-in allowance per quota that is the hard
-  ceiling, and overage meters in the ledger.
+- **Chosen:** a UTC-day fixed window in the shared counters, an opt-in allowance per quota that is the hard ceiling, and
+  overage meters in the ledger.
 
 ## Consequences
 
@@ -111,14 +113,16 @@ midnight UTC. A tier opts in to an overage by setting an allowance per quota, an
   Set spends only the per-minute limits. The token-request quota cannot be spent without a confidential client's
   credentials.
 - The overage is reported with up to one flush interval of lag, like every ledger meter.
-- A deployment that runs several replicas must configure Valkey for quotas to hold, as for rate limits.
+- A deployment that runs several replicas must set `Coordination:Provider` to a networked provider for quotas to hold,
+  as for rate limits.
 
 ## References
 
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md) — unset means unrestricted
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — metering is endpoint metadata
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
-- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md) — rate limits and the counter set
+- [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — rate limits and
+  the shared counters
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who writes a limit
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md) — customer environments as tenants
 - `src/NCode.Identity.OpenId.Authentication/RateLimiting/DefaultRequestRateLimiter.cs`,

@@ -4,36 +4,39 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Endpoints;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
-/// Provides the default <see cref="IRequestRateLimiter"/>: it judges the limits registered for a stage in one batched
-/// call to the shared <see cref="IExpiringCounterSet"/>, so a limit holds across every replica that shares the set. A
-/// window starts at a multiple of its length counted from the first tick, so a one-day window starts at midnight UTC.
-/// A sliding window estimates the request rate over two fixed windows: a request increments the current window's
-/// counter and reads the previous window's, and is refused when <c>previous × (1 − elapsed / window) + current</c>
-/// exceeds the limit, and told to retry when the estimate would admit one more request. A fixed window counts exactly
-/// and may carry an overage: a request past the limit but within the overage is admitted and adds its overage usage
-/// meter, and a request past both is refused until the window ends.
+/// Provides the default <see cref="IRequestRateLimiter"/>: it judges the limits registered for a stage in one batch of
+/// increments to the coordination store's <see cref="ICounterService"/>, in the tenant's keyspace, so a limit holds
+/// across every node of a deployment; the reads of the previous windows of the sliding limits are separate calls,
+/// started together before the batch. A window starts at a multiple of its length counted from the first tick, so a
+/// one-day window starts at midnight UTC. A sliding window estimates the request rate over two fixed windows: a request
+/// increments the current window's counter after reading the previous window's, and is refused when
+/// <c>previous × (1 − elapsed / window) + current</c> exceeds the limit, and told to retry when the estimate would
+/// admit one more request. A fixed window counts exactly and may carry an overage: a request past the limit but within
+/// the overage is admitted and adds its overage usage meter, and a request past both is refused until the window ends.
 /// A counter is incremented before its limit is judged, so a refused request still counts, and the batch stops at the
-/// first limit that refuses. A counter store that throws, or does not answer within <see cref="StoreTimeout"/>, admits
-/// the request: the limit protects capacity, so an outage of the store must not refuse every request, nor make every
-/// request wait for it. After a failure the store is not called again for <see cref="StoreRetryInterval"/>, so an
-/// outage costs one bounded wait per interval per replica rather than one per check; a warning is logged when the store
-/// first fails and an information message when it answers again, so an outage is logged once rather than once per
-/// request. Every judged limit is counted in <c>ncode.identity.rate_limiting.requests</c> with its result,
-/// so the fail-open path is as visible as a refusal.
+/// first limit that refuses. A counter store that throws, or does not answer the reads and the batch within
+/// <see cref="StoreTimeout"/>, admits the request: the limit protects capacity, so an outage of the store must not
+/// refuse every request, nor make every request wait for it. After a failure the store is not called again for
+/// <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per replica rather than one per
+/// check; a warning is logged when the store first fails and an information message when it answers again, so an outage
+/// is logged once rather than once per request. Every judged limit is counted in
+/// <c>ncode.identity.rate_limiting.requests</c> with its result, so the fail-open path is as visible as a refusal.
 /// </summary>
 // See ADR-1246 and ADR-1198.
 internal class DefaultRequestRateLimiter(
     IRateLimitDescriptorCatalog catalog,
-    IExpiringCounterSet counterSet,
+    ICounterService counterService,
+    TenantKeyspaces keyspaces,
     TimeProvider timeProvider,
     AuthenticationMetrics metrics,
     ILogger<DefaultRequestRateLimiter> logger
@@ -59,7 +62,9 @@ internal class DefaultRequestRateLimiter(
 
     private IRateLimitDescriptorCatalog Catalog { get; } = catalog;
 
-    private IExpiringCounterSet CounterSet { get; } = counterSet;
+    private ICounterService CounterService { get; } = counterService;
+
+    private TenantKeyspaces Keyspaces { get; } = keyspaces;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
 
@@ -122,11 +127,11 @@ internal class DefaultRequestRateLimiter(
         if (!IsStoreAvailable(out var breakerState))
             return AdmitUncounted(state, limits, usageMeters, environmentType);
 
-        IReadOnlyList<ExpiringCounterCount> counts;
+        IReadOnlyList<CountedRateLimit> counts;
         try
         {
-            var increments = limits.ConvertAll(judged => CreateIncrement(tenantId, judged, now));
-            var operation = CounterSet.IncrementUntilExceededAsync(increments, cancellationToken);
+            var keyspace = Keyspaces.ForTenant(tenantId);
+            var operation = CountAsync(keyspace, limits, now, cancellationToken);
             counts = await WithStoreTimeoutAsync(operation, cancellationToken);
         }
         catch (Exception exception)
@@ -281,49 +286,148 @@ internal class DefaultRequestRateLimiter(
     private static DateTimeOffset GetWindowStart(DateTimeOffset now, TimeSpan window) =>
         new(now.UtcTicks - now.UtcTicks % window.Ticks, TimeSpan.Zero);
 
-    // A fixed window counts its own counter, bounded by the limit and the overage. A sliding window keeps its counter
-    // for two windows so the next window can read it as its previous, and weighs the previous window's counter by how
-    // much of it the sliding window still covers.
-    private static ExpiringCounterIncrement CreateIncrement(
-        string tenantId,
+    /// <summary>
+    /// Reads the previous windows of the sliding limits, then increments every limit's counter in batches of at most
+    /// <see cref="CoordinationLimits.MaxBatchIncrements"/>. The reads are separate store calls from the batches,
+    /// started together so they cost one round trip, and a batch that stops at a limit ends the count, as one batch
+    /// would.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="limits">The limits to count, in the order the store judges them.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <param name="cancellationToken">The token that cancels the store calls.</param>
+    /// <returns>One count for each limit the store reached, in order.</returns>
+    private async ValueTask<IReadOnlyList<CountedRateLimit>> CountAsync(
+        Keyspace keyspace,
+        List<JudgedRateLimit> limits,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var reads = new Task<long>[limits.Count];
+        for (var i = 0; i < reads.Length; i++)
+            reads[i] = ReadPreviousAsync(keyspace, limits[i], now, cancellationToken).AsTask();
+
+        var previousCounts = await Task.WhenAll(reads);
+
+        var increments = new List<CounterIncrement>(limits.Count);
+        for (var i = 0; i < limits.Count; i++)
+        {
+            var increment = CreateIncrement(keyspace, limits[i], previousCounts[i], now);
+            increments.Add(increment);
+        }
+
+        var counts = new List<CountedRateLimit>(limits.Count);
+        for (
+            var start = 0;
+            start < increments.Count;
+            start += CoordinationLimits.MaxBatchIncrements
+        )
+        {
+            var length = Math.Min(CoordinationLimits.MaxBatchIncrements, increments.Count - start);
+            var batch =
+                start == 0 && length == increments.Count
+                    ? increments
+                    : increments.GetRange(start, length);
+            var result = await CounterService.IncrementBatchAsync(
+                batch,
+                options: null,
+                cancellationToken
+            );
+            foreach (var count in result.Counts)
+            {
+                var index = counts.Count;
+                var counted = new CountedRateLimit(
+                    count,
+                    previousCounts[index],
+                    increments[index].Limit
+                );
+                counts.Add(counted);
+            }
+
+            if (result.ExceededIndex is not null)
+                break;
+        }
+
+        return counts;
+    }
+
+    /// <summary>
+    /// Reads the count of the previous window of a limit; a fixed window reads nothing, as it counts its own counter
+    /// only.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="judged">The limit to read the previous window of.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <param name="cancellationToken">The token that cancels the store call.</param>
+    /// <returns>The previous window's count, or zero for a fixed window.</returns>
+    private ValueTask<long> ReadPreviousAsync(
+        Keyspace keyspace,
         JudgedRateLimit judged,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var descriptor = judged.Descriptor;
+        if (!descriptor.IsSliding)
+            return ValueTask.FromResult(0L);
+
+        var window = descriptor.Window;
+        var windowStart = GetWindowStart(now, window);
+        var previousKey = CreateKey(
+            keyspace,
+            descriptor.Name,
+            judged.PartitionValue,
+            windowStart - window
+        );
+        return CounterService.ReadAsync(previousKey, options: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the increment of a limit's current window. A fixed window counts its own counter, bounded by the limit
+    /// and the overage, and lasts until the window ends. A sliding window keeps its counter for two windows so the next
+    /// window can read it as its previous, and is bounded by what the previous window's weighted count leaves of the
+    /// limit: a count above previous × weight + count ≤ limit is a count above the floor of limit − previous × weight,
+    /// never below zero.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="judged">The limit to increment.</param>
+    /// <param name="previousCount">The previous window's count a sliding limit read; zero for a fixed window.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <returns>The increment, with its bound in the units of the window's counter.</returns>
+    private static CounterIncrement CreateIncrement(
+        Keyspace keyspace,
+        JudgedRateLimit judged,
+        long previousCount,
         DateTimeOffset now
     )
     {
         var descriptor = judged.Descriptor;
         var window = descriptor.Window;
         var windowStart = GetWindowStart(now, window);
-        var key = CreateKey(tenantId, descriptor.Name, judged.PartitionValue, windowStart);
+        var key = CreateKey(keyspace, descriptor.Name, judged.PartitionValue, windowStart);
 
         if (!descriptor.IsSliding)
         {
-            return new ExpiringCounterIncrement
-            {
-                Key = key,
-                ExpiresWhen = windowStart + window,
-                Limit = (long)judged.Limit + judged.Overage,
-            };
+            var fixedTimeToLive = new TimeToLive(windowStart + window - now);
+            return new CounterIncrement(
+                key,
+                amount: 1,
+                (long)judged.Limit + judged.Overage,
+                fixedTimeToLive
+            );
         }
 
-        var previousKey = CreateKey(
-            tenantId,
-            descriptor.Name,
-            judged.PartitionValue,
-            windowStart - window
-        );
-        return new ExpiringCounterIncrement
-        {
-            Key = key,
-            ExpiresWhen = windowStart + window + window,
-            Limit = judged.Limit,
-            ReferenceKey = previousKey,
-            ReferenceWeight = 1.0 - (now - windowStart) / window,
-        };
+        var previousWeight = 1.0 - (now - windowStart) / window;
+        var remaining = Math.Floor(judged.Limit - previousCount * previousWeight);
+        var slidingLimit = (long)Math.Max(0.0, remaining);
+        var slidingTimeToLive = new TimeToLive(windowStart + window + window - now);
+        return new CounterIncrement(key, amount: 1, slidingLimit, slidingTimeToLive);
     }
 
     private static (string Result, TimeSpan? RetryAfter) Judge(
         JudgedRateLimit judged,
-        ExpiringCounterCount counted,
+        CountedRateLimit counted,
         DateTimeOffset now
     )
     {
@@ -333,16 +437,15 @@ internal class DefaultRequestRateLimiter(
 
         if (descriptor.IsSliding)
         {
-            var previousWeight = 1.0 - (now - windowStart) / window;
-            var estimate = counted.ReferenceCount * previousWeight + counted.Count;
-            if (estimate <= judged.Limit)
+            // The store judged the count against the bound the previous window left, so the decision is its decision.
+            if (counted.Count <= counted.Bound)
                 return (AuthenticationMetrics.AdmittedResult, null);
 
             var retryAt = GetRetryAt(
                 windowStart,
                 window,
                 counted.Count,
-                counted.ReferenceCount,
+                counted.PreviousCount,
                 judged.Limit
             );
             return (AuthenticationMetrics.RejectedResult, retryAt - now);
@@ -357,14 +460,14 @@ internal class DefaultRequestRateLimiter(
         return (AuthenticationMetrics.RejectedResult, windowStart + window - now);
     }
 
-    private static string CreateKey(
-        string tenantId,
+    private static CoordinationKey CreateKey(
+        Keyspace keyspace,
         string partition,
         string value,
         DateTimeOffset windowStart
     )
     {
         var windowTicks = windowStart.UtcTicks.ToString(CultureInfo.InvariantCulture);
-        return ExpiringKeys.Create(Purpose, tenantId, partition, value, windowTicks);
+        return CoordinationKeys.Create(keyspace, Purpose, partition, value, windowTicks);
     }
 }

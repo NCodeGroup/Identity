@@ -48,6 +48,19 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.login-transaction", Primitives.Record);
 
     /// <summary>
+    /// Gets the need that an email code's guesses are counted by compare-and-swap and the code is redeemed exactly
+    /// once.
+    /// </summary>
+    public static FeatureRequirement EmailCode { get; } =
+        Linearizable("identity.email-code", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that a tenant transfer key is taken exactly once.
+    /// </summary>
+    public static FeatureRequirement TenantTransferKey { get; } =
+        Linearizable("identity.tenant-transfer-key", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry.
     /// </summary>
     public static FeatureRequirement Session { get; } =
@@ -66,8 +79,8 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.refresh-token-lease", Primitives.Lease);
 
     /// <summary>
-    /// Gets the need that rate limits, daily quotas and failed password and client authentication attempts are counted
-    /// across nodes.
+    /// Gets the need that rate limits, daily quotas, the email codes sent and failed password and client authentication
+    /// attempts are counted across nodes.
     /// </summary>
     public static FeatureRequirement RateLimit { get; } =
         Linearizable("identity.rate-limit", Primitives.Counter);
@@ -98,6 +111,8 @@ public static class IdentityCoordinationNeeds
         ClientAssertionReplay,
         DPoPNonce,
         LoginTransaction,
+        EmailCode,
+        TenantTransferKey,
         Session,
         SessionIndex,
         RefreshTokenLease,

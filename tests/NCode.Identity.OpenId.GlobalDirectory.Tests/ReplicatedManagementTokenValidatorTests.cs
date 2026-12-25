@@ -530,21 +530,20 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         // Each node calls the replica, the access-token validator and the proof service once.
         ExpectedCalls = () => Times.Exactly(2);
         SetupReplica();
-        SetupAccessTokenValidator(CreateValid(CreateBoundPayload()));
-        SetupProofService(CreateProof());
+        var payload = CreateBoundPayload();
+        var validToken = CreateValid(payload);
+        SetupAccessTokenValidator(validToken);
+        var proof = CreateProof();
+        SetupProofService(proof);
         await using var coordination = CreateCoordination();
         var recordService = coordination.GetRequiredService<IRecordService>();
         var nodeA = CreateValidator(recordService: recordService);
         var nodeB = CreateValidator(recordService: recordService);
 
-        var first = await nodeA.ValidateAsync(
-            CreateHttpContext($"DPoP {AccessToken}", ProofJwt),
-            CancellationToken.None
-        );
-        var second = await nodeB.ValidateAsync(
-            CreateHttpContext($"DPoP {AccessToken}", ProofJwt),
-            CancellationToken.None
-        );
+        var contextA = CreateHttpContext($"DPoP {AccessToken}", ProofJwt);
+        var first = await nodeA.ValidateAsync(contextA, CancellationToken.None);
+        var contextB = CreateHttpContext($"DPoP {AccessToken}", ProofJwt);
+        var second = await nodeB.ValidateAsync(contextB, CancellationToken.None);
 
         Assert.True(first.IsAuthenticated);
         Assert.False(second.IsAuthenticated);

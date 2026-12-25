@@ -82,18 +82,22 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
     // Each validator stands for a node of the directory; all of them share the provider's records, as a cluster's nodes
     // share its store.
-    private DirectoryClientAssertionValidator CreateValidator() =>
-        new(
+    private DirectoryClientAssertionValidator CreateValidator()
+    {
+        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
+        var hostOptions = ServiceProvider.GetRequiredService<IOptions<CoordinationHostOptions>>();
+        return new(
             System.TimeProvider.System,
             CellClientKeys,
             JwksReader,
             ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             ServiceProvider.GetRequiredService<NCode.Jwt.Validation.IJwtValidator>(),
-            ServiceProvider.GetRequiredService<IRecordService>(),
-            ServiceProvider.GetRequiredService<IOptions<CoordinationHostOptions>>(),
+            recordService,
+            hostOptions,
             ServerOptions,
             NullLogger<DirectoryClientAssertionValidator>.Instance
         );
+    }
 
     private DirectoryTokenIssuer CreateIssuer(
         ISecretKeyCollection ring,

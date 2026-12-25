@@ -6,6 +6,7 @@ NCode.Identity.Coordination.DefaultRegistration.extension(Microsoft.Extensions.D
 NCode.Identity.Coordination.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddIdentityCoordination(Microsoft.Extensions.Configuration.IConfiguration! configuration, string! cluster) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 NCode.Identity.Coordination.IdentityCoordinationNeeds
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.All.get -> System.Collections.Generic.IReadOnlyList<NCode.Coordination.FeatureRequirement!>!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.AuditStreamCreateGuard.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.ChangeNotification.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.ClientAssertionReplay.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPNonce.get -> NCode.Coordination.FeatureRequirement!
@@ -16,3 +17,4 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.RateLimit.get -> NC
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.RefreshTokenLease.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.Session.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.SessionIndex.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.TeamSettingsReconciliationLease.get -> NCode.Coordination.FeatureRequirement!

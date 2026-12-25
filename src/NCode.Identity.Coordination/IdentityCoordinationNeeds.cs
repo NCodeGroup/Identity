@@ -79,6 +79,19 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.periodic-pass", Primitives.Claim);
 
     /// <summary>
+    /// Gets the need that one node at a time creates a tenant's audit stream, behind a guard that is deleted only by
+    /// its owner and expires on its own.
+    /// </summary>
+    public static FeatureRequirement AuditStreamCreateGuard { get; } =
+        Linearizable("identity.audit-stream-create-guard", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that one node reconciles each change of a team's settings, behind a lease that expires on its own.
+    /// </summary>
+    public static FeatureRequirement TeamSettingsReconciliationLease { get; } =
+        Linearizable("identity.team-settings-reconciliation-lease", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that tenant, team, platform-settings and master-key changes reach every node, and that a node that
     /// may have missed one knows so and revalidates.
     /// </summary>
@@ -103,6 +116,8 @@ public static class IdentityCoordinationNeeds
         RefreshTokenLease,
         RateLimit,
         PeriodicPass,
+        AuditStreamCreateGuard,
+        TeamSettingsReconciliationLease,
         ChangeNotification,
     ];
 }

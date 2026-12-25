@@ -441,8 +441,9 @@ anchor.
 - **A tenant moves between cells of one region** through an encrypted export and import, with its identifier and issuer
   unchanged ([ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
   The [tenant move runbook](tenant-move.md) lists the stages, what moves and the DNS record of the tenant's hostname.
-- **Valkey is shared by prefix.** Every Valkey key a cell writes starts with `ncode-identity:{cell}:`, so cells that
-  share one Valkey keep to their own keys.
+- **Valkey is shared by cluster.** Every coordination key a cell writes lies in the keyspace of its coordination
+  cluster, `Coordination:Host:Cluster`, so cells that share one Valkey keep to their own keys when each names its own
+  cluster.
 - **The charts.** The host chart deploys one cell per release. `cell.name`, `cell.region`, `cell.kind`,
   `cell.cloudRegions`, `cell.managementUrl` and `cell.isControlPlane` render as the `Cell__*` settings.
   `directory.url`, `directory.clientId`, `directory.keyRing` and `directory.keys.*` give the cell its directory client,
@@ -482,9 +483,9 @@ These are **planning estimates** from the hardware and the code; the load test b
   ([ADR-1073](decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md);
   each key is encrypted under the platform master key, whose root key lives outside the database —
   [ADR-1235](decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md));
-  the DPoP nonce and the DPoP-proof and client-assertion replay records go to Valkey once there is >1 replica — set the
-  `valkey` connection string
-  ([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md));
+  the DPoP nonce, the DPoP-proof and client-assertion replay records and the other coordination state go to a networked
+  coordination provider once there is >1 replica — set `Coordination:Provider` and the `coordination` connection string
+  ([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md));
   the in-process job dispatcher does not coordinate across nodes (issue
   [#25](https://github.com/NCodeGroup/Identity/issues/25)).
 
@@ -600,15 +601,16 @@ datacenter** as the cluster.
 
 **Valkey runs in the cluster**
 ([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)).
-Valkey backs the shared-state port that records DPoP nonces and the single-use DPoP-proof and client-assertion `jti`s
-([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md));
+Valkey is the coordination provider that records DPoP nonces, the single-use DPoP-proof and client-assertion `jti`s, the
+counters of the rate and attempt limits, and the BFF's sessions
+([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md));
 losing it on restart only reopens a replay window bounded by the proof and assertion lifetimes. Enable AOF persistence
 if that window matters. A tenant, team or platform settings change reaches every replica at once as a notification of
 the coordination provider, not through Valkey
 ([ADR-1205](decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
-The access-control user needs the key-set and counter commands. Address it with the `valkey` connection string (TLS and
-an access-control user in production: `valkey:6380,ssl=true,user=identity,password=…`); a replica that cannot reach it
-reports not ready on the `valkey` health check and fails those checks closed.
+Name it with `Coordination:Provider` set to `resp` and the `coordination` connection string (TLS and an access-control
+user in production); a replica that holds no coordination session reports not ready on the `coordination` health check,
+and its checks fail closed.
 
 ### Better Stack, evaluated and not chosen
 

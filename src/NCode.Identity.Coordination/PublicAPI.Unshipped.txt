@@ -13,6 +13,7 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPNonce.get -> NC
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPProofReplay.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.EmailCode.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.LoginTransaction.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.LogoutTokenReplay.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.PeriodicPass.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.RateLimit.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.RefreshTokenLease.get -> NCode.Coordination.FeatureRequirement!

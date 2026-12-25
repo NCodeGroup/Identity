@@ -419,14 +419,14 @@ seams, facades, and `InternalsVisibleTo` wiring that make code mockable — live
 - 👁 **Read the logout token the server delivers from the back-channel logout client.** Set
   `HostApplicationFactory.BackChannelLogoutExchanges` to a `ConcurrentQueue<RecordedHttpExchange>` before the first
   request, which replaces the primary handler of the one SSRF-guarded client (`GuardedHttpClient.Name`,
-  [ADR-1315](../../docs/decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)) with
-  a stub whose `POST` handler is
-  `StubRecordingHttpMessageHandler` (answers `200`, records each `POST`); the server notifies a client only after it
-  issued that client an ID token in the session, so run the code flow first, end the session with
-  `GET /oauth2/end_session` and the session cookie, and poll the queue with a deadline because a background job
-  delivers the token; the protocol client's container adds `AddSharedStateServices().AddInProcessExpiringKeySet()`,
-  because `AddOpenIdClientLibrary()` registers no `IExpiringKeySet` and the logout-token validator looks each `jti` up
-  in one and `TryRecordHandledAsync` records it (`LogoutTokenValidatorEndToEndTests`).
+  [ADR-1315](../../docs/decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md))
+  with a stub whose `POST` handler is `StubRecordingHttpMessageHandler` (answers `200`, records each `POST`); the server
+  notifies a client only after it issued that client an ID token in the session, so run the code flow first, end the
+  session with `GET /oauth2/end_session` and the session cookie, and poll the queue with a deadline because a background
+  job delivers the token; the protocol client's container composes the in-process single-node coordination provider and
+  a cluster with `ClientCoordination.AddSingleNode`, because `AddOpenIdClientLibrary()` registers no `IRecordService`
+  and the logout-token validator looks each `jti` up in a record and `TryRecordHandledAsync` creates it
+  (`LogoutTokenValidatorEndToEndTests`).
 - 👁 **Build a certificate subject with `X500DistinguishedNameBuilder` to choose each value's string type.** A subject
   DN is matched by RFC 4517 rules, not by bytes.
 - 👁 **Serve revocation data through a stub handler, never the network.** Build a CRL with

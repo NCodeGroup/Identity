@@ -38,7 +38,7 @@ public class BffRefreshEndToEndTests
             [BffTestHost.CallbackUri],
             CancellationToken.None
         );
-        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
+        var coordination = BffTestHost.CreateCoordinationState();
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         var configuration = new Dictionary<string, string?>
         {
@@ -51,16 +51,12 @@ public class BffRefreshEndToEndTests
         };
         await using var hostA = await BffTestHost.StartAsync(
             factory,
-            keySet,
-            valueSet,
             coordination,
             options,
             CancellationToken.None
         );
         await using var hostB = await BffTestHost.StartAsync(
             factory,
-            keySet,
-            valueSet,
             coordination,
             options,
             CancellationToken.None

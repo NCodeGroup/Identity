@@ -23,7 +23,7 @@ public sealed class MasterKeyOptions
 
     /// <summary>
     /// Gets or sets how long a replica keeps the master keys of an owner in memory before it reads them again, which
-    /// bounds how long a replica that missed a broadcast protects values under a retired key or keeps a destroyed key.
+    /// bounds how long a replica that missed a change notification protects values under a retired key or keeps a destroyed key.
     /// It is between one second and one hour. The default is five minutes.
     /// </summary>
     public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromMinutes(5);

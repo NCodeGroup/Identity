@@ -28,7 +28,7 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// <para>
 /// A cached entry is used for at most <see cref="MasterKeyOptions.RefreshInterval"/>. After that the next call reads
 /// the active row and the rows of every cached key again, reuses the key material it already holds, and drops the keys
-/// whose rows no longer exist, so a replica that missed a rotation or a destruction catches up without a broadcast.
+/// whose rows no longer exist, so a replica that missed a rotation or a destruction catches up without a change notification.
 /// </para>
 /// <para>
 /// An owner that brings a root key is served only while the key works. Every

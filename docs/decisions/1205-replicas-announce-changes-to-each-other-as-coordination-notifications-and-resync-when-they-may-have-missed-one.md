@@ -28,7 +28,7 @@ The hosts compose NCode.Coordination and declare the change-notification need, `
 at-most-once delivery with gap detection
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 Its notification service numbers each message on a topic and tells a subscriber to resync when it may have missed one,
-so a replica learns of a gap instead of guessing at one.
+so a replica learns of a gap without guessing at one.
 
 ## Decision
 
@@ -95,8 +95,8 @@ so a replica learns of a gap instead of guessing at one.
 
 - A deployment of several replicas announces its changes through the coordination provider it already configures. With
   the in-process provider a change reaches the replica's own handlers, and that provider declares a single node.
-- A change reaches every replica at once instead of after the polls and the entry's expiration, and a replica that may
-  have missed one revalidates when the provider says so.
+- A change reaches every replica at once, and a replica that may have missed one revalidates when the provider says
+  so.
 - A provider outage fails no management write: the publisher logs the failure and the replicas converge as decision 7
   describes.
 - The shared-state `IReplicaBroadcaster` port carries no feature's announcements.

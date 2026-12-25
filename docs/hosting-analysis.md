@@ -602,14 +602,12 @@ datacenter** as the cluster.
 Valkey backs the shared-state port that records DPoP nonces and the single-use DPoP-proof and client-assertion `jti`s
 ([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md));
 losing it on restart only reopens a replay window bounded by the proof and assertion lifetimes. Enable AOF persistence
-if that window matters. Valkey also carries the replica broadcast port, so a tenant, team or platform settings change
-reaches every replica at once
-([ADR-1205](decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)); the
-access-control user needs `PUBLISH` and `SUBSCRIBE` as well as the key-set and counter commands, and an outage costs
-only that promptness, because the replicas converge through their polls and the 15-minute tenant cache lifetime. Address
-it with the `valkey` connection string (TLS and an access-control user in production:
-`valkey:6380,ssl=true,user=identity,password=…`); a replica that cannot reach it reports not ready on the `valkey`
-health check and fails those checks closed.
+if that window matters. A tenant, team or platform settings change reaches every replica at once as a notification of
+the coordination provider, not through Valkey
+([ADR-1205](decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
+The access-control user needs the key-set and counter commands. Address it with the `valkey` connection string (TLS and
+an access-control user in production: `valkey:6380,ssl=true,user=identity,password=…`); a replica that cannot reach it
+reports not ready on the `valkey` health check and fails those checks closed.
 
 ### Better Stack, evaluated and not chosen
 
@@ -1116,7 +1114,7 @@ total by roughly 15–25%, not by the headline percentage.
 | **Aurora Serverless v2** | Later | Scales capacity in half-ACU steps at about $0.12 per ACU-hour _(verify)_, with fast failover to a reader in another zone. HA needs a writer and a reader, so at least 2 × 0.5 ACU (~$90/month) before storage and I/O, more than RDS Multi-AZ. It can scale to zero, but an identity provider can't take the cold-resume delay on the first sign-in. Worth it at scale, for spiky load or global databases. |
 | **ElastiCache Serverless for Valkey** | ✓ | No nodes, spread over zones, from a minimum of about $6/month _(verify)_; it takes Valkey off the cluster, and with it the only stateful pod. |
 | **ECS on Fargate** | ✓ Cheapest multi-AZ start | No control-plane fee and no nodes to patch; see below. |
-| **Lambda** | ✗ | The host is a long-lived ASP.NET Core process: hosted services flush usage and audit records, prune grants and roll keys over; replicas subscribe to Valkey broadcasts; tenants are cached in memory; PBKDF2 needs steady CPU. Per-request functions would break those, add .NET cold starts to sign-ins, and need RDS Proxy for connection pooling. |
+| **Lambda** | ✗ | The host is a long-lived ASP.NET Core process: hosted services flush usage and audit records, prune grants and roll keys over; replicas subscribe to change notifications; tenants are cached in memory; PBKDF2 needs steady CPU. Per-request functions would break those, add .NET cold starts to sign-ins, and need RDS Proxy for connection pooling. |
 
 **ECS on Fargate.** The same published image runs as an ECS service of Fargate tasks in three zones, behind an
 Application Load Balancer with ACM certificates, beside RDS Multi-AZ and ElastiCache Serverless:

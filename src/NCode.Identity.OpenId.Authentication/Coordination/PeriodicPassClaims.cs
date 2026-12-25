@@ -11,6 +11,10 @@ namespace NCode.Identity.OpenId.Authentication.Coordination;
 /// its window is the interval, counted from the Unix epoch, that holds the current instant.
 /// </summary>
 // See ADR-1223 and ADR-1554.
+// The assemblies that run periodic passes share no package that can hold this helper, so it is copied byte for byte,
+// apart from its namespace, in src/NCode.Identity.OpenId.Core/Coordination/PeriodicPassClaims.cs and
+// src/NCode.Identity.OpenId.GlobalDirectory/PeriodicPassClaims.cs. Change all three together: PeriodicPassClaimsTests
+// pins each copy to the same name and window.
 internal static class PeriodicPassClaims
 {
     /// <summary>

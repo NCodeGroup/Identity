@@ -8,7 +8,6 @@ using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Secrets;
@@ -33,11 +32,6 @@ public class BffHttpClientBuilderExtensionsTests
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
         var eventsBuilder = serviceCollection.AddEventServices();
-        serviceCollection
-            .AddSharedStateServices()
-            .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
         BffCoordination.AddSingleNodeCoordination(serviceCollection);
         serviceCollection.AddSingleton(new Mock<IHostEnvironment>().Object);
         clientBuilder.AddBffLibrary(eventsBuilder);

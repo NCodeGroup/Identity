@@ -14,8 +14,7 @@ namespace NCode.Identity.ManagementConsole;
 public interface IManagementConsoleBuilder : IServiceBuilder<ManagementConsole>
 {
     /// <summary>
-    /// Gets the builder for configuring the BFF that serves the console, such as its shared-state adapter, its secrets
-    /// and its login gates.
+    /// Gets the builder for configuring the BFF that serves the console, such as its secrets and its login gates.
     /// </summary>
     IIdentityBffBuilder IdentityBffBuilder { get; }
 }

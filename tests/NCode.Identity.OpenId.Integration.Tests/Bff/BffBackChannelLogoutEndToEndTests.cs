@@ -48,11 +48,9 @@ public class BffBackChannelLogoutEndToEndTests
             [BffTestHost.CallbackUri],
             CancellationToken.None
         );
-        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
+        var coordination = BffTestHost.CreateCoordinationState();
         await using var host = await BffTestHost.StartAsync(
             factory,
-            keySet,
-            valueSet,
             coordination,
             new BffTestHostOptions(),
             CancellationToken.None
@@ -115,11 +113,9 @@ public class BffBackChannelLogoutEndToEndTests
             [BffTestHost.CallbackUri],
             CancellationToken.None
         );
-        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
+        var coordination = BffTestHost.CreateCoordinationState();
         await using var host = await BffTestHost.StartAsync(
             factory,
-            keySet,
-            valueSet,
             coordination,
             new BffTestHostOptions { AuthenticateBeforeBff = true },
             CancellationToken.None

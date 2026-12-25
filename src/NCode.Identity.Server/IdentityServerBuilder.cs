@@ -18,7 +18,6 @@ using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Server.DevelopmentEnvironment.OpenApi;
 using NCode.Identity.Server.OpenApi;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -36,9 +35,6 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
     /// <inheritdoc />
     public IDataProtectionBuilder DataProtectionBuilder { get; }
-
-    /// <inheritdoc />
-    public IServiceBuilder<SharedStateLibrary> SharedStateLibraryBuilder { get; }
 
     /// <inheritdoc />
     public IServiceBuilder<MailLibrary> MailLibraryBuilder { get; }
@@ -93,17 +89,6 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
         // Mail is queued through the job dispatcher; the host registers the transport that delivers it (ADR-1532).
         MailLibraryBuilder = serviceCollection.AddMailServices();
-
-        // The in-process expiring key, counter and value sets are the default shared-state adapters, correct for a
-        // single replica; a deployment that runs several replicas swaps in shared adapters (AddValkey) on
-        // SharedStateLibraryBuilder, which replaces all three. The in-process replica broadcaster is also a default,
-        // correct for a single replica, which AddValkey replaces.
-        SharedStateLibraryBuilder = serviceCollection
-            .AddSharedStateServices()
-            .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringCounterSet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessReplicaBroadcaster();
 
         DataProtectionBuilder = serviceCollection.AddDataProtection();
         SecretsLibraryBuilder = serviceCollection.AddSecretsLibrary();

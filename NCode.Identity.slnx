@@ -82,9 +82,6 @@
         <Project Path="src/NCode.Identity.Server/NCode.Identity.Server.csproj" />
         <Project Path="src/NCode.Identity.Settings.Abstractions/NCode.Identity.Settings.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Settings/NCode.Identity.Settings.csproj" />
-        <Project Path="src/NCode.Identity.SharedState.Abstractions/NCode.Identity.SharedState.Abstractions.csproj" />
-        <Project Path="src/NCode.Identity.SharedState.Valkey/NCode.Identity.SharedState.Valkey.csproj" />
-        <Project Path="src/NCode.Identity.SharedState/NCode.Identity.SharedState.csproj" />
         <Project Path="src/NCode.Identity.Json/NCode.Identity.Json.csproj" />
         <Project Path="src/NCode.Identity.Registration.AspNetCore/NCode.Identity.Registration.AspNetCore.csproj" />
         <Project Path="src/NCode.Identity.Registration/NCode.Identity.Registration.csproj" />
@@ -145,8 +142,6 @@
         <Project Path="tests/NCode.Identity.Secrets.GoogleCloudKms.Tests/NCode.Identity.Secrets.GoogleCloudKms.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Server.Tests/NCode.Identity.Server.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Settings.Tests/NCode.Identity.Settings.Tests.csproj" />
-        <Project Path="tests/NCode.Identity.SharedState.Tests/NCode.Identity.SharedState.Tests.csproj" />
-        <Project Path="tests/NCode.Identity.SharedState.Valkey.Tests/NCode.Identity.SharedState.Valkey.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Json.Tests/NCode.Identity.Json.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Setup.Tests/NCode.Identity.OpenId.Setup.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Persistence.Abstractions.Tests/NCode.Identity.Persistence.Abstractions.Tests.csproj" />

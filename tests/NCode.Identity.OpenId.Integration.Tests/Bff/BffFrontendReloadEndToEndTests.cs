@@ -48,12 +48,10 @@ public class BffFrontendReloadEndToEndTests
             [AdminCallbackUri],
             CancellationToken.None
         );
-        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
+        var coordination = BffTestHost.CreateCoordinationState();
         var reloadable = new BffReloadableConfiguration();
         await using var host = await BffTestHost.StartAsync(
             factory,
-            keySet,
-            valueSet,
             coordination,
             new BffTestHostOptions { ReloadableConfiguration = reloadable },
             CancellationToken.None

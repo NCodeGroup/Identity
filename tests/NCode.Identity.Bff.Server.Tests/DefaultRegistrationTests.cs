@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client;
-using NCode.Identity.SharedState;
 using NCode.Registration;
 using NCode.Secrets.Collections;
 using Xunit;
@@ -95,9 +94,6 @@ public class DefaultRegistrationTests : BaseTests
         Assert.NotNull(provider.GetRequiredService<IBffTokenAccessor>());
         Assert.NotNull(provider.GetRequiredService<IBffSessionStore>());
         Assert.NotNull(provider.GetRequiredService<ITokenClient>());
-        Assert.NotNull(provider.GetRequiredService<IExpiringKeySet>());
-        Assert.NotNull(provider.GetRequiredService<IExpiringValueSet>());
-        Assert.NotNull(provider.GetRequiredService<IExpiringIndexSet>());
     }
 
     [Fact]
@@ -172,27 +168,12 @@ public class DefaultRegistrationTests : BaseTests
         var builder = serviceCollection.AddIdentityBff(CreateConfiguration());
 
         Assert.Same(serviceCollection, builder.ServiceCollection);
-        Assert.Same(serviceCollection, builder.SharedStateLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.EventsLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.SecretsLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.JoseLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.JwtLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.OpenIdClientLibraryBuilder.ServiceCollection);
         Assert.Same(serviceCollection, builder.BffLibraryBuilder.ServiceCollection);
-    }
-
-    [Fact]
-    public async Task AddIdentityBff_WhenTheHostRegisteredItsOwnSharedState_KeepsIt()
-    {
-        // A deployment that runs several replicas registers shared adapters; the in-process defaults never replace them.
-        var serviceCollection = CreateServices();
-        var valueSet = CreateLooseMock<IExpiringValueSet>().Object;
-        serviceCollection.AddSingleton(valueSet);
-
-        serviceCollection.AddIdentityBff(CreateConfiguration());
-
-        await using var provider = serviceCollection.BuildServiceProvider();
-        Assert.Same(valueSet, provider.GetRequiredService<IExpiringValueSet>());
     }
 
     [Fact]

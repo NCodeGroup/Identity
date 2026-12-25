@@ -11,9 +11,9 @@ namespace NCode.Identity.OpenId.Authentication.Coordination;
 
 /// <summary>
 /// Builds the coordination keys a feature records from values the request supplies. A key is the feature's purpose
-/// followed by the base64url SHA-256 of the length-prefixed UTF-8 components, the digest <c>ExpiringKeys.Create</c>
-/// uses. The length prefixes keep distinct component lists distinct, and the digest bounds the key's length and keeps
-/// the values, such as a <c>jti</c> or a nonce, out of the store.
+/// followed by the base64url SHA-256 of the length-prefixed UTF-8 components. The length prefixes keep distinct
+/// component lists distinct, and the digest bounds the key's length and keeps the values, such as a <c>jti</c> or a
+/// nonce, out of the store.
 /// </summary>
 // DefaultLocalAccountEmailCodes.CreateKey in NCode.Identity.OpenId.Accounts.Authentication copies this digest, and
 // CreateKey_Always_MatchesTheCoordinationKeysOfTheOtherLimits pins the two together: change them together.

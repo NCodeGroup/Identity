@@ -24,7 +24,6 @@ using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.LiveCollections;
 using NCode.Mediator;
 using NCode.Secrets.RemoteKeys;
@@ -200,17 +199,6 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public async Task AddIdentityServer_RegistersAnExpiringKeySet()
-    {
-        using var host = BuildHost([]);
-        var keySet = host.Services.GetRequiredService<IExpiringKeySet>();
-        var expiresWhen = DateTimeOffset.UtcNow.AddMinutes(1);
-
-        Assert.True(await keySet.TryAddAsync("key", expiresWhen, CancellationToken.None));
-        Assert.False(await keySet.TryAddAsync("key", expiresWhen, CancellationToken.None));
-    }
-
-    [Fact]
     public void AddIdentityServer_ResolvesTheSingleUseStoresOverTheHostCoordination()
     {
         // The DPoP and client-assertion stores record through the coordination primitives the host composes.
@@ -230,32 +218,6 @@ public sealed class DefaultRegistrationTests : BaseTests
         var service = host.Services.GetRequiredService<ITenantTransferKeyService>();
 
         Assert.NotNull(service);
-    }
-
-    [Fact]
-    public async Task AddIdentityServer_RegistersAnExpiringCounterSet()
-    {
-        using var host = BuildHost([]);
-        var counterSet = host.Services.GetRequiredService<IExpiringCounterSet>();
-        var expiresWhen = DateTimeOffset.UtcNow.AddMinutes(1);
-
-        Assert.Equal(
-            1,
-            await counterSet.IncrementAsync("key", expiresWhen, CancellationToken.None)
-        );
-        Assert.Equal(
-            2,
-            await counterSet.IncrementAsync("key", expiresWhen, CancellationToken.None)
-        );
-    }
-
-    [Fact]
-    public async Task AddIdentityServer_RegistersAReplicaBroadcaster()
-    {
-        using var host = BuildHost([]);
-        var broadcaster = host.Services.GetRequiredService<IReplicaBroadcaster>();
-
-        await broadcaster.PublishAsync("unknown-channel", "message", CancellationToken.None);
     }
 
     [Fact]

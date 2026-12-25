@@ -17,14 +17,13 @@ public static class DefaultRegistration
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Composes a backend for frontend in one call: the shared-state (in-process by default), events, secrets,
-        /// JOSE, JWT and OpenID protocol client libraries, and the BFF library configured from the <c>Bff</c> section
-        /// of <paramref name="configuration"/>. The host's <c>AllowedHosts</c> is validated when the host starts: it
-        /// must list the deployment's host names and not be empty or contain <c>*</c>, unless
-        /// <c>LocalDevelopment:Enabled</c> is true. The host still provides what is unsafe to default: the key rings
-        /// its configuration names, NCode.Coordination (<c>AddIdentityCoordination</c>), whose records and sets hold
-        /// the sessions and whose leases fence the refresh of their tokens, and a shared-state adapter when it runs
-        /// several replicas.
+        /// Composes a backend for frontend in one call: the events, secrets, JOSE, JWT and OpenID protocol client
+        /// libraries, and the BFF library configured from the <c>Bff</c> section of <paramref name="configuration"/>.
+        /// The host's <c>AllowedHosts</c> is validated when the host starts: it must list the deployment's host names
+        /// and not be empty or contain <c>*</c>, unless <c>LocalDevelopment:Enabled</c> is true. The host still
+        /// provides what is unsafe to default: the key rings its configuration names, and NCode.Coordination
+        /// (<c>AddIdentityCoordination</c>), whose records and sets hold the sessions and whose leases fence the
+        /// refresh of their tokens.
         /// </summary>
         /// <param name="configuration">
         /// The configuration whose <c>Bff</c> section configures the BFF, whose <c>KeyRings</c> section configures its

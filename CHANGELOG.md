@@ -428,9 +428,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   a dependency outage never makes Kubernetes restart a replica, and `/health/ready`, which runs every check tagged
   `HealthCheckTags.Readiness` and returns `503` while any of them fails, taking the replica out of rotation until its
   dependencies return; it returns their route group, so a host adds a convention such as `RequireHost` to both.
-  `NCode.Identity.OpenId.Host` and `NCode.Identity.ManagementConsole.Host` call it. The server's readiness checks are
-  the database (`AddDbContextCheck<OpenIdDbContext>`, registered with the `openiddb` connection string) and Valkey when
-  configured. The Aspire orchestrator gates dependents on `/health/ready`
+  `NCode.Identity.OpenId.Host` and `NCode.Identity.ManagementConsole.Host` call it. The server's readiness checks
+  include the database (`AddDbContextCheck<OpenIdDbContext>`, registered with the `openiddb` connection string). The
+  Aspire orchestrator gates dependents on `/health/ready`
   ([ADR-1456](docs/decisions/1456-the-hosts-map-their-health-probes-through-one-general-helper.md), issue
   [#609](https://github.com/NCodeGroup/Identity/issues/609)).
 
@@ -2767,12 +2767,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1294](docs/decisions/1294-a-bff-client-is-registered-with-explicit-metadata-not-a-bff-security-profile.md)).
 
 - **A BFF is composed in one call.** The `NCode.Identity.Bff.Server` package is the BFF's composition root:
-  `AddIdentityBff(configuration)` composes the shared-state (in-process by default), events, secrets, JOSE, JWT,
-  protocol-client and BFF libraries and binds the `Bff` section, and `IIdentityBffBuilder` exposes each library's
-  builder, such as `SharedStateLibraryBuilder.AddValkey(configuration)` for several replicas, as `AddIdentityServer()`
-  does for the OP. The composition refuses an empty or wildcard `AllowedHosts` at startup unless
-  `LocalDevelopment:Enabled` is set. The host registers the key rings its configuration names
-  ([#413](https://github.com/NCodeGroup/Identity/issues/413),
+  `AddIdentityBff(configuration)` composes the events, secrets, JOSE, JWT, protocol-client and BFF libraries and binds
+  the `Bff` section, and `IIdentityBffBuilder` exposes each library's builder, as `AddIdentityServer()` does for the OP.
+  The composition refuses an empty or wildcard `AllowedHosts` at startup unless `LocalDevelopment:Enabled` is set. The
+  host registers the key rings its configuration names ([#413](https://github.com/NCodeGroup/Identity/issues/413),
   [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
 
 - **The BFF releases a refresh lease only by the owner token its winner holds.**
@@ -3173,36 +3171,6 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1401](docs/decisions/1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md),
   [#21](https://github.com/NCodeGroup/Identity/issues/21), [audit records](docs/audit-records.md)).
 
-- **Several replicas share their expiring keys, values and indexes through Valkey.**
-  `NCode.Identity.SharedState.Abstractions` defines `IExpiringKeySet`, an atomic add-if-absent set of expiring keys;
-  `NCode.Identity.SharedState` provides the in-process adapter `AddIdentityServer()` registers by default (correct for
-  one replica), and the opt-in `NCode.Identity.SharedState.Valkey` package adds
-  `SharedStateLibraryBuilder.AddValkey(configuration)`, which takes the Valkey connection as the
-  `ConnectionStrings:valkey` connection string or as the `ValkeyConnection` parts and binds the `Valkey` section
-  (`KeyPrefix`) strictly; the adapter appends the deployment that `SharedStateOptions` names to that prefix, and the
-  server's `AddConfiguration` names `Cell:Name` as the deployment, so a cell's keys start `ncode-identity:{cell}:` and
-  cells that share one Valkey share no key or channel, whichever host composes the server with the adapter. Without a
-  connection it registers nothing; with one, it registers the Valkey adapters and adds a `valkey` health check tagged
-  `ready`. The reference host calls it, and the Aspire AppHost runs a Valkey container and injects the connection
-  string, so local development uses the same adapter as a multi-replica deployment
-  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
-
-- **A shared expiring counter set backs rate limiting.** `NCode.Identity.SharedState.Abstractions` provides
-  `IExpiringCounterSet`: `IncrementAsync(key, expiresWhen)` atomically increments a counter that spans one fixed window
-  and returns its count, and `GetAsync(key)` reads a count. `AddInProcessExpiringCounterSet` registers the in-process
-  default, which `AddIdentityServer` registers beside the in-process key set, and `AddValkey` registers in its place a
-  Valkey adapter that runs `INCR` and `PEXPIRE` as one script, so every replica counts against one counter. It is the
-  foundation of per-tenant rate limiting
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
-  issue [#84](https://github.com/NCodeGroup/Identity/issues/84)).
-
-- **Shared state holds versioned expiring values and membership indexes.** `IExpiringValueSet` stores an opaque,
-  versioned `ExpiringValue` with an atomic take and a compare-and-replace, and `IExpiringIndexSet` keeps expiring
-  membership indexes. `AddInProcessExpiringValueSet` and `AddInProcessExpiringIndexSet` register the in-process
-  adapters, and `AddValkey` registers both Valkey adapters
-  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md),
-  issue [#123](https://github.com/NCodeGroup/Identity/issues/123)).
-
 - **The server sends mail through a queued port and opt-in SMTP and Amazon SES transports.** `IMailSender` queues a
   serializable model through the job dispatcher and refuses a model that no registered `IMailComposer` handles; at each
   delivery attempt the model's composer builds the `MailMessage`, whose bodies and attachments are `MailContent` streams
@@ -3219,19 +3187,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#911](https://github.com/NCodeGroup/Identity/issues/911)).
 
 - **`HealthCheckTags.Readiness` tags every readiness health check.** `NCode.Identity.Registration` publishes the tag
-  (`"ready"`) of every health check that decides whether a replica can serve requests. The Valkey adapter tags its check
-  with it and `MapHealthProbes()`'s `/health/ready` endpoint runs the checks that carry it, so a package that adds a
-  readiness check uses the constant.
-
-- **`IReplicaBroadcaster` and `IReplicaBroadcastHandler` announce a change to every replica.** A replica publishes a
-  message on a channel, and every replica's handlers for that channel receive it, the publisher's included. Delivery is
-  best effort, at most once, and unordered, so a handler is idempotent, and a handler's failure is logged and never
-  reaches the publisher: the in-process broadcaster lets a handler's `OperationCanceledException` through only when the
-  publisher cancelled. `AddInProcessReplicaBroadcaster()` is the default, and `AddIdentityServer` registers it. The
-  Valkey adapter publishes with `PUBLISH` and `SUBSCRIBE` on the key prefix plus the channel, so its access-control user
-  needs both commands. No feature announces through it: changes travel as coordination notifications
-  ([ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md),
-  issue [#240](https://github.com/NCodeGroup/Identity/issues/240)).
+  (`"ready"`) of every health check that decides whether a replica can serve requests. `MapHealthProbes()`'s
+  `/health/ready` endpoint runs the checks that carry it, so a package that adds a readiness check uses the constant.
 
 - **A replica that may have missed a change notification drops what the message would have invalidated.** The change
   notification subscriber calls `IChangeNotificationHandler.HandleResyncAsync` once it subscribes a topic and whenever
@@ -3273,9 +3230,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   `OpenIdMetricAttributes`. `NCode.Identity.OpenId.Authentication` owns the meter
   `OpenIdAuthenticationMetrics.MeterName` and the counter `ncode.identity.rate_limiting.requests` (`{request}`) by
   `ncode.identity.rate_limiting.partition` and `ncode.identity.rate_limiting.result` (`admitted`, `rejected`,
-  `store_unavailable`). `NCode.Identity.SharedState.Valkey` owns the meter `ValkeyMetrics.MeterName` and the histogram
-  `ncode.identity.shared_state.operation.duration` (`s`) of each Valkey round trip by operation, adapter, and
-  `error.type`. The opt-in `NCode.Identity.AspNetCore.OpenTelemetry` package provides
+  `store_unavailable`). The opt-in `NCode.Identity.AspNetCore.OpenTelemetry` package provides
   `AddOpenTelemetryMetrics(configuration)`, which the reference host and the directory host call: the family's meters,
   ASP.NET Core, Kestrel, `System.Net.Http` (bounded attributes only), and the runtime, exported over OTLP when
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the exporter is added to the metrics pipeline only, so logs and traces stay the
@@ -4405,9 +4360,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
   [#940](https://github.com/NCodeGroup/Identity/issues/940)).
 
-- **A tenant's data carries the cell that wrote it.** `Cell:Name` is stamped on audit records and usage rows, it is the
-  tag of the keys a remote key provider creates, and it prefixes every Valkey key, so a cell's records, keys and
-  signals name the cell that produced them.
+- **A tenant's data carries the cell that wrote it.** `Cell:Name` is stamped on audit records and usage rows and is the
+  tag of the keys a remote key provider creates, so a cell's records, keys and signals name the cell that produced them.
 
 - **A tenant has administrators.** `GET`/`POST`/`DELETE /api/tenants/{tenantId}/admins` list, grant and revoke the
   `TenantAdmin` role at the tenant's node, which manages the tenant and everything beneath it and creates its clients,
@@ -6427,12 +6381,11 @@ Until the first stable release, the [Unreleased] section describes the product a
   They are recorded in the tenant's keyspace, under the host's `Coordination:Host` keyspace, with keys that digest the
   request-supplied values, so tenants sharing a provider never collide and a crafted `jti` cannot make a key ambiguous
   or unbounded; if the provider cannot answer, these checks fail closed. A nonce is a record that expires after five
-  minutes and is read to validate it, so a nonce the server never issued is never stored. `ExpiringKeys.Create` in
-  `NCode.Identity.SharedState.Abstractions` builds the same digest for keys in the shared-state port, which a cell's
-  management DPoP replay records use, scoped by the cell's name. `IDPoPProofReplayCache.TryRecordAsync` and
-  `IClientAssertionReplayCache.TryRecordAsync` take the request's `OpenIdContext` as their first parameter. A host that
-  calls `AddIdentityServer()` composes the coordination primitives with `AddIdentityCoordination()`. The server
-  registers no `IDistributedCache`, so a host that resolves one registers its own
+  minutes and is read to validate it, so a nonce the server never issued is never stored.
+  `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the request's
+  `OpenIdContext` as their first parameter. A host that calls `AddIdentityServer()` composes the coordination primitives
+  with `AddIdentityCoordination()`. The server registers no `IDistributedCache`, so a host that resolves one registers
+  its own
   ([ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md),
   [#1196](https://github.com/NCodeGroup/Identity/issues/1196)).
 

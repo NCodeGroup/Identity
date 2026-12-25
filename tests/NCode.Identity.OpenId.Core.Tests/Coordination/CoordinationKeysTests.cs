@@ -1,9 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Coordination;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Coordination;
@@ -38,15 +38,25 @@ public sealed class CoordinationKeysTests
     }
 
     [Fact]
-    public void Create_DigestsTheComponentsAsExpiringKeysDoes()
+    public void Create_DigestsTheLengthPrefixedComponents()
     {
+        // The digest is the base64url SHA-256 of each component's UTF-8 bytes after its big-endian 32-bit length.
         var keyspace = new Keyspace("openid", "tenant-1");
-        var expiringKey = ExpiringKeys.Create("dpop-jti", "tenant-1", "thumbprint", "jti-1");
-        var expectedDigest = expiringKey[(expiringKey.LastIndexOf(':') + 1)..];
 
         var key = CoordinationKeys.Create(keyspace, "dpop-jti", "thumbprint", "jti-1");
 
-        Assert.Equal(expectedDigest, key.Segments[1].Text);
+        Assert.Equal("6d3FJ2y2c-odEn9E4bsRp9hZOTf1riGu0yNI-mkR4Bo", key.Segments[1].Text);
+    }
+
+    [Fact]
+    public void Create_ComponentWithALoneSurrogate_Throws()
+    {
+        var keyspace = new Keyspace("openid", "tenant-1");
+        var loneSurrogate = "\uD800";
+
+        Assert.Throws<EncoderFallbackException>(() =>
+            CoordinationKeys.Create(keyspace, "dpop-jti", loneSurrogate)
+        );
     }
 
     #endregion

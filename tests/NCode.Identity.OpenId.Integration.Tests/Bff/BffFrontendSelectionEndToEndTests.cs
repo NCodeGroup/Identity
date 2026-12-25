@@ -188,10 +188,8 @@ public class BffFrontendSelectionEndToEndTests
             }
         );
 
-        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
+        var coordination = BffTestHost.CreateCoordinationState();
         var serviceCollection = builder.Services;
-        serviceCollection.AddSingleton(keySet);
-        serviceCollection.AddSingleton(valueSet);
         coordination.AddTo(serviceCollection);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             AdminKeyRing,

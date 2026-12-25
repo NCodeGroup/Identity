@@ -23,7 +23,6 @@ using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -53,11 +52,6 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
             .AddOpenIdClientLibrary();
         EventsBuilder = Services.AddEventServices();
 
-        Services
-            .AddSharedStateServices()
-            .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
         BffCoordination.AddSingleNodeCoordination(Services);
         Services.AddSingleton(new Mock<IHostEnvironment>().Object);
     }

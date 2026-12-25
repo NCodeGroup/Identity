@@ -45,7 +45,13 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
     private ChangeNotificationSubscriber CreateSubscriber(
         INotificationService notificationService,
         params IChangeNotificationHandler[] handlers
-    ) => CreateSubscriber(notificationService, new FakeLogger<ChangeNotificationSubscriber>(), TimeSpan.Zero, handlers);
+    ) =>
+        CreateSubscriber(
+            notificationService,
+            new FakeLogger<ChangeNotificationSubscriber>(),
+            TimeSpan.Zero,
+            handlers
+        );
 
     private ChangeNotificationSubscriber CreateSubscriber(
         INotificationService notificationService,
@@ -221,7 +227,9 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
     public async Task ExecuteAsync_WhenStoppedDuringTheRetryBackOff_StopsCleanly()
     {
         var key = Topics.ForTopic(Topic);
-        var attempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var mockNotifications = CreateStrictMock<INotificationService>();
         mockNotifications
             .Setup(x => x.SubscribeAsync(key, null, It.IsAny<CancellationToken>()))

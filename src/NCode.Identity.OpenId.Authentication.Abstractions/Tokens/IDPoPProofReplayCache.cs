@@ -9,9 +9,9 @@ namespace NCode.Identity.OpenId.Authentication.Tokens;
 /// <summary>
 /// Provides single-use (replay) detection for DPoP proof JWTs keyed by the tenant, the proof's bound key thumbprint,
 /// and its <c>jti</c> (<see href="https://datatracker.ietf.org/doc/html/rfc9449#section-11.1">RFC 9449 §11.1</see>).
-/// The default implementation records each proof in the shared <c>IExpiringKeySet</c>, so a proof replayed against
-/// any replica that shares the set is rejected; a deployment that runs several replicas registers a shared adapter for
-/// that set.
+/// The default implementation records each proof as a coordination occurrence, so a proof replayed against any node
+/// that shares the coordination provider is rejected; a deployment that runs several nodes names a networked provider
+/// in <c>Coordination:Provider</c>.
 /// </summary>
 [PublicAPI]
 public interface IDPoPProofReplayCache

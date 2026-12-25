@@ -9,11 +9,13 @@ using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Bff.Auditing;
 using NCode.Identity.Bff.Cookies;
 using NCode.Identity.Bff.Diagnostics;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tests.Frontends;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.OpenId;
@@ -29,18 +31,15 @@ public class DefaultBffUserTokenServiceTests : BaseTests
 
     private static string Handle { get; } = new('a', 43);
 
-    private static string LeaseKey { get; } =
-        "store-key:" + BffKeyDerivation.Fingerprint("refresh-token");
-
-    private static BffRefreshLease Lease { get; } = new(LeaseKey, "owner-1");
-
     // the wall-clock time a fake-clock call may take before the test gives up
     private static TimeSpan AdvanceDeadline { get; } = TimeSpan.FromSeconds(30);
 
     private static BffTokenRequest UserRequest { get; } = new(BffTokenRequirementNames.User);
 
     private Mock<IBffSessionManager> MockManager { get; }
-    private Mock<IBffSessionStore> MockStore { get; }
+    private ServiceProvider CoordinationProvider { get; }
+    private Mock<BffRefreshLeases> MockRefreshLeases { get; }
+    private BffRefreshLeases RefreshLeases => MockRefreshLeases.Object;
     private Mock<ITokenClient> MockTokenClient { get; }
     private Mock<IBffAuditRecorder> MockRecorder { get; }
     private BffCookies Cookies { get; }
@@ -92,13 +91,25 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         Cookies = new BffCookies(timeProvider);
         Frontends = BffTestFrontends.CreateCatalog();
         Resolver = new BffSessionResolver(MockManager.Object, Cookies, [], Frontends, timeProvider);
-        MockStore = CreateStrictMock<IBffSessionStore>();
+        CoordinationProvider = BffCoordination.CreateServiceProvider(timeProvider);
+        var leases = CoordinationProvider.GetRequiredService<ILeaseService>();
+        var records = CoordinationProvider.GetRequiredService<IRecordService>();
+        var hostOptions = BffCoordination.CreateHostOptions();
+        MockRefreshLeases = new Mock<BffRefreshLeases>(
+            MockBehavior.Loose,
+            leases,
+            records,
+            hostOptions
+        )
+        {
+            CallBase = true,
+        };
         MockTokenClient = CreateStrictMock<ITokenClient>();
         var mockRecorder = CreateStrictMock<IBffAuditRecorder>();
         MockRecorder = mockRecorder;
         Service = new DefaultBffUserTokenService(
             MockManager.Object,
-            new BffInstrumentedSessionStore(MockStore.Object, Metrics),
+            RefreshLeases,
             MockTokenClient.Object,
             new BffRefreshLocks(),
             Metrics,
@@ -117,6 +128,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             Parent.Dispose();
             RefreshCollector.Dispose();
             MetricsProvider.Dispose();
+            CoordinationProvider.Dispose();
         }
 
         base.Dispose(disposing);
@@ -274,7 +286,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         const string resource = "https://api.example";
         MockTokenClient
             .Setup(x =>
@@ -326,10 +337,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 }
             )
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -361,16 +368,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         MockManager
             .Setup(x => x.LoadAsync(Handle, It.IsAny<CancellationToken>()))
             .ReturnsAsync(state)
-            .Verifiable();
-        MockStore
-            .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(
-                    LeaseKey,
-                    Now.AddSeconds(40),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync((BffRefreshLease?)Lease)
             .Verifiable();
         const string resource = "https://api.example";
         MockTokenClient
@@ -424,10 +421,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 }
             )
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -449,7 +442,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -492,10 +484,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 }
             )
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -515,7 +503,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -552,10 +539,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 ) => ValueTask.FromResult(update(current))
             )
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -564,10 +547,15 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         );
 
         Assert.True(result.IsSuccess);
-        MockStore.Verify(
-            x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None),
-            Times.Once
+        // the lease expired during the refresh, so the next holder takes it
+        var duration = TimeSpan.FromMinutes(1);
+        var next = await RefreshLeases.TryAcquireAsync(
+            "store-key",
+            "refresh-token",
+            duration,
+            CancellationToken.None
         );
+        Assert.NotNull(next);
     }
 
     [Fact]
@@ -576,7 +564,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -610,10 +597,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 }
             )
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -633,7 +616,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         var response = new TokenResponse
         {
             AccessToken = "new-access",
@@ -674,8 +656,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             )
             .Verifiable();
         var releaseFailure = new BffStoreUnavailableException("The release failed.");
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
+        MockRefreshLeases
+            .Setup(x => x.ReleaseAsync(It.IsAny<BffRefreshHold>(), CancellationToken.None))
             .Returns(() => ValueTask.FromException(releaseFailure))
             .Verifiable();
 
@@ -697,7 +679,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         var response = new TokenResponse
         {
             AccessToken = "new-access",
@@ -728,8 +709,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             .Returns(() => ValueTask.FromException<BffSessionState?>(writeBackFailure))
             .Verifiable();
         var releaseFailure = new BffStoreUnavailableException("The release failed.");
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
+        MockRefreshLeases
+            .Setup(x => x.ReleaseAsync(It.IsAny<BffRefreshHold>(), CancellationToken.None))
             .Returns(() => ValueTask.FromException(releaseFailure))
             .Verifiable();
 
@@ -785,7 +766,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             .SetupSequence(x => x.LoadAsync(Handle, CancellationToken.None))
             .ReturnsAsync(state)
             .ReturnsAsync(fresh);
-        SetupLeaseLost();
+        await HoldLeaseElsewhereAsync(CancellationToken.None);
 
         var result = await AdvanceUntilCompletedAsync(
             service.GetAccessTokenAsync(
@@ -814,35 +795,17 @@ public class DefaultBffUserTokenServiceTests : BaseTests
     [Fact]
     public async Task GetAccessTokenAsync_LostLeaseThenChangedRefreshToken_RefreshesWithNewToken()
     {
-        var service = CreateWaitingService();
+        // the default lease outlasts the advancing clock
+        var service = Service;
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         var changed = CreateState("changed-refresh");
         MockManager
             .SetupSequence(x => x.LoadAsync(Handle, CancellationToken.None))
             .ReturnsAsync(state)
+            .ReturnsAsync(changed)
             .ReturnsAsync(changed);
-        SetupLeaseLost();
-        var changedLeaseKey = "store-key:" + BffKeyDerivation.Fingerprint("changed-refresh");
-        MockStore
-            .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(
-                    changedLeaseKey,
-                    It.IsAny<DateTimeOffset>(),
-                    CancellationToken.None
-                )
-            )
-            .ReturnsAsync((BffRefreshLease?)new BffRefreshLease(changedLeaseKey, "owner-2"))
-            .Verifiable();
-        MockStore
-            .Setup(x =>
-                x.ReleaseRefreshLeaseAsync(
-                    new BffRefreshLease(changedLeaseKey, "owner-2"),
-                    CancellationToken.None
-                )
-            )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
+        await HoldLeaseElsewhereAsync(CancellationToken.None);
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -906,11 +869,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
             .ReturnsAsync(state)
             .Verifiable();
-        SetupLeaseLost();
-        MockStore
-            .Setup(x => x.IsRefreshLeaseHeldAsync(LeaseKey, CancellationToken.None))
-            .ReturnsAsync(true)
-            .Verifiable();
+        await HoldLeaseElsewhereAsync(CancellationToken.None);
 
         var result = await AdvanceUntilCompletedAsync(
             service.GetAccessTokenAsync(
@@ -1016,7 +975,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -1036,10 +994,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                     CancellationToken.None
                 )
             )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
@@ -1062,7 +1016,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -1084,10 +1037,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
 
         var result = await Service.GetAccessTokenAsync(
             CreateScope(httpContext),
@@ -1103,7 +1052,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
     private void SetupFailedRefresh(BffSessionState state, HttpContext httpContext, string error)
     {
         SetupReload(state);
-        SetupLeaseAcquired();
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -1120,23 +1068,118 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(Lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
     }
 
-    private void SetupLeaseLost() =>
-        MockStore
+    [Fact]
+    public async Task GetAccessTokenAsync_TwoNodesRefreshConcurrently_PresentsTheRefreshTokenOnce()
+    {
+        var current = CreateState("refresh-token");
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var response = new TokenResponse
+        {
+            AccessToken = "new-access",
+            TokenType = "Bearer",
+            RefreshToken = "rotated",
+            ExpiresIn = 300,
+        };
+        MockManager
+            .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
+            .Returns(() => ValueTask.FromResult<BffSessionState?>(current));
+        MockTokenClient
             .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(
-                    LeaseKey,
-                    It.IsAny<DateTimeOffset>(),
+                x.RequestTokenAsync(
+                    It.IsAny<ClientRegistration>(),
+                    It.IsAny<RefreshTokenRequest>(),
                     CancellationToken.None
                 )
             )
-            .ReturnsAsync((BffRefreshLease?)null)
-            .Verifiable();
+            .Returns(async () =>
+            {
+                await gate.Task;
+                return new TokenResult(response);
+            });
+        MockManager
+            .Setup(x =>
+                x.UpdateAsync(
+                    It.IsAny<BffSessionState>(),
+                    It.IsAny<Func<BffSessionState, BffSessionState?>>(),
+                    CancellationToken.None
+                )
+            )
+            .Returns(
+                (
+                    BffSessionState state,
+                    Func<BffSessionState, BffSessionState?> update,
+                    CancellationToken _
+                ) =>
+                {
+                    current = update(state) ?? current;
+                    return ValueTask.FromResult<BffSessionState?>(current);
+                }
+            );
+        var firstContext = CreateHttpContext(current);
+        var secondContext = CreateHttpContext(current);
+        var firstScope = CreateScope(firstContext);
+        var secondScope = CreateScope(secondContext);
+        var other = CreateNode();
+
+        var firstCall = Service.GetAccessTokenAsync(
+            firstScope,
+            UserRequest,
+            CancellationToken.None
+        );
+        var secondCall = other.GetAccessTokenAsync(
+            secondScope,
+            UserRequest,
+            CancellationToken.None
+        );
+        gate.SetResult();
+        var first = await AdvanceUntilCompletedAsync(firstCall, CancellationToken.None);
+        var second = await AdvanceUntilCompletedAsync(secondCall, CancellationToken.None);
+
+        Assert.True(first.IsSuccess);
+        Assert.True(second.IsSuccess);
+        MockTokenClient.Verify(
+            x =>
+                x.RequestTokenAsync(
+                    It.IsAny<ClientRegistration>(),
+                    It.IsAny<TokenRequest>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    // another node holds the lease on the session's refresh token for longer than any test waits
+    private async ValueTask HoldLeaseElsewhereAsync(CancellationToken cancellationToken)
+    {
+        var duration = TimeSpan.FromMinutes(5);
+        var hold = await RefreshLeases.TryAcquireAsync(
+            "store-key",
+            "refresh-token",
+            duration,
+            cancellationToken
+        );
+        Assert.NotNull(hold);
+    }
+
+    // a service with its own local locks acts as another node over the same coordination provider
+    private DefaultBffUserTokenService CreateNode()
+    {
+        var refreshLocks = new BffRefreshLocks();
+        var logger = CreateLooseMock<ILogger<DefaultBffUserTokenService>>().Object;
+        return new DefaultBffUserTokenService(
+            MockManager.Object,
+            RefreshLeases,
+            MockTokenClient.Object,
+            refreshLocks,
+            Metrics,
+            MockRecorder.Object,
+            Frontends,
+            TimeProvider,
+            logger
+        );
+    }
 
     private static BffTokenRequest CreateRequest(string resource) =>
         new(BffTokenRequirementNames.User) { Resource = resource, Scope = "read" };
@@ -1175,7 +1218,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var timeProvider = TimeProvider;
         return new DefaultBffUserTokenService(
             MockManager.Object,
-            new BffInstrumentedSessionStore(MockStore.Object, Metrics),
+            RefreshLeases,
             MockTokenClient.Object,
             new BffRefreshLocks(),
             Metrics,
@@ -1190,14 +1233,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         MockManager
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
             .ReturnsAsync(state)
-            .Verifiable();
-
-    private void SetupLeaseAcquired() =>
-        MockStore
-            .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(LeaseKey, Now.AddSeconds(40), CancellationToken.None)
-            )
-            .ReturnsAsync((BffRefreshLease?)Lease)
             .Verifiable();
 
     #endregion

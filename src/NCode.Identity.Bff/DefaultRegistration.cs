@@ -156,6 +156,7 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<BffJwksHandler>();
 
             serviceCollection.TryAddSingleton<BffRefreshLocks>();
+            serviceCollection.TryAddSingleton<BffRefreshLeases>();
             serviceCollection.TryAddSingleton<BffTokenContexts>();
             serviceCollection.TryAddSingleton<IBffUserTokenService, DefaultBffUserTokenService>();
             serviceCollection.TryAddSingleton<BffGrantClient>();

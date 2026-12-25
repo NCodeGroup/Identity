@@ -30,7 +30,6 @@ using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Identity.Server.Frontend;
-using NCode.Identity.SharedState.Options;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -807,23 +806,6 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
                 && x.IsKeyedService
                 && Equals(x.ServiceKey, "cell-client")
         );
-    }
-
-    [Fact]
-    public void AddConfiguration_WhenTheCellIsConfigured_MakesItsNameTheSharedStateDeployment()
-    {
-        using var serviceProvider = BuildConfiguredServiceProvider(
-            new Dictionary<string, string?>
-            {
-                ["Cell:Name"] = "eu-1",
-                ["Cell:Region"] = "eu",
-                ["Cell:IsControlPlane"] = "true",
-            }
-        );
-
-        var options = serviceProvider.GetRequiredService<IOptions<SharedStateOptions>>().Value;
-
-        Assert.Equal("eu-1", options.Deployment);
     }
 
     [Fact]

@@ -3,12 +3,14 @@
 
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Coordination;
+using NCode.Identity.OpenId.Logging;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Coordination;
@@ -43,16 +45,17 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
     private ChangeNotificationSubscriber CreateSubscriber(
         INotificationService notificationService,
         params IChangeNotificationHandler[] handlers
+    ) => CreateSubscriber(notificationService, new FakeLogger<ChangeNotificationSubscriber>(), TimeSpan.Zero, handlers);
+
+    private ChangeNotificationSubscriber CreateSubscriber(
+        INotificationService notificationService,
+        FakeLogger<ChangeNotificationSubscriber> logger,
+        TimeSpan retryDelay,
+        params IChangeNotificationHandler[] handlers
     ) =>
-        new(
-            notificationService,
-            Topics,
-            handlers,
-            TimeProvider,
-            NullLogger<ChangeNotificationSubscriber>.Instance
-        )
+        new(notificationService, Topics, handlers, TimeProvider, logger)
         {
-            RetryDelay = TimeSpan.Zero,
+            RetryDelay = retryDelay,
         };
 
     private static async IAsyncEnumerable<Notification> StreamAsync(
@@ -144,7 +147,13 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
             )
             .Verifiable();
         var handler = new RecordingHandler(Topic);
-        using var subscriber = CreateSubscriber(mockNotifications.Object, handler);
+        var logger = new FakeLogger<ChangeNotificationSubscriber>();
+        using var subscriber = CreateSubscriber(
+            mockNotifications.Object,
+            logger,
+            TimeSpan.Zero,
+            handler
+        );
 
         await subscriber.StartAsync(CancellationToken.None);
 
@@ -152,6 +161,7 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
         Assert.Equal(["resync", "resync"], received);
         await subscriber.StopAsync(CancellationToken.None);
         Assert.Equal(2, attempts);
+        AssertSingleWarning(logger, EventIds.ChangeNotificationSubscriptionFailed);
     }
 
     [Fact]
@@ -159,7 +169,14 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
     {
         var failingHandler = new RecordingHandler(Topic) { FailMessages = true };
         var handler = new RecordingHandler(Topic);
-        using var subscriber = CreateSubscriber(SharedNotifications, failingHandler, handler);
+        var logger = new FakeLogger<ChangeNotificationSubscriber>();
+        using var subscriber = CreateSubscriber(
+            SharedNotifications,
+            logger,
+            TimeSpan.Zero,
+            failingHandler,
+            handler
+        );
         var notifier = new ChangeNotifier(SharedNotifications, Topics);
         await subscriber.StartAsync(CancellationToken.None);
         await handler.TakeAsync(1);
@@ -170,9 +187,106 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
         var received = await handler.TakeAsync(2);
         Assert.Equal(["message:tenant-1", "message:tenant-2"], received);
         await subscriber.StopAsync(CancellationToken.None);
+        var failures = logger
+            .Collector.GetSnapshot()
+            .Where(x => x.Id.Id == EventIds.ChangeNotificationHandlerFailed)
+            .ToList();
+        Assert.Equal(2, failures.Count);
+        Assert.All(failures, x => Assert.Equal(LogLevel.Warning, x.Level));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenAHandlerFailsOnAResync_StillResyncsTheOtherHandlers()
+    {
+        var failingHandler = new RecordingHandler(Topic) { FailResyncs = true };
+        var handler = new RecordingHandler(Topic);
+        var logger = new FakeLogger<ChangeNotificationSubscriber>();
+        using var subscriber = CreateSubscriber(
+            SharedNotifications,
+            logger,
+            TimeSpan.Zero,
+            failingHandler,
+            handler
+        );
+
+        await subscriber.StartAsync(CancellationToken.None);
+
+        var received = await handler.TakeAsync(1);
+        Assert.Equal(["resync"], received);
+        await subscriber.StopAsync(CancellationToken.None);
+        AssertSingleWarning(logger, EventIds.ChangeNotificationHandlerFailed);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenStoppedDuringTheRetryBackOff_StopsCleanly()
+    {
+        var key = Topics.ForTopic(Topic);
+        var attempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mockNotifications = CreateStrictMock<INotificationService>();
+        mockNotifications
+            .Setup(x => x.SubscribeAsync(key, null, It.IsAny<CancellationToken>()))
+            .Returns(
+                (CoordinationKey _, OperationOptions? _, CancellationToken token) =>
+                {
+                    attempted.TrySetResult();
+                    return StreamAsync([], fail: true, token);
+                }
+            )
+            .Verifiable();
+        using var subscriber = CreateSubscriber(
+            mockNotifications.Object,
+            new FakeLogger<ChangeNotificationSubscriber>(),
+            TimeSpan.FromHours(1),
+            new RecordingHandler(Topic)
+        );
+        await subscriber.StartAsync(CancellationToken.None);
+        await attempted.Task.WaitAsync(WaitTimeout);
+
+        await subscriber.StopAsync(CancellationToken.None).WaitAsync(WaitTimeout);
+
+        mockNotifications.Verify(
+            x => x.SubscribeAsync(key, null, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenStoppedWhileAHandlerRuns_LogsNoFailure()
+    {
+        var blockingHandler = new RecordingHandler(Topic) { BlockMessages = true };
+        var logger = new FakeLogger<ChangeNotificationSubscriber>();
+        using var subscriber = CreateSubscriber(
+            SharedNotifications,
+            logger,
+            TimeSpan.Zero,
+            blockingHandler
+        );
+        var notifier = new ChangeNotifier(SharedNotifications, Topics);
+        await subscriber.StartAsync(CancellationToken.None);
+        await blockingHandler.TakeAsync(1);
+        await notifier.PublishAsync(Topic, "tenant-1", CancellationToken.None);
+        await blockingHandler.Entered.Task.WaitAsync(WaitTimeout);
+
+        await subscriber.StopAsync(CancellationToken.None).WaitAsync(WaitTimeout);
+
+        Assert.DoesNotContain(
+            logger.Collector.GetSnapshot(),
+            x =>
+                x.Id.Id == EventIds.ChangeNotificationHandlerFailed
+                || x.Id.Id == EventIds.ChangeNotificationSubscriptionFailed
+        );
     }
 
     #endregion
+
+    private static void AssertSingleWarning(
+        FakeLogger<ChangeNotificationSubscriber> logger,
+        int eventId
+    )
+    {
+        var entry = Assert.Single(logger.Collector.GetSnapshot(), x => x.Id.Id == eventId);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+    }
 
     /// <summary>
     /// Records what reaches a handler, in order, so a test can wait for each delivery.
@@ -184,6 +298,13 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
         public string Topic { get; } = topic;
 
         public bool FailMessages { get; init; }
+
+        public bool FailResyncs { get; init; }
+
+        public bool BlockMessages { get; init; }
+
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async ValueTask<IReadOnlyList<string>> TakeAsync(
             int count,
@@ -202,17 +323,25 @@ public sealed class ChangeNotificationSubscriberTests : BaseTests, IAsyncLifetim
             return received;
         }
 
-        public ValueTask HandleAsync(string message, CancellationToken cancellationToken)
+        public async ValueTask HandleAsync(string message, CancellationToken cancellationToken)
         {
             if (FailMessages)
                 throw new InvalidOperationException("The handler failed.");
 
+            if (BlockMessages)
+            {
+                Entered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
             Received.Writer.TryWrite("message:" + message);
-            return ValueTask.CompletedTask;
         }
 
         public ValueTask HandleResyncAsync(CancellationToken cancellationToken)
         {
+            if (FailResyncs)
+                throw new InvalidOperationException("The handler failed.");
+
             Received.Writer.TryWrite("resync");
             return ValueTask.CompletedTask;
         }

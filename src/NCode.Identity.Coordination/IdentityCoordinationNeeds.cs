@@ -36,10 +36,10 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.client-assertion-replay", Primitives.Occurrence);
 
     /// <summary>
-    /// Gets the need that any node recognizes a DPoP nonce the server issued.
+    /// Gets the need that any node recognizes a DPoP nonce the server issued, which a record holds until it expires.
     /// </summary>
     public static FeatureRequirement DPoPNonce { get; } =
-        Linearizable("identity.dpop-nonce", Primitives.Occurrence);
+        Linearizable("identity.dpop-nonce", Primitives.Record);
 
     /// <summary>
     /// Gets the need that a login transaction is redeemed exactly once.

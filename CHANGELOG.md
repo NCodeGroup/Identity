@@ -3172,7 +3172,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1401](docs/decisions/1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md),
   [#21](https://github.com/NCodeGroup/Identity/issues/21), [audit records](docs/audit-records.md)).
 
-- **Several replicas share DPoP nonces and single-use records through Valkey.**
+- **Several replicas share their expiring keys, values and indexes through Valkey.**
   `NCode.Identity.SharedState.Abstractions` defines `IExpiringKeySet`, an atomic add-if-absent set of expiring keys;
   `NCode.Identity.SharedState` provides the in-process adapter `AddIdentityServer()` registers by default (correct for
   one replica), and the opt-in `NCode.Identity.SharedState.Valkey` package adds
@@ -5491,10 +5491,11 @@ Until the first stable release, the [Unreleased] section describes the product a
   in the future, matching `nbf` (FAPI 2.0 §5.3.2.1). A client assertion whose header or payload decodes to a JSON array,
   string or number is answered with `400` `invalid_client`, like any other malformed assertion.
 
-- **A DPoP proof or client assertion is accepted once, across every replica.** The replay stores record a DPoP proof or
-  a `private_key_jwt` / `client_secret_jwt` assertion with one atomic add-if-absent, so two concurrent presentations of
-  the same one cannot both pass, and with Valkey configured the record holds across every replica
-  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+- **A DPoP proof or client assertion is accepted once, across every node.** The replay stores record a DPoP proof or a
+  `private_key_jwt` / `client_secret_jwt` assertion as an NCode.Coordination occurrence, so two concurrent presentations
+  of the same one cannot both pass, and with a networked `Coordination:Provider` the record holds across every node
+  ([ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md),
+  [#1196](https://github.com/NCodeGroup/Identity/issues/1196)).
 
 - **A client's public keys have one source and are imported under one policy.** A client's keys are the keys stored for
   it (registered by value at dynamic client registration or imported through the management API) or, when it has a
@@ -6418,15 +6419,18 @@ Until the first stable release, the [Unreleased] section describes the product a
   event with nothing to write omit `details` entirely; `BffAuditEvent` and `SubjectAuthenticationAuditEvent` use it
   (issue [#385](https://github.com/NCodeGroup/Identity/issues/385)).
 
-- **DPoP nonces and the DPoP-proof and client-assertion replay records live in the shared-state port, scoped by
-  tenant.** They are recorded in `IExpiringKeySet` under keys that name the tenant and digest the request-supplied
-  values, so tenants sharing a store never collide and a crafted `jti` cannot make a key ambiguous or unbounded; if the
-  store is unreachable, these checks fail closed. The keys are built by `ExpiringKeys.Create` in
-  `NCode.Identity.SharedState.Abstractions`, which a cell's management DPoP replay records use too, scoped by the
-  cell's name. `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the
-  request's `OpenIdContext` as their first parameter. The server registers no `IDistributedCache`, so a host that
-  resolves one registers its own
-  ([ADR-1164](docs/decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+- **DPoP nonces and the DPoP-proof and client-assertion replay records live in NCode.Coordination, scoped by tenant.**
+  They are recorded in the tenant's keyspace, under the host's `Coordination:Host` keyspace, with keys that digest the
+  request-supplied values, so tenants sharing a provider never collide and a crafted `jti` cannot make a key ambiguous
+  or unbounded; if the provider cannot answer, these checks fail closed. A nonce is a record that expires after five
+  minutes and is read to validate it, so a nonce the server never issued is never stored. `ExpiringKeys.Create` in
+  `NCode.Identity.SharedState.Abstractions` builds the same digest for keys in the shared-state port, which a cell's
+  management DPoP replay records use, scoped by the cell's name. `IDPoPProofReplayCache.TryRecordAsync` and
+  `IClientAssertionReplayCache.TryRecordAsync` take the request's `OpenIdContext` as their first parameter. A host that
+  calls `AddIdentityServer()` composes the coordination primitives with `AddIdentityCoordination()`. The server
+  registers no `IDistributedCache`, so a host that resolves one registers its own
+  ([ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md),
+  [#1196](https://github.com/NCodeGroup/Identity/issues/1196)).
 
 - **Session creation and termination are audited and logged.** `IAuditEventRecorder.RecordSessionCreatedAsync` and
   `RecordSessionTerminatedAsync` record the `session.created` and `session.terminated` events (issue

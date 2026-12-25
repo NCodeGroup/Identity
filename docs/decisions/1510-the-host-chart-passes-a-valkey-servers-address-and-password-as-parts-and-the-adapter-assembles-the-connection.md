@@ -72,6 +72,4 @@ the `ConfigurationOptions` from the parts itself, so a password stays a password
   connection
 - [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md):
   The host chart deploys the server and an opt-in management console and refuses unsafe releases
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
-  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters
 - `charts/ncode-identity-host`

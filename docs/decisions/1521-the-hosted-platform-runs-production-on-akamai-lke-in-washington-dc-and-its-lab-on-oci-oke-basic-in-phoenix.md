@@ -15,8 +15,8 @@ published chart and images
 principles ([ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)). Forces:
 
 - **The must-haves.** Kubernetes, on at least three nodes in production; Traefik behind one L4 load balancer that passes
-  TLS through, so mutual TLS reaches the proxy; PostgreSQL as the system of record; Valkey for shared state
-  ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md));
+  TLS through, so mutual TLS reaches the proxy; PostgreSQL as the system of record; Valkey as the coordination provider
+  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md));
   a root key in a key management service
   ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md));
   and monthly billing.
@@ -133,10 +133,10 @@ cluster; the lab runs on OCI OKE Basic in Phoenix inside the free allowance; AWS
   artifacts and the support tiers.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md): the operating
   principles and the accepted single points of failure.
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
-  Valkey for the state every replica sees.
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md): the
   root key in a key management service.
+- [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
+  Valkey as the coordination provider every replica shares.
 - [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md):
   the multi-arch images that the arm64 lab and the amd64 production run.
 - [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md):

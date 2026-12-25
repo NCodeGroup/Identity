@@ -41,9 +41,7 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
    its default, and `AddMimeMailTransport<TTransport>`, which registers such a transport as the host's one transport
    with the factory and the `TimeProvider` that dates its messages; each transport takes the factory by constructor
    injection. `NCode.Identity.Mail.Smtp` holds `AddSmtpMailTransport` over MailKit, and `NCode.Identity.Mail.AmazonSes`
-   holds `AddAmazonSesMailTransport` over the AWS SDK's Amazon SES v2 client. Each transport is an opt-in adapter, as
-   the Valkey adapter is
-   ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+   holds `AddAmazonSesMailTransport` over the AWS SDK's Amazon SES v2 client. Each transport is an opt-in adapter.
 2. **The message.** A `MailMessage` is a send-only request that owns its content, and whoever delivers it disposes it.
    Its addresses are `From`, `FromDisplayName`, `Sender`, `ReplyTo`, `To`, `Cc` and `Bcc`. Its headers are `Subject`,
    `Date`, `MessageId`, `InReplyTo`, `References`, `Priority` and `Importance`, which are closed enums fixed by
@@ -144,8 +142,6 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
 
 - [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) —
   options are validated at start
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md) —
-  ports with in-process and Valkey adapters
 - [ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md) —
   telemetry attributes
 - [ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md) —

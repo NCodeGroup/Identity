@@ -32,7 +32,7 @@ guarded call answers `401`. A push changes only how soon a stale page clears.
 session is gone is the signal, and a frontend that wants a prompt answer polls `GET /bff/user` and shares what it learns
 between tabs.**
 
-1. **No push endpoint.** The BFF maps no server-sent-events or WebSocket endpoint and adds no shared-state primitive for
+1. **No push endpoint.** The BFF maps no server-sent-events or WebSocket endpoint and adds no coordination primitive for
    one.
 2. **The signal.** A guarded API call or `GET /bff/user` without a live session answers `401` with the
    `session_required` problem type, never a redirect. That answer holds on every replica as soon as the session record
@@ -54,10 +54,10 @@ between tabs.**
 ## Options considered
 
 - **Server-sent events.** Rejected: each tab holds a connection, and the six connections that HTTP/1.1 allows per origin
-  starve the application when a few tabs are open. The endpoint needs a pub/sub primitive in SharedState, or per-stream
-  polling of the session store, which costs as much as client polling. It needs a shared per-session connection counter
-  to stay bounded, `EventSource` cannot send the anti-forgery header, and proxies that buffer or cut idle streams break
-  it.
+  starve the application when a few tabs are open. The endpoint needs a coordination notification per session, or
+  per-stream polling of the session store, which costs as much as client polling. It needs a shared per-session
+  connection counter to stay bounded, `EventSource` cannot send the anti-forgery header, and proxies that buffer or cut
+  idle streams break it.
 - **WebSockets.** Rejected: the same costs as server-sent events, plus a second protocol to guard and to proxy.
 - **`BroadcastChannel` alone.** Rejected: it tells tabs of the same browser about a logout or a `401` that one of them
   saw, and never learns of a back-channel logout, an expired idle window or a failed refresh. It is part of the pattern
@@ -69,7 +69,7 @@ between tabs.**
 
 ## Consequences
 
-- The BFF adds no endpoint and no shared-state primitive, and a replica holds no connection per tab.
+- The BFF adds no endpoint and no coordination primitive, and a replica holds no connection per tab.
 - A frontend chooses how fresh its signed-in state is: no polling, a probe at the expiry times, a poll at an interval, or
   any mix.
 - Telling other open tabs that the session ended is the frontend's work; a tab that does nothing learns it from its next

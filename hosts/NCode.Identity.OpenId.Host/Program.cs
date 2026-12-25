@@ -18,7 +18,6 @@ using NCode.Identity.OpenId.Setup;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Server;
 using NCode.Identity.Server.Recovery;
-using NCode.Identity.SharedState.Valkey;
 using NCode.Secrets.AwsKms;
 using NCode.Secrets.AzureKeyVault;
 using NCode.Secrets.GoogleCloudKms;
@@ -129,11 +128,6 @@ identityServer.AddConfiguration(configuration, openIdOptionsSectionName);
 // publish this deployment's coordinates (API base, issuer, client id, feature flags, branding) to the tier-agnostic
 // bundles via MapFrontendBootstrap below.
 identityServer.AddFrontendBootstrap(configuration);
-
-// Shared state every replica must see — DPoP nonces and the single-use records of DPoP proofs and client assertions —
-// goes to Valkey when the 'valkey' connection string is configured (the AppHost injects it), and otherwise stays
-// in-process, which is correct only for a single replica (ADR-1164).
-identityServer.SharedStateLibraryBuilder.AddValkey(configuration);
 
 // Coordination binds every primitive to the provider 'Coordination:Provider' names and fails the host's start when that
 // provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).

@@ -6,19 +6,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.AwsKms.Options;
 using NCode.Identity.Server;
-using NCode.Identity.SharedState.Valkey;
-using NCode.Identity.SharedState.Valkey.Options;
 using NCode.Secrets.GoogleCloudKms.Options;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests;
 
 /// <summary>
-/// Proves that the identity server's configuration registers the Valkey and key management service adapters and scopes
-/// them to its cell, whichever host composes the server with them: every Valkey key starts with the cell's name, and a
-/// KMS adapter allows only the cell's cloud regions.
+/// Proves that the identity server's configuration registers the key management service adapters and scopes them to its
+/// cell, whichever host composes the server with them: a KMS adapter allows only the cell's cloud regions.
 /// </summary>
-// See ADR-1164 and ADR-1235.
+// See ADR-1235.
 public class CellScopeCompositionTests
 {
     // Every test composes the server for the same control-plane cell, which spans one cloud region.
@@ -39,21 +36,6 @@ public class CellScopeCompositionTests
             .Build();
 
     #region AddConfiguration Tests
-
-    [Fact]
-    public async Task AddConfiguration_ComposedWithValkey_PrefixesEveryKeyWithTheCellName()
-    {
-        var configuration = CreateConfiguration(("ConnectionStrings:valkey", "localhost:6399"));
-        var serviceCollection = new ServiceCollection();
-        var identityServer = serviceCollection.AddIdentityServer();
-        identityServer.AddConfiguration(configuration);
-        identityServer.SharedStateLibraryBuilder.AddValkey(configuration);
-
-        await using var serviceProvider = serviceCollection.BuildServiceProvider();
-        var options = serviceProvider.GetRequiredService<IOptions<ValkeyOptions>>().Value;
-
-        Assert.Equal("ncode-identity:cell-a:", options.KeyPrefix);
-    }
 
     [Fact]
     public async Task AddConfiguration_LimitsTheAwsKmsKeyWrapperToTheCellsCloudRegions()

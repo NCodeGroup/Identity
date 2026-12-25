@@ -15,7 +15,6 @@ using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.Dispatch.Options;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
-using NCode.Identity.SharedState.Valkey.Options;
 using NCode.Secrets.RemoteKeys;
 using Xunit;
 
@@ -121,25 +120,6 @@ public class ProgramTests
 
         Assert.Equal(4, options.MaxConcurrentJobs);
         Assert.Equal(BoundedChannelFullMode.DropOldest, options.FullMode);
-    }
-
-    #endregion
-
-    #region Valkey Tests
-
-    [Fact]
-    public async Task Valkey_WhenConfigured_PrefixesEveryKeyWithTheCellName()
-    {
-        await using var host = new HostApplicationFactory();
-        await using var factory = host.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("ConnectionStrings:valkey", "localhost:6399");
-            builder.UseSetting("Cell:Name", "program-tests");
-        });
-
-        var options = factory.Services.GetRequiredService<IOptions<ValkeyOptions>>().Value;
-
-        Assert.Equal("ncode-identity:program-tests:", options.KeyPrefix);
     }
 
     #endregion

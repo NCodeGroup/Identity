@@ -11,6 +11,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.AspNetCore.Options;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole.Options;
 using NCode.Registration;
 using Xunit;
@@ -50,7 +51,9 @@ public class DefaultRegistrationTests : BaseTests
     private static ServiceCollection CreateServices(string environmentName = "Production")
     {
         var serviceCollection = new ServiceCollection();
+        var coordinationConfiguration = new ConfigurationBuilder().Build();
         serviceCollection.AddLogging();
+        serviceCollection.AddIdentityCoordination(coordinationConfiguration, "management-console");
         serviceCollection.AddSingleton<IHostEnvironment>(
             new TestHostEnvironment { EnvironmentName = environmentName }
         );

@@ -8,10 +8,12 @@ using NCode.Identity.Bff.EndToEnd.BlazorApp;
 using NCode.Identity.Bff.EndToEnd.BlazorApp.Client.Pages;
 using NCode.Identity.Bff.EndToEnd.BlazorApp.Components;
 using NCode.Identity.Bff.Server;
+using NCode.Identity.Coordination;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddIdentityBff(builder.Configuration).BffLibraryBuilder.AddBffBlazorLibrary();
+builder.Services.AddIdentityCoordination(builder.Configuration, "bff");
 builder
     .Services.AddRazorComponents()
     .AddInteractiveServerComponents()

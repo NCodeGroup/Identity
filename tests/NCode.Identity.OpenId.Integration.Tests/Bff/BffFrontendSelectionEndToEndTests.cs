@@ -193,6 +193,7 @@ public class BffFrontendSelectionEndToEndTests
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
         serviceCollection.AddSingleton(indexSet);
+        BffTestHost.AddSharedCoordination(serviceCollection);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             AdminKeyRing,
             (serviceProvider, _) =>

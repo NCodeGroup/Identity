@@ -87,6 +87,7 @@ public class BffEndpointStartupCheckEndToEndTests
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
         serviceCollection.AddSingleton(indexSet);
+        BffTestHost.AddSharedCoordination(serviceCollection);
         serviceCollection.AddIdentityBff(builder.Configuration);
 
         var proxy = serviceCollection

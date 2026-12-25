@@ -8,6 +8,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.SharedState;
 using NCode.Registration;
@@ -41,7 +42,9 @@ public class DefaultRegistrationTests : BaseTests
     private static ServiceCollection CreateServices()
     {
         var serviceCollection = new ServiceCollection();
+        var coordinationConfiguration = new ConfigurationBuilder().Build();
         serviceCollection.AddLogging();
+        serviceCollection.AddIdentityCoordination(coordinationConfiguration, "bff");
         serviceCollection.AddSingleton(CreateLooseMock<IHostEnvironment>().Object);
         return serviceCollection;
     }

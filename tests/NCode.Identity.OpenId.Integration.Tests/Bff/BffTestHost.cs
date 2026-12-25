@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NCode.Coordination;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Endpoints;
@@ -48,6 +49,37 @@ internal sealed class BffTestHost : IAsyncDisposable
     /// Gets the callback URI that the BFF registers at the provider.
     /// </summary>
     public static string CallbackUri { get; } = new Uri(BaseAddress, "bff/callback").AbsoluteUri;
+
+    /// <summary>
+    /// Gets the in-process coordination provider that every BFF host shares as a node of one cluster. A session's
+    /// refresh leases are keyed by its own store key, so the hosts of different tests never meet in it.
+    /// </summary>
+    private static ServiceProvider SharedCoordination { get; } = CreateSharedCoordination();
+
+    private static ServiceProvider CreateSharedCoordination()
+    {
+        var serviceCollection = new ServiceCollection();
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// Registers the shared coordination services in a BFF host.
+    /// </summary>
+    /// <param name="serviceCollection">The host's service collection.</param>
+    public static void AddSharedCoordination(IServiceCollection serviceCollection)
+    {
+        var records = SharedCoordination.GetRequiredService<IRecordService>();
+        var leases = SharedCoordination.GetRequiredService<ILeaseService>();
+        serviceCollection.AddSingleton(records);
+        serviceCollection.AddSingleton(leases);
+        serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = "bff");
+    }
 
     /// <summary>
     /// Creates the shared-state instances that several hosts can share.
@@ -128,6 +160,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
         serviceCollection.AddSingleton(indexSet);
+        AddSharedCoordination(serviceCollection);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             KeyRing,
             (serviceProvider, _) =>

@@ -35,11 +35,11 @@ Brute-force protection is a correctness guard: it must hold while its store is u
 
 ## Decision
 
-**Every handler of a client-authentication method that verifies a credential asks
-`IClientAuthenticationAttemptLimiter` before it verifies one, and counts each credential it refuses; `none`, which
-verifies none, neither asks nor counts. The default limiter counts failures in the shared `IExpiringCounterSet` per
-remote address and per remote address and `client_id`, with limits that hold by default, and refuses a partition at its
-limit until its window ends, the way a rate limit refuses.**
+**Every handler of a client-authentication method that verifies a credential asks `IClientAuthenticationAttemptLimiter`
+before it verifies one, and counts each credential it refuses; `none`, which verifies none, neither asks nor counts. The
+default limiter counts failures in the shared coordination counters per remote address and per remote address and
+`client_id`, with limits that hold by default, and refuses a partition at its limit until its window ends, the way a
+rate limit refuses.**
 
 1. **The seam.** `IClientAuthenticationAttemptLimiter`, in `NCode.Identity.OpenId.Authentication.Abstractions`
    (namespace `NCode.Identity.OpenId.Authentication.Clients`), has `CheckAsync(OpenIdContext, string? clientId,
@@ -95,8 +95,8 @@ limit until its window ends, the way a rate limit refuses.**
    successful authentication clears nothing: clearing would cost a write on every authentication, and a client that
    holds its credential does not fail.
 5. **One read for a clean address, one write per failure.** A failure increments both counters of its window in one
-   `IncrementUntilExceededAsync` batch, address first, with each limit as the batch's limit, so the counter of an
-   address and a `client_id` never exceeds the address's. A check therefore reads the address's counter and reads the
+   `ICounterService.IncrementBatchAsync` batch, address first, with each limit as the batch's limit, so the counter of
+   an address and a `client_id` never exceeds the address's. A check therefore reads the address's counter and reads the
    narrower counter only when the address has at least as many failures as the narrower limit, so a request from an
    address without failures costs one read. The reads are kept on the request (`ClientAuthenticationAttemptState`), so
    the several handlers that examine one request share them.
@@ -154,8 +154,8 @@ limit until its window ends, the way a rate limit refuses.**
 
 - Online guessing of a client's credential is bounded by default, for every method and every endpoint that
   authenticates a client, without a per-`client_id` lockout.
-- Every client authentication from an address costs one read of the shared state, and each failure one batched write;
-  on Valkey each is a round trip.
+- Every client authentication from an address costs one read of the coordination counters, and each failure one batched
+  write; on a networked provider each is a round trip.
 - Every confidential client behind one address shares the address's allowance: an attacker behind a client's NAT
   gateway can make that client wait until the window ends. A public client is never refused. A host behind a reverse
   proxy must trust it through the `ForwardedHeaders` section

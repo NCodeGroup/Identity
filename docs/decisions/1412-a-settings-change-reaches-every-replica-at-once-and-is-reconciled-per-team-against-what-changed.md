@@ -15,23 +15,23 @@ reach every replica at once and then reach the keys and clients that the change 
 
 The settings that bind a tenant are those of its team, so a team is the smallest unit whose tenants share one effective
 settings document above their own. A replica that serves requests keeps the platform, team and tenant in caches, so a
-change must clear them everywhere. The reconciliation has to record what it last reconciled against, take a lease so
-one replica does the work, and read only the tenants a change affects. A broadcast message can be lost, so it is a hint
+change must clear them everywhere. The reconciliation has to record what it last reconciled against, take a lease so one
+replica does the work, and read only the tenants a change affects. A change notification can be lost, so it is a hint
 and never the document.
 
 ## Decision
 
-**A committed settings change is announced to every replica, and a team's tenants and clients are reconciled against
-the team's effective settings, only where the change reaches them.** This record names the platform and team channels,
-the cache lifetime and the per-team reconciliation pass that refine
+**A committed settings change is announced to every replica, and a team's tenants and clients are reconciled against the
+team's effective settings, only where the change reaches them.** This record names the platform and team topics, the
+cache lifetime and the per-team reconciliation pass that refine
 [project-template ADR-0140](project-template/0140-replicas-converge-through-reconciliation.md).
 
 1. **A platform write is applied and announced on its own token.** A committed platform settings write sends
    `PlatformSettingsChangedCommand`. `PlatformSettingsChangedHandler` re-reads the committed document on this replica
-   before the response returns and announces `platform` on the `platform-settings-changed` channel. Every replica's
-   `PlatformSettingsChangeBroadcastHandler` refreshes on a message and on missed messages. Both run on their own
-   bounded token ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), and a
-   failure is logged and never fails the write. The broadcast contract is
+   before the response returns and announces `platform` on the `platform-settings-changed` topic. Every replica's
+   `PlatformSettingsChangeNotificationHandler` refreshes on a message and on a resync. Both run on their own bounded
+   token ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), and a failure is
+   logged and never fails the write. The notification contract is
    [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)'s.
 2. **The message is a hint.** The platform's persisted settings poll on an interval and refresh on demand through
    `OpenIdPlatform.RefreshSettingsAsync`, one refresh at a time. The dependency-free `IMaterializedPlatformRegistry`
@@ -129,8 +129,8 @@ what it was last reconciled against, under a lease.
   through reconciliation
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the platform and the
   team
-- [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md) — replicas announce changes through a broadcast
-  port
+- [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)
+  — replicas announce changes as coordination notifications
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — a committed change is
   applied and announced on its own bounded token
 - [ADR-1416](1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md) —

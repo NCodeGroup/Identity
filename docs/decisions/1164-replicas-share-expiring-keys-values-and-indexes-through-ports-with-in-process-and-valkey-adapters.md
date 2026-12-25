@@ -51,7 +51,7 @@ composition root chooses: in-process for one replica, Valkey for several.**
    a `SharedStateLibrary` marker minted by `AddSharedStateServices()`, and adapters as opt-ins on its builder. The ports
    are `IExpiringKeySet`, `IExpiringValueSet`, `IExpiringIndexSet`, `IExpiringCounterSet`
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)) and
-   `IReplicaBroadcaster`
+   `IReplicaBroadcaster`, through which no feature announces a change
    ([ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
 2. **The key set.** `IExpiringKeySet.TryAddAsync(key, expiresWhen)` atomically adds a key unless it is present and
    unexpired: of any number of concurrent adds for one key, across every replica that shares the set, at most one

@@ -125,7 +125,7 @@ composition root chooses: in-process for one replica, Valkey for several.**
    `{purpose}:{tenant}:{digest}`: the tenant in braces is the key's hash tag
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-a-shared-expiring-counter-set.md)), and the digest
    is the base64url SHA-256 of the length-prefixed UTF-8 components. The DPoP nonce service, the DPoP proof replay cache
-   and the client-assertion replay cache have moved to NCode.Coordination
+   and the client-assertion replay cache record through NCode.Coordination
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
    they key the same digest (of the nonce; the proof's key thumbprint and `jti`; the client identifier and `jti`) in the
    tenant's keyspace. `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the

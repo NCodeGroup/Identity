@@ -1180,11 +1180,11 @@ public class DefaultBffUserTokenServiceTests : BaseTests
 
         // The winner presents the token and finishes without the fake clock moving, so the lease it holds cannot expire
         // while it works; only the loser waits on the clock, and it starts moving once the winner is done.
-        await entered.Task;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         gate.SetResult();
         var firstTask = firstCall.AsTask();
         var secondTask = secondCall.AsTask();
-        await Task.WhenAny(firstTask, secondTask);
+        await Task.WhenAny(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(30));
         var firstPending = new ValueTask<BffTokenResult>(firstTask);
         var first = await AdvanceUntilCompletedAsync(firstPending, CancellationToken.None);
         var secondPending = new ValueTask<BffTokenResult>(secondTask);

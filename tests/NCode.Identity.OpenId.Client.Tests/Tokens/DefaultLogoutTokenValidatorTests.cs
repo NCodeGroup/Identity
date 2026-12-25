@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -13,6 +12,7 @@ using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
+using NCode.Jose.Json;
 using NCode.Jwt;
 using NCode.Jwt.Issuance;
 using NCode.Jwt.Validation;
@@ -101,7 +101,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         return mock;
     }
 
-    private Mock<IRecordService> CreateAcceptingKeySet()
+    private Mock<IRecordService> CreateAcceptingRecordService()
     {
         var mock = CreateStrictMock<IRecordService>();
         mock.Setup(x =>
@@ -142,7 +142,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
 
     private DefaultLogoutTokenValidator CreateValidator(
         Mock<IProviderKeySetResolver>? keySetMock,
-        Mock<IRecordService>? keySet = null,
+        Mock<IRecordService>? recordService = null,
         List<string>? advertised = null,
         Mock<IClientKeyRingProvider>? keyRingMock = null
     )
@@ -161,13 +161,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
 
         keySetMock ??= CreateStrictMock<IProviderKeySetResolver>();
         keyRingMock ??= CreateStrictMock<IClientKeyRingProvider>();
-        keySet ??= CreateStrictMock<IRecordService>();
+        recordService ??= CreateStrictMock<IRecordService>();
 
         var providerJwtValidator = CreateProviderJwtValidator(
             keySetMock.Object,
             keyRingMock.Object
         );
-        return CreateValidator(mockMetadata.Object, providerJwtValidator, keySet.Object);
+        return CreateValidator(mockMetadata.Object, providerJwtValidator, recordService.Object);
     }
 
     private JoseEncryptionCredentials CreateEncryptionCredentials(
@@ -283,7 +283,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenValid_ReturnsIdentifiers()
     {
-        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingKeySet());
+        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingRecordService());
         var expected = DateTimeOffset.UtcNow.AddMinutes(2);
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions(),
@@ -311,7 +311,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var validator = CreateValidator(
             CreateKeySetMock(),
-            CreateAcceptingKeySet(),
+            CreateAcceptingRecordService(),
             keyRingMock: CreateKeyRingMock(EncryptionKey)
         );
         var credentials = CreateEncryptionCredentials(EncryptionKey);
@@ -487,7 +487,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var validator = CreateValidator(
             CreateKeySetMock(),
-            CreateAcceptingKeySet(),
+            CreateAcceptingRecordService(),
             keyRingMock: CreateKeyRingMock(EncryptionKey)
         );
         var credentials = CreateEncryptionCredentials(EncryptionKey);
@@ -760,7 +760,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenUntyped_ReturnsPayload()
     {
-        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingKeySet());
+        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingRecordService());
 
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions { TokenType = string.Empty },
@@ -891,7 +891,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenOnlySid_ReturnsPayload()
     {
-        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingKeySet());
+        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingRecordService());
 
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions { IncludeSub = false },
@@ -913,7 +913,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenOnlySub_ReturnsPayload()
     {
-        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingKeySet());
+        var validator = CreateValidator(CreateKeySetMock(), CreateAcceptingRecordService());
 
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions { IncludeSid = false },
@@ -1154,15 +1154,15 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenAlreadyRecorded_FailsAsReplayed()
     {
-        var keySet = CreateStrictMock<IRecordService>();
+        var recordService = CreateStrictMock<IRecordService>();
         var replayKey = ReplayKeyFor(Issuer, "jti-1");
         var record = new StoredRecord(replayKey, ReadOnlyMemory<byte>.Empty, Revision);
-        keySet
+        recordService
             .Setup(x => x.ReadAsync(replayKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(record)
             .Verifiable();
         var keySetMock = CreateKeySetMock();
-        var validator = CreateValidator(keySetMock, keySet);
+        var validator = CreateValidator(keySetMock, recordService);
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions(),
             CancellationToken.None
@@ -1180,8 +1180,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         Assert.Equal("The logout token has already been handled.", result.FailureReason);
     }
 
-    private static void SetupLookups(Mock<IRecordService> keySet, List<CoordinationKey> lookups) =>
-        keySet
+    private static void SetupLookups(
+        Mock<IRecordService> recordService,
+        List<CoordinationKey> lookups
+    ) =>
+        recordService
             .Setup(x =>
                 x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
             )
@@ -1192,13 +1195,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
             .Verifiable();
 
     private static void SetupRecords(
-        Mock<IRecordService> keySet,
+        Mock<IRecordService> recordService,
         List<(CoordinationKey Key, RecordLifetime Lifetime)> records,
         bool added = true
     )
     {
         var result = added ? RecordWriteResult.Written(Revision) : RecordWriteResult.Conflict;
-        keySet
+        recordService
             .Setup(x =>
                 x.CreateAsync(
                     It.IsAny<CoordinationKey>(),
@@ -1219,22 +1222,22 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
             .Verifiable();
     }
 
-    private DefaultLogoutTokenValidator CreateRecordingValidator(Mock<IRecordService> keySet)
+    private DefaultLogoutTokenValidator CreateRecordingValidator(Mock<IRecordService> recordService)
     {
         var metadataResolver = CreateStrictMock<IProviderMetadataResolver>().Object;
         var keySetResolver = CreateStrictMock<IProviderKeySetResolver>().Object;
         var keyRingProvider = CreateStrictMock<IClientKeyRingProvider>().Object;
         var providerJwtValidator = CreateProviderJwtValidator(keySetResolver, keyRingProvider);
-        return CreateValidator(metadataResolver, providerJwtValidator, keySet.Object);
+        return CreateValidator(metadataResolver, providerJwtValidator, recordService.Object);
     }
 
     [Fact]
     public async Task ValidateAsync_WhenValid_LooksUpTheScopedJtiWithoutRecordingIt()
     {
         var lookups = new List<CoordinationKey>();
-        var keySet = CreateStrictMock<IRecordService>();
-        SetupLookups(keySet, lookups);
-        keySet
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupLookups(recordService, lookups);
+        recordService
             .Setup(x =>
                 x.CreateAsync(
                     It.IsAny<CoordinationKey>(),
@@ -1246,7 +1249,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
             )
             .Verifiable(Times.Never());
         var keySetMock = CreateKeySetMock();
-        var validator = CreateValidator(keySetMock, keySet);
+        var validator = CreateValidator(keySetMock, recordService);
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions(),
             CancellationToken.None
@@ -1313,6 +1316,58 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         );
     }
 
+    [Fact]
+    public async Task ValidateAsync_WhenAnotherNodeRecordedTheToken_FailsAsReplayed()
+    {
+        await using var services = CreateCoordinationServices();
+        var recordService = services.GetRequiredService<IRecordService>();
+        var nodeA = CreateNode(recordService);
+        var nodeB = CreateNode(recordService);
+        var tokenOptions = new LogoutTokenTestOptions();
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
+        var options = new LogoutTokenValidateOptions();
+        var handled = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
+        Assert.True(handled.IsValid, handled.FailureReason);
+        var recorded = await nodeA.TryRecordHandledAsync(
+            Registration,
+            handled,
+            CancellationToken.None
+        );
+        Assert.True(recorded);
+
+        var replayed = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);
+
+        Assert.False(replayed.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.TokenReplayed, replayed.FailureCode);
+        Assert.Equal("The logout token has already been handled.", replayed.FailureReason);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheReplayReadFails_Throws()
+    {
+        var recordService = CreateStrictMock<IRecordService>();
+        recordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .Throws(new InvalidOperationException("store unavailable"))
+            .Verifiable();
+        var validator = CreateValidator(CreateKeySetMock(), recordService);
+        var logoutToken = await CreateLogoutTokenAsync(
+            new LogoutTokenTestOptions(),
+            CancellationToken.None
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await ValidateAsync(
+                validator,
+                logoutToken,
+                new LogoutTokenValidateOptions(),
+                CancellationToken.None
+            )
+        );
+    }
+
     #endregion
 
     #region TryRecordHandledAsync Tests
@@ -1322,11 +1377,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var lookups = new List<CoordinationKey>();
         var records = new List<(CoordinationKey Key, RecordLifetime Lifetime)>();
-        var keySet = CreateStrictMock<IRecordService>();
-        SetupLookups(keySet, lookups);
-        SetupRecords(keySet, records);
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupLookups(recordService, lookups);
+        SetupRecords(recordService, records);
         var keySetMock = CreateKeySetMock();
-        var validator = CreateValidator(keySetMock, keySet);
+        var validator = CreateValidator(keySetMock, recordService);
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions(),
             CancellationToken.None
@@ -1358,11 +1413,11 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var lookups = new List<CoordinationKey>();
         var records = new List<(CoordinationKey Key, RecordLifetime Lifetime)>();
-        var keySet = CreateStrictMock<IRecordService>();
-        SetupLookups(keySet, lookups);
-        SetupRecords(keySet, records, added: false);
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupLookups(recordService, lookups);
+        SetupRecords(recordService, records, added: false);
         var keySetMock = CreateKeySetMock();
-        var validator = CreateValidator(keySetMock, keySet);
+        var validator = CreateValidator(keySetMock, recordService);
         var logoutToken = await CreateLogoutTokenAsync(
             new LogoutTokenTestOptions(),
             CancellationToken.None
@@ -1388,10 +1443,10 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     public async Task TryRecordHandledAsync_WhenJtiOrIssuerDiffers_RecordsADifferentKey()
     {
         var records = new List<(CoordinationKey Key, RecordLifetime Lifetime)>();
-        var keySet = CreateStrictMock<IRecordService>();
-        SetupRecords(keySet, records);
-        var validator = CreateRecordingValidator(keySet);
-        var payload = JsonElement.Parse("{}");
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupRecords(recordService, records);
+        var validator = CreateRecordingValidator(recordService);
+        var payload = JsonElements.EmptyObject;
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(2);
 
         foreach (
@@ -1421,9 +1476,9 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     public async Task TryRecordHandledAsync_WhenTheReplayWindowHasPassed_ReturnsFalseWithoutARecord()
     {
         // A strict mock without setups, so a record would fail the test.
-        var keySet = CreateStrictMock<IRecordService>();
-        var validator = CreateRecordingValidator(keySet);
-        var payload = JsonElement.Parse("{}");
+        var recordService = CreateStrictMock<IRecordService>();
+        var validator = CreateRecordingValidator(recordService);
+        var payload = JsonElements.EmptyObject;
         var now = Time.GetUtcNow();
         var expiresAt = now - TimeSpan.FromMinutes(5);
         var result = new LogoutTokenValidationResult(
@@ -1445,13 +1500,41 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TryRecordHandledAsync_WhenTheTokenExpiredWithinTheSkew_RecordsForTheRestOfTheWindow()
+    {
+        var records = new List<(CoordinationKey Key, RecordLifetime Lifetime)>();
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupRecords(recordService, records);
+        var validator = CreateRecordingValidator(recordService);
+        var now = Time.GetUtcNow();
+        var result = new LogoutTokenValidationResult(
+            JsonElements.EmptyObject,
+            Issuer,
+            "jti-1",
+            now - TimeSpan.FromMinutes(4),
+            "user-1",
+            null
+        );
+
+        var recorded = await validator.TryRecordHandledAsync(
+            Registration,
+            result,
+            CancellationToken.None
+        );
+
+        Assert.True(recorded);
+        var record = Assert.Single(records);
+        Assert.Equal(TimeSpan.FromMinutes(1), record.Lifetime.TimeToLive?.Duration);
+    }
+
+    [Fact]
     public async Task TryRecordHandledAsync_WhenTheExpiryIsYearsAway_RecordsForTheLongestTimeToLive()
     {
         var records = new List<(CoordinationKey Key, RecordLifetime Lifetime)>();
-        var keySet = CreateStrictMock<IRecordService>();
-        SetupRecords(keySet, records);
-        var validator = CreateRecordingValidator(keySet);
-        var payload = JsonElement.Parse("{}");
+        var recordService = CreateStrictMock<IRecordService>();
+        SetupRecords(recordService, records);
+        var validator = CreateRecordingValidator(recordService);
+        var payload = JsonElements.EmptyObject;
         var now = Time.GetUtcNow();
         var expiresAt = now.AddYears(5);
         var result = new LogoutTokenValidationResult(
@@ -1477,8 +1560,8 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task TryRecordHandledAsync_WhenResultIsInvalid_ThrowsArgumentException()
     {
-        var keySet = CreateStrictMock<IRecordService>();
-        var validator = CreateRecordingValidator(keySet);
+        var recordService = CreateStrictMock<IRecordService>();
+        var validator = CreateRecordingValidator(recordService);
         var result = new LogoutTokenValidationResult(
             TokenValidationFailureCodes.InvalidToken,
             "invalid"
@@ -1487,68 +1570,6 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         await Assert.ThrowsAsync<ArgumentException>(async () =>
             await validator.TryRecordHandledAsync(Registration, result, CancellationToken.None)
         );
-    }
-
-    #endregion
-
-    #region Two Nodes Tests
-
-    // The in-process coordination provider, whose record service every node of the cluster shares.
-    private ServiceProvider CreateCoordinationServices()
-    {
-        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
-        var serviceCollection = new ServiceCollection();
-        serviceCollection.AddSingleton<TimeProvider>(Time);
-        serviceCollection.AddLogging();
-        serviceCollection.AddMetrics();
-        serviceCollection.AddCoordination(builder =>
-            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
-        );
-        return serviceCollection.BuildServiceProvider();
-    }
-
-    // One node: a validator over the shared record service, with the provider's metadata and signing keys.
-    private DefaultLogoutTokenValidator CreateNode(IRecordService recordService)
-    {
-        var metadata = new OpenIdProviderMetadata { Issuer = Issuer };
-        var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
-        mockMetadata
-            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(metadata)
-            .Verifiable();
-        var mockKeySet = CreateKeySetMock();
-        var mockKeyRings = CreateStrictMock<IClientKeyRingProvider>();
-        var providerJwtValidator = CreateProviderJwtValidator(
-            mockKeySet.Object,
-            mockKeyRings.Object
-        );
-        return CreateValidator(mockMetadata.Object, providerJwtValidator, recordService);
-    }
-
-    [Fact]
-    public async Task ValidateAsync_WhenAnotherNodeRecordedTheToken_FailsAsReplayed()
-    {
-        await using var services = CreateCoordinationServices();
-        var recordService = services.GetRequiredService<IRecordService>();
-        var nodeA = CreateNode(recordService);
-        var nodeB = CreateNode(recordService);
-        var tokenOptions = new LogoutTokenTestOptions();
-        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
-        var options = new LogoutTokenValidateOptions();
-        var handled = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
-        Assert.True(handled.IsValid, handled.FailureReason);
-        var recorded = await nodeA.TryRecordHandledAsync(
-            Registration,
-            handled,
-            CancellationToken.None
-        );
-        Assert.True(recorded);
-
-        var replayed = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);
-
-        Assert.False(replayed.IsValid);
-        Assert.Equal(TokenValidationFailureCodes.TokenReplayed, replayed.FailureCode);
-        Assert.Equal("The logout token has already been handled.", replayed.FailureReason);
     }
 
     [Fact]
@@ -1579,6 +1600,43 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
 
         Assert.True(recordedA);
         Assert.False(recordedB);
+    }
+
+    #endregion
+
+    #region Two Node Scaffolding
+
+    // The in-process coordination provider, whose record service every node of the cluster shares. The nodes share one
+    // process and one store, so these tests pin the replay logic, not a networked provider's behavior.
+    private ServiceProvider CreateCoordinationServices()
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<TimeProvider>(Time);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
+
+    // One node: a validator over the shared record service, with the provider's metadata and signing keys.
+    private DefaultLogoutTokenValidator CreateNode(IRecordService recordService)
+    {
+        var metadata = new OpenIdProviderMetadata { Issuer = Issuer };
+        var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
+        mockMetadata
+            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(metadata)
+            .Verifiable();
+        var mockKeySet = CreateKeySetMock();
+        var mockKeyRings = CreateStrictMock<IClientKeyRingProvider>();
+        var providerJwtValidator = CreateProviderJwtValidator(
+            mockKeySet.Object,
+            mockKeyRings.Object
+        );
+        return CreateValidator(mockMetadata.Object, providerJwtValidator, recordService);
     }
 
     #endregion

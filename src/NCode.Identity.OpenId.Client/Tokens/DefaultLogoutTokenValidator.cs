@@ -149,6 +149,16 @@ internal class DefaultLogoutTokenValidator(
         return created.IsWritten;
     }
 
+    /// <summary>
+    /// Creates the coordination key of the replay record for one logout token.
+    /// </summary>
+    /// <param name="issuer">The issuer of the logout token.</param>
+    /// <param name="clientId">The identifier of the client the logout token is for.</param>
+    /// <param name="jti">The <c>jti</c> claim of the logout token.</param>
+    /// <returns>
+    /// A key in the host's keyspace, under the <c>client</c> segment, named by the SHA-256 digest of the issuer, client
+    /// and <paramref name="jti"/>. The host options are read on use.
+    /// </returns>
     private CoordinationKey CreateReplayKey(string issuer, string clientId, string jti)
     {
         var material = string.Create(

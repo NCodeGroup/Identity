@@ -8,9 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.Secrets.Persistence;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
@@ -40,6 +41,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     private SecretKey OtherKey { get; }
     private FakeJwksReader JwksReader { get; } = new();
     private DirectoryTokenIssuer TokenIssuer { get; }
+    private IOptions<DirectoryServerOptions> ServerOptions { get; }
     private DirectoryClientAssertionValidator Validator { get; }
     private DirectoryTokenIssuer EmptyRingIssuer { get; }
 
@@ -52,7 +54,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             .AddJoseLibrary()
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
-        serviceCollection.AddSharedStateServices().AddInProcessExpiringKeySet();
+        DirectoryServerTestOptions.AddSingleNodeCoordination(serviceCollection);
         ServiceProvider = serviceCollection.BuildServiceProvider();
 
         var factory = ServiceProvider.GetRequiredService<ISecretKeyFactory>();
@@ -64,7 +66,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         var ring = collectionFactory.Create([DirectoryKey]);
         var emptyRing = collectionFactory.Create([]);
 
-        var options = Microsoft.Extensions.Options.Options.Create(
+        var options = ServerOptions = Microsoft.Extensions.Options.Options.Create(
             new DirectoryServerOptions
             {
                 Issuer = DirectoryIssuer,
@@ -75,17 +77,23 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
         TokenIssuer = CreateIssuer(ring, options);
         EmptyRingIssuer = CreateIssuer(emptyRing, options);
-        Validator = new DirectoryClientAssertionValidator(
+        Validator = CreateValidator();
+    }
+
+    // Each validator stands for a node of the directory; all of them share the provider's records, as a cluster's nodes
+    // share its store.
+    private DirectoryClientAssertionValidator CreateValidator() =>
+        new(
             System.TimeProvider.System,
             CellClientKeys,
             JwksReader,
             ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>(),
             ServiceProvider.GetRequiredService<NCode.Jwt.Validation.IJwtValidator>(),
-            ServiceProvider.GetRequiredService<IExpiringKeySet>(),
-            options,
+            ServiceProvider.GetRequiredService<IRecordService>(),
+            ServiceProvider.GetRequiredService<IOptions<CoordinationHostOptions>>(),
+            ServerOptions,
             NullLogger<DirectoryClientAssertionValidator>.Instance
         );
-    }
 
     private DirectoryTokenIssuer CreateIssuer(
         ISecretKeyCollection ring,
@@ -283,19 +291,40 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     {
         await RegisterCellAsync();
         var assertion = await CreateAssertionAsync(jti: "j-1");
-        var expectedKey = ExpiringKeys.Create(
-            DirectoryClientAssertionValidator.ReplayPurpose,
-            "cell-a",
-            "j-1"
+        // The key is written out here rather than taken from the validator, so a change to it fails the test.
+        var jtiBytes = SecureEncoding.UTF8.GetBytes("j-1");
+        var digest = SHA256.HashData(jtiBytes);
+        var encodedDigest = BinaryTextEncoding.EncodeToString(
+            digest,
+            BinaryTextFormat.Base64UrlStrict
         );
+        var keyspace = new Keyspace(DirectoryServerTestOptions.Cluster, "directory");
+        var expectedKey = keyspace.CreateKey("directory_assertion_jti", "cell-a", encodedDigest);
+        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
 
         var result = await ValidateAsync(assertion);
 
         Assert.True(result.IsValid, result.FailureReason);
-        var recorded = await ServiceProvider
-            .GetRequiredService<IExpiringKeySet>()
-            .ContainsAsync(expectedKey, CancellationToken.None);
-        Assert.True(recorded);
+        var recorded = await recordService.ReadAsync(expectedKey, null, CancellationToken.None);
+        Assert.NotNull(recorded);
+    }
+
+    [Fact]
+    public async Task ValidateAssertionAsync_WhenAnotherNodeAcceptedTheJti_IsRefused()
+    {
+        await RegisterCellAsync();
+        var assertion = await CreateAssertionAsync(jti: "shared");
+        var otherNode = CreateValidator();
+
+        var first = await ValidateAsync(assertion);
+        var second = await otherNode.ValidateAsync(
+            assertion,
+            TokenEndpoint,
+            CancellationToken.None
+        );
+
+        Assert.True(first.IsValid, first.FailureReason);
+        Assert.False(second.IsValid);
     }
 
     [Theory]

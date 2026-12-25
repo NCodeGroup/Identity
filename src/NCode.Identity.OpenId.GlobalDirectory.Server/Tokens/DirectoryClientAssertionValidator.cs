@@ -1,12 +1,14 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Logging;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
 using NCode.Identity.Secrets.Persistence;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Json;
@@ -20,7 +22,8 @@ namespace NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 /// token endpoint. The assertion's <c>iss</c> and <c>sub</c> are the cell's client identifier, the cell is registered
 /// and not retired, its <c>aud</c> is the token endpoint URL or the directory's issuer, its <c>exp</c> lies at most
 /// <see cref="MaxLifetime"/> ahead, within <see cref="ClockSkew"/>, it carries <c>nbf</c> and <c>iat</c>, a key of the
-/// cell's registered key set signs it, and its <c>jti</c> is accepted once until it expires.
+/// cell's registered key set signs it, and its <c>jti</c> is accepted once until it expires: the first use creates a
+/// record in the <see cref="IRecordService"/> that lives until then.
 /// </summary>
 // See ADR-1536.
 internal sealed class DirectoryClientAssertionValidator(
@@ -29,7 +32,8 @@ internal sealed class DirectoryClientAssertionValidator(
     IPublicJwksReader jwksReader,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
     IJwtValidator jwtValidator,
-    IExpiringKeySet replayKeys,
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<DirectoryServerOptions> options,
     ILogger<DirectoryClientAssertionValidator> logger
 )
@@ -52,13 +56,19 @@ internal sealed class DirectoryClientAssertionValidator(
     /// </summary>
     internal const string ReplayPurpose = "directory_assertion_jti";
 
+    /// <summary>
+    /// The segment after the host's keyspace that holds the directory's records.
+    /// </summary>
+    internal const string KeyspaceSegment = "directory";
+
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ICellClientKeyStore Store { get; } = store;
     private IPublicJwksReader JwksReader { get; } = jwksReader;
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
     private IJwtValidator JwtValidator { get; } = jwtValidator;
-    private IExpiringKeySet ReplayKeys { get; } = replayKeys;
+    private IRecordService RecordService { get; } = recordService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private DirectoryServerOptions Options { get; } = options.Value;
     private ILogger<DirectoryClientAssertionValidator> Logger { get; } = logger;
 
@@ -175,13 +185,45 @@ internal sealed class DirectoryClientAssertionValidator(
         )
             return Refuse(cellName, "The assertion has no identifier.");
 
-        // The key is a digest of the length-prefixed jti, scoped to the cell, so a caller's jti cannot lengthen it or
-        // collide with another cell's.
-        var replayKey = ExpiringKeys.Create(ReplayPurpose, cellName, jti);
-        var replayExpires = expires + ClockSkew;
-        var accepted = await ReplayKeys.TryAddAsync(replayKey, replayExpires, cancellationToken);
-        return accepted
+        if (!TimeToLive.TryCreateUntil(expires, now, ClockSkew, out var timeToLive))
+            return Refuse(cellName, "The assertion has expired.");
+
+        var replayKey = CreateReplayKey(cellName, jti);
+        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var created = await RecordService.CreateAsync(
+            replayKey,
+            ReadOnlyMemory<byte>.Empty,
+            lifetime,
+            options: null,
+            cancellationToken
+        );
+        return created.IsWritten
             ? DirectoryClientAssertionResult.Success(cellName)
             : Refuse(cellName, "The assertion was used before.");
+    }
+
+    /// <summary>
+    /// Creates the key of an assertion's replay record: the cell, then a digest of the <c>jti</c>, so a caller's
+    /// <c>jti</c> cannot lengthen the key or collide with another cell's.
+    /// </summary>
+    /// <param name="cellName">The cell the assertion names.</param>
+    /// <param name="jti">The assertion's identifier.</param>
+    /// <returns>The key, in the host's keyspace and its <see cref="KeyspaceSegment"/>.</returns>
+    private CoordinationKey CreateReplayKey(string cellName, string jti)
+    {
+        var jtiBytes = SecureEncoding.UTF8.GetBytes(jti);
+        var digest = SHA256.HashData(jtiBytes);
+        var encodedDigest = BinaryTextEncoding.EncodeToString(
+            digest,
+            BinaryTextFormat.Base64UrlStrict
+        );
+
+        // Built on use, so composing the validator never reads the host options.
+        var options = HostOptions.Value;
+        var keyspace = new Keyspace(
+            options.Cluster,
+            [.. options.KeyspaceSegments, KeyspaceSegment]
+        );
+        return keyspace.CreateKey(ReplayPurpose, cellName, encodedDigest);
     }
 }

@@ -98,14 +98,14 @@ tokens with keys and authority replicated through the directory's change feed.**
    grants `client_credentials` to the machine client `cell-<name>` of a registered cell. The client authenticates with
    `private_key_jwt` (RFC 7523): an assertion whose `iss` and `sub` are `cell-<name>`, whose `aud` is the token
    endpoint's URL or the directory's issuer (RFC 7523 section 3), with a `jti` the directory accepts once, remembered in
-   its `IExpiringKeySet` until the assertion's `exp`, and an `exp` at most five minutes ahead, signed by the key of the
-   cell's `Directory:KeyRing`. A failure answers as RFC 6749 section 5.2 says. The directory verifies the assertion against the public keys it holds in that cell's
-   record (decision 5). The access token is a JWT that the directory signs with its own key ring
-   (`DirectoryServer:KeyRing`, a PEM key from a Secret or keys a key management service holds, as a cell's key rings
-   are): `iss` is the directory's own issuer (`DirectoryServer:Issuer`, its public URL), `aud` is `urn:ncode:directory`,
-   `scope` is `directory`, `client_id` is `cell-<name>`, it carries no `cnf`, and it lives five minutes
-   (`DirectoryServer:TokenLifetime`). The directory validates its own tokens locally and accepts a token of no other
-   issuer, so no cell's availability decides whether another cell can reach the directory.
+   a coordination record until the assertion's `exp`, and an `exp` at most five minutes ahead, signed by the key of the
+   cell's `Directory:KeyRing`. A failure answers as RFC 6749 section 5.2 says. The directory verifies the assertion
+   against the public keys it holds in that cell's record (decision 5). The access token is a JWT that the directory
+   signs with its own key ring (`DirectoryServer:KeyRing`, a PEM key from a Secret or keys a key management service
+   holds, as a cell's key rings are): `iss` is the directory's own issuer (`DirectoryServer:Issuer`, its public URL),
+   `aud` is `urn:ncode:directory`, `scope` is `directory`, `client_id` is `cell-<name>`, it carries no `cnf`, and it
+   lives five minutes (`DirectoryServer:TokenLifetime`). The directory validates its own tokens locally and accepts a
+   token of no other issuer, so no cell's availability decides whether another cell can reach the directory.
 4. **The control-plane tenant is the trust anchor, pinned in the directory's configuration.**
    `DirectoryServer:ControlPlane:Cell` names the control-plane cell, `DirectoryServer:ControlPlane:Region` and
    `DirectoryServer:ControlPlane:Kind` give its region and kind, `DirectoryServer:ControlPlane:TenantId` and

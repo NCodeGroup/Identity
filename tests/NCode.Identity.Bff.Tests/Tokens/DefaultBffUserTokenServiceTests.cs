@@ -1113,6 +1113,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
     public async Task GetAccessTokenAsync_TwoNodesRefreshConcurrently_PresentsTheRefreshTokenOnce()
     {
         var current = CreateState("refresh-token");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var response = new TokenResponse
         {
@@ -1135,6 +1136,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             )
             .Returns(async () =>
             {
+                entered.SetResult();
                 await gate.Task;
                 return new TokenResult(response);
             })
@@ -1175,9 +1177,22 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             UserRequest,
             CancellationToken.None
         );
+
+        // The winner presents the token and finishes without the fake clock moving, so the lease it holds cannot expire
+        // while it works; only the loser waits on the clock, and it starts moving once the winner is done.
+        await entered.Task;
         gate.SetResult();
-        var first = await AdvanceUntilCompletedAsync(firstCall, CancellationToken.None);
-        var second = await AdvanceUntilCompletedAsync(secondCall, CancellationToken.None);
+        var firstTask = firstCall.AsTask();
+        var secondTask = secondCall.AsTask();
+        await Task.WhenAny(firstTask, secondTask);
+        var first = await AdvanceUntilCompletedAsync(
+            new ValueTask<BffTokenResult>(firstTask),
+            CancellationToken.None
+        );
+        var second = await AdvanceUntilCompletedAsync(
+            new ValueTask<BffTokenResult>(secondTask),
+            CancellationToken.None
+        );
 
         Assert.True(first.IsSuccess);
         Assert.True(second.IsSuccess);

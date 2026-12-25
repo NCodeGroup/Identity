@@ -47,14 +47,15 @@ client; and a background pass on one replica ends every stored session whose fro
    record of each other member until its client is listed, and skips a member whose record is missing or holds another
    client, which expires on its own. A session stays in its client's index until its absolute expiry, after its record
    has ended at its idle expiry, so the key of an ended session stays listed until a pass forgets it.
-4. **A pass reconciles the store with the set.** `BffSessionRetirementService` runs `BffSessionRetirement` when the
-   host starts and after every change of the set. For each stored client whose frontend is gone, or is configured as
-   another client, the pass takes the store lease `retire:<frontend>` for `Bff:SessionRetirement:LeaseDuration` (five
-   minutes by default) and ends each matching session as `frontend_removed` (`BffSessionEndReasons.FrontendRemoved`)
-   or `client_changed`, recording the session-ended audit event and logging event 19013. A key of the client's index
-   whose record is already gone is forgotten through `ForgetEndedSessionAsync`, so no later pass reads it again. The
-   pass names the clients that its frontends are configured as to the store, which skips their digests without reading
-   their values, so a pass over a set that matches the store reads only `bff:clients`.
+4. **A pass reconciles the store with the set.** `BffSessionRetirementService` runs `BffSessionRetirement` when the host
+   starts and after every change of the set. For each stored client whose frontend is gone, or is configured as another
+   client, the pass takes the store lease `retire:<frontend>` for `Bff:SessionRetirement:LeaseDuration` (five minutes by
+   default), an NCode.Coordination record that only its owner deletes, and ends each matching session as
+   `frontend_removed` (`BffSessionEndReasons.FrontendRemoved`) or `client_changed`, recording the session-ended audit
+   event and logging event 19013. A key of the client's index whose record is already gone is forgotten through
+   `ForgetEndedSessionAsync`, so no later pass reads it again. The pass names the clients that its frontends are
+   configured as to the store, which skips their digests without reading their values, so a pass over a set that matches
+   the store reads only `bff:clients`.
 5. **One caller ends a session.** A session ends through an atomic take of its record, so when a request and the pass
    end one session at once, only the caller whose take removed it audits and counts it.
 6. **Failures retry.** A replica that cannot take the lease leaves the frontend to the one that holds it and runs the

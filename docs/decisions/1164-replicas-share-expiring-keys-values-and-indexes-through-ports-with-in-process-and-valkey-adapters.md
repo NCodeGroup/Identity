@@ -84,7 +84,9 @@ composition root chooses: in-process for one replica, Valkey for several.**
    value on write, so a caller that reuses its buffer cannot change a stored entry. `AddIdentityServer()` registers the
    key set, the counter set and the broadcaster and exposes the builder as
    `IIdentityServerBuilder.SharedStateLibraryBuilder`; the OP uses neither the value nor the index set, so the BFF
-   composition registers them.
+   composition registers them. The BFF keeps only its refresh leases in the value set: its sessions, login transactions
+   and indexes are NCode.Coordination records and sets
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 6. **The Valkey adapters** come from `AddValkey(IConfiguration)`:
    - The server address and credentials come from the `ConnectionStrings:valkey` connection string, which accepts every
      StackExchange.Redis setting (TLS, an access-control user). The `ValkeyConnection` parts (`Host`, `Port`,

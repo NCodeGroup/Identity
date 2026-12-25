@@ -473,6 +473,14 @@ SharedState therefore gains a second primitive next to it:
   or one client of a frontend without scanning
   ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)).
 
+The default session store no longer uses either primitive for its sessions, its login transactions or its indexes: it
+keeps them in NCode.Coordination's records and sets, in the host's keyspace under the segment `bff`, through the
+provider `Coordination:Provider` names, so every node that shares the provider sees the same sessions and redeems a
+login transaction once
+([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+The host composes them with `AddIdentityCoordination(configuration, cluster)`. Only the refresh lease stays in
+`IExpiringValueSet`.
+
 The in-process adapter implements both primitives and stays the default. As decided for the OP, it is correct
 for a single replica, including a single-replica production deployment. Several replicas register the **Valkey**
 adapter, which implements the primitives with `SET NX PX`, `GETDEL`, and compare-and-swap and compare-and-remove

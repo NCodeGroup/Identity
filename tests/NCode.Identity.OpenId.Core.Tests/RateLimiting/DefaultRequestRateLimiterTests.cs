@@ -284,6 +284,24 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests
         return CoordinationKeys.Create(keyspace, "rate-limit", partition, value, ticks);
     }
 
+    private List<string> SetupManyLimits(int count)
+    {
+        var descriptors = Enumerable
+            .Range(0, count)
+            .Select(i => CreateDescriptor($"limit{i:D2}", order: i))
+            .ToArray();
+        SetupStage(descriptors);
+        SetupTenant();
+        foreach (var descriptor in descriptors)
+        {
+            SetupLimit(MockTenantSettings, descriptor.LimitKey, 10);
+            SetupPrevious(descriptor.Name, 0);
+        }
+
+        SetupEnvironmentType(MockTenantSettings);
+        return [.. descriptors.Select(descriptor => descriptor.Name)];
+    }
+
     private RateLimitDescriptor SetupLimitedStage()
     {
         var descriptor = CreateDescriptor("limited", usageMeter: "limited_meter");
@@ -407,6 +425,59 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests
         Assert.Empty(state.UsageMeters);
         Assert.Equal([("crowded", AuthenticationMetrics.RejectedResult)], Judgements);
         Assert.Equal([(EventIds.RateLimitExceeded, LogLevel.Information)], LogEntries);
+    }
+
+    [Theory]
+    [InlineData(16, new[] { 16 })]
+    [InlineData(17, new[] { 16, 1 })]
+    [InlineData(32, new[] { 16, 16 })]
+    public async Task AcquireAsync_WhenTheLimitsExceedOneBatch_IncrementsThemInBatchesOfAtMostTheMaximum(
+        int limitCount,
+        int[] batchSizes
+    )
+    {
+        var names = SetupManyLimits(limitCount);
+        var offset = 0;
+        foreach (var size in batchSizes)
+        {
+            var batch = names
+                .Skip(offset)
+                .Take(size)
+                .Select(name => CreateSlidingIncrement(name, bound: 10))
+                .ToList();
+            SetupIncrements(batch, null, Enumerable.Repeat(1L, size).ToArray());
+            offset += size;
+        }
+
+        var decision = await Limiter.AcquireAsync(Stage, CreateContext(), CancellationToken.None);
+
+        Assert.False(decision.IsRejected);
+        Assert.Equal(limitCount, Judgements.Count);
+        Assert.All(
+            Judgements,
+            judgement => Assert.Equal(AuthenticationMetrics.AdmittedResult, judgement.Result)
+        );
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhenALimitInTheFirstBatchRejects_DoesNotIncrementTheLaterBatches()
+    {
+        var names = SetupManyLimits(32);
+        var batch = names.Take(16).Select(name => CreateSlidingIncrement(name, bound: 10)).ToList();
+        SetupIncrements(batch, 3, [1L, 1L, 1L, 11L]);
+
+        var decision = await Limiter.AcquireAsync(Stage, CreateContext(), CancellationToken.None);
+
+        Assert.True(decision.IsRejected);
+        Assert.Equal(
+            [
+                (names[0], AuthenticationMetrics.AdmittedResult),
+                (names[1], AuthenticationMetrics.AdmittedResult),
+                (names[2], AuthenticationMetrics.AdmittedResult),
+                (names[3], AuthenticationMetrics.RejectedResult),
+            ],
+            Judgements
+        );
     }
 
     [Fact]
@@ -639,10 +710,19 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests
         TimeProvider.Advance(TimeSpan.FromSeconds(50));
         var nextWindowStart = WindowStart.AddMinutes(1);
         var previousKey = CreateKey("limited", PartitionValue, WindowStart);
+        var reads = 0;
         MockCounterService
-            .SetupSequence(x => x.ReadAsync(previousKey, null, CancellationToken.None))
-            .ThrowsAsync(new InvalidOperationException("The store is unavailable."))
-            .ReturnsAsync(0);
+            .Setup(x => x.ReadAsync(previousKey, null, CancellationToken.None))
+            .Returns(() =>
+            {
+                reads++;
+                return reads == 1
+                    ? ValueTask.FromException<long>(
+                        new InvalidOperationException("The store is unavailable.")
+                    )
+                    : ValueTask.FromResult(0L);
+            })
+            .Verifiable(Times.Exactly(2));
         var increment = CreateSlidingIncrement("limited", 1, nextWindowStart);
         SetupIncrements([increment], 0, 2);
 

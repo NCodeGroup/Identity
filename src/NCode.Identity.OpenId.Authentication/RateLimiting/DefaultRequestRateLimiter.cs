@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// <summary>
 /// Provides the default <see cref="IRequestRateLimiter"/>: it judges the limits registered for a stage in one batch of
 /// increments to the coordination store's <see cref="ICounterService"/>, in the tenant's keyspace, so a limit holds
-/// across every node of a deployment. A window starts at a multiple of its length counted from the first tick, so a
+/// across every node of a deployment; the reads of the previous windows of the sliding limits are separate calls,
+/// started together before the batch. A window starts at a multiple of its length counted from the first tick, so a
 /// one-day window starts at midnight UTC. A sliding window estimates the request rate over two fixed windows: a request
 /// increments the current window's counter after reading the previous window's, and is refused when
 /// <c>previous × (1 − elapsed / window) + current</c> exceeds the limit, and told to retry when the estimate would
@@ -285,9 +286,17 @@ internal class DefaultRequestRateLimiter(
     private static DateTimeOffset GetWindowStart(DateTimeOffset now, TimeSpan window) =>
         new(now.UtcTicks - now.UtcTicks % window.Ticks, TimeSpan.Zero);
 
-    // The reads of the previous windows come first, since a sliding limit's bound depends on them, then the increments
-    // in batches of at most CoordinationLimits.MaxBatchIncrements; a batch that stops at a limit ends the count, as one
-    // batch would. The store's answers hold one count per limit it reached, in order.
+    /// <summary>
+    /// Reads the previous windows of the sliding limits, then increments every limit's counter in batches of at most
+    /// <see cref="CoordinationLimits.MaxBatchIncrements"/>. The reads are separate store calls from the batches,
+    /// started together so they cost one round trip, and a batch that stops at a limit ends the count, as one batch
+    /// would.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="limits">The limits to count, in the order the store judges them.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <param name="cancellationToken">The token that cancels the store calls.</param>
+    /// <returns>One count for each limit the store reached, in order.</returns>
     private async ValueTask<IReadOnlyList<CountedRateLimit>> CountAsync(
         Keyspace keyspace,
         List<JudgedRateLimit> limits,
@@ -295,21 +304,33 @@ internal class DefaultRequestRateLimiter(
         CancellationToken cancellationToken
     )
     {
+        var reads = new Task<long>[limits.Count];
+        for (var i = 0; i < reads.Length; i++)
+            reads[i] = ReadPreviousAsync(keyspace, limits[i], now, cancellationToken).AsTask();
+
+        var previousCounts = await Task.WhenAll(reads);
+
         var increments = new List<CounterIncrement>(limits.Count);
-        var previousCounts = new List<long>(limits.Count);
-        foreach (var judged in limits)
+        for (var i = 0; i < limits.Count; i++)
         {
-            var previousCount = await ReadPreviousAsync(keyspace, judged, now, cancellationToken);
-            var increment = CreateIncrement(keyspace, judged, previousCount, now);
+            var increment = CreateIncrement(keyspace, limits[i], previousCounts[i], now);
             increments.Add(increment);
-            previousCounts.Add(previousCount);
         }
 
         var counts = new List<CountedRateLimit>(limits.Count);
-        foreach (var chunk in increments.Chunk(CoordinationLimits.MaxBatchIncrements))
+        for (
+            var start = 0;
+            start < increments.Count;
+            start += CoordinationLimits.MaxBatchIncrements
+        )
         {
+            var length = Math.Min(CoordinationLimits.MaxBatchIncrements, increments.Count - start);
+            var batch =
+                start == 0 && length == increments.Count
+                    ? increments
+                    : increments.GetRange(start, length);
             var result = await CounterService.IncrementBatchAsync(
-                chunk,
+                batch,
                 options: null,
                 cancellationToken
             );
@@ -331,7 +352,15 @@ internal class DefaultRequestRateLimiter(
         return counts;
     }
 
-    // A fixed window reads nothing: it counts its own counter only.
+    /// <summary>
+    /// Reads the count of the previous window of a limit; a fixed window reads nothing, as it counts its own counter
+    /// only.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="judged">The limit to read the previous window of.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <param name="cancellationToken">The token that cancels the store call.</param>
+    /// <returns>The previous window's count, or zero for a fixed window.</returns>
     private ValueTask<long> ReadPreviousAsync(
         Keyspace keyspace,
         JudgedRateLimit judged,
@@ -354,10 +383,18 @@ internal class DefaultRequestRateLimiter(
         return CounterService.ReadAsync(previousKey, options: null, cancellationToken);
     }
 
-    // A fixed window counts its own counter, bounded by the limit and the overage, and lasts until the window ends. A
-    // sliding window keeps its counter for two windows so the next window can read it as its previous, and is bounded
-    // by what the previous window's weighted count leaves of the limit: a count above previous × weight + count ≤ limit
-    // is a count above the floor of limit − previous × weight, never below zero.
+    /// <summary>
+    /// Creates the increment of a limit's current window. A fixed window counts its own counter, bounded by the limit
+    /// and the overage, and lasts until the window ends. A sliding window keeps its counter for two windows so the next
+    /// window can read it as its previous, and is bounded by what the previous window's weighted count leaves of the
+    /// limit: a count above previous × weight + count ≤ limit is a count above the floor of limit − previous × weight,
+    /// never below zero.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="judged">The limit to increment.</param>
+    /// <param name="previousCount">The previous window's count a sliding limit read; zero for a fixed window.</param>
+    /// <param name="now">The time the request is judged at.</param>
+    /// <returns>The increment, with its bound in the units of the window's counter.</returns>
     private static CounterIncrement CreateIncrement(
         Keyspace keyspace,
         JudgedRateLimit judged,
@@ -433,10 +470,4 @@ internal class DefaultRequestRateLimiter(
         var windowTicks = windowStart.UtcTicks.ToString(CultureInfo.InvariantCulture);
         return CoordinationKeys.Create(keyspace, Purpose, partition, value, windowTicks);
     }
-
-    /// <summary>
-    /// What the store answered for one limit: the count after the increment, the previous window's count a sliding
-    /// limit read, and the bound the count was judged against.
-    /// </summary>
-    private readonly record struct CountedRateLimit(long Count, long PreviousCount, long Bound);
 }

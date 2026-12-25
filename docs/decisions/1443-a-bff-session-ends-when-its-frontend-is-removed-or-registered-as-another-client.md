@@ -36,16 +36,17 @@ client; and a background pass on one replica ends every stored session whose fro
 3. **The store indexes sessions by client.** `IBffSessionStore.FindClientsAsync` lists the distinct clients
    (`BffSessionClient`: frontend, authority and client id) that have stored sessions, `FindByClientAsync` lists the
    store keys of one client's sessions, and `ForgetEndedSessionAsync` removes the key of a session whose record is gone
-   from its client's index; a store adapter implements all three. The default store keeps one `bff:client:` index per
-   client, keyed by digests of the length-prefixed values, and one `bff:clients` index whose members are the UTC day of
-   its sessions' absolute expiry and the client's digest. Every replica reads the same members, and each member
-   expires at the end of its day, so adding a session never shortens how long its client stays listed. Each member has
-   a value of its own, `bff:client-member:<member>`, that holds the plaintext client and expires with the member, so
-   the members and the keys name a client only by its digest, and `FindClientsAsync` reads one value per member and no
-   session. It leaves out the clients that its frontends are configured as, by digest, without reading their values,
-   reads the value of each other member until its client is listed, and skips a member whose value is missing or holds
-   another client, which expires on its own. A session stays in its client's index until its absolute expiry, after its
-   record has ended at its idle expiry, so the key of an ended session stays listed until a pass forgets it.
+   from its client's index; a store adapter implements all three. The default store keeps each client's index in 64
+   NCode.Coordination sets, `bff:client:` plus the bucket, chosen by the store key's first character, for each client,
+   keyed by digests of the length-prefixed values, and one `bff:clients` index whose members are the UTC day of its
+   sessions' absolute expiry and the client's digest. Every replica reads the same members, and each member expires at
+   the end of its day, so adding a session never shortens how long its client stays listed. Each member has a record of
+   its own, `bff:client-member:<member>`, that holds the plaintext client and expires with the member, so the members
+   and the keys name a client only by its digest, and `FindClientsAsync` reads one record per member and no session. It
+   leaves out the clients that its frontends are configured as, by digest, without reading their values, reads the
+   record of each other member until its client is listed, and skips a member whose record is missing or holds another
+   client, which expires on its own. A session stays in its client's index until its absolute expiry, after its record
+   has ended at its idle expiry, so the key of an ended session stays listed until a pass forgets it.
 4. **A pass reconciles the store with the set.** `BffSessionRetirementService` runs `BffSessionRetirement` when the
    host starts and after every change of the set. For each stored client whose frontend is gone, or is configured as
    another client, the pass takes the store lease `retire:<frontend>` for `Bff:SessionRetirement:LeaseDuration` (five

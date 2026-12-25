@@ -82,11 +82,11 @@ public class BffEndpointStartupCheckEndToEndTests
             }
         );
 
-        var (keySet, valueSet, indexSet) = BffTestHost.CreateSharedState();
+        var (keySet, valueSet, coordination) = BffTestHost.CreateSharedState();
         var serviceCollection = builder.Services;
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
-        serviceCollection.AddSingleton(indexSet);
+        coordination.AddTo(serviceCollection);
         serviceCollection.AddIdentityBff(builder.Configuration);
 
         var proxy = serviceCollection

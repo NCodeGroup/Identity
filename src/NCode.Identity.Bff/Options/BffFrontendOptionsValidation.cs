@@ -17,6 +17,11 @@ namespace NCode.Identity.Bff.Options;
 /// </summary>
 internal static class BffFrontendOptionsValidation
 {
+    /// <summary>
+    /// The longest <c>Session:AbsoluteLifetime</c> a frontend may configure.
+    /// </summary>
+    private static TimeSpan MaxAbsoluteLifetime { get; } = TimeSpan.FromDays(365);
+
     private static string[] ReservedUserClaims { get; } =
     [
         JoseClaimNames.Payload.Iss,
@@ -130,6 +135,15 @@ internal static class BffFrontendOptionsValidation
         {
             failures.Add(
                 $"{key}:Session:AbsoluteLifetime must be greater than or equal to {key}:Session:IdleTimeout."
+            );
+        }
+
+        // The coordination provider keeps a set member for at most 366 days, and the clients index keeps a member to
+        // the end of the UTC day of the absolute expiry.
+        if (session.AbsoluteLifetime > MaxAbsoluteLifetime)
+        {
+            failures.Add(
+                $"{key}:Session:AbsoluteLifetime must be at most {MaxAbsoluteLifetime.TotalDays} days; it is {session.AbsoluteLifetime}."
             );
         }
 

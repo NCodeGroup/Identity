@@ -13,6 +13,7 @@ using NCode.Buffers;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Endpoints;
 using NCode.Identity.Bff.Server;
+using NCode.Identity.Coordination;
 using NCode.Identity.EndToEnd.TestSupport;
 using NCode.Jose;
 
@@ -91,6 +92,7 @@ public sealed class BffApplication : IAsyncDisposable
 
         var serviceCollection = builder.Services;
         serviceCollection.AddIdentityBff(builder.Configuration);
+        serviceCollection.AddIdentityCoordination(builder.Configuration, "bff");
         BffHostSetup.AddServices(serviceCollection, settings, Keys);
         serviceCollection.AddCors(options =>
             options.AddDefaultPolicy(policy =>

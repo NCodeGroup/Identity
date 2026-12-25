@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NCode.Coordination;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Endpoints;
@@ -50,25 +51,33 @@ internal sealed class BffTestHost : IAsyncDisposable
     public static string CallbackUri { get; } = new Uri(BaseAddress, "bff/callback").AbsoluteUri;
 
     /// <summary>
-    /// Creates the shared-state instances that several hosts can share.
+    /// Creates the shared-state instances and the coordination services that several hosts can share.
     /// </summary>
     public static (
         IExpiringKeySet KeySet,
         IExpiringValueSet ValueSet,
-        IExpiringIndexSet IndexSet
+        BffCoordinationState Coordination
     ) CreateSharedState()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection
             .AddSharedStateServices()
             .AddInProcessExpiringKeySet()
-            .AddInProcessExpiringValueSet()
-            .AddInProcessExpiringIndexSet();
+            .AddInProcessExpiringValueSet();
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
         var provider = serviceCollection.BuildServiceProvider();
+        var records = provider.GetRequiredService<IRecordService>();
+        var sets = provider.GetRequiredService<ISetService>();
+        var coordination = new BffCoordinationState(records, sets);
         return (
             provider.GetRequiredService<IExpiringKeySet>(),
             provider.GetRequiredService<IExpiringValueSet>(),
-            provider.GetRequiredService<IExpiringIndexSet>()
+            coordination
         );
     }
 
@@ -79,7 +88,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         HostApplicationFactory factory,
         IExpiringKeySet keySet,
         IExpiringValueSet valueSet,
-        IExpiringIndexSet indexSet,
+        BffCoordinationState coordination,
         BffTestHostOptions options,
         CancellationToken cancellationToken
     )
@@ -127,7 +136,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         var serviceCollection = builder.Services;
         serviceCollection.AddSingleton(keySet);
         serviceCollection.AddSingleton(valueSet);
-        serviceCollection.AddSingleton(indexSet);
+        coordination.AddTo(serviceCollection);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             KeyRing,
             (serviceProvider, _) =>

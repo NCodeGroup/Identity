@@ -4,6 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
@@ -37,6 +38,7 @@ public class BffHttpClientBuilderExtensionsTests
             .AddInProcessExpiringKeySet()
             .AddInProcessExpiringValueSet()
             .AddInProcessExpiringIndexSet();
+        BffCoordination.AddSingleNodeCoordination(serviceCollection);
         serviceCollection.AddSingleton(new Mock<IHostEnvironment>().Object);
         clientBuilder.AddBffLibrary(eventsBuilder);
         serviceCollection

@@ -194,7 +194,7 @@ The policy applies to every query of the runtime role, one that calls `IgnoreQue
   another's are different users.
 - **BFF client members.** A member of the `bff:clients` index is the UTC day of a session's absolute expiry and the
   client's digest, `<yyyy-MM-dd>:<digest>`, so the index names a client only by a digest. Every replica reads the same
-  members. Each member has a value, `bff:client-member:<member>`, that holds the plaintext client and expires with the
+  members. Each member has a record, `bff:client-member:<member>`, that holds the plaintext client and expires with the
   member, and retirement reads one value per member and no session. It leaves out the clients that its frontends are
   configured as, and a member whose value is missing or holds another client expires on its own.
 

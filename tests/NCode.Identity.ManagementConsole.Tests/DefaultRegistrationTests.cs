@@ -11,6 +11,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.AspNetCore.Options;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole.Options;
 using NCode.Registration;
 using Xunit;
@@ -46,11 +47,13 @@ public class DefaultRegistrationTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    // The BFF reads the host environment, which a host's builder registers.
+    // The BFF reads the host environment and keeps its sessions in the coordination services, which a host registers.
     private static ServiceCollection CreateServices(string environmentName = "Production")
     {
         var serviceCollection = new ServiceCollection();
+        var coordinationConfiguration = new ConfigurationBuilder().Build();
         serviceCollection.AddLogging();
+        serviceCollection.AddIdentityCoordination(coordinationConfiguration, "management-console");
         serviceCollection.AddSingleton<IHostEnvironment>(
             new TestHostEnvironment { EnvironmentName = environmentName }
         );

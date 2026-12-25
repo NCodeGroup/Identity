@@ -468,19 +468,21 @@ SharedState therefore gains a second primitive next to it:
   returns the value and its version. `TryReplaceAsync` succeeds only when the version still matches. `TryTakeAsync`
   reads and removes in one atomic step. `TryRemoveAsync` removes a value only while it still holds the bytes the
   caller expects. `RemoveAsync` deletes. Each value carries an absolute expiry.
-- **Expiring membership indexes** (`IExpiringIndexSet`: `AddMemberAsync`, `GetMembersAsync`, `RemoveMemberAsync`,
-  `RemoveAsync`). These are sets of keys under an index key, so the BFF can find every session for an OP `sid`, a `sub`,
-  or one client of a frontend without scanning
-  ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)).
 
-The in-process adapter implements both primitives and stays the default. As decided for the OP, it is correct
-for a single replica, including a single-replica production deployment. Several replicas register the **Valkey**
-adapter, which implements the primitives with `SET NX PX`, `GETDEL`, and compare-and-swap and compare-and-remove
-scripts, and the index is a sorted set scored by member expiry
-([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)). The BFF thus
-shares the OP's Valkey integration rather than adding its own. If the store fails, the BFF **fails closed with
-`503`**. It never treats the request as signed out, because a `401` would send the SPA into a login loop against a
-broken store.
+The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records and sets,
+in the host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that
+shares the provider sees the same sessions and redeems a login transaction once
+([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+The host composes them with `AddIdentityCoordination(configuration, cluster)`. Only the refresh lease is held in
+`IExpiringValueSet`.
+
+The in-process shared-state adapters are the default and hold the refresh lease. As decided for the OP, they are correct
+for a single replica, including a single-replica production deployment. Several replicas share sessions by setting
+`Coordination:Provider` to a networked provider, and share the refresh lease by registering the **Valkey** adapter,
+which implements `IExpiringValueSet` with `SET NX PX` and compare-and-remove scripts
+([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+If the store fails, the BFF **fails closed with `503`**. It never treats the request as signed out, because a `401`
+would send the SPA into a login loop against a broken store.
 
 ### 5.5 Token management
 

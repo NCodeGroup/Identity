@@ -29,6 +29,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory\NCode.Identity.OpenId.GlobalDirectory.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory.Server\NCode.Identity.OpenId.GlobalDirectory.Server.csproj" />
+        <PackageReference Include="NCode.Coordination" />
         <PackageReference Include="NCode.Jose" />
         <PackageReference Include="NCode.Jwt" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />

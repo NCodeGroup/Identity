@@ -75,10 +75,11 @@ serviceCollection.AddIdentityCoordination(configuration, "directory");
 // assertion that the anchor's registered keys verify, and the directory signs the token with the key ring that
 // 'DirectoryServer:KeyRing' names from the top-level 'KeyRings' section. It validates its own tokens on every request
 // through the client library's issuer access token validator. The directory stores no secrets, so it composes the key
-// formats alone, and the key management service adapters can hold the key ring's key. The in-process key set is
-// correct for one replica: it holds the single-use assertion identifiers. The directory server registers its store,
-// its endpoints' services and the 'DirectoryServer' options, which must name the issuer and the anchor, on the client
-// library's builder.
+// formats alone, and the key management service adapters can hold the key ring's key. Coordination records hold the
+// single-use assertion identifiers, and no library the directory composes reads the in-process key set. Removing it and
+// the SharedState reference is tracked by issue #1202. The directory server registers its store, its endpoints'
+// services and the 'DirectoryServer' options, which must name the issuer and the anchor, on the client library's
+// builder.
 serviceCollection.AddSharedStateServices().AddInProcessExpiringKeySet();
 var secretsLibrary = serviceCollection.AddSecretsLibrary();
 secretsLibrary.AddSecretKeyFormats();

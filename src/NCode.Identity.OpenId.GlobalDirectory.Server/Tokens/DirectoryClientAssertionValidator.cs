@@ -3,10 +3,10 @@
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Logging;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
 using NCode.Identity.Secrets.Persistence;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Json;
@@ -20,7 +20,8 @@ namespace NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 /// token endpoint. The assertion's <c>iss</c> and <c>sub</c> are the cell's client identifier, the cell is registered
 /// and not retired, its <c>aud</c> is the token endpoint URL or the directory's issuer, its <c>exp</c> lies at most
 /// <see cref="MaxLifetime"/> ahead, within <see cref="ClockSkew"/>, it carries <c>nbf</c> and <c>iat</c>, a key of the
-/// cell's registered key set signs it, and its <c>jti</c> is accepted once until it expires.
+/// cell's registered key set signs it, and its <c>jti</c> is accepted once until it expires: the first use creates a
+/// record in the <see cref="IRecordService"/> that lives until then.
 /// </summary>
 // See ADR-1536.
 internal sealed class DirectoryClientAssertionValidator(
@@ -29,7 +30,8 @@ internal sealed class DirectoryClientAssertionValidator(
     IPublicJwksReader jwksReader,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
     IJwtValidator jwtValidator,
-    IExpiringKeySet replayKeys,
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<DirectoryServerOptions> options,
     ILogger<DirectoryClientAssertionValidator> logger
 )
@@ -48,9 +50,14 @@ internal sealed class DirectoryClientAssertionValidator(
     private const string InvalidDescription = "The assertion is invalid.";
 
     /// <summary>
-    /// The kind of record the assertion replay keys hold.
+    /// The kind of record that holds an assertion's replay state.
     /// </summary>
     internal const string ReplayPurpose = "directory_assertion_jti";
+
+    /// <summary>
+    /// The segment after the host's keyspace that holds the directory's records.
+    /// </summary>
+    internal const string KeyspaceSegment = "directory";
 
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ICellClientKeyStore Store { get; } = store;
@@ -58,7 +65,8 @@ internal sealed class DirectoryClientAssertionValidator(
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
     private IJwtValidator JwtValidator { get; } = jwtValidator;
-    private IExpiringKeySet ReplayKeys { get; } = replayKeys;
+    private IRecordService RecordService { get; } = recordService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private DirectoryServerOptions Options { get; } = options.Value;
     private ILogger<DirectoryClientAssertionValidator> Logger { get; } = logger;
 
@@ -175,12 +183,24 @@ internal sealed class DirectoryClientAssertionValidator(
         )
             return Refuse(cellName, "The assertion has no identifier.");
 
-        // The key is a digest of the length-prefixed jti, scoped to the cell, so a caller's jti cannot lengthen it or
-        // collide with another cell's.
-        var replayKey = ExpiringKeys.Create(ReplayPurpose, cellName, jti);
-        var replayExpires = expires + ClockSkew;
-        var accepted = await ReplayKeys.TryAddAsync(replayKey, replayExpires, cancellationToken);
-        return accepted
+        if (!TimeToLive.TryCreateUntil(expires, now, ClockSkew, out var timeToLive))
+            return Refuse(cellName, "The assertion has expired.");
+
+        var digest = ReplayDigest.Encode(thumbprint: null, jti);
+        var keyspace = new Keyspace(
+            HostOptions.Value.Cluster,
+            [.. HostOptions.Value.KeyspaceSegments, KeyspaceSegment]
+        );
+        var replayKey = keyspace.CreateKey(ReplayPurpose, cellName, digest);
+        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var created = await RecordService.CreateAsync(
+            replayKey,
+            ReadOnlyMemory<byte>.Empty,
+            lifetime,
+            options: null,
+            cancellationToken
+        );
+        return created.IsWritten
             ? DirectoryClientAssertionResult.Success(cellName)
             : Refuse(cellName, "The assertion was used before.");
     }

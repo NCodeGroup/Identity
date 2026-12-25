@@ -364,3 +364,5 @@ NCode.Identity.OpenId.GlobalDirectory.RetiredTeamId.TeamId.init -> void
 NCode.Identity.OpenId.GlobalDirectory.ITenantDirectory.ListMoveOffersAsync(string? continuation, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.GlobalDirectory.DirectoryPage<NCode.Identity.OpenId.GlobalDirectory.TenantMoveOffer!>!>
 NCode.Identity.OpenId.GlobalDirectory.ITenantDirectory.ListRetiredTenantIdsAsync(string? continuation, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.GlobalDirectory.DirectoryPage<NCode.Identity.OpenId.GlobalDirectory.RetiredTenantId!>!>
 NCode.Identity.OpenId.GlobalDirectory.ITeamDirectory.ListRetiredTeamIdsAsync(string? continuation, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.GlobalDirectory.DirectoryPage<NCode.Identity.OpenId.GlobalDirectory.RetiredTeamId!>!>
+NCode.Identity.OpenId.GlobalDirectory.ReplayDigest
+static NCode.Identity.OpenId.GlobalDirectory.ReplayDigest.Encode(string? thumbprint, string! jti) -> string!

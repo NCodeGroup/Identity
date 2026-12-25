@@ -5,9 +5,9 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management.ControlPlane;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.DPoP;
@@ -22,16 +22,19 @@ namespace NCode.Identity.OpenId.GlobalDirectory.ControlPlane;
 /// its replica, so a cell that is not the control plane authenticates a caller without a local lookup and without
 /// calling the control plane. The token is verified with the replicated keys, never through a discovery document or key
 /// set. A token must be sent under the DPoP scheme, must be bound to a key by <c>cnf.jkt</c> and must come with one
-/// DPoP proof for the request, made with that key, whose <c>jti</c> has not been used before (RFC 9449). The principal
-/// is built from the token's claims. A replica that holds no key answers unavailable, and nothing else does.
+/// DPoP proof for the request, made with that key, whose <c>jti</c> has not been used before (RFC 9449): the first use
+/// creates a record in the <see cref="IRecordService"/> that lives as long as the proof is accepted. The principal is
+/// built from the token's claims. A replica that holds no key answers unavailable, and nothing else does.
 /// </summary>
 internal sealed class ReplicatedManagementTokenValidator(
     IIssuerAccessTokenValidator accessTokenValidator,
     IControlPlaneReplica replica,
     ISecretKeyCollectionFactory keyCollectionFactory,
     IDPoPProofService proofService,
-    IExpiringKeySet replayKeys,
-    IOptions<CellOptions> cellOptions
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
+    IOptions<CellOptions> cellOptions,
+    TimeProvider timeProvider
 ) : IManagementTokenValidator
 {
     private const string AuthenticationType = "ControlPlaneDPoP";
@@ -40,6 +43,11 @@ internal sealed class ReplicatedManagementTokenValidator(
     /// The kind of record that the management DPoP replay keys hold.
     /// </summary>
     private const string ReplayPurpose = "management_dpop_jti";
+
+    /// <summary>
+    /// The segment after the host's keyspace that holds the control plane's records.
+    /// </summary>
+    internal const string KeyspaceSegment = "control-plane";
 
     private const int ProofLifetimeSeconds = 60;
 
@@ -131,8 +139,10 @@ internal sealed class ReplicatedManagementTokenValidator(
     private IControlPlaneReplica Replica { get; } = replica;
     private ISecretKeyCollectionFactory KeyCollectionFactory { get; } = keyCollectionFactory;
     private IDPoPProofService ProofService { get; } = proofService;
-    private IExpiringKeySet ReplayKeys { get; } = replayKeys;
+    private IRecordService RecordService { get; } = recordService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private CellOptions CellOptions { get; } = cellOptions.Value;
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
     public async ValueTask<ManagementTokenValidation> ValidateAsync(
@@ -247,15 +257,27 @@ internal sealed class ReplicatedManagementTokenValidator(
         if (!string.Equals(proof.JwkThumbprint, thumbprint, StringComparison.Ordinal))
             return false;
 
-        // The key is a digest of the length-prefixed thumbprint and jti, so a caller's jti cannot lengthen it.
-        var key = ExpiringKeys.Create(
-            ReplayPurpose,
-            CellOptions.Name,
-            proof.JwkThumbprint,
-            proof.Jti
-        );
+        // A proof is accepted once within its window (RFC 9449 §11.1), which the proof service ends at iat plus the
+        // lifetime.
+        var now = TimeProvider.GetUtcNow();
+        var windowEnd = proof.IssuedAt + ProofLifetime;
+        if (!TimeToLive.TryCreateUntil(windowEnd, now, TimeSpan.Zero, out var timeToLive))
+            return false;
 
-        // A proof is accepted once within its window (RFC 9449 §11.1).
-        return await ReplayKeys.TryAddAsync(key, proof.IssuedAt + ProofLifetime, cancellationToken);
+        var digest = ReplayDigest.Encode(proof.JwkThumbprint, proof.Jti);
+        var keyspace = new Keyspace(
+            HostOptions.Value.Cluster,
+            [.. HostOptions.Value.KeyspaceSegments, KeyspaceSegment]
+        );
+        var key = keyspace.CreateKey(ReplayPurpose, CellOptions.Name, digest);
+        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var created = await RecordService.CreateAsync(
+            key,
+            ReadOnlyMemory<byte>.Empty,
+            lifetime,
+            options: null,
+            cancellationToken
+        );
+        return created.IsWritten;
     }
 }

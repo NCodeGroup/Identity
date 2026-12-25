@@ -7,9 +7,9 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.Secrets.Persistence;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
@@ -54,6 +54,25 @@ internal static class DirectoryServerTestOptions
         };
 
     /// <summary>
+    /// Gets the cluster of the in-process coordination provider that <see cref="AddSingleNodeCoordination"/> composes.
+    /// </summary>
+    public const string Cluster = "test";
+
+    /// <summary>
+    /// Registers the in-process coordination provider for one node, whose records the assertion validator keeps, and
+    /// its host options in the <see cref="Cluster"/> cluster.
+    /// </summary>
+    public static void AddSingleNodeCoordination(IServiceCollection serviceCollection)
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(coordination =>
+            coordination.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = Cluster);
+    }
+
+    /// <summary>
     /// Registers the libraries that the directory's own tokens need, and a key ring that holds one RSA key, which
     /// <see cref="CreateTokenAsync"/> signs with.
     /// </summary>
@@ -66,7 +85,7 @@ internal static class DirectoryServerTestOptions
             .AddJoseLibrary()
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
-        services.AddSharedStateServices().AddInProcessExpiringKeySet();
+        AddSingleNodeCoordination(services);
         services.AddSingleton<DirectoryTestKey>();
         services.RemoveAll<IClientKeyRingProvider>();
         services.AddSingleton(serviceProvider =>

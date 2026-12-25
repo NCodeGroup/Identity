@@ -91,21 +91,21 @@ tokens with keys and authority replicated through the directory's change feed.**
    per-attempt timeout, so a token request and every write are sent once.
 2. **The directory is a release of its own.** It is deployed by its own chart, `ncode-identity-directory`, published
    beside `ncode-identity-host`, from the `ncode-identity-directory` image, with its own database, its own route and
-   backend TLS, and one replica, because it keeps its single-use state in process. The host chart keeps only a cell's
-   directory client (`directory.url`, `directory.clientId`, `directory.keyRing`, `directory.keys`) and holds no directory-server value, so no cell's release can run, upgrade or roll back the
-   directory.
+   backend TLS, and one replica, because its single-use records are in the process's coordination store. The host chart
+   keeps only a cell's directory client (`directory.url`, `directory.clientId`, `directory.keyRing`, `directory.keys`)
+   and holds no directory-server value, so no cell's release can run, upgrade or roll back the directory.
 3. **The directory issues the cells' tokens.** The directory has a token endpoint, `POST /directory/v1/token`, which
    grants `client_credentials` to the machine client `cell-<name>` of a registered cell. The client authenticates with
    `private_key_jwt` (RFC 7523): an assertion whose `iss` and `sub` are `cell-<name>`, whose `aud` is the token
    endpoint's URL or the directory's issuer (RFC 7523 section 3), with a `jti` the directory accepts once, remembered in
-   its `IExpiringKeySet` until the assertion's `exp`, and an `exp` at most five minutes ahead, signed by the key of the
-   cell's `Directory:KeyRing`. A failure answers as RFC 6749 section 5.2 says. The directory verifies the assertion against the public keys it holds in that cell's
-   record (decision 5). The access token is a JWT that the directory signs with its own key ring
-   (`DirectoryServer:KeyRing`, a PEM key from a Secret or keys a key management service holds, as a cell's key rings
-   are): `iss` is the directory's own issuer (`DirectoryServer:Issuer`, its public URL), `aud` is `urn:ncode:directory`,
-   `scope` is `directory`, `client_id` is `cell-<name>`, it carries no `cnf`, and it lives five minutes
-   (`DirectoryServer:TokenLifetime`). The directory validates its own tokens locally and accepts a token of no other
-   issuer, so no cell's availability decides whether another cell can reach the directory.
+   a coordination record until the assertion's `exp`, and an `exp` at most five minutes ahead, signed by the key of the
+   cell's `Directory:KeyRing`. A failure answers as RFC 6749 section 5.2 says. The directory verifies the assertion
+   against the public keys it holds in that cell's record (decision 5). The access token is a JWT that the directory
+   signs with its own key ring (`DirectoryServer:KeyRing`, a PEM key from a Secret or keys a key management service
+   holds, as a cell's key rings are): `iss` is the directory's own issuer (`DirectoryServer:Issuer`, its public URL),
+   `aud` is `urn:ncode:directory`, `scope` is `directory`, `client_id` is `cell-<name>`, it carries no `cnf`, and it
+   lives five minutes (`DirectoryServer:TokenLifetime`). The directory validates its own tokens locally and accepts a
+   token of no other issuer, so no cell's availability decides whether another cell can reach the directory.
 4. **The control-plane tenant is the trust anchor, pinned in the directory's configuration.**
    `DirectoryServer:ControlPlane:Cell` names the control-plane cell, `DirectoryServer:ControlPlane:Region` and
    `DirectoryServer:ControlPlane:Kind` give its region and kind, `DirectoryServer:ControlPlane:TenantId` and
@@ -533,8 +533,7 @@ tokens with keys and authority replicated through the directory's change feed.**
   control-plane cell. A platform of one cell runs one host and its database, with no directory.
 - Adding a cell is a platform action: a global administrator registers its name, region, kind and public keys.
 - The directory is a token issuer for the cells, with a key ring of its own to back up and rotate, and it still runs one
-  replica; a second replica needs the shared-state adapter for its assertion-replay record, as for its other single-use
-  state.
+  replica; a second replica needs a coordination provider that spans replicas for its assertion-replay record.
 - `CellAdmin` and the cell node widen the authority hierarchy by one node type that sits beside the team chain, never in
   it. A team reaches a cell's administrators only through `tenant_creation_cells`, which grants the creation of its
   tenants in that cell and nothing else at the team. The directory reserves a tenant for a cell without checking that

@@ -105,6 +105,18 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.team-settings-reconciliation-lease", Primitives.Record);
 
     /// <summary>
+    /// Gets the need that a cell's client assertion at the directory is accepted once across every node.
+    /// </summary>
+    public static FeatureRequirement DirectoryAssertionReplay { get; } =
+        Linearizable("identity.directory-assertion-replay", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that the DPoP proof of a replicated management token is accepted once across every node.
+    /// </summary>
+    public static FeatureRequirement ManagementProofReplay { get; } =
+        Linearizable("identity.management-proof-replay", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that a logout token's <c>jti</c> is handled once across every node.
     /// </summary>
     public static FeatureRequirement LogoutTokenReplay { get; } =
@@ -139,6 +151,8 @@ public static class IdentityCoordinationNeeds
         PeriodicPass,
         AuditStreamCreateGuard,
         TeamSettingsReconciliationLease,
+        DirectoryAssertionReplay,
+        ManagementProofReplay,
         LogoutTokenReplay,
         ChangeNotification,
     ];

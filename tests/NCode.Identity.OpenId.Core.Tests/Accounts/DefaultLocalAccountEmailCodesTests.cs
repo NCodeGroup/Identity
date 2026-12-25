@@ -5,19 +5,22 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 using NCode.Identity.OpenId.Accounts.DataContracts;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
@@ -33,38 +36,53 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
 
     private static DateTimeOffset Now { get; } = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
     private static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(10);
+    private static TimeSpan SendsWindow { get; } = TimeSpan.FromHours(1);
 
-    private Mock<IExpiringValueSet> MockValueSet { get; }
-    private Mock<IExpiringCounterSet> MockCounterSet { get; }
+    private static Keyspace TenantKeyspace { get; } = new(SingleNodeCoordination.Cluster, TenantId);
+
+    private Mock<IRecordService> MockRecordService { get; }
+    private Mock<ICounterService> MockCounterService { get; }
     private Mock<IMailSender> MockMailSender { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private ServiceProvider CoordinationServices { get; }
     private DefaultLocalAccountEmailCodes EmailCodes { get; }
 
     public DefaultLocalAccountEmailCodesTests()
     {
-        MockValueSet = CreateStrictMock<IExpiringValueSet>();
-        MockCounterSet = CreateStrictMock<IExpiringCounterSet>();
+        MockRecordService = CreateStrictMock<IRecordService>();
+        MockCounterService = CreateStrictMock<ICounterService>();
         MockMailSender = CreateStrictMock<IMailSender>();
         MockCryptoService = CreateStrictMock<ICryptoService>();
+        CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
         EmailCodes = new DefaultLocalAccountEmailCodes(
-            MockValueSet.Object,
-            MockCounterSet.Object,
+            MockRecordService.Object,
+            MockCounterService.Object,
+            hostOptions,
             MockMailSender.Object,
             MockCryptoService.Object,
             TimeProvider
         );
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            CoordinationServices.Dispose();
+
+        base.Dispose(disposing);
+    }
+
     #region Scaffolding
 
-    private static string FlowKey { get; } =
-        DefaultLocalAccountEmailCodes.CreateFlowKey(TenantId, Purpose, FlowId);
+    private static CoordinationKey FlowKey { get; } =
+        DefaultLocalAccountEmailCodes.CreateFlowKey(TenantKeyspace, Purpose, FlowId);
 
-    private static string SendsKey { get; } =
-        ExpiringKeys.Create(
+    private static CoordinationKey SendsKey { get; } =
+        DefaultLocalAccountEmailCodes.CreateKey(
+            TenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
-            TenantId,
             Purpose,
             LocalAccountId
         );
@@ -96,17 +114,58 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         return mockSettings;
     }
 
-    private void SetupSends(long count) =>
-        MockCounterSet
+    private static RecordWriteResult WriteResult(bool written)
+    {
+        var revision = new Revision(1);
+        return written ? RecordWriteResult.Written(revision) : RecordWriteResult.Conflict;
+    }
+
+    private void SetupIncrement(CoordinationKey key, TimeSpan timeToLive, long count)
+    {
+        var expected = new TimeToLive(timeToLive);
+        MockCounterService
+            .Setup(x => x.IncrementAsync(key, 1, expected, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(count)
+            .Verifiable();
+    }
+
+    private void SetupSends(long count) => SetupIncrement(SendsKey, SendsWindow, count);
+
+    private void SetupCreate(
+        CoordinationKey key,
+        TimeSpan timeToLive,
+        bool written,
+        Action<byte[]>? onCreate = null
+    )
+    {
+        var expected = new TimeToLive(timeToLive);
+        var result = WriteResult(written);
+        MockRecordService
             .Setup(x =>
-                x.IncrementAsync(
-                    SendsKey,
-                    Now + TimeSpan.FromHours(1),
+                x.CreateAsync(
+                    key,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.Is<RecordLifetime>(lifetime => lifetime.TimeToLive == expected),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(count)
+            .Callback<
+                CoordinationKey,
+                ReadOnlyMemory<byte>,
+                RecordLifetime,
+                OperationOptions?,
+                CancellationToken
+            >(
+                (_, value, _, _, _) =>
+                {
+                    var created = value.ToArray();
+                    onCreate?.Invoke(created);
+                }
+            )
+            .ReturnsAsync(result)
             .Verifiable();
+    }
 
     private static PersistedLocalAccount Account() =>
         new()
@@ -153,34 +212,64 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     private static EmailCodeState Deserialize(byte[] bytes) =>
         JsonSerializer.Deserialize(bytes, EmailCodeJsonContext.Default.EmailCodeState)!;
 
-    private void SetupGet(byte[]? bytes, long version = 3) =>
-        MockValueSet
-            .Setup(x => x.GetAsync(FlowKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(bytes is null ? null : new ExpiringValue(bytes, version))
-            .Verifiable();
+    private static StoredRecord Stored(byte[] bytes, long revision)
+    {
+        var storedRevision = new Revision(revision);
+        return new StoredRecord(FlowKey, bytes, storedRevision);
+    }
 
-    private void SetupReplace(long version, bool replaced, Action<byte[]>? onReplace = null) =>
-        MockValueSet
+    private void SetupGet(byte[]? bytes, long revision = 3)
+    {
+        var stored = bytes is null ? null : Stored(bytes, revision);
+        MockRecordService
+            .Setup(x => x.ReadAsync(FlowKey, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored)
+            .Verifiable();
+    }
+
+    private void SetupReplace(long version, bool replaced, Action<byte[]>? onReplace = null)
+    {
+        var expectedRevision = new Revision(version);
+        var expectedTimeToLive = new TimeToLive(Lifetime);
+        var result = WriteResult(replaced);
+        MockRecordService
             .Setup(x =>
-                x.TryReplaceAsync(
+                x.CompareAndSwapAsync(
                     FlowKey,
-                    version,
+                    expectedRevision,
                     It.IsAny<ReadOnlyMemory<byte>>(),
-                    Now + Lifetime,
+                    It.Is<RecordLifetime>(lifetime => lifetime.TimeToLive == expectedTimeToLive),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback<string, long, ReadOnlyMemory<byte>, DateTimeOffset, CancellationToken>(
-                (_, _, value, _, _) => onReplace?.Invoke(value.ToArray())
+            .Callback<
+                CoordinationKey,
+                Revision,
+                ReadOnlyMemory<byte>,
+                RecordLifetime,
+                OperationOptions?,
+                CancellationToken
+            >(
+                (_, _, value, _, _, _) =>
+                {
+                    var replaced = value.ToArray();
+                    onReplace?.Invoke(replaced);
+                }
             )
-            .ReturnsAsync(replaced)
+            .ReturnsAsync(result)
             .Verifiable();
+    }
 
-    private void SetupRemove() =>
-        MockValueSet
-            .Setup(x => x.RemoveAsync(FlowKey, It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask)
+    private void SetupRemove()
+    {
+        var serialized = Serialize(DefaultLocalAccountEmailCodes.MaxAttempts);
+        var taken = Stored(serialized, revision: 4);
+        MockRecordService
+            .Setup(x => x.TakeAsync(FlowKey, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(taken)
             .Verifiable();
+    }
 
     #endregion
 
@@ -206,20 +295,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             .Verifiable();
 
         byte[]? storedBytes = null;
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Now + Lifetime,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<string, ReadOnlyMemory<byte>, DateTimeOffset, CancellationToken>(
-                (_, value, _, _) => storedBytes = value.ToArray()
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        SetupCreate(FlowKey, Lifetime, written: true, onCreate: bytes => storedBytes = bytes);
 
         LocalAccountCodeMail? mail = null;
         MockMailSender
@@ -255,7 +331,9 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         Assert.Equal(0, state.Attempts);
         Assert.Equal(Now + Lifetime, state.ExpiresWhen);
         var code = mail.Code.ToString("D6", CultureInfo.InvariantCulture);
-        Assert.True(SameHash(HashOf(FlowId, code), state.CodeHash));
+        var expectedHash = HashOf(FlowId, code);
+        var sameHash = SameHash(expectedHash, state.CodeHash);
+        Assert.True(sameHash);
     }
 
     [Theory]
@@ -268,47 +346,30 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         string expectedBodyFormat
     )
     {
+        var flowLifetime = TimeSpan.FromSeconds(90);
         var mockSettings = CreateSettings(sendsPerHour: 5);
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.EmailCodeLifetime))
-            .Returns(TimeSpan.FromSeconds(90))
+            .Returns(flowLifetime)
             .Verifiable();
         mockSettings
             .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
             .Returns(string.Empty)
             .Verifiable();
         var mockContext = CreateContext(mockSettings);
-        var sendsKey = ExpiringKeys.Create(
+        var sendsKey = DefaultLocalAccountEmailCodes.CreateKey(
+            TenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
-            TenantId,
             purpose,
             LocalAccountId
         );
-        MockCounterSet
-            .Setup(x =>
-                x.IncrementAsync(
-                    sendsKey,
-                    Now + TimeSpan.FromHours(1),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(1)
-            .Verifiable();
+        SetupIncrement(sendsKey, SendsWindow, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    DefaultLocalAccountEmailCodes.CreateFlowKey(TenantId, purpose, FlowId),
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Now + TimeSpan.FromSeconds(90),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        var flowKey = DefaultLocalAccountEmailCodes.CreateFlowKey(TenantKeyspace, purpose, FlowId);
+        SetupCreate(flowKey, flowLifetime, written: true);
 
         LocalAccountCodeMail? mail = null;
         MockMailSender
@@ -366,17 +427,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    Now + Lifetime,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(false)
-            .Verifiable();
+        SetupCreate(FlowKey, Lifetime, written: false);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await EmailCodes.SendAsync(
@@ -395,50 +446,39 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
 
     #region SendDecoyAsync Tests
 
-    private static string DecoyKeyFor(string loweredIdentifier) =>
-        ExpiringKeys.Create(
-            DefaultLocalAccountEmailCodes.DecoySendsKeyPurpose,
-            TenantId,
-            Purpose,
-            BinaryTextEncoding.EncodeToString(
-                SHA256.HashData(SecureEncoding.UTF8.GetBytes(loweredIdentifier)),
-                BinaryTextFormat.HexUpper
-            )
+    private static CoordinationKey DecoyKeyFor(string loweredIdentifier)
+    {
+        var identifierBytes = SecureEncoding.UTF8.GetBytes(loweredIdentifier);
+        var identifierDigest = SHA256.HashData(identifierBytes);
+        var identifierHash = BinaryTextEncoding.EncodeToString(
+            identifierDigest,
+            BinaryTextFormat.HexUpper
         );
+        return DefaultLocalAccountEmailCodes.CreateKey(
+            TenantKeyspace,
+            DefaultLocalAccountEmailCodes.DecoySendsKeyPurpose,
+            Purpose,
+            identifierHash
+        );
+    }
 
-    private static DateTimeOffset DecoyExpiry { get; } =
-        Now + DefaultLocalAccountEmailCodes.DecoyLifetime;
+    private static TimeSpan DecoyLifetime { get; } = DefaultLocalAccountEmailCodes.DecoyLifetime;
+
+    private static DateTimeOffset DecoyExpiry { get; } = Now + DecoyLifetime;
 
     [Fact]
     public async Task SendDecoyAsync_Always_StoresAFlowNoCodeVerifiesAndSendsNoMail()
     {
         var mockContext = CreateContext(mockSettings: null);
-        MockCounterSet
-            .Setup(x =>
-                x.IncrementAsync(DecoyKeyFor("user"), DecoyExpiry, It.IsAny<CancellationToken>())
-            )
-            .ReturnsAsync(1)
-            .Verifiable();
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
 
         byte[]? storedBytes = null;
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    DecoyExpiry,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<string, ReadOnlyMemory<byte>, DateTimeOffset, CancellationToken>(
-                (_, value, _, _) => storedBytes = value.ToArray()
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        SetupCreate(FlowKey, DecoyLifetime, written: true, onCreate: bytes => storedBytes = bytes);
 
         var flowId = await EmailCodes.SendDecoyAsync(
             mockContext.Object,
@@ -455,7 +495,9 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         for (var number = 0; number < 1_000; ++number)
         {
             var code = number.ToString("D6", CultureInfo.InvariantCulture);
-            Assert.False(SameHash(HashOf(FlowId, code), state.CodeHash));
+            var guessHash = HashOf(FlowId, code);
+            var sameHash = SameHash(guessHash, state.CodeHash);
+            Assert.False(sameHash);
         }
 
         MockMailSender.VerifyNoOtherCalls();
@@ -466,25 +508,12 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     {
         var mockContext = CreateContext(mockSettings: null);
         var decoyKey = DecoyKeyFor("user");
-        MockCounterSet
-            .Setup(x => x.IncrementAsync(decoyKey, DecoyExpiry, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1)
-            .Verifiable();
+        SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    DecoyExpiry,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        SetupCreate(FlowKey, DecoyLifetime, written: true);
 
         await EmailCodes.SendDecoyAsync(
             mockContext.Object,
@@ -494,17 +523,26 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         );
 
         Assert.NotEqual(SendsKey, decoyKey);
-        MockCounterSet.Verify(
+        MockCounterService.Verify(
             x =>
                 x.IncrementAsync(
                     SendsKey,
-                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<long>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Never
         );
-        MockCounterSet.Verify(
-            x => x.IncrementAsync(decoyKey, DecoyExpiry, It.IsAny<CancellationToken>()),
+        MockCounterService.Verify(
+            x =>
+                x.IncrementAsync(
+                    decoyKey,
+                    It.IsAny<long>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                ),
             Times.Once
         );
     }
@@ -513,45 +551,16 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task SendDecoyAsync_Always_ExpiresItsEntriesWithinAMinute()
     {
         var mockContext = CreateContext(mockSettings: null);
-        DateTimeOffset? counterExpiry = null;
-        MockCounterSet
-            .Setup(x =>
-                x.IncrementAsync(
-                    DecoyKeyFor("user"),
-                    It.IsAny<DateTimeOffset>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<string, DateTimeOffset, CancellationToken>(
-                (_, expiresWhen, _) => counterExpiry = expiresWhen
-            )
-            .ReturnsAsync(1)
-            .Verifiable();
+        var oneMinute = TimeSpan.FromMinutes(1);
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, oneMinute, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
 
-        DateTimeOffset? valueExpiry = null;
         byte[]? storedBytes = null;
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    It.IsAny<DateTimeOffset>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<string, ReadOnlyMemory<byte>, DateTimeOffset, CancellationToken>(
-                (_, value, expiresWhen, _) =>
-                {
-                    storedBytes = value.ToArray();
-                    valueExpiry = expiresWhen;
-                }
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        SetupCreate(FlowKey, oneMinute, written: true, onCreate: bytes => storedBytes = bytes);
 
         await EmailCodes.SendDecoyAsync(
             mockContext.Object,
@@ -560,38 +569,23 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             CancellationToken.None
         );
 
-        var latest = Now + TimeSpan.FromMinutes(1);
-        Assert.Equal(latest, counterExpiry);
-        Assert.Equal(latest, valueExpiry);
+        var latest = Now + oneMinute;
         Assert.NotNull(storedBytes);
-        Assert.Equal(latest, Deserialize(storedBytes).ExpiresWhen);
+        var state = Deserialize(storedBytes);
+        Assert.Equal(latest, state.ExpiresWhen);
     }
 
     [Fact]
     public async Task SendDecoyAsync_WhenTheFlowHandleExists_Throws()
     {
         var mockContext = CreateContext(mockSettings: null);
-        MockCounterSet
-            .Setup(x =>
-                x.IncrementAsync(DecoyKeyFor("user"), DecoyExpiry, It.IsAny<CancellationToken>())
-            )
-            .ReturnsAsync(1)
-            .Verifiable();
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
             .Verifiable();
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    DecoyExpiry,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(false)
-            .Verifiable();
+        SetupCreate(FlowKey, DecoyLifetime, written: false);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await EmailCodes.SendDecoyAsync(
@@ -617,20 +611,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             .Verifiable();
 
         byte[]? storedBytes = null;
-        MockValueSet
-            .Setup(x =>
-                x.TryAddAsync(
-                    FlowKey,
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    DecoyExpiry,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<string, ReadOnlyMemory<byte>, DateTimeOffset, CancellationToken>(
-                (_, value, _, _) => storedBytes = value.ToArray()
-            )
-            .ReturnsAsync(true)
-            .Verifiable();
+        SetupCreate(FlowKey, DecoyLifetime, written: true, onCreate: bytes => storedBytes = bytes);
 
         var flowId = await EmailCodes.AddDecoyFlowAsync(
             mockContext.Object,
@@ -648,10 +629,12 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         for (var number = 0; number < 1_000; ++number)
         {
             var code = number.ToString("D6", CultureInfo.InvariantCulture);
-            Assert.False(SameHash(HashOf(FlowId, code), state.CodeHash));
+            var guessHash = HashOf(FlowId, code);
+            var sameHash = SameHash(guessHash, state.CodeHash);
+            Assert.False(sameHash);
         }
 
-        MockCounterSet.VerifyNoOtherCalls();
+        MockCounterService.VerifyNoOtherCalls();
         MockMailSender.VerifyNoOtherCalls();
     }
 
@@ -698,14 +681,17 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
 
         Assert.NotNull(match);
         Assert.NotNull(replacedBytes);
-        Assert.Equal(3, Deserialize(replacedBytes).Attempts);
-        MockValueSet.Verify(
+        var replacedState = Deserialize(replacedBytes);
+        Assert.Equal(3, replacedState.Attempts);
+        var expectedRevision = new Revision(3);
+        MockRecordService.Verify(
             x =>
-                x.TryReplaceAsync(
+                x.CompareAndSwapAsync(
                     FlowKey,
-                    3,
+                    expectedRevision,
                     It.IsAny<ReadOnlyMemory<byte>>(),
-                    Now + Lifetime,
+                    It.IsAny<RecordLifetime>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -752,13 +738,14 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         );
 
         Assert.Null(match);
-        MockValueSet.Verify(
+        MockRecordService.Verify(
             x =>
-                x.TryReplaceAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<long>(),
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
                     It.IsAny<ReadOnlyMemory<byte>>(),
-                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Never
@@ -769,10 +756,14 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task VerifyAsync_WhenAnotherGuessChangedTheFlow_ReadsItAgainAndCountsAtTheNewVersion()
     {
         var mockContext = CreateContext(mockSettings: null);
-        MockValueSet
-            .SetupSequence(x => x.GetAsync(FlowKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ExpiringValue(Serialize(attempts: 1), Version: 3))
-            .ReturnsAsync(new ExpiringValue(Serialize(attempts: 2), Version: 4));
+        var firstSerialized = Serialize(attempts: 1);
+        var secondSerialized = Serialize(attempts: 2);
+        var firstRead = Stored(firstSerialized, revision: 3);
+        var secondRead = Stored(secondSerialized, revision: 4);
+        MockRecordService
+            .SetupSequence(x => x.ReadAsync(FlowKey, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(firstRead)
+            .ReturnsAsync(secondRead);
         SetupReplace(version: 3, replaced: false);
 
         byte[]? replacedBytes = null;
@@ -788,9 +779,10 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
 
         Assert.NotNull(match);
         Assert.NotNull(replacedBytes);
-        Assert.Equal(3, Deserialize(replacedBytes).Attempts);
-        MockValueSet.Verify(
-            x => x.GetAsync(FlowKey, It.IsAny<CancellationToken>()),
+        var replacedState = Deserialize(replacedBytes);
+        Assert.Equal(3, replacedState.Attempts);
+        MockRecordService.Verify(
+            x => x.ReadAsync(FlowKey, null, It.IsAny<CancellationToken>()),
             Times.Exactly(2)
         );
     }
@@ -866,7 +858,10 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         );
 
         Assert.Null(match);
-        MockValueSet.Verify(x => x.GetAsync(FlowKey, It.IsAny<CancellationToken>()), Times.Once);
+        MockRecordService.Verify(
+            x => x.ReadAsync(FlowKey, null, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     #endregion
@@ -877,9 +872,11 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task ConsumeAsync_WhenTheFlowExists_TakesItAndReturnsTrue()
     {
         var mockContext = CreateContext(mockSettings: null);
-        MockValueSet
-            .Setup(x => x.TryTakeAsync(FlowKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ExpiringValue(Serialize(attempts: 0), Version: 3))
+        var serialized = Serialize(attempts: 0);
+        var taken = Stored(serialized, revision: 3);
+        MockRecordService
+            .Setup(x => x.TakeAsync(FlowKey, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(taken)
             .Verifiable();
 
         var consumed = await EmailCodes.ConsumeAsync(
@@ -895,9 +892,9 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task ConsumeAsync_WhenTheFlowIsGone_ReturnsFalse()
     {
         var mockContext = CreateContext(mockSettings: null);
-        MockValueSet
-            .Setup(x => x.TryTakeAsync(FlowKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ExpiringValue?)null)
+        MockRecordService
+            .Setup(x => x.TakeAsync(FlowKey, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StoredRecord?)null)
             .Verifiable();
 
         var consumed = await EmailCodes.ConsumeAsync(
@@ -907,6 +904,155 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         );
 
         Assert.False(consumed);
+    }
+
+    #endregion
+
+    #region Across Nodes Tests
+
+    private DefaultLocalAccountEmailCodes CreateNode()
+    {
+        var recordService = CoordinationServices.GetRequiredService<IRecordService>();
+        var counterService = CoordinationServices.GetRequiredService<ICounterService>();
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        return new DefaultLocalAccountEmailCodes(
+            recordService,
+            counterService,
+            hostOptions,
+            MockMailSender.Object,
+            MockCryptoService.Object,
+            TimeProvider
+        );
+    }
+
+    private Mock<IReadOnlySettingCollection> CreateSendSettings(int sendsPerHour)
+    {
+        var mockSettings = CreateSettings(sendsPerHour);
+        mockSettings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.EmailCodeLifetime))
+            .Returns(Lifetime)
+            .Verifiable();
+        mockSettings
+            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
+            .Returns(string.Empty)
+            .Verifiable();
+        return mockSettings;
+    }
+
+    [Fact]
+    public void ForTenant_Always_MatchesTheTenantKeyspaces()
+    {
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var expected = new TenantKeyspaces(hostOptions).ForTenant(TenantId);
+        Assert.Equal(expected, EmailCodes.ForTenant(TenantId));
+    }
+
+    [Fact]
+    public void CreateKey_Always_MatchesTheCoordinationKeysOfTheOtherLimits()
+    {
+        var expected = CoordinationKeys.Create(TenantKeyspace, "purpose", "a", "b:c");
+        var actual = DefaultLocalAccountEmailCodes.CreateKey(TenantKeyspace, "purpose", "a", "b:c");
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public async Task ConsumeAsync_OnTwoNodes_RedeemsTheCodeOnce()
+    {
+        var mockSettings = CreateSendSettings(sendsPerHour: 5);
+        var mockContext = CreateContext(mockSettings);
+        MockCryptoService
+            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Returns(FlowId)
+            .Verifiable();
+
+        LocalAccountCodeMail? mail = null;
+        MockMailSender
+            .Setup(x =>
+                x.SendAsync(It.IsAny<LocalAccountCodeMail>(), It.IsAny<CancellationToken>())
+            )
+            .Callback<LocalAccountCodeMail, CancellationToken>((sent, _) => mail = sent)
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var first = CreateNode();
+        var second = CreateNode();
+        var locale = LocalAccountMailComposerTests.CreateLocale();
+        var account = Account();
+        var sentFlowId = await first.SendAsync(
+            mockContext.Object,
+            Purpose,
+            account,
+            locale,
+            CancellationToken.None
+        );
+
+        Assert.Equal(FlowId, sentFlowId);
+        Assert.NotNull(mail);
+        var digits = mail.Code.ToString("D6", CultureInfo.InvariantCulture);
+        var digitSpan = digits.AsSpan();
+        using var code = Secret.Create(digitSpan);
+        var flow = new EmailCodeFlow(Purpose, FlowId);
+
+        var match = await second.VerifyAsync(
+            mockContext.Object,
+            flow,
+            code,
+            CancellationToken.None
+        );
+        var firstTake = first.ConsumeAsync(mockContext.Object, flow, CancellationToken.None);
+        var secondTake = second.ConsumeAsync(mockContext.Object, flow, CancellationToken.None);
+        var firstTask = firstTake.AsTask();
+        var secondTask = secondTake.AsTask();
+        var consumed = await Task.WhenAll(firstTask, secondTask);
+        var again = await first.VerifyAsync(mockContext.Object, flow, code, CancellationToken.None);
+
+        Assert.NotNull(match);
+        Assert.Single(consumed, taken => taken);
+        Assert.Null(again);
+    }
+
+    [Fact]
+    public async Task SendAsync_OnTwoNodes_SharesTheHourlyLimit()
+    {
+        var mockSettings = CreateSendSettings(sendsPerHour: 1);
+        var mockContext = CreateContext(mockSettings);
+        MockCryptoService
+            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Returns(FlowId)
+            .Verifiable();
+        MockMailSender
+            .Setup(x =>
+                x.SendAsync(It.IsAny<LocalAccountCodeMail>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var first = CreateNode();
+        var second = CreateNode();
+        var locale = LocalAccountMailComposerTests.CreateLocale();
+        var account = Account();
+
+        var firstFlowId = await first.SendAsync(
+            mockContext.Object,
+            Purpose,
+            account,
+            locale,
+            CancellationToken.None
+        );
+        var secondFlowId = await second.SendAsync(
+            mockContext.Object,
+            Purpose,
+            account,
+            locale,
+            CancellationToken.None
+        );
+
+        Assert.Equal(FlowId, firstFlowId);
+        Assert.Null(secondFlowId);
+        MockMailSender.Verify(
+            x => x.SendAsync(It.IsAny<LocalAccountCodeMail>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     #endregion

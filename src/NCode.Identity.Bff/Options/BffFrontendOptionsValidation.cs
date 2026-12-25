@@ -133,6 +133,13 @@ internal static class BffFrontendOptionsValidation
             );
         }
 
+        // The coordination provider keeps a set member for at most 366 days, and the clients index keeps a member to
+        // the end of the UTC day of the absolute expiry.
+        if (session.AbsoluteLifetime > TimeSpan.FromDays(365))
+        {
+            failures.Add($"{key}:Session:AbsoluteLifetime must be at most 365 days.");
+        }
+
         if (!TimerPeriod.IsValid(session.RevalidationInterval))
         {
             failures.Add($"{key}:Session:RevalidationInterval must be a valid timer period.");

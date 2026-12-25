@@ -1,26 +1,34 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Coordination;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Contexts;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
-/// Provides the default implementation of the <see cref="IClientAssertionReplayCache"/> abstraction over the shared
-/// <see cref="IExpiringKeySet"/>, so client-assertion replay (RFC 7523 §3) is detected by every replica that shares the
-/// set. The set's atomic add-if-absent lets exactly one of any number of concurrent presentations of an assertion
-/// succeed.
+/// Provides the default implementation of the <see cref="IClientAssertionReplayCache"/> abstraction over the
+/// coordination occurrence primitive, so client-assertion replay (RFC 7523 §3) is detected by every node that shares
+/// the provider. The occurrence tells exactly one of any number of concurrent presentations of an assertion that it was
+/// recorded, and it fails closed: when the provider cannot answer, it throws and the assertion is refused.
 /// </summary>
-internal sealed class DefaultClientAssertionReplayCache(IExpiringKeySet keySet)
-    : IClientAssertionReplayCache
+internal sealed class DefaultClientAssertionReplayCache(
+    IOccurrenceService occurrences,
+    TenantKeyspaces keyspaces,
+    TimeProvider timeProvider
+) : IClientAssertionReplayCache
 {
-    private const string Purpose = "client_assertion_jti";
+    private const string Purpose = "client-assertion-jti";
 
-    private IExpiringKeySet KeySet { get; } = keySet;
+    private IOccurrenceService Occurrences { get; } = occurrences;
+
+    private TenantKeyspaces Keyspaces { get; } = keyspaces;
+
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
-    public ValueTask<bool> TryRecordAsync(
+    public async ValueTask<bool> TryRecordAsync(
         OpenIdContext openIdContext,
         string clientId,
         string jti,
@@ -28,7 +36,15 @@ internal sealed class DefaultClientAssertionReplayCache(IExpiringKeySet keySet)
         CancellationToken cancellationToken
     )
     {
-        var key = ExpiringKeys.Create(Purpose, openIdContext.Tenant.TenantId, clientId, jti);
-        return KeySet.TryAddAsync(key, expiresWhen, cancellationToken);
+        // An assertion already past its expiry is refused rather than recorded for no time at all. An assertion without
+        // an expiry is recorded for the longest time to live a provider keeps.
+        var now = TimeProvider.GetUtcNow();
+        if (!CoordinationTimeToLives.TryCreateUntil(expiresWhen, now, out var timeToLive))
+            return false;
+
+        var keyspace = Keyspaces.ForTenant(openIdContext.Tenant.TenantId);
+        var key = CoordinationKeys.Create(keyspace, Purpose, clientId, jti);
+        var status = await Occurrences.TryRecordAsync(key, timeToLive, null, cancellationToken);
+        return status == OccurrenceStatus.Recorded;
     }
 }

@@ -3,31 +3,32 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.Persistence;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using NCode.PropertyBag;
 
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Handles <see cref="TenantChangedCommand"/> by evicting the tenant from this replica's <see cref="IOpenIdTenantCache"/>
-/// and, when the tenant's settings changed, seeding it again through the <see cref="ITenantProvisioner"/>. The seed fills
-/// only what is missing, so a settings change that permits a new algorithm gets its key at once, and the key reaches the
-/// other replicas through their secrets poll. After the seed, whether or not it succeeded, the handler announces the
-/// change on the <see cref="TenantChangeBroadcastHandler.ChannelName"/> channel of the <see cref="IReplicaBroadcaster"/>
-/// so every other replica evicts the tenant too. The eviction and the announcement run on their own bounded token, not
-/// the request's, and a failed or timed-out announcement is logged and never fails the committed change: a replica that
-/// missed it picks the change up through its polls.
+/// Handles <see cref="TenantChangedCommand"/> by evicting the tenant from this replica's
+/// <see cref="IOpenIdTenantCache"/> and, when the tenant's settings changed, seeding it again through the
+/// <see cref="ITenantProvisioner"/>. The seed fills only what is missing, so a settings change that permits a new
+/// algorithm gets its key at once, and the key reaches the other replicas through their secrets poll. After the seed,
+/// whether or not it succeeded, the handler announces the change on the
+/// <see cref="TenantChangeNotificationHandler.TopicName"/> topic of the <see cref="IChangeNotifier"/> so every other
+/// replica evicts the tenant too. The eviction and the announcement run on their own bounded token, not the request's,
+/// and a failed or timed-out announcement is logged and never fails the committed change: a replica that missed it
+/// picks the change up through its polls.
 /// </summary>
-// See ADR-1169 (every tenant is provisioned with persisted keys), ADR-1205 (replicas announce changes through a
-// broadcast port) and ADR-1351 (a committed change is applied and announced on its own bounded token).
+// See ADR-1169 (every tenant is provisioned with persisted keys), ADR-1205 (replicas announce changes as
+// coordination notifications) and ADR-1351 (a committed change is applied and announced on its own bounded token).
 internal sealed class TenantChangedHandler(
     IOpenIdTenantCache tenantCache,
     ISecretProtectorProvider secretProtectorProvider,
-    IReplicaBroadcaster replicaBroadcaster,
+    IChangeNotifier changeNotifier,
     IServiceScopeFactory serviceScopeFactory,
     TimeProvider timeProvider,
     ILogger<TenantChangedHandler> logger
@@ -35,7 +36,7 @@ internal sealed class TenantChangedHandler(
 {
     private IOpenIdTenantCache TenantCache { get; } = tenantCache;
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
-    private IReplicaBroadcaster ReplicaBroadcaster { get; } = replicaBroadcaster;
+    private IChangeNotifier ChangeNotifier { get; } = changeNotifier;
     private IServiceScopeFactory ServiceScopeFactory { get; } = serviceScopeFactory;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ILogger<TenantChangedHandler> Logger { get; } = logger;
@@ -69,7 +70,7 @@ internal sealed class TenantChangedHandler(
         }
         finally
         {
-            await PostCommitWork.RunAsync(TimeProvider, BroadcastAsync, command.TenantId);
+            await PostCommitWork.RunAsync(TimeProvider, NotifyAsync, command.TenantId);
         }
     }
 
@@ -93,12 +94,12 @@ internal sealed class TenantChangedHandler(
     /// Announces the changed tenant to every replica, this one included. A failure is logged and swallowed, because the
     /// change is already committed.
     /// </summary>
-    private async ValueTask BroadcastAsync(string tenantId, CancellationToken cancellationToken)
+    private async ValueTask NotifyAsync(string tenantId, CancellationToken cancellationToken)
     {
         try
         {
-            await ReplicaBroadcaster.PublishAsync(
-                TenantChangeBroadcastHandler.ChannelName,
+            await ChangeNotifier.PublishAsync(
+                TenantChangeNotificationHandler.TopicName,
                 tenantId,
                 cancellationToken
             );
@@ -108,7 +109,7 @@ internal sealed class TenantChangedHandler(
             // No caller token reaches the announcement, so every failure, its timeout included, is logged.
             // The change is already committed and this replica already evicted the tenant, so a failed announcement
             // only delays the other replicas until their polls.
-            Logger.TenantChangeBroadcastFailed(tenantId, exception);
+            Logger.TenantChangeNotificationFailed(tenantId, exception);
         }
     }
 }

@@ -238,9 +238,9 @@ A few rules make this hold everywhere:
 - **No strings, except at the edge.** A `string` is created only for a value that isn't secret (an envelope, a wrapped
   key, a KMS context) and only where storage or the wire requires one.
 
-**Caching without staleness.** Unwrapped master keys stay cached for the life of the process, so the KMS stays off
-the hot path. Changing or deleting a tenant evicts its keys on **every replica** through the tenant-change broadcast.
-A replica that may have missed a broadcast evicts every owner's keys. A load that an eviction overtakes is not cached.
+**Caching without staleness.** Unwrapped master keys stay cached for the life of the process, so the KMS stays off the
+hot path. Changing or deleting a tenant evicts its keys on **every replica** through the tenant-change notification. A
+replica that may have missed a notification evicts every owner's keys. A load that an eviction overtakes is not cached.
 
 **Lazy, authorized acquisition.** Getting a protector is the only step that may reach the KMS, and it happens only
 after a request is authorized and validated. A request naming an unknown owner can't make the server create master
@@ -363,17 +363,15 @@ material.
 | `RetryInterval`                             | 1 minute | How often an `unavailable` or `removing` key is retried, and how long a replica refuses a tenant whose key failed before it tries again. Between one second and `ValidationInterval`. |
 
 **Failing closed.** One replica, under a lease, probes each key that comes due, and every state change reaches every
-replica through the tenant-change broadcast. A replica also unwraps a tenant-keyed master key again at least every
+replica through the tenant-change notification. A replica also unwraps a tenant-keyed master key again at least every
 `ValidationInterval`, with no cached material reused, so a revoked or destroyed key stops it within that interval even
 when no probe runs. A replica whose unwrap through the key fails logs the failure and refuses the tenant for
 `RetryInterval`; only a failed probe sets the stored state to `unavailable`. While a tenant's key is `unavailable`, the
-host reads and writes none of the tenant's secrets: the
-management API answers `503 Service Unavailable` with a `Retry-After`, and the same wait in the problem's
-`retryAfterSeconds`, for that tenant, a protocol request answers as for
-any unhandled failure, the host logs the failure, and the audit trail records `root_key.unavailable` (see
-[Audit records](../audit-records.md#root-keys)). The next successful probe restores the key
-(`root_key.restored`), and the tenant is readable again. Development pruning never deletes a tenant-keyed owner's master
-keys.
+host reads and writes none of the tenant's secrets: the management API answers `503 Service Unavailable` with a
+`Retry-After`, and the same wait in the problem's `retryAfterSeconds`, for that tenant, a protocol request answers as
+for any unhandled failure, the host logs the failure, and the audit trail records `root_key.unavailable` (see
+[Audit records](../audit-records.md#root-keys)). The next successful probe restores the key (`root_key.restored`), and
+the tenant is readable again. Development pruning never deletes a tenant-keyed owner's master keys.
 
 **Backups.** A backup taken before the key was set holds the earlier master keys under the deployment's root key and
 their recovery copies, so the values in it stay readable to whoever holds that backup and the deployment's root key
@@ -463,8 +461,7 @@ sequenceDiagram
   that loses a race does. The management console shows both, and how long to wait.
 - **Every replica follows.** A replica keeps an owner's unwrapped keys for at most
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes). A refresh reuses the keys it holds, so it makes no KMS
-  call, and drops destroyed keys. A broadcast makes the others reload at once; a lost one costs at most
-  one interval.
+  call, and drops destroyed keys. A notification makes the others reload at once; a lost one costs at most one interval.
 - **Rewrap touches only the wrap.** A value already under the active key is left as it is, and a value is bound to its
   owner and purpose, never to a master key, so its payload stays valid. A pass reads each owner's values once and only
   those under a retired key; a value that cannot be rewrapped is logged by record id and keeps its key.

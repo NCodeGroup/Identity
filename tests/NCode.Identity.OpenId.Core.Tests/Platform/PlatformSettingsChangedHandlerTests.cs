@@ -4,9 +4,9 @@
 using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using Moq;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.Persistence;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Platform;
@@ -16,14 +16,14 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
     private const string PlatformId = OpenIdConstants.PlatformResourceId;
 
     private Mock<IMaterializedPlatformRegistry> MockRegistry { get; }
-    private Mock<IReplicaBroadcaster> MockReplicaBroadcaster { get; }
+    private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<TimeProvider> MockTimeProvider { get; }
     private PlatformSettingsChangedHandler Handler { get; }
 
     public PlatformSettingsChangedHandlerTests()
     {
         MockRegistry = CreateStrictMock<IMaterializedPlatformRegistry>();
-        MockReplicaBroadcaster = CreateStrictMock<IReplicaBroadcaster>();
+        MockChangeNotifier = CreateStrictMock<IChangeNotifier>();
         MockTimeProvider = CreateStrictMock<TimeProvider>();
         MockTimeProvider
             .Setup(CreateTimerExpression)
@@ -34,7 +34,7 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Verifiable();
         Handler = new PlatformSettingsChangedHandler(
             MockRegistry.Object,
-            MockReplicaBroadcaster.Object,
+            MockChangeNotifier.Object,
             MockTimeProvider.Object,
             CreateLooseMock<ILogger<PlatformSettingsChangedHandler>>().Object
         );
@@ -64,10 +64,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Callback(() => calls.Add("refresh"))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
@@ -88,10 +88,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("The refresh failed."))
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
@@ -109,15 +109,16 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        var notificationFailure = new InvalidOperationException("The notification failed.");
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The broadcast failed."))
+            .ThrowsAsync(notificationFailure)
             .Verifiable();
 
         await Handler.HandleAsync(CreateCommand(), CancellationToken.None);
@@ -130,10 +131,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TaskCanceledException("The refresh timed out."))
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
@@ -151,10 +152,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
@@ -177,10 +178,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Callback((CancellationToken token) => refreshToken = token)
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )
@@ -204,10 +205,10 @@ public class PlatformSettingsChangedHandlerTests : BaseTests
             .Setup(x => x.RefreshSettingsAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    PlatformSettingsChangeBroadcastHandler.ChannelName,
+                    PlatformSettingsChangeNotificationHandler.TopicName,
                     PlatformId,
                     It.IsAny<CancellationToken>()
                 )

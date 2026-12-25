@@ -87,10 +87,10 @@ root lives outside the database.
     `ISecretProtectorProvider` and `ISecretProtector` with a namespaced purpose (`<vendor>/<name>`), inheriting the root
     key, tenant isolation, crypto-shredding and binding to owner, purpose and item id. The envelope layout, master keys,
     key derivation and wrappers stay internal, so they can evolve without breaking anyone.
-13. **Caching.** Unwrapped master keys are cached per owner in pinned memory that is zeroed when the ring is disposed.
-    A tenant change evicts its master keys on every replica through the tenant change broadcast, a replica that may
-    have missed a broadcast evicts every owner's, and a load that an eviction overtakes is not cached. Evicting does not
-    zero a key, because a protector handed out earlier may still be using it. Entries reload after `RefreshInterval`
+13. **Caching.** Unwrapped master keys are cached per owner in pinned memory that is zeroed when the ring is disposed. A
+    tenant change evicts its master keys on every replica through the tenant change notification, a replica that may
+    have missed a notification evicts every owner's, and a load that an eviction overtakes is not cached. Evicting does
+    not zero a key, because a protector handed out earlier may still be using it. Entries reload after `RefreshInterval`
     ([ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
 14. **The nearest root key wraps.** `ISecretOwnerParentResolver` gives an owner's parents, and
     `DefaultMasterKeyManager` wraps an owner's master keys under the nearest root key: the owner's own, then the nearest

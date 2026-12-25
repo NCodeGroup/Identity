@@ -3,8 +3,8 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.LiveCollections;
 using NCode.Mediator;
 using NCode.Registration;
@@ -51,11 +51,11 @@ internal static class DefaultRegistration
                 TeamChangedHandler
             >();
             builder.ServiceCollection.TryAddEnumerable(teamChangedHandler);
-            var teamChangeBroadcastHandler = ServiceDescriptor.Singleton<
-                IReplicaBroadcastHandler,
-                TeamChangeBroadcastHandler
+            var teamChangeNotificationHandler = ServiceDescriptor.Singleton<
+                IChangeNotificationHandler,
+                TeamChangeNotificationHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(teamChangeBroadcastHandler);
+            builder.ServiceCollection.TryAddEnumerable(teamChangeNotificationHandler);
 
             // One replica reconciles each change to a team's effective settings in the background (ADR-1412).
             builder.ServiceCollection.TryAddSingleton<TeamSettingsReconciliationQueue>();

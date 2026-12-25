@@ -12,7 +12,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants;
 
-public sealed class TenantChangeBroadcastHandlerTests : IDisposable
+public sealed class TenantChangeNotificationHandlerTests : IDisposable
 {
     private const string TenantId = "acme";
 
@@ -22,20 +22,20 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
-    private TenantChangeBroadcastHandler Handler { get; }
+    private TenantChangeNotificationHandler Handler { get; }
 
-    public TenantChangeBroadcastHandlerTests()
+    public TenantChangeNotificationHandlerTests()
     {
         MockTenantCache = Mocks.Create<IOpenIdTenantCache>();
         MockSecretProtectorProvider = Mocks.Create<ISecretProtectorProvider>();
         MockStoreManagerFactory = Mocks.Create<IStoreManagerFactory>();
         MockStoreManager = Mocks.Create<IStoreManager>();
         MockTenantStore = Mocks.Create<ITenantStore>();
-        Handler = new TenantChangeBroadcastHandler(
+        Handler = new TenantChangeNotificationHandler(
             MockTenantCache.Object,
             MockSecretProtectorProvider.Object,
             MockStoreManagerFactory.Object,
-            NullLogger<TenantChangeBroadcastHandler>.Instance
+            NullLogger<TenantChangeNotificationHandler>.Instance
         );
     }
 
@@ -44,13 +44,13 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
         Mocks.Verify();
     }
 
-    #region Channel Tests
+    #region Topic Tests
 
     [Fact]
-    public void Channel_IsTheTenantChangedChannel()
+    public void Topic_IsTheTenantChangedTopic()
     {
-        Assert.Equal("tenant-changed", Handler.Channel);
-        Assert.Equal(TenantChangeBroadcastHandler.ChannelName, Handler.Channel);
+        Assert.Equal("tenant-changed", Handler.Topic);
+        Assert.Equal(TenantChangeNotificationHandler.TopicName, Handler.Topic);
     }
 
     #endregion
@@ -75,18 +75,18 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
 
     #endregion
 
-    #region HandleMissedMessagesAsync Tests
+    #region HandleResyncAsync Tests
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_WhenNothingIsCached_ReadsNoStore()
+    public async Task HandleResyncAsync_WhenNothingIsCached_ReadsNoStore()
     {
         SetupRevisions([]);
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_EvictsOnlyTheTenantsWhoseRowChangedOrIsGone()
+    public async Task HandleResyncAsync_EvictsOnlyTheTenantsWhoseRowChangedOrIsGone()
     {
         SetupRevisions([
             new TenantRevision("acme", "a1"),
@@ -104,14 +104,14 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
         SetupEviction("globex");
         SetupEviction("initech");
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_ReadsTheTokensInBatches()
+    public async Task HandleResyncAsync_ReadsTheTokensInBatches()
     {
         var revisions = Enumerable
-            .Range(0, TenantChangeBroadcastHandler.TenantBatchSize + 1)
+            .Range(0, TenantChangeNotificationHandler.TenantBatchSize + 1)
             .Select(index => new TenantRevision($"tenant-{index}", "t1"))
             .ToList();
         SetupRevisions(revisions);
@@ -143,13 +143,13 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
             )
             .Verifiable();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
 
-        Assert.Equal([TenantChangeBroadcastHandler.TenantBatchSize, 1], batchSizes);
+        Assert.Equal([TenantChangeNotificationHandler.TenantBatchSize, 1], batchSizes);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_WhenTheTokensCannotBeRead_EvictsEveryMasterKeyAndClearsTheCache()
+    public async Task HandleResyncAsync_WhenTheTokensCannotBeRead_EvictsEveryMasterKeyAndClearsTheCache()
     {
         SetupRevisions([new TenantRevision("acme", "a1")]);
         MockStoreManagerFactory
@@ -159,11 +159,11 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
         MockSecretProtectorProvider.Setup(x => x.EvictAll()).Verifiable();
         SetupClear();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_WhenReadingTheTokensTimesOut_EvictsEveryMasterKeyAndClearsTheCache()
+    public async Task HandleResyncAsync_WhenReadingTheTokensTimesOut_EvictsEveryMasterKeyAndClearsTheCache()
     {
         SetupRevisions([new TenantRevision("acme", "a1")]);
         MockStoreManagerFactory
@@ -173,11 +173,11 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
         MockSecretProtectorProvider.Setup(x => x.EvictAll()).Verifiable();
         SetupClear();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_WhenAnEvictionFails_EvictsTheOtherStaleTenantsAndClearsTheCache()
+    public async Task HandleResyncAsync_WhenAnEvictionFails_EvictsTheOtherStaleTenantsAndClearsTheCache()
     {
         SetupRevisions([new TenantRevision("acme", "a1"), new TenantRevision("globex", "g1")]);
         SetupStore(
@@ -199,11 +199,11 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
         MockSecretProtectorProvider.Setup(x => x.EvictAll()).Verifiable();
         SetupClear();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_WhenTheTokensCannotBeReadAndTheClearFails_LogsAndCompletes()
+    public async Task HandleResyncAsync_WhenTheTokensCannotBeReadAndTheClearFails_LogsAndCompletes()
     {
         SetupRevisions([new TenantRevision("acme", "a1")]);
         MockStoreManagerFactory
@@ -216,7 +216,7 @@ public sealed class TenantChangeBroadcastHandlerTests : IDisposable
             .ThrowsAsync(new InvalidOperationException("The clear failed."))
             .Verifiable();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     #endregion

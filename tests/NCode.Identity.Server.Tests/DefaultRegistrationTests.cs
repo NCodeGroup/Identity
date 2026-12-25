@@ -227,7 +227,9 @@ public sealed class DefaultRegistrationTests : BaseTests
         // The transfer keys are records of the coordination primitives the host composes.
         using var host = BuildHost([]);
 
-        Assert.NotNull(host.Services.GetRequiredService<ITenantTransferKeyService>());
+        var service = host.Services.GetRequiredService<ITenantTransferKeyService>();
+
+        Assert.NotNull(service);
     }
 
     [Fact]

@@ -156,7 +156,13 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
                 RecordLifetime,
                 OperationOptions?,
                 CancellationToken
-            >((_, value, _, _, _) => onCreate?.Invoke(value.ToArray()))
+            >(
+                (_, value, _, _, _) =>
+                {
+                    var created = value.ToArray();
+                    onCreate?.Invoke(created);
+                }
+            )
             .ReturnsAsync(result)
             .Verifiable();
     }
@@ -244,14 +250,21 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
                 RecordLifetime,
                 OperationOptions?,
                 CancellationToken
-            >((_, _, value, _, _, _) => onReplace?.Invoke(value.ToArray()))
+            >(
+                (_, _, value, _, _, _) =>
+                {
+                    var replaced = value.ToArray();
+                    onReplace?.Invoke(replaced);
+                }
+            )
             .ReturnsAsync(result)
             .Verifiable();
     }
 
     private void SetupRemove()
     {
-        var taken = Stored(Serialize(DefaultLocalAccountEmailCodes.MaxAttempts), revision: 4);
+        var serialized = Serialize(DefaultLocalAccountEmailCodes.MaxAttempts);
+        var taken = Stored(serialized, revision: 4);
         MockRecordService
             .Setup(x => x.TakeAsync(FlowKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(taken)
@@ -319,7 +332,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         Assert.Equal(Now + Lifetime, state.ExpiresWhen);
         var code = mail.Code.ToString("D6", CultureInfo.InvariantCulture);
         var expectedHash = HashOf(FlowId, code);
-        Assert.True(SameHash(expectedHash, state.CodeHash));
+        var sameHash = SameHash(expectedHash, state.CodeHash);
+        Assert.True(sameHash);
     }
 
     [Theory]
@@ -456,7 +470,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task SendDecoyAsync_Always_StoresAFlowNoCodeVerifiesAndSendsNoMail()
     {
         var mockContext = CreateContext(mockSettings: null);
-        SetupIncrement(DecoyKeyFor("user"), DecoyLifetime, count: 1);
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
@@ -481,7 +496,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         {
             var code = number.ToString("D6", CultureInfo.InvariantCulture);
             var guessHash = HashOf(FlowId, code);
-            Assert.False(SameHash(guessHash, state.CodeHash));
+            var sameHash = SameHash(guessHash, state.CodeHash);
+            Assert.False(sameHash);
         }
 
         MockMailSender.VerifyNoOtherCalls();
@@ -536,7 +552,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     {
         var mockContext = CreateContext(mockSettings: null);
         var oneMinute = TimeSpan.FromMinutes(1);
-        SetupIncrement(DecoyKeyFor("user"), oneMinute, count: 1);
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, oneMinute, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
@@ -562,7 +579,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task SendDecoyAsync_WhenTheFlowHandleExists_Throws()
     {
         var mockContext = CreateContext(mockSettings: null);
-        SetupIncrement(DecoyKeyFor("user"), DecoyLifetime, count: 1);
+        var decoyKey = DecoyKeyFor("user");
+        SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(FlowId)
@@ -612,7 +630,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         {
             var code = number.ToString("D6", CultureInfo.InvariantCulture);
             var guessHash = HashOf(FlowId, code);
-            Assert.False(SameHash(guessHash, state.CodeHash));
+            var sameHash = SameHash(guessHash, state.CodeHash);
+            Assert.False(sameHash);
         }
 
         MockCounterService.VerifyNoOtherCalls();
@@ -737,8 +756,10 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task VerifyAsync_WhenAnotherGuessChangedTheFlow_ReadsItAgainAndCountsAtTheNewVersion()
     {
         var mockContext = CreateContext(mockSettings: null);
-        var firstRead = Stored(Serialize(attempts: 1), revision: 3);
-        var secondRead = Stored(Serialize(attempts: 2), revision: 4);
+        var firstSerialized = Serialize(attempts: 1);
+        var secondSerialized = Serialize(attempts: 2);
+        var firstRead = Stored(firstSerialized, revision: 3);
+        var secondRead = Stored(secondSerialized, revision: 4);
         MockRecordService
             .SetupSequence(x => x.ReadAsync(FlowKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(firstRead)
@@ -851,7 +872,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     public async Task ConsumeAsync_WhenTheFlowExists_TakesItAndReturnsTrue()
     {
         var mockContext = CreateContext(mockSettings: null);
-        var taken = Stored(Serialize(attempts: 0), revision: 3);
+        var serialized = Serialize(attempts: 0);
+        var taken = Stored(serialized, revision: 3);
         MockRecordService
             .Setup(x => x.TakeAsync(FlowKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(taken)
@@ -947,10 +969,11 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         var first = CreateNode();
         var second = CreateNode();
         var locale = LocalAccountMailComposerTests.CreateLocale();
+        var account = Account();
         var sentFlowId = await first.SendAsync(
             mockContext.Object,
             Purpose,
-            Account(),
+            account,
             locale,
             CancellationToken.None
         );
@@ -958,7 +981,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         Assert.Equal(FlowId, sentFlowId);
         Assert.NotNull(mail);
         var digits = mail.Code.ToString("D6", CultureInfo.InvariantCulture);
-        using var code = Secret.Create(digits.AsSpan());
+        var digitSpan = digits.AsSpan();
+        using var code = Secret.Create(digitSpan);
         var flow = new EmailCodeFlow(Purpose, FlowId);
 
         var match = await second.VerifyAsync(
@@ -998,18 +1022,19 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         var first = CreateNode();
         var second = CreateNode();
         var locale = LocalAccountMailComposerTests.CreateLocale();
+        var account = Account();
 
         var firstFlowId = await first.SendAsync(
             mockContext.Object,
             Purpose,
-            Account(),
+            account,
             locale,
             CancellationToken.None
         );
         var secondFlowId = await second.SendAsync(
             mockContext.Object,
             Purpose,
-            Account(),
+            account,
             locale,
             CancellationToken.None
         );

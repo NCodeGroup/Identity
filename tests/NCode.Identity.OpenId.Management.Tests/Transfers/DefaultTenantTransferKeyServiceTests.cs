@@ -221,7 +221,8 @@ public sealed class DefaultTenantTransferKeyServiceTests : IAsyncLifetime
         var transferKey = await Service.CreateAsync(CancellationToken.None);
 
         var expectedKey = KeyFor(transferKey.KeyId);
-        var expectedTimeToLive = new TimeToLive(TimeSpan.FromHours(1));
+        var oneHour = TimeSpan.FromHours(1);
+        var expectedTimeToLive = new TimeToLive(oneHour);
         Assert.Equal(expectedKey, stored.Key);
         Assert.Equal(expectedTimeToLive, stored.Lifetime?.TimeToLive);
 

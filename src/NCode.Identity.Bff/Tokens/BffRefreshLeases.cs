@@ -17,19 +17,39 @@ namespace NCode.Identity.Bff.Tokens;
 /// <param name="records">The record service that keeps the fences.</param>
 /// <param name="hostOptions">The host's coordination options.</param>
 // See ADR-1291.
-internal class BffRefreshLeases(
+internal sealed class BffRefreshLeases(
     ILeaseService leases,
     IRecordService records,
     IOptions<CoordinationHostOptions> hostOptions
 )
 {
+    /// <summary>
+    /// The lease service that grants the refresh leases.
+    /// </summary>
     private ILeaseService Leases { get; } = leases;
 
+    /// <summary>
+    /// The record service that keeps the fences.
+    /// </summary>
     private IRecordService Records { get; } = records;
 
+    /// <summary>
+    /// The host's keyspace under the segment <c>bff</c>, from which the lease and fence keys of a session's refresh
+    /// token are built.
+    /// </summary>
     private Keyspace Keyspace { get; } =
         new(hostOptions.Value.Cluster, [.. hostOptions.Value.KeyspaceSegments, "bff"]);
 
+    /// <summary>
+    /// The most times a fence raise tries to create or swap the fence record before it gives up.
+    /// </summary>
+    private const int MaxFenceAttempts = 3;
+
+    /// <summary>
+    /// Wraps a provider failure as the exception that the BFF fails closed with.
+    /// </summary>
+    /// <param name="exception">The provider's failure.</param>
+    /// <returns>The exception to throw.</returns>
     private static BffStoreUnavailableException Unavailable(CoordinationException exception) =>
         new("The BFF refresh lease is unavailable.", exception);
 
@@ -93,6 +113,16 @@ internal class BffRefreshLeases(
         }
     }
 
+    /// <summary>
+    /// Creates the hold's fence record, or compare-and-swaps it to the grant's fencing token, retrying a conflict a
+    /// bounded number of times.
+    /// </summary>
+    /// <param name="hold">The won lease.</param>
+    /// <param name="cancellationToken">The token that cancels the operation.</param>
+    /// <returns><c>true</c> when the fence now holds the grant's fencing token, or <c>false</c> when it already holds
+    /// an equal or greater one.</returns>
+    /// <exception cref="BffStoreUnavailableException">The fence still conflicted after the last attempt and holds a
+    /// lesser token.</exception>
     private async ValueTask<bool> TryRaiseFenceAsync(
         BffRefreshHold hold,
         CancellationToken cancellationToken
@@ -105,7 +135,7 @@ internal class BffRefreshLeases(
         // the fence outlives every grant that could still reach it, and is never deleted
         var fenceTimeToLive = new TimeToLive(hold.TimeToLive.Duration * 2);
         var lifetime = RecordLifetime.ForTimeToLive(fenceTimeToLive);
-        while (true)
+        for (var attempt = 0; attempt < MaxFenceAttempts; ++attempt)
         {
             var fence = await Records.ReadAsync(hold.FenceKey, null, cancellationToken);
             if (fence is null)
@@ -138,6 +168,16 @@ internal class BffRefreshLeases(
             if (swapped.IsWritten)
                 return true;
         }
+
+        // a last read tells a fence that a newer holder raised from one that keeps failing
+        var last = await Records.ReadAsync(hold.FenceKey, null, cancellationToken);
+        if (
+            last is not null
+            && BinaryPrimitives.ReadInt64BigEndian(last.Value.Span) >= fencingToken
+        )
+            return false;
+
+        throw new BffStoreUnavailableException("The BFF refresh fence could not be raised.");
     }
 
     /// <summary>
@@ -146,10 +186,7 @@ internal class BffRefreshLeases(
     /// <param name="hold">The won lease.</param>
     /// <param name="cancellationToken">The token that cancels the operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    public virtual async ValueTask ReleaseAsync(
-        BffRefreshHold hold,
-        CancellationToken cancellationToken
-    )
+    public async ValueTask ReleaseAsync(BffRefreshHold hold, CancellationToken cancellationToken)
     {
         try
         {

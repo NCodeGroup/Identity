@@ -474,14 +474,13 @@ The default session store keeps its sessions, login transactions and indexes in 
 in the host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that
 shares the provider sees the same sessions and redeems a login transaction once
 ([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
-The host composes them with `AddIdentityCoordination(configuration, cluster)`. Only the refresh lease is held in
-`IExpiringValueSet`.
+The host composes them with `AddIdentityCoordination(configuration, cluster)`. The refresh lease and its fence are held
+there too, under the same keyspace.
 
-The in-process shared-state adapters are the default and hold the refresh lease. As decided for the OP, they are correct
-for a single replica, including a single-replica production deployment. Several replicas share sessions by setting
-`Coordination:Provider` to a networked provider, and share the refresh lease by registering the **Valkey** adapter,
-which implements `IExpiringValueSet` with `SET NX PX` and compare-and-remove scripts
-([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+The in-process coordination provider is the default. As decided for the OP, it is correct for a single replica,
+including a single-replica production deployment. Several replicas share sessions, the refresh lease and its fence by
+setting `Coordination:Provider` to a networked provider, `resp` or `postgresql`
+([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 If the store fails, the BFF **fails closed with `503`**. It never treats the request as signed out, because a `401`
 would send the SPA into a login loop against a broken store.
 

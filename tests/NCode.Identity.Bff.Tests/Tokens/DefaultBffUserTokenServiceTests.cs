@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Microsoft.AspNetCore.Http;
@@ -38,8 +39,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
 
     private Mock<IBffSessionManager> MockManager { get; }
     private ServiceProvider CoordinationProvider { get; }
-    private Mock<BffRefreshLeases> MockRefreshLeases { get; }
-    private BffRefreshLeases RefreshLeases => MockRefreshLeases.Object;
+    private BffRefreshLeases RefreshLeases { get; }
     private Mock<ITokenClient> MockTokenClient { get; }
     private Mock<IBffAuditRecorder> MockRecorder { get; }
     private BffCookies Cookies { get; }
@@ -95,15 +95,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var leases = CoordinationProvider.GetRequiredService<ILeaseService>();
         var records = CoordinationProvider.GetRequiredService<IRecordService>();
         var hostOptions = BffCoordination.CreateHostOptions();
-        MockRefreshLeases = new Mock<BffRefreshLeases>(
-            MockBehavior.Loose,
-            leases,
-            records,
-            hostOptions
-        )
-        {
-            CallBase = true,
-        };
+        RefreshLeases = new BffRefreshLeases(leases, records, hostOptions);
         MockTokenClient = CreateStrictMock<ITokenClient>();
         var mockRecorder = CreateStrictMock<IBffAuditRecorder>();
         MockRecorder = mockRecorder;
@@ -498,7 +490,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task GetAccessTokenAsync_RefreshOutlastsTheLease_StillReleasesItsOwnLease()
+    public async Task GetAccessTokenAsync_RefreshOutlastsTheLease_LeaseIsFreeAfterwards()
     {
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
@@ -655,13 +647,9 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                 }
             )
             .Verifiable();
-        var releaseFailure = new BffStoreUnavailableException("The release failed.");
-        MockRefreshLeases
-            .Setup(x => x.ReleaseAsync(It.IsAny<BffRefreshHold>(), CancellationToken.None))
-            .Returns(() => ValueTask.FromException(releaseFailure))
-            .Verifiable();
+        var service = CreateServiceWithFailingRelease();
 
-        var result = await Service.GetAccessTokenAsync(
+        var result = await service.GetAccessTokenAsync(
             CreateScope(httpContext),
             UserRequest,
             CancellationToken.None
@@ -708,14 +696,10 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             )
             .Returns(() => ValueTask.FromException<BffSessionState?>(writeBackFailure))
             .Verifiable();
-        var releaseFailure = new BffStoreUnavailableException("The release failed.");
-        MockRefreshLeases
-            .Setup(x => x.ReleaseAsync(It.IsAny<BffRefreshHold>(), CancellationToken.None))
-            .Returns(() => ValueTask.FromException(releaseFailure))
-            .Verifiable();
+        var service = CreateServiceWithFailingRelease();
 
         var exception = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
-            await Service.GetAccessTokenAsync(
+            await service.GetAccessTokenAsync(
                 CreateScope(httpContext),
                 UserRequest,
                 CancellationToken.None
@@ -800,11 +784,11 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         var changed = CreateState("changed-refresh");
+        var loads = 0;
         MockManager
-            .SetupSequence(x => x.LoadAsync(Handle, CancellationToken.None))
-            .ReturnsAsync(state)
-            .ReturnsAsync(changed)
-            .ReturnsAsync(changed);
+            .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
+            .Returns(() => ValueTask.FromResult<BffSessionState?>(++loads == 1 ? state : changed))
+            .Verifiable(Times.Exactly(3));
         await HoldLeaseElsewhereAsync(CancellationToken.None);
         MockTokenClient
             .Setup(x =>
@@ -893,6 +877,61 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             Times.Never
         );
         AssertRefreshRecorded(BffMetrics.FailedResult, BffTokenFailureReasons.RefreshWaitTimeout);
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_FenceAdmittedAGreaterToken_ReturnsRefreshWaitTimeout()
+    {
+        var service = CreateWaitingService();
+        var state = CreateState("refresh-token");
+        var httpContext = CreateHttpContext(state);
+        MockManager
+            .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
+            .ReturnsAsync(state)
+            .Verifiable(Times.AtLeastOnce);
+        var hostOptions = BffCoordination.CreateHostOptions();
+        var keyspace = new Keyspace(
+            hostOptions.Value.Cluster,
+            [.. hostOptions.Value.KeyspaceSegments, "bff"]
+        );
+        var fenceKey = keyspace.CreateKey(
+            "refresh-fence",
+            "store-key",
+            BffKeyDerivation.Fingerprint("refresh-token")
+        );
+        var fence = new byte[sizeof(long)];
+        BinaryPrimitives.WriteInt64BigEndian(fence, long.MaxValue);
+        var records = CoordinationProvider.GetRequiredService<IRecordService>();
+        var created = await records.CreateAsync(
+            fenceKey,
+            fence,
+            RecordLifetime.ForTimeToLive(new TimeToLive(TimeSpan.FromMinutes(5))),
+            null,
+            CancellationToken.None
+        );
+        Assert.True(created.IsWritten);
+
+        var result = await AdvanceUntilCompletedAsync(
+            service.GetAccessTokenAsync(
+                CreateScope(httpContext),
+                UserRequest,
+                CancellationToken.None
+            ),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(503, result.StatusCode);
+        Assert.Equal(BffTokenFailureReasons.RefreshWaitTimeout, result.Reason);
+        MockTokenClient.Verify(
+            x =>
+                x.RequestTokenAsync(
+                    It.IsAny<ClientRegistration>(),
+                    It.IsAny<TokenRequest>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
     }
 
     [Fact]
@@ -1084,7 +1123,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         };
         MockManager
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
-            .Returns(() => ValueTask.FromResult<BffSessionState?>(current));
+            .Returns(() => ValueTask.FromResult<BffSessionState?>(current))
+            .Verifiable(Times.AtLeastOnce);
         MockTokenClient
             .Setup(x =>
                 x.RequestTokenAsync(
@@ -1097,7 +1137,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             {
                 await gate.Task;
                 return new TokenResult(response);
-            });
+            })
+            .Verifiable(Times.Once);
         MockManager
             .Setup(x =>
                 x.UpdateAsync(
@@ -1116,7 +1157,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests
                     current = update(state) ?? current;
                     return ValueTask.FromResult<BffSessionState?>(current);
                 }
-            );
+            )
+            .Verifiable(Times.AtLeastOnce);
         var firstContext = CreateHttpContext(current);
         var secondContext = CreateHttpContext(current);
         var firstScope = CreateScope(firstContext);
@@ -1161,6 +1203,78 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             cancellationToken
         );
         Assert.NotNull(hold);
+    }
+
+    // a service whose refresh lease can be taken and renewed but never released
+    private DefaultBffUserTokenService CreateServiceWithFailingRelease()
+    {
+        var inner = CoordinationProvider.GetRequiredService<ILeaseService>();
+        var mockLeases = CreateStrictMock<ILeaseService>();
+        mockLeases
+            .Setup(x =>
+                x.TryAcquireAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<LeaseTerms>(),
+                    null,
+                    CancellationToken.None
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    LeaseTerms terms,
+                    OperationOptions? options,
+                    CancellationToken token
+                ) => inner.TryAcquireAsync(key, terms, options, token)
+            )
+            .Verifiable();
+        mockLeases
+            .Setup(x =>
+                x.RenewAsync(
+                    It.IsAny<LeaseGrant>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
+                    CancellationToken.None
+                )
+            )
+            .Returns(
+                (
+                    LeaseGrant grant,
+                    TimeToLive timeToLive,
+                    OperationOptions? options,
+                    CancellationToken token
+                ) => inner.RenewAsync(grant, timeToLive, options, token)
+            )
+            .Verifiable();
+        mockLeases
+            .Setup(x => x.ReleaseAsync(It.IsAny<LeaseGrant>(), null, CancellationToken.None))
+            .Returns(() =>
+                ValueTask.FromException<bool>(
+                    new CoordinationException(
+                        CoordinationErrorCodes.Unavailable,
+                        false,
+                        "Unavailable."
+                    )
+                )
+            )
+            .Verifiable();
+        var records = CoordinationProvider.GetRequiredService<IRecordService>();
+        var leases = new BffRefreshLeases(
+            mockLeases.Object,
+            records,
+            BffCoordination.CreateHostOptions()
+        );
+        return new DefaultBffUserTokenService(
+            MockManager.Object,
+            leases,
+            MockTokenClient.Object,
+            new BffRefreshLocks(),
+            Metrics,
+            MockRecorder.Object,
+            Frontends,
+            TimeProvider,
+            CreateLooseMock<ILogger<DefaultBffUserTokenService>>().Object
+        );
     }
 
     // a service with its own local locks acts as another node over the same coordination provider

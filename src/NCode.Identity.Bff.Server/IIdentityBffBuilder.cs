@@ -19,9 +19,11 @@ namespace NCode.Identity.Bff.Server;
 public interface IIdentityBffBuilder : IServiceBuilder<IdentityBff>
 {
     /// <summary>
-    /// Gets the builder for configuring the shared-state library: the sessions, login transactions, refresh leases and
-    /// indexes every replica must see. The in-process adapters are registered by default, which is correct only for a
-    /// single replica; a deployment that runs several registers a shared adapter, such as Valkey, on this builder.
+    /// Gets the builder for configuring the shared-state library: the expiring values and keys that replicas share. The
+    /// sessions, login transactions, indexes and the refresh lease and its fence are held in NCode.Coordination,
+    /// through the provider <c>Coordination:Provider</c> names. The in-process adapters are registered by default,
+    /// which is correct only for a single replica; a deployment that runs several registers a shared adapter, such as
+    /// Valkey, on this builder.
     /// </summary>
     IServiceBuilder<SharedStateLibrary> SharedStateLibraryBuilder { get; }
 

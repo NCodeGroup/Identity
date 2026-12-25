@@ -17,8 +17,8 @@ internal static class DefaultRegistration
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
-        /// Configures the tenant keyspaces. The composition root registers the coordination primitives themselves, by
-        /// <c>AddIdentityCoordination</c> or <c>AddCoordination</c>.
+        /// Configures the tenant keyspaces. The composition root registers the coordination primitives themselves, and
+        /// the host options that name the cluster the keyspaces belong to, by <c>AddIdentityCoordination</c>.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddCoordinationServices()

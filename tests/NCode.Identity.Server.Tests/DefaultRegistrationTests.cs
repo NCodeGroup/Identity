@@ -198,15 +198,22 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public async Task AddIdentityServer_RegistersAnExpiringKeySetForTheSingleUseStores()
+    public async Task AddIdentityServer_RegistersAnExpiringKeySet()
     {
-        // The DPoP and client-assertion stores record into the shared-state port, which the composition root backs.
         using var host = BuildHost([]);
         var keySet = host.Services.GetRequiredService<IExpiringKeySet>();
         var expiresWhen = DateTimeOffset.UtcNow.AddMinutes(1);
 
         Assert.True(await keySet.TryAddAsync("key", expiresWhen, CancellationToken.None));
         Assert.False(await keySet.TryAddAsync("key", expiresWhen, CancellationToken.None));
+    }
+
+    [Fact]
+    public void AddIdentityServer_ResolvesTheSingleUseStoresOverTheHostCoordination()
+    {
+        // The DPoP and client-assertion stores record through the coordination primitives the host composes.
+        using var host = BuildHost([]);
+
         Assert.NotNull(host.Services.GetRequiredService<IDPoPNonceService>());
         Assert.NotNull(host.Services.GetRequiredService<IDPoPProofReplayCache>());
         Assert.NotNull(host.Services.GetRequiredService<IClientAssertionReplayCache>());

@@ -9,8 +9,9 @@ namespace NCode.Identity.OpenId.Authentication.Tokens;
 /// <summary>
 /// Provides issuance and validation of server-provided DPoP nonces
 /// (<see href="https://datatracker.ietf.org/doc/html/rfc9449#section-8">RFC 9449 §8</see>). A nonce lets the server
-/// contribute entropy to a DPoP proof. The default implementation records each nonce, scoped to its tenant, in the shared
-/// <c>IExpiringKeySet</c>, so a nonce issued by one replica is recognized by every replica that shares the set.
+/// contribute entropy to a DPoP proof. The default implementation records each nonce, scoped to its tenant, as a
+/// coordination record, so a nonce issued by one node is recognized by every node that shares the coordination
+/// provider.
 /// </summary>
 [PublicAPI]
 public interface IDPoPNonceService

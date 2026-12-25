@@ -39,8 +39,7 @@ internal static class DefaultRegistration
             >();
 
             // Sender-constrained tokens (DPoP — RFC 9449, mutual-TLS — RFC 8705). The nonce and replay stores record
-            // into the shared IExpiringKeySet, whose adapter the composition root registers (in-process for a single
-            // replica, Valkey for several).
+            // through the coordination primitives, which the composition root registers (AddIdentityCoordination).
             serviceCollection.TryAddSingleton<
                 IProofOfPossessionService,
                 DefaultProofOfPossessionService

@@ -67,9 +67,12 @@ block
 
 Server nonces ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) §8) use `IDPoPNonceService`. `dpop_nonce_required`
 defaults to off. When it is on and the nonce is missing or invalid, the server answers `use_dpop_nonce` with a
-`DPoP-Nonce` response header. The replay cache and the nonces record into the atomic shared-state port `IExpiringKeySet`
-([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)),
-so every replica sees them.
+`DPoP-Nonce` response header. The replay cache records each proof as an NCode.Coordination occurrence, and the nonce
+service each nonce as a record that expires with it, in the tenant's keyspace
+([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+so every node sees them. A nonce is a record because validating it reads it: an occurrence cannot be read without being
+recorded, which would store a nonce the server never issued, and a client may echo one nonce in every proof during its
+lifetime.
 
 ### Client certificates
 

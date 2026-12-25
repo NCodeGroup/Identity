@@ -12,7 +12,6 @@ using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.SharedState;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Secrets;
@@ -52,8 +51,7 @@ public class LogoutTokenValidatorEndToEndTests
             .AddJoseLibrary()
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
-        // AddOpenIdClientLibrary registers no IExpiringKeySet for the logout-token validator.
-        serviceCollection.AddSharedStateServices().AddInProcessExpiringKeySet();
+        ClientCoordination.AddSingleNode(serviceCollection);
         serviceCollection
             .AddHttpClient(OpenIdClientDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => factory.Server.CreateHandler());

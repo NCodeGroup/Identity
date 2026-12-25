@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.Coordination.EndToEnd.Tests.Infrastructure;
 using Xunit;
@@ -74,6 +75,86 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await host.StopAsync(cancellation.Token);
 
         Assert.Equal(HostSessionState.Active, state);
+    }
+
+    #endregion
+
+    #region IRecordService Tests
+
+    [Theory]
+    [InlineData("in-process")]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public async Task CompareAndDeleteAsync_CreatedRecord_DeletesOnlyAtItsRevision(string provider)
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost(provider, "openid");
+        await host.StartAsync(cancellation.Token);
+        var records = host.Services.GetRequiredService<IRecordService>();
+        var hostOptions = host
+            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
+            .Value;
+        var keyspace = new Keyspace(
+            hostOptions.Cluster,
+            [.. hostOptions.KeyspaceSegments, "end-to-end"]
+        );
+        var key = keyspace.CreateKey("record", Guid.NewGuid().ToString("N"));
+        var lifetime = RecordLifetime.ForTimeToLive(new TimeToLive(TimeSpan.FromMinutes(5)));
+
+        var created = await records.CreateAsync(
+            key,
+            "first"u8.ToArray(),
+            lifetime,
+            null,
+            cancellation.Token
+        );
+        Assert.NotNull(created.Revision);
+        var duplicate = await records.CreateAsync(
+            key,
+            "second"u8.ToArray(),
+            lifetime,
+            null,
+            cancellation.Token
+        );
+        var swapped = await records.CompareAndSwapAsync(
+            key,
+            created.Revision,
+            "third"u8.ToArray(),
+            lifetime,
+            null,
+            cancellation.Token
+        );
+        Assert.NotNull(swapped.Revision);
+        var stale = await records.CompareAndDeleteAsync(
+            key,
+            created.Revision,
+            null,
+            cancellation.Token
+        );
+        var kept = await records.ReadAsync(key, null, cancellation.Token);
+        var deleted = await records.CompareAndDeleteAsync(
+            key,
+            swapped.Revision,
+            null,
+            cancellation.Token
+        );
+        var gone = await records.ReadAsync(key, null, cancellation.Token);
+        var missing = await records.CompareAndDeleteAsync(
+            key,
+            swapped.Revision,
+            null,
+            cancellation.Token
+        );
+        await host.StopAsync(cancellation.Token);
+
+        Assert.Equal(RecordWriteStatus.Conflict, duplicate.Status);
+        Assert.Equal(RecordDeleteStatus.Conflict, stale);
+        Assert.NotNull(kept);
+        Assert.Equal(swapped.Revision, kept.Revision);
+        Assert.Equal("third"u8.ToArray(), kept.Value.ToArray());
+        Assert.Equal(RecordDeleteStatus.Deleted, deleted);
+        Assert.Null(gone);
+        Assert.Equal(RecordDeleteStatus.NotFound, missing);
     }
 
     #endregion

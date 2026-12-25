@@ -48,8 +48,8 @@ tenant is created there instead.**
    root tenant is also the tenant the directory places in that cell from its own configuration
    (`DirectoryServer:ControlPlane:TenantId`), and that cell creates, judges and keys it without the directory, so the directory refuses to offer or move it as well.
 2. **The target publishes a transfer key.** `ITenantTransferKeyService` makes an EC P-256 key with a random `kid`, `use`
-   `enc` and `alg` `ECDH-ES+A256KW`, keeps its private half protected by Data Protection in the shared expiring value
-   set for one hour, and returns the public JWK. `POST api/tenant-imports/transfer-keys` serves it. Taking the key
+   `enc` and `alg` `ECDH-ES+A256KW`, keeps its private half protected by Data Protection in a coordination record
+   that expires after one hour, and returns the public JWK. `POST api/tenant-imports/transfer-keys` serves it. Taking the key
    returns it once and removes it, so a package is opened at most once, and an expired or taken key is gone.
 3. **The source exports the tenant's graph.** `POST api/tenants/{tenantId}/export` takes the transfer key's public JWK
    and answers one compact JWE to it (`ECDH-ES+A256KW`, `A256GCM`) of the package's format version, the tenant's region,
@@ -188,8 +188,8 @@ tenant in the cell it moved to once the move completes.
 - The source cell keeps the tenant's audit and usage records until their retention ends, while the target starts its own.
 - The operator who moves a tenant holds the `Update` operation at the platform node in both cells, and each cell
   authenticates to the directory as its own machine client.
-- The transfer key lives in the target cell's shared expiring value set, so a replica other than the one that issued it
-  can take it, and a key that nobody takes expires after an hour.
+- The transfer key lives in a record of the target cell's coordination, so a node other than the one that issued it
+  can take it once, and a key that nobody takes expires after an hour.
 - The ASP.NET Core Identity adapter moves a tenant's local accounts one account at a time through `UserManager<TUser>`:
   its export reads each account's claims with a call of its own, one query per account over ASP.NET Core Identity's
   Entity Framework store, and its import writes each account twice: the user manager creates it, which issues a new

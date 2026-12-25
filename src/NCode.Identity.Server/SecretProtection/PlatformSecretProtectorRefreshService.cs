@@ -11,8 +11,8 @@ namespace NCode.Identity.Server.SecretProtection;
 
 /// <summary>
 /// Loads the platform's secret protector again every <see cref="MasterKeyOptions.RefreshInterval"/>, so that the holder
-/// that encrypts new Data Protection keys follows a rotation and drops a destroyed key even when a broadcast was lost.
-/// A refresh that fails is logged, the holder keeps its protector, and the next interval tries again.
+/// that encrypts new Data Protection keys follows a rotation and drops a destroyed key even when a notification was
+/// lost. A refresh that fails is logged, the holder keeps its protector, and the next interval tries again.
 /// </summary>
 // See ADR-1407.
 internal class PlatformSecretProtectorRefreshService(

@@ -4,9 +4,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.SecretProtection;
@@ -55,11 +55,11 @@ internal static class DefaultRegistration
                 MasterKeyChangeAnnouncer
             >();
             serviceCollection.TryAddEnumerable(masterKeyChangeObserver);
-            var masterKeyChangeBroadcastHandler = ServiceDescriptor.Singleton<
-                IReplicaBroadcastHandler,
-                MasterKeyChangeBroadcastHandler
+            var masterKeyChangeNotificationHandler = ServiceDescriptor.Singleton<
+                IChangeNotificationHandler,
+                MasterKeyChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(masterKeyChangeBroadcastHandler);
+            serviceCollection.TryAddEnumerable(masterKeyChangeNotificationHandler);
             var masterKeyRewrapJobHandler = ServiceDescriptor.Scoped<
                 IDispatchJobHandler<MasterKeyRewrapJob>,
                 MasterKeyRewrapJobHandler

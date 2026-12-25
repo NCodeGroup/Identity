@@ -7,24 +7,24 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Platform;
 
-public class PlatformSettingsChangeBroadcastHandlerTests : BaseTests
+public class PlatformSettingsChangeNotificationHandlerTests : BaseTests
 {
     private Mock<IMaterializedPlatformRegistry> MockRegistry { get; }
-    private PlatformSettingsChangeBroadcastHandler Handler { get; }
+    private PlatformSettingsChangeNotificationHandler Handler { get; }
 
-    public PlatformSettingsChangeBroadcastHandlerTests()
+    public PlatformSettingsChangeNotificationHandlerTests()
     {
         MockRegistry = CreateStrictMock<IMaterializedPlatformRegistry>();
-        Handler = new PlatformSettingsChangeBroadcastHandler(MockRegistry.Object);
+        Handler = new PlatformSettingsChangeNotificationHandler(MockRegistry.Object);
     }
 
-    #region Channel Tests
+    #region Topic Tests
 
     [Fact]
-    public void Channel_IsThePlatformSettingsChangedChannel()
+    public void Topic_IsThePlatformSettingsChangedTopic()
     {
-        Assert.Equal("platform-settings-changed", Handler.Channel);
-        Assert.Equal(PlatformSettingsChangeBroadcastHandler.ChannelName, Handler.Channel);
+        Assert.Equal("platform-settings-changed", Handler.Topic);
+        Assert.Equal(PlatformSettingsChangeNotificationHandler.TopicName, Handler.Topic);
     }
 
     #endregion
@@ -46,10 +46,10 @@ public class PlatformSettingsChangeBroadcastHandlerTests : BaseTests
 
     #endregion
 
-    #region HandleMissedMessagesAsync Tests
+    #region HandleResyncAsync Tests
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_RefreshesThePlatformSettings()
+    public async Task HandleResyncAsync_RefreshesThePlatformSettings()
     {
         using var cts = new CancellationTokenSource();
         var cancellationToken = cts.Token;
@@ -58,7 +58,7 @@ public class PlatformSettingsChangeBroadcastHandlerTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await Handler.HandleMissedMessagesAsync(cancellationToken);
+        await Handler.HandleResyncAsync(cancellationToken);
     }
 
     #endregion

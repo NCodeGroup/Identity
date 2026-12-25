@@ -3,11 +3,11 @@
 
 using Moq;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.SecretProtection;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.SecretProtection;
@@ -16,18 +16,18 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
 {
     private static SecretOwner Owner { get; } = SecretOwner.ForTenant("acme");
 
-    private Mock<IReplicaBroadcaster> Broadcaster { get; }
+    private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<IJobDispatcher> Dispatcher { get; }
 
     public MasterKeyChangeAnnouncerTests()
     {
-        Broadcaster = CreateStrictMock<IReplicaBroadcaster>();
+        MockChangeNotifier = CreateStrictMock<IChangeNotifier>();
         Dispatcher = CreateStrictMock<IJobDispatcher>();
     }
 
     private MasterKeyChangeAnnouncer CreateAnnouncer() =>
         new(
-            Broadcaster.Object,
+            MockChangeNotifier.Object,
             Dispatcher.Object,
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions
@@ -52,9 +52,9 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
     #region RotatedAsync Tests
 
     [Fact]
-    public async Task Rotated_BroadcastsTheOwnerAndDispatchesADelayedRewrapJob()
+    public async Task Rotated_NotifiesTheOwnerAndDispatchesADelayedRewrapJob()
     {
-        Broadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync("master-key-changed", "tenant:acme", It.IsAny<CancellationToken>())
             )
@@ -93,9 +93,9 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
     }
 
     [Fact]
-    public async Task Rotated_WithoutARetiredKey_BroadcastsOnly()
+    public async Task Rotated_WithoutARetiredKey_NotifiesOnly()
     {
-        Broadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync("master-key-changed", "tenant:acme", It.IsAny<CancellationToken>())
             )
@@ -113,9 +113,9 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
     #region DestroyedAsync Tests
 
     [Fact]
-    public async Task Destroyed_BroadcastsTheOwner()
+    public async Task Destroyed_NotifiesTheOwner()
     {
-        Broadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync("master-key-changed", "tenant:acme", It.IsAny<CancellationToken>())
             )

@@ -4,7 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using NCode.Identity.SharedState;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Mediator;
 using NCode.Registration;
 
@@ -54,13 +54,13 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddEnumerable(settingsChangedHandler);
 
-            // A platform settings change announced on the replica broadcast channel makes every replica read the committed
-            // settings again, so each serves the change rather than only the one that made it (ADR-1412).
-            var settingsChangeBroadcastHandler = ServiceDescriptor.Singleton<
-                IReplicaBroadcastHandler,
-                PlatformSettingsChangeBroadcastHandler
+            // A platform settings change announced on its change notification topic makes every replica read the
+            // committed settings again, so each serves the change rather than only the one that made it (ADR-1412).
+            var settingsChangeNotificationHandler = ServiceDescriptor.Singleton<
+                IChangeNotificationHandler,
+                PlatformSettingsChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(settingsChangeBroadcastHandler);
+            serviceCollection.TryAddEnumerable(settingsChangeNotificationHandler);
 
             // A platform or tenant interval that a timer refuses stops the host when it starts instead of failing the
             // first time a timer is created (ADR-1137).

@@ -22,13 +22,13 @@ internal static class EventIds
 
     public const int TenantKeyReseedFailed = Base + 5;
 
-    public const int TenantChangeBroadcastFailed = Base + 6;
+    public const int TenantChangeNotificationFailed = Base + 6;
 
     public const int PlatformSettingsRefreshFailed = Base + 7;
 
     public const int PlatformSettingsChangeRefreshFailed = Base + 8;
 
-    public const int PlatformSettingsChangeBroadcastFailed = Base + 9;
+    public const int PlatformSettingsChangeNotificationFailed = Base + 9;
 
     public const int TeamSettingsReconciliationStarted = Base + 10;
 
@@ -42,7 +42,7 @@ internal static class EventIds
 
     public const int PlatformMaterializationAtStartFailed = Base + 15;
 
-    public const int TeamChangeBroadcastFailed = Base + 16;
+    public const int TeamChangeNotificationFailed = Base + 16;
 
     public const int TeamCacheClearFailed = Base + 17;
 

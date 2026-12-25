@@ -9,23 +9,23 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.SecretProtection;
 
-public sealed class MasterKeyChangeBroadcastHandlerTests : BaseTests
+public sealed class MasterKeyChangeNotificationHandlerTests : BaseTests
 {
     private Mock<ISecretProtectorProvider> Provider { get; }
-    private MasterKeyChangeBroadcastHandler Handler { get; }
+    private MasterKeyChangeNotificationHandler Handler { get; }
 
-    public MasterKeyChangeBroadcastHandlerTests()
+    public MasterKeyChangeNotificationHandlerTests()
     {
         Provider = CreateStrictMock<ISecretProtectorProvider>();
-        Handler = new MasterKeyChangeBroadcastHandler(Provider.Object);
+        Handler = new MasterKeyChangeNotificationHandler(Provider.Object);
     }
 
-    #region Channel Tests
+    #region Topic Tests
 
     [Fact]
-    public void Channel_IsTheMasterKeyChannel()
+    public void Topic_IsTheMasterKeyTopic()
     {
-        Assert.Equal("master-key-changed", Handler.Channel);
+        Assert.Equal("master-key-changed", Handler.Topic);
     }
 
     #endregion
@@ -53,14 +53,14 @@ public sealed class MasterKeyChangeBroadcastHandlerTests : BaseTests
 
     #endregion
 
-    #region HandleMissedMessagesAsync Tests
+    #region HandleResyncAsync Tests
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_EvictsEveryOwner()
+    public async Task HandleResyncAsync_EvictsEveryOwner()
     {
         Provider.Setup(x => x.EvictAll()).Verifiable();
 
-        await Handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await Handler.HandleResyncAsync(CancellationToken.None);
     }
 
     #endregion

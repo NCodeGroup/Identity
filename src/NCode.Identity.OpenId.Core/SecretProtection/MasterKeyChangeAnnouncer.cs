@@ -3,9 +3,9 @@
 
 using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.SecretProtection;
 
@@ -15,19 +15,19 @@ namespace NCode.Identity.OpenId.SecretProtection;
 /// </summary>
 /// <remarks>
 /// The rewrap job is delayed by twice the refresh interval, by which time every replica has reloaded the owner's keys
-/// whether or not it received the broadcast. The in-process dispatcher is not durable; the maintenance pass catches up
-/// anything a restart dropped.
+/// whether or not it received the notification. The in-process dispatcher is not durable; the maintenance pass catches
+/// up anything a restart dropped.
 /// </remarks>
 // See ADR-1407.
 internal sealed class MasterKeyChangeAnnouncer(
-    IReplicaBroadcaster replicaBroadcaster,
+    IChangeNotifier changeNotifier,
     IJobDispatcher jobDispatcher,
     IOptions<SecretProtectionOptions> options
 ) : IMasterKeyChangeObserver
 {
     private const int RewrapMaxAttempts = 5;
 
-    private IReplicaBroadcaster ReplicaBroadcaster { get; } = replicaBroadcaster;
+    private IChangeNotifier ChangeNotifier { get; } = changeNotifier;
 
     private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
 
@@ -42,8 +42,8 @@ internal sealed class MasterKeyChangeAnnouncer(
         ArgumentNullException.ThrowIfNull(rotation);
 
         var ownerName = rotation.Owner.ToString();
-        await ReplicaBroadcaster.PublishAsync(
-            MasterKeyBroadcast.ChannelName,
+        await ChangeNotifier.PublishAsync(
+            MasterKeyChangeNotification.TopicName,
             ownerName,
             cancellationToken
         );
@@ -70,8 +70,8 @@ internal sealed class MasterKeyChangeAnnouncer(
         ArgumentNullException.ThrowIfNull(destroyed);
 
         var destroyedOwnerName = destroyed.Owner.ToString();
-        return ReplicaBroadcaster.PublishAsync(
-            MasterKeyBroadcast.ChannelName,
+        return ChangeNotifier.PublishAsync(
+            MasterKeyChangeNotification.TopicName,
             destroyedOwnerName,
             cancellationToken
         );

@@ -3,13 +3,13 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.SecretProtection;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using Xunit;
 
@@ -17,7 +17,7 @@ namespace NCode.Identity.OpenId.Core.SecretProtection;
 
 public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
 {
-    private Mock<IReplicaBroadcaster> Broadcaster { get; }
+    private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<IMediator> Mediator { get; }
     private Mock<IStoreManagerFactory> StoreManagerFactory { get; }
     private Mock<IStoreManager> StoreManager { get; }
@@ -26,7 +26,7 @@ public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
 
     public OwnerRootKeyChangeAnnouncerTests()
     {
-        Broadcaster = CreateStrictMock<IReplicaBroadcaster>();
+        MockChangeNotifier = CreateStrictMock<IChangeNotifier>();
         Mediator = CreateStrictMock<IMediator>();
         StoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         StoreManager = CreateStrictMock<IStoreManager>();
@@ -48,7 +48,7 @@ public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
     private OwnerRootKeyChangeAnnouncer CreateAnnouncer() =>
         new(
             Services.GetRequiredService<IServiceScopeFactory>(),
-            Broadcaster.Object,
+            MockChangeNotifier.Object,
             StoreManagerFactory.Object
         );
 
@@ -135,9 +135,9 @@ public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
     }
 
     [Fact]
-    public async Task Changed_ForAnotherOwnerType_BroadcastsTheOwnerOnTheMasterKeyChannel()
+    public async Task Changed_ForAnotherOwnerType_NotifiesTheOwnerOnTheMasterKeyTopic()
     {
-        Broadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync("master-key-changed", "partner:acme", It.IsAny<CancellationToken>())
             )

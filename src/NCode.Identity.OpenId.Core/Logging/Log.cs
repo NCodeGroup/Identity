@@ -132,11 +132,11 @@ internal static partial class Log
     );
 
     [LoggerMessage(
-        EventId = EventIds.TenantChangeBroadcastFailed,
+        EventId = EventIds.TenantChangeNotificationFailed,
         Level = LogLevel.Warning,
-        Message = "Announcing the change to tenant '{TenantId}' to the other replicas failed; they pick it up through their polls"
+        Message = "Notifying the other nodes of the change to tenant '{TenantId}' failed; they pick it up through their polls"
     )]
-    internal static partial void TenantChangeBroadcastFailed(
+    internal static partial void TenantChangeNotificationFailed(
         this ILogger logger,
         string tenantId,
         Exception exception
@@ -163,11 +163,11 @@ internal static partial class Log
     );
 
     [LoggerMessage(
-        EventId = EventIds.PlatformSettingsChangeBroadcastFailed,
+        EventId = EventIds.PlatformSettingsChangeNotificationFailed,
         Level = LogLevel.Warning,
-        Message = "Announcing the change to the settings of the platform to the other replicas failed; they apply it at their next poll"
+        Message = "Notifying the other nodes of the change to the settings of the platform failed; they apply it at their next poll"
     )]
-    internal static partial void PlatformSettingsChangeBroadcastFailed(
+    internal static partial void PlatformSettingsChangeNotificationFailed(
         this ILogger logger,
         Exception exception
     );
@@ -234,11 +234,11 @@ internal static partial class Log
     internal static partial void TenantCacheClearFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(
-        EventId = EventIds.TeamChangeBroadcastFailed,
+        EventId = EventIds.TeamChangeNotificationFailed,
         Level = LogLevel.Warning,
-        Message = "Announcing the change to team '{TeamId}' to the other replicas failed; they pick it up through their polls"
+        Message = "Notifying the other nodes of the change to team '{TeamId}' failed; they pick it up through their polls"
     )]
-    internal static partial void TeamChangeBroadcastFailed(
+    internal static partial void TeamChangeNotificationFailed(
         this ILogger logger,
         string teamId,
         Exception exception

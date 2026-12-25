@@ -4,10 +4,10 @@
 using System.Linq.Expressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence;
-using NCode.Identity.SharedState;
 using NCode.PropertyBag;
 using Xunit;
 
@@ -20,7 +20,7 @@ public sealed class TeamChangedHandlerTests : IDisposable
     private MockRepository Mocks { get; } = new(MockBehavior.Strict);
     private Mock<IOpenIdTeamCache> MockTeamCache { get; }
     private Mock<IOpenIdTenantCache> MockTenantCache { get; }
-    private Mock<IReplicaBroadcaster> MockReplicaBroadcaster { get; }
+    private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<ITeamSettingsReconciliationTrigger> MockTrigger { get; }
     private Mock<TimeProvider> MockTimeProvider { get; }
     private TeamChangedHandler Handler { get; }
@@ -29,7 +29,7 @@ public sealed class TeamChangedHandlerTests : IDisposable
     {
         MockTeamCache = Mocks.Create<IOpenIdTeamCache>();
         MockTenantCache = Mocks.Create<IOpenIdTenantCache>();
-        MockReplicaBroadcaster = Mocks.Create<IReplicaBroadcaster>();
+        MockChangeNotifier = Mocks.Create<IChangeNotifier>();
         MockTrigger = Mocks.Create<ITeamSettingsReconciliationTrigger>();
         MockTimeProvider = Mocks.Create<TimeProvider>();
         MockTimeProvider
@@ -43,7 +43,7 @@ public sealed class TeamChangedHandlerTests : IDisposable
         Handler = new TeamChangedHandler(
             MockTeamCache.Object,
             MockTenantCache.Object,
-            MockReplicaBroadcaster.Object,
+            MockChangeNotifier.Object,
             MockTrigger.Object,
             MockTimeProvider.Object,
             NullLogger<TeamChangedHandler>.Instance
@@ -93,15 +93,15 @@ public sealed class TeamChangedHandlerTests : IDisposable
         SetupEviction(calls);
         if (settingsChanged)
             MockTrigger.Setup(x => x.Trigger(TeamId)).Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     TeamId,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(() => calls.Add("broadcast"))
+            .Callback(() => calls.Add("notify"))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
@@ -110,17 +110,17 @@ public sealed class TeamChangedHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(["team", "tenants", "broadcast"], calls);
+        Assert.Equal(["team", "tenants", "notify"], calls);
     }
 
     [Fact]
     public async Task HandleAsync_WhenSettingsChanged_TriggersTheTeamsReconciliation()
     {
         SetupEviction();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     TeamId,
                     It.IsAny<CancellationToken>()
                 )
@@ -141,15 +141,15 @@ public sealed class TeamChangedHandlerTests : IDisposable
     public async Task HandleAsync_WhenTheAnnouncementFails_CompletesTheChange()
     {
         SetupEviction();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     TeamId,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The broadcast failed."))
+            .ThrowsAsync(new InvalidOperationException("The notification failed."))
             .Verifiable();
 
         await Handler.HandleAsync(
@@ -167,10 +167,10 @@ public sealed class TeamChangedHandlerTests : IDisposable
             )
             .ThrowsAsync(new InvalidOperationException("The eviction failed."))
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     TeamId,
                     It.IsAny<CancellationToken>()
                 )
@@ -192,10 +192,10 @@ public sealed class TeamChangedHandlerTests : IDisposable
     public async Task HandleAsync_BoundsTheEvictionAndTheAnnouncementByThePostCommitTimeout()
     {
         SetupEviction();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     TeamId,
                     It.IsAny<CancellationToken>()
                 )
@@ -227,10 +227,10 @@ public sealed class TeamChangedHandlerTests : IDisposable
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TeamChangeBroadcastHandler.ChannelName,
+                    TeamChangeNotificationHandler.TopicName,
                     spelling,
                     It.IsAny<CancellationToken>()
                 )

@@ -5,13 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.ResourceServers;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.OpenId.Tenants.Keys;
 using NCode.Identity.OpenId.Tenants.Strategies;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using NCode.Registration;
 
@@ -109,13 +109,13 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddEnumerable(tenantChangedHandler);
 
-            // A tenant change announced on the replica broadcast channel evicts the tenant from this replica's cache,
+            // A tenant change announced on its change notification topic evicts the tenant from this replica's cache,
             // so every replica serves the change rather than only the one that made it (ADR-1205).
-            var tenantChangeBroadcastHandler = ServiceDescriptor.Singleton<
-                IReplicaBroadcastHandler,
-                TenantChangeBroadcastHandler
+            var tenantChangeNotificationHandler = ServiceDescriptor.Singleton<
+                IChangeNotificationHandler,
+                TenantChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(tenantChangeBroadcastHandler);
+            serviceCollection.TryAddEnumerable(tenantChangeNotificationHandler);
 
             // A change to a team's effective settings seeds every tenant of the team that lacks a key its settings use
             // (ADR-1412).

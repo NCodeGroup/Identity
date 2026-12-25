@@ -18,10 +18,9 @@ request rate is unlimited can exhaust the capacity the others depend on.
 
 A limit has to hold across replicas
 ([ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)): a limiter whose state
-lives in one process admits N times its limit on N replicas. The family's port for single-use state shared between
-replicas, in-process by default with an opt-in Valkey adapter
-([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)),
-records presence, not counts.
+lives in one process admits N times its limit on N replicas. The hosts compose NCode.Coordination
+([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+whose counters every node bound to one provider shares.
 
 A limit is judged per tenant: the authority above a scope sets its ceiling and a narrower scope only tightens it, as the
 settings merge lattice says
@@ -33,14 +32,14 @@ of requests and of token requests, each quota with a bounded overage and a usage
 able to add another limit, such as one per API key, by registering it, because a vocabulary is open unless provably
 closed ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 
-Judged one by one, the limits would cost up to five sequential Valkey round trips before an endpoint runs, and a script
-on a clustered Valkey may touch only keys that hash to one slot.
+Judged one by one, the limits would cost up to five sequential round trips to a networked provider before an endpoint
+runs.
 
 ## Decision
 
 **A rate limit or quota is a `RateLimitDescriptor` registered as data, a stage judges every descriptor registered for it
-in one batched call to a shared expiring counter set, and a request over a limit is answered `429 Too Many Requests`.
-The counter store fails open at a bounded cost.**
+in one batch of increments to the shared coordination counters, and a request over a limit is answered
+`429 Too Many Requests`. The counter store fails open at a bounded cost.**
 
 1. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class in
    `NCode.Identity.OpenId.Authentication.Abstractions`, contributed through `ICollectionDataSource<RateLimitDescriptor>`
@@ -58,7 +57,7 @@ The counter store fails open at a bounded cost.**
    - `PartitionValueSelector`, a function of the `RateLimitContext`: null when the limit does not apply to the request,
      and an empty string when it counts every request in one partition.
 
-   Every partition lies within the request's tenant, because the tenant is each counter key's hash tag.
+   Every partition lies within the request's tenant, because each counter key lies in the tenant's keyspace.
 2. **Stages are open names, and the limiter is public.** `RateLimitStages` names the three the server judges: `request`,
    judged by `RateLimitEndpointFilter` before the endpoint of every request to the OpenID endpoint group, after
    `OpenIdEnvironmentEndpointFilter` and before `OpenIdExceptionEndpointFilter`, so a refusal is not audited as a
@@ -101,34 +100,23 @@ The counter store fails open at a bounded cost.**
    counted, so a client that keeps retrying stays limited. A fixed window counts exactly, expires when it ends, and
    alone may carry an overage, which compares the exact count with the limit and with the limit plus the allowance. A
    limit is read from the client's effective settings when the context names a client, and from the tenant's otherwise.
-7. **The counter port.** `IExpiringCounterSet` in `NCode.Identity.SharedState.Abstractions` has:
-   - `IncrementAsync(key, expiresWhen)`, which atomically increments a counter and returns its count, starting an absent
-     or expired counter at one with the given expiry (one fixed window); a past expiry records nothing and returns 0;
-   - `GetAsync(key)`, which reads a count without incrementing it;
-   - `RemoveAsync(key)`, which removes a counter, so a run of events that has ended counts afresh
-     ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md));
-   - `IncrementUntilExceededAsync(IReadOnlyList<ExpiringCounterIncrement>, CancellationToken)`, which increments the
-     counters in order and stops after the first whose `Count + ReferenceWeight × ReferenceCount` exceeds its `Limit`.
-     Each `ExpiringCounterIncrement` names a `Key`, `ExpiresWhen`, `Limit`, and optionally a `ReferenceKey` and
-     `ReferenceWeight`. The reference counter is only read, and only at a positive weight. The call returns an
-     `ExpiringCounterCount(Count, ReferenceCount)` per counter reached; fewer counts than increments mean the batch
-     stopped at the last.
-
-   A fixed window increments its counter against the limit plus the overage; a sliding window, against the limit, with
-   the previous window's counter as the reference. The limiter judges each count admitted, overage or rejected.
-
-   The in-process adapter (`AddInProcessExpiringCounterSet`, `Interlocked` counters) runs the loop sequentially and is
-   correct for one replica. `AddValkey` registers `ValkeyExpiringCounterSet`, which runs the batch as one Lua script:
-   `KEYS` holds two keys per counter (the counter and its reference) and `ARGV` three values per counter (the
-   time-to-live in milliseconds, the weight and the limit). The script runs `INCR` and, when that starts the counter, `PEXPIRE`; reads
-   the reference with `GET` when the weight is positive; and breaks after the first counter over its limit. The server
-   runs it atomically, so increment and expiry are atomic, a counter never outlives its window, and a stage is one round
-   trip. The replica's clock sets the time-to-live. `RemoveAsync` runs `DEL`.
-8. **The tenant is the key's hash tag.** `ExpiringKeys.Create` builds tenant-scoped keys such as
-   `rate-limit:{tenant-1}:…`. A clustered Valkey computes a key's slot from the text between its first `{` and the next
-   `}`, so one tenant's keys share a slot and a script may touch several; a batch holds only one tenant's keys. The key
-   holds a digest, so no client ID or address appears in the store. The Valkey adapter's `KeyPrefix` holds no braces,
-   which would put every tenant in one slot.
+7. **The counters.** `ICounterService`, which the composition root registers (`AddIdentityCoordination`), counts every
+   limit:
+   - A stage's increments go to one `IncrementBatchAsync`, which applies them in order atomically and stops after the
+     first count over its limit; a stage with more than `CoordinationLimits.MaxBatchIncrements` (16) increments makes
+     one call per 16.
+   - A `CounterIncrement` has a key, an amount of 1, a limit and a `TimeToLive`, which the store applies when the
+     increment creates the counter.
+   - A fixed window increments its counter against the limit plus the overage, and the counter lasts until the window
+     ends.
+   - A sliding window first reads the previous window's counter with `ReadAsync`, then increments its own counter
+     against `floor(limit − previous × (1 − elapsed / W))`, at least 0, and the counter lasts one window past its own,
+     so the next window can read it. The read and the batch are two steps, so racing requests can overshoot a limit
+     slightly, which a capacity guard tolerates.
+   - The limiter judges each count admitted, overage or rejected.
+8. **Each tenant has a keyspace.** `TenantKeyspaces.ForTenant` builds the tenant's keyspace from `Coordination:Host` and
+   the tenant, and `CoordinationKeys.Create` builds a key from a purpose and the base64url SHA-256 of its
+   length-prefixed UTF-8 components, so no client ID or address appears in the store.
 9. **The response.** A refusal answers `429 Too Many Requests`
    ([RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4)) with the `temporarily_unavailable` error code,
    `Retry-After` in whole seconds (rounded up, at least 1) until the estimate would admit another request or the fixed
@@ -136,9 +124,11 @@ The counter store fails open at a bounded cost.**
    `RateLimitExceeded(tenantId, partition, limit, window)`, never with an address or a client ID, and the request is
    never handled.
 10. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the
-    capacity guard admits a request whose counter cannot be read, so a Valkey outage is not an authentication outage.
-    Failing open is kept cheap, or the outage would cost every request the store client's own timeout once per stage:
-    - Each store call is bounded to 100 ms; a call unanswered by then is abandoned and the request admitted.
+    capacity guard admits a request whose counter cannot be read, so an outage of the coordination store is not an
+    authentication outage. Failing open is kept cheap, or the outage would cost every request the store client's own
+    timeout once per stage:
+    - The reads and the batch of a stage are bounded together to 100 ms; a stage unanswered by then is abandoned and the
+      request admitted.
     - A failed or late call opens a breaker: for 10 seconds the limiter admits every request uncounted without calling
       the store, then tries again. A further failure keeps it open another 10 seconds; only an answer to a call made
       after it opened closes it, so a slow earlier call cannot undo a newer failure. The breaker is timed on the
@@ -146,17 +136,17 @@ The counter store fails open at a bounded cost.**
     - The failure that opens the breaker logs one warning (`RateLimitStoreUnavailable`, naming the stage) and the
       closing answer one information message.
     - A request admitted without the store counts as `store_unavailable` and still adds its usage meters.
-    - Valkey is a readiness dependency: the single-use key set fails closed without it.
+    - The coordination store is a readiness dependency
+      ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
+      the single-use key set fails closed without it.
 11. **A catalog validates the descriptors.** The internal `IRateLimitDescriptorCatalog`, built on first use, throws an
     `InvalidOperationException` naming a misregistered descriptor: a blank or duplicate name, a blank stage, a window
     that is not positive, a missing selector, a key that names no registered `int` setting, a sliding window with an
     overage, an overage meter without an overage setting, or a usage meter longer than `OpenIdMaxLengths.UsageMeter`.
     Descriptors order by `Order`, then by ordinal `Name`.
-12. **One wrapper measures every Valkey call.** `ValkeySharedStateMetrics.MeasureAsync`, in a generic and a non-generic
-    overload, records every adapter command's duration, with `error.type` on an exception, which it rethrows. The batch
-    is the operation `counter.increment_until_exceeded` of `ncode.identity.shared_state.operation`. Judgements count in
-    `ncode.identity.rate_limiting.requests` by partition and result (`admitted`, `rejected`, `overage`,
-    `store_unavailable`).
+12. **NCode.Coordination measures the store.** It records the batch as the operation `counter.increment-batch`.
+    Judgements count in `ncode.identity.rate_limiting.requests` by partition and result (`admitted`, `rejected`,
+    `overage`, `store_unavailable`).
 
 ## Options considered
 
@@ -164,26 +154,31 @@ The counter store fails open at a bounded cost.**
   replica count, and their partition key is computed before the endpoint knows its tenant.
 - **The client limit applied per address.** Rejected: clients behind one address (a NAT gateway or a backend) would be
   throttled as one; the address limit is a setting of its own.
-- **A token bucket or GCRA script.** Rejected: it needs a script per algorithm and an exact in-process twin; the
+- **A token bucket or GCRA algorithm.** Rejected: it needs a script per algorithm and an exact in-process twin; the
   two-window estimate suffices for capacity and needs only the counter primitive.
 - **Counting only admitted requests.** Rejected: a client that retries without backing off would be readmitted at every
   window start.
-- **Closed partitions, a pipeline without a script, or increment-then-compensate.** Rejected: a closed set cannot gain a
-  limit from a package (ADR-1150); a pipeline cannot stop at the first refusal, so an address refusal would still spend
-  the tenant's allowance; compensation leaves an over-count that refuses other callers until it runs.
+- **Closed partitions, a pipeline of single increments, or increment-then-compensate.** Rejected: a closed set cannot
+  gain a limit from a package (ADR-1150); a pipeline cannot stop at the first refusal, so an address refusal would still
+  spend the tenant's allowance; compensation leaves an over-count that refuses other callers until it runs.
 - **An `enum` of window kinds.** Rejected: a window is data, a length and whether it slides.
-- **Chosen:** registered descriptors judged by stage in one batched, atomic call to a shared counter set.
+- **Chosen:** registered descriptors judged by stage in batches of atomic increments to the shared coordination
+  counters.
 
 ## Consequences
 
-- A stage costs one round trip to the counter store however many limits it judges; a package adds a limit by registering
-  a descriptor, and a `request` limit adds a counter to the script, not a round trip.
+- A stage costs one batch per 16 limits plus a read per sliding limit, on a networked provider a round trip each; a
+  package adds a limit by registering a descriptor, and a `request` limit adds an increment to the batch, not a round
+  trip.
 - A package's stage judged inside an endpoint of the OpenID endpoint group is billed by the same filter; one judged
   elsewhere records its own usage through `ITenantUsageRecorder`.
-- A deployment of several replicas must configure Valkey for its limits to hold; with the in-process adapter each
-  replica enforces the limit alone.
-- A brief Valkey outage lets traffic through unlimited for at least the breaker's 10 seconds, and costs at most one
-  100 ms wait per replica per 10 seconds. Brute-force protection for credentials is a separate control.
+- A deployment of several replicas sets `Coordination:Provider` to a networked provider for its limits to hold across
+  them; with the in-process provider each replica enforces the limit alone.
+- `AddIdentityServer` alone fails to resolve the limiter until the host calls `AddIdentityCoordination`.
+- Counts kept by an earlier store are not read.
+- A brief outage of the coordination store lets traffic through unlimited for at least the breaker's 10 seconds, and
+  costs at most one 100 ms wait per replica per 10 seconds. Brute-force protection for credentials is a separate
+  control.
 - A misregistered descriptor fails the first protocol request, which builds the catalog, not the host's start.
 
 ## References
@@ -193,18 +188,19 @@ The counter store fails open at a bounded cost.**
   Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults — an
   unset limit is unlimited
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — vocabularies are open
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
-  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters — the shared
-  expiring key set and its tenant-scoped keys
+- [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
+  The hosts compose NCode.Coordination through one package that binds the configured provider and requires each need's
+  guarantees — the counters and the store's readiness
 - [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — daily quotas and the
   bounded overage
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
 - [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md) — registered descriptors and
   their catalog
-- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) — `RemoveAsync` and the password limiter
+- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) —
+  `ResetAsync` and the password limiter
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
 - Code: `NCode.Identity.OpenId.Authentication.RateLimiting.RateLimitDescriptor`, `IRequestRateLimiter`,
   `DefaultRequestRateLimiter`, `DefaultRateLimitDescriptorCatalog`, `DefaultRateLimitDescriptorDataSource`,
-  `RateLimitEndpointFilter`, `NCode.Identity.SharedState.IExpiringCounterSet`,
-  `NCode.Identity.SharedState.Valkey.ValkeyExpiringCounterSet`
+  `RateLimitEndpointFilter`, `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,
+  `NCode.Coordination.ICounterService`

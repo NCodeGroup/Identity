@@ -5,7 +5,10 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -13,7 +16,6 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using Xunit;
 
@@ -29,6 +31,10 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
     private static SettingDescriptor<bool> FlagDescriptor { get; } =
         new() { Name = "flag", AppliesTo = ["team"] };
 
+    private static Revision LeaseRevision { get; } = new(1);
+
+    private static TimeSpan LeaseDuration { get; } = TimeSpan.FromMinutes(7);
+
     private OpenIdOptions OpenIdOptions { get; } = new();
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
@@ -38,7 +44,17 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
     private Mock<OpenIdEnvironment> MockOpenIdEnvironment { get; }
     private Mock<ISettingSerializer> MockSettingSerializer { get; }
     private Mock<ISettingCollectionFactory> MockSettingCollectionFactory { get; }
-    private Mock<IExpiringKeySet> MockExpiringKeySet { get; }
+
+    // The key is written out here rather than taken from the reconciler, so a change to it fails the test.
+    private CoordinationKey LeaseKey =>
+        new Keyspace(SingleNodeCoordination.Cluster, "teams").CreateKey(
+            "team-settings-reconciliation",
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint
+        );
+
+    private Mock<IRecordService> MockRecordService { get; }
     private Mock<IMediator> MockMediator { get; }
     private IReadOnlySettingCollection Settings { get; }
     private string Fingerprint { get; }
@@ -56,7 +72,7 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         MockOpenIdEnvironment = CreateStrictMock<OpenIdEnvironment>();
         MockSettingSerializer = CreateStrictMock<ISettingSerializer>();
         MockSettingCollectionFactory = CreateStrictMock<ISettingCollectionFactory>();
-        MockExpiringKeySet = CreateStrictMock<IExpiringKeySet>();
+        MockRecordService = CreateStrictMock<IRecordService>();
         MockMediator = CreateStrictMock<IMediator>();
 
         var serviceCollection = new ServiceCollection();
@@ -73,17 +89,25 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         Fingerprint = SettingsFingerprint.Compute(Settings, JsonOptions);
         SnapshotText = SettingsSnapshot.Write(Settings, JsonOptions).GetRawText();
 
-        Reconciler = new DefaultTeamSettingsReconciler(
+        Reconciler = CreateReconciler(MockRecordService.Object);
+    }
+
+    private DefaultTeamSettingsReconciler CreateReconciler(IRecordService recordService)
+    {
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var scopeFactory = ServiceProvider.GetRequiredService<IServiceScopeFactory>();
+        var logger = CreateLooseMock<ILogger<DefaultTeamSettingsReconciler>>().Object;
+        return new DefaultTeamSettingsReconciler(
             MockStoreManagerFactory.Object,
             MockEffectiveSettingsResolver.Object,
             MockOpenIdEnvironmentProvider.Object,
             MockSettingSerializer.Object,
             MockSettingCollectionFactory.Object,
-            MockExpiringKeySet.Object,
-            ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+            recordService,
+            hostOptions,
+            scopeFactory,
             Options.Create(OpenIdOptions),
-            TimeProvider.System,
-            CreateLooseMock<ILogger<DefaultTeamSettingsReconciler>>().Object
+            logger
         );
     }
 
@@ -132,24 +156,22 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         var cancellationToken = cts.Token;
         var leaseDuration = TimeSpan.FromMinutes(7);
         OpenIdOptions.Team.ReconciliationLeaseDuration = leaseDuration;
-        var earliestExpiry = DateTimeOffset.UtcNow + leaseDuration;
-        DateTimeOffset? leaseExpiresWhen = null;
+        var expectedTimeToLive = new TimeToLive(leaseDuration);
+        var written = RecordWriteResult.Written(LeaseRevision);
         SetupStoreManager();
         SetupTeam(reconciledFingerprint: "stale");
         SetupSettings();
-        MockExpiringKeySet
+        MockRecordService
             .Setup(x =>
-                x.TryAddAsync(
-                    $"team-settings-reconciliation:{TeamId}:{ConcurrencyToken}:{Fingerprint}",
-                    It.IsAny<DateTimeOffset>(),
+                x.CreateAsync(
+                    LeaseKey,
+                    It.Is<ReadOnlyMemory<byte>>(value => value.IsEmpty),
+                    It.Is<RecordLifetime>(lifetime => lifetime.TimeToLive == expectedTimeToLive),
+                    null,
                     cancellationToken
                 )
             )
-            .Callback(
-                (string _, DateTimeOffset expiresWhen, CancellationToken _) =>
-                    leaseExpiresWhen = expiresWhen
-            )
-            .ReturnsAsync(true)
+            .ReturnsAsync(written)
             .Verifiable();
         MockMediator
             .Setup(x =>
@@ -187,8 +209,6 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         var result = await Reconciler.ReconcileAsync(TeamId, cancellationToken);
 
         Assert.True(result);
-        Assert.NotNull(leaseExpiresWhen);
-        Assert.True(leaseExpiresWhen >= earliestExpiry);
     }
 
     [Fact]
@@ -321,6 +341,98 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
 
     #endregion
 
+    #region TryTakeLeaseAsync Tests
+
+    private sealed record TwoNodes(
+        FakeTimeProvider Time,
+        ServiceProvider Services,
+        DefaultTeamSettingsReconciler NodeA,
+        DefaultTeamSettingsReconciler NodeB
+    ) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
+    }
+
+    private TwoNodes CreateTwoNodes()
+    {
+        OpenIdOptions.Team.ReconciliationLeaseDuration = LeaseDuration;
+        var time = new FakeTimeProvider();
+        var services = SingleNodeCoordination.CreateServiceProvider(time);
+        var recordService = services.GetRequiredService<IRecordService>();
+        return new TwoNodes(
+            time,
+            services,
+            CreateReconciler(recordService),
+            CreateReconciler(recordService)
+        );
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenAnotherNodeHoldsTheLeaseForTheSameChange_ReturnsFalse()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenTheRowTokenChanged_ReturnsTrue()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            "token-2",
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task TryTakeLeaseAsync_WhenTheLeaseExpired_ReturnsTrue()
+    {
+        await using var nodes = CreateTwoNodes();
+        await nodes.NodeA.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+        nodes.Time.Advance(LeaseDuration);
+
+        var result = await nodes.NodeB.TryTakeLeaseAsync(
+            TeamId,
+            ConcurrencyToken,
+            Fingerprint,
+            CancellationToken.None
+        );
+
+        Assert.True(result);
+    }
+
+    #endregion
+
     #region Scaffolding
 
     private static bool HasVersion(JsonElement element, int version) =>
@@ -402,17 +514,24 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         MockOpenIdEnvironment.Setup(x => x.JsonSerializerOptions).Returns(JsonOptions).Verifiable();
     }
 
-    private void SetupLease(bool isAdded) =>
-        MockExpiringKeySet
+    private void SetupLease(bool isAdded)
+    {
+        var result = isAdded
+            ? RecordWriteResult.Written(LeaseRevision)
+            : RecordWriteResult.Conflict;
+        MockRecordService
             .Setup(x =>
-                x.TryAddAsync(
-                    $"team-settings-reconciliation:{TeamId}:{ConcurrencyToken}:{Fingerprint}",
-                    It.IsAny<DateTimeOffset>(),
+                x.CreateAsync(
+                    LeaseKey,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(isAdded)
+            .ReturnsAsync(result)
             .Verifiable();
+    }
 
     #endregion
 }

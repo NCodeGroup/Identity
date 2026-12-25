@@ -10,7 +10,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -28,7 +30,6 @@ using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using SystemTextJsonPatch;
 using SystemTextJsonPatch.Exceptions;
@@ -60,7 +61,8 @@ internal class AuditStreamApiEndpointHandler(
     ISecretProtectorProvider secretProtectorProvider,
     IOpenIdContextFactory openIdContextFactory,
     IManagementAuditRecorder managementAuditRecorder,
-    IExpiringValueSet expiringValueSet,
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
     TimeProvider timeProvider,
     ILogger<AuditStreamApiEndpointHandler> logger
 ) : BaseApiEndpointHandler, IEndpointProvider
@@ -72,12 +74,22 @@ internal class AuditStreamApiEndpointHandler(
     private const int CreateGuardOwnerLength = 16;
 
     /// <summary>
+    /// The segment after the host's keyspace that holds the management API's records.
+    /// </summary>
+    internal const string KeyspaceSegment = "management";
+
+    /// <summary>
     /// The most signing secrets of a stream that sign at once: the current one and two rotated ones in their overlap.
     /// </summary>
     private const int MaxSigningSecrets = 3;
 
     private static TimeSpan SigningSecretOverlap { get; } = TimeSpan.FromHours(24);
     private static TimeSpan CreateGuardLifetime { get; } = TimeSpan.FromSeconds(30);
+
+    private static TimeToLive CreateGuardTimeToLive { get; } = new(CreateGuardLifetime);
+
+    private static RecordLifetime CreateGuardRecordLifetime { get; } =
+        RecordLifetime.ForTimeToLive(CreateGuardTimeToLive);
 
     /// <summary>
     /// Gets how long a create that meets another one running waits, because a create holds the guard only while it
@@ -224,7 +236,10 @@ internal class AuditStreamApiEndpointHandler(
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
     private IOpenIdContextFactory OpenIdContextFactory { get; } = openIdContextFactory;
     private IManagementAuditRecorder ManagementAuditRecorder { get; } = managementAuditRecorder;
-    private IExpiringValueSet ExpiringValueSet { get; } = expiringValueSet;
+    private IRecordService RecordService { get; } = recordService;
+
+    private Keyspace Keyspace { get; } =
+        new(hostOptions.Value.Cluster, [.. hostOptions.Value.KeyspaceSegments, KeyspaceSegment]);
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ILogger Logger { get; } = logger;
 
@@ -426,21 +441,9 @@ internal class AuditStreamApiEndpointHandler(
 
         // The stores match a tenant by its lower-cased identifier, so the guard is keyed by the canonical one, which
         // every spelling of the route's segment shares. See ADR-1534.
-        var guardKey = ExpiringKeys.Create(CreateGuardKeyPurpose, canonicalTenantId);
-        var guardExpiry = TimeProvider.GetUtcNow() + CreateGuardLifetime;
-        using var ownerRental = BufferFactory.Rent(
-            CreateGuardOwnerLength,
-            isSensitive: false,
-            out Memory<byte> owner
-        );
-        CryptoService.GenerateBytes(owner.Span);
-        var guardTaken = await ExpiringValueSet.TryAddAsync(
-            guardKey,
-            owner,
-            guardExpiry,
-            cancellationToken
-        );
-        if (!guardTaken)
+        var guardKey = CreateGuardKey(canonicalTenantId);
+        var guardRevision = await TryTakeCreateGuardAsync(guardKey, cancellationToken);
+        if (guardRevision is null)
         {
             var problem = new ProblemDetails
             {
@@ -517,27 +520,64 @@ internal class AuditStreamApiEndpointHandler(
         {
             // Only the create that holds the guard removes it, on a token bounded as work after a commit is, and a
             // failed release is logged, because the guard expires on its own. See ADR-1534 and ADR-1351.
-            await ReleaseCreateGuardAsync(tenantId, guardKey, owner);
+            await ReleaseCreateGuardAsync(tenantId, guardKey, guardRevision);
         }
     }
 
     /// <summary>
-    /// Releases the guard that serializes the audit-stream creates of a tenant, only when <paramref name="owner"/>
-    /// still holds it, and logs a failure instead of throwing it.
+    /// Creates the key of the guard that serializes the audit-stream creates of a tenant.
+    /// </summary>
+    /// <param name="canonicalTenantId">The lower-cased identifier of the OpenID Tenant.</param>
+    /// <returns>The key, in the host's keyspace and its <see cref="KeyspaceSegment"/>.</returns>
+    internal CoordinationKey CreateGuardKey(string canonicalTenantId) =>
+        Keyspace.CreateKey(CreateGuardKeyPurpose, canonicalTenantId);
+
+    /// <summary>
+    /// Takes the guard that serializes the audit-stream creates of a tenant: a record, written only when no create
+    /// holds it, whose value is random owner bytes and which expires on its own.
+    /// </summary>
+    /// <param name="guardKey">The key of the guard.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The revision of the guard this create wrote, or <see langword="null"/> when another create holds
+    /// it.</returns>
+    internal async ValueTask<Revision?> TryTakeCreateGuardAsync(
+        CoordinationKey guardKey,
+        CancellationToken cancellationToken
+    )
+    {
+        using var ownerRental = BufferFactory.Rent(
+            CreateGuardOwnerLength,
+            isSensitive: false,
+            out Memory<byte> owner
+        );
+        CryptoService.GenerateBytes(owner.Span);
+        var created = await RecordService.CreateAsync(
+            guardKey,
+            owner,
+            CreateGuardRecordLifetime,
+            options: null,
+            cancellationToken
+        );
+        return created.IsWritten ? created.Revision : null;
+    }
+
+    /// <summary>
+    /// Releases the guard that serializes the audit-stream creates of a tenant, only while it holds the revision this
+    /// create wrote, and logs a failure instead of throwing it.
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="guardKey">The key of the guard.</param>
-    /// <param name="owner">The bytes that the create wrote as the guard's value.</param>
+    /// <param name="guardRevision">The revision of the guard this create wrote.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     [SuppressMessage(
         "Design",
         "NCID0003",
         Justification = "The release follows the create and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
     )]
-    private async ValueTask ReleaseCreateGuardAsync(
+    internal async ValueTask ReleaseCreateGuardAsync(
         string tenantId,
-        string guardKey,
-        ReadOnlyMemory<byte> owner
+        CoordinationKey guardKey,
+        Revision guardRevision
     )
     {
         try
@@ -546,13 +586,14 @@ internal class AuditStreamApiEndpointHandler(
                 TimeProvider,
                 static async (state, cancellationToken) =>
                 {
-                    await state.ExpiringValueSet.TryRemoveAsync(
+                    await state.RecordService.CompareAndDeleteAsync(
                         state.GuardKey,
-                        state.Owner,
+                        state.GuardRevision,
+                        options: null,
                         cancellationToken
                     );
                 },
-                (ExpiringValueSet, GuardKey: guardKey, Owner: owner)
+                (RecordService, GuardKey: guardKey, GuardRevision: guardRevision)
             );
         }
         catch (Exception exception)

@@ -98,12 +98,18 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
             hostOptions.Cluster,
             [.. hostOptions.KeyspaceSegments, "end-to-end"]
         );
-        var key = keyspace.CreateKey("record", Guid.NewGuid().ToString("N"));
-        var lifetime = RecordLifetime.ForTimeToLive(new TimeToLive(TimeSpan.FromMinutes(5)));
+        var keyId = Guid.NewGuid().ToString("N");
+        var key = keyspace.CreateKey("record", keyId);
+        var timeToLive = TimeSpan.FromMinutes(5);
+        var ttl = new TimeToLive(timeToLive);
+        var lifetime = RecordLifetime.ForTimeToLive(ttl);
+        var firstValue = "first"u8.ToArray();
+        var secondValue = "second"u8.ToArray();
+        var thirdValue = "third"u8.ToArray();
 
         var created = await records.CreateAsync(
             key,
-            "first"u8.ToArray(),
+            firstValue,
             lifetime,
             null,
             cancellation.Token
@@ -111,7 +117,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         Assert.NotNull(created.Revision);
         var duplicate = await records.CreateAsync(
             key,
-            "second"u8.ToArray(),
+            secondValue,
             lifetime,
             null,
             cancellation.Token
@@ -119,7 +125,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         var swapped = await records.CompareAndSwapAsync(
             key,
             created.Revision,
-            "third"u8.ToArray(),
+            thirdValue,
             lifetime,
             null,
             cancellation.Token
@@ -132,6 +138,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
             cancellation.Token
         );
         var kept = await records.ReadAsync(key, null, cancellation.Token);
+        var keptValue = kept?.Value.ToArray();
         var deleted = await records.CompareAndDeleteAsync(
             key,
             swapped.Revision,
@@ -151,7 +158,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         Assert.Equal(RecordDeleteStatus.Conflict, stale);
         Assert.NotNull(kept);
         Assert.Equal(swapped.Revision, kept.Revision);
-        Assert.Equal("third"u8.ToArray(), kept.Value.ToArray());
+        Assert.Equal(thirdValue, keptValue);
         Assert.Equal(RecordDeleteStatus.Deleted, deleted);
         Assert.Null(gone);
         Assert.Equal(RecordDeleteStatus.NotFound, missing);

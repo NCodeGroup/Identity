@@ -11,9 +11,9 @@ namespace NCode.Identity.OpenId.Client;
 /// <remarks>
 /// An invalid token is returned as data, where <see cref="LogoutTokenValidationResult.FailureCode"/> names why it is
 /// invalid and <see cref="LogoutTokenValidationResult.FailureReason"/> describes it. A failure of the provider, such as
-/// an unreachable discovery or JWKS endpoint, throws <see cref="OpenIdProviderException"/>. <c>ValidateAsync</c> refuses a
-/// token whose <c>jti</c> is recorded in the shared <c>IExpiringKeySet</c> but does not record it; the caller records it
-/// with <see cref="TryRecordHandledAsync"/> once it has acted on the token.
+/// an unreachable discovery or JWKS endpoint, throws <see cref="OpenIdProviderException"/>. <c>ValidateAsync</c>
+/// refuses a token whose <c>jti</c> is recorded in a coordination record every node sees but does not record it; the
+/// caller records it with <see cref="TryRecordHandledAsync"/> once it has acted on the token.
 /// </remarks>
 [PublicAPI]
 public interface ILogoutTokenValidator

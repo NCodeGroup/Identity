@@ -14,9 +14,9 @@ envelope of a value names the master key that wraps its data key, but the payloa
 master key of an owner has to rotate: on a schedule, on an administrator's request, and without touching a payload.
 
 Rotation has to hold across replicas that share one store and have no leader. A replica caches the unwrapped master keys
-of an owner, a broadcast that tells the others is best effort, a key may be destroyed only when nothing can still need
-it, and the sources of protected values are not a closed list: grants, stored secrets and the Data Protection key ring
-are the family's, and a package protects its own values with `ISecretProtector` too.
+of an owner, a notification that tells the others is best effort, a key may be destroyed only when nothing can still
+need it, and the sources of protected values are not a closed list: grants, stored secrets and the Data Protection key
+ring are the family's, and a package protects its own values with `ISecretProtector` too.
 
 ## Decision
 
@@ -38,7 +38,7 @@ a retired key is destroyed once a scan finds no value that still names it. The p
 3. **A cached key set is bounded in age.** A cache entry records when it was loaded. A call that finds an entry older
    than `SecretProtection:MasterKeys:RefreshInterval` (five minutes) reads the active row and the rows of every cached
    key again, reuses the key material it already holds, makes no unwrap call, and drops the keys whose rows do not
-   exist. A lost broadcast therefore delays a replica by at most one interval.
+   exist. A lost notification therefore delays a replica by at most one interval.
 4. **Rewrap changes the data key's wrap and nothing else.** `ISecretProtector.Rewrap` unwraps the data key under the key
    the envelope names, wraps it under the active master key with a fresh nonce, writes the active key id into the
    header, and copies the payload nonce, tag and ciphertext unchanged. The result has the length of the input, and a
@@ -79,12 +79,12 @@ a retired key is destroyed once a scan finds no value that still names it. The p
    future. It logs and skips a key that is missing or does not unwrap, so the startup gate of
    [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)
    still reports or revokes that ring key, and it publishes the protector to the holder. The warmup, a refresh service
-   every `RefreshInterval` and a handler for the platform's broadcast run it. The ring source reports a reference while
-   a live ring key names the key, and always when the ring cannot be read, so the platform key is then never destroyed
-   automatically.
+   every `RefreshInterval` and a handler for the platform's notification run it. The ring source reports a reference
+   while a live ring key names the key, and always when the ring cannot be read, so the platform key is then never
+   destroyed automatically.
 10. **Announcement and rewrap job.** `IMasterKeyChangeObserver` receives a rotation and a destruction after the commit,
     on a bounded token of its own, and a failing observer is logged and swallowed. The family's observer publishes the
-    owner on the `master-key-changed` channel, which every replica's handler answers by evicting the owner, and after a
+    owner on the `master-key-changed` topic, which every replica's handler answers by evicting the owner, and after a
     rotation dispatches a `MasterKeyRewrapJob` delayed by twice the refresh interval, by which time every replica has
     reloaded. The dispatcher is not durable, so the job only brings the work forward.
 11. **A background pass is the durable path.** `MasterKeyMaintenanceService` waits for the platform to materialize and
@@ -126,8 +126,8 @@ a retired key is destroyed once a scan finds no value that still names it. The p
   table behind it bypasses Data Protection's own cache and format.
 - **Rotating on the Dispatch port alone.** The dispatcher is not durable. The pass under a claim is the durable path and
   the job only makes it prompt.
-- **Destroying at retirement.** In-flight protectors, replicas that missed a broadcast and cookies protected by a ring
-  key just before it expired still need the key.
+- **Destroying at retirement.** In-flight protectors, replicas that missed a notification and cookies protected by a
+  ring key just before it expired still need the key.
 - **A closed list of envelope holders.** Packages protect their own data, so the holders are an open collection.
 - **Owner-scoped event names (`tenant.master_key.rotated`, `platform.master_key.rotated`).** The owner is a resource of
   the event, so one name covers every owner type, and an owner type a package adds needs no new event name

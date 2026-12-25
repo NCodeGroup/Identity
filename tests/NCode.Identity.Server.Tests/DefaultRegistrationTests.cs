@@ -14,6 +14,7 @@ using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Authentication.Tokens;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.OpenId.Settings;
@@ -246,27 +247,39 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddIdentityServer_RegistersTheTenantChangeBroadcastHandler()
+    public void AddIdentityServer_RegistersTheChangeNotificationSubscriber()
     {
-        // Without this handler a tenant change reaches only the replica that handled it.
+        // Without the subscriber no change notification reaches this node's handlers.
         using var host = BuildHost([]);
 
-        Assert.Single(
-            host.Services.GetServices<IReplicaBroadcastHandler>().Select(x => x.Channel),
-            "tenant-changed"
+        var hostedServices = host.Services.GetServices<IHostedService>();
+
+        Assert.Contains(
+            hostedServices,
+            service => service.GetType().Name == "ChangeNotificationSubscriber"
         );
     }
 
     [Fact]
-    public void AddIdentityServer_RegistersThePlatformSettingsChangeBroadcastHandler()
+    public void AddIdentityServer_RegistersTheTenantChangeNotificationHandler()
+    {
+        // Without this handler a tenant change reaches only the replica that handled it.
+        using var host = BuildHost([]);
+
+        var topics = host.Services.GetServices<IChangeNotificationHandler>().Select(x => x.Topic);
+
+        Assert.Single(topics, "tenant-changed");
+    }
+
+    [Fact]
+    public void AddIdentityServer_RegistersThePlatformSettingsChangeNotificationHandler()
     {
         // Without this handler a platform settings change reaches only the replica that handled it.
         using var host = BuildHost([]);
 
-        Assert.Single(
-            host.Services.GetServices<IReplicaBroadcastHandler>().Select(x => x.Channel),
-            "platform-settings-changed"
-        );
+        var topics = host.Services.GetServices<IChangeNotificationHandler>().Select(x => x.Topic);
+
+        Assert.Single(topics, "platform-settings-changed");
     }
 
     [Fact]
@@ -284,15 +297,14 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddIdentityServer_RegistersTheTeamChangeBroadcastHandler()
+    public void AddIdentityServer_RegistersTheTeamChangeNotificationHandler()
     {
         // Without this handler a team change reaches only the replica that handled it.
         using var host = BuildHost([]);
 
-        Assert.Single(
-            host.Services.GetServices<IReplicaBroadcastHandler>().Select(x => x.Channel),
-            "team-changed"
-        );
+        var topics = host.Services.GetServices<IChangeNotificationHandler>().Select(x => x.Topic);
+
+        Assert.Single(topics, "team-changed");
     }
 
     [Fact]

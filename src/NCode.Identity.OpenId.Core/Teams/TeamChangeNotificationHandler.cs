@@ -2,30 +2,30 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.SharedState;
 using NCode.PropertyBag;
 
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
 /// Handles the announcement that a team changed by evicting the team and every team beneath it from this replica's
-/// <see cref="IOpenIdTeamCache"/> and their tenants from the <see cref="IOpenIdTenantCache"/>. Every replica receives the
-/// announcement, the one that made the change included. The message is the team identifier. Evicting is idempotent, so a
-/// repeated message is harmless. A replica that may have missed an announcement evicts only the teams whose stored row,
-/// or the row of a team above it, changed or is gone, with their descendants and tenants, and clears both caches when it
-/// cannot read the revisions.
+/// <see cref="IOpenIdTeamCache"/> and their tenants from the <see cref="IOpenIdTenantCache"/>. Every replica receives
+/// the announcement, the one that made the change included. The message is the team identifier. Evicting is idempotent,
+/// so a repeated message is harmless. A replica that may have missed an announcement evicts only the teams whose stored
+/// row, or the row of a team above it, changed or is gone, with their descendants and tenants, and clears both caches
+/// when it cannot read the revisions.
 /// </summary>
 // See ADR-1411, ADR-1416 and ADR-1426.
-internal sealed class TeamChangeBroadcastHandler(
+internal sealed class TeamChangeNotificationHandler(
     IOpenIdTeamCache teamCache,
     IOpenIdTenantCache tenantCache,
     IStoreManagerFactory storeManagerFactory,
-    ILogger<TeamChangeBroadcastHandler> logger
-) : IReplicaBroadcastHandler
+    ILogger<TeamChangeNotificationHandler> logger
+) : IChangeNotificationHandler
 {
     /// <summary>
     /// The maximum number of teams whose concurrency tokens are read in one store call.
@@ -33,17 +33,17 @@ internal sealed class TeamChangeBroadcastHandler(
     internal const int TeamBatchSize = 500;
 
     /// <summary>
-    /// The name of the replica broadcast channel on which a changed team is announced.
+    /// The name of the change notification topic on which a changed team is announced.
     /// </summary>
-    public const string ChannelName = "team-changed";
+    public const string TopicName = "team-changed";
 
     private IOpenIdTeamCache TeamCache { get; } = teamCache;
     private IOpenIdTenantCache TenantCache { get; } = tenantCache;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
-    private ILogger<TeamChangeBroadcastHandler> Logger { get; } = logger;
+    private ILogger<TeamChangeNotificationHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
-    public string Channel => ChannelName;
+    public string Topic => TopicName;
 
     /// <inheritdoc />
     public async ValueTask HandleAsync(string message, CancellationToken cancellationToken)
@@ -62,7 +62,7 @@ internal sealed class TeamChangeBroadcastHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask HandleMissedMessagesAsync(CancellationToken cancellationToken)
+    public async ValueTask HandleResyncAsync(CancellationToken cancellationToken)
     {
         var propertyBag = new PropertyBagDictionary();
 

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.PropertyBag;
 
 namespace NCode.Identity.OpenId.Tenants;
@@ -20,12 +20,12 @@ namespace NCode.Identity.OpenId.Tenants;
 /// master keys, and evicts every cached tenant and master key when it cannot read the revisions.
 /// </summary>
 // See ADR-1205 and ADR-1416.
-internal sealed class TenantChangeBroadcastHandler(
+internal sealed class TenantChangeNotificationHandler(
     IOpenIdTenantCache tenantCache,
     ISecretProtectorProvider secretProtectorProvider,
     IStoreManagerFactory storeManagerFactory,
-    ILogger<TenantChangeBroadcastHandler> logger
-) : IReplicaBroadcastHandler
+    ILogger<TenantChangeNotificationHandler> logger
+) : IChangeNotificationHandler
 {
     /// <summary>
     /// The maximum number of tenants whose concurrency tokens are read in one store call.
@@ -33,17 +33,17 @@ internal sealed class TenantChangeBroadcastHandler(
     internal const int TenantBatchSize = 500;
 
     /// <summary>
-    /// The name of the replica broadcast channel on which a changed tenant is announced.
+    /// The name of the change notification topic on which a changed tenant is announced.
     /// </summary>
-    public const string ChannelName = "tenant-changed";
+    public const string TopicName = "tenant-changed";
 
     private IOpenIdTenantCache TenantCache { get; } = tenantCache;
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
-    private ILogger<TenantChangeBroadcastHandler> Logger { get; } = logger;
+    private ILogger<TenantChangeNotificationHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
-    public string Channel => ChannelName;
+    public string Topic => TopicName;
 
     /// <inheritdoc />
     public ValueTask HandleAsync(string message, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ internal sealed class TenantChangeBroadcastHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask HandleMissedMessagesAsync(CancellationToken cancellationToken)
+    public async ValueTask HandleResyncAsync(CancellationToken cancellationToken)
     {
         var propertyBag = new PropertyBagDictionary();
 

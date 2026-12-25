@@ -7,6 +7,7 @@ using NCode.Identity.Claims;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -63,6 +64,7 @@ public static class DefaultRegistration
                 .AddMessageServices()
                 .AddResultServices()
                 .AddContextServices()
+                .AddCoordinationServices()
                 .AddPlatformServices()
                 .AddSettingServices()
                 .AddConnectionServices()

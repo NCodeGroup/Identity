@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using NCode.PropertyBag;
 
@@ -14,17 +14,17 @@ namespace NCode.Identity.OpenId.Teams;
 /// <summary>
 /// Handles <see cref="TeamChangedCommand"/> by evicting the team, every team beneath it and their tenants from this
 /// replica's <see cref="IOpenIdTeamCache"/> and <see cref="IOpenIdTenantCache"/>, then announcing the change on the
-/// <see cref="TeamChangeBroadcastHandler.ChannelName"/> channel of the <see cref="IReplicaBroadcaster"/> so every other
-/// replica evicts them too. When the team's settings changed it then asks the <see cref="ITeamSettingsReconciliationTrigger"/>
-/// to reconcile the team. The eviction and the announcement run on their own bounded token, not the request's, and a
-/// failed or timed-out announcement is logged and never fails the committed change: a replica that missed it picks the
-/// change up through its polls.
+/// <see cref="TeamChangeNotificationHandler.TopicName"/> topic of the <see cref="IChangeNotifier"/> so every other
+/// replica evicts them too. When the team's settings changed it then asks the
+/// <see cref="ITeamSettingsReconciliationTrigger"/> to reconcile the team. The eviction and the announcement run on
+/// their own bounded token, not the request's, and a failed or timed-out announcement is logged and never fails the
+/// committed change: a replica that missed it picks the change up through its polls.
 /// </summary>
 // See ADR-1411 and ADR-1426.
 internal sealed class TeamChangedHandler(
     IOpenIdTeamCache teamCache,
     IOpenIdTenantCache tenantCache,
-    IReplicaBroadcaster replicaBroadcaster,
+    IChangeNotifier changeNotifier,
     ITeamSettingsReconciliationTrigger reconciliationTrigger,
     TimeProvider timeProvider,
     ILogger<TeamChangedHandler> logger
@@ -32,7 +32,7 @@ internal sealed class TeamChangedHandler(
 {
     private IOpenIdTeamCache TeamCache { get; } = teamCache;
     private IOpenIdTenantCache TenantCache { get; } = tenantCache;
-    private IReplicaBroadcaster ReplicaBroadcaster { get; } = replicaBroadcaster;
+    private IChangeNotifier ChangeNotifier { get; } = changeNotifier;
     private ITeamSettingsReconciliationTrigger ReconciliationTrigger { get; } =
         reconciliationTrigger;
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -50,7 +50,7 @@ internal sealed class TeamChangedHandler(
         }
         finally
         {
-            await PostCommitWork.RunAsync(TimeProvider, BroadcastAsync, command.TeamId);
+            await PostCommitWork.RunAsync(TimeProvider, NotifyAsync, command.TeamId);
         }
 
         // The background service reconciles what the team's settings affect; the trigger never blocks or throws.
@@ -65,12 +65,12 @@ internal sealed class TeamChangedHandler(
         await TenantCache.RemoveTeamAsync(teamId, propertyBag, cancellationToken);
     }
 
-    private async ValueTask BroadcastAsync(string teamId, CancellationToken cancellationToken)
+    private async ValueTask NotifyAsync(string teamId, CancellationToken cancellationToken)
     {
         try
         {
-            await ReplicaBroadcaster.PublishAsync(
-                TeamChangeBroadcastHandler.ChannelName,
+            await ChangeNotifier.PublishAsync(
+                TeamChangeNotificationHandler.TopicName,
                 teamId,
                 cancellationToken
             );
@@ -79,7 +79,7 @@ internal sealed class TeamChangedHandler(
         {
             // The change is already committed and this replica already evicted the team, so a failed announcement only
             // delays the other replicas until their polls.
-            Logger.TeamChangeBroadcastFailed(teamId, exception);
+            Logger.TeamChangeNotificationFailed(teamId, exception);
         }
     }
 }

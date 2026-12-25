@@ -3228,23 +3228,24 @@ Until the first stable release, the [Unreleased] section describes the product a
   reaches the publisher: the in-process broadcaster lets a handler's `OperationCanceledException` through only when the
   publisher cancelled. `AddInProcessReplicaBroadcaster()` is the default, and `AddIdentityServer` registers it. The
   Valkey adapter publishes with `PUBLISH` and `SUBSCRIBE` on the key prefix plus the channel, so its access-control user
-  needs both commands. The `tenant-changed` channel evicts a changed tenant on every replica
-  ([ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md),
+  needs both commands. No feature announces through it: changes travel as coordination notifications
+  ([ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md),
   issue [#240](https://github.com/NCodeGroup/Identity/issues/240)).
 
-- **A replica that may have missed a broadcast drops what the message would have invalidated.** The Valkey subscriber
-  calls `IReplicaBroadcastHandler.HandleMissedMessagesAsync` once it subscribes a channel and whenever its connection is
-  restored. The tenant handler evicts only the cached tenants whose stored row changed or is gone, with their master
-  keys, comparing the concurrency token each served tenant was materialized from (`OpenIdTenant.ConcurrencyToken`,
-  `IOpenIdTenantCache.GetRevisionsAsync`) with the store's (`ITenantStore.GetConcurrencyTokensAsync`) and evicting every
-  cached tenant and master key when it cannot read them, because every change a `tenant-changed` announcement carries
-  commits to the tenant row, a tenant root key change through `ITenantStore.MarkSecretsChangedAsync`; the team handler
-  evicts only the cached teams whose stored row, or the row of a team above them, changed or is gone, with every team
-  and tenant beneath them, comparing the concurrency token of each served team and of every team it was materialized
-  over (`OpenIdTeam.ConcurrencyToken`, `IOpenIdTeamCache.GetRevisionsAsync`, `IOpenIdTenantCache.GetTeamRevisionsAsync`)
-  with the store's (`ITeamStore.GetConcurrencyTokensAsync`) and clearing both caches when it cannot read them, and the
-  platform handler reads the platform's settings again
-  ([ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md),
+- **A replica that may have missed a change notification drops what the message would have invalidated.** The change
+  notification subscriber calls `IChangeNotificationHandler.HandleResyncAsync` once it subscribes a topic and whenever
+  the coordination provider detects a gap. The tenant handler evicts only the cached tenants whose stored row changed or
+  is gone, with their master keys, comparing the concurrency token each served tenant was materialized from
+  (`OpenIdTenant.ConcurrencyToken`, `IOpenIdTenantCache.GetRevisionsAsync`) with the store's
+  (`ITenantStore.GetConcurrencyTokensAsync`) and evicting every cached tenant and master key when it cannot read them,
+  because every change a `tenant-changed` announcement carries commits to the tenant row, a tenant root key change
+  through `ITenantStore.MarkSecretsChangedAsync`; the team handler evicts only the cached teams whose stored row, or the
+  row of a team above them, changed or is gone, with every team and tenant beneath them, comparing the concurrency token
+  of each served team and of every team it was materialized over (`OpenIdTeam.ConcurrencyToken`,
+  `IOpenIdTeamCache.GetRevisionsAsync`, `IOpenIdTenantCache.GetTeamRevisionsAsync`) with the store's
+  (`ITeamStore.GetConcurrencyTokensAsync`) and clearing both caches when it cannot read them, and the platform handler
+  reads the platform's settings again
+  ([ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md),
   [ADR-1412](docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   [ADR-1416](docs/decisions/1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md), issue
@@ -3539,7 +3540,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   cached tenant whenever the platform's settings change, so a platform-wide setting such as `environment_type` reaches
   tenants at once
   ([ADR-1169](docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md),
-  [ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md),
+  [ADR-1205](docs/decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md),
   issues [#240](https://github.com/NCodeGroup/Identity/issues/240) and
   [#409](https://github.com/NCodeGroup/Identity/issues/409)).
 
@@ -3648,11 +3649,11 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A platform settings write takes effect at once on every replica.** After the platform settings PATCH commits, it
   sends `PlatformSettingsChangedCommand`, carrying the previous and the updated document; the default handler reads the
   committed document again on the replica that handled the write before it answers, and announces the change on the
-  `platform-settings-changed` replica broadcast channel, so every replica that receives the announcement reads it again.
+  `platform-settings-changed` change notification topic, so every replica that receives the announcement reads it again.
   `OpenIdPlatform.RefreshSettingsAsync` reads the document on demand, and the poll
   (`OpenId:Platform:SettingsPeriodicRefreshInterval`, 5 minutes) is the fallback for a replica that missed the
   announcement. `OpenIdPlatform.RefreshSettingsAsync`, `IOpenIdTenantCache.ClearAsync` and
-  `IReplicaBroadcastHandler.HandleMissedMessagesAsync` are members a custom implementation implements
+  `IChangeNotificationHandler.HandleResyncAsync` are members a custom implementation implements
   ([ADR-1412](docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   issues [#241](https://github.com/NCodeGroup/Identity/issues/241),
   [#248](https://github.com/NCodeGroup/Identity/issues/248), [#249](https://github.com/NCodeGroup/Identity/issues/249)
@@ -4208,7 +4209,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   caller's platform and team roles, whether it is a `GlobalAdmin` and whether it is the requesting client acting for
   itself from the replicated platform and team authority documents, and the audit recorder takes its actor from that
   answer. `DirectoryChangeFeedService` polls the directory's `changes?after=` feed, applies each team, platform and
-  replicated document to the cell's own rows and broadcasts the change so every replica's caches evict
+  replicated document to the cell's own rows and announces the change so every replica's caches evict
   ([ADR-1416](docs/decisions/1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md),
   [ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
@@ -4457,7 +4458,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   in a unit of work of its own and holds at most one page per level, so a subtree of any size is reconciled in bounded
   memory. Requests that arrive during a pass coalesce, one per team, and a request for every team covers them all, so
   none is dropped however many arrive ([#559](https://github.com/NCodeGroup/Identity/issues/559)). A team change evicts
-  the team, every team beneath it and their tenants on every replica over the `team-changed` channel
+  the team, every team beneath it and their tenants on every replica over the `team-changed` topic
   ([ADR-1412](docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md),
   [#601](https://github.com/NCodeGroup/Identity/issues/601)).
@@ -4512,7 +4513,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   race does. A rotation creates the successor's key material before it retires the active key, and a store failure
   re-activates the retired key. Every replica reloads an owner's keys within
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes) without a KMS call and drops a destroyed key, and a
-  broadcast makes them reload at once. The data keys that a retired key wraps are rewrapped under the active key by
+  notification makes them reload at once. The data keys that a retired key wraps are rewrapped under the active key by
   `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients and its
   resource servers and the grant payloads of a tenant. The rewrap and the destruction check read each owner's values
   once, and only those under a retired key, and a value that cannot be rewrapped is logged and keeps its key. A retired

@@ -12,10 +12,10 @@ using Xunit;
 
 namespace NCode.Identity.Server.Tests;
 
-public class PlatformMasterKeyChangeBroadcastHandlerTests : BaseTests
+public class PlatformMasterKeyChangeNotificationHandlerTests : BaseTests
 {
     private (
-        PlatformMasterKeyChangeBroadcastHandler Handler,
+        PlatformMasterKeyChangeNotificationHandler Handler,
         FakeRingProvider Provider,
         PlatformSecretProtectorHolder Holder
     ) Create()
@@ -31,15 +31,17 @@ public class PlatformMasterKeyChangeBroadcastHandlerTests : BaseTests
             CreateLooseMock<ILogger<PlatformSecretProtectorLoader>>().Object
         );
 
-        return (new PlatformMasterKeyChangeBroadcastHandler(loader, provider), provider, holder);
+        return (new PlatformMasterKeyChangeNotificationHandler(loader, provider), provider, holder);
     }
 
-    #region Channel Tests
+    #region Topic Tests
 
     [Fact]
-    public void Channel_IsTheMasterKeyChannel()
+    public void Topic_IsTheMasterKeyTopic()
     {
-        Assert.Equal("master-key-changed", Create().Handler.Channel);
+        var handler = Create().Handler;
+
+        Assert.Equal("master-key-changed", handler.Topic);
     }
 
     #endregion
@@ -73,14 +75,14 @@ public class PlatformMasterKeyChangeBroadcastHandlerTests : BaseTests
 
     #endregion
 
-    #region HandleMissedMessagesAsync Tests
+    #region HandleResyncAsync Tests
 
     [Fact]
-    public async Task HandleMissedMessagesAsync_EvictsEverythingAndReloads()
+    public async Task HandleResyncAsync_EvictsEverythingAndReloads()
     {
         var (handler, provider, holder) = Create();
 
-        await handler.HandleMissedMessagesAsync(CancellationToken.None);
+        await handler.HandleResyncAsync(CancellationToken.None);
 
         Assert.Equal(1, provider.EvictAllCount);
         Assert.NotNull(holder.Protector);

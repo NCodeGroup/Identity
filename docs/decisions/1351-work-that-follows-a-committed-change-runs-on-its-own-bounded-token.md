@@ -40,8 +40,8 @@ Work that wholly follows a committed change runs on its own bounded token, never
 2. **Change handlers.** `TenantChangedHandler` evicts the tenant cache and the master keys and then announces the
    change; `TeamChangedHandler` evicts the team and tenant caches and then announces; `PlatformSettingsChangedHandler`
    refreshes and then announces. A failed refresh or announcement is logged (`PlatformSettingsChangeRefreshFailed`,
-   `PlatformSettingsChangeBroadcastFailed`, `TeamChangeBroadcastFailed`, `TenantChangeBroadcastFailed`) and the write
-   succeeds.
+   `PlatformSettingsChangeNotificationFailed`, `TeamChangeNotificationFailed`, `TenantChangeNotificationFailed`) and the
+   write succeeds.
 3. **A failed eviction still announces.** The tenant and team handlers evict (and the tenant handler seeds when the
    change carries `SettingsChanged`) inside a `try` whose `finally` announces, so the other replicas learn of the change
    even when the local eviction or seed fails. The seed keeps the request's token: its failure fails the write, and a

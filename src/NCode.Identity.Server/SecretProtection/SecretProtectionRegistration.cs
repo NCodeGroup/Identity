@@ -9,9 +9,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Registration;
 
 namespace NCode.Identity.Server.SecretProtection;
@@ -121,11 +121,11 @@ internal static class SecretProtectionRegistration
             DataProtectionKeyRingValueSource
         >();
         serviceCollection.TryAddEnumerable(keyRingValueSource);
-        var broadcastHandler = ServiceDescriptor.Singleton<
-            IReplicaBroadcastHandler,
-            PlatformMasterKeyChangeBroadcastHandler
+        var changeNotificationHandler = ServiceDescriptor.Singleton<
+            IChangeNotificationHandler,
+            PlatformMasterKeyChangeNotificationHandler
         >();
-        serviceCollection.TryAddEnumerable(broadcastHandler);
+        serviceCollection.TryAddEnumerable(changeNotificationHandler);
         serviceCollection.TryAddSingleton(TimeProvider.System);
 
         // The warmup and the key ring gate read the mode; a host that composes this without AddIdentityServer()

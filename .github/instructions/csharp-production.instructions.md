@@ -365,15 +365,15 @@ than inlining the rationale.
   development secret pruner), and a handler that consumes what the others leave runs `Low` (tenant key provisioning,
   [ADR-1169](../../docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
 - 👁 **A change other replicas must observe is announced, not only applied locally.** An in-process cache or
-  materialized object is invalidated on every replica through `IReplicaBroadcaster`, with a registered
-  `IReplicaBroadcastHandler` per channel. Apply the change locally first, publish after, and log rather than throw a
+  materialized object is invalidated on every replica through Core's `IChangeNotifier`, with a registered
+  `IChangeNotificationHandler` per topic. Apply the change locally first, publish after, and log rather than throw a
   failed publish once the write has committed
-  ([ADR-1205](../../docs/decisions/1205-replicas-announce-changes-to-each-other-through-a-best-effort-broadcast-port.md)). A handler also implements
-  `HandleMissedMessagesAsync`, which the Valkey subscriber calls once it subscribes and whenever its connection is
-  restored: drop or read again everything a lost message on the channel could have made stale. When each cached entry
-  records the store revision it was materialized from and every change the channel announces commits that revision, the
-  handler revalidates instead: it compares each entry's revision with the store's, evicts only what changed, and drops
-  everything only when it cannot read the revisions
+  ([ADR-1205](../../docs/decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
+  A handler also implements `HandleResyncAsync`, which the subscriber calls once it subscribes and whenever the
+  coordination provider detects a gap: drop or read again everything a lost message on the topic could have made stale.
+  When each cached entry records the store revision it was materialized from and every change the topic announces
+  commits that revision, the handler revalidates instead: it compares each entry's revision with the store's, evicts
+  only what changed, and drops everything only when it cannot read the revisions
   ([ADR-1416](../../docs/decisions/1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md)).
 - 👁 **Work proportional to the deployment never runs inside a request.** A pass over every tenant or every client
   reads a settings projection (`GetSettingsPageAsync`, untracked, no secrets) and skips when the change cannot affect

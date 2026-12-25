@@ -5,11 +5,11 @@ using System.Linq.Expressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.PropertyBag;
 using Xunit;
 
@@ -22,7 +22,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
     private MockRepository Mocks { get; } = new(MockBehavior.Strict);
     private Mock<IOpenIdTenantCache> MockTenantCache { get; }
     private Mock<ISecretProtectorProvider> MockSecretProtectorProvider { get; }
-    private Mock<IReplicaBroadcaster> MockReplicaBroadcaster { get; }
+    private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<ITenantProvisioner> MockTenantProvisioner { get; }
     private Mock<TimeProvider> MockTimeProvider { get; }
     private ServiceProvider ServiceProvider { get; }
@@ -32,7 +32,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
     {
         MockTenantCache = Mocks.Create<IOpenIdTenantCache>();
         MockSecretProtectorProvider = Mocks.Create<ISecretProtectorProvider>();
-        MockReplicaBroadcaster = Mocks.Create<IReplicaBroadcaster>();
+        MockChangeNotifier = Mocks.Create<IChangeNotifier>();
         MockTenantProvisioner = Mocks.Create<ITenantProvisioner>();
         MockTimeProvider = Mocks.Create<TimeProvider>();
         MockTimeProvider
@@ -50,7 +50,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
         Handler = new TenantChangedHandler(
             MockTenantCache.Object,
             MockSecretProtectorProvider.Object,
-            MockReplicaBroadcaster.Object,
+            MockChangeNotifier.Object,
             ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
             MockTimeProvider.Object,
             NullLogger<TenantChangedHandler>.Instance
@@ -85,11 +85,11 @@ public sealed class TenantChangedHandlerTests : IDisposable
             .Setup(x => x.Evict(SecretOwner.ForTenant(TenantId)))
             .Verifiable();
 
-    private void SetupBroadcast() =>
-        MockReplicaBroadcaster
+    private void SetupNotification() =>
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TenantChangeBroadcastHandler.ChannelName,
+                    TenantChangeNotificationHandler.TopicName,
                     TenantId,
                     It.IsAny<CancellationToken>()
                 )
@@ -119,15 +119,15 @@ public sealed class TenantChangedHandlerTests : IDisposable
             .Callback(() => calls.Add("seed"))
             .ReturnsAsync(CreatePersistedTenant())
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TenantChangeBroadcastHandler.ChannelName,
+                    TenantChangeNotificationHandler.TopicName,
                     TenantId,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(() => calls.Add("broadcast"))
+            .Callback(() => calls.Add("notify"))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
@@ -136,7 +136,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(["evict", "seed", "broadcast"], calls);
+        Assert.Equal(["evict", "seed", "notify"], calls);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
     {
         SetupEviction();
         SetupMasterKeyEviction();
-        SetupBroadcast();
+        SetupNotification();
 
         // Strict mocks: no SeedAsync setup, so a seed would fail the test.
         await Handler.HandleAsync(
@@ -162,15 +162,16 @@ public sealed class TenantChangedHandlerTests : IDisposable
             .Setup(x => x.SeedAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreatePersistedTenant())
             .Verifiable();
-        MockReplicaBroadcaster
+        var notificationFailure = new InvalidOperationException("The notification failed.");
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TenantChangeBroadcastHandler.ChannelName,
+                    TenantChangeNotificationHandler.TopicName,
                     TenantId,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new InvalidOperationException("The broadcast failed."))
+            .ThrowsAsync(notificationFailure)
             .Verifiable();
 
         await Handler.HandleAsync(
@@ -184,7 +185,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
     {
         SetupEviction();
         SetupMasterKeyEviction();
-        SetupBroadcast();
+        SetupNotification();
         MockTenantProvisioner
             .Setup(x => x.SeedAsync(TenantId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("The seed failed."))
@@ -205,10 +206,10 @@ public sealed class TenantChangedHandlerTests : IDisposable
     {
         SetupEviction();
         SetupMasterKeyEviction();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TenantChangeBroadcastHandler.ChannelName,
+                    TenantChangeNotificationHandler.TopicName,
                     TenantId,
                     It.IsAny<CancellationToken>()
                 )
@@ -237,10 +238,10 @@ public sealed class TenantChangedHandlerTests : IDisposable
             .Callback((string _, IPropertyBag _, CancellationToken token) => evictionToken = token)
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        MockReplicaBroadcaster
+        MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync(
-                    TenantChangeBroadcastHandler.ChannelName,
+                    TenantChangeNotificationHandler.TopicName,
                     TenantId,
                     It.IsAny<CancellationToken>()
                 )
@@ -269,7 +270,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
             )
             .ThrowsAsync(new InvalidOperationException("The eviction failed."))
             .Verifiable();
-        SetupBroadcast();
+        SetupNotification();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Handler.HandleAsync(
@@ -286,7 +287,7 @@ public sealed class TenantChangedHandlerTests : IDisposable
     {
         SetupEviction();
         SetupMasterKeyEviction();
-        SetupBroadcast();
+        SetupNotification();
 
         await Handler.HandleAsync(
             new TenantChangedCommand(TenantId, SettingsChanged: false),

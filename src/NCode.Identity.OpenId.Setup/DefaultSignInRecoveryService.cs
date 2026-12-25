@@ -328,7 +328,7 @@ internal sealed class DefaultSignInRecoveryService(
     }
 
     // Announces the committed repairs through the scope's mediator, so this process evicts its cached settings and the
-    // replicas that share the broadcaster refresh at once instead of at their next periodic refresh.
+    // replicas that receive the notification refresh at once instead of at their next periodic refresh.
     private static async ValueTask AnnounceAsync(
         IServiceProvider services,
         string tenantId,

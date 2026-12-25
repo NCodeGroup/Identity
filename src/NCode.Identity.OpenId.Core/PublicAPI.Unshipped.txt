@@ -143,3 +143,7 @@ const NCode.Identity.OpenId.SecretProtection.MasterKeyBroadcast.ChannelName = "m
 NCode.Identity.OpenId.SecretProtection.MasterKeyBroadcast
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons.Compromised = "compromised" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChanges.Revoked = "revoked" -> string!
+NCode.Identity.OpenId.Coordination.IChangeNotificationHandler
+NCode.Identity.OpenId.Coordination.IChangeNotificationHandler.HandleAsync(string! message, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Coordination.IChangeNotificationHandler.HandleResyncAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Coordination.IChangeNotificationHandler.Topic.get -> string!

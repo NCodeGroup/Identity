@@ -246,6 +246,20 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
+    public void AddIdentityServer_RegistersTheChangeNotificationSubscriber()
+    {
+        // Without the subscriber no change notification reaches this node's handlers.
+        using var host = BuildHost([]);
+
+        var hostedServices = host.Services.GetServices<IHostedService>();
+
+        Assert.Contains(
+            hostedServices,
+            service => service.GetType().Name == "ChangeNotificationSubscriber"
+        );
+    }
+
+    [Fact]
     public void AddIdentityServer_RegistersTheTenantChangeBroadcastHandler()
     {
         // Without this handler a tenant change reaches only the replica that handled it.

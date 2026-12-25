@@ -174,4 +174,14 @@ internal static class EventIds
     /// custody is fenced and names no other cell.
     /// </summary>
     public const int TenantKeysFencedWithoutCell = Base + 58;
+
+    /// <summary>
+    /// Identifies the warning that a change notification subscription failed and is opened again.
+    /// </summary>
+    public const int ChangeNotificationSubscriptionFailed = Base + 59;
+
+    /// <summary>
+    /// Identifies the warning that a change notification handler failed.
+    /// </summary>
+    public const int ChangeNotificationHandlerFailed = Base + 60;
 }

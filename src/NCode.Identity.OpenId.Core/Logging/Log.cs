@@ -595,4 +595,32 @@ internal static partial class Log
         string tenantId,
         Exception exception
     );
+
+    /// <summary>
+    /// Logs that the subscription to a change notification topic failed and is opened again after a delay.
+    /// </summary>
+    [LoggerMessage(
+        EventId = EventIds.ChangeNotificationSubscriptionFailed,
+        Level = LogLevel.Warning,
+        Message = "The subscription to the change notification topic '{Topic}' failed; it is opened again after a delay"
+    )]
+    internal static partial void ChangeNotificationSubscriptionFailed(
+        this ILogger logger,
+        string topic,
+        Exception exception
+    );
+
+    /// <summary>
+    /// Logs that a handler of a change notification topic failed.
+    /// </summary>
+    [LoggerMessage(
+        EventId = EventIds.ChangeNotificationHandlerFailed,
+        Level = LogLevel.Warning,
+        Message = "A handler of the change notification topic '{Topic}' failed; the next notification or resync on the topic reaches it again"
+    )]
+    internal static partial void ChangeNotificationHandlerFailed(
+        this ILogger logger,
+        string topic,
+        Exception exception
+    );
 }

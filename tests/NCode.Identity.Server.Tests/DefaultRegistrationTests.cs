@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -54,6 +55,9 @@ public sealed class DefaultRegistrationTests : BaseTests
         );
         hostBuilder.Configuration.AddInMemoryCollection(configurationData);
         hostBuilder.Services.AddIdentityServer().AddConfiguration(hostBuilder.Configuration);
+
+        // The host composes the coordination primitives, as the reference hosts do; AddIdentityServer does not.
+        hostBuilder.Services.AddIdentityCoordination(hostBuilder.Configuration, "openid");
 
         // These tests exercise configuration only; the persistence provider a host composes is never called.
         hostBuilder.Services.AddSingleton(CreateStrictMock<IStoreManagerFactory>().Object);

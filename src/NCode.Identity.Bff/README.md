@@ -11,9 +11,8 @@ endpoints; applies anti-forgery and Fetch Metadata checks; and forwards remote A
 `builder.AddBffLibrary(events)` extends the `IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()`
 returns, takes the `IServiceBuilder<EventsLibrary>` that `AddEventServices()` returns, and returns
 `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)` on it binds the `Bff` section. The host also
-registers the shared-state adapters, and NCode.Coordination through `AddIdentityCoordination(configuration, cluster)`,
-whose records and sets hold the sessions, login transactions and indexes and whose leases fence the refresh of a
-session's tokens.
+registers NCode.Coordination through `AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the
+sessions, login transactions and indexes and whose leases fence the refresh of a session's tokens.
 
 - `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`.
 - `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and `MapBffRemoteApi(…)` forwards a remote API;

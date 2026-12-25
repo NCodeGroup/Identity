@@ -9,7 +9,7 @@ using NCode.Buffers;
 namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
-/// Builds the keys that the default session store uses in the shared-state sets.
+/// Builds the keys that the default session store uses in its coordination records and sets.
 /// </summary>
 internal static class BffStoreKeys
 {
@@ -71,7 +71,7 @@ internal static class BffStoreKeys
 
     /// <summary>
     /// Gets the digest that names a client in the keys and in the members of <see cref="ClientsIndex"/>, so that the
-    /// key space of the shared state names no client.
+    /// coordination keyspace names no client.
     /// </summary>
     public static string ClientDigest(BffSessionClient client)
     {

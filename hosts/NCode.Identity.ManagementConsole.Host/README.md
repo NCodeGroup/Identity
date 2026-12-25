@@ -50,12 +50,10 @@ the deployment provides:
 - `ManagementConsole__ManagementApiUrl`: the OP's management API, `/api` on the origin of
   `Bff__Frontends__mgmt__Authority`, such as `https://id.example.com/api`: the OP
   accepts the console's DPoP proofs only for that URL.
-- `ConnectionStrings__valkey`, or the parts `ValkeyConnection__Host`, `ValkeyConnection__Port`,
-  `ValkeyConnection__Username`, `ValkeyConnection__Password` and `ValkeyConnection__Ssl`: the Valkey server that holds
-  the sessions, as a finished connection string or as its parts, which the adapter assembles into one. It is required
-  for more than one replica; setting both forms, or the parts without `ValkeyConnection__Host`, stops the host at
-  start
-  ([ADR-1510](../../docs/decisions/1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md)).
+- `Coordination__Provider` and `ConnectionStrings__coordination`: the coordination provider that holds the sessions,
+  `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`. A networked
+  provider is required for more than one replica, and naming one without its connection string stops the host at start
+  ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 
 A key ring can come from a key management service instead of a PEM file, or beside one. Each key is an entry
 `KeyRings__<ring>__RemoteKeys__<kid>__Provider` with `__KeyId`, `__Algorithm`, `__SecretType`, `__KeySizeBits` and

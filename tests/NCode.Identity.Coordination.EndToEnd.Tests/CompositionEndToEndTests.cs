@@ -20,6 +20,27 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromMinutes(1);
 
+    private static RecordLifetime RecordLifetime { get; } =
+        RecordLifetime.ForTimeToLive(new TimeToLive(TimeSpan.FromMinutes(5)));
+
+    /// <summary>
+    /// Creates a key for a record of its own, in the host's cluster.
+    /// </summary>
+    /// <param name="host">The started host.</param>
+    /// <returns>The key.</returns>
+    private static CoordinationKey CreateRecordKey(IHost host)
+    {
+        var hostOptions = host
+            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
+            .Value;
+        var keyspace = new Keyspace(
+            hostOptions.Cluster,
+            [.. hostOptions.KeyspaceSegments, "end-to-end"]
+        );
+        var keyId = Guid.CreateVersion7().ToString("N");
+        return keyspace.CreateKey("record", keyId);
+    }
+
     /// <summary>
     /// Builds a host whose coordination <see cref="DefaultRegistration"/> composes on the provider named.
     /// </summary>
@@ -79,58 +100,75 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 
     #endregion
 
-    #region IRecordService Tests
+    #region CreateAsync Tests
 
     [Theory]
     [InlineData("in-process")]
     [InlineData("resp")]
     [InlineData("postgresql")]
-    public async Task CompareAndDeleteAsync_CreatedRecord_DeletesOnlyAtItsRevision(string provider)
+    public async Task CreateAsync_ExistingKey_ReturnsConflict(string provider)
     {
         using var cancellation = new CancellationTokenSource(Timeout);
         using var host = BuildHost(provider, "openid");
         await host.StartAsync(cancellation.Token);
         var records = host.Services.GetRequiredService<IRecordService>();
-        var hostOptions = host
-            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
-            .Value;
-        var keyspace = new Keyspace(
-            hostOptions.Cluster,
-            [.. hostOptions.KeyspaceSegments, "end-to-end"]
+        var key = CreateRecordKey(host);
+        await records.CreateAsync(
+            key,
+            "first"u8.ToArray(),
+            RecordLifetime,
+            null,
+            cancellation.Token
         );
-        var keyId = Guid.NewGuid().ToString("N");
-        var key = keyspace.CreateKey("record", keyId);
-        var timeToLive = TimeSpan.FromMinutes(5);
-        var ttl = new TimeToLive(timeToLive);
-        var lifetime = RecordLifetime.ForTimeToLive(ttl);
-        var firstValue = "first"u8.ToArray();
-        var secondValue = "second"u8.ToArray();
-        var thirdValue = "third"u8.ToArray();
 
+        var duplicate = await records.CreateAsync(
+            key,
+            "second"u8.ToArray(),
+            RecordLifetime,
+            null,
+            cancellation.Token
+        );
+        await host.StopAsync(cancellation.Token);
+
+        Assert.Equal(RecordWriteStatus.Conflict, duplicate.Status);
+    }
+
+    #endregion
+
+    #region CompareAndDeleteAsync Tests
+
+    [Theory]
+    [InlineData("in-process")]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public async Task CompareAndDeleteAsync_StaleRevision_ReturnsConflictAndKeepsTheSwappedValue(
+        string provider
+    )
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost(provider, "openid");
+        await host.StartAsync(cancellation.Token);
+        var records = host.Services.GetRequiredService<IRecordService>();
+        var key = CreateRecordKey(host);
+        var thirdValue = "third"u8.ToArray();
         var created = await records.CreateAsync(
             key,
-            firstValue,
-            lifetime,
+            "first"u8.ToArray(),
+            RecordLifetime,
             null,
             cancellation.Token
         );
         Assert.NotNull(created.Revision);
-        var duplicate = await records.CreateAsync(
-            key,
-            secondValue,
-            lifetime,
-            null,
-            cancellation.Token
-        );
         var swapped = await records.CompareAndSwapAsync(
             key,
             created.Revision,
             thirdValue,
-            lifetime,
+            RecordLifetime,
             null,
             cancellation.Token
         );
         Assert.NotNull(swapped.Revision);
+
         var stale = await records.CompareAndDeleteAsync(
             key,
             created.Revision,
@@ -139,28 +177,76 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         );
         var kept = await records.ReadAsync(key, null, cancellation.Token);
         var keptValue = kept?.Value.ToArray();
+        await host.StopAsync(cancellation.Token);
+
+        Assert.Equal(RecordDeleteStatus.Conflict, stale);
+        Assert.NotNull(kept);
+        Assert.Equal(swapped.Revision, kept.Revision);
+        Assert.Equal(thirdValue, keptValue);
+    }
+
+    [Theory]
+    [InlineData("in-process")]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public async Task CompareAndDeleteAsync_CurrentRevision_DeletesTheRecord(string provider)
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost(provider, "openid");
+        await host.StartAsync(cancellation.Token);
+        var records = host.Services.GetRequiredService<IRecordService>();
+        var key = CreateRecordKey(host);
+        var created = await records.CreateAsync(
+            key,
+            "first"u8.ToArray(),
+            RecordLifetime,
+            null,
+            cancellation.Token
+        );
+        Assert.NotNull(created.Revision);
+
         var deleted = await records.CompareAndDeleteAsync(
             key,
-            swapped.Revision,
+            created.Revision,
             null,
             cancellation.Token
         );
         var gone = await records.ReadAsync(key, null, cancellation.Token);
+        await host.StopAsync(cancellation.Token);
+
+        Assert.Equal(RecordDeleteStatus.Deleted, deleted);
+        Assert.Null(gone);
+    }
+
+    [Theory]
+    [InlineData("in-process")]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public async Task CompareAndDeleteAsync_DeletedRecord_ReturnsNotFound(string provider)
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost(provider, "openid");
+        await host.StartAsync(cancellation.Token);
+        var records = host.Services.GetRequiredService<IRecordService>();
+        var key = CreateRecordKey(host);
+        var created = await records.CreateAsync(
+            key,
+            "first"u8.ToArray(),
+            RecordLifetime,
+            null,
+            cancellation.Token
+        );
+        Assert.NotNull(created.Revision);
+        await records.CompareAndDeleteAsync(key, created.Revision, null, cancellation.Token);
+
         var missing = await records.CompareAndDeleteAsync(
             key,
-            swapped.Revision,
+            created.Revision,
             null,
             cancellation.Token
         );
         await host.StopAsync(cancellation.Token);
 
-        Assert.Equal(RecordWriteStatus.Conflict, duplicate.Status);
-        Assert.Equal(RecordDeleteStatus.Conflict, stale);
-        Assert.NotNull(kept);
-        Assert.Equal(swapped.Revision, kept.Revision);
-        Assert.Equal(thirdValue, keptValue);
-        Assert.Equal(RecordDeleteStatus.Deleted, deleted);
-        Assert.Null(gone);
         Assert.Equal(RecordDeleteStatus.NotFound, missing);
     }
 

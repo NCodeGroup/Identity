@@ -1,12 +1,16 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
@@ -17,7 +21,6 @@ using NCode.Identity.Secrets.Persistence.Auditing;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.SecretProtection;
@@ -38,7 +41,9 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     private Mock<IMasterKeyStore> Store { get; }
     private Mock<IStoreManager> StoreManager { get; }
     private Mock<IAmbientTenantAccessor> AmbientTenantAccessor { get; }
-    private Mock<IExpiringKeySet> KeySet { get; }
+    private Mock<IClaimService> ClaimService { get; }
+    private Microsoft.Extensions.Options.IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private Mock<IEventPublisher> Publisher { get; }
     private Mock<ITenantResolver> TenantResolver { get; }
     private MasterKeyMaintenanceService Service { get; }
@@ -53,12 +58,13 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
         Store = CreateStrictMock<IMasterKeyStore>();
         StoreManager = CreateStrictMock<IStoreManager>();
         AmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
-        KeySet = CreateStrictMock<IExpiringKeySet>();
+        ClaimService = CreateStrictMock<IClaimService>();
         Publisher = CreateStrictMock<IEventPublisher>();
         TenantResolver = CreateStrictMock<ITenantResolver>();
         Platform = CreateStrictMock<OpenIdPlatform>();
 
-        Service = CreateService(CreateLooseMock<ILogger<MasterKeyMaintenanceService>>().Object);
+        var logger = CreateLooseMock<ILogger<MasterKeyMaintenanceService>>().Object;
+        Service = CreateService(logger, ClaimService.Object);
     }
 
     protected override void Dispose(bool disposing)
@@ -71,13 +77,19 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
 
     private MasterKeyMaintenanceService CreateService(
         ILogger<MasterKeyMaintenanceService> logger
+    ) => CreateService(logger, ClaimService.Object);
+
+    private MasterKeyMaintenanceService CreateService(
+        ILogger<MasterKeyMaintenanceService> logger,
+        IClaimService claimService
     ) =>
         new(
             PlatformAccessor.Object,
             Manager.Object,
             StoreManagerFactory.Object,
             AmbientTenantAccessor.Object,
-            KeySet.Object,
+            claimService,
+            HostOptions,
             Publisher.Object,
             TenantResolver.Object,
             Microsoft.Extensions.Options.Options.Create(
@@ -172,21 +184,30 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
             .Returns(ControlPlaneTenantId)
             .Verifiable();
 
-    private void SetupLease(bool acquired)
+    private void SetupClaim(bool claimed)
     {
-        KeySet
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
+        var name = PeriodicPassClaims.CreateName(
+            hostOptions.Value,
+            MasterKeyMaintenanceService.PassName
+        );
+        var window = TimeWindow.Containing(Now, KeyOptions.MaintenanceInterval);
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    MasterKeyMaintenanceService.LeaseKey,
-                    Now + KeyOptions.MaintenanceInterval / 2,
+                x.TryClaimAsync(
+                    name,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired)
+            .ReturnsAsync(status)
             .Verifiable(Times.Once());
 
-        // A pass that wins the lease runs in an unscoped scope.
-        if (acquired)
+        // A pass that claims the window runs in an unscoped scope.
+        if (claimed)
         {
             AmbientTenantAccessor
                 .Setup(x => x.BeginUnscoped("master key maintenance"))
@@ -263,7 +284,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false), Row(PlatformOwner, 3, false));
         SetupRetired();
         var tenantRotation = new MasterKeyRotation(
@@ -299,7 +320,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false));
         SetupRetired();
         const string rootKeyReference = "owner-root-key-reference";
@@ -325,7 +346,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false));
         SetupRetired();
         const string accessIdentity = "arn:aws:iam::111122223333:role/tenant-key-access";
@@ -346,9 +367,9 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheLeaseIsTaken_DoesNothing()
+    public async Task RunAsync_WhenTheWindowIsTaken_DoesNothing()
     {
-        SetupLease(false);
+        SetupClaim(false);
 
         await Service.RunAsync(CancellationToken.None);
 
@@ -362,7 +383,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage();
         SetupRetired(TenantOwner, OtherOwner);
         var destroyed = Info(TenantOwner, 1, true);
@@ -385,7 +406,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage();
         SetupRetired(PlatformOwner);
         SetupRewrap(PlatformOwner, ProtectedValueRewrapResult.None);
@@ -404,7 +425,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     public async Task RunAsync_OneFailingOwner_DoesNotStopTheOthers()
     {
         SetupStore();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage();
         SetupRetired(TenantOwner, OtherOwner);
         Manager
@@ -428,7 +449,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     public async Task RunAsync_ALostRotationRace_IsLeftToTheWinner()
     {
         SetupStore();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false));
         SetupRetired();
         Manager
@@ -449,7 +470,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false), Row(OtherOwner, 1, false));
         SetupRetired();
         Manager
@@ -470,7 +491,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     public async Task RunAsync_TheAuditPublishFails_LogsItAndKeepsTheRotation()
     {
         SetupStore();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(Row(TenantOwner, 1, false));
         SetupRetired();
         SetupRotate(TenantOwner, Rotation(TenantOwner));
@@ -492,7 +513,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     public async Task RunAsync_TheStoreFails_LogsThePassFailure()
     {
         SetupStore();
-        SetupLease(true);
+        SetupClaim(true);
         Store
             .Setup(x =>
                 x.GetActivePageAsync(
@@ -516,15 +537,18 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        KeySet
+        var failure = new OperationCanceledException(cancelled.Token);
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Throws(new OperationCanceledException(cancelled.Token))
+            .ThrowsAsync(failure)
             .Verifiable(Times.Once());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -537,7 +561,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     {
         SetupStore();
         SetupPublisher();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage(null, "next", Row(TenantOwner, 1, false));
         SetupActivePage("next", null, Row(OtherOwner, 1, false));
         SetupRetired();
@@ -553,7 +577,7 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
     public async Task RunAsync_RetiredOwnersOnSeveralPages_HandlesEachOwnerOnce()
     {
         SetupStore();
-        SetupLease(true);
+        SetupClaim(true);
         SetupActivePage();
         SetupRetired(null, "next", TenantOwner);
         SetupRetired("next", null, TenantOwner, OtherOwner);
@@ -565,6 +589,29 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
         await Service.RunAsync(CancellationToken.None);
 
         Assert.Empty(Published);
+    }
+
+    [Fact]
+    public async Task RunAsync_OnTwoNodesInOneWindow_RunsOnePass()
+    {
+        SetupStore();
+        SetupActivePage();
+        SetupRetired();
+        var scope = Mock.Of<IDisposable>();
+        AmbientTenantAccessor
+            .Setup(x => x.BeginUnscoped("master key maintenance"))
+            .Returns(scope)
+            .Verifiable(Times.Once());
+        await using var serviceProvider = SingleNodeCoordination.CreateServiceProvider(Time);
+        var claimService = serviceProvider.GetRequiredService<IClaimService>();
+        var logger = CreateLooseMock<ILogger<MasterKeyMaintenanceService>>().Object;
+        using var first = CreateService(logger, claimService);
+        using var second = CreateService(logger, claimService);
+
+        await first.RunAsync(CancellationToken.None);
+        await second.RunAsync(CancellationToken.None);
+
+        Assert.Single(AmbientTenantAccessor.Invocations);
     }
 
     #endregion
@@ -579,18 +626,20 @@ public sealed class MasterKeyMaintenanceServiceTests : BaseTests
             .Returns(new ValueTask<OpenIdPlatform>(Platform.Object))
             .Verifiable(Times.Once());
 
-        // The lease answers false, so a pass takes the lease and does nothing else.
+        // The claim answers taken, so a pass claims the window and does nothing else.
         using var leased = new SemaphoreSlim(0);
-        KeySet
+        ClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    MasterKeyMaintenanceService.LeaseKey,
-                    It.IsAny<DateTimeOffset>(),
+                x.TryClaimAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
             .Callback(() => leased.Release())
-            .ReturnsAsync(false)
+            .ReturnsAsync(ClaimStatus.Taken)
             .Verifiable(Times.AtLeast(2));
 
         await Service.StartAsync(CancellationToken.None);

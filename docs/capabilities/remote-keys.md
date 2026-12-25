@@ -326,7 +326,7 @@ destroys them.
   tagged with the cell's name; Google lists the key ring's crypto keys labelled with the cell's name and an `ncid-`
   group, then their `ENABLED` versions. A key whose tags cannot be read is skipped.
 - **A hosted service dispatches the sweep.** `RemoteKeySweepService` waits for the platform, then at start and every
-  `SweepInterval`, under the shared-state lease `remote-key-sweep:platform` that lasts half the interval, dispatches one
+  `SweepInterval`, on the one replica that claims the interval's window through NCode.Coordination, dispatches one
   `RemoteKeySweepJob` per described provider that creates keys through `IJobDispatcher`, so each provider has its own
   retries and a durable dispatcher can run it. `SweepEnabled` set to `false` turns it off. A provider whose dispatch
   fails is logged, and the others are dispatched.

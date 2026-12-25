@@ -4,12 +4,13 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
 using NCode.Identity.Secrets.Persistence.Options;
-using NCode.Identity.SharedState;
 using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.OpenId.SecretProtection;
@@ -17,9 +18,9 @@ namespace NCode.Identity.OpenId.SecretProtection;
 /// <summary>
 /// Schedules the sweep of the remote keys that no stored secret names, once the replica's platform is materialized and
 /// then every <see cref="RemoteKeyOptions.SweepInterval"/>: it dispatches one <see cref="RemoteKeySweepJob"/> for each
-/// described remote key provider that creates keys. One replica runs each pass, under a lease on the shared-state port
-/// that lasts half the interval, and the dispatcher gives each provider's job its own retries. A provider whose
-/// dispatch fails is logged and the others are dispatched.
+/// described remote key provider that creates keys. One replica runs each interval's pass, the one that claims the
+/// interval's window through <see cref="PeriodicPassClaims"/>, and the dispatcher gives each provider's job its own
+/// retries. A provider whose dispatch fails is logged and the others are dispatched.
 /// </summary>
 /// <remarks>
 /// The service does nothing when <see cref="RemoteKeyOptions.SweepEnabled"/> is <c>false</c> or when no described
@@ -31,21 +32,17 @@ internal sealed class RemoteKeySweepService(
     IRemoteKeyDescriptorCatalog remoteKeyDescriptorCatalog,
     IJobDispatcher jobDispatcher,
     IAmbientTenantAccessor ambientTenantAccessor,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IOptions<SecretProtectionOptions> options,
     TimeProvider timeProvider,
     ILogger<RemoteKeySweepService> logger
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that names the lease one replica takes on each pass.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "remote-key-sweep";
-
-    /// <summary>
-    /// The key of the lease, which the one platform of the deployment shares.
-    /// </summary>
-    internal const string LeaseKey = $"{LeasePurpose}:platform";
+    internal const string PassName = "remote-key-sweep";
 
     private IMaterializedPlatformAccessor MaterializedPlatformAccessor { get; } =
         materializedPlatformAccessor;
@@ -53,7 +50,8 @@ internal sealed class RemoteKeySweepService(
         remoteKeyDescriptorCatalog;
     private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IOptions<SecretProtectionOptions> Options { get; } = options;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ILogger<RemoteKeySweepService> Logger { get; } = logger;
@@ -87,8 +85,8 @@ internal sealed class RemoteKeySweepService(
     }
 
     /// <summary>
-    /// Runs one pass, when this replica wins the pass's lease. A pass that fails is logged and run again at the next
-    /// interval.
+    /// Runs one pass, when this replica claims the interval's window. A pass that fails is logged and run again at the
+    /// next interval.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
@@ -108,10 +106,16 @@ internal sealed class RemoteKeySweepService(
 
     private async ValueTask RunCoreAsync(CancellationToken cancellationToken)
     {
-        // The lease lasts half the interval, as the master key maintenance's does: one that lasted the whole interval
-        // would still be held when the same replica's timer ticks next.
-        var leaseExpiresWhen = TimeProvider.GetUtcNow() + RemoteKeys.SweepInterval / 2;
-        if (!await ExpiringKeySet.TryAddAsync(LeaseKey, leaseExpiresWhen, cancellationToken))
+        var now = TimeProvider.GetUtcNow();
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            RemoteKeys.SweepInterval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
             return;
 
         // The dispatch is the platform's, not a tenant's.

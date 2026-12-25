@@ -82,15 +82,17 @@ makes to a tenant's key on its own is an audit event.**
    that is served gets its first key, its successors, and the retirement and removal of what it does not need, in the
    seed's unit of work. `TenantKeyRolloverService` applies the same planner and `DefaultTenantKeyRollover` in the
    background: once the platform materializes and then every `OpenId:Tenant:KeyRollover:Interval` (default one hour, a
-   valid timer period), one replica takes a platform-wide lease (`tenant-key-rollover`) on the shared-state port for
-   half the interval.
+   valid timer period), one replica runs the pass, the one that claims the interval's window under the name
+   `tenant-key-rollover` through NCode.Coordination's claim primitive
+   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
    - The pass walks team by team against each team's effective settings, skipping disabled teams
      ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)),
      and changes each tenant in its own unit of work under the tenant's optimistic concurrency, so a pass that overlaps
      a seed or another pass loses the race for that tenant and leaves it to the winner.
-   - The lease lasts half the interval because the timer ticks one interval after the pass started, by which time a
-     lease that lasted the whole interval would still be held for the moments the pass took to start, and every other
-     pass would be skipped. The per-tenant unit of work, not the lease, keeps two writers apart.
+   - The window is the interval, counted from the Unix epoch, that holds the pass's time, so each tick claims a window
+     of its own however late the previous pass started, and the claim lasts until a minute after the window ends, so a
+     replica whose clock runs behind still finds it taken. The per-tenant unit of work, not the claim, keeps two writers
+     apart.
    - A tenant that holds no key is left to its first materialization, which seeds it in full.
    - A tenant the pass changed is announced through `TenantChangedCommand` without a settings change, so every replica
      evicts it and serves its keys as they are rather than at its next secrets poll.
@@ -142,7 +144,7 @@ makes to a tenant's key on its own is an audit event.**
 ## Options considered
 
 - **Rotate on the Dispatch port.** Rejected: dispatch is at-least-once execution of one job with retries, and a pass
-  over every tenant would hold its bounded workers; a periodic pass under a lease is the shape every background pass of
+  over every tenant would hold its bounded workers; a periodic pass under a claim is the shape every background pass of
   the server takes.
 - **Rotate only on access, in the seed.** Rejected: a tenant no request reaches for a lifetime would find its key
   retired at the next request and generate a successor that no verifier has fetched.
@@ -176,9 +178,10 @@ makes to a tenant's key on its own is an audit event.**
 - **Apply each change to the key as the plan read it.** Rejected: a plan that activates and extends one key would write
   the extension from the original record and undo the activation; the rollover applies each change to the key as the
   changes before it left it.
-- **A lease that lasts the whole interval.** Rejected: the timer ticks one interval after the pass started, when a
-  lease taken moments later is still held, so every other pass is skipped and the successor horizon stops covering the
-  time to the next effective pass.
+- **A lease named by the pass alone that lasts part of the interval.** Rejected: a lease that lasts the whole interval
+  is still held when the next tick fires, so every other pass is skipped and the successor horizon stops covering the
+  time to the next effective pass, and one that lasts half the interval lets a replica whose tick comes late run the
+  interval's pass again.
 - **Chosen: the decision above.** One key signs at every instant, and an operator's keys are left alone.
 
 ## Consequences

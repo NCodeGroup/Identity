@@ -4,8 +4,10 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Platform;
@@ -16,7 +18,6 @@ using NCode.Identity.Secrets.Persistence.Auditing;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.SecretProtection;
 
@@ -24,10 +25,10 @@ namespace NCode.Identity.OpenId.SecretProtection;
 /// Keeps master keys fresh in the background, once the replica's platform is materialized and then every
 /// <see cref="MasterKeyOptions.MaintenanceInterval"/>: it rotates every active key older than the
 /// <see cref="MasterKeyOptions.RotationPeriod"/>, and for every owner that has retired keys it rewraps the values they
-/// protect and destroys the keys that nothing names after their grace. One replica runs each pass, under a lease on the
-/// shared-state port that lasts half the interval, and each owner is handled in its own try block, so one owner that
-/// fails is logged and the others still run. The audit event of a change is published once it has committed, on its own
-/// bounded token.
+/// protect and destroys the keys that nothing names after their grace. One replica runs each interval's pass, the one
+/// that claims the interval's window through <see cref="PeriodicPassClaims"/>, and each owner is handled in its own try
+/// block, so one owner that fails is logged and the others still run. The audit event of a change is published once it
+/// has committed, on its own bounded token.
 /// </summary>
 /// <remarks>
 /// This is the durable path: the rewrap job a rotation dispatches only brings the same work forward, and the pass never
@@ -39,7 +40,8 @@ internal sealed class MasterKeyMaintenanceService(
     IMasterKeyManager masterKeyManager,
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IEventPublisher eventPublisher,
     ITenantResolver tenantResolver,
     IOptions<SecretProtectionOptions> options,
@@ -48,14 +50,9 @@ internal sealed class MasterKeyMaintenanceService(
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that names the lease one replica takes on each pass.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "master-key-maintenance";
-
-    /// <summary>
-    /// The key of the lease, which the one platform of the deployment shares.
-    /// </summary>
-    internal const string LeaseKey = $"{LeasePurpose}:platform";
+    internal const string PassName = "master-key-maintenance";
 
     private const int PageSize = 100;
 
@@ -64,7 +61,8 @@ internal sealed class MasterKeyMaintenanceService(
     private IMasterKeyManager MasterKeyManager { get; } = masterKeyManager;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IEventPublisher EventPublisher { get; } = eventPublisher;
     private ITenantResolver TenantResolver { get; } = tenantResolver;
     private IOptions<SecretProtectionOptions> Options { get; } = options;
@@ -97,8 +95,8 @@ internal sealed class MasterKeyMaintenanceService(
     }
 
     /// <summary>
-    /// Runs one pass, when this replica wins the pass's lease. A pass that fails is logged and run again at the next
-    /// interval.
+    /// Runs one pass, when this replica claims the interval's window. A pass that fails is logged and run again at the
+    /// next interval.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
@@ -117,10 +115,16 @@ internal sealed class MasterKeyMaintenanceService(
 
     private async ValueTask RunCoreAsync(CancellationToken cancellationToken)
     {
-        // The lease lasts half the interval, as the tenant key rollover's does: one that lasted the whole interval
-        // would still be held when the same replica's timer ticks next.
-        var leaseExpiresWhen = TimeProvider.GetUtcNow() + MasterKeys.MaintenanceInterval / 2;
-        if (!await ExpiringKeySet.TryAddAsync(LeaseKey, leaseExpiresWhen, cancellationToken))
+        var now = TimeProvider.GetUtcNow();
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            MasterKeys.MaintenanceInterval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
             return;
 
         // The pass rotates and rewraps the master keys of every owner, outside any request.

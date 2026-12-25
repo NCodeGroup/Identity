@@ -7,7 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Events;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -18,7 +20,6 @@ using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Tenants.Keys;
@@ -27,17 +28,18 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// Rolls the keys of every seeded tenant of every enabled team over in the background, once the replica's platform is
 /// materialized and then every <see cref="OpenIdTenantKeyRolloverOptions.Interval"/>: it generates the successor of a
 /// key that nears its retirement, activates a published key when no key signs, retires a key the tenant's settings do
-/// not use, and removes an expired key that the tenant's provisioning generated. One replica runs each pass, under a
-/// lease on the shared-state port that lasts half the interval, and each tenant is changed in its own unit of work
-/// under the tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses the race for that
-/// tenant and leaves it to the winner; the audit event of each change is published once the unit of work has committed,
-/// so a lost race records nothing. The pass runs team by team under the one platform-wide lease: it judges a team's
-/// tenants against that team's effective settings, skips a disabled team, and logs a team it cannot handle before it
-/// goes on to the next. A tenant that holds no key is left to its first materialization, which seeds it in full. A cell
-/// never changes the keys of a tenant whose key custody is fenced by a move to or from another cell, because removing
-/// one destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica evicts it and
-/// serves its keys as they are. The publishing and the announcement follow a committed change, so each runs on its own
-/// bounded token, never the host's stopping token, and the announcement follows whatever the publishing did.
+/// not use, and removes an expired key that the tenant's provisioning generated. One replica runs each interval's pass,
+/// the one that claims the interval's window through <see cref="PeriodicPassClaims"/>, and each tenant is changed in
+/// its own unit of work under the tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses
+/// the race for that tenant and leaves it to the winner; the audit event of each change is published once the unit of
+/// work has committed, so a lost race records nothing. The pass runs team by team under the one platform-wide claim: it
+/// judges a team's tenants against that team's effective settings, skips a disabled team, and logs a team it cannot
+/// handle before it goes on to the next. A tenant that holds no key is left to its first materialization, which seeds
+/// it in full. A cell never changes the keys of a tenant whose key custody is fenced by a move to or from another cell,
+/// because removing one destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica
+/// evicts it and serves its keys as they are. The publishing and the announcement follow a committed change, so each
+/// runs on its own bounded token, never the host's stopping token, and the announcement follows whatever the publishing
+/// did.
 /// </summary>
 // See ADR-1351 (an effect that follows a committed change runs on its own bounded token), ADR-1404 and ADR-1412.
 internal sealed class TenantKeyRolloverService(
@@ -50,7 +52,8 @@ internal sealed class TenantKeyRolloverService(
     IEffectiveSettingsResolver effectiveSettingsResolver,
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
-    IExpiringKeySet expiringKeySet,
+    IClaimService claimService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IEventPublisher eventPublisher,
     IRemoteSecretDestroyer remoteSecretDestroyer,
     IServiceScopeFactory serviceScopeFactory,
@@ -59,9 +62,9 @@ internal sealed class TenantKeyRolloverService(
 ) : BackgroundService
 {
     /// <summary>
-    /// The purpose that names the lease one replica takes on each pass.
+    /// The name of the pass, which names the claim of each interval's window.
     /// </summary>
-    internal const string LeasePurpose = "tenant-key-rollover";
+    internal const string PassName = "tenant-key-rollover";
 
     // The tenants are read in pages, so the pass never holds every tenant's settings at once.
     private const int TenantPageSize = 100;
@@ -78,7 +81,8 @@ internal sealed class TenantKeyRolloverService(
         effectiveSettingsResolver;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
-    private IExpiringKeySet ExpiringKeySet { get; } = expiringKeySet;
+    private IClaimService ClaimService { get; } = claimService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IEventPublisher EventPublisher { get; } = eventPublisher;
     private IRemoteSecretDestroyer RemoteSecretDestroyer { get; } = remoteSecretDestroyer;
     private IServiceScopeFactory ServiceScopeFactory { get; } = serviceScopeFactory;
@@ -111,8 +115,8 @@ internal sealed class TenantKeyRolloverService(
     }
 
     /// <summary>
-    /// Runs one pass over every seeded tenant, when this replica wins the pass's lease. A pass that fails is logged
-    /// and run again at the next interval; a tenant that cannot be handled is logged and skipped, and the pass
+    /// Runs one pass over every seeded tenant, when this replica claims the interval's window. A pass that fails is
+    /// logged and run again at the next interval; a tenant that cannot be handled is logged and skipped, and the pass
     /// continues.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -141,12 +145,18 @@ internal sealed class TenantKeyRolloverService(
         if (resolution.Errors.Count > 0)
             return;
 
-        // One replica walks the tenants in each interval; the others find the lease taken. The lease lasts half the
-        // interval: one that lasted the whole interval would still be held, by the moments the pass took to start,
-        // when the same replica's timer ticks next, and every other pass would be skipped. The per-tenant unit of
-        // work, not the lease, is what keeps two writers from both changing a tenant's keys.
-        var leaseExpiresWhen = TimeProvider.GetUtcNow() + options.KeyRollover.Interval / 2;
-        if (!await ExpiringKeySet.TryAddAsync(LeasePurpose, leaseExpiresWhen, cancellationToken))
+        // One replica walks the tenants in each interval's window; the others find the window claimed. The per-tenant
+        // unit of work, not the claim, is what keeps two writers from both changing a tenant's keys.
+        var now = TimeProvider.GetUtcNow();
+        var claimed = await PeriodicPassClaims.TryClaimAsync(
+            ClaimService,
+            HostOptions.Value,
+            PassName,
+            options.KeyRollover.Interval,
+            now,
+            cancellationToken
+        );
+        if (!claimed)
             return;
 
         // The pass walks the tenants of every team, outside any request.

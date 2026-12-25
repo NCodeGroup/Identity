@@ -8,9 +8,12 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
@@ -22,7 +25,6 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using NCode.Secrets;
 using Xunit;
@@ -39,7 +41,6 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     private const string ChildTeamId = "acme-web";
     private static DateTimeOffset Now { get; } = new(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
     private static TimeSpan Interval { get; } = TimeSpan.FromHours(1);
-    private static TimeSpan Lease { get; } = Interval / 2;
     private static TimeSpan WaitTimeout { get; } = TimeSpan.FromSeconds(5);
 
     private OpenIdOptions OpenIdOptions { get; } = new();
@@ -55,7 +56,9 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<ITeamStore> MockTeamStore { get; }
-    private Mock<IExpiringKeySet> MockExpiringKeySet { get; }
+    private Mock<IClaimService> MockClaimService { get; }
+    private IOptions<CoordinationHostOptions> HostOptions { get; } =
+        SingleNodeCoordination.CreateHostOptions();
     private Mock<IEventPublisher> MockEventPublisher { get; }
     private Mock<IRemoteSecretDestroyer> MockRemoteSecretDestroyer { get; }
     private Mock<IMediator> MockMediator { get; }
@@ -84,13 +87,13 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         MockStoreManager = CreateStrictMock<IStoreManager>();
         MockAmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
 
-        // A pass that holds the lease rolls over in an unscoped scope.
+        // A pass that claims the window rolls over in an unscoped scope.
         MockAmbientTenantAccessor
             .Setup(x => x.BeginUnscoped("tenant key rollover"))
             .Returns(Mock.Of<IDisposable>());
         MockTenantStore = CreateStrictMock<ITenantStore>();
         MockTeamStore = CreateStrictMock<ITeamStore>();
-        MockExpiringKeySet = CreateStrictMock<IExpiringKeySet>();
+        MockClaimService = CreateStrictMock<IClaimService>();
         MockEventPublisher = CreateStrictMock<IEventPublisher>();
         MockRemoteSecretDestroyer = CreateStrictMock<IRemoteSecretDestroyer>();
         MockMediator = CreateStrictMock<IMediator>();
@@ -100,12 +103,12 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             .AddScoped(_ => MockMediator.Object)
             .BuildServiceProvider();
 
-        Service = CreateService(TimeProvider, MockExpiringKeySet.Object);
+        Service = CreateService(TimeProvider, MockClaimService.Object);
     }
 
     private TenantKeyRolloverService CreateService(
         TimeProvider timeProvider,
-        IExpiringKeySet expiringKeySet
+        IClaimService claimService
     ) =>
         new(
             MockPlatformAccessor.Object,
@@ -117,7 +120,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             MockEffectiveSettingsResolver.Object,
             MockStoreManagerFactory.Object,
             MockAmbientTenantAccessor.Object,
-            expiringKeySet,
+            claimService,
+            HostOptions,
             MockEventPublisher.Object,
             MockRemoteSecretDestroyer.Object,
             ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
@@ -146,7 +150,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     {
         SetupNoKeysDestroyed();
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
 
@@ -177,7 +181,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     {
         SetupNoKeysDestroyed();
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -214,13 +218,14 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenCalledAgainOneIntervalLater_TakesTheLeaseAgain()
+    public async Task RollOverAsync_OnTwoNodes_RunsOncePerWindow()
     {
-        // The lease lasts half the interval, so the same replica's next tick, one interval after the pass started,
-        // finds it expired; one that lasted the whole interval would still be held by the moments the pass took to
-        // start, and every other pass would be skipped. The page is read exactly once per pass that holds the lease.
-        var keySet = new FakeExpiringKeySet(TimeProvider);
-        using var service = CreateService(TimeProvider, keySet);
+        // The nodes share one claim primitive: the second finds the first's window claimed and runs in the next window.
+        // The page is read exactly once per pass that claims its window.
+        await using var coordination = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        var claimService = coordination.GetRequiredService<IClaimService>();
+        using var first = CreateService(TimeProvider, claimService);
+        using var second = CreateService(TimeProvider, claimService);
         SetupSpecifications();
         SetupTeam();
         SetupStoreManager();
@@ -237,13 +242,10 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             )
             .Verifiable(Times.Exactly(2));
 
-        await service.RollOverAsync(CancellationToken.None);
-        TimeProvider.Advance(TimeSpan.FromMilliseconds(5));
-        await service.RollOverAsync(CancellationToken.None);
-        TimeProvider.Advance(Interval - TimeSpan.FromMilliseconds(5));
-        await service.RollOverAsync(CancellationToken.None);
-
-        Assert.Equal(2, keySet.Taken);
+        await first.RollOverAsync(CancellationToken.None);
+        await second.RollOverAsync(CancellationToken.None);
+        TimeProvider.Advance(Interval);
+        await second.RollOverAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -254,7 +256,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         SetupNoKeysDestroyed();
         using var stopping = new CancellationTokenSource();
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -301,7 +303,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         // next tenant is still rolled over.
         SetupNoKeysDestroyed();
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId, SecondTenantId);
@@ -337,7 +339,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         // The destroyer is strict for these keys until the change is committed and announced: a key destroyed earlier
         // fails the test.
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -392,7 +394,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     public async Task RollOverAsync_WhenPublishingAndTheAnnouncementFail_StillDestroysTheRemovedKeys()
     {
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -430,7 +432,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     {
         // The destroyer is strict for these keys: a key destroyed for a change a lost race discarded fails the test.
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -455,7 +457,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         // Rollover, the destroyer, the publisher and the mediator are strict with no setup: applying the plan,
         // saving, announcing or destroying a key fails the test.
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
@@ -473,19 +475,19 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenAnotherReplicaHoldsTheLease_ReadsNoTenant()
+    public async Task RollOverAsync_WhenAnotherReplicaClaimedTheWindow_ReadsNoTenant()
     {
         // The store is strict with no setup: reading a tenant fails the test.
         SetupSpecifications();
-        SetupLease(acquired: false);
+        SetupClaim(claimed: false);
 
         await Service.RollOverAsync(CancellationToken.None);
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenProvisioningIsDisabled_TakesNoLease()
+    public async Task RollOverAsync_WhenProvisioningIsDisabled_ClaimsNoWindow()
     {
-        // Every mock is strict with no setup: resolving the specifications or taking the lease fails the test.
+        // Every mock is strict with no setup: resolving the specifications or claiming the window fails the test.
         KeyProvisioning.Enabled = false;
 
         await Service.RollOverAsync(CancellationToken.None);
@@ -495,7 +497,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     public async Task RollOverAsync_WhenATenantHoldsNoKey_LeavesItToItsFirstMaterialization()
     {
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId, SecondTenantId);
@@ -513,7 +515,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         // The publisher is strict: an event for the discarded change fails the test.
         SetupSpecifications();
         SetupNoKeysDestroyed();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId, SecondTenantId);
@@ -552,7 +554,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
     {
         SetupSpecifications();
         SetupNoKeysDestroyed();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupTeam();
         SetupStoreManager();
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId, SecondTenantId);
@@ -581,7 +583,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         var otherTeamSettings = CreateStrictMock<IReadOnlySettingCollection>().Object;
         SetupSpecifications();
         SetupNoKeysDestroyed();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStoreManager();
         SetupTeams(
             (TeamId, false, firstTeamSettings),
@@ -617,7 +619,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         // The child team has no settings, tenant page or secrets setup on the strict mocks, and the log holds no
         // failure, so no work ran for it.
         SetupSpecifications();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockStoreManager.Object)
@@ -668,7 +670,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         var secondChildSettings = CreateStrictMock<IReadOnlySettingCollection>().Object;
         SetupSpecifications();
         SetupNoKeysDestroyed();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStoreManager();
         MockTeamStore
             .Setup(x =>
@@ -738,7 +740,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         var otherTeamSettings = CreateStrictMock<IReadOnlySettingCollection>().Object;
         SetupSpecifications();
         SetupNoKeysDestroyed();
-        SetupLease(acquired: true);
+        SetupClaim(claimed: true);
         SetupStoreManager();
         SetupTeamPage((TeamId, false), (OtherTeamId, false));
         SetupTeamSettings(OtherTeamId, otherTeamSettings);
@@ -791,8 +793,14 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             .Verifiable();
         SetupSpecifications();
 
-        // The first pass, at start, fails to take the lease; the second, at the tick, fails outright; the third
-        // runs: a loop that ends after one pass or on a failed pass fails the test.
+        // The first pass, at start, finds the window taken; the second, at the tick, fails outright; the third runs: a
+        // loop that ends after one pass or on a failed pass fails the test.
+        var failure = new InvalidOperationException("boom");
+        var name = PeriodicPassClaims.CreateName(
+            HostOptions.Value,
+            TenantKeyRolloverService.PassName
+        );
+        var window = TimeWindow.Containing(Now, Interval);
         var passes = 0;
         var passed = new[]
         {
@@ -800,11 +808,13 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        MockExpiringKeySet
+        MockClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    TenantKeyRolloverService.LeasePurpose,
-                    Now + Lease,
+                x.TryClaimAsync(
+                    name,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -812,15 +822,10 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             {
                 var pass = passes++;
                 passed[pass].SetResult();
-                return pass switch
-                {
-                    0 => ValueTask.FromResult(false),
-                    1 => ValueTask.FromException<bool>(new InvalidOperationException("boom")),
-                    _ => ValueTask.FromResult(false),
-                };
+                return pass == 1 ? throw failure : ValueTask.FromResult(ClaimStatus.Taken);
             })
             .Verifiable(Times.Exactly(3));
-        using var service = CreateService(mockTimeProvider.Object, MockExpiringKeySet.Object);
+        using var service = CreateService(mockTimeProvider.Object, MockClaimService.Object);
 
         await service.StartAsync(CancellationToken.None);
         await passed[0].Task.WaitAsync(WaitTimeout);
@@ -879,17 +884,27 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             )
             .Verifiable();
 
-    private void SetupLease(bool acquired) =>
-        MockExpiringKeySet
+    private void SetupClaim(bool claimed)
+    {
+        var name = PeriodicPassClaims.CreateName(
+            HostOptions.Value,
+            TenantKeyRolloverService.PassName
+        );
+        var window = TimeWindow.Containing(Now, Interval);
+        var status = claimed ? ClaimStatus.Claimed : ClaimStatus.Taken;
+        MockClaimService
             .Setup(x =>
-                x.TryAddAsync(
-                    TenantKeyRolloverService.LeasePurpose,
-                    Now + Lease,
+                x.TryClaimAsync(
+                    name,
+                    window,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(acquired)
-            .Verifiable();
+            .ReturnsAsync(status)
+            .Verifiable(Times.Once());
+    }
 
     // The pass's one enabled team, whose effective settings are TeamSettings.
     private void SetupTeam() => SetupTeams((TeamId, false, TeamSettings));
@@ -1121,36 +1136,6 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             RetiresWhen = Now.AddDays(60),
             ExpiresWhen = Now.AddDays(67),
         };
-
-    // The contract of the shared-state port's add-if-absent: an entry refuses a second add until it has expired on
-    // the clock it is judged by.
-    private sealed class FakeExpiringKeySet(TimeProvider timeProvider) : IExpiringKeySet
-    {
-        private TimeProvider TimeProvider { get; } = timeProvider;
-        private Dictionary<string, DateTimeOffset> Entries { get; } = [];
-
-        public int Taken { get; private set; }
-
-        public ValueTask<bool> TryAddAsync(
-            string key,
-            DateTimeOffset expiresWhen,
-            CancellationToken cancellationToken
-        )
-        {
-            var now = TimeProvider.GetUtcNow();
-            if (Entries.TryGetValue(key, out var existing) && existing > now)
-                return ValueTask.FromResult(false);
-
-            Entries[key] = expiresWhen;
-            Taken++;
-            return ValueTask.FromResult(true);
-        }
-
-        public ValueTask<bool> ContainsAsync(string key, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(
-                Entries.TryGetValue(key, out var existing) && existing > TimeProvider.GetUtcNow()
-            );
-    }
 
     private void SetupAnnouncement(string tenantId) =>
         MockMediator

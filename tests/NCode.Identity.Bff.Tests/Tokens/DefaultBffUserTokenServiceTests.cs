@@ -1185,14 +1185,10 @@ public class DefaultBffUserTokenServiceTests : BaseTests
         var firstTask = firstCall.AsTask();
         var secondTask = secondCall.AsTask();
         await Task.WhenAny(firstTask, secondTask);
-        var first = await AdvanceUntilCompletedAsync(
-            new ValueTask<BffTokenResult>(firstTask),
-            CancellationToken.None
-        );
-        var second = await AdvanceUntilCompletedAsync(
-            new ValueTask<BffTokenResult>(secondTask),
-            CancellationToken.None
-        );
+        var firstPending = new ValueTask<BffTokenResult>(firstTask);
+        var first = await AdvanceUntilCompletedAsync(firstPending, CancellationToken.None);
+        var secondPending = new ValueTask<BffTokenResult>(secondTask);
+        var second = await AdvanceUntilCompletedAsync(secondPending, CancellationToken.None);
 
         Assert.True(first.IsSuccess);
         Assert.True(second.IsSuccess);

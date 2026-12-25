@@ -1510,14 +1510,17 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     // One node: a validator over the shared record service, with the provider's metadata and signing keys.
     private DefaultLogoutTokenValidator CreateNode(IRecordService recordService)
     {
+        var metadata = new OpenIdProviderMetadata { Issuer = Issuer };
         var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
         mockMetadata
             .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new OpenIdProviderMetadata { Issuer = Issuer })
+            .ReturnsAsync(metadata)
             .Verifiable();
+        var mockKeySet = CreateKeySetMock();
+        var mockKeyRings = CreateStrictMock<IClientKeyRingProvider>();
         var providerJwtValidator = CreateProviderJwtValidator(
-            CreateKeySetMock().Object,
-            CreateStrictMock<IClientKeyRingProvider>().Object
+            mockKeySet.Object,
+            mockKeyRings.Object
         );
         return CreateValidator(mockMetadata.Object, providerJwtValidator, recordService);
     }
@@ -1529,16 +1532,17 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         var recordService = services.GetRequiredService<IRecordService>();
         var nodeA = CreateNode(recordService);
         var nodeB = CreateNode(recordService);
-        var logoutToken = await CreateLogoutTokenAsync(
-            new LogoutTokenTestOptions(),
-            CancellationToken.None
-        );
+        var tokenOptions = new LogoutTokenTestOptions();
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
         var options = new LogoutTokenValidateOptions();
         var handled = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
         Assert.True(handled.IsValid, handled.FailureReason);
-        Assert.True(
-            await nodeA.TryRecordHandledAsync(Registration, handled, CancellationToken.None)
+        var recorded = await nodeA.TryRecordHandledAsync(
+            Registration,
+            handled,
+            CancellationToken.None
         );
+        Assert.True(recorded);
 
         var replayed = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);
 
@@ -1554,10 +1558,8 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         var recordService = services.GetRequiredService<IRecordService>();
         var nodeA = CreateNode(recordService);
         var nodeB = CreateNode(recordService);
-        var logoutToken = await CreateLogoutTokenAsync(
-            new LogoutTokenTestOptions(),
-            CancellationToken.None
-        );
+        var tokenOptions = new LogoutTokenTestOptions();
+        var logoutToken = await CreateLogoutTokenAsync(tokenOptions, CancellationToken.None);
         var options = new LogoutTokenValidateOptions();
         var resultA = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
         var resultB = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);

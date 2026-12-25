@@ -1490,4 +1490,94 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     }
 
     #endregion
+
+    #region Two Nodes Tests
+
+    // The in-process coordination provider, whose record service every node of the cluster shares.
+    private ServiceProvider CreateCoordinationServices()
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<TimeProvider>(Time);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
+
+    // One node: a validator over the shared record service, with the provider's metadata and signing keys.
+    private DefaultLogoutTokenValidator CreateNode(IRecordService recordService)
+    {
+        var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
+        mockMetadata
+            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OpenIdProviderMetadata { Issuer = Issuer })
+            .Verifiable();
+        var providerJwtValidator = CreateProviderJwtValidator(
+            CreateKeySetMock().Object,
+            CreateStrictMock<IClientKeyRingProvider>().Object
+        );
+        return CreateValidator(mockMetadata.Object, providerJwtValidator, recordService);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenAnotherNodeRecordedTheToken_FailsAsReplayed()
+    {
+        await using var services = CreateCoordinationServices();
+        var recordService = services.GetRequiredService<IRecordService>();
+        var nodeA = CreateNode(recordService);
+        var nodeB = CreateNode(recordService);
+        var logoutToken = await CreateLogoutTokenAsync(
+            new LogoutTokenTestOptions(),
+            CancellationToken.None
+        );
+        var options = new LogoutTokenValidateOptions();
+        var handled = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
+        Assert.True(handled.IsValid, handled.FailureReason);
+        Assert.True(
+            await nodeA.TryRecordHandledAsync(Registration, handled, CancellationToken.None)
+        );
+
+        var replayed = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);
+
+        Assert.False(replayed.IsValid);
+        Assert.Equal(TokenValidationFailureCodes.TokenReplayed, replayed.FailureCode);
+        Assert.Equal("The logout token has already been handled.", replayed.FailureReason);
+    }
+
+    [Fact]
+    public async Task TryRecordHandledAsync_WhenTwoNodesHandleOneToken_RecordsItOnce()
+    {
+        await using var services = CreateCoordinationServices();
+        var recordService = services.GetRequiredService<IRecordService>();
+        var nodeA = CreateNode(recordService);
+        var nodeB = CreateNode(recordService);
+        var logoutToken = await CreateLogoutTokenAsync(
+            new LogoutTokenTestOptions(),
+            CancellationToken.None
+        );
+        var options = new LogoutTokenValidateOptions();
+        var resultA = await ValidateAsync(nodeA, logoutToken, options, CancellationToken.None);
+        var resultB = await ValidateAsync(nodeB, logoutToken, options, CancellationToken.None);
+        Assert.True(resultA.IsValid, resultA.FailureReason);
+        Assert.True(resultB.IsValid, resultB.FailureReason);
+
+        var recordedA = await nodeA.TryRecordHandledAsync(
+            Registration,
+            resultA,
+            CancellationToken.None
+        );
+        var recordedB = await nodeB.TryRecordHandledAsync(
+            Registration,
+            resultB,
+            CancellationToken.None
+        );
+
+        Assert.True(recordedA);
+        Assert.False(recordedB);
+    }
+
+    #endregion
 }

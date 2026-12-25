@@ -222,7 +222,7 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddIdentityServer_ResolvesTheTransferKeyServiceOverTheHostCoordination()
+    public void AddIdentityServer_Always_ResolvesTheTransferKeyService()
     {
         // The transfer keys are records of the coordination primitives the host composes.
         using var host = BuildHost([]);

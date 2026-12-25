@@ -331,7 +331,8 @@ public sealed class DefaultTenantTransferKeyServiceTests : IAsyncLifetime
         var taken = await Task.WhenAll(firstTask, secondTask);
 
         var secretKey = Assert.Single(taken, key => key is not null);
-        Assert.Equal(transferKey.KeyId, secretKey!.KeyId);
+        Assert.NotNull(secretKey);
+        Assert.Equal(transferKey.KeyId, secretKey.KeyId);
     }
 
     [Fact]

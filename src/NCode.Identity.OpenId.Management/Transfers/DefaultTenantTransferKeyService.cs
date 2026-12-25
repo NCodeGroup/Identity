@@ -90,8 +90,11 @@ internal sealed class DefaultTenantTransferKeyService(
     /// <returns>The key.</returns>
     internal static CoordinationKey CreateKey(Keyspace keyspace, string keyId)
     {
-        var keyIdBytes = SecureEncoding.UTF8.GetBytes(keyId);
-        var digest = SHA256.HashData(keyIdBytes);
+        var byteCount = SecureEncoding.UTF8.GetByteCount(keyId);
+        Span<byte> keyIdBytes = stackalloc byte[byteCount];
+        SecureEncoding.UTF8.GetBytes(keyId, keyIdBytes);
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(keyIdBytes, digest);
         var encodedDigest = BinaryTextEncoding.EncodeToString(
             digest,
             BinaryTextFormat.Base64UrlStrict
@@ -120,7 +123,7 @@ internal sealed class DefaultTenantTransferKeyService(
     private IDataProtector Protector { get; } =
         dataProtectionProvider.CreateProtector(ProtectorPurpose);
     private IRecordService RecordService { get; } = recordService;
-    private Keyspace Keyspace { get; } = CreateKeyspace(hostOptions.Value);
+    private Keyspace TransferKeyspace { get; } = CreateKeyspace(hostOptions.Value);
 
     /// <inheritdoc />
     public async ValueTask<TenantTransferKey> CreateAsync(CancellationToken cancellationToken)
@@ -144,7 +147,7 @@ internal sealed class DefaultTenantTransferKeyService(
             }
 
             var protectedPkcs8 = Protector.Protect(pkcs8);
-            var key = CreateKey(Keyspace, keyId);
+            var key = CreateKey(TransferKeyspace, keyId);
             var created = await RecordService.CreateAsync(
                 key,
                 protectedPkcs8,
@@ -171,7 +174,7 @@ internal sealed class DefaultTenantTransferKeyService(
     {
         ArgumentException.ThrowIfNullOrEmpty(keyId);
 
-        var key = CreateKey(Keyspace, keyId);
+        var key = CreateKey(TransferKeyspace, keyId);
         var taken = await RecordService.TakeAsync(key, options: null, cancellationToken);
         if (taken is null)
         {

@@ -1,18 +1,21 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using NCode.Jose.Json;
 using Xunit;
 
@@ -28,19 +31,40 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
 
     private static DateTimeOffset Now { get; } = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
 
-    private Mock<IExpiringCounterSet> MockCounterSet { get; }
+    private static Keyspace TenantKeyspace { get; } = new(SingleNodeCoordination.Cluster, TenantId);
+
+    private Mock<ICounterService> MockCounterService { get; }
 
     private FakeTimeProvider TimeProvider { get; } = new(Now);
 
     private FakeLogger<DefaultPasswordAttemptLimiter> Logger { get; } = new();
 
+    private ServiceProvider CoordinationServices { get; }
+
+    private ICounterService SharedCounterService { get; }
+
+    private TenantKeyspaces Keyspaces { get; } = SingleNodeCoordination.CreateTenantKeyspaces();
+
     private DefaultPasswordAttemptLimiter Limiter { get; }
 
     public DefaultPasswordAttemptLimiterTests()
     {
-        MockCounterSet = CreateStrictMock<IExpiringCounterSet>();
-        Limiter = new DefaultPasswordAttemptLimiter(MockCounterSet.Object, TimeProvider, Logger);
+        MockCounterService = CreateStrictMock<ICounterService>();
+        CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
+        Limiter = new DefaultPasswordAttemptLimiter(MockCounterService.Object, Keyspaces, Logger);
     }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            CoordinationServices.Dispose();
+
+        base.Dispose(disposing);
+    }
+
+    private DefaultPasswordAttemptLimiter CreateNode() =>
+        new(SharedCounterService, Keyspaces, Logger);
 
     #region Scaffolding
 
@@ -110,9 +134,9 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     {
         var context = CreateContext();
         var connection = CreateConnectionWithLimit(3);
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        MockCounterSet
-            .Setup(x => x.GetAsync(key, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x => x.ReadAsync(key, null, CancellationToken.None))
             .ReturnsAsync(2)
             .Verifiable();
 
@@ -132,9 +156,9 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     {
         var context = CreateContext();
         var connection = CreateConnectionWithLimit(3);
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        MockCounterSet
-            .Setup(x => x.GetAsync(key, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x => x.ReadAsync(key, null, CancellationToken.None))
             .ReturnsAsync(3)
             .Verifiable();
 
@@ -155,9 +179,9 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     {
         var context = CreateContext();
         var connection = CreateConnectionWithLimit(3);
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        MockCounterSet
-            .Setup(x => x.GetAsync(key, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x => x.ReadAsync(key, null, CancellationToken.None))
             .ThrowsAsync(new InvalidOperationException("The counter store is down."))
             .Verifiable();
 
@@ -178,10 +202,11 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var window = TimeSpan.FromMinutes(15);
         var context = CreateContext();
         var connection = CreateConnectionWithWindow(window);
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        var expiresWhen = Now + window;
-        MockCounterSet
-            .Setup(x => x.IncrementAsync(key, expiresWhen, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x =>
+                x.IncrementAsync(key, 1, new TimeToLive(window), null, CancellationToken.None)
+            )
             .ReturnsAsync(1)
             .Verifiable();
 
@@ -194,10 +219,11 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         var window = TimeSpan.FromMinutes(15);
         var context = CreateContext();
         var connection = CreateConnectionWithWindow(window);
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        var expiresWhen = Now + window;
-        MockCounterSet
-            .Setup(x => x.IncrementAsync(key, expiresWhen, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x =>
+                x.IncrementAsync(key, 1, new TimeToLive(window), null, CancellationToken.None)
+            )
             .ThrowsAsync(new InvalidOperationException("The counter store is down."))
             .Verifiable();
 
@@ -211,15 +237,101 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     #region ResetAsync Tests
 
     [Fact]
-    public async Task ResetAsync_RemovesTheCounter()
+    public async Task ResetAsync_ResetsTheCounter()
     {
-        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, UserName);
-        MockCounterSet
-            .Setup(x => x.RemoveAsync(key, CancellationToken.None))
+        var key = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, UserName);
+        MockCounterService
+            .Setup(x => x.ResetAsync(key, null, CancellationToken.None))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
         await Limiter.ResetAsync(TenantId, ConnectionId, UserName, CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Shared Store Tests
+
+    [Fact]
+    public async Task RecordFailureAsync_OnOneNode_ReachesTheLimitOnAnother()
+    {
+        var context = CreateContext();
+        var window = TimeSpan.FromMinutes(15);
+        var nodeOne = CreateNode();
+        var nodeTwo = CreateNode();
+
+        await nodeOne.RecordFailureAsync(
+            context,
+            CreateConnectionWithWindow(window),
+            UserName,
+            CancellationToken.None
+        );
+        await nodeTwo.RecordFailureAsync(
+            context,
+            CreateConnectionWithWindow(window),
+            "ALICE",
+            CancellationToken.None
+        );
+
+        var result = await nodeOne.IsLimitReachedAsync(
+            context,
+            CreateConnectionWithLimit(2),
+            UserName,
+            CancellationToken.None
+        );
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task ResetAsync_OnOneNode_ClearsTheCountOnAnother()
+    {
+        var context = CreateContext();
+        var window = TimeSpan.FromMinutes(15);
+        var nodeOne = CreateNode();
+        var nodeTwo = CreateNode();
+
+        await nodeOne.RecordFailureAsync(
+            context,
+            CreateConnectionWithWindow(window),
+            UserName,
+            CancellationToken.None
+        );
+        await nodeTwo.ResetAsync(TenantId, ConnectionId, UserName, CancellationToken.None);
+
+        var result = await nodeOne.IsLimitReachedAsync(
+            context,
+            CreateConnectionWithLimit(1),
+            UserName,
+            CancellationToken.None
+        );
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RecordFailureAsync_WhenTheWindowEnds_TheCountExpires()
+    {
+        var context = CreateContext();
+        var window = TimeSpan.FromMinutes(15);
+        var node = CreateNode();
+
+        await node.RecordFailureAsync(
+            context,
+            CreateConnectionWithWindow(window),
+            UserName,
+            CancellationToken.None
+        );
+        TimeProvider.Advance(window + TimeSpan.FromSeconds(1));
+
+        var result = await node.IsLimitReachedAsync(
+            context,
+            CreateConnectionWithLimit(1),
+            UserName,
+            CancellationToken.None
+        );
+
+        Assert.False(result);
     }
 
     #endregion
@@ -233,8 +345,12 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     [InlineData("jose\u0301", "jos\u00E9")]
     public void CreateKey_FoldsEverySpellingOfOneName(string first, string second)
     {
-        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, first);
-        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, ConnectionId, second);
+        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(TenantKeyspace, ConnectionId, first);
+        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(
+            TenantKeyspace,
+            ConnectionId,
+            second
+        );
 
         Assert.Equal(firstKey, secondKey);
     }
@@ -242,8 +358,16 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     [Fact]
     public void CreateKey_SeparatesTenants()
     {
-        var firstKey = DefaultPasswordAttemptLimiter.CreateKey("a", ConnectionId, UserName);
-        var secondKey = DefaultPasswordAttemptLimiter.CreateKey("b", ConnectionId, UserName);
+        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(
+            Keyspaces.ForTenant("a"),
+            ConnectionId,
+            UserName
+        );
+        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(
+            Keyspaces.ForTenant("b"),
+            ConnectionId,
+            UserName
+        );
 
         Assert.NotEqual(firstKey, secondKey);
     }
@@ -251,8 +375,16 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     [Fact]
     public void CreateKey_SeparatesConnections()
     {
-        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, "connection-a", UserName);
-        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, "connection-b", UserName);
+        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(
+            TenantKeyspace,
+            "connection-a",
+            UserName
+        );
+        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(
+            TenantKeyspace,
+            "connection-b",
+            UserName
+        );
 
         Assert.NotEqual(firstKey, secondKey);
     }
@@ -260,8 +392,16 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
     [Fact]
     public void CreateKey_SeparatesConnectionIdsThatDifferOnlyByCase()
     {
-        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, "Connection-a", UserName);
-        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(TenantId, "connection-a", UserName);
+        var firstKey = DefaultPasswordAttemptLimiter.CreateKey(
+            TenantKeyspace,
+            "Connection-a",
+            UserName
+        );
+        var secondKey = DefaultPasswordAttemptLimiter.CreateKey(
+            TenantKeyspace,
+            "connection-a",
+            UserName
+        );
 
         Assert.NotEqual(firstKey, secondKey);
     }

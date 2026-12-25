@@ -29,6 +29,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="NCode.Coordination" />
         <PackageReference Include="NCode.Jose" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Management\NCode.Identity.OpenId.Management.csproj" />
         <PackageReference Include="NCode.Secrets" />

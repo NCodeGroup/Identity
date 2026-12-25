@@ -9,8 +9,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -23,7 +25,6 @@ using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Protection;
-using NCode.Identity.SharedState;
 using NCode.Mediator;
 using SystemTextJsonPatch;
 using SystemTextJsonPatch.Operations;
@@ -39,6 +40,13 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
     private const string StreamConcurrencyToken = "stream-ct";
     private const string ProtectedSecretValue = "protected-secret-value";
     private const byte SecretByte = 0x2A;
+    private const string Cluster = "test";
+
+    private static Revision GuardRevision { get; } = new(7);
+
+    private static TimeSpan GuardLifetime { get; } = TimeSpan.FromSeconds(30);
+
+    private static TimeToLive GuardTimeToLive { get; } = new(GuardLifetime);
 
     private static DateTimeOffset Start { get; } = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
 
@@ -50,7 +58,7 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
     private Mock<ISecretProtectorProvider> MockSecretProtectorProvider { get; }
     private Mock<IOpenIdContextFactory> MockOpenIdContextFactory { get; }
     private Mock<IManagementAuditRecorder> MockManagementAuditRecorder { get; }
-    private Mock<IExpiringValueSet> MockExpiringValueSet { get; }
+    private Mock<IRecordService> MockRecordService { get; }
     private FakeCryptoService CryptoService { get; }
     private FakeSecretProtector Protector { get; }
     private FakeTimeProvider Time { get; }
@@ -66,22 +74,44 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         MockSecretProtectorProvider = MockRepository.Create<ISecretProtectorProvider>();
         MockOpenIdContextFactory = MockRepository.Create<IOpenIdContextFactory>();
         MockManagementAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
-        MockExpiringValueSet = MockRepository.Create<IExpiringValueSet>();
+        MockRecordService = MockRepository.Create<IRecordService>();
         CryptoService = new FakeCryptoService();
         Protector = new FakeSecretProtector();
         Time = new FakeTimeProvider(Start);
 
-        Handler = new AuditStreamApiEndpointHandler(
+        Handler = CreateHandler(MockRecordService.Object);
+    }
+
+    private AuditStreamApiEndpointHandler CreateHandler(IRecordService recordService)
+    {
+        var hostOptions = new CoordinationHostOptions { Cluster = Cluster };
+        var options = Options.Create(hostOptions);
+        return new AuditStreamApiEndpointHandler(
             MockStoreManagerFactory.Object,
             MockAuthorizationService.Object,
             CryptoService,
             MockSecretProtectorProvider.Object,
             MockOpenIdContextFactory.Object,
             MockManagementAuditRecorder.Object,
-            MockExpiringValueSet.Object,
+            recordService,
+            options,
             Time,
             NullLogger<AuditStreamApiEndpointHandler>.Instance
         );
+    }
+
+    // The in-process coordination provider, whose record service the nodes of one cell share.
+    private static ServiceProvider CreateCoordinationServices(TimeProvider timeProvider)
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton(timeProvider);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        return serviceCollection.BuildServiceProvider();
     }
 
     public void Dispose()
@@ -175,8 +205,9 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
     }
 
-    private static string CreateGuardKey { get; } =
-        ExpiringKeys.Create("audit-stream-create", TenantId);
+    // The key is written out here rather than taken from the handler, so a change to it fails the test.
+    private static CoordinationKey CreateGuardKey { get; } =
+        new Keyspace(Cluster, "management").CreateKey("audit-stream-create", TenantId);
 
     private static bool IsGuardOwner(ReadOnlyMemory<byte> value)
     {
@@ -198,30 +229,33 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
 
     private void SetupCreateGuard(bool taken)
     {
-        MockExpiringValueSet
+        var result = taken ? RecordWriteResult.Written(GuardRevision) : RecordWriteResult.Conflict;
+        MockRecordService
             .Setup(x =>
-                x.TryAddAsync(
+                x.CreateAsync(
                     CreateGuardKey,
                     It.Is<ReadOnlyMemory<byte>>(value => IsGuardOwner(value)),
-                    Start.AddSeconds(30),
+                    It.Is<RecordLifetime>(lifetime => lifetime.TimeToLive == GuardTimeToLive),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(taken)
+            .ReturnsAsync(result)
             .Verifiable();
     }
 
     private void SetupCreateGuardRelease()
     {
-        MockExpiringValueSet
+        MockRecordService
             .Setup(x =>
-                x.TryRemoveAsync(
+                x.CompareAndDeleteAsync(
                     CreateGuardKey,
-                    It.Is<ReadOnlyMemory<byte>>(value => IsGuardOwner(value)),
+                    GuardRevision,
+                    null,
                     It.Is<CancellationToken>(token => token.CanBeCanceled)
                 )
             )
-            .ReturnsAsync(true)
+            .ReturnsAsync(RecordDeleteStatus.Deleted)
             .Verifiable();
     }
 
@@ -672,15 +706,48 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         var problem = Assert.IsType<ProblemHttpResult>(atTheLimit);
         Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
         Assert.IsType<Created<CreatedAuditStreamResource>>(afterTheLimit);
-        MockExpiringValueSet.Verify(
+        MockRecordService.Verify(
             x =>
-                x.TryRemoveAsync(
+                x.CompareAndDeleteAsync(
                     CreateGuardKey,
-                    It.Is<ReadOnlyMemory<byte>>(value => IsGuardOwner(value)),
+                    GuardRevision,
+                    null,
                     It.Is<CancellationToken>(token => token.CanBeCanceled)
                 ),
             Times.Exactly(2)
         );
+    }
+
+    [Fact]
+    public async Task CreateGuard_WhenTwoNodesShareTheRecordService_HoldsUntilReleasedOrExpired()
+    {
+        await using var coordinationServices = CreateCoordinationServices(Time);
+        var recordService = coordinationServices.GetRequiredService<IRecordService>();
+        var nodeA = CreateHandler(recordService);
+        var nodeB = CreateHandler(recordService);
+        var guardKey = nodeA.CreateGuardKey(TenantId);
+
+        var takenByA = await nodeA.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
+        var refusedToB = await nodeB.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
+        Assert.NotNull(takenByA);
+        Assert.Null(refusedToB);
+        Assert.Equal(CreateGuardKey, guardKey);
+
+        await nodeA.ReleaseCreateGuardAsync(TenantId, guardKey, takenByA);
+        var takenByB = await nodeB.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
+        Assert.NotNull(takenByB);
+
+        // A stale release names A's revision, so it leaves B's guard in place.
+        await nodeA.ReleaseCreateGuardAsync(TenantId, guardKey, takenByA);
+        var refusedToA = await nodeA.TryTakeCreateGuardAsync(guardKey, CancellationToken.None);
+        Assert.Null(refusedToA);
+
+        Time.Advance(GuardLifetime);
+        var takenAfterExpiry = await nodeA.TryTakeCreateGuardAsync(
+            guardKey,
+            CancellationToken.None
+        );
+        Assert.NotNull(takenAfterExpiry);
     }
 
     [Fact]
@@ -691,11 +758,12 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupTenantContext(maxAuditStreams: 2);
         SetupCreateGuard(taken: true);
-        MockExpiringValueSet
+        MockRecordService
             .Setup(x =>
-                x.TryRemoveAsync(
+                x.CompareAndDeleteAsync(
                     CreateGuardKey,
-                    It.Is<ReadOnlyMemory<byte>>(value => IsGuardOwner(value)),
+                    GuardRevision,
+                    null,
                     It.Is<CancellationToken>(token => token.CanBeCanceled)
                 )
             )

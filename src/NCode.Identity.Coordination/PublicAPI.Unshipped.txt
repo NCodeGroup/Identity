@@ -11,6 +11,7 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.ChangeNotification.
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.ClientAssertionReplay.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPNonce.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPProofReplay.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.EmailCode.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.LoginTransaction.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.PeriodicPass.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.RateLimit.get -> NCode.Coordination.FeatureRequirement!
@@ -18,3 +19,4 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.RefreshTokenLease.g
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.Session.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.SessionIndex.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.TeamSettingsReconciliationLease.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.TenantTransferKey.get -> NCode.Coordination.FeatureRequirement!

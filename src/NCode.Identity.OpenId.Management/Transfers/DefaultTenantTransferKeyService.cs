@@ -3,8 +3,9 @@
 
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
-using NCode.Identity.SharedState;
+using NCode.Coordination;
 using NCode.Jose.Algorithms;
 using NCode.Jose.JsonWebKeys;
 using NCode.Secrets;
@@ -15,16 +16,17 @@ namespace NCode.Identity.OpenId.Management.Transfers;
 
 /// <summary>
 /// Provides the default implementation of <see cref="ITenantTransferKeyService"/>. It stores each key's PKCS#8 bytes
-/// under a data protector in the cell's <see cref="IExpiringValueSet"/>, so any replica of the cell can take the key
-/// once, and it zeroes the private bytes after each use.
+/// under a data protector in an <see cref="IRecordService"/> record of the host's <c>management</c> keyspace that
+/// expires after <see cref="Lifetime"/>, so any node of the cell can take the key once, and it zeroes the private bytes
+/// after each use.
 /// </summary>
 // See ADR-1514.
 internal sealed class DefaultTenantTransferKeyService(
     ISecretKeyFactory secretKeyFactory,
     IJsonWebKeyProjectionCatalog jsonWebKeyProjectionCatalog,
     IDataProtectionProvider dataProtectionProvider,
-    IExpiringValueSet expiringValueSet,
-    TimeProvider timeProvider
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions
 ) : ITenantTransferKeyService
 {
     /// <summary>
@@ -33,9 +35,16 @@ internal sealed class DefaultTenantTransferKeyService(
     internal const string ProtectorPurpose = "NCode.Identity.OpenId.Management.TransferKeys";
 
     /// <summary>
-    /// The prefix of the name that each stored key has in the <see cref="IExpiringValueSet"/>.
+    /// The purpose of the key of a stored transfer key's record.
     /// </summary>
-    internal const string KeyPrefix = "tenant-transfer-key:";
+    internal const string KeyPurpose = "tenant-transfer-key";
+
+    /// <summary>
+    /// The segment the host's keyspace segments end with in the keyspace of the stored keys.
+    /// </summary>
+    private const int MaxStackKeyIdBytes = 256;
+
+    internal const string KeyspaceSegment = "management";
 
     /// <summary>
     /// The <c>use</c> of a transfer key.
@@ -53,6 +62,49 @@ internal sealed class DefaultTenantTransferKeyService(
     /// The time that a transfer key lives before it expires.
     /// </summary>
     internal static TimeSpan Lifetime { get; } = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Gets the time to live of a stored key's record, <see cref="Lifetime"/>.
+    /// </summary>
+    private static TimeToLive KeyTimeToLive { get; } = new(Lifetime);
+
+    /// <summary>
+    /// Gets the lifetime of a stored key's record.
+    /// </summary>
+    private static RecordLifetime KeyLifetime { get; } =
+        RecordLifetime.ForTimeToLive(KeyTimeToLive);
+
+    /// <summary>
+    /// Creates the keyspace of the stored keys: the host's cluster and keyspace segments, then
+    /// <see cref="KeyspaceSegment"/>.
+    /// </summary>
+    /// <param name="options">The host's coordination options.</param>
+    /// <returns>The keyspace.</returns>
+    internal static Keyspace CreateKeyspace(CoordinationHostOptions options) =>
+        new(options.Cluster, [.. options.KeyspaceSegments, KeyspaceSegment]);
+
+    /// <summary>
+    /// Creates the key of a stored key's record, whose segments are <see cref="KeyPurpose"/> and the base64url SHA-256
+    /// digest of the <c>kid</c>'s UTF-8 bytes, so a <c>kid</c> a client supplies neither fills nor splits a segment.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the stored keys.</param>
+    /// <param name="keyId">The <c>kid</c> of the transfer key.</param>
+    /// <returns>The key.</returns>
+    internal static CoordinationKey CreateKey(Keyspace keyspace, string keyId)
+    {
+        var byteCount = SecureEncoding.UTF8.GetByteCount(keyId);
+        // A caller supplies the kid, so only a short one is encoded on the stack.
+        Span<byte> keyIdBytes =
+            byteCount <= MaxStackKeyIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
+        SecureEncoding.UTF8.GetBytes(keyId, keyIdBytes);
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(keyIdBytes, digest);
+        var encodedDigest = BinaryTextEncoding.EncodeToString(
+            digest,
+            BinaryTextFormat.Base64UrlStrict
+        );
+        return keyspace.CreateKey(KeyPurpose, encodedDigest);
+    }
 
     /// <summary>
     /// Creates the <c>kid</c> of a transfer key.
@@ -74,8 +126,8 @@ internal sealed class DefaultTenantTransferKeyService(
         jsonWebKeyProjectionCatalog;
     private IDataProtector Protector { get; } =
         dataProtectionProvider.CreateProtector(ProtectorPurpose);
-    private IExpiringValueSet ExpiringValueSet { get; } = expiringValueSet;
-    private TimeProvider TimeProvider { get; } = timeProvider;
+    private IRecordService RecordService { get; } = recordService;
+    private Keyspace TransferKeyspace { get; } = CreateKeyspace(hostOptions.Value);
 
     /// <inheritdoc />
     public async ValueTask<TenantTransferKey> CreateAsync(CancellationToken cancellationToken)
@@ -99,15 +151,16 @@ internal sealed class DefaultTenantTransferKeyService(
             }
 
             var protectedPkcs8 = Protector.Protect(pkcs8);
-            var expiresAt = TimeProvider.GetUtcNow() + Lifetime;
-            var added = await ExpiringValueSet.TryAddAsync(
-                KeyPrefix + keyId,
+            var key = CreateKey(TransferKeyspace, keyId);
+            var created = await RecordService.CreateAsync(
+                key,
                 protectedPkcs8,
-                expiresAt,
+                KeyLifetime,
+                options: null,
                 cancellationToken
             );
 
-            if (!added)
+            if (!created.IsWritten)
             {
                 throw new InvalidOperationException("A transfer key with the same kid exists.");
             }
@@ -125,8 +178,9 @@ internal sealed class DefaultTenantTransferKeyService(
     {
         ArgumentException.ThrowIfNullOrEmpty(keyId);
 
-        var taken = await ExpiringValueSet.TryTakeAsync(KeyPrefix + keyId, cancellationToken);
-        if (taken is not { } value)
+        var key = CreateKey(TransferKeyspace, keyId);
+        var taken = await RecordService.TakeAsync(key, options: null, cancellationToken);
+        if (taken is null)
         {
             return null;
         }
@@ -134,7 +188,7 @@ internal sealed class DefaultTenantTransferKeyService(
         byte[]? pkcs8 = null;
         try
         {
-            var protectedBytes = value.Value.ToArray();
+            var protectedBytes = taken.Value.ToArray();
             pkcs8 = Protector.Unprotect(protectedBytes);
             var metadata = CreateMetadata(keyId);
             return SecretKeyFactory.CreateEccPkcs8(metadata, pkcs8);

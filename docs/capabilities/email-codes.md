@@ -15,7 +15,7 @@
 
 |     | Promise                                                                                                                                                                                                              |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | A code is six digits from a cryptographic random generator, kept in shared state only as a SHA-256 hash bound to its flow, valid for 10 minutes by default, used once, and ended by the fifth guess, each counted before it is judged, so racing guesses gain nothing. |
+| 1   | A code is six digits from a cryptographic random generator, kept in a coordination record only as a SHA-256 hash bound to its flow, valid for 10 minutes by default, used once, and ended by the fifth guess, each counted before it is judged, so racing guesses gain nothing. |
 | 2   | An account receives at most five codes an hour for one purpose by default, so a guesser gets at most 25 tries an hour at a space of a million.                                                                         |
 | 3   | A password reset is off by default. The same page answers every username, a code goes only to an enabled account's verified address, the password policy judges the new password before the code is spent, and a reset ends the account's sessions. |
 | 4   | An email verification is off by default. The account page sends a code to the account's address and marks the address verified when the code comes back.                                                              |
@@ -38,7 +38,7 @@ sequenceDiagram
     actor User as End user
     participant Page as Sign-in surface
     participant Seam as Local-account seam
-    participant State as Shared state
+    participant State as Coordination
     participant Mail as Mail queue
     User->>Page: Forgot your password, with a username
     Page->>Seam: Start a reset
@@ -54,8 +54,8 @@ sequenceDiagram
 
 1. The forgot-password page asks for a username and starts a flow whatever the username names, so the next page is the
    same for every username.
-2. For an enabled account with a verified address, the seam stores the SHA-256 hash of `{flowId}:{code}` in shared state
-   and queues the mail; for any other username it stores and sends nothing.
+2. For an enabled account with a verified address, the seam stores the SHA-256 hash of `{flowId}:{code}` in a
+   coordination record and queues the mail; for any other username it stores and sends nothing.
 3. The reset page carries the flow handle, so the code alone opens nothing, and it takes the code and the new password.
 4. The seam judges the password with the password policy before it spends the code, so a rejected password leaves the
    code unspent.
@@ -84,8 +84,8 @@ sequenceDiagram
 
 ## The code
 
-A code is six decimal digits. The server keeps only a SHA-256 hash of `{flowId}:{code}` in the shared-state port's
-expiring value set, so a code is never stored, and every replica sees it. The flow handle is 256 bits, random, and rides
+A code is six decimal digits. The server keeps only a SHA-256 hash of `{flowId}:{code}` in a coordination record that
+expires with the flow, so a code is never stored, and every node sees it. The flow handle is 256 bits, random, and rides
 on the page that started the flow. The `email_code_lifetime` setting (10 minutes by default, from 1 minute to 1 hour)
 sets how long a code is accepted, and `email_code_sends_per_hour` (5 by default, from 1 to 20) bounds how many codes one
 account receives for one purpose in an hour. Both merge with `Min`, so a narrower scope may only shorten the lifetime or
@@ -104,10 +104,10 @@ password or pass the second factor.
 `password_reset_enabled` (`Replace`, off by default) adds a "Forgot your password?" link to the login page. The form
 asks for the username, and the next page is the same for every username, so a page never says whether an account exists.
 A code goes only to an enabled account's verified address. Any other username gets a decoy flow that refuses every code,
-and the decoy's entries in shared state expire within a minute, so a flood of names cannot fill it. The reset page takes
-the code and the new password, the password policy judges the password before the code is spent, and a right code sets
-the password, ends the account's sessions, revokes its grants and clears its failed password attempts. The end user
-returns to the login page. Both pages have the no-JavaScript baseline the login page has.
+and the decoy's record and counter expire within a minute, so a flood of names cannot fill it. The reset page takes the
+code and the new password, the password policy judges the password before the code is spent, and a right code sets the
+password, ends the account's sessions, revokes its grants and clears its failed password attempts. The end user returns
+to the login page. Both pages have the no-JavaScript baseline the login page has.
 
 > [!TIP]
 > [ADR-1533](../decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),

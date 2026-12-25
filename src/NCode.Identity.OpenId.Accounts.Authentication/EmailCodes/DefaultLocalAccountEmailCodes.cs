@@ -2,31 +2,36 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.SharedState;
 
 namespace NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 
 /// <summary>
-/// Provides the default <see cref="ILocalAccountEmailCodes"/>. It keeps each flow's state in the shared
-/// <see cref="IExpiringValueSet"/>, so any replica of the cell can verify a code another replica sent, and it counts
-/// the codes sent to an account in the shared <see cref="IExpiringCounterSet"/>. A flow keeps the code only as a
-/// SHA-256 hash of the handle and the code, and it also holds the account identifier and the address the code was
-/// mailed to. A store that throws propagates the exception, so a flow fails closed.
+/// Provides the default <see cref="ILocalAccountEmailCodes"/>. It keeps each flow's state in an
+/// <see cref="IRecordService"/> record of the tenant's keyspace that expires with the flow, so any node of the cell can
+/// verify a code another node sent and one caller redeems it, and it counts the codes sent to an account with an
+/// <see cref="ICounterService"/> counter every node shares. A flow keeps the code only as a SHA-256 hash of the handle
+/// and the code, and it also holds the account identifier and the address the code was mailed to. A coordination call
+/// that throws propagates the exception, so a flow fails closed.
 /// </summary>
 // See ADR-1533.
 internal sealed class DefaultLocalAccountEmailCodes(
-    IExpiringValueSet valueSet,
-    IExpiringCounterSet counterSet,
+    IRecordService recordService,
+    ICounterService counterService,
+    IOptions<CoordinationHostOptions> hostOptions,
     IMailSender mailSender,
     ICryptoService cryptoService,
     TimeProvider timeProvider
@@ -53,7 +58,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
     internal const string DecoySendsKeyPurpose = "email-code-decoy-sends";
 
     /// <summary>
-    /// The message of the exception a send throws when shared state already holds a flow under the handle it drew.
+    /// The message of the exception a send throws when a record already holds a flow under the handle it drew.
     /// </summary>
     private const string DuplicateFlowMessage = "An email code flow with the same handle exists.";
 
@@ -73,25 +78,88 @@ internal sealed class DefaultLocalAccountEmailCodes(
     private static TimeSpan SendsWindow { get; } = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// Gets the time to live of the counter of the codes sent to an account for one purpose, <see cref="SendsWindow"/>.
+    /// </summary>
+    private static TimeToLive SendsTimeToLive { get; } = new(SendsWindow);
+
+    /// <summary>
     /// Gets the lifetime of a decoy's counter and flow.
     /// </summary>
     /// <remarks>
     /// A decoy flow refuses every code, an expired flow refuses a code with the same <c>invalid_code</c>, and no
     /// response reads the decoy counter, so a minute is unobservable. It keeps a flood of distinct usernames from
-    /// filling shared state for an hour.
+    /// filling coordination state for an hour.
     /// </remarks>
     // See ADR-1533.
     internal static TimeSpan DecoyLifetime { get; } = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// Creates the key a flow's state is stored under, which names the tenant, the purpose and the flow.
+    /// Gets the time to live of a decoy's counter, <see cref="DecoyLifetime"/>.
     /// </summary>
-    /// <param name="tenantId">The identifier of the tenant the flow belongs to.</param>
+    private static TimeToLive DecoyTimeToLive { get; } = new(DecoyLifetime);
+
+    /// <summary>
+    /// Creates the key a flow's state is stored under, which names the purpose and the flow in the tenant's keyspace.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the tenant the flow belongs to.</param>
     /// <param name="purpose">The purpose of the code the flow mails.</param>
     /// <param name="flowId">The identifier of the flow.</param>
     /// <returns>The key of the flow.</returns>
-    internal static string CreateFlowKey(string tenantId, string purpose, string flowId) =>
-        ExpiringKeys.Create(FlowKeyPurpose, tenantId, purpose, flowId);
+    internal static CoordinationKey CreateFlowKey(
+        Keyspace keyspace,
+        string purpose,
+        string flowId
+    ) => CreateKey(keyspace, FlowKeyPurpose, purpose, flowId);
+
+    /// <summary>
+    /// Creates a key whose segments are a purpose and the base64url SHA-256 digest of its components, each written as
+    /// its big-endian 32-bit UTF-8 byte count and its UTF-8 bytes, so a value a client supplies neither fills nor
+    /// splits a segment.
+    /// </summary>
+    /// <param name="keyspace">The keyspace of the key.</param>
+    /// <param name="purpose">The first segment, which names what the key holds.</param>
+    /// <param name="components">The values the digest covers.</param>
+    /// <returns>The key.</returns>
+    // The digest of CoordinationKeys in NCode.Identity.OpenId.Authentication, which this assembly does not reference.
+    internal static CoordinationKey CreateKey(
+        Keyspace keyspace,
+        string purpose,
+        params ReadOnlySpan<string> components
+    )
+    {
+        using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
+
+        foreach (var component in components)
+        {
+            var length = SecureEncoding.UTF8.GetByteCount(component);
+            var lengthSpan = buffer.GetSpan(sizeof(int));
+            BinaryPrimitives.WriteInt32BigEndian(lengthSpan, length);
+            buffer.Advance(sizeof(int));
+            SecureEncoding.UTF8.GetBytes(component, buffer);
+        }
+
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(buffer.WrittenSpan, digest);
+
+        var encodedDigest = BinaryTextEncoding.EncodeToString(
+            digest,
+            BinaryTextFormat.Base64UrlStrict
+        );
+
+        return keyspace.CreateKey(purpose, encodedDigest);
+    }
+
+    /// <summary>
+    /// Creates the lifetime of a record that expires at an instant after now.
+    /// </summary>
+    /// <param name="expiresWhen">The instant the record expires.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The lifetime.</returns>
+    private static RecordLifetime CreateLifetime(DateTimeOffset expiresWhen, DateTimeOffset now)
+    {
+        var timeToLive = new TimeToLive(expiresWhen - now);
+        return RecordLifetime.ForTimeToLive(timeToLive);
+    }
 
     /// <summary>
     /// Draws a code and hashes it together with the flow it belongs to. The six digits of the code live only in a stack
@@ -216,11 +284,25 @@ internal sealed class DefaultLocalAccountEmailCodes(
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.HexUpper);
     }
 
-    private IExpiringValueSet ValueSet { get; } = valueSet;
-    private IExpiringCounterSet CounterSet { get; } = counterSet;
+    private IRecordService RecordService { get; } = recordService;
+    private ICounterService CounterService { get; } = counterService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private IMailSender MailSender { get; } = mailSender;
     private ICryptoService CryptoService { get; } = cryptoService;
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the keyspace of a tenant: the host's cluster and keyspace segments, then the tenant's identifier.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <returns>The keyspace.</returns>
+    // A copy of TenantKeyspaces.ForTenant in NCode.Identity.OpenId.Authentication, which this assembly does not
+    // reference: change both together.
+    internal Keyspace ForTenant(string tenantId)
+    {
+        var options = HostOptions.Value;
+        return new Keyspace(options.Cluster, [.. options.KeyspaceSegments, tenantId]);
+    }
 
     /// <inheritdoc />
     public async ValueTask<string?> SendAsync(
@@ -241,13 +323,15 @@ internal sealed class DefaultLocalAccountEmailCodes(
         var now = TimeProvider.GetUtcNow();
 
         var sendsPerHour = settings.GetValue(OpenIdSettingKeys.EmailCodeSendsPerHour);
-        var sendsKey = ExpiringKeys.Create(
-            SendsKeyPurpose,
-            tenant.TenantId,
-            purpose,
-            account.LocalAccountId
+        var keyspace = ForTenant(tenant.TenantId);
+        var sendsKey = CreateKey(keyspace, SendsKeyPurpose, purpose, account.LocalAccountId);
+        var sends = await CounterService.IncrementAsync(
+            sendsKey,
+            amount: 1,
+            SendsTimeToLive,
+            options: null,
+            cancellationToken
         );
-        var sends = await CounterSet.IncrementAsync(sendsKey, now + SendsWindow, cancellationToken);
         if (sends > sendsPerHour)
         {
             return null;
@@ -266,16 +350,18 @@ internal sealed class DefaultLocalAccountEmailCodes(
             Attempts: 0,
             expiresWhen
         );
-        var flowKey = CreateFlowKey(tenant.TenantId, purpose, flowId);
+        var flowKey = CreateFlowKey(keyspace, purpose, flowId);
         using var stateBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
         WriteState(state, stateBuffer);
-        var added = await ValueSet.TryAddAsync(
+        var flowLifetime = CreateLifetime(expiresWhen, now);
+        var created = await RecordService.CreateAsync(
             flowKey,
             stateBuffer.WrittenMemory,
-            expiresWhen,
+            flowLifetime,
+            options: null,
             cancellationToken
         );
-        if (!added)
+        if (!created.IsWritten)
         {
             throw new InvalidOperationException(DuplicateFlowMessage);
         }
@@ -307,19 +393,19 @@ internal sealed class DefaultLocalAccountEmailCodes(
     )
     {
         var tenant = openIdContext.Tenant;
-        var now = TimeProvider.GetUtcNow();
 
         // The decoy does the remote work of a send, so a request that mails nothing takes as long as one that does,
         // and it counts under a key of its own, so it never touches a real account's counter. See ADR-1533.
         var identifierHash = HashIdentifier(identifier);
-        var sendsKey = ExpiringKeys.Create(
-            DecoySendsKeyPurpose,
-            tenant.TenantId,
-            purpose,
-            identifierHash
+        var keyspace = ForTenant(tenant.TenantId);
+        var sendsKey = CreateKey(keyspace, DecoySendsKeyPurpose, purpose, identifierHash);
+        await CounterService.IncrementAsync(
+            sendsKey,
+            amount: 1,
+            DecoyTimeToLive,
+            options: null,
+            cancellationToken
         );
-        var expiresWhen = now + DecoyLifetime;
-        await CounterSet.IncrementAsync(sendsKey, expiresWhen, cancellationToken);
 
         return await AddDecoyFlowAsync(openIdContext, purpose, cancellationToken);
     }
@@ -332,7 +418,9 @@ internal sealed class DefaultLocalAccountEmailCodes(
     )
     {
         var tenant = openIdContext.Tenant;
-        var expiresWhen = TimeProvider.GetUtcNow() + DecoyLifetime;
+        var keyspace = ForTenant(tenant.TenantId);
+        var now = TimeProvider.GetUtcNow();
+        var expiresWhen = now + DecoyLifetime;
 
         var flowId = CryptoService.GenerateUrlSafeKey();
 
@@ -347,16 +435,18 @@ internal sealed class DefaultLocalAccountEmailCodes(
             Attempts: 0,
             expiresWhen
         );
-        var flowKey = CreateFlowKey(tenant.TenantId, purpose, flowId);
+        var flowKey = CreateFlowKey(keyspace, purpose, flowId);
         using var stateBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
         WriteState(state, stateBuffer);
-        var added = await ValueSet.TryAddAsync(
+        var flowLifetime = CreateLifetime(expiresWhen, now);
+        var created = await RecordService.CreateAsync(
             flowKey,
             stateBuffer.WrittenMemory,
-            expiresWhen,
+            flowLifetime,
+            options: null,
             cancellationToken
         );
-        if (!added)
+        if (!created.IsWritten)
         {
             throw new InvalidOperationException(DuplicateFlowMessage);
         }
@@ -372,7 +462,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
         CancellationToken cancellationToken
     )
     {
-        var key = CreateFlowKey(openIdContext.Tenant.TenantId, flow.Purpose, flow.FlowId);
+        var keyspace = ForTenant(openIdContext.Tenant.TenantId);
+        var key = CreateFlowKey(keyspace, flow.Purpose, flow.FlowId);
         var presentedHash = default(EmailCodeHash);
         var presentedCode = code.Reveal();
         HashCode(flow.FlowId, presentedCode, presentedHash);
@@ -381,7 +472,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
         // many race, and a lost swap reads the flow again.
         while (true)
         {
-            var stored = await ValueSet.GetAsync(key, cancellationToken);
+            var stored = await RecordService.ReadAsync(key, options: null, cancellationToken);
             if (stored is not { } value)
             {
                 return null;
@@ -407,17 +498,24 @@ internal sealed class DefaultLocalAccountEmailCodes(
                 return null;
             }
 
-            // A flow whose expiry has passed by this replica's clock refuses every code, so a refused replace below
-            // only ever means that another guess changed the flow. See ADR-1533.
+            // A flow whose expiry has passed by this node's clock refuses every code, so a refused swap below only ever
+            // means that another guess changed or ended the flow. See ADR-1533.
             var now = TimeProvider.GetUtcNow();
-            if (state.ExpiresWhen <= now)
+            if (
+                !TimeToLive.TryCreateUntil(
+                    state.ExpiresWhen,
+                    now,
+                    TimeSpan.Zero,
+                    out var timeToLive
+                )
+            )
             {
                 return null;
             }
 
             if (state.Attempts >= MaxAttempts)
             {
-                await ValueSet.RemoveAsync(key, cancellationToken);
+                await RecordService.TakeAsync(key, options: null, cancellationToken);
                 return null;
             }
 
@@ -425,14 +523,16 @@ internal sealed class DefaultLocalAccountEmailCodes(
             var updatedState = state with { Attempts = attempts };
             using var updatedBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
             WriteState(updatedState, updatedBuffer);
-            var replaced = await ValueSet.TryReplaceAsync(
+            var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
+            var swapped = await RecordService.CompareAndSwapAsync(
                 key,
-                value.Version,
+                value.Revision,
                 updatedBuffer.WrittenMemory,
-                state.ExpiresWhen,
+                lifetime,
+                options: null,
                 cancellationToken
             );
-            if (!replaced)
+            if (!swapped.IsWritten)
             {
                 continue;
             }
@@ -445,7 +545,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
 
             if (attempts >= MaxAttempts)
             {
-                await ValueSet.RemoveAsync(key, cancellationToken);
+                await RecordService.TakeAsync(key, options: null, cancellationToken);
             }
 
             return null;
@@ -459,8 +559,9 @@ internal sealed class DefaultLocalAccountEmailCodes(
         CancellationToken cancellationToken
     )
     {
-        var key = CreateFlowKey(openIdContext.Tenant.TenantId, flow.Purpose, flow.FlowId);
-        var taken = await ValueSet.TryTakeAsync(key, cancellationToken);
+        var keyspace = ForTenant(openIdContext.Tenant.TenantId);
+        var key = CreateFlowKey(keyspace, flow.Purpose, flow.FlowId);
+        var taken = await RecordService.TakeAsync(key, options: null, cancellationToken);
         return taken is not null;
     }
 }

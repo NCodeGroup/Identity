@@ -3,6 +3,7 @@
 
 using Moq;
 using NCode.Buffers;
+using NCode.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
@@ -16,13 +17,13 @@ using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
-using NCode.Identity.SharedState;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
@@ -652,12 +653,14 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
             needsTenantId: true,
             mockSettings: mockSettings
         );
-        var mockValueSet = CreateStrictMock<IExpiringValueSet>();
-        var mockCounterSet = CreateStrictMock<IExpiringCounterSet>();
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        var mockCounterService = CreateStrictMock<ICounterService>();
         var mockMailSender = CreateStrictMock<IMailSender>();
+        var hostOptions = SingleNodeCoordination.CreateHostOptions();
         var emailCodes = new DefaultLocalAccountEmailCodes(
-            mockValueSet.Object,
-            mockCounterSet.Object,
+            mockRecordService.Object,
+            mockCounterService.Object,
+            hostOptions,
             mockMailSender.Object,
             MockCryptoService.Object,
             TimeProvider.System
@@ -679,37 +682,43 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
             .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
             .Returns(DecoyFlowId)
             .Verifiable();
-        var sendsKey = ExpiringKeys.Create(
+        var tenantKeyspace = new Keyspace(SingleNodeCoordination.Cluster, TenantId);
+        var sendsKey = DefaultLocalAccountEmailCodes.CreateKey(
+            tenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
-            TenantId,
             EmailCodePurposes.ResetPassword,
             LocalAccountId
         );
-        mockCounterSet
+        mockCounterService
             .Setup(x =>
                 x.IncrementAsync(
                     sendsKey,
-                    It.IsAny<DateTimeOffset>(),
+                    1,
+                    It.IsAny<TimeToLive>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
             .ReturnsAsync(sendsPerHour + 1)
             .Verifiable();
         var decoyFlowKey = DefaultLocalAccountEmailCodes.CreateFlowKey(
-            TenantId,
+            tenantKeyspace,
             EmailCodePurposes.ResetPassword,
             DecoyFlowId
         );
-        mockValueSet
+        var written = new Revision(1);
+        var created = RecordWriteResult.Written(written);
+        mockRecordService
             .Setup(x =>
-                x.TryAddAsync(
+                x.CreateAsync(
                     decoyFlowKey,
                     It.IsAny<ReadOnlyMemory<byte>>(),
-                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(true)
+            .ReturnsAsync(created)
             .Verifiable();
         SetupRequestFailed(mockContext, InteractiveEmailCodeErrors.TooManyCodes);
 
@@ -722,27 +731,30 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
         );
 
         Assert.Equal(DecoyFlowId, flowId);
-        mockCounterSet.Verify(
+        mockCounterService.Verify(
             x =>
                 x.IncrementAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<long>(),
+                    It.IsAny<TimeToLive>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
         );
-        mockValueSet.Verify(
+        mockRecordService.Verify(
             x =>
-                x.TryAddAsync(
-                    It.IsAny<string>(),
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
                     It.IsAny<ReadOnlyMemory<byte>>(),
-                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<RecordLifetime>(),
+                    It.IsAny<OperationOptions?>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
         );
-        mockValueSet.VerifyNoOtherCalls();
-        mockCounterSet.VerifyNoOtherCalls();
+        mockRecordService.VerifyNoOtherCalls();
+        mockCounterService.VerifyNoOtherCalls();
         mockMailSender.VerifyNoOtherCalls();
     }
 

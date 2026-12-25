@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 
 /// <summary>
-/// Represents the state of one email-code flow that is stored in the shared <c>IExpiringValueSet</c>: the account the
-/// code was sent for, the address it was mailed to, the hash of the code, and the guesses judged so far. The code
-/// itself is never stored.
+/// Represents the state of one email-code flow that is stored as a coordination record: the account the code was sent
+/// for, the address it was mailed to, the hash of the code, and the guesses judged so far. The code itself is never
+/// stored.
 /// </summary>
 /// <param name="ConnectionId">The identifier of the connection the local account belongs to.</param>
 /// <param name="LocalAccountId">The identifier of the local account the code was sent for.</param>

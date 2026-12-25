@@ -5,7 +5,9 @@ using System.Collections.Immutable;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -81,7 +83,8 @@ public class DirectoryChangeFeedServiceTests : BaseTests
 
     private DirectoryChangeFeedService CreateService(
         IClaimService claimService,
-        bool isControlPlane = false
+        bool isControlPlane = false,
+        ILogger<DirectoryChangeFeedService>? logger = null
     ) =>
         new(
             TeamDirectoryMock.Object,
@@ -96,7 +99,7 @@ public class DirectoryChangeFeedServiceTests : BaseTests
             Options.Create(new CellOptions { IsControlPlane = isControlPlane }),
             Options.Create(new DirectoryClientOptions { PollInterval = PollInterval }),
             TimeProvider,
-            NullLogger<DirectoryChangeFeedService>.Instance
+            logger ?? NullLogger<DirectoryChangeFeedService>.Instance
         );
 
     private void SetupClaim(bool claimed)
@@ -248,7 +251,8 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     public async Task RunAsync_OnTwoNodes_RunsOncePerWindow()
     {
         SetupEmptyPassReads(2);
-        SetupReconcile(Times.Exactly(2));
+        var twice = Times.Exactly(2);
+        SetupReconcile(twice);
         await using var coordination = CreateCoordination(TimeProvider);
         var claimService = coordination.GetRequiredService<IClaimService>();
         using var first = CreateService(claimService);
@@ -429,6 +433,32 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         using var service = CreateService();
 
         await service.RunAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheClaimFails_LogsThePassFailureAndReadsNoCheckpoint()
+    {
+        var failure = new InvalidOperationException("boom");
+        ClaimServiceMock
+            .Setup(x =>
+                x.TryClaimAsync(
+                    ClaimName,
+                    It.IsAny<TimeWindow>(),
+                    It.IsAny<TimeToLive>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(failure)
+            .Verifiable(Times.Once);
+        var logger = new FakeLogger<DirectoryChangeFeedService>();
+        using var service = CreateService(ClaimServiceMock.Object, logger: logger);
+
+        await service.RunAsync(CancellationToken.None);
+
+        var record = Assert.Single(logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, record.Level);
+        Assert.Same(failure, record.Exception);
     }
 
     [Fact]

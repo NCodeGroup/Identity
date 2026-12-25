@@ -1,10 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Logging;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
@@ -52,7 +50,7 @@ internal sealed class DirectoryClientAssertionValidator(
     private const string InvalidDescription = "The assertion is invalid.";
 
     /// <summary>
-    /// The kind of record the assertion replay keys hold.
+    /// The kind of record that holds an assertion's replay state.
     /// </summary>
     internal const string ReplayPurpose = "directory_assertion_jti";
 
@@ -188,7 +186,12 @@ internal sealed class DirectoryClientAssertionValidator(
         if (!TimeToLive.TryCreateUntil(expires, now, ClockSkew, out var timeToLive))
             return Refuse(cellName, "The assertion has expired.");
 
-        var replayKey = CreateReplayKey(cellName, jti);
+        var digest = ReplayDigest.Encode(thumbprint: null, jti);
+        var keyspace = new Keyspace(
+            HostOptions.Value.Cluster,
+            [.. HostOptions.Value.KeyspaceSegments, KeyspaceSegment]
+        );
+        var replayKey = keyspace.CreateKey(ReplayPurpose, cellName, digest);
         var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
         var created = await RecordService.CreateAsync(
             replayKey,
@@ -200,30 +203,5 @@ internal sealed class DirectoryClientAssertionValidator(
         return created.IsWritten
             ? DirectoryClientAssertionResult.Success(cellName)
             : Refuse(cellName, "The assertion was used before.");
-    }
-
-    /// <summary>
-    /// Creates the key of an assertion's replay record: the cell, then a digest of the <c>jti</c>, so a caller's
-    /// <c>jti</c> cannot lengthen the key or collide with another cell's.
-    /// </summary>
-    /// <param name="cellName">The cell the assertion names.</param>
-    /// <param name="jti">The assertion's identifier.</param>
-    /// <returns>The key, in the host's keyspace and its <see cref="KeyspaceSegment"/>.</returns>
-    private CoordinationKey CreateReplayKey(string cellName, string jti)
-    {
-        var jtiBytes = SecureEncoding.UTF8.GetBytes(jti);
-        var digest = SHA256.HashData(jtiBytes);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(
-            digest,
-            BinaryTextFormat.Base64UrlStrict
-        );
-
-        // Built on use, so composing the validator never reads the host options.
-        var options = HostOptions.Value;
-        var keyspace = new Keyspace(
-            options.Cluster,
-            [.. options.KeyspaceSegments, KeyspaceSegment]
-        );
-        return keyspace.CreateKey(ReplayPurpose, cellName, encodedDigest);
     }
 }

@@ -1,13 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
-using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management.ControlPlane;
@@ -267,7 +264,12 @@ internal sealed class ReplicatedManagementTokenValidator(
         if (!TimeToLive.TryCreateUntil(windowEnd, now, TimeSpan.Zero, out var timeToLive))
             return false;
 
-        var key = CreateReplayKey(proof.JwkThumbprint, proof.Jti);
+        var digest = ReplayDigest.Encode(proof.JwkThumbprint, proof.Jti);
+        var keyspace = new Keyspace(
+            HostOptions.Value.Cluster,
+            [.. HostOptions.Value.KeyspaceSegments, KeyspaceSegment]
+        );
+        var key = keyspace.CreateKey(ReplayPurpose, CellOptions.Name, digest);
         var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
         var created = await RecordService.CreateAsync(
             key,
@@ -277,34 +279,5 @@ internal sealed class ReplicatedManagementTokenValidator(
             cancellationToken
         );
         return created.IsWritten;
-    }
-
-    /// <summary>
-    /// Creates the key of a proof's replay record: the cell, then a digest of the length-prefixed thumbprint and
-    /// <c>jti</c>, so a caller's <c>jti</c> cannot lengthen the key.
-    /// </summary>
-    /// <param name="thumbprint">The thumbprint of the key that made the proof.</param>
-    /// <param name="jti">The proof's identifier.</param>
-    /// <returns>The key, in the host's keyspace and its <see cref="KeyspaceSegment"/>.</returns>
-    private CoordinationKey CreateReplayKey(string thumbprint, string jti)
-    {
-        var material = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{thumbprint.Length}:{thumbprint}{jti}"
-        );
-        var materialBytes = SecureEncoding.UTF8.GetBytes(material);
-        var digest = SHA256.HashData(materialBytes);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(
-            digest,
-            BinaryTextFormat.Base64UrlStrict
-        );
-
-        // Built on use, so composing the validator never reads the host options.
-        var options = HostOptions.Value;
-        var keyspace = new Keyspace(
-            options.Cluster,
-            [.. options.KeyspaceSegments, KeyspaceSegment]
-        );
-        return keyspace.CreateKey(ReplayPurpose, CellOptions.Name, encodedDigest);
     }
 }

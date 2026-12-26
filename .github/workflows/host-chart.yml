@@ -4,7 +4,8 @@
 # values file under ci/ must lint strictly and render, and each release the chart must refuse — the host would refuse
 # it, or its replicas would not share state — must fail to render. The pre-deploy migration Job must render unless
 # disabled (ADR-1180). The chart takes the database as a finished connection string or as the parts of a Postgres
-# operator's Secret, and refuses both for one connection (ADR-1509); Valkey takes the same two forms (ADR-1510). The
+# operator's Secret, and refuses both for one connection (ADR-1509). Each host's coordination provider is in-process for
+# one replica, or a networked provider whose connection string a Secret holds (ADR-1510). The
 # chart's management console component is checked too: it must render on a host of its own that routes every path to
 # the console, call the management API at its authority's origin, stay opt-in (ADR-1458, ADR-1437), and hold its key
 # rings in a key management service under its own identity. A server remote key provider is registered only when
@@ -131,10 +132,14 @@ jobs:
           refuse --set database.runtimeRole=Not-A-Role
           refuse --set database.runtimeRole=1role
           refuse --set database.parts.unknownKey=x
-          # Valkey takes the same two forms, one per connection (ADR-1510).
-          refuse --set valkey.existingSecret=a --set valkey.parts.existingSecret=b
-          refuse --set valkey.parts.existingSecret=vk --set valkey.parts.hostKey=
-          refuse --set valkey.parts.unknownKey=x
+          # A networked coordination provider names the Secret of its connection string, and in-process names none
+          # (ADR-1510).
+          refuse --set coordination.provider=resp
+          refuse --set coordination.provider=postgresql
+          refuse --set coordination.existingSecret=identity-coordination
+          refuse --set coordination.provider=redis --set coordination.existingSecret=identity-coordination
+          refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.connectionStringKey=
+          refuse --set coordination.unknownKey=x
           refuse --set secretProtection.rootKeyProvider=
           refuse --set secretProtection.rootKeyProvider=ephemeral
           refuse --set environment=Staging --set secretProtection.rootKeyProvider=
@@ -444,10 +449,8 @@ jobs:
             exit 1
           fi
 
-      - name: Take Valkey as a finished connection string or as its parts
+      - name: Pass the coordination provider and the Secret of its connection string
         run: |
-          base="$CHART/ci/high-availability-values.yaml"
-          parts="$CHART/ci/valkey-parts-values.yaml"
           expect() {
             local rendered="$1"; shift
             for expected in "$@"; do
@@ -466,24 +469,24 @@ jobs:
               fi
             done
           }
-          # A parts Secret reaches the pods as one variable per part, and no connection string is built.
-          deployment=$(helm template release "$CHART" --values "$parts" --show-only templates/deployment.yaml)
-          expect "$deployment" 'name: ValkeyConnection__Host' 'name: identity-valkey-app' 'key: "password"'
-          reject "$deployment" 'ConnectionStrings__valkey'
-          # TLS to the server is the boolean ssl, and an empty key leaves its part out.
-          reject "$deployment" 'ValkeyConnection__Ssl'
-          expect "$(helm template release "$CHART" --values "$parts" --set valkey.parts.ssl=true \
-            --show-only templates/deployment.yaml)" 'ValkeyConnection__Ssl'
-          reject "$(helm template release "$CHART" --values "$parts" --set valkey.parts.passwordKey= \
-            --show-only templates/deployment.yaml)" 'ValkeyConnection__Password'
-          # A finished connection string reaches the pods as one variable, and no part is passed.
-          string=$(helm template release "$CHART" --values "$base" --show-only templates/deployment.yaml)
-          expect "$string" 'ConnectionStrings__valkey'
-          reject "$string" 'ValkeyConnection__'
-          # The management console reads its own parts Secret.
-          expect "$(helm template release "$CHART" --values "$parts" \
-            --show-only templates/management-console-deployment.yaml)" \
-            'ValkeyConnection__Host' 'name: console-valkey-app'
+          # The in-process provider connects to nothing, so the pods receive the provider alone.
+          single=$(helm template release "$CHART" --values "$CHART/ci/single-replica-values.yaml" \
+            --show-only templates/deployment.yaml)
+          expect "$single" 'name: Coordination__Provider' 'value: "in-process"'
+          reject "$single" 'ConnectionStrings__coordination'
+          # A networked provider reaches the pods with the connection string from the Secret the release names.
+          shared=$(helm template release "$CHART" --values "$CHART/ci/high-availability-values.yaml" \
+            --show-only templates/deployment.yaml)
+          expect "$shared" 'value: "resp"' 'name: ConnectionStrings__coordination' 'name: identity-coordination' \
+            'key: "connection-string"'
+          # The management console reads its own provider and Secret, never the server's.
+          server=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
+            --show-only templates/deployment.yaml)
+          expect "$server" 'value: "postgresql"' 'name: identity-coordination'
+          console=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
+            --show-only templates/management-console-deployment.yaml)
+          expect "$console" 'value: "resp"' 'name: console-coordination'
+          reject "$console" 'name: identity-coordination'
 
       - name: Register a remote key provider and carry its credentials only when it is enabled
         run: |
@@ -656,11 +659,11 @@ jobs:
             exit 1
           fi
 
-      - name: Never run two replicas at once without Valkey
+      - name: Never run two replicas at once on the in-process coordination provider
         run: |
           if ! helm template release "$CHART" --values "$CHART/ci/single-replica-values.yaml" \
             --show-only templates/deployment.yaml | grep -q 'type: Recreate'; then
-            echo "::error::A release without Valkey must use the Recreate strategy."
+            echo "::error::A release on the in-process coordination provider must use the Recreate strategy."
             exit 1
           fi
 
@@ -860,9 +863,9 @@ jobs:
           refuse --set managementConsole.keyRings.client.pemSecret=
           refuse --set managementConsole.keyRings.dpop.pemSecret=
           refuse --set managementConsole.replicaCount=2
-          # The console's Valkey takes the same two forms, one per connection (ADR-1510).
-          refuse --set managementConsole.valkey.existingSecret=a --set managementConsole.valkey.parts.existingSecret=b
-          refuse --set managementConsole.valkey.parts.existingSecret=cvk --set managementConsole.valkey.parts.hostKey= --set valkey.parts.hostKey=
+          # The console's coordination takes the server's values, with a provider and a Secret of its own (ADR-1510).
+          refuse --set managementConsole.coordination.provider=resp
+          refuse --set managementConsole.coordination.existingSecret=console-coordination
           # Every path of the console's host reaches the console; the server answers only at its own hosts (ADR-1437).
           ingress=$(helm template release "$CHART" --values "$base" --show-only templates/management-console-ingress.yaml)
           if grep -q 'path: /api' <<< "$ingress" || grep -Eq 'name: release-ncode-identity-host$' <<< "$ingress"; then
@@ -885,16 +888,18 @@ jobs:
             echo "::error::The chart rendered the management console without managementConsole.enabled."
             exit 1
           fi
-          # Without Valkey the console never runs two replicas at once; with Valkey an update never drops below the count.
+          # On the in-process provider the console never runs two replicas at once; on a networked provider an update
+          # never drops below the count.
           if ! helm template release "$CHART" --values "$base" \
             --show-only templates/management-console-deployment.yaml | grep -q 'type: Recreate'; then
-            echo "::error::A management console without Valkey must use the Recreate strategy."
+            echo "::error::A management console on the in-process coordination provider must use the Recreate strategy."
             exit 1
           fi
-          rolling=$(helm template release "$CHART" --values "$base" --set managementConsole.valkey.existingSecret=console-valkey \
+          rolling=$(helm template release "$CHART" --values "$base" --set managementConsole.coordination.provider=resp \
+            --set managementConsole.coordination.existingSecret=console-coordination \
             --show-only templates/management-console-deployment.yaml)
           if ! grep -q 'maxSurge: 1' <<< "$rolling" || ! grep -q 'maxUnavailable: 0' <<< "$rolling"; then
-            echo "::error::A management console with Valkey must roll out with maxSurge 1 and maxUnavailable 0."
+            echo "::error::A management console on a networked coordination provider must roll out with maxSurge 1 and maxUnavailable 0."
             exit 1
           fi
 

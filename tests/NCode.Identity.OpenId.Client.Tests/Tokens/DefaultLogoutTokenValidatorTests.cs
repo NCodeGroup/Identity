@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
-using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
@@ -112,13 +111,14 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         return mock;
     }
 
-    // The keyspace and purpose are written out here rather than taken from the validator, so a change to them fails the
-    // test.
-    private static CoordinationKey ReplayKeyFor(string issuer, string jti)
-    {
-        var keyspace = new Keyspace(Cluster, "client");
-        return CoordinationKeys.Create(keyspace, "logout_token_jti", issuer, ClientId, jti);
-    }
+    // The key of the replay record for the logout token that CreateLogoutTokenAsync builds by default: the issuer
+    // Issuer, the client ClientId and the jti "jti-1". Its keyspace, purpose and digest are written out rather than
+    // computed, so a change to any of them fails the test.
+    private static CoordinationKey ReplayKey { get; } =
+        new Keyspace(Cluster, "client").CreateKey(
+            "logout_token_jti",
+            "e1blluIiAQ-pqlC4h5V6oweT-Jvxw1GSrqyOD12fuu0"
+        );
 
     private DefaultLogoutTokenValidator CreateValidator(
         IProviderMetadataResolver metadataResolver,
@@ -1152,10 +1152,9 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     public async Task ValidateAsync_WhenAlreadyRecorded_FailsAsReplayed()
     {
         var recordService = CreateStrictMock<IRecordService>();
-        var replayKey = ReplayKeyFor(Issuer, "jti-1");
-        var record = new StoredRecord(replayKey, ReadOnlyMemory<byte>.Empty, Revision);
+        var record = new StoredRecord(ReplayKey, ReadOnlyMemory<byte>.Empty, Revision);
         recordService
-            .Setup(x => x.ReadAsync(replayKey, null, It.IsAny<CancellationToken>()))
+            .Setup(x => x.ReadAsync(ReplayKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(record)
             .Verifiable();
         var keySetMock = CreateKeySetMock();
@@ -1261,8 +1260,7 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
 
         Assert.True(result.IsValid, result.FailureReason);
         var lookup = Assert.Single(lookups);
-        var expectedKey = ReplayKeyFor(Issuer, "jti-1");
-        Assert.Equal(expectedKey, lookup);
+        Assert.Equal(ReplayKey, lookup);
     }
 
     [Fact]

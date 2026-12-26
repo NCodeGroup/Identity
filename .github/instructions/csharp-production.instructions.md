@@ -989,15 +989,17 @@ than inlining the rationale.
   and
   [ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md).
 - ✅ **Every migration passes the expand-and-contract gate** — template
-  [Entity Framework Core](csharp.instructions.md#entity-framework-core). `ExpandOnlyRule.Check` judges every host
-  migration in `ExpandOnlyRuleTests`, which fails a contracting or unclassified migration in the Definition of Done.
-  Until the first stable release the gate judges the `InitialCreate` migrations, which pass it unmarked because every
-  constraint sits on a table they create. From the first stable release, when each context's `InitialCreate` becomes
-  the baseline, a model change adds a migration that keeps the previous release working: a foreign key that restricts
-  deleting rows of an existing table tightens it too; raw SQL and seed-data changes carry `[ExpandMigration("why")]`
-  (the previous release still reads every row they write, with the same meaning or a restriction this release applies
-  too) or `[ContractMigration("why")]` (it fails on, or loses, a value it reads); and a deliberate contract step ships a
-  release after its expansion. Hand-written code in `NCode.Identity.OpenId.Host.Database` stays outside
+  [Entity Framework Core](csharp.instructions.md#entity-framework-core). `ExpandOnlyRule.Check`, in the test-support
+  project `NCode.Identity.Persistence.TestSupport`, judges every migration of the cell's two contexts in
+  `HostMigrationExpandOnlyTests` and of the directory's context in `DirectoryInitialCreateTests`, which fail a
+  contracting or unclassified migration in the Definition of Done. Until the first stable release the gate judges the
+  `InitialCreate` migrations, which pass it unmarked because every constraint sits on a table they create. From the
+  first stable release, when each context's `InitialCreate` becomes the baseline, a model change adds a migration that
+  keeps the previous release working: a foreign key that restricts deleting rows of an existing table tightens it too;
+  raw SQL and seed-data changes carry `[ExpandMigration("why")]` (the previous release still reads every row they write,
+  with the same meaning or a restriction this release applies too) or `[ContractMigration("why")]` (it fails on, or
+  loses, a value it reads), the markers of `NCode.Identity.Persistence.Abstractions`; and a deliberate contract step
+  ships a release after its expansion. Hand-written code in `NCode.Identity.OpenId.Host.Database` stays outside
   `Migrations/`, which `.editorconfig` treats as generated code. See
   [ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md).
 - ✅ **Raw SQL in the EF model quotes identifiers** — template

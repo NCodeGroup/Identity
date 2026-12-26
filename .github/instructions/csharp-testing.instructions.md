@@ -219,9 +219,10 @@ calls of any C# file, and a call it names in test code needs no fix.
   calls, release the gate, and assert one request; cancel the first caller and dispose the input it passed to prove that
   the retrieval runs on its own token and its own copy (`DefaultClientCertificateRevocationCheckerTests`).
 - 👁 **Test a migration rule with synthetic migrations.** Private sealed `Migration` subclasses in the test file,
-  carrying the markers under test, exercise `ExpandOnlyRule.Check` without a database; a theory over the host's real
-  migrations proves that each one is classified (`ExpandOnlyRuleTests`), and `InitialCreateTests` reads the same
-  migrations through `HostMigrationCatalog`.
+  carrying the markers under test, exercise `ExpandOnlyRule.Check` without a database (`ExpandOnlyRuleTests`, in
+  `NCode.Identity.Persistence.TestSupport.Tests`); a theory over each host's real migrations proves that each one is
+  classified (`HostMigrationExpandOnlyTests` for the cell's, `DirectoryInitialCreateTests` for the directory's), and
+  `InitialCreateTests` reads the cell's migrations through `HostMigrationCatalog`.
 
 ## Persistence & integration tests
 

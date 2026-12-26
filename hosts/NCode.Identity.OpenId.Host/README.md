@@ -329,14 +329,16 @@ From the first stable release ([#535](https://github.com/NCodeGroup/Identity/iss
 marked a contract step
 ([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
 The Definition of Done enforces the rule over every migration, the `InitialCreate` migrations included, which pass
-unmarked. `ExpandOnlyRuleTests` runs `ExpandOnlyRule.Check` and fails a migration that drops or renames a table or
-column; adds a required column without a default; makes a column required, removes the default of a required column,
-changes its type, or shortens it or its precision; adds a unique index, unique constraint, primary key, check constraint
-or foreign key to an existing table; or adds a foreign key that restricts deleting rows of an existing table. A
-migration that runs raw SQL or changes seed data classifies the change with a marker: `[ExpandMigration("why")]` when
-the code that reads the existing schema still reads every row it writes, and `[ContractMigration("why")]` when it does
-not. A deliberate contract step, such as dropping a column or making one required, carries `[ContractMigration("why")]`,
-whose reason says why nothing reads what it removes. A migration that carries both markers fails.
+unmarked. `HostMigrationExpandOnlyTests` runs `ExpandOnlyRule.Check`, from the test-support project
+`NCode.Identity.Persistence.TestSupport`, and fails a migration that drops or renames a table or column; adds a required
+column without a default; makes a column required, removes the default of a required column, changes its type, or
+shortens it or its precision; adds a unique index, unique constraint, primary key, check constraint or foreign key to an
+existing table; or adds a foreign key that restricts deleting rows of an existing table. A migration that runs raw SQL
+or changes seed data classifies the change with a marker of `NCode.Identity.Persistence.Abstractions`:
+`[ExpandMigration("why")]` when the code that reads the existing schema still reads every row it writes, and
+`[ContractMigration("why")]` when it does not. A deliberate contract step, such as dropping a column or making one
+required, carries `[ContractMigration("why")]`, whose reason says why nothing reads what it removes. A migration that
+carries both markers fails.
 
 The Definition of Done fails if the model has changes no migration captures (`dotnet ef migrations
 has-pending-model-changes`, run for the cell's two contexts and the directory's), so scaffold the migration before

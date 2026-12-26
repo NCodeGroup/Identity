@@ -119,6 +119,39 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         return new DefaultBffSessionStore(records, transactions, hostOptions, Time);
     }
 
+    private (
+        DefaultBffSessionStore Store,
+        List<RecordTransaction> Transactions
+    ) CreateRecordingStore()
+    {
+        var inner = Provider.GetRequiredService<ITransactionService>();
+        var executed = new List<RecordTransaction>();
+        var transactions = new Mock<ITransactionService>();
+        transactions
+            .Setup(x =>
+                x.ExecuteAsync(
+                    It.IsAny<RecordTransaction>(),
+                    It.IsAny<OperationOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    RecordTransaction transaction,
+                    OperationOptions? options,
+                    CancellationToken token
+                ) =>
+                {
+                    executed.Add(transaction);
+                    return inner.ExecuteAsync(transaction, options, token);
+                }
+            );
+        var records = Provider.GetRequiredService<IRecordService>();
+        var hostOptions = BffCoordination.CreateHostOptions();
+        var store = new DefaultBffSessionStore(records, transactions.Object, hostOptions, Time);
+        return (store, executed);
+    }
+
     private Mock<IRecordService> CreateRecordsOverProvider()
     {
         var inner = Provider.GetRequiredService<IRecordService>();
@@ -235,6 +268,37 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         Assert.Equal(["store-key"], bySessionId);
         Assert.Equal(["store-key"], bySubject);
         Assert.Equal(["store-key"], byClient);
+    }
+
+    [Fact]
+    public async Task TryCreateAsync_Created_WritesTheRecordAndEveryEntryInOneTransaction()
+    {
+        var (store, executed) = CreateRecordingStore();
+
+        var created = await CreateAsync(store, "store-key", null, CancellationToken.None);
+
+        Assert.True(created);
+        var transaction = Assert.Single(executed);
+        var condition = Assert.Single(transaction.Conditions);
+        Assert.Equal(RecordConditionKind.Absent, condition.Kind);
+        Assert.Equal(5, transaction.OnSuccess.Length);
+        Assert.All(transaction.OnSuccess, write => Assert.Equal(RecordWriteKind.Put, write.Kind));
+        Assert.Contains(transaction.OnSuccess, write => write.Key.Equals(condition.Key));
+    }
+
+    [Fact]
+    public async Task TryCreateAsync_KeyExists_WritesNoEntryOfTheSecondSession()
+    {
+        await CreateAsync(Store, "store-key", null, CancellationToken.None);
+        var other = new BffSessionClient("default", Issuer, "client-2");
+
+        var second = await CreateAsync(Store, "store-key", other, CancellationToken.None);
+
+        var byClient = await Store.FindByClientAsync(other, CancellationToken.None);
+        var clients = await Store.FindClientsAsync([], CancellationToken.None);
+        Assert.False(second);
+        Assert.Empty(byClient);
+        Assert.Equal([Client], clients);
     }
 
     [Fact]
@@ -357,6 +421,28 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemoveAsync_Present_RemovesTheRecordAndEveryEntryInOneTransaction()
+    {
+        await CreateAsync(Store, "store-key", null, CancellationToken.None);
+        var (store, executed) = CreateRecordingStore();
+        var record = CreateRecord();
+
+        var removed = await store.RemoveAsync("store-key", record.Metadata, CancellationToken.None);
+
+        Assert.True(removed);
+        var transaction = Assert.Single(executed);
+        var condition = Assert.Single(transaction.Conditions);
+        Assert.Equal(RecordConditionKind.Absent, condition.Kind);
+        Assert.Equal(3, transaction.OnSuccess.Length);
+        Assert.Equal(4, transaction.OnFailure.Length);
+        Assert.All(
+            transaction.OnFailure,
+            write => Assert.Equal(RecordWriteKind.Delete, write.Kind)
+        );
+        Assert.Contains(transaction.OnFailure, write => write.Key.Equals(condition.Key));
+    }
+
+    [Fact]
     public async Task RemoveAsync_AlreadyGone_ReturnsFalse()
     {
         var record = CreateRecord();
@@ -420,6 +506,25 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
 
         var subjectKeys = Sorted(bySubject);
         Assert.Equal(["store-key-1", "store-key-2"], subjectKeys);
+    }
+
+    [Fact]
+    public async Task FindBySubjectAsync_MoreSessionsThanASetHolds_ReturnsEverySession()
+    {
+        const int count = CoordinationLimits.MaxSetMembers + 1;
+        var expected = new List<string>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var storeKey = $"store-key-{i:D5}";
+            expected.Add(storeKey);
+            await CreateAsync(Store, storeKey, null, CancellationToken.None);
+        }
+
+        var bySubject = await Store.FindBySubjectAsync(Issuer, "sub-1", CancellationToken.None);
+        var byClient = await Store.FindByClientAsync(Client, CancellationToken.None);
+
+        Assert.Equal(expected, Sorted(bySubject));
+        Assert.Equal(expected, Sorted(byClient));
     }
 
     [Fact]
@@ -618,6 +723,20 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
 
         var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
             await store.RemoveAsync("store-key", record.Metadata, CancellationToken.None)
+        );
+
+        Assert.Same(exception, thrown.InnerException);
+    }
+
+    [Fact]
+    public async Task TryCreateAsync_ProviderFails_ThrowsStoreUnavailable()
+    {
+        var exception = new CoordinationException("unavailable", false, "The provider is down.");
+        var store = CreateStoreOverFailingTransactions(exception);
+        var record = CreateRecord();
+
+        var thrown = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await store.TryCreateAsync(record, CancellationToken.None)
         );
 
         Assert.Same(exception, thrown.InnerException);

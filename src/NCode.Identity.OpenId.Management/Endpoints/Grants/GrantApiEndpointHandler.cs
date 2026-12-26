@@ -337,12 +337,11 @@ internal class GrantApiEndpointHandler(
             },
         };
 
-        // The grant is keyed by a hash of the token's text, which the persisted-grant service takes as a string.
-        var grantKey = token.Reveal().ToString();
+        // The grant is keyed by a hash of the token's characters, which never become a string. See ADR-1050.
         var persistedGrantId = PersistedGrantService.CreateGrantId(
             tenantId,
             OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            grantKey
+            token
         );
         var grantId = await PersistedGrantService.AddAsync(
             openIdContext,

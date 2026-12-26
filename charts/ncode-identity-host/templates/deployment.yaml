@@ -150,7 +150,8 @@ spec:
             preStop:
               sleep:
                 seconds: {{ .Values.preStopSleepSeconds }}
-          {{- with include "identity-host.hostResources" . }}
+          {{- /* Only the Deployment's pods use a tenant's key, so only they request the key ring's device; the Jobs need none. */}}
+          {{- with include "identity-host.containerResources" (dict "resources" .Values.resources "deviceResources" .Values.secretProtection.remoteKeyProviders.keyRing.deviceResources) }}
           {{- . | trim | nindent 10 }}
           {{- end }}
           volumeMounts:

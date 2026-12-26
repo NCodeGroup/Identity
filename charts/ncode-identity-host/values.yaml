@@ -621,9 +621,10 @@ managementConsole:
     client:
       # Secret holding the client's private key under the key 'mgmt-client.pem'; the key's id is mgmt-client.
       pemSecret: ""
-      # Keys a key management service holds, by key id: provider (aws-kms, azure-key-vault or google-cloud-kms), keyId
-      # (an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto key version name),
-      # algorithm, secretType, keySizeBits and, for an elliptic-curve key, curve.
+      # Keys a key management service, a TPM or an HSM holds, by key id: provider (aws-kms, azure-key-vault,
+      # google-cloud-kms or key-ring), keyId (an AWS KMS key or alias ARN, a Key Vault key version identifier, a Cloud
+      # KMS crypto key version name, or <store>/<key> for key-ring, with a store of secretProtection.keyRing.stores
+      # below), algorithm, secretType, keySizeBits and, for an elliptic-curve key, curve.
       remoteKeys: {}
       #  mgmt-client:
       #    provider: aws-kms
@@ -666,6 +667,13 @@ managementConsole:
         # Service account to impersonate; empty when the key grants its role to the federated principal.
         serviceAccountEmail: ""
         tokenExpirationSeconds: 3600
+    # The console's own key ring, with the shape of the server's secretProtection.remoteKeyProviders.keyRing: the
+    # stores that hold the keys a console remote key names as key-ring, and the extended resources a device plugin
+    # advertises for their device. The pods render the stores and request the device only when a remote key names
+    # key-ring. extraVolumes, extraVolumeMounts and extraEnv below supply the OpenSSL provider's module.
+    keyRing:
+      stores: {}
+      deviceResources: {}
   # The console's own Valkey, never the server's.
   valkey:
     existingSecret: ""

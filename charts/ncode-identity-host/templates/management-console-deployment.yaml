@@ -5,6 +5,11 @@
 {{- $keyRoot := "/etc/ncode-identity/management-console" }}
 {{- $credentials := include "identity-host.kmsCredentials.managementConsole" . | fromYaml }}
 {{- $googleCloudCredentials := include "identity-host.kmsCredentials.googleCloudCredentialConfiguration" $credentials }}
+{{- /* The pods request the key ring's device only when a remote key of the console names the key ring. */}}
+{{- $deviceResources := dict }}
+{{- if include "identity-host.managementConsole.usesKeyManagementService" (dict "root" . "name" "key-ring") }}
+{{- $deviceResources = $console.secretProtection.keyRing.deviceResources }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -129,9 +134,8 @@ spec:
             preStop:
               sleep:
                 seconds: {{ $console.preStopSleepSeconds }}
-          {{- with $console.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
+          {{- with include "identity-host.containerResources" (dict "resources" $console.resources "deviceResources" $deviceResources) }}
+          {{- . | trim | nindent 10 }}
           {{- end }}
           volumeMounts:
             # The root filesystem is read-only; the runtime's diagnostics socket and temporary files go here.

@@ -73,7 +73,8 @@
           "enum": [
             "aws-kms",
             "azure-key-vault",
-            "google-cloud-kms"
+            "google-cloud-kms",
+            "key-ring"
           ]
         },
         "keyId": {
@@ -112,6 +113,59 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/remoteKey"
+          }
+        }
+      }
+    },
+    "keyRingProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stores": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "keyUriTemplate"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1
+              },
+              "keyUriTemplate": {
+                "type": "string",
+                "pattern": "^[^{}]*\\{key\\}[^{}]*$",
+                "not": {
+                  "pattern": "pin-value"
+                }
+              },
+              "publicKeyUriTemplate": {
+                "type": "string",
+                "pattern": "^([^{}]*\\{key\\}[^{}]*)?$",
+                "not": {
+                  "pattern": "pin-value"
+                }
+              },
+              "maxConcurrency": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "deviceResources": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "integer",
+              "string"
+            ]
           }
         }
       }
@@ -350,7 +404,26 @@
           }
         },
         "keys": {
-          "$ref": "#/definitions/keyRing"
+          "allOf": [
+            {
+              "$ref": "#/definitions/keyRing"
+            },
+            {
+              "properties": {
+                "remoteKeys": {
+                  "additionalProperties": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "key-ring"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -838,57 +911,7 @@
               }
             },
             "keyRing": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "stores": {
-                  "type": "object",
-                  "propertyNames": {
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-                  },
-                  "additionalProperties": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "provider",
-                      "keyUriTemplate"
-                    ],
-                    "properties": {
-                      "provider": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "keyUriTemplate": {
-                        "type": "string",
-                        "pattern": "^[^{}]*\\{key\\}[^{}]*$",
-                        "not": {
-                          "pattern": "pin-value"
-                        }
-                      },
-                      "publicKeyUriTemplate": {
-                        "type": "string",
-                        "pattern": "^([^{}]*\\{key\\}[^{}]*)?$",
-                        "not": {
-                          "pattern": "pin-value"
-                        }
-                      },
-                      "maxConcurrency": {
-                        "type": "integer",
-                        "minimum": 1
-                      }
-                    }
-                  }
-                },
-                "deviceResources": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": [
-                      "integer",
-                      "string"
-                    ]
-                  }
-                }
-              }
+              "$ref": "#/definitions/keyRingProvider"
             }
           }
         },
@@ -1645,6 +1668,9 @@
                   "$ref": "#/definitions/googleWorkloadIdentityFederation"
                 }
               }
+            },
+            "keyRing": {
+              "$ref": "#/definitions/keyRingProvider"
             }
           }
         },

@@ -208,7 +208,9 @@ rendered as `KeyRings__<directory.keyRing>__…`:
 - `directory.keys.pemSecret`, a Secret holding the client's private key under the key `<directory.keyRing>.pem`, which
   the Deployment's pods mount at `/etc/ncode-identity/directory-key`; the key's id is the value of `directory.keyRing`;
 - `directory.keys.remoteKeys`, keys that a key management service holds, by key id, each with `provider`, `keyId`,
-  `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`, as for the console's key rings.
+  `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`, as for the console's key rings,
+  except that `provider` is `aws-kms`, `azure-key-vault` or `google-cloud-kms`: the Jobs, whose offline commands build
+  the directory client, request no device, so a directory key is never a key ring's.
 
 The key ring needs at least one key, and rendering fails when it has none, when a remote key's `keyId` does not fit its
 provider, or when two keys share an id, compared without case.
@@ -290,9 +292,10 @@ Rendering fails, before anything is applied, when:
 - a `secretProtection.remoteKeyProviders` location, `awsKms.region`, `azureKeyVault.vaultUri` or
   `googleCloudKms.keyRing`, is set and the provider's `enabled` is `false`, because a location registers nothing on its
   own;
-- a `secretProtection.remoteKeyProviders.keyRing` value is malformed: a store's name is not lowercase letters and digits
-  in groups separated by single hyphens, a store has no `provider` or no `keyUriTemplate`, a key URI template has not
-  exactly one `{key}` or holds `pin-value`, or a store's `maxConcurrency` is below 1;
+- a `secretProtection.remoteKeyProviders.keyRing` or `managementConsole.secretProtection.keyRing` value is malformed: a
+  store's name is not lowercase letters and digits in groups separated by single hyphens, a store has no `provider` or
+  no `keyUriTemplate`, a key URI template has not exactly one `{key}` or holds `pin-value`, or a store's
+  `maxConcurrency` is below 1;
 - `secretProtection.remoteKeyProviders.keyRing.deviceResources` is set and `keyRing.stores` is empty, because a device
   registers nothing on its own;
 - `cell.name` or `cell.region` is empty or is not a cell name (1 to 31 characters of lowercase letters, digits and
@@ -331,8 +334,11 @@ Rendering fails, before anything is applied, when:
   neither `pemSecret` nor a remote key;
 - a console key ring holds two keys with the same id, compared without case, where a `pemSecret` key's id is
   `mgmt-client` or `mgmt-dpop`;
-- a console remote key's `keyId` is not the form its provider reads: an AWS KMS key or alias ARN, a Key Vault or
-  Managed HSM key version identifier, or a Cloud KMS crypto key version name;
+- a console remote key's `keyId` is not the form its provider reads: an AWS KMS key or alias ARN, a Key Vault or Managed
+  HSM key version identifier, a Cloud KMS crypto key version name, or for `key-ring` `<store>/<key>` under a store that
+  `managementConsole.secretProtection.keyRing.stores` names;
+- `managementConsole.secretProtection.keyRing.deviceResources` is set and `keyRing.stores` is empty, because a device
+  registers nothing on its own;
 - `managementConsole.replicaCount` is above 1 without `managementConsole.valkey.existingSecret` or
   `managementConsole.valkey.parts.existingSecret`, because replicas share their sessions through Valkey;
 - `apiReference.pageEnabled` is `true` and `apiReference.documentEnabled` is not, because the page renders the OpenAPI
@@ -1028,21 +1034,21 @@ helm install identity charts/ncode-identity-host \
 
 Each console key ring, `managementConsole.keyRings.client` (`KeyRings:mgmt-client`) and
 `managementConsole.keyRings.dpop` (`KeyRings:mgmt-dpop`), holds a PEM key from a Secret, keys that a key management
-service holds, or both. A key a key management service holds signs every request the console makes, so the private key
-never reaches the pod
+service, a TPM or an HSM holds, or both. Such a key signs every request the console makes, so the private key never
+reaches the pod
 ([ADR-1479](../../docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md),
 [ADR-1485](../../docs/decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md)).
 A ring has these values:
 
 - `pemSecret`, the Secret holding `mgmt-client.pem` or `mgmt-dpop.pem`;
 - `remoteKeys`, a map from a key id (`kid`) to the key. The id is letters and digits separated by single `.`, `_` or
-  `-`, at most 64 characters, and a map cannot name one id twice. Each key has `provider` (`aws-kms`,
-  `azure-key-vault` or `google-cloud-kms`), `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic
-  curve key, `curve`.
+  `-`, at most 64 characters, and a map cannot name one id twice. Each key has `provider` (`aws-kms`, `azure-key-vault`,
+  `google-cloud-kms` or `key-ring`), `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic curve key,
+  `curve`.
 
 The `keyId` is the form the provider reads: an AWS KMS key or alias ARN, a Key Vault or Managed HSM key version
-identifier, or a Cloud KMS crypto key version name. A release whose client key is in AWS KMS and whose DPoP key is in a
-Secret:
+identifier, a Cloud KMS crypto key version name, or for `key-ring` `<store>/<key>`, such as `tpm/0x81000001`. A release
+whose client key is in AWS KMS and whose DPoP key is in a Secret:
 
 ```yaml
 managementConsole:
@@ -1071,6 +1077,43 @@ provider's section without a key-creation location: `SecretProtection__RemoteKey
 `SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix`, each `ncode-identity`. The console reads every key
 where the key's own identifier names it and creates none
 ([ADR-1474](../../docs/decisions/1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)).
+
+**Keys a TPM or an HSM holds.** A console remote key whose `provider` is `key-ring` names a key of the console's own key
+ring, `managementConsole.secretProtection.keyRing`, whose `stores` and `deviceResources` have the shape of the server's
+`secretProtection.remoteKeyProviders.keyRing` in
+[Tenant keys in a key management service](#tenant-keys-in-a-key-management-service), and its `keyId` is `<store>/<key>`
+under one of those stores. When a console remote key names `key-ring`, the chart renders each store as
+`SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__*`, which registers the console's key ring, and adds
+`deviceResources` to the limits of the console's container, so each console pod runs on a node that has the device;
+otherwise it renders neither. The server's pods never carry the console's stores or device, nor the console's pods the
+server's. `managementConsole.extraVolumes`, `extraVolumeMounts` and `extraEnv` supply the OpenSSL provider's module. A
+release whose client key is in a TPM:
+
+```yaml
+managementConsole:
+  keyRings:
+    client:
+      remoteKeys:
+        mgmt-client:
+          provider: key-ring
+          keyId: tpm/0x81000001
+          algorithm: ES256
+          secretType: ecc
+          keySizeBits: 256
+          curve: P-256
+    dpop:
+      pemSecret: identity-mgmt-dpop-key
+  secretProtection:
+    keyRing:
+      stores:
+        tpm:
+          provider: tpm2
+          keyUriTemplate: "handle:{key}"
+      deviceResources:
+        squat.ai/tpm: 1
+```
+
+`ci/management-console-key-ring-values.yaml` shows such a release.
 
 **Credentials.** The console has an identity of its own: `managementConsole.aws.webIdentity`, and under
 `managementConsole.secretProtection` `azureKeyVault.workloadIdentity` and `googleCloudKms.workloadIdentityFederation`,

@@ -27,5 +27,5 @@ applyTo: "frontend/**/*.{ts,tsx}"
   [ADR-1516](../../docs/decisions/1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md),
   the record that themes the frontends with NCode Brand's design system, for NCode Brand's rules; a bare `ADR-NNNN`
   names one of this repository's records. [`build/adr-index.ps1`](../../build/adr-index.ps1), which the `adr index`
-  stage of [`build/dod.ps1`](../../build/dod.ps1) runs, fails a bare number that names no record in `docs/decisions/`
-  and leaves unchecked a `<owner>/<repo> ADR-NNNN` citation whose line links into that repository.
+  stage of [`build/dod.ps1`](../../build/dod.ps1) runs, fails a bare number from 1000 that names no record in
+  `docs/decisions/` and leaves unchecked a `<owner>/<repo> ADR-NNNN` citation whose line links into that repository.

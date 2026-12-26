@@ -144,7 +144,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The document is pushed only when GHCR holds no manifest under the version, so a version is never pushed twice;
-      # either way the step outputs the digest GHCR holds.
+      # either way the step outputs the digest GHCR holds. A failed push is tried again, three tries in all, reading
+      # GHCR before each later try, as the template's publish-image.yml and publish-chart.yml retry theirs.
       - name: Push the OpenAPI document
         id: push
         shell: pwsh
@@ -153,20 +154,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repository = 'ncodegroup/openapi/ncode-identity-host'
-          $digest = & ./build/registry-tag-digest.ps1 -Repository $repository -Tag $env:VERSION -Username $env:ACTOR -Token $env:GH_TOKEN
+          # The push runs in the document's folder, so the registry's reader is called by its full path.
+          $reader = Join-Path $PWD 'build/registry-tag-digest.ps1'
+          function Get-TagDigest { & $reader -Repository $repository -Tag $env:VERSION -Username $env:ACTOR -Token $env:GH_TOKEN }
+          $digest = Get-TagDigest
           if ($digest) {
             "$($repository):$env:VERSION is published already, as ${digest}: nothing is pushed."
           } else {
+            # A failed push is tried again, $maxTries tries in all, reading the registry before each later try, since a
+            # push that failed may still have stored the version: that read is what makes a resend safe. Each wait is
+            # $delaySeconds seconds for each try so far, plus a random part of under 5 seconds. The template's
+            # publish-image.yml and publish-chart.yml retry their pushes in a loop of the same shape.
+            $maxTries = 3
+            $delaySeconds = 15
             Push-Location artifacts/openapi
             try {
-              oras push "ghcr.io/$($repository):$env:VERSION" --artifact-type application/vnd.oai.openapi+json v1.json:application/vnd.oai.openapi+json | Out-Host
-              if ($LASTEXITCODE) { throw "oras push failed with exit code $LASTEXITCODE for $repository." }
+              foreach ($try in 1..$maxTries) {
+                if ($try -gt 1) {
+                  Start-Sleep -Seconds ($delaySeconds * ($try - 1) + (Get-Random -Maximum 5))
+                  $digest = Get-TagDigest
+                  if ($digest) { "$($repository):$env:VERSION is in the registry after try $($try - 1), as ${digest}."; break }
+                }
+                oras push "ghcr.io/$($repository):$env:VERSION" --artifact-type application/vnd.oai.openapi+json v1.json:application/vnd.oai.openapi+json | Out-Host
+                if (-not $LASTEXITCODE) { break }
+                if ($try -eq $maxTries) { throw "oras push failed with exit code $LASTEXITCODE for $($repository):$env:VERSION, $maxTries times." }
+                "oras push failed with exit code $LASTEXITCODE for $($repository):$($env:VERSION): reading the registry again before try $($try + 1) of $maxTries."
+              }
             }
             finally {
               Pop-Location
             }
-            $digest = & ./build/registry-tag-digest.ps1 -Repository $repository -Tag $env:VERSION -Username $env:ACTOR -Token $env:GH_TOKEN
-            if (-not $digest) { throw "$($repository):$env:VERSION is missing after the push." }
+            if (-not $digest) {
+              $digest = Get-TagDigest
+              if (-not $digest) { throw "$($repository):$env:VERSION is missing after the push." }
+            }
           }
           "openapi=$digest" >> $env:GITHUB_OUTPUT
 

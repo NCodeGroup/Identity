@@ -4,6 +4,27 @@
   "type": "object",
   "additionalProperties": false,
   "definitions": {
+    "coordination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "in-process",
+            "resp",
+            "postgresql"
+          ]
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "connectionStringKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "awsWebIdentity": {
       "type": "object",
       "additionalProperties": false,
@@ -186,6 +207,10 @@
     "migrations"
   ],
   "properties": {
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 1
+    },
     "image": {
       "type": "object",
       "additionalProperties": false,
@@ -354,6 +379,9 @@
           ]
         }
       }
+    },
+    "coordination": {
+      "$ref": "#/definitions/coordination"
     },
     "database": {
       "type": "object",

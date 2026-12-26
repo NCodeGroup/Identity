@@ -556,12 +556,53 @@ migration Job sets its own environment and never receives that connection.
 {{- end }}
 {{ include "identity-directory.backendTls.env" . | trim }}
 {{ include "identity-directory.databaseEnv" (dict "scope" .Values.database "defaults" .Values.database "connectionStringName" "directory" "sectionName" "DirectoryDatabase") | trim }}
+{{ include "identity-directory.coordinationEnv" .Values.coordination | trim }}
 {{ include "identity-directory.kmsCredentials.awsEnv" $credentials | trim }}
 {{ include "identity-directory.kmsCredentials.azureEnv" $credentials | trim }}
 {{ include "identity-directory.kmsCredentials.googleEnv" $credentials | trim }}
 {{ include "identity-directory.telemetryEnv" . | trim }}
 {{- with .Values.extraEnv }}
 {{- toYaml . | nindent 0 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Whether a coordination scope shares its state between replicas: a provider other than in-process (ADR-1554). Takes the
+scope, such as .Values.coordination.
+*/}}
+{{- define "identity-directory.coordinationShared" -}}
+{{- if ne .provider "in-process" }}true{{ end }}
+{{- end }}
+
+{{/*
+The coordination environment entries of the directory container: the provider Coordination:Provider names and, for a
+networked provider, ConnectionStrings:coordination from the Secret the scope names (ADR-1510). Takes the scope.
+*/}}
+{{- define "identity-directory.coordinationEnv" -}}
+- name: Coordination__Provider
+  value: {{ .provider | quote }}
+{{- if .existingSecret }}
+- name: ConnectionStrings__coordination
+  valueFrom:
+    secretKeyRef:
+      name: {{ .existingSecret }}
+      key: {{ .connectionStringKey | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Refuses a coordination scope whose provider and Secret disagree: a networked provider without the Secret that holds its
+connection string, or a Secret for the in-process provider, which connects to nothing. Takes a dict with the scope's
+values path as path and the scope as scope. Rendered for its side effect only.
+*/}}
+{{- define "identity-directory.coordinationValidate" -}}
+{{- $scope := .scope }}
+{{- $shared := include "identity-directory.coordinationShared" $scope }}
+{{- if and $shared (not $scope.existingSecret) }}
+{{- fail (printf "%s.existingSecret must name the Secret that holds the connection string of the %s provider." .path $scope.provider) }}
+{{- end }}
+{{- if and (not $shared) $scope.existingSecret }}
+{{- fail (printf "%s.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path) }}
 {{- end }}
 {{- end }}
 
@@ -600,6 +641,10 @@ Refuses a directory the host would refuse, before anything is applied. Rendered 
 {{- end }}
 {{- if or (lt $lifetimeSeconds 60) (gt $lifetimeSeconds 3600) (and (eq $lifetimeSeconds 3600) (regexMatch "[1-9]" $fraction)) }}
 {{- fail (printf "tokenLifetime must be between 00:01:00 and 01:00:00: %s is outside the range the directory accepts." .Values.tokenLifetime) }}
+{{- end }}
+{{- include "identity-directory.coordinationValidate" (dict "path" "coordination" "scope" .Values.coordination) }}
+{{- if and (gt (int .Values.replicaCount) 1) (not (include "identity-directory.coordinationShared" .Values.coordination)) }}
+{{- fail "replicaCount above 1 requires coordination.provider resp or postgresql: replicas share their coordination state through it." }}
 {{- end }}
 {{- $keys := .Values.keys }}
 {{- if and (not $keys.pemSecret) (not $keys.remoteKeys) }}

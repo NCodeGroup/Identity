@@ -1,7 +1,10 @@
 # Default values for the ncode-identity-directory chart. Secrets are never values: the chart references Secrets the
 # operator creates, by name.
 
-# The global directory runs one replica: it keeps its single-use state in process.
+# The number of replicas. More than one requires coordination.provider resp or postgresql (ADR-1554), because replicas
+# share their coordination state through it.
+replicaCount: 1
+
 image:
   repository: ghcr.io/ncodegroup/ncode-identity-directory
   # Defaults to the chart's appVersion.
@@ -80,6 +83,18 @@ backup:
 telemetry:
   # The OTLP collector's absolute URL (OTEL_EXPORTER_OTLP_ENDPOINT). Empty sets none.
   otlpEndpoint: ""
+
+# Coordination (ADR-1510, ADR-1554): the provider that holds the state every replica sees, such as single-use records.
+# in-process keeps it in the pod, so the release runs one replica; resp, a Valkey server, and postgresql, a PostgreSQL
+# database, share it between replicas and connect with the connection string in existingSecret. More than one replica
+# requires resp or postgresql.
+coordination:
+  # Coordination:Provider: in-process, resp or postgresql.
+  provider: in-process
+  # A Secret holding ConnectionStrings:coordination under connectionStringKey. Required by resp and postgresql, and
+  # refused with in-process, which connects to nothing.
+  existingSecret: ""
+  connectionStringKey: connection-string
 
 # The directory's own Postgres database (ConnectionStrings:directory), as the runtime role. Required: name either
 # existingSecret, a Secret holding the finished Npgsql connection string, or parts.existingSecret, a Secret holding the

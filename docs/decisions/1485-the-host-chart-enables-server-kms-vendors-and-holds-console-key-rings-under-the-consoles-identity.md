@@ -86,9 +86,21 @@ identity of its own in the server's shapes.**
    console identity. The schema refuses an unknown provider, a missing field, `keySizeBits` below 1, and a `kid` that is
    not letters and digits separated by single `.`, `_` or `-` and at most 64 characters, so a `kid` never contains the
    `__` configuration separator and is a valid environment variable name.
-10. **The vendors are closed in the chart.** `aws-kms`, `azure-key-vault` and `google-cloud-kms` are the vendors whose
-    sections and credentials the chart renders and the images register, so another vendor needs a chart change
+10. **The providers are closed in the chart.** `aws-kms`, `azure-key-vault` and `google-cloud-kms`, whose sections and
+    credentials the chart renders, and the server's key ring, `key-ring`, whose stores it renders, are the providers the
+    chart registers, so another provider needs a chart change
     ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+11. **The server's key ring.** `secretProtection.remoteKeyProviders.keyRing.stores`, a map from a store's name to
+    `provider`, `keyUriTemplate` and the optional `publicKeyUriTemplate` and `maxConcurrency`, renders
+    `SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__*`, which registers the key ring of the operating
+    system's key stores, a TPM or an HSM that an OpenSSL provider reaches; an empty map renders nothing, so the map is
+    the key ring's switch. `keyRing.deviceResources` adds the extended resources a device plugin advertises to the
+    limits of the Deployment's container, so a pod reaches the device without a `hostPath` volume and keeps the
+    restricted Pod Security Standard; the Jobs carry the stores' settings and request no device, because only the
+    Deployment's pods use a tenant's key. The schema refuses a store name that is not lowercase letters and digits in
+    groups separated by single hyphens, a store without `provider` or `keyUriTemplate`, a key URI template without
+    exactly one `{key}` or with a `pin-value`, and a `maxConcurrency` below 1; the chart refuses `deviceResources`
+    without a store. A console remote key names one of the three cloud vendors.
 
 ## Options considered
 
@@ -108,8 +120,10 @@ identity of its own in the server's shapes.**
   `cell.name` is required.
 - **A list of remote keys with a `kid` field.** Rejected: a map cannot name one id twice, and the list can.
 - **Copies of the server's credential helpers.** Rejected: two renderings of one shape drift.
-- **Chosen:** an `enabled` switch per server vendor, a key ring map with a PEM Secret and remote keys for the console,
-  and a console identity rendered by the shared helpers.
+- **A `hostPath` volume for the key ring's device.** Rejected: the restricted Pod Security Standard refuses it, and a
+  device plugin's extended resource also schedules each pod onto a node that has the device.
+- **Chosen:** an `enabled` switch per server vendor, a store map and device resources for the server's key ring, a key
+  ring map with a PEM Secret and remote keys for the console, and a console identity rendered by the shared helpers.
 
 ## Consequences
 
@@ -124,6 +138,8 @@ identity of its own in the server's shapes.**
 - A remote DPoP key costs a KMS signature per proof, so the DPoP ring usually keeps its PEM Secret.
 - `ci/bind-only-remote-key-providers-values.yaml` and the `Host chart` workflow check a bind-only release and every
   refusal.
+- A release reaches a TPM or an HSM only through a device plugin and an image or volume that holds the OpenSSL
+  provider's module; `ci/key-ring-values.yaml` checks such a release.
 
 ## References
 

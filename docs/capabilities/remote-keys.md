@@ -238,13 +238,15 @@ The cell names itself through `Cell:Name` and tunes the sweep ([Orphaned keys](#
 | `SweepInterval`                          | one day     | How often the sweep runs: at least one minute, at most the timer maximum.                                                         |
 | `SweepGracePeriod`                       | one day     | How old a key is before the sweep may destroy it: between one hour and 365 days.                                                  |
 
-The reference host's Helm chart configures them with the `secretProtection.remoteKeyProviders` values
-(`awsKms.enabled`, `region` and `pendingWindowInDays`, `azureKeyVault.enabled`, `vaultUri` and `hardwareProtected`,
-`googleCloudKms.enabled`, `keyRing` and `hardwareProtected`) and the `secretProtection.remoteKeys` values
-(`sweepEnabled`, `sweepInterval` and `sweepGracePeriod`). The chart sets `Cell:Name` from `cell.name`, which the host
-uses as the tag of the keys it creates. It registers a provider whose `enabled` is `true` and renders
-its location only when set, so a release binds keys without creating any, and mounts that vendor's workload identity
-into the pods
+The reference host's Helm chart configures them with the `secretProtection.remoteKeyProviders` values (`awsKms.enabled`,
+`region` and `pendingWindowInDays`, `azureKeyVault.enabled`, `vaultUri` and `hardwareProtected`,
+`googleCloudKms.enabled`, `keyRing` and `hardwareProtected`, and the key ring's `keyRing.stores` and
+`keyRing.deviceResources`) and the `secretProtection.remoteKeys` values (`sweepEnabled`, `sweepInterval` and
+`sweepGracePeriod`). The chart sets `Cell:Name` from `cell.name`, which the host uses as the tag of the keys it creates.
+It registers a provider whose `enabled` is `true` and renders its location only when set, so a release binds keys
+without creating any, and mounts that vendor's workload identity into the pods; it registers the key ring when
+`keyRing.stores` names a store, and the Deployment's pods request the device that `keyRing.deviceResources` names from a
+device plugin
 ([ADR-1485](../decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md));
 see the chart README's
 [Tenant keys in a key management service](../../charts/ncode-identity-host/README.md#tenant-keys-in-a-key-management-service).

@@ -173,7 +173,7 @@ jobs:
                 oras push "ghcr.io/$($repository):$env:VERSION" --artifact-type application/vnd.oai.openapi+json v1.json:application/vnd.oai.openapi+json | Out-Host
                 if (-not $LASTEXITCODE) { break }
                 if ($try -eq $maxTries) { throw "oras push failed with exit code $LASTEXITCODE for $repository, $maxTries times." }
-                "oras push failed with exit code $LASTEXITCODE for $($repository):$env:VERSION: reading the registry again before try $($try + 1) of $maxTries."
+                "oras push failed with exit code $LASTEXITCODE for $($repository):${env:VERSION}: reading the registry again before try $($try + 1) of $maxTries."
               }
             }
             finally {

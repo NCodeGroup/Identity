@@ -6,22 +6,21 @@
 
 ## Context
 
-The project template's [`csharp-tests.instructions.md`](../../.github/instructions/csharp-tests.instructions.md) says
-to dispose a real service provider with `await using`: a synchronous `Dispose()` of a `ServiceProvider` throws
-`InvalidOperationException` for a service it holds that implements only `IAsyncDisposable`, and calls `Dispose()`,
-never `DisposeAsync()`, on one that implements both. The forces:
+The project template's [`csharp-tests.instructions.md`](../../.github/instructions/csharp-tests.instructions.md) says to
+dispose a real service provider with `await using`: a synchronous `Dispose()` of a `ServiceProvider` throws
+`InvalidOperationException` for a service it holds that implements only `IAsyncDisposable`, and calls `Dispose()`, never
+`DisposeAsync()`, on one that implements both. The forces:
 
 - **Review alone does not hold the rule.** A `using` without `await` reads as ordinary code and passes review, and
   before this rule the test projects held more than a thousand synchronous disposals of asynchronously disposable
   values: service providers, `WebApplicationFactory` hosts, database contexts and connections, streams and writers.
 - **A banned API reaches only an explicit call.** A banned-API entry for `ServiceProvider.Dispose`
-  ([project-template ADR-0102](project-template/0102-disallowed-apis-are-banned-at-build-time.md)) reports a call to
-  it, never the disposal that a `using` declaration or statement makes.
-- **The hazard is every asynchronously disposable type.** `AsyncServiceScope`, a host, a `DbContext` and a `Stream`
-  each give asynchronous code a `DisposeAsync()` to call, and a list of types would need upkeep as the tests take
-  packages.
-- **A test is free to be asynchronous.** xUnit runs a test method that returns `Task`, and xUnit v2 calls a test
-  class's `IAsyncLifetime.DisposeAsync()`, never its `IAsyncDisposable.DisposeAsync()`.
+  ([project-template ADR-0102](project-template/0102-disallowed-apis-are-banned-at-build-time.md)) reports a call to it,
+  never the disposal that a `using` declaration or statement makes.
+- **The hazard is every asynchronously disposable type.** `AsyncServiceScope`, a host, a `DbContext` and a `Stream` each
+  give asynchronous code a `DisposeAsync()` to call, and a list of types would need upkeep as the tests take packages.
+- **A test is free to be asynchronous.** xUnit runs a test method that returns `Task`, and xUnit v2 calls a test class's
+  `IAsyncLifetime.DisposeAsync()`, never its `IAsyncDisposable.DisposeAsync()`.
 - **The packages dispose synchronously where they must.** The code under `src/` and `hosts/` disposes streams and JSON
   writers in synchronous members, which have no `await` to give.
 - **NCodeGroup/Jose holds the same rule.** Its analyzer reports the same disposals as `NCJ0007`
@@ -42,8 +41,11 @@ never `DisposeAsync()`, on one that implements both. The forces:
 3. **A test class disposes in `IAsyncLifetime.DisposeAsync()`.** A test class that holds such a value implements
    `IAsyncLifetime` and awaits the value's `DisposeAsync()` there; its synchronous `Dispose()` disposes only what is
    synchronously disposable.
-4. **Exceptions.** A test that checks a type's synchronous `Dispose()` itself disables `NCID0007` at that call with a
-   `#pragma warning disable NCID0007` and `restore` pair and a comment that gives the reason.
+4. **Exceptions.** Three disposals stay synchronous, and each disables `NCID0007` at that line with a
+   `#pragma warning disable NCID0007` and `restore` pair and a comment that gives the reason: a test that checks a
+   type's synchronous `Dispose()` itself, a mock setup or verification of `Dispose()`, whose expression tree the
+   analyzer reads as a call, and a disposal inside a synchronous framework override such as
+   `WebApplicationFactory<T>.ConfigureWebHost`, which has no `await` to give.
 5. **One rule, one number.** The rule carries the number that NCodeGroup/Jose's copy carries after its prefix, as
    `NCJ0007` does, and its analyzer is the same code under this repository's namespace and identifier.
 

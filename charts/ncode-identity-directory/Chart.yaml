@@ -1,9 +1,9 @@
 apiVersion: v2
 name: ncode-identity-directory
 description: >-
-  NCode.Identity.OpenId.GlobalDirectory.Host, the global directory of a platform of cells, as a single-replica,
-  non-root deployment behind an ingress. It reserves tenant and team identifiers platform-wide, places each tenant in a
-  cell, publishes team documents and issues the cells' tokens.
+  NCode.Identity.OpenId.GlobalDirectory.Host, the global directory of a platform of cells, as a non-root deployment of
+  replicaCount replicas behind an ingress. It reserves tenant and team identifiers platform-wide, places each tenant in
+  a cell, publishes team documents and issues the cells' tokens.
 type: application
 # The release's version, which version.json holds; the Definition of Done's chart versions stage keeps both equal
 # to it (ADR-1505).

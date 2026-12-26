@@ -85,7 +85,7 @@ jobs:
 
       # A helper that renders nothing leaves a whitespace-only line where a template includes it with nindent, and
       # every GitOps diff and kubectl diff of the release shows it, so each template guards such an include
-      # (.github/instructions/charts.instructions.md, issue #868).
+      # (.github/instructions/charts.instructions.md).
       - name: Render no whitespace-only line
         run: |
           for values in "$CHART"/ci/*-values.yaml; do
@@ -283,6 +283,18 @@ jobs:
             || ! grep -q 'mountPath: /etc/ncode-identity/coordination-ca' <<< "$ca" \
             || ! grep -q 'name: directory-valkey-ca' <<< "$ca" || grep -q 'coordination-ca' <<< "$parts"; then
             echo "::error::A release that names the authorities of its server's certificate must mount them and pass their path."
+            exit 1
+          fi
+          # From a Secret, the authority is mounted and its path passed the same way.
+          ca_secret=$(helm template release "$CHART" --values "$CHART/ci/high-availability-values.yaml" \
+            --set coordination.existingSecret= --set coordination.parts.existingSecret=directory-valkey \
+            --set coordination.parts.caCertificates.existingSecret=directory-valkey-ca \
+            --show-only templates/deployment.yaml)
+          if ! grep -q 'secretName: directory-valkey-ca' <<< "$ca_secret" \
+            || ! grep -q 'mountPath: /etc/ncode-identity/coordination-ca' <<< "$ca_secret" \
+            || ! grep -q 'name: CoordinationConnection__CaCertificatesPath' <<< "$ca_secret" \
+            || ! grep -q 'value: "/etc/ncode-identity/coordination-ca/ca.crt"' <<< "$ca_secret"; then
+            echo "::error::A release that names the authorities of its server's certificate in a Secret must mount them and pass their path."
             exit 1
           fi
 

@@ -91,7 +91,7 @@ jobs:
 
       # A helper that renders nothing leaves a whitespace-only line where a template includes it with nindent, and
       # every GitOps diff and kubectl diff of the release shows it, so each template guards such an include
-      # (.github/instructions/charts.instructions.md, issue #868).
+      # (.github/instructions/charts.instructions.md).
       - name: Render no whitespace-only line
         run: |
           for values in "$CHART"/ci/*-values.yaml; do

@@ -103,6 +103,7 @@ The Host header the probes send: probes.host, or else the first allowed host.
 {{/*
 Whether a coordination scope shares its state between replicas: a provider other than in-process (ADR-1554). Takes the
 scope, such as .Values.coordination.
+Its twin, identity-directory.coordinationShared in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationShared" -}}
 {{- if ne .provider "in-process" }}true{{ end }}
@@ -113,6 +114,7 @@ The coordination environment entries of a host container: the provider Coordinat
 networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
 as a CoordinationConnection entry from the key its *Key value names, with the path of the authorities that
 coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationEnv in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationEnv" -}}
 - name: Coordination__Provider
@@ -144,6 +146,7 @@ coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope
 {{/*
 The volume mount of the authorities that sign a coordination server's certificate, which the scope's
 parts.caCertificates names, at /etc/ncode-identity/coordination-ca (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationVolumeMounts in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationVolumeMounts" -}}
 {{- $ca := .parts.caCertificates }}
@@ -157,6 +160,7 @@ parts.caCertificates names, at /etc/ncode-identity/coordination-ca (ADR-1510). T
 {{/*
 The volume of the authorities that sign a coordination server's certificate: the key of the Secret or the ConfigMap that
 the scope's parts.caCertificates names, as ca.crt (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationVolumes in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationVolumes" -}}
 {{- $ca := .parts.caCertificates }}
@@ -167,7 +171,7 @@ the scope's parts.caCertificates names, as ca.crt (ADR-1510). Takes the scope.
     items:
       - key: {{ $ca.key }}
         path: ca.crt
-    defaultMode: 0444
+    defaultMode: 0440
 {{- else if and .parts.existingSecret $ca.existingConfigMap }}
 - name: coordination-ca
   configMap:
@@ -184,6 +188,7 @@ Refuses a coordination scope whose provider and Secrets disagree: a networked pr
 connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; parts
 the provider can't connect with; or authorities of the server's certificate without parts, or in both a Secret and a
 ConfigMap. Takes a dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
+Its twin, identity-directory.coordinationValidate in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationValidate" -}}
 {{- $scope := .scope }}

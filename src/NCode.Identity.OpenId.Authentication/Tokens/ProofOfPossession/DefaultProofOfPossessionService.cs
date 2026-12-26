@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Http;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
@@ -200,11 +201,7 @@ internal class DefaultProofOfPossessionService(
                 );
             }
 
-            var certificateHash = SHA256.HashData(certificate.Certificate.RawData);
-            var thumbprint = BinaryTextEncoding.EncodeToString(
-                certificateHash,
-                BinaryTextFormat.Base64UrlStrict
-            );
+            var thumbprint = ComputeCertificateThumbprint(certificate.Certificate);
             if (
                 !string.Equals(
                     thumbprint,
@@ -315,7 +312,19 @@ internal class DefaultProofOfPossessionService(
                 .AsException();
         }
 
-        var certificateHash = SHA256.HashData(certificate.Certificate.RawData);
+        return ComputeCertificateThumbprint(certificate.Certificate);
+    }
+
+    /// <summary>
+    /// Computes the <c>x5t#S256</c> thumbprint of a certificate: the base64url SHA-256 of its DER (RFC 8705 §3.1), hashed
+    /// from the certificate's own buffer, so no copy of its DER is made.
+    /// </summary>
+    /// <param name="certificate">The client certificate.</param>
+    /// <returns>The base64url thumbprint.</returns>
+    private static string ComputeCertificateThumbprint(X509Certificate2 certificate)
+    {
+        Span<byte> certificateHash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(certificate.RawDataMemory.Span, certificateHash);
         return BinaryTextEncoding.EncodeToString(certificateHash, BinaryTextFormat.Base64UrlStrict);
     }
 }

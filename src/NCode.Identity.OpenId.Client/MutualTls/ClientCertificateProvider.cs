@@ -69,6 +69,7 @@ internal class ClientCertificateProvider(
         }
 
         var now = TimeProvider.GetUtcNow();
+        Span<byte> certificateHash = stackalloc byte[SHA256.HashSizeInBytes];
         foreach (var key in KeyRingProvider.GetKeyRing(keyRing).OfType<AsymmetricSecretKey>())
         {
             if (key is not (RsaSecretKey or EccSecretKey) || !key.HasCertificate)
@@ -77,7 +78,7 @@ internal class ClientCertificateProvider(
             if (string.Equals(key.Metadata.Use, SecretKeyUses.Encryption, StringComparison.Ordinal))
                 continue;
 
-            var certificateHash = SHA256.HashData(key.CertificateRawData.Value.Span);
+            SHA256.HashData(key.CertificateRawData.Value.Span, certificateHash);
             var thumbprint = BinaryTextEncoding.EncodeToString(
                 certificateHash,
                 BinaryTextFormat.HexUpper

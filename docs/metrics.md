@@ -190,8 +190,8 @@ served from the cache records nothing. The token endpoint call itself is also `S
 ### `ncode.identity.bff.session_store.operation.duration`
 
 Histogram, unit `s`, meter `NCode.Identity.Bff`. Recorded for each operation the BFF performs against its
-`IBffSessionStore`, whichever store is registered. The default store is built on NCode.Coordination's records, sets and
-leases, and one session store operation may be several round trips to the coordination provider.
+`IBffSessionStore`, whichever store is registered. The default store is built on NCode.Coordination's records,
+transactions and leases, and one session store operation may be several round trips to the coordination provider.
 
 | Attribute                                    | Values                                                                                                                                                                                          |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

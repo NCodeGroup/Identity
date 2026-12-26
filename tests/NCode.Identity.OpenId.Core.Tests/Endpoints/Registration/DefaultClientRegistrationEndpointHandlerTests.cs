@@ -1685,7 +1685,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
         {
             TenantId = "tenant-1",
             GrantType = OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-            GrantKey = "registration-token",
+            HashedKey = "registration-token",
         };
         var mockCryptoService = CreateStrictMock<ICryptoService>();
         mockCryptoService.Setup(x => x.GenerateUrlSafeSecret(32)).Returns(token).Verifiable();
@@ -1695,7 +1695,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
                 x.CreateGrantId(
                     "tenant-1",
                     OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-                    "registration-token"
+                    token
                 )
             )
             .Returns(grantId)
@@ -1751,7 +1751,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
         {
             TenantId = "tenant-1",
             GrantType = OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-            GrantKey = "registration-token",
+            HashedKey = "registration-token",
         };
         var mockCryptoService = CreateStrictMock<ICryptoService>();
         mockCryptoService.Setup(x => x.GenerateUrlSafeSecret(32)).Returns(token).Verifiable();
@@ -1761,7 +1761,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
                 x.CreateGrantId(
                     "tenant-1",
                     OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-                    "registration-token"
+                    token
                 )
             )
             .Returns(grantId)

@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Mail</RootNamespace>
+        <Description>Outbound mail for NCode.Identity: the sender queues each message's model as a background job, and every delivery attempt composes the message from the model through its registered composer and hands it to the host's one mail transport.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Mail.Mime</RootNamespace>
+        <Description>The MIME form of NCode.Identity's outbound mail: the IMimeMessageFactory that builds a MIME message from a mail message, and the base on which a MIME transport, such as SMTP or Amazon SES, sends it.</Description>
     </PropertyGroup>
 
     <ItemGroup>

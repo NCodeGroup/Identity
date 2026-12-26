@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
-namespace NCode.Identity.OpenId.Host.Database.Tests;
+namespace NCode.Identity.Persistence.Tests;
 
 public sealed class ExpandOnlyRuleTests
 {
@@ -762,26 +762,6 @@ public sealed class ExpandOnlyRuleTests
         var violations = ExpandOnlyRule.Check(new DoublyMarkedSql());
 
         Assert.Equal(["It carries both [ExpandMigration] and [ContractMigration]."], violations);
-    }
-
-    #endregion
-
-    #region Host Migration Tests
-
-    public static TheoryData<string> HostMigrations => HostMigrationCatalog.GetNames();
-
-    [Theory]
-    [MemberData(nameof(HostMigrations))]
-    public void HostMigration_WhenChecked_KeepsThePreviousReleaseWorking(string migrationName)
-    {
-        var migration = HostMigrationCatalog.Create(migrationName);
-
-        var violations = ExpandOnlyRule.Check(migration);
-
-        Assert.True(
-            violations.Count == 0,
-            $"{migrationName}: {string.Join(" ", violations)} See ADR-1180."
-        );
     }
 
     #endregion

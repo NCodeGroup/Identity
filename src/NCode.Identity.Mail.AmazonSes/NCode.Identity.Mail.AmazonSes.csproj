@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Mail.AmazonSes</RootNamespace>
+        <Description>The opt-in Amazon SES transport of NCode.Identity's outbound mail, which sends each message's MIME form through the Amazon Simple Email Service API.</Description>
     </PropertyGroup>
 
     <ItemGroup>

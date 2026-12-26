@@ -1,10 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Contexts;
@@ -21,7 +20,9 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     private const string TenantId = "tenant-1";
     private const string GrantType = "authorization_code";
     private const string GrantKey = "grant-key";
-    private const string HashedKey = "hashed";
+
+    // The Base64 SHA-256 hash of the UTF-8 bytes of "tenant-1~~grant-key".
+    private const string HashedKey = "iJKFPlZXtr6l3M7NoTbK8YaOyOulm9FHsI7A1E4wolc=";
 
     public DefaultPersistedGrantServiceTests()
     {
@@ -110,23 +111,8 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
     }
 
-    private void SetupHashValue() =>
-        MockCryptoService
-            .Setup(x =>
-                x.HashValue(
-                    It.IsAny<string>(),
-                    HashAlgorithmName.SHA256,
-                    BinaryEncodings.Base64,
-                    It.IsAny<Encoding?>()
-                )
-            )
-            .Returns(HashedKey)
-            .Verifiable();
-
     private void SetupLookup(PersistedGrant envelope)
     {
-        SetupHashValue();
-
         SetupStoreManager();
 
         MockGrantStore
@@ -137,8 +123,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
 
     private void SetupLookupSequence(params PersistedGrant[] envelopes)
     {
-        SetupHashValue();
-
         SetupStoreManager();
 
         var sequence = MockGrantStore.SetupSequence(x =>
@@ -265,6 +249,40 @@ public class DefaultPersistedGrantServiceTests : BaseTests
             )
             .ReturnsAsync(2L)
             .Verifiable(times);
+
+    #endregion
+
+    #region CreateGrantId Tests
+
+    [Fact]
+    public void CreateGrantId_WhenTheKeyIsText_CarriesTheHashOfTheTenantAndTheKey()
+    {
+        var grantId = Service.CreateGrantId(TenantId, GrantType, GrantKey);
+
+        Assert.Equal(TenantId, grantId.TenantId);
+        Assert.Equal(GrantType, grantId.GrantType);
+        Assert.Equal(HashedKey, grantId.HashedKey);
+    }
+
+    [Fact]
+    public void CreateGrantId_WhenTheKeyIsASecret_CarriesTheSameHashAsItsText()
+    {
+        using var grantKey = Secret.Create<char>(GrantKey);
+
+        var grantId = Service.CreateGrantId(TenantId, GrantType, grantKey);
+
+        Assert.Equal(TenantId, grantId.TenantId);
+        Assert.Equal(GrantType, grantId.GrantType);
+        Assert.Equal(HashedKey, grantId.HashedKey);
+    }
+
+    [Fact]
+    public void CreateGrantId_WhenTheTenantDiffers_CarriesAnotherHash()
+    {
+        var grantId = Service.CreateGrantId("tenant-2", GrantType, GrantKey);
+
+        Assert.NotEqual(HashedKey, grantId.HashedKey);
+    }
 
     #endregion
 
@@ -457,7 +475,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     [Fact]
     public async Task SetRevokedOnceAsync_WhenTheGrantIsUnknown_ReturnsFalse()
     {
-        SetupHashValue();
         SetupStoreManager();
         MockGrantStore
             .Setup(x => x.GetOrDefaultAsync(GrantType, HashedKey, It.IsAny<CancellationToken>()))
@@ -592,7 +609,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     [Fact]
     public async Task RevokeSessionOnceAsync_WhenTheGrantIsUnknown_ReturnsNull()
     {
-        SetupHashValue();
         SetupStoreManager();
         MockGrantStore
             .Setup(x => x.GetOrDefaultAsync(GrantType, HashedKey, It.IsAny<CancellationToken>()))
@@ -617,7 +633,10 @@ public class DefaultPersistedGrantServiceTests : BaseTests
 
         var result = await Service.RevokeSessionOnceAsync<string>(
             OpenIdContext,
-            Service.CreateGrantId("tenant-2", GrantType, GrantKey),
+            CreateGrantId() with
+            {
+                TenantId = "tenant-2",
+            },
             DateTimeOffset.UtcNow,
             CancellationToken.None
         );
@@ -963,7 +982,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     public async Task AddToRefreshTokenLineageOrDefault_WhenAGrantOfTheLineageIsActive_UpdatesItAndStoresTheGrant()
     {
         var active = CreateEnvelope();
-        SetupHashValue();
         SetupStoreManager();
         SetupSerialize();
         MockCryptoService
@@ -1031,7 +1049,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     public async Task AddToRefreshTokenLineageOrDefault_WhenTheSaveLosesARace_ReadsTheLineageAgain()
     {
         var active = CreateEnvelope();
-        SetupHashValue();
         SetupStoreManager();
         SetupSerialize();
         MockCryptoService

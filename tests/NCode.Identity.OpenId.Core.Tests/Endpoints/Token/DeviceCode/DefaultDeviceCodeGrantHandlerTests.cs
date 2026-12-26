@@ -62,7 +62,7 @@ public class DefaultDeviceCodeGrantHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.DeviceCode,
-            GrantKey = DeviceCodeValue,
+            HashedKey = DeviceCodeValue,
         };
 
     private static SubjectAuthentication CreateSubjectAuthentication() =>

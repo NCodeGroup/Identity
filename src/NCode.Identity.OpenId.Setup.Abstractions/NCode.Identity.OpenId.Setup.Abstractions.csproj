@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Setup</RootNamespace>
+        <Description>The contracts of NCode.Identity's instance setup: the setup, setup-token, administrator-recovery and sign-in-recovery services, the setup wizard's requests and responses, and the SetupOptions with their root, automation, wizard, management console and recovery sections.</Description>
     </PropertyGroup>
 
     <ItemGroup>

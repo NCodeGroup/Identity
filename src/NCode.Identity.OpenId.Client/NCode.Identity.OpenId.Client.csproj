@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.OpenId.Client</RootNamespace>
+        <Description>An OAuth 2.0 and OpenID Connect protocol client for server-side callers, built on NCode.Identity's JOSE stack: provider metadata and key set resolution, client authentication including mutual TLS, authorization requests with PAR, token and token revocation requests, DPoP proofs and nonces, ID-token and logout-token validation, and validation of another issuer's access tokens.</Description>
     </PropertyGroup>
 
     <ItemGroup>

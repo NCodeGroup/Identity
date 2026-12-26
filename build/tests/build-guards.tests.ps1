@@ -111,6 +111,8 @@ try {
     $source = '<ItemGroup><Compile Include="Guard.cs" /></ItemGroup>'
     $intermediate = '<PropertyGroup><BaseIntermediateOutputPath>obj\</BaseIntermediateOutputPath></PropertyGroup>'
     $generated = '<ItemGroup><Compile Include="obj\Generated.cs" /></ItemGroup>'
+    $description = '<PropertyGroup><Description>A package the guards check.</Description></PropertyGroup>'
+    $sdkDescription = '<PropertyGroup><PackageDescription>Package Description</PackageDescription></PropertyGroup>'
     $target = 'RequirePackingFollowsFolder'
     # Every src project of the cases below has a readme, apart from the one in its own folder that has none.
     $null = [System.IO.Directory]::CreateDirectory((Join-Path $fixtureRoot 'src' 'Guard'))
@@ -120,8 +122,10 @@ try {
     Assert-Refuses 'a src project without a README.md is refused' $target 'src' @($source) 'add README.md beside the project file (ADR-1501)' 'NoReadme'
     Assert-Refuses 'a src project without code of its own is refused' $target 'src' @() 'every package carries code of its own: add the code'
     Assert-Refuses 'a src project whose only code is generated under obj is refused' $target 'src' @($intermediate, $generated) 'every package carries code of its own: add the code'
-    Assert-Passes 'a src project that leaves packing unset passes' $target 'src' @($source)
-    Assert-Passes 'a src project with code beside generated code passes' $target 'src' @($intermediate, $generated, $source)
+    Assert-Refuses 'a src project without a description is refused' $target 'src' @($source) 'every package carries a description of its own'
+    Assert-Refuses 'a src project with the SDK default description is refused' $target 'src' @($sdkDescription, $source) 'every package carries a description of its own'
+    Assert-Passes 'a src project that leaves packing unset passes' $target 'src' @($description, $source)
+    Assert-Passes 'a src project with code beside generated code passes' $target 'src' @($description, $intermediate, $generated, $source)
     Assert-Passes 'a tests project that does not pack passes' $target 'tests' @($notPackable)
 }
 finally {

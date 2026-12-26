@@ -22,5 +22,6 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.RateLimit.get -> NC
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.RefreshTokenLease.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.Session.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.SessionIndex.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.SessionWrite.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.TeamSettingsReconciliationLease.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.TenantTransferKey.get -> NCode.Coordination.FeatureRequirement!

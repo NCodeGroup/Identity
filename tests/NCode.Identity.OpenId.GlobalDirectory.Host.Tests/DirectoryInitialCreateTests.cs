@@ -3,7 +3,7 @@
 
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Migrations;
-using NCode.Identity.OpenId.Host.Database;
+using NCode.Identity.Persistence;
 using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Host.Tests;
@@ -24,15 +24,26 @@ public sealed class DirectoryInitialCreateTests
             )
             .OrderBy(type => type.FullName, StringComparer.Ordinal);
 
-    private static Migration CreateInitialCreate()
+    private static Migration CreateMigration(string migrationName)
     {
         var type = typeof(DirectoryDatabase).Assembly.GetType(
-            $"{MigrationsNamespace}.{InitialCreate}",
+            $"{MigrationsNamespace}.{migrationName}",
             throwOnError: true
         )!;
         var migration = (Migration)Activator.CreateInstance(type)!;
         migration.ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";
         return migration;
+    }
+
+    public static TheoryData<string> DirectoryMigrations
+    {
+        get
+        {
+            var data = new TheoryData<string>();
+            foreach (var type in GetMigrationTypes())
+                data.Add(type.Name);
+            return data;
+        }
     }
 
     #region DirectoryMigrations Tests
@@ -56,7 +67,7 @@ public sealed class DirectoryInitialCreateTests
     [Fact]
     public void InitialCreate_WhenRead_ChangesNoData()
     {
-        var migration = CreateInitialCreate();
+        var migration = CreateMigration(InitialCreate);
 
         var dataChanges = ExpandOnlyRule.FindDataChanges([
             .. migration.UpOperations,
@@ -66,14 +77,20 @@ public sealed class DirectoryInitialCreateTests
         Assert.True(dataChanges.Count == 0, string.Join(" ", dataChanges));
     }
 
-    [Fact]
-    public void InitialCreate_WhenRead_OnlyExpands()
+    #endregion
+
+    #region Expand-Only Tests
+
+    [Theory]
+    [MemberData(nameof(DirectoryMigrations))]
+    public void DirectoryMigration_WhenChecked_KeepsThePreviousReleaseWorking(string migrationName)
     {
-        var migration = CreateInitialCreate();
+        var migration = CreateMigration(migrationName);
 
-        var contracting = ExpandOnlyRule.FindContractingOperations(migration.UpOperations);
+        var violations = ExpandOnlyRule.Check(migration);
+        var violationText = string.Join(" ", violations);
 
-        Assert.True(contracting.Count == 0, string.Join(" ", contracting));
+        Assert.True(violations.Count == 0, $"{migrationName}: {violationText} See ADR-1180.");
     }
 
     #endregion

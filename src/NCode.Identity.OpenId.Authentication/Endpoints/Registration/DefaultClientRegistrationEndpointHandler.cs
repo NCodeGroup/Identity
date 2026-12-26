@@ -413,12 +413,11 @@ internal class DefaultClientRegistrationEndpointHandler(
             Payload = new RegistrationAccessTokenGrant { ClientId = clientId },
         };
 
-        // The grant is keyed by a hash of the token's text, which the persisted-grant service takes as a string.
-        var grantKey = registrationAccessToken.Reveal().ToString();
+        // The grant is keyed by a hash of the token's characters, which never become a string. See ADR-1050.
         var registrationGrantId = PersistedGrantService.CreateGrantId(
             tenantId,
             OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-            grantKey
+            registrationAccessToken
         );
         await PersistedGrantService.AddAsync(
             openIdContext,

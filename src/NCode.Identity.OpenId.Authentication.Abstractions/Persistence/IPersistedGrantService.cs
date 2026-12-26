@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.Stores;
 
@@ -14,13 +15,23 @@ namespace NCode.Identity.OpenId.Authentication.Persistence;
 public interface IPersistedGrantService
 {
     /// <summary>
-    /// Factory method to create a persisted grant identifier with the specified details.
+    /// Creates the identifier of a persisted grant whose key a caller presented as text, such as a code in a request.
     /// </summary>
     /// <param name="tenantId">The tenant identifier that scopes the grant.</param>
     /// <param name="grantType">The type of the grant.</param>
-    /// <param name="grantKey">The identifier of the resource associated with the grant.</param>
-    /// <returns>The <see cref="PersistedGrantId"/> that represents the persisted grant identifier.</returns>
+    /// <param name="grantKey">The grant's key, which only its hash outlives.</param>
+    /// <returns>The <see cref="PersistedGrantId"/> that carries the hash of the tenant and the key.</returns>
     PersistedGrantId CreateGrantId(string tenantId, string grantType, string grantKey);
+
+    /// <summary>
+    /// Creates the identifier of a persisted grant whose key the server generated as a secret, such as a registration
+    /// access token, without copying the key's characters into a <see cref="string"/>.
+    /// </summary>
+    /// <param name="tenantId">The tenant identifier that scopes the grant.</param>
+    /// <param name="grantType">The type of the grant.</param>
+    /// <param name="grantKey">The secret that holds the grant's key, which the caller keeps and disposes.</param>
+    /// <returns>The <see cref="PersistedGrantId"/> that carries the hash of the tenant and the key.</returns>
+    PersistedGrantId CreateGrantId(string tenantId, string grantType, Secret<char> grantKey);
 
     /// <summary>
     /// Persists a grant with the specified details to storage.

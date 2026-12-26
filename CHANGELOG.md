@@ -3085,20 +3085,21 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#468](https://github.com/NCodeGroup/Identity/issues/468)).
 
 - **The Definition of Done fails a migration that would break the release still serving.**
-  `ExpandOnlyRule.Check(Migration)` judges each host migration, and `ExpandOnlyRuleTests`, in
-  `NCode.Identity.OpenId.Host.Database.Tests`, runs it over the `Up` operations of every one. The rule fails a migration
-  that drops or renames a schema, table, column or sequence; adds a required column without a default; makes a column
-  required, even with a default; removes a default; changes a column's type; shortens it or narrows its precision or
-  scale; adds a unique index, unique constraint, primary key, check constraint or foreign key to an existing table; or
-  adds a foreign key that restricts deleting rows of an existing table. It fails a migration that runs raw SQL or
-  changes seed data unless the migration carries `[ExpandMigration("why")]`, when the release still serving reads every
-  row it writes, or `[ContractMigration("why")]`, when it does not; a deliberate contract step carries
-  `[ContractMigration("why")]`, and the rule fails that marker on a migration that only expands
+  `ExpandOnlyRule.Check(Migration)`, in the test-support project `NCode.Identity.Persistence.TestSupport`, judges each
+  migration of both hosts: `HostMigrationExpandOnlyTests` runs it over the `Up` operations of every migration of the
+  cell's two contexts, and `DirectoryInitialCreateTests` over the directory's. The rule fails a migration that drops or
+  renames a schema, table, column or sequence; adds a required column without a default; makes a column required, even
+  with a default; removes a default; changes a column's type; shortens it or narrows its precision or scale; adds a
+  unique index, unique constraint, primary key, check constraint or foreign key to an existing table; or adds a foreign
+  key that restricts deleting rows of an existing table. It fails a migration that runs raw SQL or changes seed data
+  unless the migration carries `NCode.Identity.Persistence.Abstractions`' `[ExpandMigration("why")]`, when the release
+  still serving reads every row it writes, or `[ContractMigration("why")]`, when it does not; a deliberate contract step
+  carries `[ContractMigration("why")]`, and the rule fails that marker on a migration that only expands
   ([ADR-1180](docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md),
-  issue [#205](https://github.com/NCodeGroup/Identity/issues/205)). Until the first stable release, `InitialCreateTests`
-  fails a host context that holds any migration but its `InitialCreate`, and a migration that changes data, so the
-  `InitialCreate` migrations pass the rule unmarked
-  ([ADR-1180](docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
+  issues [#205](https://github.com/NCodeGroup/Identity/issues/205) and
+  [#858](https://github.com/NCodeGroup/Identity/issues/858)). Until the first stable release, `InitialCreateTests` fails
+  a host context that holds any migration but its `InitialCreate`, and a migration that changes data, so the
+  `InitialCreate` migrations pass the rule unmarked.
 
 - **`NCode.Identity.Dispatch(.Abstractions)` runs deferred, at-least-once background work behind a
   bring-your-own-orchestration port.** A job is a serializable `IDispatchJob`, handled by an `IDispatchJobHandler<TJob>`
@@ -6313,12 +6314,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   name or security stamp
   ([ADR-1395](docs/decisions/1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)).
 
-- **The BFF's client index names each client only by a digest.** A member of the `bff:clients` index is the UTC day of a
-  session's absolute expiry and the client's digest, so the keyspace of a shared coordination provider names no client.
-  Every replica reads the same members, and each member has a value, `bff:client-member:<member>`, that holds the
-  plaintext client and expires with the member. Retirement reads one value per member and no session, leaves out the
-  clients that its frontends are configured as, and a member whose value is missing or holds another client expires on
-  its own ([#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
+- **The BFF's client index names each client only by a digest.** An entry of the `bff:clients` index has the UTC day of
+  a session's absolute expiry and the client's digest as its last key segment, so the keyspace of a shared coordination
+  provider names no client, and holds the plaintext client as its value, expiring at the end of that day. Every replica
+  reads the same entries. Retirement reads the entries and no session, leaves out the clients that its frontends are
+  configured as, and an entry that is malformed or holds another client expires on its own
+  ([#1232](https://github.com/NCodeGroup/Identity/issues/1232),
+  [#1220](https://github.com/NCodeGroup/Identity/issues/1220)).
 
 - **Only a cell's own directory client reaches the directory.** The directory's endpoints accept a bearer token that the
   directory issued, for the audience `urn:ncode:directory` with the scope `directory`, and only when the token carries

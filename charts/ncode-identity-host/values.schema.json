@@ -4,6 +4,67 @@
   "type": "object",
   "additionalProperties": false,
   "definitions": {
+    "coordination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "in-process",
+            "resp",
+            "postgresql"
+          ]
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "connectionStringKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "hostKey": {
+              "type": "string"
+            },
+            "portKey": {
+              "type": "string"
+            },
+            "databaseKey": {
+              "type": "string"
+            },
+            "usernameKey": {
+              "type": "string"
+            },
+            "passwordKey": {
+              "type": "string"
+            },
+            "caCertificates": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "type": "string"
+                },
+                "existingConfigMap": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "awsWebIdentity": {
       "type": "object",
       "additionalProperties": false,
@@ -725,42 +786,8 @@
         }
       }
     },
-    "valkey": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "existingSecret": {
-          "type": "string"
-        },
-        "connectionStringKey": {
-          "type": "string",
-          "minLength": 1
-        },
-        "parts": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "hostKey": {
-              "type": "string"
-            },
-            "portKey": {
-              "type": "string"
-            },
-            "usernameKey": {
-              "type": "string"
-            },
-            "passwordKey": {
-              "type": "string"
-            },
-            "ssl": {
-              "type": "boolean"
-            }
-          }
-        }
-      }
+    "coordination": {
+      "$ref": "#/definitions/coordination"
     },
     "aws": {
       "type": "object",
@@ -1674,42 +1701,8 @@
             }
           }
         },
-        "valkey": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "connectionStringKey": {
-              "type": "string",
-              "minLength": 1
-            },
-            "parts": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "existingSecret": {
-                  "type": "string"
-                },
-                "hostKey": {
-                  "type": "string"
-                },
-                "portKey": {
-                  "type": "string"
-                },
-                "usernameKey": {
-                  "type": "string"
-                },
-                "passwordKey": {
-                  "type": "string"
-                },
-                "ssl": {
-                  "type": "boolean"
-                }
-              }
-            }
-          }
+        "coordination": {
+          "$ref": "#/definitions/coordination"
         },
         "backendTls": {
           "type": "object",

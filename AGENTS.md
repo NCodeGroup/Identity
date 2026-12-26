@@ -285,6 +285,9 @@ The frontend's conventions are in [`frontend.instructions.md`](.github/instructi
 applies to every `.ts` and `.tsx` file under `frontend/`; [`.claude/rules/frontend.md`](.claude/rules/frontend.md)
 points Claude Code at it.
 
+The Helm charts' conventions are in [`charts.instructions.md`](.github/instructions/charts.instructions.md), which
+applies to every file under `charts/`; [`.claude/rules/charts.md`](.claude/rules/charts.md) points Claude Code at it.
+
 The Markdown conventions are in [`markdown.instructions.md`](.github/instructions/markdown.instructions.md), which
 applies to every `.md` file; [`.claude/rules/markdown.md`](.claude/rules/markdown.md) points Claude Code at it.
 

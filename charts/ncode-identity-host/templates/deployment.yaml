@@ -1,6 +1,6 @@
 {{- include "identity-host.validate" . }}
 {{- include "identity-host.backendTls.validate" . }}
-{{- $valkey := include "identity-host.valkeyEnabled" . }}
+{{- $shared := include "identity-host.coordinationShared" .Values.coordination }}
 {{- $googleCloudCredentials := include "identity-host.kmsCredentials.googleCloudCredentialConfiguration" (include "identity-host.kmsCredentials.server" . | fromYaml) }}
 {{- $mailCredentials := include "identity-host.kmsCredentials.mail" . | fromYaml }}
 {{- $backupAnnotations := include "identity-host.backupAnnotations" . | trim }}
@@ -15,16 +15,16 @@ spec:
   replicas: {{ .Values.replicaCount }}
   revisionHistoryLimit: 5
   strategy:
-    {{- if $valkey }}
+    {{- if $shared }}
     # A new replica is ready before an old one stops, so the release never drops below its replica count.
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
     {{- else }}
-    # Without Valkey each replica holds single-use state in process, so two replicas must never run at once, not even
-    # during an update. Recreate waits until the old pod has terminated; a rolling update with maxSurge 0 starts the new
-    # pod as soon as the old one begins terminating, while it may still be serving.
+    # On the in-process coordination provider each replica holds its coordination state in process, so two replicas
+    # must never run at once, not even during an update. Recreate waits until the old pod has terminated; a rolling
+    # update with maxSurge 0 starts the new pod as soon as the old one begins terminating, while it may still be serving.
     type: Recreate
     {{- end }}
   selector:

@@ -2,10 +2,10 @@
 
 The Helm chart for `NCode.Identity.OpenId.GlobalDirectory.Host`, the global directory of a platform of cells. The
 directory reserves tenant and team identifiers platform-wide, places each tenant in a cell, publishes team documents and
-issues the cells' tokens itself. The chart runs the directory image as a single-replica, non-root deployment that meets
-the restricted Pod Security Standard, serves HTTPS only, probes `/health/live` and `/health/ready` over HTTPS, and
-drains the pod before stopping it. A Job applies the directory's own database migrations before each rollout. It
-requires Kubernetes 1.30 or later.
+issues the cells' tokens itself. The chart runs the directory image as a non-root deployment of `replicaCount` replicas
+that meets the restricted Pod Security Standard, serves HTTPS only, probes `/health/live` and `/health/ready` over
+HTTPS, drains the pod before stopping it and lets a node drain evict one replica at a time. A Job applies the
+directory's own database migrations before each rollout. It requires Kubernetes 1.30 or later.
 
 The directory is a release of its own, with a database of its own that no cell shares. The host chart
 (`ncode-identity-host`) installs a cell and reaches the directory as a client. The order in which a platform's releases
@@ -26,6 +26,9 @@ The chart takes no secret values. It references Secrets you create in the releas
   runtime role does not.
 - `database.runtimeRole`: the name of the runtime role, a value rather than a Secret. The migration Job grants the role
   access to the directory's tables.
+- `coordination.existingSecret` or `coordination.parts.existingSecret`, for more than one replica: a Secret holding the
+  connection string of the coordination provider that `coordination.provider` names, `resp` for Valkey or `postgresql`,
+  under the `connection-string` key, or an operator's Secret holding its parts; see [Replicas](#replicas).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pod's serving certificate.
 - A router that reaches the pod over HTTPS: a Gateway API implementation with `BackendTLSPolicy`, Traefik, or another
@@ -83,14 +86,72 @@ helm install directory charts/ncode-identity-directory \
 
 The files in `ci/` show one release per supported shape, and each is a whole release that CI lints and renders on its
 own: `default-values.yaml` (a PEM key from a Secret), `kms-values.yaml` (an AWS KMS key), `gateway-api-values.yaml` (a
-Gateway API route), `database-parts-values.yaml` (a Postgres operator's Secret) and `kind-values.yaml` (a kind cluster,
+Gateway API route), `database-parts-values.yaml` (a Postgres operator's Secret), `high-availability-values.yaml` (three
+replicas that keep their coordination in Valkey, under a pod disruption budget) and `kind-values.yaml` (a kind cluster,
 with the image pull policy `Never`).
 
-## One replica
+## Replicas
 
-The directory keeps its single-use state in process, so the chart runs exactly one replica with the `Recreate`
-strategy: an update replaces the pod with downtime, and two pods never run at once. The chart has no `replicaCount`
-value, and the schema refuses a value it does not know.
+The directory keeps the state every replica sees, such as its single-use records, with the coordination provider that
+`coordination.provider` names
+([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+On `in-process`, the default, the chart runs one replica with the `Recreate` strategy: an update replaces the pod with
+downtime, and two pods never run at once. On `resp`, a Valkey server, or `postgresql`, a PostgreSQL database, the chart
+runs `replicaCount` replicas, passes the connection string that `coordination.existingSecret` holds under
+`coordination.connectionStringKey` (`connection-string` by default) as `ConnectionStrings__coordination`, or each part
+of the operator's Secret that `coordination.parts.existingSecret` names as a `CoordinationConnection__*` entry from the
+key its `hostKey`, `portKey`, `databaseKey`, `usernameKey` or `passwordKey` names, and rolls an update out one new
+replica before an old one stops. The directory assembles the parts into a connection that uses TLS and verifies the
+server's certificate, against only the PEM bundle of authorities that `coordination.parts.caCertificates` names in a
+Secret (`existingSecret`) or a ConfigMap (`existingConfigMap`) under `key` (`ca.crt` by default) when it is set, which
+the pods mount at `/etc/ncode-identity/coordination-ca`; `postgresql` needs `databaseKey`, `usernameKey` and
+`passwordKey`, and `resp` takes no `databaseKey`. Both providers refuse a connection without TLS to a server that isn't
+local. The decision is recorded in
+[ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
+
+A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
+`connection-string`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  existingSecret: directory-coordination
+```
+
+The same release from a Valkey operator's Secret that holds `host` and `password`, with the authority that signs the
+server's certificate under `ca.crt` in the Secret `valkey-ca`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
+The same release on PostgreSQL, from the `coordination-app` Secret of a CloudNativePG cluster named `coordination` and
+the `ca.crt` of its `coordination-ca` Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: postgresql
+  parts:
+    existingSecret: coordination-app
+    portKey: port
+    databaseKey: dbname
+    usernameKey: user
+    caCertificates:
+      existingSecret: coordination-ca
+```
+
+A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such as a node drain, evict at most
+`podDisruptionBudget.maxUnavailable` of the directory's pods at a time, one by default, so a release of more than one
+replica keeps serving through it, while a single replica's eviction has downtime, as its update does.
+`podDisruptionBudget.enabled: false` renders no budget.
 
 ## What the chart refuses
 
@@ -108,6 +169,10 @@ Rendering fails, before anything is applied, when:
 - `controlPlane.clientJwks` is empty or is not a JSON Web Key Set, or `controlPlane.tenantId` is not a tenant
   identifier of 1 to 63 lowercase letters, digits or hyphens;
 - `database.runtimeRole` is empty or is not a lower-case Postgres role name;
+- `replicaCount` is above 1 on the `in-process` coordination provider, `coordination.provider` is `resp` or `postgresql`
+  and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
+  `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take, or
+  `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
   `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets
   both forms, or leaves a required key empty;
@@ -150,6 +215,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 
 | Value | Meaning |
 | --- | --- |
+| `replicaCount` | The number of replicas; more than one needs `coordination.provider` `resp` or `postgresql`. |
 | `image.repository`, `image.tag`, `image.digest`, `image.pullPolicy` | The directory image. The tag defaults to the chart's `appVersion`; a digest wins over the tag. |
 | `imagePullSecrets` | Pull Secrets of the pod. |
 | `nameOverride`, `fullnameOverride` | Names of the release's objects. |
@@ -165,6 +231,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `telemetry.otlpEndpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` of every pod. |
 | `database.existingSecret`, `.connectionStringKey`, `.parts.*`, `.runtimeRole` | The runtime role's connection, as a connection string or as the parts of a Postgres operator's Secret, and the role's name. |
 | `migrations.database.*` | The schema owner's connection, in the same two forms; an empty key falls back to the one under `database`. |
+| `coordination.provider`, `.existingSecret`, `.connectionStringKey`, `.parts.*` | `Coordination:Provider` and the Secret of a networked provider's `ConnectionStrings:coordination`, or of its parts, as [Replicas](#replicas) says. |
 | `migrations.backoffLimit`, `.activeDeadlineSeconds`, `.resources` | The migration Job. |
 | `aws.webIdentity.*` | The AWS identity through which the pod reaches AWS KMS keys. |
 | `azure.workloadIdentity.*` | The Azure workload identity through which the pod reaches Key Vault keys. |
@@ -174,6 +241,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `ingress.enabled`, `.controller`, `.className`, `.annotations`, `.tls` | The Ingress. |
 | `httpRoute.enabled`, `.parentRefs`, `.annotations` | The Gateway API route. |
 | `serviceAccount.create`, `.name`, `.annotations` | The pod's ServiceAccount, which mounts no token. |
+| `podDisruptionBudget.enabled`, `.maxUnavailable` | The PodDisruptionBudget of the directory's pods, as [Replicas](#replicas) says. |
 | `preStopSleepSeconds`, `terminationGracePeriodSeconds` | The drain before the directory stops. |
 | `probes.startup.*`, `.liveness.*`, `.readiness.*` | Probe periods, timeouts and thresholds. |
 | `resources` | Requests and limits of the pod. |

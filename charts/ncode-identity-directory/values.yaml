@@ -1,7 +1,10 @@
 # Default values for the ncode-identity-directory chart. Secrets are never values: the chart references Secrets the
 # operator creates, by name.
 
-# The global directory runs one replica: it keeps its single-use state in process.
+# The number of replicas. More than one requires coordination.provider resp or postgresql (ADR-1554), because replicas
+# share their coordination state through it.
+replicaCount: 1
+
 image:
   repository: ghcr.io/ncodegroup/ncode-identity-directory
   # Defaults to the chart's appVersion.
@@ -80,6 +83,37 @@ backup:
 telemetry:
   # The OTLP collector's absolute URL (OTEL_EXPORTER_OTLP_ENDPOINT). Empty sets none.
   otlpEndpoint: ""
+
+# Coordination (ADR-1510, ADR-1554): the provider that holds the state every replica sees, such as single-use records.
+# in-process keeps it in the pod, so the release runs one replica; resp, a Valkey server, and postgresql, a PostgreSQL
+# database, share it between replicas and connect with the connection string in existingSecret or the parts in
+# parts.existingSecret. More than one replica requires resp or postgresql.
+coordination:
+  # Coordination:Provider: in-process, resp or postgresql.
+  provider: in-process
+  # A Secret holding ConnectionStrings:coordination under connectionStringKey. resp and postgresql require it or
+  # parts.existingSecret, never both, and in-process, which connects to nothing, refuses both.
+  existingSecret: ""
+  connectionStringKey: connection-string
+  # The parts of a Valkey or PostgreSQL operator's Secret (CoordinationConnection), each under the key its *Key value
+  # names; an empty key passes no part. The host assembles them into a connection that uses TLS and verifies the
+  # server's certificate. hostKey is required; postgresql also requires databaseKey, usernameKey and passwordKey, such
+  # as dbname, user and password for a CloudNativePG cluster's <cluster>-app Secret; resp takes no databaseKey.
+  parts:
+    existingSecret: ""
+    hostKey: host
+    portKey: ""
+    databaseKey: ""
+    usernameKey: ""
+    passwordKey: password
+    # The authorities that sign the server's certificate when the pods don't trust them already, such as the ca.crt of
+    # a CloudNativePG cluster's <cluster>-ca Secret: existingSecret or existingConfigMap, never both, holds a PEM bundle
+    # under key. The pods mount it and verify the server against those authorities alone
+    # (CoordinationConnection:CaCertificatesPath). Refused without parts.existingSecret.
+    caCertificates:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: ca.crt
 
 # The directory's own Postgres database (ConnectionStrings:directory), as the runtime role. Required: name either
 # existingSecret, a Secret holding the finished Npgsql connection string, or parts.existingSecret, a Secret holding the
@@ -246,6 +280,12 @@ serviceAccount:
   create: true
   name: ""
   annotations: {}
+
+# The PodDisruptionBudget of the directory's pods: a voluntary disruption, such as a node drain, evicts at most
+# maxUnavailable of them at a time, an integer or a percentage, so a release of more than one replica keeps serving.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
 
 # The ingress removes a terminating pod from its endpoints asynchronously, so the pod keeps serving for this long
 # before the directory starts shutting down.

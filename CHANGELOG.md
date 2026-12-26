@@ -565,22 +565,24 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **One .NET Aspire launch runs the full local stack**
   ([ADR-1071](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md),
-  issue [#143](https://github.com/NCodeGroup/Identity/issues/143)). The AppHost project `NCode.Identity.OpenId.LocalDev`
+  issues [#143](https://github.com/NCodeGroup/Identity/issues/143) and
+  [#1204](https://github.com/NCodeGroup/Identity/issues/1204)). The AppHost project `NCode.Identity.OpenId.LocalDev`
   orchestrates Postgres, Valkey, the migration worker, the OpenID host (`api`), the conformance OP (`conformanceapi`),
   the interactive-login build-watcher (`auth`), the management console host (`console`) and its build-watcher (`mgmt`),
   and the `playground` and `conformance` Vite dev servers as one Aspire resource graph behind the
-  `Aspire: Full stack (F5)` launch. Aspire starts each UI resource only once its OP is ready
-  (`WithHttpHealthCheck("/health/ready")` + `WaitFor`), and its dashboard shows ordered startup, logs and traces in one
-  place. Ports are pinned (`api` on `https://localhost:5001`, `conformanceapi` on `https://localhost:5003`, and
-  `console` on `https://localhost:5005`, and `playground` and `conformance` on `https://localhost:5174` and `5175`,
-  un-proxied) so the seeded redirect URIs, the developer CORS origins and the browser bootstrap document stay valid.
-  Every browser surface serves HTTPS with the ASP.NET Core development certificate the OP hosts use
-  (`WithHttpsDeveloperCertificate`), so the browser trusts one certificate across the stack and signs in through the
-  seeded `https://…/callback` redirect URIs; the AppHost has no `http` launch profile and never needs
-  `ASPIRE_ALLOW_UNSECURED_TRANSPORT`. `apps/auth` is a build-watcher with no endpoint whose `dist` the host serves, so
-  `/account/login` works on an F5 launch. Running the AppHost requires a container runtime (Docker or Podman), and the
-  AppHost is never packed. `build/frontend-install.ps1` is a one-time pnpm-workspace bootstrap, and Aspire runs
-  `pnpm dev`.
+  `Aspire: Full stack (F5)` launch. `api`, `conformanceapi` and `console` keep their coordination state in Valkey
+  through the `resp` provider, each as a node of its own, as the replicas of a deployment do. Aspire starts each UI
+  resource only once its OP is ready (`WithHttpHealthCheck("/health/ready")` + `WaitFor`), and its dashboard shows
+  ordered startup, logs and traces in one place. Ports are pinned (`api` on `https://localhost:5001`, `conformanceapi`
+  on `https://localhost:5003`, and `console` on `https://localhost:5005`, and `playground` and `conformance` on
+  `https://localhost:5174` and `5175`, un-proxied) so the seeded redirect URIs, the developer CORS origins and the
+  browser bootstrap document stay valid. Every browser surface serves HTTPS with the ASP.NET Core development
+  certificate the OP hosts use (`WithHttpsDeveloperCertificate`), so the browser trusts one certificate across the stack
+  and signs in through the seeded `https://…/callback` redirect URIs; the AppHost has no `http` launch profile and never
+  needs `ASPIRE_ALLOW_UNSECURED_TRANSPORT`. `apps/auth` is a build-watcher with no endpoint whose `dist` the host
+  serves, so `/account/login` works on an F5 launch. Running the AppHost requires a container runtime (Docker or
+  Podman), and the AppHost is never packed. `build/frontend-install.ps1` is a one-time pnpm-workspace bootstrap, and
+  Aspire runs `pnpm dev`.
 
 - **The host's local database is PostgreSQL run by the Aspire AppHost, migrated by a dedicated worker** (issue
   [#144](https://github.com/NCodeGroup/Identity/issues/144),
@@ -658,30 +660,35 @@ Until the first stable release, the [Unreleased] section describes the product a
   `ServersTransport` that verifies them against the Secret `<release>-ingress` that cert-manager issues for the
   controller, or the `ingressSecret` the operator names, or an `Ingress` whose controller the operator wires
   (`httpRoute`, `ingress.controller`), so no router receives a pod's private key. The database connection (a finished
-  connection string, or the parts of a Postgres operator's Secret), the Valkey connection (a finished connection string,
-  or the parts of a Valkey operator's Secret) and the local root key are referenced as existing Secrets and the recovery
-  public key as a ConfigMap, never passed as values. The chart takes no bootstrap-administrator values: the setup token
-  is an existing Secret (`setup.token.existingSecret` and `setup.token.key`) that the pods read as `Setup__Token`, and
-  `setup.job` is an opt-in Job that runs the host's `setup` command once per release. Rendering fails for a release the
-  host would refuse to start (an empty or wildcard `allowedHosts`, a missing database Secret or one named in both forms,
-  a `StaticSingle` issuer that is not `https`, a missing or incomplete root key provider, `ephemeral`, a local provider
-  without its Secret, a release with no recovery decision, a `setup.token.existingSecret` without its key, an enabled
-  `setup.job` without its Secret or a missing `database.runtimeRole`), in any `environment`, for more than one replica
-  without Valkey, and for unknown values. Without Valkey the chart uses the `Recreate` deployment strategy, which waits
-  for the old pod to terminate before starting the next, so it never runs two replicas at once. The `Host chart` CI
-  workflow lints the chart, renders each example release, and checks that each unsafe release is refused; the workflow
-  also installs the chart with the management console in a kind cluster, behind Traefik and behind an Envoy Gateway, and
+  connection string, or the parts of a Postgres operator's Secret), the connection of the coordination provider that
+  `coordination.provider` names (`resp` or `postgresql`, a connection string or the parts of an operator's Secret, with
+  the authorities of its server's certificate in a Secret or a ConfigMap that `coordination.parts.caCertificates` names)
+  and the local root key are referenced as existing Secrets and the recovery public key as a ConfigMap, never passed as
+  values. The chart takes no bootstrap-administrator values: the setup token is an existing Secret
+  (`setup.token.existingSecret` and `setup.token.key`) that the pods read as `Setup__Token`, and `setup.job` is an
+  opt-in Job that runs the host's `setup` command once per release. Rendering fails for a release the host would refuse
+  to start (an empty or wildcard `allowedHosts`, a missing database Secret or one named in both forms, a `StaticSingle`
+  issuer that is not `https`, a missing or incomplete root key provider, `ephemeral`, a local provider without its
+  Secret, a release with no recovery decision, a `setup.token.existingSecret` without its key, an enabled `setup.job`
+  without its Secret or a missing `database.runtimeRole`), in any `environment`, for more than one replica on the
+  `in-process` coordination provider, for a networked provider with neither Secret or with both, authorities of its
+  server's certificate in both a Secret and a ConfigMap or without its parts, or a Secret with `in-process`, and for
+  unknown values. On the `in-process` provider the chart uses the `Recreate` deployment strategy, which waits for the
+  old pod to terminate before starting the next, so it never runs two replicas at once. The `Host chart` CI workflow
+  lints the chart, renders each example release, and checks that each unsafe release is refused; the workflow also
+  installs the chart with the management console in a kind cluster, behind Traefik and behind an Envoy Gateway, and
   proves the pods are Ready over HTTPS, that the controller and the Gateway's `BackendTLSPolicy` verify their
   certificate, that the pods require the controller's or the Gateway's client certificate, and that a controller or a
   policy holding the wrong CA is refused
   ([ADR-1458](docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1506](docs/decisions/1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md),
   [ADR-1507](docs/decisions/1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md),
-  [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)
+  [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md),
+  [ADR-1510](docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)
   and issues [#792](https://github.com/NCodeGroup/Identity/issues/792),
   [#796](https://github.com/NCodeGroup/Identity/issues/796), [#797](https://github.com/NCodeGroup/Identity/issues/797),
-  [#776](https://github.com/NCodeGroup/Identity/issues/776) and
-  [#777](https://github.com/NCodeGroup/Identity/issues/777)).
+  [#776](https://github.com/NCodeGroup/Identity/issues/776), [#777](https://github.com/NCodeGroup/Identity/issues/777)
+  and [#1204](https://github.com/NCodeGroup/Identity/issues/1204)).
 
 - **The host chart deploys the management console on a host of its own.** With `managementConsole.enabled`,
   `charts/ncode-identity-host` runs the console host under the restricted Pod Security Standard with its own
@@ -694,13 +701,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   remote key names (`managementConsole.secretProtection`), so the console's private keys can stay out of its pods.
   Rendering fails for a missing or wildcard console host, an authority that is not `https`, a key ring with no key, two
   keys of a key ring with one id, a remote key whose id is not its service's key form, a half-set console identity, or
-  more than one console replica without the console's own Valkey
+  more than one console replica on the console's own `in-process` coordination provider
   ([ADR-1458](docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1485](docs/decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md),
   [ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
   issues [#610](https://github.com/NCodeGroup/Identity/issues/610),
-  [#712](https://github.com/NCodeGroup/Identity/issues/712) and
-  [#720](https://github.com/NCodeGroup/Identity/issues/720)).
+  [#712](https://github.com/NCodeGroup/Identity/issues/712), [#720](https://github.com/NCodeGroup/Identity/issues/720)
+  and [#1204](https://github.com/NCodeGroup/Identity/issues/1204)).
 
 - **The host's chart migrates the database before each rollout.** The chart runs the image's migration worker as a Helm
   `pre-install` and `pre-upgrade` Job, so a failed migration fails the release before any pod is replaced. The Job runs
@@ -4713,8 +4720,10 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **The host chart refuses an empty key name of a Secret it references.** Rendering fails when
   `setup.token.existingSecret` is set without `setup.token.key`, when an enabled `setup.job` leaves its Secret or its
-  `userNameKey` or `passwordKey` empty, and for the same gap in a database or Valkey connection's Secret, so a release
-  never starts with a Secret reference that names no key ([#777](https://github.com/NCodeGroup/Identity/issues/777)).
+  `userNameKey` or `passwordKey` empty, and for the same gap in a database or coordination connection's Secret, so a
+  release never starts with a Secret reference that names no key
+  ([#777](https://github.com/NCodeGroup/Identity/issues/777),
+  [#1204](https://github.com/NCodeGroup/Identity/issues/1204)).
 
 - **HTTP logging writes a body only for an endpoint that opts in, and never a credential.** `AddGuardedHttpLogging()`
   (`NCode.Identity.AspNetCore`) registers ASP.NET Core HTTP logging that writes the request and response properties, the

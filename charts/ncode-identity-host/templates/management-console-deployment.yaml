@@ -153,6 +153,9 @@ spec:
             {{- with include "identity-host.kmsCredentials.volumeMounts" $credentials }}
             {{- . | trim | nindent 12 }}
             {{- end }}
+            {{- with include "identity-host.coordinationVolumeMounts" $console.coordination }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- with $console.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -183,6 +186,9 @@ spec:
             defaultMode: 0440
         {{- end }}
         {{- with include "identity-host.kmsCredentials.volumes" $credentials }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- with include "identity-host.coordinationVolumes" $console.coordination }}
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with $console.extraVolumes }}

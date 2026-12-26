@@ -231,6 +231,14 @@ coordination:
     databaseKey: ""
     usernameKey: ""
     passwordKey: password
+    # The authorities that sign the server's certificate when the pods don't trust them already, such as the ca.crt of
+    # a CloudNativePG cluster's <cluster>-ca Secret: existingSecret or existingConfigMap, never both, holds a PEM bundle
+    # under key. The pods mount it and verify the server against those authorities alone
+    # (CoordinationConnection:CaCertificatesPath). Refused without parts.existingSecret.
+    caCertificates:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: ca.crt
 
 # The AWS identity of the host's pods. One IAM role serves every AWS service a pod calls, such as AWS KMS under
 # secretProtection and Amazon SES under mail.
@@ -666,6 +674,10 @@ managementConsole:
       databaseKey: ""
       usernameKey: ""
       passwordKey: password
+      caCertificates:
+        existingSecret: ""
+        existingConfigMap: ""
+        key: ca.crt
   # The console's serving certificate: a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt, or empty for a
   # cert-manager Certificate from the issuer of backendTls.certManager.
   backendTls:

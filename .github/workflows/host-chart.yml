@@ -149,6 +149,12 @@ jobs:
           refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app
           refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app --set coordination.parts.databaseKey=dbname --set coordination.parts.usernameKey=user --set coordination.parts.passwordKey=
           refuse --set coordination.parts.unknownKey=x
+          # The authorities of the server's certificate come from a Secret or a ConfigMap, never both, and only with the
+          # parts whose server they verify (ADR-1510).
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.existingConfigMap=valkey-ca
+          refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.parts.caCertificates.existingSecret=valkey-ca
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.key=
+          refuse --set coordination.parts.caCertificates.unknownKey=x
           refuse --set secretProtection.rootKeyProvider=
           refuse --set secretProtection.rootKeyProvider=ephemeral
           refuse --set environment=Staging --set secretProtection.rootKeyProvider=
@@ -503,10 +509,22 @@ jobs:
           expect "$server" 'value: "postgresql"' 'name: identity-coordination' 'name: CoordinationConnection__Name' \
             'key: "dbname"'
           reject "$server" 'ConnectionStrings__coordination'
+          # The authority of the server's certificate is mounted from the Secret the release names, and the host
+          # verifies the server against it alone (ADR-1510).
+          expect "$server" 'name: CoordinationConnection__CaCertificatesPath' 'name: coordination-ca' \
+            'value: "/etc/ncode-identity/coordination-ca/ca.crt"' 'secretName: identity-coordination-ca'
+          reject "$parts" 'CoordinationConnection__CaCertificatesPath' 'name: coordination-ca'
           console=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
             --show-only templates/management-console-deployment.yaml)
           expect "$console" 'value: "resp"' 'name: console-coordination'
-          reject "$console" 'name: identity-coordination'
+          reject "$console" 'name: identity-coordination' 'name: coordination-ca'
+          # The console mounts the authorities its own parts name, here from a ConfigMap.
+          console_ca=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
+            --set managementConsole.coordination.existingSecret= \
+            --set managementConsole.coordination.parts.existingSecret=console-valkey \
+            --set managementConsole.coordination.parts.caCertificates.existingConfigMap=console-valkey-ca \
+            --show-only templates/management-console-deployment.yaml)
+          expect "$console_ca" 'name: CoordinationConnection__CaCertificatesPath' 'name: console-valkey-ca'
 
       - name: Register a remote key provider and carry its credentials only when it is enabled
         run: |
@@ -887,6 +905,7 @@ jobs:
           refuse --set managementConsole.coordination.provider=resp
           refuse --set managementConsole.coordination.existingSecret=console-coordination
           refuse --set managementConsole.coordination.parts.existingSecret=console-valkey
+          refuse --set managementConsole.coordination.parts.caCertificates.existingSecret=console-valkey-ca
           # Every path of the console's host reaches the console; the server answers only at its own hosts (ADR-1437).
           ingress=$(helm template release "$CHART" --values "$base" --show-only templates/management-console-ingress.yaml)
           if grep -q 'path: /api' <<< "$ingress" || grep -Eq 'name: release-ncode-identity-host$' <<< "$ingress"; then

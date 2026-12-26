@@ -53,7 +53,9 @@ spec:
           env:
             - name: HOME
               value: /tmp
-            {{- include "identity-directory.telemetryEnv" . | trim | nindent 12 }}
+            {{- with include "identity-directory.telemetryEnv" . | trim }}
+            {{- . | nindent 12 }}
+            {{- end }}
           securityContext:
             {{- include "identity-directory.containerSecurityContext" . | nindent 12 }}
           {{- with $publisher.resources }}

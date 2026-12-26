@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff</RootNamespace>
+        <Description>The backend for frontend (BFF) of NCode.Identity: it makes an ASP.NET Core app the confidential OpenID Connect client of its browser frontends, so the browser holds only an opaque __Host- cookie over an encrypted server-side session that every replica sees, and never a token.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
+        <Description>The protocol endpoints and grant handling of NCode.Identity's OpenID Connect provider: discovery and the JWKS document, the authorization endpoint with pushed authorization requests, the token endpoint and its grant handlers, introspection, revocation, UserInfo, end session and check session, device and backchannel authorization, and dynamic client registration.</Description>
     </PropertyGroup>
 
     <ItemGroup>

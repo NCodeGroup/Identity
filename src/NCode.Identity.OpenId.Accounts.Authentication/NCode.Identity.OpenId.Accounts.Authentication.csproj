@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts.Authentication</RootNamespace>
+        <Description>Sign-in against NCode.Identity's local accounts: the resource-owner password grant, the account-sourced UserInfo claims, the refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification, password change and reset, email verification and email sign-in codes, with failed attempts limited per account.</Description>
     </PropertyGroup>
 
     <ItemGroup>

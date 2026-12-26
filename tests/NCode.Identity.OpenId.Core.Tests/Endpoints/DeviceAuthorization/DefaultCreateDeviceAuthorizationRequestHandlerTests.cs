@@ -113,7 +113,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.DeviceCode,
-                    GrantKey = "device-code-value",
+                    HashedKey = "device-code-value",
                 }
             )
             .Verifiable();
@@ -130,7 +130,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.DeviceUserCode,
-                    GrantKey = "ABCD1234",
+                    HashedKey = "ABCD1234",
                 }
             )
             .Verifiable();
@@ -272,7 +272,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.DeviceCode,
-                    GrantKey = "key",
+                    HashedKey = "key",
                 }
             )
             .Verifiable();
@@ -391,7 +391,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.DeviceCode,
-                    GrantKey = "key",
+                    HashedKey = "key",
                 }
             )
             .Verifiable();

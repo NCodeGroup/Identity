@@ -39,9 +39,9 @@ holds only the published NuGet packages, and every project there packs, with cod
 the readme nuget.org shows; `hosts/` holds the deployables; `analyzers/` holds the repository's own Roslyn analyzers;
 `frontend/` holds the pnpm workspace of the web apps; and test projects (the `*Tests` projects) live under `tests/`.
 Each folder outside `src/` turns packing off in its `Directory.Build.props`, and the build fails a project under `src/`
-that does not pack, holds no code of its own or has no `README.md` and a project outside it that does pack. This
-overrides the project template's rule that production projects live under `src/`. Benchmark projects (the `*.Benchmarks`
-projects) live under `benchmarks/`; the build compiles them and nothing runs them
+that does not pack, holds no code of its own or has no `README.md` or `<Description>` of its own, and a project outside
+it that does pack. This overrides the project template's rule that production projects live under `src/`. Benchmark
+projects (the `*.Benchmarks` projects) live under `benchmarks/`; the build compiles them and nothing runs them
 ([ADR-1386](docs/decisions/1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md)).
 End-to-end suites (the `*.EndToEnd.Tests` projects) live under `tests/`; `./build/dod.ps1` never runs them, and
 `./build/e2e.ps1` and the `End-to-end` CI check do

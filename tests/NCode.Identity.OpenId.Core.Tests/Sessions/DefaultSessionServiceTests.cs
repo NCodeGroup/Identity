@@ -66,7 +66,7 @@ public class DefaultSessionServiceTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.Session,
-            GrantKey = SessionId,
+            HashedKey = SessionId,
         };
 
     private Mock<OpenIdContext> CreateContext()
@@ -1265,7 +1265,7 @@ public class DefaultSessionServiceTests : BaseTests
                     {
                         TenantId = tenantId,
                         GrantType = grantType,
-                        GrantKey = grantKey,
+                        HashedKey = grantKey,
                     }
             )
             .Verifiable();
@@ -1279,7 +1279,7 @@ public class DefaultSessionServiceTests : BaseTests
             .Setup(x =>
                 x.RevokeSessionOnceAsync<SessionGrant>(
                     mockContext.Object,
-                    It.Is<PersistedGrantId>(id => id.GrantKey == sessionId),
+                    It.Is<PersistedGrantId>(id => id.HashedKey == sessionId),
                     UtcNow,
                     It.IsAny<CancellationToken>()
                 )
@@ -1299,7 +1299,7 @@ public class DefaultSessionServiceTests : BaseTests
             .Setup(x =>
                 x.RevokeSessionOnceAsync<SessionGrant>(
                     mockContext.Object,
-                    It.Is<PersistedGrantId>(id => id.GrantKey == sessionId),
+                    It.Is<PersistedGrantId>(id => id.HashedKey == sessionId),
                     UtcNow,
                     It.IsAny<CancellationToken>()
                 )

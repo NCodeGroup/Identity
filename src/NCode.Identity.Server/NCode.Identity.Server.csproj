@@ -3,6 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <Description>The composition root of NCode.Identity's OpenID Connect provider: one call that registers the whole family in the order its prerequisites need, the binding of the server's options from configuration, the frontend bootstrap document, the deployment-safety checks and the host's offline commands.</Description>
     </PropertyGroup>
 
     <ItemGroup>

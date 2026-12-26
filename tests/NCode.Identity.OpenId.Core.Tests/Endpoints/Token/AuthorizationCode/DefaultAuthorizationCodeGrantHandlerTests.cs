@@ -107,7 +107,7 @@ public class DefaultAuthorizationCodeGrantHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.AuthorizationCode,
-            GrantKey = AuthorizationCodeValue,
+            HashedKey = AuthorizationCodeValue,
         };
 
     private static SecurityToken CreateSecurityToken(string tokenValue) =>

@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.GlobalDirectory</RootNamespace>
+        <Description>The ports of NCode.Identity's global directory, which reserves tenant and team identifiers platform-wide, places each tenant in a cell and publishes team and platform documents: the tenant, team, cell and platform directories (ITenantDirectory, ITeamDirectory, ICellDirectory, IPlatformDirectory), the tenant placer and moves, the cell identity and options, the control plane's options, the document appliers and the directory feed.</Description>
     </PropertyGroup>
 
     <ItemGroup>

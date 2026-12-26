@@ -145,6 +145,8 @@
         <Project Path="tests/NCode.Identity.Json.Tests/NCode.Identity.Json.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Setup.Tests/NCode.Identity.OpenId.Setup.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Persistence.Abstractions.Tests/NCode.Identity.Persistence.Abstractions.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Persistence.TestSupport.Tests/NCode.Identity.Persistence.TestSupport.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Persistence.TestSupport/NCode.Identity.Persistence.TestSupport.csproj" />
         <Project Path="tests/NCode.Identity.Time.Tests/NCode.Identity.Time.Tests.csproj" />
     </Folder>
 </Solution>

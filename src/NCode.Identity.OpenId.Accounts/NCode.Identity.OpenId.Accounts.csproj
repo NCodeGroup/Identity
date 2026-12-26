@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts</RootNamespace>
+        <Description>The default password hasher of NCode.Identity's local accounts: PBKDF2, configured by PasswordHasherOptions, which hashes and verifies a password in its NFC form.</Description>
     </PropertyGroup>
 
     <ItemGroup>

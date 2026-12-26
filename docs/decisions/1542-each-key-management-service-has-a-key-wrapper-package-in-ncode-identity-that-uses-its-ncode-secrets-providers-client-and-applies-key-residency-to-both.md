@@ -47,8 +47,11 @@ residency to both.**
    both. The identity server's `AddConfiguration` registers every key wrapper, with no configuration gate, because a
    wrapper stays inert until the root or an owner selects it
    ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)
-   decision 8), and each remote key provider whose configuration section exists. A host outside NCode.Identity limits a
-   provider's regions through the provider's own `AllowedRegions`.
+   decision 8), and each remote key provider whose configuration section exists through
+   `AddRemoteKeyProvidersIfConfigured` in `NCode.Identity.Secrets.RemoteKeys`: AWS KMS, Azure Key Vault, Google Cloud
+   KMS and the key ring of the operating system's key stores, which reaches the keys a TPM or an HSM holds. Every host
+   calls that helper rather than registering the providers itself. A host outside NCode.Identity limits a provider's
+   regions through the provider's own `AllowedRegions`.
 
 ## Options considered
 

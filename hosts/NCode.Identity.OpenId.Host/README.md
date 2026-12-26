@@ -494,9 +494,10 @@ the deployment provides:
 More than one replica needs a networked coordination provider to share single-use state, counters and claims: set
 `Coordination__Provider` to `resp`, for Valkey, or `postgresql`, and `ConnectionStrings__coordination` to its connection
 string, or `CoordinationConnection__Host`, `__Port`, `__Username`, `__Password` and, for `postgresql`, `__Name` to its
-parts, which the host assembles into a connection that uses TLS and verifies the server's certificate. A networked
-provider with neither form or with both stops the host at start, and so does a provider that cannot keep a guarantee one
-of the host's needs requires
+parts, which the host assembles into a connection that uses TLS and verifies the server's certificate, against only the
+authorities in the PEM file that `CoordinationConnection__CaCertificatesPath` names when it is set. A networked provider
+with neither form or with both stops the host at start, and so does a provider that cannot keep a guarantee one of the
+host's needs requires
 ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 The host's nodes join the coordination cluster `openid` unless `Coordination__Host__Cluster` names another, and every
 key lies in that cluster's keyspace, so cells that share one Valkey server or database each name their own cluster.

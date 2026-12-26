@@ -102,8 +102,11 @@ runs `replicaCount` replicas, passes the connection string that `coordination.ex
 of the operator's Secret that `coordination.parts.existingSecret` names as a `CoordinationConnection__*` entry from the
 key its `hostKey`, `portKey`, `databaseKey`, `usernameKey` or `passwordKey` names, and rolls an update out one new
 replica before an old one stops. The directory assembles the parts into a connection that uses TLS and verifies the
-server's certificate; `postgresql` needs `databaseKey`, `usernameKey` and `passwordKey`, and `resp` takes no
-`databaseKey`. Both providers refuse a connection without TLS to a server that isn't local. The decision is recorded in
+server's certificate, against only the PEM bundle of authorities that `coordination.parts.caCertificates` names in a
+Secret (`existingSecret`) or a ConfigMap (`existingConfigMap`) under `key` (`ca.crt` by default) when it is set, which
+the pods mount at `/etc/ncode-identity/coordination-ca`; `postgresql` needs `databaseKey`, `usernameKey` and
+`passwordKey`, and `resp` takes no `databaseKey`. Both providers refuse a connection without TLS to a server that isn't
+local. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such as a node drain, evict at most
@@ -129,7 +132,8 @@ Rendering fails, before anything is applied, when:
 - `database.runtimeRole` is empty or is not a lower-case Postgres role name;
 - `replicaCount` is above 1 on the `in-process` coordination provider, `coordination.provider` is `resp` or `postgresql`
   and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
-  `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take;
+  `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take, or
+  `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
   `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets
   both forms, or leaves a required key empty;

@@ -1658,11 +1658,17 @@ provider that `coordination.provider` names
     that uses TLS and verifies the server's certificate. `postgresql` needs `databaseKey`, `usernameKey` and
     `passwordKey`, such as `dbname`, `user` and `password` for a CloudNativePG cluster's `<cluster>-app` Secret, and
     `resp` takes no `databaseKey`.
+- `coordination.parts.caCertificates` names the authorities that sign the server's certificate when the pods don't trust
+  them already, such as an operator's own: `existingSecret` or `existingConfigMap`, never both, holds a PEM bundle of
+  one or more under `key` (`ca.crt` by default), such as the `ca.crt` of a CloudNativePG cluster's `<cluster>-ca`
+  Secret. The pods mount it at `/etc/ncode-identity/coordination-ca` and receive its path as
+  `CoordinationConnection__CaCertificatesPath`, and the host verifies the server against those authorities alone.
 
 The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
-or name one it doesn't take, and a Secret for `in-process`, which connects to nothing. `managementConsole.coordination`
-takes the same values for the console's own provider and never falls back to the server's. A Secret is read when a pod
-starts, so a rotated password reaches the pods at their next restart. The decision is recorded in
+or name one it doesn't take, authorities in both a Secret and a ConfigMap or without the parts, and a Secret for
+`in-process`, which connects to nothing. `managementConsole.coordination` takes the same values for the console's own
+provider and never falls back to the server's. A Secret is read when a pod starts, so a rotated password reaches the
+pods at their next restart. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings

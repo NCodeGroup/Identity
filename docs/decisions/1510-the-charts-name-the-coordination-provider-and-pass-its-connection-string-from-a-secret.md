@@ -32,11 +32,13 @@ whose replicas would not share their coordination state.**
    `provider` (`in-process` by default, `resp` or `postgresql`), `existingSecret`, `connectionStringKey`
    (`connection-string` by default) and `parts`, which names an operator's Secret (`parts.existingSecret`) and the key
    of each part in it (`hostKey`, `host` by default; `portKey`; `databaseKey`; `usernameKey`; `passwordKey`, `password`
-   by default). The pods receive the provider as `Coordination__Provider`, and a networked provider's connection either
-   as `ConnectionStrings__coordination`, from a `secretKeyRef` to the key that `connectionStringKey` names in the Secret
-   that `existingSecret` names, or as one `CoordinationConnection__*` entry per part whose key is set (`Host`, `Port`,
-   `Name`, `Username`, `Password`), each from a `secretKeyRef` to that key of the Secret that `parts.existingSecret`
-   names.
+   by default), with `parts.caCertificates`, a Secret (`existingSecret`) or a ConfigMap (`existingConfigMap`) whose
+   `key` (`ca.crt` by default) holds the authorities that sign the server's certificate. The pods receive the provider
+   as `Coordination__Provider`, and a networked provider's connection either as `ConnectionStrings__coordination`, from
+   a `secretKeyRef` to the key that `connectionStringKey` names in the Secret that `existingSecret` names, or as one
+   `CoordinationConnection__*` entry per part whose key is set (`Host`, `Port`, `Name`, `Username`, `Password`), each
+   from a `secretKeyRef` to that key of the Secret that `parts.existingSecret` names, with the authorities mounted at
+   `/etc/ncode-identity/coordination-ca` and their path as `CoordinationConnection__CaCertificatesPath`.
 2. **The host assembles the parts.** `AddIdentityCoordination` reads `ConnectionStrings:coordination` or the
    `CoordinationConnection` section, which binds strictly, and refuses both forms at once, neither, a part the provider
    doesn't take (`Name` for `resp`), an incomplete set (`Host` for `resp`; `Host`, `Name`, `Username` and `Password` for
@@ -46,14 +48,19 @@ whose replicas would not share their coordination state.**
    password that holds a comma. For `postgresql` it builds the Npgsql connection string with `DbConnectionStringBuilder`
    and `SSL Mode=VerifyFull`, so a password stays a password whatever characters it holds. The assembled connection
    always uses TLS and verifies the server's certificate: both providers refuse a connection without TLS to a server
-   that isn't local, and the parts form serves a deployed server.
+   that isn't local, and the parts form serves a deployed server. With `CaCertificatesPath`, a PEM file of one or more
+   authorities, the server's certificate must chain to one of them alone: Npgsql takes the file as its
+   `Root Certificate`, and the `resp` connection checks the name and builds the chain against the file, which it reads
+   on each connection. Without it, the authorities the pod trusts apply. An operator signs its server's certificate with
+   an authority of its own, such as a CloudNativePG cluster's, which no pod trusts by default.
 3. **The provider is one the image registers.** The schema accepts only `in-process`, `resp` and `postgresql`, the
    providers `AddIdentityCoordination` registers, because the charts deploy the published images, which register no
    other.
 4. **The chart refuses a release whose coordination cannot work.** Rendering fails for a networked provider with neither
    `existingSecret` nor `parts.existingSecret`, or with both, for either with `in-process`, which connects to nothing,
    for parts without `hostKey`, for `postgresql` parts without `databaseKey`, `usernameKey` or `passwordKey`, for `resp`
-   parts with `databaseKey`, and for more than one replica on `in-process`.
+   parts with `databaseKey`, for `parts.caCertificates` in both a Secret and a ConfigMap or without
+   `parts.existingSecret`, and for more than one replica on `in-process`.
 5. **The update strategy follows the provider.** On a networked provider a new replica becomes ready before an old one
    stops (`RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`). On `in-process` the `Recreate` strategy starts
    the new pod only after the old one has terminated, so two pods never hold coordination state of their own at once.
@@ -68,6 +75,9 @@ whose replicas would not share their coordination state.**
   build one by hand and hold a second copy of the password.
 - **A part that turns TLS off.** Rejected: both providers refuse a connection without TLS to a server that isn't local,
   so the part could only fail the host's start.
+- **The authority as one more key of the parts' Secret.** Rejected: an operator keeps its authority apart from the
+  credentials, as CloudNativePG keeps the `ca.crt` of `<cluster>-ca` out of `<cluster>-app`, so the authority comes from
+  a Secret or a ConfigMap of its own, as `directory.caCertificates` does in the host chart.
 - **A networked provider as the default.** Rejected: a single-replica release on `in-process` is a legitimate
   deployment, and it needs no server.
 - **Any provider name, passed through.** Rejected: a name the image registers no provider for fails the host's start,
@@ -82,7 +92,7 @@ whose replicas would not share their coordination state.**
 - A release of more than one replica runs a Valkey or PostgreSQL server for coordination and names a Secret that holds
   its connection string, or an operator's Secret that holds its parts. Both providers refuse a connection without TLS to
   a server that isn't local, and the connection the host assembles from parts verifies the server's certificate against
-  the authorities the pod trusts.
+  the authorities `parts.caCertificates` names, or against those the pod trusts when it names none.
 - A rotated password reaches the pods when they restart, because a `secretKeyRef` is read as a container starts.
 - A single-replica release has downtime on each update.
 - The `Host chart` and `Directory chart` workflows render each provider and each form of its connection and refuse each

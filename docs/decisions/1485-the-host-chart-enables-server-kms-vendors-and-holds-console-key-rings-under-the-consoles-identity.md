@@ -62,9 +62,10 @@ identity of its own in the server's shapes.**
    Secret that holds the PEM file, and `remoteKeys`, a map from key id (`kid`) to `provider`, `keyId`, `algorithm`,
    `secretType`, `keySizeBits` and an optional `curve`. A ring may have either or both. The chart renders each remote
    key as `KeyRings__mgmt-<ring>__RemoteKeys__<kid>__*`. A map cannot name one id twice.
-6. **No provider section for the console.** The chart renders no `SecretProtection__RemoteKeyProviders__*` for the
-   console: the console host registers every vendor without a location and reads each key where its identifier names
-   it.
+6. **A provider section for each vendor a console remote key names.** The console host registers a provider only when
+   its section exists, so the chart renders `SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix`,
+   `__AzureKeyVault__TagPrefix` or `__GoogleCloudKms__LabelPrefix`, `ncode-identity`, for each vendor a console remote
+   key names, and no key-creation location: the console reads each key where its identifier names it.
 7. **The console has its own workload identity.** `managementConsole.aws.webIdentity`,
    `managementConsole.secretProtection.azureKeyVault.workloadIdentity` and
    `managementConsole.secretProtection.googleCloudKms.workloadIdentityFederation` mirror the server's `aws.webIdentity`

@@ -62,12 +62,13 @@ client reads and proves every configured key ring when the host starts.**
    propagates. The management importer and the protocol client's key rings use the prover, so the proof logic exists once.
 4. **Remote key providers register on the secrets library.** `Add<Vendor>RemoteKeyProvider` and
    `Add<Vendor>RemoteKeyProviderIfConfigured` extend `IServiceBuilder<SecretsLibrary>`, because the port and its
-   catalogs are secrets-library services and a BFF or a protocol client composes no persistence library. The key wrappers stay on
-   `IServiceBuilder<SecretPersistenceLibrary>`. The section is `SecretProtection:RemoteKeyProviders:<Vendor>` in every
-   host, so one provider has one section; no `Bff:` child section is used, because `Bff` binds strictly and the child
-   would give one provider two names. The OP host registers a vendor on `identityServer.SecretsLibraryBuilder`
-   only when its section exists, and the management console's host registers every vendor on
-   `managementConsole.IdentityBffBuilder.SecretsLibraryBuilder` without a key-creation location, so it creates no key.
+   catalogs are secrets-library services and a BFF or a protocol client composes no persistence library. The key
+   wrappers stay on `IServiceBuilder<SecretPersistenceLibrary>`. The section is
+   `SecretProtection:RemoteKeyProviders:<Vendor>` in every host, so one provider has one section; no `Bff:` child
+   section is used, because `Bff` binds strictly and the child would give one provider two names. The OP host registers
+   a provider on `identityServer.SecretsLibraryBuilder`, and the management console's host on
+   `managementConsole.IdentityBffBuilder.SecretsLibraryBuilder`, through `AddRemoteKeyProvidersIfConfigured`, only when
+   its section exists; the console's section names no key-creation location, so it creates no key.
 5. **The protocol client uses a remote key as it uses a local one.** `PrivateKeyJwtClientAuthenticator` and `DefaultDPoPProofService`
    sign through `SignatureAlgorithm.SignAsync`, the provider-JWT validator decrypts through the asynchronous JWE path,
    and the credential selector matches a key's metadata `Use` and `Algorithm`, which the row sets. A host that

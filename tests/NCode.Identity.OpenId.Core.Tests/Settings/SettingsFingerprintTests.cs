@@ -1,7 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Cryptography;
 using System.Text.Json;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using Xunit;
@@ -80,6 +82,44 @@ public class SettingsFingerprintTests
         Assert.DoesNotContain('=', fingerprint);
         Assert.DoesNotContain('+', fingerprint);
         Assert.DoesNotContain('/', fingerprint);
+    }
+
+    [Fact]
+    public void Compute_HashesTheLengthPrefixedNamesAndValuesInNameOrder()
+    {
+        var fingerprint = SettingsFingerprint.Compute(
+            [CreateList("b", "a"), CreateFlag(true)],
+            JsonOptions
+        );
+
+        byte[] layout =
+        [
+            0,
+            0,
+            0,
+            4,
+            .. "flag"u8,
+            0,
+            0,
+            0,
+            4,
+            .. "true"u8,
+            0,
+            0,
+            0,
+            4,
+            .. "list"u8,
+            0,
+            0,
+            0,
+            9,
+            .. """["a","b"]"""u8,
+        ];
+        var expected = BinaryTextEncoding.EncodeToString(
+            SHA256.HashData(layout),
+            BinaryTextFormat.Base64UrlStrict
+        );
+        Assert.Equal(expected, fingerprint);
     }
 
     #endregion

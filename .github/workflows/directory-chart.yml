@@ -276,6 +276,29 @@ jobs:
             exit 1
           fi
 
+      - name: Keep all but one replica through a node drain
+        run: |
+          base="$CHART/ci/default-values.yaml"
+          # The budget selects the directory's pods alone, never the migration Job's or the CA publisher's.
+          budget=$(helm template release "$CHART" --values "$CHART/ci/high-availability-values.yaml" \
+            --show-only templates/poddisruptionbudget.yaml)
+          if ! grep -q 'kind: PodDisruptionBudget' <<< "$budget" || ! grep -q 'maxUnavailable: 1$' <<< "$budget" \
+            || ! grep -q 'app.kubernetes.io/component: directory$' <<< "$budget"; then
+            echo "::error::A release must render a PodDisruptionBudget that lets a node drain evict one directory pod."
+            exit 1
+          fi
+          # A release that turns the budget off renders none, and the schema refuses a value it doesn't know.
+          if helm template release "$CHART" --values "$base" --set podDisruptionBudget.enabled=false \
+            --show-only templates/poddisruptionbudget.yaml > /dev/null 2>&1; then
+            echo "::error::A release with podDisruptionBudget.enabled false must render no PodDisruptionBudget."
+            exit 1
+          fi
+          if helm template release "$CHART" --values "$base" --set podDisruptionBudget.unknownKey=x \
+            > /dev/null 2>&1; then
+            echo "::error::The chart rendered a release it must refuse: --set podDisruptionBudget.unknownKey=x"
+            exit 1
+          fi
+
       - name: Render the directory
         run: |
           base="$CHART/ci/default-values.yaml"

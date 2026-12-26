@@ -262,6 +262,12 @@ serviceAccount:
   name: ""
   annotations: {}
 
+# The PodDisruptionBudget of the directory's pods: a voluntary disruption, such as a node drain, evicts at most
+# maxUnavailable of them at a time, an integer or a percentage, so a release of more than one replica keeps serving.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
 # The ingress removes a terminating pod from its endpoints asynchronously, so the pod keeps serving for this long
 # before the directory starts shutting down.
 preStopSleepSeconds: 10

@@ -717,6 +717,23 @@
         }
       }
     },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Renders the PodDisruptionBudget of the directory's pods."
+        },
+        "maxUnavailable": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "The directory's pods a voluntary disruption may evict at once, as a number or a percentage."
+        }
+      }
+    },
     "resources": {
       "type": "object"
     },

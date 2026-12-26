@@ -45,7 +45,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-The labels that select the directory's pods. The component keeps the migration Job's pod out of the Service.
+The labels that select the directory's pods. The component keeps the pods of the migration Job and the CA publisher
+out of the Service and the PodDisruptionBudget.
 */}}
 {{- define "identity-directory.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "identity-directory.name" . }}

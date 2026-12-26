@@ -4,8 +4,8 @@ The Helm chart for `NCode.Identity.OpenId.GlobalDirectory.Host`, the global dire
 directory reserves tenant and team identifiers platform-wide, places each tenant in a cell, publishes team documents and
 issues the cells' tokens itself. The chart runs the directory image as a non-root deployment of `replicaCount` replicas
 that meets the restricted Pod Security Standard, serves HTTPS only, probes `/health/live` and `/health/ready` over
-HTTPS, and drains the pod before stopping it. A Job applies the directory's own database migrations before each rollout.
-It requires Kubernetes 1.30 or later.
+HTTPS, drains the pod before stopping it and lets a node drain evict one replica at a time. A Job applies the
+directory's own database migrations before each rollout. It requires Kubernetes 1.30 or later.
 
 The directory is a release of its own, with a database of its own that no cell shares. The host chart
 (`ncode-identity-host`) installs a cell and reaches the directory as a client. The order in which a platform's releases
@@ -87,8 +87,8 @@ helm install directory charts/ncode-identity-directory \
 The files in `ci/` show one release per supported shape, and each is a whole release that CI lints and renders on its
 own: `default-values.yaml` (a PEM key from a Secret), `kms-values.yaml` (an AWS KMS key), `gateway-api-values.yaml` (a
 Gateway API route), `database-parts-values.yaml` (a Postgres operator's Secret), `high-availability-values.yaml` (three
-replicas that keep their coordination in Valkey) and `kind-values.yaml` (a kind cluster, with the image pull policy
-`Never`).
+replicas that keep their coordination in Valkey, under a pod disruption budget) and `kind-values.yaml` (a kind cluster,
+with the image pull policy `Never`).
 
 ## Replicas
 
@@ -102,6 +102,11 @@ runs `replicaCount` replicas, passes the connection string that `coordination.ex
 update out one new replica before an old one stops. Both providers refuse a connection without TLS to a server that
 isn't local. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
+
+A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such as a node drain, evict at most
+`podDisruptionBudget.maxUnavailable` of the directory's pods at a time, one by default, so a release of more than one
+replica keeps serving through it, while a single replica's eviction has downtime, as its update does.
+`podDisruptionBudget.enabled: false` renders no budget.
 
 ## What the chart refuses
 
@@ -189,6 +194,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `ingress.enabled`, `.controller`, `.className`, `.annotations`, `.tls` | The Ingress. |
 | `httpRoute.enabled`, `.parentRefs`, `.annotations` | The Gateway API route. |
 | `serviceAccount.create`, `.name`, `.annotations` | The pod's ServiceAccount, which mounts no token. |
+| `podDisruptionBudget.enabled`, `.maxUnavailable` | The PodDisruptionBudget of the directory's pods, as [Replicas](#replicas) says. |
 | `preStopSleepSeconds`, `terminationGracePeriodSeconds` | The drain before the directory stops. |
 | `probes.startup.*`, `.liveness.*`, `.readiness.*` | Probe periods, timeouts and thresholds. |
 | `resources` | Requests and limits of the pod. |

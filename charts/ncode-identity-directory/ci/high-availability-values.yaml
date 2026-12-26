@@ -1,6 +1,9 @@
 # A rolling, highly available release of the global directory: three replicas that keep their coordination in
-# Valkey, with the signing key from a Secret.
+# Valkey, of which a node drain evicts one at a time, with the signing key from a Secret.
 replicaCount: 3
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
 coordination:
   provider: resp
   existingSecret: directory-coordination

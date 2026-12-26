@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Http;
 using NCode.Buffers;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints;
@@ -119,13 +120,7 @@ internal class DefaultProofOfPossessionService(
         if (!string.IsNullOrEmpty(confirmation.JwkThumbprint))
         {
             // A DPoP-bound token MUST be presented with the DPoP authentication scheme (RFC 9449 §7.1).
-            var authorization = request.Headers.Authorization.ToString();
-            if (
-                !authorization.StartsWith(
-                    $"{OpenIdProtocol.TokenTypes.DPoP} ",
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
+            if (!AuthorizationHeader.HasScheme(request, OpenIdProtocol.TokenTypes.DPoP))
             {
                 return InvalidToken(
                     errorFactory,
@@ -316,8 +311,8 @@ internal class DefaultProofOfPossessionService(
     }
 
     /// <summary>
-    /// Computes the <c>x5t#S256</c> thumbprint of a certificate: the base64url SHA-256 of its DER (RFC 8705 §3.1), hashed
-    /// from the certificate's own buffer, so no copy of its DER is made.
+    /// Computes the <c>x5t#S256</c> thumbprint of a certificate: the base64url SHA-256 of its DER (RFC 8705 §3.1),
+    /// hashed from the certificate's own buffer, so no copy of its DER is made.
     /// </summary>
     /// <param name="certificate">The client certificate.</param>
     /// <returns>The base64url thumbprint.</returns>

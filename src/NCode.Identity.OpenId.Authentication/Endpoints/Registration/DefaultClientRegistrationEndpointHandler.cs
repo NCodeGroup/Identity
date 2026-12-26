@@ -132,24 +132,14 @@ internal class DefaultClientRegistrationEndpointHandler(
         MediaTypeHeaderValue.TryParse(httpContext.Request.ContentType, out var header)
         && header.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase);
 
-    private static string? GetBearerToken(HttpContext httpContext)
-    {
-        const string bearerPrefix = "Bearer ";
-        foreach (var value in httpContext.Request.Headers.Authorization)
-        {
-            if (
-                !string.IsNullOrEmpty(value)
-                && value.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                var token = value[bearerPrefix.Length..].Trim();
-                if (!string.IsNullOrEmpty(token))
-                    return token;
-            }
-        }
-
-        return null;
-    }
+    private static string? GetBearerToken(HttpContext httpContext) =>
+        AuthorizationHeader.TryReadToken(
+            httpContext.Request,
+            OpenIdProtocol.TokenTypes.Bearer,
+            out var token
+        )
+            ? token
+            : null;
 
     /// <summary>
     /// Dynamic client registration endpoint (RFC 7591).

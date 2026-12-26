@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -45,9 +46,7 @@ internal class DefaultAuthenticateSubjectHandler(
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
     private ISessionService SessionService { get; } = sessionService;
 
-    private const string BearerPrefix = "Bearer ";
     private const string BearerScheme = "Bearer";
-    private const string DPoPPrefix = "DPoP ";
     private const string AuthenticationFailedErrorCode = "authentication_failed";
     private const string SubjectIdMissingErrorCode = "subject_id_missing";
 
@@ -274,25 +273,15 @@ internal class DefaultAuthenticateSubjectHandler(
             : (form[OpenIdProtocol.Parameters.AccessToken].ToString(), false);
     }
 
-    // RFC 6750 §2.1: the 'Authorization' header is the preferred (and here, primary) transport.
-    private static bool TryGetAuthorizationHeaderToken(HttpRequest request, out string token)
-    {
-        var authorization = request.Headers.Authorization.ToString();
-
-        // Accept both the Bearer scheme and the DPoP scheme (RFC 9449 §7.1); the DPoP proof itself is validated when
-        // the sender-constrained token's cnf claim is checked.
-        foreach (var prefix in (ReadOnlySpan<string>)[BearerPrefix, DPoPPrefix])
-        {
-            if (authorization.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                token = authorization[prefix.Length..].Trim();
-                return token.Length > 0;
-            }
-        }
-
-        token = string.Empty;
-        return false;
-    }
+    // RFC 6750 §2.1: the 'Authorization' header is the preferred (and here, primary) transport. Accept both the Bearer
+    // scheme and the DPoP scheme (RFC 9449 §7.1); the DPoP proof itself is validated when the sender-constrained
+    // token's cnf claim is checked.
+    private static bool TryGetAuthorizationHeaderToken(
+        HttpRequest request,
+        [NotNullWhen(true)] out string? token
+    ) =>
+        AuthorizationHeader.TryReadToken(request, OpenIdProtocol.TokenTypes.Bearer, out token)
+        || AuthorizationHeader.TryReadToken(request, OpenIdProtocol.TokenTypes.DPoP, out token);
 
     // RFC 6750 §2.2: a client MAY send the access token as a form-encoded body parameter. Honor it only for a non-GET
     // request whose body is exactly 'application/x-www-form-urlencoded' (the spec's single-part body requirement, which

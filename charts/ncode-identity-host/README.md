@@ -1666,7 +1666,7 @@ For a Valkey operator whose Secret is named `valkey-app`:
 The adapter builds the connection from the parts, so a password that holds `,` or `=` stays a password. The Secrets are
 read when a pod starts, so a rotated password reaches the pods at their next restart. A setting the connection needs
 beyond the parts goes through `extraEnv`. The decision is recorded in
-[ADR-1510](../../docs/decisions/1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md).
+[ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings
 

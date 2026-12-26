@@ -10,7 +10,11 @@ Any replica of a deployment may serve the next request
 ([ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)), so some state must be
 one set that every replica sees.
 
-Three checks of the OP need a record that survives a change of replica:
+Three checks of the OP, those of DPoP
+([ADR-1097](1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md))
+and of JWT client authentication
+([ADR-1102](1102-a-client-authenticates-with-a-single-use-jwt-assertion-signed-by-its-key-or-its-secret.md)), need a
+record that survives a change of replica:
 
 - a server-issued DPoP nonce must be recognized by whichever replica receives the proof that echoes it
   ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) §8);
@@ -121,8 +125,9 @@ NCode.Coordination primitive.**
 ## Consequences
 
 - Each host starts on the in-process provider unless configured otherwise, as one node; a deployment of more than one
-  replica sets `Coordination:Provider` to `resp` or `postgresql`. With the in-process provider each replica sees only
-  its own state.
+  replica sets `Coordination:Provider` to `resp` or `postgresql`
+  ([hosting analysis](../hosting-analysis.md#3-compute-sizing)). With the in-process provider each replica sees only its
+  own state.
 - A deployment of several replicas works as one: a nonce issued by one replica is recognized by all, of concurrent
   presentations of one DPoP proof or client assertion exactly one is accepted, and the BFF's sessions and login
   transactions are the same on every replica.

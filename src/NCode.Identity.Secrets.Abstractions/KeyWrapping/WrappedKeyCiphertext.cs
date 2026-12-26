@@ -90,4 +90,29 @@ public static class WrappedKeyCiphertext
         var bytesWritten = Decode(ciphertext, span);
         destination.Advance(bytesWritten);
     }
+
+    /// <summary>
+    /// Decodes the base64url text of a wrapped key into a rented buffer, which the caller disposes.
+    /// </summary>
+    /// <param name="ciphertext">The base64url text of the wrapped key.</param>
+    /// <param name="decoded">When this method returns, the decoded bytes, which the returned lease holds.</param>
+    /// <returns>The lease of the buffer that holds <paramref name="decoded"/>.</returns>
+    /// <exception cref="CryptographicException">The text is empty or is not valid base64url text; nothing is
+    /// rented.</exception>
+    public static IMemoryOwner<byte> Rent(ReadOnlySpan<char> ciphertext, out Memory<byte> decoded)
+    {
+        var byteCount = GetByteCount(ciphertext);
+        var lease = BufferFactory.Rent(byteCount, isSensitive: false, out Memory<byte> buffer);
+        try
+        {
+            var bytesWritten = Decode(ciphertext, buffer.Span);
+            decoded = buffer[..bytesWritten];
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
 }

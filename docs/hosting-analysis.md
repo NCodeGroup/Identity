@@ -429,12 +429,13 @@ anchor.
   directory, waits for the directory. The platform console's `managementConsole.cells` is an optional overview, never a
   requirement.
 - **The directory host** (`NCode.Identity.OpenId.GlobalDirectory.Host`) is a release of its own, the chart
-  `ncode-identity-directory`, with its own Postgres database, and runs as one replica. It reserves tenant and team
-  identifiers platform-wide, places each tenant in one cell, records the cells and publishes team documents and the
-  replicated authority and key documents. It holds no personal data and issues the cells' tokens itself, to each cell
-  that proves a key its registration holds. A cell that sets `Directory:Url` reaches it; a cell without `Directory:Url`
-  uses local adapters. Serving a tenant never calls the directory, and creating a tenant fails with `503` when the
-  directory is unreachable. [Running cells](platform-bootstrap.md#9-run-the-cells-of-a-platform) sets this up.
+  `ncode-identity-directory`, with its own Postgres database, and runs `replicaCount` replicas, more than one of which
+  share their coordination state through a networked provider. It reserves tenant and team identifiers platform-wide,
+  places each tenant in one cell, records the cells and publishes team documents and the replicated authority and key
+  documents. It holds no personal data and issues the cells' tokens itself, to each cell that proves a key its
+  registration holds. A cell that sets `Directory:Url` reaches it; a cell without `Directory:Url` uses local adapters.
+  Serving a tenant never calls the directory, and creating a tenant fails with `503` when the directory is unreachable.
+  [Running cells](platform-bootstrap.md#9-run-the-cells-of-a-platform) sets this up.
 - **Two database roles.** The host connects as a runtime role that cannot bypass the row-level security on tenant-bound
   tables, and the migrations connect as the schema owner. The two are separate secrets and the chart has no fallback
   from one to the other (`database.*`, `database.runtimeRole`, `migrations.database.*`).
@@ -445,14 +446,16 @@ anchor.
   cluster, `Coordination:Host:Cluster`, so cells that share one Valkey keep to their own keys when each names its own
   cluster.
 - **The charts.** The host chart deploys one cell per release. `cell.name`, `cell.region`, `cell.kind`,
-  `cell.cloudRegions`, `cell.managementUrl` and `cell.isControlPlane` render as the `Cell__*` settings.
-  `directory.url`, `directory.clientId`, `directory.keyRing` and `directory.keys.*` give the cell its directory client,
-  and `recovery.*` renders the break-glass commands as Jobs. The chart `ncode-identity-directory` deploys the directory
-  with its `keyRing` and `keys`, the `controlPlane.*` values that pin the anchor, its own database Secret and a
-  migration Job. `backup.location` annotates the pods of each release and their migration Jobs with
-  `ncode.io/backup-location`, and `telemetry.otlpEndpoint` sets the OTLP endpoint, with `cell.name` and `cell.region`
-  as resource attributes on every pod, so a signal names its cell. The
-  [host chart README](../charts/ncode-identity-host/README.md#the-cell) lists every value.
+  `cell.cloudRegions`, `cell.managementUrl` and `cell.isControlPlane` render as the `Cell__*` settings. `directory.url`,
+  `directory.clientId`, `directory.keyRing` and `directory.keys.*` give the cell its directory client, and `recovery.*`
+  renders the break-glass commands as Jobs. The chart `ncode-identity-directory` deploys the directory with its
+  `keyRing` and `keys`, the `controlPlane.*` values that pin the anchor, its own database Secret and a migration Job.
+  Each chart's `coordination.provider` names each host's coordination provider, and `coordination.existingSecret` the
+  Secret of its connection string or `coordination.parts.existingSecret` an operator's Secret of its parts.
+  `backup.location` annotates the pods of each release and their migration Jobs with `ncode.io/backup-location`, and
+  `telemetry.otlpEndpoint` sets the OTLP endpoint, with `cell.name` and `cell.region` as resource attributes on every
+  pod, so a signal names its cell. The [host chart README](../charts/ncode-identity-host/README.md#the-cell) lists every
+  value.
 
 ## 3. Compute sizing
 

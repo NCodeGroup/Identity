@@ -101,58 +101,129 @@ The Host header the probes send: probes.host, or else the first allowed host.
 {{- end }}
 
 {{/*
-Whether the release shares single-use state through Valkey.
+Whether a coordination scope shares its state between replicas: a provider other than in-process (ADR-1554). Takes the
+scope, such as .Values.coordination.
+Its twin, identity-directory.coordinationShared in the directory chart, changes with it.
 */}}
-{{- define "identity-host.valkeyEnabled" -}}
-{{- if or .Values.valkey.existingSecret .Values.valkey.parts.existingSecret }}true{{ end }}
+{{- define "identity-host.coordinationShared" -}}
+{{- if ne .provider "in-process" }}true{{ end }}
 {{- end }}
 
 {{/*
-The Valkey environment entries of a host container: the parts of a Valkey operator's Secret, each from its own key, or
-the finished connection string. The scope holds the settings of one connection, and its empty keys fall back to the
-defaults, which are the values of the Valkey the host itself uses (ADR-1510).
+The coordination environment entries of a host container: the provider Coordination:Provider names and, for a
+networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
+as a CoordinationConnection entry from the key its *Key value names, with the path of the authorities that
+coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationEnv in the directory chart, changes with it.
 */}}
-{{- define "identity-host.valkeyEnv" -}}
-{{- $scope := .scope }}
-{{- $defaults := .defaults }}
-{{- if $scope.parts.existingSecret }}
-{{- range $part := list (list "Host" "hostKey") (list "Port" "portKey") (list "Username" "usernameKey") (list "Password" "passwordKey") }}
-{{- $key := (index $scope.parts (last $part)) | default (index $defaults.parts (last $part)) }}
-{{- if $key }}
-- name: ValkeyConnection__{{ first $part }}
+{{- define "identity-host.coordinationEnv" -}}
+- name: Coordination__Provider
+  value: {{ .provider | quote }}
+{{- if .existingSecret }}
+- name: ConnectionStrings__coordination
   valueFrom:
     secretKeyRef:
-      name: {{ $scope.parts.existingSecret }}
-      key: {{ $key | quote }}
-{{- end }}
-{{- end }}
-{{- if $scope.parts.ssl }}
-- name: ValkeyConnection__Ssl
-  value: "true"
-{{- end }}
-{{- else }}
-- name: ConnectionStrings__valkey
+      name: {{ .existingSecret }}
+      key: {{ .connectionStringKey | quote }}
+{{- else if .parts.existingSecret }}
+{{- $parts := .parts }}
+{{- range $part := list (list "Host" "hostKey") (list "Port" "portKey") (list "Name" "databaseKey") (list "Username" "usernameKey") (list "Password" "passwordKey") }}
+{{- with index $parts (last $part) }}
+- name: CoordinationConnection__{{ first $part }}
   valueFrom:
     secretKeyRef:
-      name: {{ $scope.existingSecret }}
-      key: {{ $scope.connectionStringKey | default $defaults.connectionStringKey | quote }}
+      name: {{ $parts.existingSecret }}
+      key: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- if or $parts.caCertificates.existingSecret $parts.caCertificates.existingConfigMap }}
+- name: CoordinationConnection__CaCertificatesPath
+  value: "/etc/ncode-identity/coordination-ca/ca.crt"
+{{- end }}
 {{- end }}
 {{- end }}
 
 {{/*
-Refuses a Valkey connection that names both of its forms, a finished connection string without its key, or a parts Secret
-without a host key. Rendered for its side effect only.
+The volume mount of the authorities that sign a coordination server's certificate, which the scope's
+parts.caCertificates names, at /etc/ncode-identity/coordination-ca (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationVolumeMounts in the directory chart, changes with it.
 */}}
-{{- define "identity-host.valkeyValidate" -}}
+{{- define "identity-host.coordinationVolumeMounts" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret (or $ca.existingSecret $ca.existingConfigMap) }}
+- name: coordination-ca
+  mountPath: /etc/ncode-identity/coordination-ca
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+The volume of the authorities that sign a coordination server's certificate: the key of the Secret or the ConfigMap that
+the scope's parts.caCertificates names, as ca.crt (ADR-1510). Takes the scope.
+Its twin, identity-directory.coordinationVolumes in the directory chart, changes with it.
+*/}}
+{{- define "identity-host.coordinationVolumes" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret $ca.existingSecret }}
+- name: coordination-ca
+  secret:
+    secretName: {{ $ca.existingSecret }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0440
+{{- else if and .parts.existingSecret $ca.existingConfigMap }}
+- name: coordination-ca
+  configMap:
+    name: {{ $ca.existingConfigMap }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0444
+{{- end }}
+{{- end }}
+
+{{/*
+Refuses a coordination scope whose provider and Secrets disagree: a networked provider without the Secret that holds its
+connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; parts
+the provider can't connect with; or authorities of the server's certificate without parts, or in both a Secret and a
+ConfigMap. Takes a dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
+Its twin, identity-directory.coordinationValidate in the directory chart, changes with it.
+*/}}
+{{- define "identity-host.coordinationValidate" -}}
 {{- $scope := .scope }}
-{{- if and $scope.existingSecret $scope.parts.existingSecret }}
-{{- fail (printf "%s.existingSecret and %s.parts.existingSecret are both set: name the Secret that holds the finished connection string or the Secret that holds the server's address and password, not both." .path .path) }}
+{{- $parts := $scope.parts }}
+{{- $shared := include "identity-host.coordinationShared" $scope }}
+{{- if and $scope.existingSecret $parts.existingSecret }}
+{{- fail (printf "%s.existingSecret and %s.parts.existingSecret are both set: name the Secret that holds the connection string or the Secret that holds its parts, not both." .path .path) }}
 {{- end }}
-{{- if and $scope.existingSecret (not ($scope.connectionStringKey | default .defaults.connectionStringKey)) }}
-{{- fail (printf "%s.connectionStringKey must name the key that holds the connection string in %s.existingSecret." .path .path) }}
+{{- if and $shared (not $scope.existingSecret) (not $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret must name the Secret that holds the connection string of the %s provider, or %s.parts.existingSecret the Secret that holds its parts." .path $scope.provider .path) }}
 {{- end }}
-{{- if and $scope.parts.existingSecret (not ($scope.parts.hostKey | default .defaults.parts.hostKey)) }}
+{{- if and (not $shared) (or $scope.existingSecret $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret or %s.parts.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path .path) }}
+{{- end }}
+{{- $ca := $parts.caCertificates }}
+{{- if and $ca.existingSecret $ca.existingConfigMap }}
+{{- fail (printf "%s.parts.caCertificates.existingSecret and %s.parts.caCertificates.existingConfigMap are both set: name the Secret or the ConfigMap that holds the authorities of the server's certificate, not both." .path .path) }}
+{{- end }}
+{{- if and (or $ca.existingSecret $ca.existingConfigMap) (not $parts.existingSecret) }}
+{{- fail (printf "%s.parts.caCertificates is set, but %s.parts.existingSecret is empty: the authorities verify the server the parts connect to, so set the parts or clear %s.parts.caCertificates." .path .path .path) }}
+{{- end }}
+{{- if $parts.existingSecret }}
+{{- if not $parts.hostKey }}
 {{- fail (printf "%s.parts.hostKey must name the key that holds the host in the Secret." .path) }}
+{{- end }}
+{{- if eq $scope.provider "postgresql" }}
+{{- range $part := list (list "database" "databaseKey") (list "user" "usernameKey") (list "password" "passwordKey") }}
+{{- if not (index $parts (last $part)) }}
+{{- fail (printf "%s.parts.%s must name the key that holds the %s in the Secret: the postgresql provider needs it." $.path (last $part) (first $part)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (eq $scope.provider "resp") $parts.databaseKey }}
+{{- fail (printf "%s.parts.databaseKey is set, but the resp provider takes no database." .path) }}
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -300,7 +371,7 @@ applied. Rendered for its side effect only.
 {{- if and .Values.database.runtimeRole (not (regexMatch "^[a-z_][a-z0-9_]*$" .Values.database.runtimeRole)) }}
 {{- fail "database.runtimeRole must be a lower-case Postgres role name of letters, digits and underscores that does not start with a digit." }}
 {{- end }}
-{{- include "identity-host.valkeyValidate" (dict "path" "valkey" "scope" .Values.valkey "defaults" .Values.valkey) }}
+{{- include "identity-host.coordinationValidate" (dict "path" "coordination" "scope" .Values.coordination) }}
 {{- if and .Values.directory.url (not .Values.directory.clientId) }}
 {{- fail "directory.clientId must name the cell's machine client when directory.url is set." }}
 {{- end }}
@@ -469,8 +540,8 @@ deployment posture under every environment value. The checks below are the chart
 {{- if and (not $secretProtection.recovery.publicKeyConfigMap) (not $secretProtection.recovery.disabled) }}
 {{- fail "secretProtection.recovery must name the recovery public key ConfigMap, or set disabled to accept that losing the root key loses every stored secret." }}
 {{- end }}
-{{- if and (gt (int .Values.replicaCount) 1) (not (include "identity-host.valkeyEnabled" .)) }}
-{{- fail "replicaCount above 1 requires valkey.existingSecret or valkey.parts.existingSecret: replicas share single-use state through Valkey." }}
+{{- if and (gt (int .Values.replicaCount) 1) (not (include "identity-host.coordinationShared" .Values.coordination)) }}
+{{- fail "replicaCount above 1 requires coordination.provider resp or postgresql: replicas share their coordination state through it." }}
 {{- end }}
 {{- end }}
 
@@ -840,7 +911,6 @@ The environment of the host container, which the Deployment and the secret prote
 same configuration the pods it rewraps keys for read.
 */}}
 {{- define "identity-host.hostEnv" -}}
-{{- $valkey := include "identity-host.valkeyEnabled" . }}
 {{- $secretProtectionRoot := "/etc/ncode-identity/secret-protection" }}
 {{- $credentials := include "identity-host.kmsCredentials.server" . | fromYaml }}
 - name: ASPNETCORE_ENVIRONMENT
@@ -903,9 +973,7 @@ same configuration the pods it rewraps keys for read.
   value: {{ .Values.admission.concurrencyLimit | quote }}
 {{- end }}
 {{ include "identity-host.databaseEnv" (dict "scope" .Values.database "defaults" .Values.database) | trim }}
-{{- if $valkey }}
-{{ include "identity-host.valkeyEnv" (dict "scope" .Values.valkey "defaults" .Values.valkey) | trim }}
-{{- end }}
+{{ include "identity-host.coordinationEnv" .Values.coordination | trim }}
 {{- with .Values.secretProtection.rootKeyProvider }}
 - name: SecretProtection__RootKeyProvider
   value: {{ . | quote }}
@@ -1069,6 +1137,7 @@ The volume mounts of the host container, which the Deployment and the host's Job
   readOnly: true
 {{- end }}
 {{- include "identity-host.directoryClientVolumeMounts" . }}
+{{- include "identity-host.coordinationVolumeMounts" .Values.coordination }}
 {{- with .Values.extraVolumeMounts }}
 {{- toYaml . | nindent 0 }}
 {{- end }}
@@ -1118,6 +1187,7 @@ The volumes of the host pod, which the Deployment and the host's Jobs share.
     defaultMode: 0440
 {{- end }}
 {{- include "identity-host.directoryClientVolumes" . }}
+{{- include "identity-host.coordinationVolumes" .Values.coordination }}
 {{- with .Values.extraVolumes }}
 {{- toYaml . | nindent 0 }}
 {{- end }}
@@ -1237,13 +1307,6 @@ the server compares the console's DPoP proofs with. A cell console calls /api on
 {{- end }}
 
 {{/*
-Whether the management console shares its single-use state through its own Valkey.
-*/}}
-{{- define "identity-host.managementConsole.valkeyEnabled" -}}
-{{- if or .Values.managementConsole.valkey.existingSecret .Values.managementConsole.valkey.parts.existingSecret }}true{{ end }}
-{{- end }}
-
-{{/*
 The identifier of the first of the console's remote keys that the named key management service holds, the client key
 ring before the DPoP key ring and key ids in sorted order; empty when no console remote key names the service. Takes a
 dict with the chart context as root and the provider name (aws-kms, azure-key-vault or google-cloud-kms) as name.
@@ -1321,10 +1384,10 @@ is applied. Rendered for its side effect only.
 {{- fail (printf "managementConsole.keyRings.%s holds two keys with the same id: each remote key's id differs from every other key's in the ring, compared without case, and from mgmt-%s when pemSecret is set." $ring $ring) }}
 {{- end }}
 {{- end }}
-{{- if and (gt (int $console.replicaCount) 1) (not (include "identity-host.managementConsole.valkeyEnabled" .)) }}
-{{- fail "managementConsole.replicaCount above 1 requires managementConsole.valkey.existingSecret or managementConsole.valkey.parts.existingSecret: replicas share their sessions through Valkey." }}
+{{- if and (gt (int $console.replicaCount) 1) (not (include "identity-host.coordinationShared" $console.coordination)) }}
+{{- fail "managementConsole.replicaCount above 1 requires managementConsole.coordination.provider resp or postgresql: replicas share their sessions through it." }}
 {{- end }}
-{{- include "identity-host.valkeyValidate" (dict "path" "managementConsole.valkey" "scope" $console.valkey "defaults" .Values.valkey) }}
+{{- include "identity-host.coordinationValidate" (dict "path" "managementConsole.coordination" "scope" $console.coordination) }}
 {{- include "identity-host.kmsCredentials.validate" (dict "credentials" (include "identity-host.kmsCredentials.managementConsole" . | fromYaml) "path" "managementConsole.secretProtection") }}
 {{- end }}
 
@@ -1400,9 +1463,7 @@ The environment of the management console container.
 - name: {{ printf "ManagementConsole__Cells__%s" $name | quote }}
   value: {{ $url | quote }}
 {{- end }}
-{{- if include "identity-host.managementConsole.valkeyEnabled" . }}
-{{ include "identity-host.valkeyEnv" (dict "scope" $console.valkey "defaults" .Values.valkey) | trim }}
-{{- end }}
+{{ include "identity-host.coordinationEnv" $console.coordination | trim }}
 {{- with $console.extraEnv }}
 {{- toYaml . | nindent 0 }}
 {{- end }}

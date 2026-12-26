@@ -62,8 +62,11 @@ NCode.Coordination primitive.**
    registers none of them, and no library registers an `IDistributedCache`.
 2. **The provider is configuration.** `Coordination:Provider` names the one provider every primitive is bound to:
    `in-process`, the default, which keeps its promises only while one node runs and so declares a single node; `resp`;
-   or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, and registration fails when
-   it is missing. Any other name is bound as given, for a provider the host registers itself through `AddCoordination`
+   or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, or with its parts under
+   `CoordinationConnection`, which the package assembles into a connection that uses TLS
+   ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)), and
+   registration fails when neither form is configured or both are, and when `in-process` has either. Any other name is
+   bound as given, for a provider the host registers itself through `AddCoordination`
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 3. **Each need is a requirement.** `IdentityCoordinationNeeds` lists one `FeatureRequirement` per kind of use, named
    `identity.<use>`, with the primitive it uses and the guarantees it relies on: linearizable until failover on the

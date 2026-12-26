@@ -51,8 +51,11 @@ the deployment provides:
   `Bff__Frontends__mgmt__Authority`, such as `https://id.example.com/api`: the OP
   accepts the console's DPoP proofs only for that URL.
 - `Coordination__Provider` and `ConnectionStrings__coordination`: the coordination provider that holds the sessions,
-  `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`. A networked
-  provider is required for more than one replica, and naming one without its connection string stops the host at start
+  `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`, or its parts
+  as `CoordinationConnection__*` entries, which the host assembles into a connection that uses TLS and verifies the
+  server's certificate, against only the authorities in the PEM file that `CoordinationConnection__CaCertificatesPath`
+  names when it is set. A networked provider is required for more than one replica, and naming one with neither form or
+  with both stops the host at start
   ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 
 A key ring can come from a key management service instead of a PEM file, or beside one. Each key is an entry

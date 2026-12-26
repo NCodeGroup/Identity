@@ -1,4 +1,5 @@
-# A rolling, highly available release behind an in-cluster ingress, mid-way through a local root key rotation.
+# A rolling, highly available release that keeps its coordination in Valkey, behind an in-cluster ingress, mid-way
+# through a local root key rotation.
 replicaCount: 3
 image:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -21,8 +22,9 @@ database:
 migrations:
   database:
     existingSecret: identity-database-owner
-valkey:
-  existingSecret: identity-valkey
+coordination:
+  provider: resp
+  existingSecret: identity-coordination
 secretProtection:
   rootKeyProvider: local
   local:

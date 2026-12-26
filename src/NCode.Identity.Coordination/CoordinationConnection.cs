@@ -1,0 +1,378 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Data.Common;
+using System.Globalization;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using NCode.Coordination;
+using NCode.Registration;
+using StackExchange.Redis;
+
+namespace NCode.Identity.Coordination;
+
+/// <summary>
+/// The connection of a networked coordination provider, resolved from configuration in one of two forms: a finished
+/// connection string under <c>ConnectionStrings:coordination</c>, or its parts under the <c>CoordinationConnection</c>
+/// section (<c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>, the values an operator writes
+/// to its Secret, and <c>CaCertificatesPath</c>, the authorities that sign the server's certificate). The parts are
+/// assembled as values, never spliced into a string, so a password that holds <c>,</c>, <c>;</c>, <c>'</c> or <c>"</c>
+/// stays a password, and the assembled connection always uses TLS and verifies the server's certificate, against the
+/// authorities in <c>CaCertificatesPath</c> when it is set. A message names configuration paths and never holds a
+/// configured value.
+/// </summary>
+// See ADR-1510.
+internal sealed class CoordinationConnection
+{
+    /// <summary>
+    /// The port the <c>resp</c> provider's parts connect to when they set no <c>Port</c>, the port a Valkey server
+    /// listens on by default.
+    /// </summary>
+    private const int DefaultRespPort = 6379;
+
+    /// <summary>
+    /// Initializes the connection that <see cref="Resolve"/> resolves from configuration, the only way to create one.
+    /// </summary>
+    /// <param name="connectionString">The connection string the provider connects with, or
+    /// <see langword="null"/>.</param>
+    /// <param name="respOptions">The options the <c>resp</c> provider's parts assemble, or
+    /// <see langword="null"/>.</param>
+    /// <param name="respCertificateValidation">The check of the <c>resp</c> server's certificate, or
+    /// <see langword="null"/>.</param>
+    private CoordinationConnection(
+        string? connectionString,
+        ConfigurationOptions? respOptions,
+        RemoteCertificateValidationCallback? respCertificateValidation
+    )
+    {
+        ConnectionString = connectionString;
+        RespOptions = respOptions;
+        RespCertificateValidation = respCertificateValidation;
+    }
+
+    /// <summary>
+    /// Gets the connection string the provider connects with: the finished one, or the one the <c>postgresql</c>
+    /// provider's parts assemble. It is <see langword="null"/> for the <c>resp</c> provider's parts.
+    /// </summary>
+    public string? ConnectionString { get; }
+
+    /// <summary>
+    /// Gets the StackExchange.Redis options the <c>resp</c> provider's parts assemble, or <see langword="null"/> for
+    /// every other connection.
+    /// </summary>
+    public ConfigurationOptions? RespOptions { get; }
+
+    /// <summary>
+    /// Gets the check of the server's certificate that <see cref="RespOptions"/> carries when the <c>resp</c>
+    /// provider's parts set <c>CaCertificatesPath</c>, or <see langword="null"/> for every other connection.
+    /// </summary>
+    public RemoteCertificateValidationCallback? RespCertificateValidation { get; }
+
+    /// <summary>
+    /// Resolves the connection of <paramref name="provider"/> from <paramref name="configuration"/>. The parts section
+    /// binds strictly for every provider; only the <c>resp</c> and <c>postgresql</c> providers connect with it, and the
+    /// <c>in-process</c> provider, which connects to nothing, refuses a connection string or parts.
+    /// </summary>
+    /// <param name="configuration">The host's configuration.</param>
+    /// <param name="provider">The provider name, which the failure messages name.</param>
+    /// <returns>The connection, which holds nothing for a provider that is not networked.</returns>
+    /// <exception cref="InvalidOperationException">The section holds a key that is not one of the parts, the
+    /// <c>in-process</c> provider has either form, or a networked provider has both forms, neither form, an incomplete
+    /// set of parts, a part it does not take, or a port that is not a number from 1 to 65535.</exception>
+    public static CoordinationConnection Resolve(IConfiguration configuration, string provider)
+    {
+        var parts = new CoordinationConnectionParts();
+        configuration.GetSection(DefaultRegistration.ConnectionSectionName).BindStrictly(parts);
+
+        var connectionString = configuration.GetConnectionString(
+            DefaultRegistration.ConnectionStringName
+        );
+
+        string?[] partValues =
+        [
+            parts.Host,
+            parts.Port,
+            parts.Name,
+            parts.Username,
+            parts.Password,
+            parts.CaCertificatesPath,
+        ];
+
+        var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
+        var hasParts = partValues.Any(part => !string.IsNullOrEmpty(part));
+
+        var isInProcess = provider == InProcessCoordinationBuilderExtensions.ProviderName;
+        if (isInProcess && (hasConnectionString || hasParts))
+        {
+            throw new InvalidOperationException(
+                $"The coordination provider '{provider}' connects to nothing, but the connection string "
+                    + $"'ConnectionStrings:{DefaultRegistration.ConnectionStringName}' or the "
+                    + $"'{DefaultRegistration.ConnectionSectionName}' parts are configured; remove them or name a "
+                    + "networked provider."
+            );
+        }
+
+        var isResp = provider == RespCoordinationBuilderExtensions.ProviderName;
+        var isPostgreSql = provider == PostgreSqlCoordinationBuilderExtensions.ProviderName;
+        if (!isResp && !isPostgreSql)
+            return new CoordinationConnection(null, null, null);
+
+        if (hasConnectionString && hasParts)
+        {
+            throw new InvalidOperationException(
+                $"The connection string 'ConnectionStrings:{DefaultRegistration.ConnectionStringName}' and the "
+                    + $"'{DefaultRegistration.ConnectionSectionName}' parts are both configured; configure exactly "
+                    + "one of them."
+            );
+        }
+
+        if (hasConnectionString)
+            return new CoordinationConnection(connectionString, null, null);
+
+        if (!hasParts)
+        {
+            throw new InvalidOperationException(
+                $"The coordination provider '{provider}' needs the connection string "
+                    + $"'ConnectionStrings:{DefaultRegistration.ConnectionStringName}' or the "
+                    + $"'{DefaultRegistration.ConnectionSectionName}' parts."
+            );
+        }
+
+        if (isResp)
+        {
+            var respOptions = CreateRespOptions(parts);
+            var respCertificateValidation = CreateRespCertificateValidation(
+                parts.CaCertificatesPath
+            );
+            if (respCertificateValidation is not null)
+                respOptions.CertificateValidation += respCertificateValidation;
+
+            return new CoordinationConnection(null, respOptions, respCertificateValidation);
+        }
+
+        var postgreSqlConnectionString = CreatePostgreSqlConnectionString(parts);
+        return new CoordinationConnection(postgreSqlConnectionString, null, null);
+    }
+
+    /// <summary>
+    /// Creates the check of the <c>resp</c> server's certificate against the authorities in
+    /// <paramref name="caCertificatesPath"/>, which reads the file on each connection, so a rotated authority reaches a
+    /// running host.
+    /// </summary>
+    /// <param name="caCertificatesPath">The path of the PEM file of the authorities, or <see langword="null"/>.</param>
+    /// <returns>The check, or <see langword="null"/> when no path is set, so the authorities the pod trusts
+    /// apply.</returns>
+    private static RemoteCertificateValidationCallback? CreateRespCertificateValidation(
+        string? caCertificatesPath
+    )
+    {
+        if (string.IsNullOrEmpty(caCertificatesPath))
+            return null;
+
+        return (_, certificate, _, errors) =>
+            IsTrustedServerCertificate(caCertificatesPath, certificate, errors);
+    }
+
+    /// <summary>
+    /// Checks the server's certificate: it must name the server and chain to one of the authorities in
+    /// <paramref name="caCertificatesPath"/>, and the authorities the pod trusts otherwise are not consulted.
+    /// </summary>
+    /// <param name="caCertificatesPath">The path of the PEM file of the authorities.</param>
+    /// <param name="certificate">The server's certificate.</param>
+    /// <param name="errors">The errors TLS found, of which only a missing certificate or a name that differs from the
+    /// server's counts, since the chain is built again against the authorities.</param>
+    /// <returns><see langword="true"/> when the certificate is trusted.</returns>
+    private static bool IsTrustedServerCertificate(
+        string caCertificatesPath,
+        X509Certificate? certificate,
+        SslPolicyErrors errors
+    )
+    {
+        const SslPolicyErrors refused =
+            SslPolicyErrors.RemoteCertificateNotAvailable
+            | SslPolicyErrors.RemoteCertificateNameMismatch;
+        if (certificate is null || (errors & refused) != 0)
+            return false;
+
+        var authorities = new X509Certificate2Collection();
+        try
+        {
+            authorities.ImportFromPemFile(caCertificatesPath);
+
+            using var chain = new X509Chain();
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            chain.ChainPolicy.DisableCertificateDownloads = true;
+            chain.ChainPolicy.CustomTrustStore.AddRange(authorities);
+
+            using var serverCertificate = new X509Certificate2(certificate);
+            return chain.Build(serverCertificate);
+        }
+        finally
+        {
+            foreach (var authority in authorities)
+                authority.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Assembles the <c>resp</c> provider's options from the parts: the host and port, the optional user name and
+    /// password, and TLS.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="InvalidOperationException">The host is missing, the database is set, or the port is not a
+    /// number from 1 to 65535.</exception>
+    private static ConfigurationOptions CreateRespOptions(CoordinationConnectionParts parts)
+    {
+        if (string.IsNullOrEmpty(parts.Host))
+        {
+            throw new InvalidOperationException(
+                $"The '{DefaultRegistration.ConnectionSectionName}' parts are incomplete; set "
+                    + $"{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Host)}."
+            );
+        }
+
+        if (!string.IsNullOrEmpty(parts.Name))
+        {
+            throw new InvalidOperationException(
+                $"The '{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Name)}' "
+                    + $"value is set, but the coordination provider '{RespCoordinationBuilderExtensions.ProviderName}' "
+                    + "takes no database."
+            );
+        }
+
+        var port = ParsePort(parts.Port) ?? DefaultRespPort;
+
+        // The connection retries in the background, so a server that is not reachable yet holds the host not ready
+        // instead of failing its start.
+        var options = new ConfigurationOptions
+        {
+            AbortOnConnectFail = false,
+            Ssl = true,
+            User = string.IsNullOrEmpty(parts.Username) ? null : parts.Username,
+            Password = string.IsNullOrEmpty(parts.Password) ? null : parts.Password,
+        };
+        options.EndPoints.Add(parts.Host, port);
+
+        return options;
+    }
+
+    /// <summary>
+    /// Assembles the <c>postgresql</c> provider's Npgsql connection string from the parts, with
+    /// <c>SSL Mode=VerifyFull</c> and, when <c>CaCertificatesPath</c> is set, that file as its <c>Root Certificate</c>.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    /// <returns>The connection string.</returns>
+    /// <exception cref="InvalidOperationException">The host, database, user name or password is missing, or the port is
+    /// not a number from 1 to 65535.</exception>
+    private static string CreatePostgreSqlConnectionString(CoordinationConnectionParts parts)
+    {
+        List<string> missing = [];
+        if (string.IsNullOrEmpty(parts.Host))
+            missing.Add(nameof(CoordinationConnectionParts.Host));
+        if (string.IsNullOrEmpty(parts.Name))
+            missing.Add(nameof(CoordinationConnectionParts.Name));
+        if (string.IsNullOrEmpty(parts.Username))
+            missing.Add(nameof(CoordinationConnectionParts.Username));
+        if (string.IsNullOrEmpty(parts.Password))
+            missing.Add(nameof(CoordinationConnectionParts.Password));
+        if (missing.Count > 0)
+        {
+            var missingPaths = missing.Select(part =>
+                $"{DefaultRegistration.ConnectionSectionName}:{part}"
+            );
+            var missingParts = string.Join(", ", missingPaths);
+            throw new InvalidOperationException(
+                $"The '{DefaultRegistration.ConnectionSectionName}' parts are incomplete; set {missingParts}."
+            );
+        }
+
+        var builder = new DbConnectionStringBuilder
+        {
+            ["Host"] = parts.Host,
+            ["Database"] = parts.Name,
+            ["Username"] = parts.Username,
+            ["Password"] = parts.Password,
+            ["SSL Mode"] = "VerifyFull",
+        };
+
+        var port = ParsePort(parts.Port);
+        if (port is not null)
+            builder["Port"] = port.Value.ToString(CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrEmpty(parts.CaCertificatesPath))
+            builder["Root Certificate"] = parts.CaCertificatesPath;
+
+        return builder.ConnectionString;
+    }
+
+    /// <summary>
+    /// Parses the port part.
+    /// </summary>
+    /// <param name="port">The port part.</param>
+    /// <returns>The port, or <see langword="null"/> when the part is not set.</returns>
+    /// <exception cref="InvalidOperationException">The port is not a number from 1 to 65535.</exception>
+    private static int? ParsePort(string? port)
+    {
+        if (string.IsNullOrEmpty(port))
+            return null;
+
+        if (
+            !int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var portNumber)
+            || portNumber is < 1 or > 65535
+        )
+        {
+            throw new InvalidOperationException(
+                $"The '{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Port)}' "
+                    + "value is not a port number from 1 to 65535."
+            );
+        }
+
+        return portNumber;
+    }
+
+    /// <summary>
+    /// Registers the connection the <c>resp</c> provider's parts assemble, which the service provider owns and
+    /// disposes. A connection string registers nothing, since the provider opens and owns its own connection.
+    /// </summary>
+    /// <param name="serviceCollection">The service collection.</param>
+    public void Register(IServiceCollection serviceCollection)
+    {
+        if (RespOptions is not { } respOptions)
+            return;
+
+        serviceCollection.AddKeyedSingleton<IConnectionMultiplexer>(
+            DefaultRegistration.ConnectionStringName,
+            (_, _) => ConnectionMultiplexer.Connect(respOptions)
+        );
+    }
+
+    /// <summary>
+    /// Sets the <c>resp</c> provider's connection: the finished configuration string, or the connection that
+    /// <see cref="Register"/> adds.
+    /// </summary>
+    /// <param name="options">The provider's options.</param>
+    public void ConfigureResp(RespProviderOptions options)
+    {
+        if (RespOptions is null)
+        {
+            options.Configuration = ConnectionString;
+            return;
+        }
+
+        options.Connection = serviceProvider =>
+            serviceProvider.GetRequiredKeyedService<IConnectionMultiplexer>(
+                DefaultRegistration.ConnectionStringName
+            );
+    }
+
+    /// <summary>
+    /// Sets the <c>postgresql</c> provider's connection string.
+    /// </summary>
+    /// <param name="options">The provider's options.</param>
+    public void ConfigurePostgreSql(PostgreSqlProviderOptions options) =>
+        options.ConnectionString = ConnectionString;
+}

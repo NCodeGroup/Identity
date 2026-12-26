@@ -6,5 +6,12 @@ The pod serves HTTPS on port 8443 with the certificate in the {{ include "identi
 The {{ include "identity-directory.migrationsJobName" . }} Job applied the directory's database migrations before the rollout.
 
 The directory issues tokens as {{ .Values.issuer }} and signs them with the {{ .Values.keyRing }} key ring. It accepts the
-control-plane cell {{ .Values.controlPlane.cell }} as the only writer of the platform and the teams. It runs one replica:
-it keeps its single-use state in process, so an update replaces the pod with downtime.
+control-plane cell {{ .Values.controlPlane.cell }} as the only writer of the platform and the teams.
+{{- if include "identity-directory.coordinationShared" .Values.coordination }}
+Its {{ .Values.replicaCount }} replicas share their coordination state through the {{ .Values.coordination.provider }} provider,
+and an update replaces them one at a time.
+{{- else }}
+It runs one replica on the in-process coordination provider, so an update replaces the pod with downtime. Set
+coordination.provider to resp or postgresql, name its Secret in coordination.existingSecret and raise replicaCount
+for a rolling release.
+{{- end }}

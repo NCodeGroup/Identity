@@ -103,7 +103,7 @@ spec:
     - digital signature
     - server auth
   dnsNames:
-    {{- include "identity-directory.backendTls.dnsNames" . | nindent 4 }}
+    {{- include "identity-directory.backendTls.dnsNames" . | trim | nindent 4 }}
   issuerRef:
     {{- include "identity-directory.backendTls.issuerRef" . | trim | nindent 4 }}
 {{- end }}

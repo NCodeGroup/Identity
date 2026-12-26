@@ -18,8 +18,8 @@ cert-manager DNS-01 token and its collector's token. Each reaches the pods that 
 - **The chart reads every credential from a Secret by name**
   ([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md),
-  [ADR-1510](1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md)),
-  so any mechanism that produces a Secret of that name serves it.
+  [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)), so any
+  mechanism that produces a Secret of that name serves it.
 - **Vendor tokens already live as Parameter Store `SecureString`s**, read through the GitHub OIDC roles
   ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
 - **Each cluster reaches AWS KMS for the root key** through web identity federation, or IAM Roles Anywhere for a private
@@ -82,8 +82,8 @@ Store and writes them as Kubernetes Secrets; Git holds only the parameters' name
   the platform's regions.
 - [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md):
   the Postgres Secret.
-- [ADR-1510](1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md):
-  the Valkey Secret.
+- [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md): the
+  coordination connection's Secret.
 - [ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md):
   the platform's clusters.
 - Issues [#177](https://github.com/NCodeGroup/Identity/issues/177),

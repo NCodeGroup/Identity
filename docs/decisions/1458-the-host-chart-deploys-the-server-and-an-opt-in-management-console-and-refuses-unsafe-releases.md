@@ -13,7 +13,7 @@ install the same chart
 hardened image
 ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md))
 as a rolling deployment behind an ingress. It also has to enforce the one rule the host cannot enforce itself: more than
-one replica needs Valkey
+one replica needs a networked coordination provider
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 The platform's values live in a public repository
 ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)), so they
@@ -38,9 +38,9 @@ release the host or the console would refuse.**
 2. **Secrets are referenced, never passed.** The database connection (a finished connection string, or the parts of a
    Postgres operator's Secret,
    [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
-   the Valkey connection (a finished connection string, or the address and password parts of a Valkey operator's Secret,
-   [ADR-1510](1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md)),
-   the root key, previous root key and recovery Secrets or ConfigMap
+   the coordination provider's connection (a finished connection string, or the parts of an operator's Secret,
+   [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)), the root
+   key, previous root key and recovery Secrets or ConfigMap
    ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),
    and the console's key Secrets come from objects the operator names. No value in the chart is a secret, so a values
    file can be committed.
@@ -52,23 +52,24 @@ release the host or the console would refuse.**
      `database.runtimeRole` is empty; or `database.runtimeRole` is set and is not a lower-case Postgres role name;
    - a connection names both its connection-string Secret and its parts Secret, or a parts Secret leaves its host,
      database, user or password key empty;
-   - a Valkey connection (`valkey` or `managementConsole.valkey`) names both its connection-string Secret and its parts
-     Secret, or its parts Secret leaves the host key empty;
+   - a coordination provider (`coordination` or `managementConsole.coordination`) is networked and names neither its
+     connection-string Secret nor its parts Secret, or both, or is `in-process` and names one, or its parts Secret
+     leaves a key empty that the provider needs or sets one it doesn't take;
    - the `StaticSingle` strategy has no `tenantResolution.staticSingle.issuer` (the schema requires `https://`);
    - `secretProtection.rootKeyProvider` is empty;
-   - `replicaCount` is above 1 without `valkey.existingSecret` or `valkey.parts.existingSecret`;
+   - `replicaCount` is above 1 on the `in-process` coordination provider;
    - a root key provider's key reference is missing or malformed.
 
    Rendering also fails, in any environment, on the `ephemeral` provider, on a `local` provider without
    `secretProtection.local.keySecret`, and when there is no recovery decision (`recovery.publicKeyConfigMap` or
    `recovery.disabled`). `values.schema.json` rejects unknown and mistyped values, so a typo fails instead of being
    ignored.
-4. **The update strategy follows the shared state.** With Valkey, a new replica becomes ready before an old one stops (a
-   rolling update with `maxSurge: 1`, `maxUnavailable: 0`). Without Valkey, each replica keeps single-use state in its
-   own process, so two replicas never run at once: the `Recreate` strategy starts the new pod only after the old one
-   has terminated. A rolling update with `maxSurge: 0` would start the new pod while the old one still serves. A
-   single-replica update therefore has downtime, and high availability comes from adding Valkey. The console's strategy
-   follows its own Valkey the same way.
+4. **The update strategy follows the coordination provider.** On a networked provider, a new replica becomes ready
+   before an old one stops (a rolling update with `maxSurge: 1`, `maxUnavailable: 0`). On the `in-process` provider,
+   each replica keeps its coordination state in its own process, so two replicas never run at once: the `Recreate`
+   strategy starts the new pod only after the old one has terminated. A rolling update with `maxSurge: 0` would start
+   the new pod while the old one still serves. A single-replica update therefore has downtime, and high availability
+   comes from a networked provider. The console's strategy follows its own provider the same way.
 5. **Pods meet the restricted Pod Security Standard.** Each pod runs as UID 1654, drops every capability, cannot
    escalate privileges, uses the `RuntimeDefault` seccomp profile, has a read-only root filesystem with an `emptyDir` at
    `/tmp`, and has no service-account token. Secret files mount with mode `0440` under `fsGroup` 1654.
@@ -84,19 +85,20 @@ release the host or the console would refuse.**
    validates: hosts, tenant resolution, forwarded headers and secrets. Every other setting passes through `extraEnv`
    and `extraEnvFrom`, so a new setting needs no chart change.
 9. **The console is the `managementConsole` component, off until `managementConsole.enabled`.** It has its own
-   Deployment, Service, token-less ServiceAccount, PodDisruptionBudget, Valkey Secret (`managementConsole.valkey`) and
-   restricted pods. Its image serves HTTPS only on port 8443
-   ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)), and its pods carry the same TLS
-   contract as the server's. Every image the chart deploys, the server's, the console's and the directory's, shares the
-   chart's `appVersion`, so one release deploys them at one version.
+   Deployment, Service, token-less ServiceAccount, PodDisruptionBudget, coordination provider
+   (`managementConsole.coordination`) and restricted pods. Its image serves HTTPS only on port 8443
+   ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
+   and its pods carry the same TLS contract as the server's. Every image the chart deploys, the server's, the console's
+   and the directory's, shares the chart's `appVersion`, so one release deploys them at one version.
 10. **The console's route and URLs are derived.** The route for `managementConsole.host`, an Ingress or an HTTPRoute
     ([ADR-1507](1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md)), routes every path to the
     console. `Bff:Frontends:mgmt:Authority` is `managementConsole.authority`, defaulting to the StaticSingle issuer, and
     `Bff:Frontends:mgmt:PublicOrigin` is `https://<managementConsole.host>`. The chart sets
     `ManagementConsole__ManagementApiUrl` to the authority's origin plus `/api` and has no value for it.
-11. **The chart refuses a console the console would refuse.** Rendering fails when `managementConsole.host` is empty or a
-    wildcard, when the authority is not `https://`, when a key ring has no key, and when
-    `managementConsole.replicaCount` is above 1 without Valkey. The key rings and key management services are
+11. **The chart refuses a console the console would refuse.** Rendering fails when `managementConsole.host` is empty or
+    a wildcard, when the authority is not `https://`, when a key ring has no key, and when
+    `managementConsole.replicaCount` is above 1 on the `in-process` coordination provider. The key rings and key
+    management services are
     [ADR-1485](1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md)'s.
 12. **CI checks the contract.** The `Host chart` workflow runs `helm lint --strict`, renders every release under `ci/`,
     and checks that each unsafe release fails to render.
@@ -113,7 +115,7 @@ release the host or the console would refuse.**
 
 - **A chart for the console.** Rejected: the console's host joins the server's release, the server's and the console's
   images stay on the chart's `appVersion`, and one install deploys both.
-- **Sharing the server's Valkey.** Rejected: the console would reach the server's single-use state.
+- **Sharing the server's coordination provider.** Rejected: the console would reach the server's coordination state.
 - **Sharing the server's ServiceAccount.** Rejected: it may carry the server's cloud identities.
 - **Routing machine callers through the console's BFF.** Rejected: machine callers authenticate at the OP directly.
 - **One component in the chart with the console's checks at render time** (chosen): the operator learns of an unsafe
@@ -121,8 +123,9 @@ release the host or the console would refuse.**
 
 ## Consequences
 
-- The operator names the database Secret (the operator's own `<cluster>-app` Secret works as is), the root-key
-  material and, for more than one replica, a Valkey Secret. The chart's `README.md` lists them.
+- The operator names the database Secret (the operator's own `<cluster>-app` Secret works as is), the root-key material
+  and, for more than one replica, the Secret of a coordination provider's connection string. The chart's `README.md`
+  lists them.
 - An operator registers `mgmt-console` with `jwks_uri` `https://<host>/bff/jwks`.
 - A router the chart does not configure, such as a Traefik `IngressRoute`, is the operator's to add.
 - A single-replica release has downtime on each update.

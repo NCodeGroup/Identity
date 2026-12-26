@@ -1,7 +1,7 @@
 {{- if .Values.managementConsole.enabled }}
 {{- include "identity-host.managementConsole.validate" . }}
 {{- $console := .Values.managementConsole }}
-{{- $valkey := include "identity-host.managementConsole.valkeyEnabled" . }}
+{{- $shared := include "identity-host.coordinationShared" $console.coordination }}
 {{- $keyRoot := "/etc/ncode-identity/management-console" }}
 {{- $credentials := include "identity-host.kmsCredentials.managementConsole" . | fromYaml }}
 {{- $googleCloudCredentials := include "identity-host.kmsCredentials.googleCloudCredentialConfiguration" $credentials }}
@@ -15,16 +15,16 @@ spec:
   replicas: {{ $console.replicaCount }}
   revisionHistoryLimit: 5
   strategy:
-    {{- if $valkey }}
+    {{- if $shared }}
     # A new replica is ready before an old one stops, so the release never drops below its replica count.
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
     {{- else }}
-    # Without Valkey each replica holds its sessions in process, so two replicas must never run at once, not even
-    # during an update. Recreate waits until the old pod has terminated; a rolling update with maxSurge 0 starts the new
-    # pod as soon as the old one begins terminating, while it may still be serving.
+    # On the in-process coordination provider each replica holds its sessions in process, so two replicas must never
+    # run at once, not even during an update. Recreate waits until the old pod has terminated; a rolling update with
+    # maxSurge 0 starts the new pod as soon as the old one begins terminating, while it may still be serving.
     type: Recreate
     {{- end }}
   selector:
@@ -153,6 +153,9 @@ spec:
             {{- with include "identity-host.kmsCredentials.volumeMounts" $credentials }}
             {{- . | trim | nindent 12 }}
             {{- end }}
+            {{- with include "identity-host.coordinationVolumeMounts" $console.coordination }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- with $console.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -183,6 +186,9 @@ spec:
             defaultMode: 0440
         {{- end }}
         {{- with include "identity-host.kmsCredentials.volumes" $credentials }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- with include "identity-host.coordinationVolumes" $console.coordination }}
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with $console.extraVolumes }}

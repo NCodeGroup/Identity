@@ -4,6 +4,67 @@
   "type": "object",
   "additionalProperties": false,
   "definitions": {
+    "coordination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "in-process",
+            "resp",
+            "postgresql"
+          ]
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "connectionStringKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "hostKey": {
+              "type": "string"
+            },
+            "portKey": {
+              "type": "string"
+            },
+            "databaseKey": {
+              "type": "string"
+            },
+            "usernameKey": {
+              "type": "string"
+            },
+            "passwordKey": {
+              "type": "string"
+            },
+            "caCertificates": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "type": "string"
+                },
+                "existingConfigMap": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "awsWebIdentity": {
       "type": "object",
       "additionalProperties": false,
@@ -186,6 +247,10 @@
     "migrations"
   ],
   "properties": {
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 1
+    },
     "image": {
       "type": "object",
       "additionalProperties": false,
@@ -354,6 +419,9 @@
           ]
         }
       }
+    },
+    "coordination": {
+      "$ref": "#/definitions/coordination"
     },
     "database": {
       "type": "object",
@@ -686,6 +754,23 @@
         "annotations": {
           "type": "object",
           "description": "Annotations for the directory's ServiceAccount."
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Renders the PodDisruptionBudget of the directory's pods."
+        },
+        "maxUnavailable": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "The directory's pods a voluntary disruption may evict at once, as a number or a percentage."
         }
       }
     },

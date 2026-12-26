@@ -147,22 +147,16 @@ internal class DefaultCryptoService : ICryptoService
 
         var effectiveEncoding = encoding ?? SecureEncoding.UTF8;
         var dataByteLength = effectiveEncoding.GetByteCount(data);
-        if (dataByteLength <= MaxStackAlloc)
-        {
-            Span<byte> stackBytes = stackalloc byte[dataByteLength];
-            using var stackLifetime = stackBytes.GetSecureLifetime();
-
-            var bytesWritten = effectiveEncoding.GetBytes(data, stackBytes);
-            Debug.Assert(bytesWritten == dataByteLength);
-
-            return HashValue(stackBytes, hashAlgorithm, binaryEncoding);
-        }
-
-        using var lease = effectiveEncoding.RentBytes(
-            data,
+        using var lease = BufferFactory.RentOrStack(
+            stackalloc byte[MaxStackAlloc],
+            dataByteLength,
             isSensitive: true,
-            out Span<byte> dataBytes
+            out var dataBytes
         );
+
+        var bytesWritten = effectiveEncoding.GetBytes(data, dataBytes);
+        Debug.Assert(bytesWritten == dataByteLength);
+
         return HashValue(dataBytes, hashAlgorithm, binaryEncoding);
     }
 }

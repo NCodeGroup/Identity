@@ -5,6 +5,7 @@ using System.Reflection;
 using JetBrains.Annotations;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using NCode.Identity.Persistence;
 
 namespace NCode.Identity.OpenId.Host.Database;
 

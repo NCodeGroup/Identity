@@ -3,13 +3,13 @@
 
 using JetBrains.Annotations;
 
-namespace NCode.Identity.OpenId.Host.Database;
+namespace NCode.Identity.Persistence;
 
 /// <summary>
 /// Marks a migration as a deliberate contract step: it drops, renames, or tightens schema that an earlier release
 /// reads, or it changes data so that release fails on or loses a value it reads, and it ships only once no running
 /// release reads that shape any more. A migration with neither marker only expands the schema and changes no data,
-/// which <see cref="ExpandOnlyRule.Check"/> checks for every migration.
+/// which the hosts' expand-only rule checks for every migration.
 /// </summary>
 // See ADR-1180.
 [PublicAPI]

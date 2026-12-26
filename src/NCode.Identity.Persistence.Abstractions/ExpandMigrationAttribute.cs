@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace NCode.Identity.OpenId.Host.Database;
+namespace NCode.Identity.Persistence;
 
 /// <summary>
 /// Marks a migration whose data change keeps the previous release working: every row its raw SQL or seed-data change

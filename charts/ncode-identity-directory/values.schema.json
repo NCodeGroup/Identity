@@ -22,6 +22,30 @@
         "connectionStringKey": {
           "type": "string",
           "minLength": 1
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "hostKey": {
+              "type": "string"
+            },
+            "portKey": {
+              "type": "string"
+            },
+            "databaseKey": {
+              "type": "string"
+            },
+            "usernameKey": {
+              "type": "string"
+            },
+            "passwordKey": {
+              "type": "string"
+            }
+          }
         }
       }
     },

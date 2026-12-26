@@ -5,8 +5,9 @@
 # would refuse it, or its replicas would not share their coordination state — must fail to render. The
 # pre-deploy migration Job must render, and may run under the operator's ServiceAccount. The chart takes the database
 # as a finished connection string or as the parts of a Postgres operator's Secret, and refuses both for one connection
-# (ADR-1509). The pods serve HTTPS only: the probes, the Service and the Ingress backend use it, a cert-manager
-# Certificate issues the certificate, and the chosen route verifies it (ADR-1504, ADR-1507).
+# (ADR-1509). Its coordination provider connects the same way, with a connection string or with the parts of an
+# operator's Secret, never both (ADR-1510). The pods serve HTTPS only: the probes, the Service and the Ingress backend
+# use it, a cert-manager Certificate issues the certificate, and the chosen route verifies it (ADR-1504, ADR-1507).
 # Each release publishes the chart through the template's publish-chart.yml (ADR-1505).
 name: Directory chart
 
@@ -119,6 +120,14 @@ jobs:
           refuse --set coordination.existingSecret=directory-coordination
           refuse --set coordination.provider=redis --set coordination.existingSecret=directory-coordination
           refuse --set coordination.unknownKey=x
+          # A networked provider connects with a connection string or with the parts of an operator's Secret, never
+          # both, and its parts name every key the provider needs (ADR-1510).
+          refuse --set coordination.provider=resp --set coordination.existingSecret=directory-coordination --set coordination.parts.existingSecret=valkey
+          refuse --set coordination.parts.existingSecret=valkey
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.hostKey=
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.databaseKey=dbname
+          refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app
+          refuse --set coordination.parts.unknownKey=x
           refuse --set 'allowedHosts={*}'
           refuse --set-json 'allowedHosts=[]'
           refuse --set 'allowedHosts={*.example.com}'
@@ -244,6 +253,18 @@ jobs:
           if ! grep -q 'value: "resp"' <<< "$shared" || ! grep -q 'name: directory-coordination' <<< "$shared" \
             || ! grep -q 'replicas: 3$' <<< "$shared" || ! grep -q 'maxUnavailable: 0' <<< "$shared"; then
             echo "::error::A release on a networked provider must pass its connection string and roll out its replicas."
+            exit 1
+          fi
+          # The parts of an operator's Secret reach the pods each from the key the release names, and a part without a
+          # key is not passed (ADR-1510).
+          parts=$(helm template release "$CHART" --values "$CHART/ci/high-availability-values.yaml" \
+            --set coordination.provider=postgresql --set coordination.existingSecret= \
+            --set coordination.parts.existingSecret=directory-coordination-app --set coordination.parts.databaseKey=dbname \
+            --set coordination.parts.usernameKey=user --show-only templates/deployment.yaml)
+          if ! grep -q 'value: "postgresql"' <<< "$parts" || ! grep -q 'name: CoordinationConnection__Name' <<< "$parts" \
+            || ! grep -q 'key: "dbname"' <<< "$parts" || ! grep -q 'name: directory-coordination-app' <<< "$parts" \
+            || grep -q 'ConnectionStrings__coordination' <<< "$parts" || grep -q 'CoordinationConnection__Port' <<< "$parts"; then
+            echo "::error::A release on the parts of an operator's Secret must pass each part from its key, and no connection string."
             exit 1
           fi
 

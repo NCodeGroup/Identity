@@ -1,0 +1,37 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+namespace NCode.Identity.Coordination;
+
+/// <summary>
+/// The parts of a networked coordination provider's connection that the <c>CoordinationConnection</c> section binds to.
+/// The section binds strictly, so a key that is not one of these properties stops the host.
+/// </summary>
+// See ADR-1510.
+internal sealed class CoordinationConnectionParts
+{
+    /// <summary>
+    /// The host name or address of the server.
+    /// </summary>
+    public string? Host { get; set; }
+
+    /// <summary>
+    /// The TCP port of the server, a number from 1 to 65535.
+    /// </summary>
+    public string? Port { get; set; }
+
+    /// <summary>
+    /// The name of the database, which the <c>postgresql</c> provider needs and the <c>resp</c> provider refuses.
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>
+    /// The user name.
+    /// </summary>
+    public string? Username { get; set; }
+
+    /// <summary>
+    /// The password.
+    /// </summary>
+    public string? Password { get; set; }
+}

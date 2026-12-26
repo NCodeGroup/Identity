@@ -1,4 +1,5 @@
 #nullable enable
+const NCode.Identity.Coordination.DefaultRegistration.ConnectionSectionName = "CoordinationConnection" -> string!
 const NCode.Identity.Coordination.DefaultRegistration.ConnectionStringName = "coordination" -> string!
 const NCode.Identity.Coordination.DefaultRegistration.ProviderKey = "Coordination:Provider" -> string!
 NCode.Identity.Coordination.DefaultRegistration

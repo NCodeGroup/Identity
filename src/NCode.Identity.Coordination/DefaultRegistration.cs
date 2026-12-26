@@ -29,38 +29,22 @@ public static class DefaultRegistration
     public const string ConnectionStringName = "coordination";
 
     /// <summary>
-    /// Gets the connection string a networked provider connects with.
+    /// The configuration section that holds the parts the <c>resp</c> and <c>postgresql</c> providers connect with when
+    /// no connection string is configured: <c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>.
     /// </summary>
-    /// <param name="configuration">The host's configuration.</param>
-    /// <param name="provider">The provider name, which the failure message names.</param>
-    /// <returns>The connection string named <see cref="ConnectionStringName"/>.</returns>
-    /// <exception cref="InvalidOperationException">The connection string is missing or blank.</exception>
-    private static string GetConnectionString(IConfiguration configuration, string provider)
-    {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                $"The coordination provider '{provider}' needs the connection string 'ConnectionStrings:{ConnectionStringName}'."
-            );
-        }
-
-        return connectionString;
-    }
+    public const string ConnectionSectionName = "CoordinationConnection";
 
     /// <summary>
     /// Registers the built-in provider that <paramref name="provider"/> names. A name that no built-in provider takes
     /// registers nothing, so it binds to a provider the host registers itself through <c>AddCoordination</c>.
     /// </summary>
     /// <param name="builder">The coordination builder.</param>
-    /// <param name="configuration">The host's configuration.</param>
     /// <param name="provider">The provider name.</param>
-    /// <exception cref="InvalidOperationException">A networked provider is named without its connection
-    /// string.</exception>
+    /// <param name="connection">The connection a networked provider connects with.</param>
     private static void AddProvider(
         ICoordinationBuilder builder,
-        IConfiguration configuration,
-        string provider
+        string provider,
+        CoordinationConnection connection
     )
     {
         switch (provider)
@@ -71,15 +55,11 @@ public static class DefaultRegistration
                 break;
 
             case RespCoordinationBuilderExtensions.ProviderName:
-                var respConnectionString = GetConnectionString(configuration, provider);
-                builder.AddRespProvider(options => options.Configuration = respConnectionString);
+                builder.AddRespProvider(connection.ConfigureResp);
                 break;
 
             case PostgreSqlCoordinationBuilderExtensions.ProviderName:
-                var postgreSqlConnectionString = GetConnectionString(configuration, provider);
-                builder.AddPostgreSqlProvider(options =>
-                    options.ConnectionString = postgreSqlConnectionString
-                );
+                builder.AddPostgreSqlProvider(connection.ConfigurePostgreSql);
                 break;
 
             // Any other name binds to a provider the host registers itself through AddCoordination.
@@ -91,17 +71,15 @@ public static class DefaultRegistration
     /// need's requirement.
     /// </summary>
     /// <param name="builder">The coordination builder.</param>
-    /// <param name="configuration">The host's configuration.</param>
     /// <param name="provider">The provider name every primitive is bound to.</param>
-    /// <exception cref="InvalidOperationException">A networked provider is named without its connection
-    /// string.</exception>
+    /// <param name="connection">The connection a networked provider connects with.</param>
     private static void Compose(
         ICoordinationBuilder builder,
-        IConfiguration configuration,
-        string provider
+        string provider,
+        CoordinationConnection connection
     )
     {
-        AddProvider(builder, configuration, provider);
+        AddProvider(builder, provider, connection);
 
         var binding = new ProviderBinding(provider);
         builder.Bind(binding).RequireHostSession();
@@ -124,8 +102,10 @@ public static class DefaultRegistration
         /// <returns>The service collection, for chaining.</returns>
         /// <exception cref="ArgumentNullException">The service collection or the configuration is null.</exception>
         /// <exception cref="ArgumentException">The cluster is null, empty or white space.</exception>
-        /// <exception cref="InvalidOperationException">A networked provider is named without its connection string, or
-        /// the <c>Coordination</c> section holds a key other than <c>Provider</c> and <c>Host</c>.</exception>
+        /// <exception cref="InvalidOperationException">A networked provider is named without its connection string or
+        /// its parts, with both, or with parts that are incomplete or that it does not take; the
+        /// <c>CoordinationConnection</c> section holds a key that is not one of the parts; or the <c>Coordination</c>
+        /// section holds a key other than <c>Provider</c> and <c>Host</c>.</exception>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
             IConfiguration configuration,
@@ -142,7 +122,10 @@ public static class DefaultRegistration
             var provider =
                 configuration[ProviderKey] ?? InProcessCoordinationBuilderExtensions.ProviderName;
 
-            serviceCollection.AddCoordination(builder => Compose(builder, configuration, provider));
+            var connection = CoordinationConnection.Resolve(configuration, provider);
+            connection.Register(serviceCollection);
+
+            serviceCollection.AddCoordination(builder => Compose(builder, provider, connection));
 
             // The defaults come first, so the 'Coordination:Host' section overrides each of them.
             serviceCollection

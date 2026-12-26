@@ -11,7 +11,10 @@ lifetime.
 
 - `Coordination:Provider` names the provider: `in-process`, the default, for one node; `resp`; `postgresql`; or a
   provider the host registers itself through `AddCoordination`.
-- `ConnectionStrings:coordination` is the `resp` and `postgresql` providers' connection string.
+- `ConnectionStrings:coordination` is the `resp` and `postgresql` providers' connection string. The
+  `CoordinationConnection` section holds its parts instead, the values an operator writes to its Secret: `Host`, `Port`,
+  `Username`, `Password` and, for `postgresql` alone, `Name`, the database. The host assembles the parts into a
+  connection that uses TLS and verifies the server's certificate, and a password keeps every character it holds.
 - `Coordination:Host` configures the session: `Cluster` defaults to `cluster`, `NodeId` and `Address` to the machine
   name. The `coordination` health check, tagged `ready`, reports the host not ready while it holds no session.
 

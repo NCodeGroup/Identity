@@ -4,6 +4,7 @@
 using Moq;
 using NCode.Buffers;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
@@ -683,7 +684,7 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
             .Returns(DecoyFlowId)
             .Verifiable();
         var tenantKeyspace = new Keyspace(SingleNodeCoordination.Cluster, TenantId);
-        var sendsKey = DefaultLocalAccountEmailCodes.CreateKey(
+        var sendsKey = CoordinationKeys.Create(
             tenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
             EmailCodePurposes.ResetPassword,

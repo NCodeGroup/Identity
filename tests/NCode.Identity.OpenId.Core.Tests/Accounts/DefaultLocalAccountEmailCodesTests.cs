@@ -81,7 +81,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         DefaultLocalAccountEmailCodes.CreateFlowKey(TenantKeyspace, Purpose, FlowId);
 
     private static CoordinationKey SendsKey { get; } =
-        DefaultLocalAccountEmailCodes.CreateKey(
+        CoordinationKeys.Create(
             TenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
             Purpose,
@@ -358,7 +358,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             .Returns(string.Empty)
             .Verifiable();
         var mockContext = CreateContext(mockSettings);
-        var sendsKey = DefaultLocalAccountEmailCodes.CreateKey(
+        var sendsKey = CoordinationKeys.Create(
             TenantKeyspace,
             DefaultLocalAccountEmailCodes.SendsKeyPurpose,
             purpose,
@@ -455,7 +455,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
             identifierDigest,
             BinaryTextFormat.HexUpper
         );
-        return DefaultLocalAccountEmailCodes.CreateKey(
+        return CoordinationKeys.Create(
             TenantKeyspace,
             DefaultLocalAccountEmailCodes.DecoySendsKeyPurpose,
             Purpose,
@@ -946,14 +946,6 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
         var hostOptions = SingleNodeCoordination.CreateHostOptions();
         var expected = new TenantKeyspaces(hostOptions).ForTenant(TenantId);
         Assert.Equal(expected, EmailCodes.ForTenant(TenantId));
-    }
-
-    [Fact]
-    public void CreateKey_Always_MatchesTheCoordinationKeysOfTheOtherLimits()
-    {
-        var expected = CoordinationKeys.Create(TenantKeyspace, "purpose", "a", "b:c");
-        var actual = DefaultLocalAccountEmailCodes.CreateKey(TenantKeyspace, "purpose", "a", "b:c");
-        Assert.Equal(expected, actual);
     }
 
     [Fact]

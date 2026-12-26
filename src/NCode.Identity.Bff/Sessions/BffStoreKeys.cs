@@ -1,10 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
-using NCode.Buffers;
+using NCode.Identity.Coordination;
 
 namespace NCode.Identity.Bff.Sessions;
 
@@ -48,13 +46,13 @@ internal static class BffStoreKeys
     /// Gets the key of the index of the sessions of an OP session identifier.
     /// </summary>
     public static string SessionIdIndex(string issuer, string sessionId) =>
-        "bff:sid:" + Digest(issuer, sessionId);
+        "bff:sid:" + CoordinationKeys.ComputeDigest(issuer, sessionId);
 
     /// <summary>
     /// Gets the key of the index of the sessions of a subject.
     /// </summary>
     public static string SubjectIndex(string issuer, string subject) =>
-        "bff:sub:" + Digest(issuer, subject);
+        "bff:sub:" + CoordinationKeys.ComputeDigest(issuer, subject);
 
     /// <summary>
     /// Gets the key of the index of the sessions of a client.
@@ -76,8 +74,8 @@ internal static class BffStoreKeys
     /// </summary>
     public static string ClientDigest(BffSessionClient client)
     {
-        var authorityDigest = Digest(client.Authority, client.ClientId);
-        return Digest(client.Frontend, authorityDigest);
+        var authorityDigest = CoordinationKeys.ComputeDigest(client.Authority, client.ClientId);
+        return CoordinationKeys.ComputeDigest(client.Frontend, authorityDigest);
     }
 
     /// <summary>
@@ -128,30 +126,5 @@ internal static class BffStoreKeys
 
         digest = member[(separator + 1)..];
         return true;
-    }
-
-    // Each value is length-prefixed, so a value cannot make a key ambiguous or unbounded.
-    private static string Digest(string first, string second)
-    {
-        var firstLength = SecureEncoding.UTF8.GetByteCount(first);
-        var secondLength = SecureEncoding.UTF8.GetByteCount(second);
-
-        var secondOffset = sizeof(int) + firstLength;
-        using var lease = BufferFactory.Rent(
-            secondOffset + sizeof(int) + secondLength,
-            isSensitive: false,
-            out Span<byte> buffer
-        );
-        BinaryPrimitives.WriteInt32BigEndian(buffer[..sizeof(int)], firstLength);
-        var firstDestination = buffer.Slice(sizeof(int), firstLength);
-        SecureEncoding.UTF8.GetBytes(first, firstDestination);
-        var secondLengthDestination = buffer.Slice(secondOffset, sizeof(int));
-        BinaryPrimitives.WriteInt32BigEndian(secondLengthDestination, secondLength);
-        var secondDestination = buffer.Slice(secondOffset + sizeof(int), secondLength);
-        SecureEncoding.UTF8.GetBytes(second, secondDestination);
-
-        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(buffer, hash);
-        return BinaryTextEncoding.EncodeToString(hash, BinaryTextFormat.Base64UrlStrict);
     }
 }

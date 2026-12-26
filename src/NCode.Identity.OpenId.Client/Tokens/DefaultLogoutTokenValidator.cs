@@ -1,11 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
-using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
-using NCode.Buffers;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Jose;
 using NCode.Jose.Json;
 using NCode.Jwt.Profiles;
@@ -156,28 +154,18 @@ internal class DefaultLogoutTokenValidator(
     /// <param name="clientId">The identifier of the client the logout token is for.</param>
     /// <param name="jti">The <c>jti</c> claim of the logout token.</param>
     /// <returns>
-    /// A key in the host's keyspace, under the <c>client</c> segment, named by the SHA-256 digest of the issuer, client
-    /// and <paramref name="jti"/>. The host options are read on use.
+    /// A key in the host's keyspace, under the <c>client</c> segment, named by the digest of the issuer, client and
+    /// <paramref name="jti"/> that <see cref="CoordinationKeys"/> computes. The host options are read on use.
     /// </returns>
     private CoordinationKey CreateReplayKey(string issuer, string clientId, string jti)
     {
-        var material = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{issuer.Length}:{issuer}{clientId.Length}:{clientId}{jti}"
-        );
-
-        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
-        var materialBytes = SecureEncoding.UTF8.GetBytes(material);
-        SHA256.HashData(materialBytes, digest);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.HexLower);
-
         // Built on use, so composing the validator never reads the host options.
         var options = HostOptions.Value;
         var keyspace = new Keyspace(
             options.Cluster,
             [.. options.KeyspaceSegments, KeyspaceSegment]
         );
-        return keyspace.CreateKey(ReplayKeyPurpose, encodedDigest);
+        return CoordinationKeys.Create(keyspace, ReplayKeyPurpose, issuer, clientId, jti);
     }
 
     private static LogoutTokenValidationResult Fail(string failureCode, string reason) =>

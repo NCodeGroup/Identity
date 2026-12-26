@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using NCode.Buffers;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
@@ -112,15 +112,12 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         return mock;
     }
 
-    // The key is written out here rather than taken from the validator, so a change to it fails the test.
+    // The keyspace and purpose are written out here rather than taken from the validator, so a change to them fails the
+    // test.
     private static CoordinationKey ReplayKeyFor(string issuer, string jti)
     {
-        var material = $"{issuer.Length}:{issuer}{ClientId.Length}:{ClientId}{jti}";
-        var materialBytes = SecureEncoding.UTF8.GetBytes(material);
-        var digest = SHA256.HashData(materialBytes);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.HexLower);
         var keyspace = new Keyspace(Cluster, "client");
-        return keyspace.CreateKey("logout_token_jti", encodedDigest);
+        return CoordinationKeys.Create(keyspace, "logout_token_jti", issuer, ClientId, jti);
     }
 
     private DefaultLogoutTokenValidator CreateValidator(

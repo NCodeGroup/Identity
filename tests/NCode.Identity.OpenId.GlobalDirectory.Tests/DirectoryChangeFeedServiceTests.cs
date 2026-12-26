@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 

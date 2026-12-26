@@ -1302,7 +1302,10 @@ says for a pre-release project.
 - 👁 **Use the rental helper for the source.** `BufferFactory.RentRandom`, `RentBytes`/`RentChars` on `SecureEncoding`,
   `BinaryTextEncoding.RentDecoded`/`RentEncoded`, `CreatePooledStream` and `PooledTextBuilder` replace a rental followed
   by a fill, encode, decode or copy; a secret kept in a field is a `Secret<T>`, and random bytes are never drawn with
-  `RandomNumberGenerator.GetBytes(int)`. See
+  `RandomNumberGenerator.GetBytes(int)`. A scratch span whose length is known only at run time comes from
+  `BufferFactory.RentOrStack`, on the stack within a limit and rented past it; a value framed by its four-byte
+  big-endian length is written or hashed through `LengthPrefixed`; and a `TryExport…` style call retried with a larger
+  destination until it fits goes through `BufferWriter.WriteWithGrowth`. See
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - 👁 **Zero a secret `stackalloc` with `GetSecureLifetime()`, and compare secret text with `FixedTimeEquals<T>`.** Write
   `using var keyLifetime = key.GetSecureLifetime();` (`NCode.Buffers`) right after the `stackalloc`, never a `try` and
@@ -1375,16 +1378,18 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   non-zero trailing bits, so a successful decode fills that buffer exactly and needs no slice by `bytesWritten`. A sync
   helper does the span work when the caller is `async` (`ClientAssertionClientAuthenticationHandler`). See
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
-- 👁 **Sensitive text is never a `string`.** Read a key or secret file as bytes into a secure buffer
-  (`File.OpenHandle` + `RandomAccess.Read`) and decode it from UTF-8; write sensitive XML with an `XmlWriter` over a
-  sensitive pooled writer and read it back with an `XmlReader` over that buffer; transform identifiers on hot paths
-  into rented `char` spans (`MemoryExtensions.ToLowerInvariant(source, destination)`) instead of allocating strings.
-  A `string` is produced only for a non-secret value at a storage or wire boundary — an envelope stored in a text
-  column, a persisted identifier — exactly once, written in place by `string.Create` — never by renting a `char`
-  buffer and copying it out with `new string(span)`. Pass span inputs through an `internal readonly ref struct`
-  state (`string.Create`'s `TState` allows ref structs) and `ReadOnlyMemory<T>` inputs through a value tuple; when an
-  interface implementation writes the characters, check `writer.WrittenCount == chars.Length`, so no `'\0'` remainder
-  is ever persisted. See [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md) and
+- 👁 **Sensitive text is never a `string`.** Read a key or secret file as bytes into a secure buffer (`File.OpenHandle`
+  and `RandomAccess.Read`) and decode it from UTF-8; write sensitive XML with an `XmlWriter` over a sensitive pooled
+  writer and read it back with an `XmlReader` over that buffer; transform identifiers on hot paths into rented `char`
+  spans (`MemoryExtensions.ToLowerInvariant(source, destination)`) instead of allocating strings. A `string` is produced
+  only for a non-secret value at a storage or wire boundary — an envelope stored in a text column, a persisted
+  identifier — exactly once, written in place by `BufferFactory.CreateString` (`NCode.Buffers`), whose action writes
+  through a `FixedSpanBufferWriter<char>` and which throws unless the action wrote every character, so no `'\0'`
+  remainder is ever persisted — never by renting a `char` buffer and copying it out with `new string(span)`. Pass span
+  inputs through an `internal readonly ref struct` state (`CreateString`'s `TState` allows ref structs) and
+  `ReadOnlyMemory<T>` inputs through a value tuple. See
+  [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)
+  and
   [ADR-1235](../../docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md).
 - 👁 **A password or one-time code crosses an interface as `Secret<char>`.** The endpoint that binds it wraps the bound
   value once (`Secret.Create`) in a `using`; every interface and implementation below takes `Secret<char>` and reveals

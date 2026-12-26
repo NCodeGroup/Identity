@@ -111,8 +111,6 @@ off until the tenant or the end user's connection turns it on.**
 - [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
   The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier — the interactive
   surface and its credential seams.
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md):
-  Replicas share expiring keys, values and indexes through ports with in-process and Valkey adapters.
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
   The hosts compose NCode.Coordination through one package that binds the configured provider and requires each need's
   guarantees — the records and counters that hold a code.

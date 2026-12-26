@@ -1,6 +1,6 @@
 # Backend for Frontend (BFF) — cookie sessions with server-side token custody
 
-- **Status:** In progress. SharedState, the protocol client, the `NCode.Identity.Bff` core, remote APIs, browser
+- **Status:** In progress. NCode.Coordination, the protocol client, the `NCode.Identity.Bff` core, remote APIs, browser
   hardening, multiple frontends, server-rendered and Blazor hosts, and the management console are implemented
   ([§9](#9-implementation-status)). The library is tracked as issue
   [#123](https://github.com/NCodeGroup/Identity/issues/123). Each implemented area's decisions
@@ -184,9 +184,9 @@ access token to the browser**. It is not offered, because the token still reache
 - .NET 10 and ASP.NET Core, following the family's conventions: interfaces public with internal `Default*`
   implementations, sealed options classes with validators, and the `IServiceBuilder<TMarker>` composition idiom.
 - No dependency on the OP packages (`NCode.Identity.OpenId.Authentication*`). The BFF is a relying party.
-- Shared state goes through the existing `NCode.Identity.SharedState` port and its adapters
-  ([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)), not a second
-  integration with the same infrastructure.
+- State every replica sees goes through NCode.Coordination, which the host composes
+  ([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
+  not a second integration with the same infrastructure.
 
 ---
 
@@ -204,7 +204,7 @@ flowchart LR
         PROXY["Remote API forwarder<br/>allow-listed destinations"]
         TM["Token manager<br/>refresh · single-flight · DPoP"]
     end
-    STORE[("Session store<br/>SharedState: in-process or Valkey")]
+    STORE[("Session store<br/>NCode.Coordination: in-process, Valkey or PostgreSQL")]
     SECRETS[("Secrets<br/>client key · DPoP key")]
     OP["OpenID Provider<br/>NCode or any compliant OP"]
     RS["Resource servers<br/>Bearer or DPoP"]
@@ -245,16 +245,15 @@ The flow follows RFC 10017 Figure 1:
 | ----------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NCode.Identity.OpenId.Protocol.Abstractions`   | nothing                                                         | The OAuth 2.0 / OpenID Connect **wire vocabulary** (`OpenIdProtocol`): parameter, error, grant type, media type and metadata names, shared by the OP and the protocol client ([ADR-1276](decisions/1276-the-oauth-and-openid-connect-wire-vocabulary-lives-in-a-dependency-free-package.md)). |
 | `NCode.Identity.OpenId.Client.Abstractions`     | `NCode.Jose.Abstractions`, `NCode.Jwt.Abstractions`, `NCode.Identity.OpenId.Protocol.Abstractions`, `NCode.Jose.Json` | Contracts for an OAuth/OIDC **protocol client**: discovery document, token-endpoint requests and responses, client-authentication strategies, DPoP proof creation, ID-token and logout-token validation results.                                                            |
-| `NCode.Identity.OpenId.Client`                  | the above, `NCode.Coordination.Abstractions` (ADR-1500)                 | Default implementations: cached discovery and JWKS, PAR, code / refresh / client-credentials / token-exchange requests, revocation, `private_key_jwt` and mTLS client authentication, DPoP with nonce handling, and ID-token and logout-token validation under the family's JWT policy ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)). It is useful on its own to any server-side client. It needs no ASP.NET Core runtime ([ADR-1285](decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)). |
+| `NCode.Identity.OpenId.Client`                  | the above, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500) | Default implementations: cached discovery and JWKS, PAR, code / refresh / client-credentials / token-exchange requests, revocation, `private_key_jwt` and mTLS client authentication, DPoP with nonce handling, and ID-token and logout-token validation under the family's JWT policy ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)). It is useful on its own to any server-side client. It needs no ASP.NET Core runtime ([ADR-1285](decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)). |
 | `NCode.Identity.Bff.Protocol.Abstractions`      | nothing                                                         | The names a BFF and its browser clients share, which carry no server code: `BffDefaults`, `BffClaimTypes`, `BffEndpointPaths` and `BffUserDocumentNames` ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)). |
 | `NCode.Identity.Bff.Abstractions`               | the ASP.NET Core shared framework, `NCode.Identity.Bff.Protocol.Abstractions`, `NCode.Identity.OpenId.Client.Abstractions`, `NCode.Identity.Events.Abstractions`, `NCode.Registration` | BFF contracts: the session record and `IBffSessionStore`, token requirements and `IBffTokenAccessor`, login gates and session validators, `[BffApi]`, the audit event, problem types and name constants ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)). |
-| `NCode.Identity.Bff`                            | the above, `NCode.Identity.SharedState.Abstractions` (abstractions only, ADR-1500), the `NCode.Jwk` model ([NCodeGroup/Jose ADR-1119](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1119-a-di-free-jwk-package-models-keys-sets-and-thumbprints-and-key-types-register-their-rules.md)), YARP | The ASP.NET Core authentication scheme, the `/bff` endpoints (with the optional `/bff/jwks`), `UseBff()` with the cookie-acceptance checks, the token manager and `AddBffAccessTokenHandler`, local-API endpoint metadata (`AsBffApi`), the back-channel logout receiver, the remote-API forwarder on YARP's `IHttpForwarder` (`MapBffRemoteApi`), token attachment for routes in YARP configuration (`AddBffTransforms()`, `AsBffRemoteApis()`), and the opt-in `UseBffSecurityHeaders()`. Composed with `AddBffLibrary(events)` on the protocol client's builder and `AddBffConfiguration(configuration)`; the host registers the protocol client, events and shared-state implementations. |
+| `NCode.Identity.Bff`                            | the above, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500), the `NCode.Jwk` model ([NCodeGroup/Jose ADR-1119](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1119-a-di-free-jwk-package-models-keys-sets-and-thumbprints-and-key-types-register-their-rules.md)), YARP | The ASP.NET Core authentication scheme, the `/bff` endpoints (with the optional `/bff/jwks`), `UseBff()` with the cookie-acceptance checks, the token manager and `AddBffAccessTokenHandler`, local-API endpoint metadata (`AsBffApi`), the back-channel logout receiver, the remote-API forwarder on YARP's `IHttpForwarder` (`MapBffRemoteApi`), token attachment for routes in YARP configuration (`AddBffTransforms()`, `AsBffRemoteApis()`), and the opt-in `UseBffSecurityHeaders()`. Composed with `AddBffLibrary(events)` on the protocol client's builder and `AddBffConfiguration(configuration)`; the host registers the protocol client, events and NCode.Coordination. |
 | `NCode.Identity.Bff.Blazor`                     | `NCode.Identity.Bff.Abstractions`                               | The opt-in server half for Blazor: `AddBffBlazorLibrary`, `AsBffComponents`, the revalidating server `AuthenticationStateProvider`, and the circuit handler ([§5.14](#514-server-rendered-and-blazor-hosts)). |
 | `NCode.Identity.Bff.Blazor.Client`              | `NCode.Identity.Bff.Protocol.Abstractions`, `Microsoft.AspNetCore.Components.Authorization`, `Microsoft.Extensions.Http` | The opt-in WebAssembly half, which runs in the browser and holds no token: `AddBffBlazorClient`, the WebAssembly `AuthenticationStateProvider`, and `AddBffAntiforgeryHeader` ([§5.14](#514-server-rendered-and-blazor-hosts)). |
-| `NCode.Identity.Bff.Server`                     | `NCode.Identity.Bff`, and the protocol client, events, secrets, JOSE, JWT and shared-state implementations | The turnkey composition root: `AddIdentityBff(configuration)` composes every library a BFF needs in one call, with in-process shared state by default, and exposes each library's builder (`IIdentityBffBuilder`), as `AddIdentityServer()` does for the OP. The host still registers the key rings its configuration names and, with several replicas, a shared-state adapter. |
+| `NCode.Identity.Bff.Server`                     | `NCode.Identity.Bff`, and the protocol client, events, secrets, JOSE and JWT implementations | The turnkey composition root: `AddIdentityBff(configuration)` composes every library a BFF needs in one call and exposes each library's builder (`IIdentityBffBuilder`), as `AddIdentityServer()` does for the OP. The host still registers the key rings its configuration names and NCode.Coordination (`AddIdentityCoordination`). |
 | `NCode.Identity.ManagementConsole`              | `NCode.Identity.Bff.Server`, `NCode.Identity.AspNetCore`                 | The management console's server: `AddManagementConsole` and `MapManagementConsole`, the console's bootstrap document, its page under a nonce CSP and its assets ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)). |
 | `NCode.Identity.ManagementConsole.Host`         | `NCode.Identity.ManagementConsole`                              | The console's reference host: a composition-only `Program.cs` that serves the console's bundle, its `/bff/*` endpoints and the forwarded management API on one origin.                                                                                                      |
-| `NCode.Identity.SharedState(.Abstractions/.Valkey)` | (existing)                                                   | **Extended** with a versioned, expiring value primitive and expiring membership indexes ([§5.4](#54-state-every-replica-sees)).                                                                                                                                             |
 
 Dependencies point one way: `Bff` → `OpenId.Client` → JOSE, Secrets, and NCode.Coordination. Nothing depends on the OP
 packages, so a BFF in front of a non-NCode OP pulls in no server code: the client depends on
@@ -458,17 +457,16 @@ logout form from `HttpContext.User`. A provider claim never carries either type.
 
 ### 5.4 State every replica sees
 
-`IExpiringKeySet`
-([ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md))
-records only whether a key is present. That is enough for the logout-token `jti` replay check. It cannot hold a session
-or a login transaction, and the refresh lease is not a key in it either: it is an NCode.Coordination lease, so the
-winner can release it when the provider does not rotate the refresh token. SharedState therefore gains a second
-primitive next to it:
+The protocol client records each logout token's `jti` it has handled as an NCode.Coordination record. The BFF's own
+state uses three primitives:
 
-- **Versioned expiring values** (`IExpiringValueSet`). `TryAddAsync` succeeds only when the key is absent. `GetAsync`
-  returns the value and its version. `TryReplaceAsync` succeeds only when the version still matches. `TryTakeAsync`
-  reads and removes in one atomic step. `TryRemoveAsync` removes a value only while it still holds the bytes the
-  caller expects. `RemoveAsync` deletes. Each value carries an absolute expiry.
+- **Records** (`IRecordService`). `CreateAsync` succeeds only when the key is absent. `ReadAsync` returns the value and
+  its revision. `CompareAndSwapAsync` succeeds only when the revision still matches. `TakeAsync` reads and removes in
+  one atomic step. `CompareAndDeleteAsync` removes a record only while it still holds the revision the caller read. Each
+  record carries an expiry.
+- **Sets** (`ISetService`), the indexes from a provider `sid`, a subject or a client to the sessions it names.
+- **Leases** (`ILeaseService`), the refresh lease. It is a lease rather than a record so that its winner releases it by
+  owner token when the provider does not rotate the refresh token.
 
 The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records and sets,
 in the host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that
@@ -998,7 +996,7 @@ runs.
 
 | Seam                                     | Kind                          | Purpose                                                                                                                       |
 | ---------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `IBffSessionStore`                       | Service                       | Session and transaction persistence over the SharedState primitives. It can be replaced, for example by a durable database adapter. |
+| `IBffSessionStore`                       | Service                       | Session and transaction persistence over NCode.Coordination's records and sets. It can be replaced, for example by a durable database adapter. |
 | Client-authentication methods            | Strategy collection, by name  | How the BFF authenticates to the token, PAR, and revocation endpoints.                                                        |
 | Token requirements (`IBffTokenRequirement`) | Strategy collection, by name | How a local or remote API obtains its outbound token ([§5.5](#55-token-management)).                                          |
 | Frontend selection (`IBffFrontendSelector`) | Strategy collection, by name | Which frontend a request belongs to ([§5.10](#510-frontends)). The built-ins are `host` and `path`.                          |
@@ -1016,14 +1014,14 @@ that is not registered is rejected at startup.
 
 ### 5.12 Composition and configuration
 
-The sketch below shows the composition. `AddIdentityBff` composes the shared-state, events, secrets, JOSE, JWT,
-protocol-client and BFF libraries and refuses an empty or wildcard `AllowedHosts` unless `LocalDevelopment:Enabled` is
-set; a host that needs a finer composition calls their `Add…Library` methods and
-`AddHostFilteringValidation(configuration)` from `NCode.Identity.AspNetCore` itself, as the composition root does.
+The sketch below shows the composition. `AddIdentityBff` composes the events, secrets, JOSE, JWT, protocol-client and
+BFF libraries and refuses an empty or wildcard `AllowedHosts` unless `LocalDevelopment:Enabled` is set; a host that
+needs a finer composition calls their `Add…Library` methods and `AddHostFilteringValidation(configuration)` from
+`NCode.Identity.AspNetCore` itself, as the composition root does.
 
 ```csharp
 var bff = builder.Services.AddIdentityBff(builder.Configuration); // NCode.Identity.Bff.Server; binds "Bff" strictly
-bff.SharedStateLibraryBuilder.AddValkey(builder.Configuration);    // only when running several replicas
+builder.Services.AddIdentityCoordination(builder.Configuration, "bff"); // NCode.Identity.Coordination; "Coordination:Provider"
 bff.SecretsLibraryBuilder.AddAwsKmsRemoteKeyProvider(builder.Configuration); // a KMS that holds key ring keys; no key-creation location
 // builder.Services.AddKeyedSingleton<ISecretKeyCollectionProvider>( // the seam for a key ring from another source
 //     "orders-web-client-key", (serviceProvider, _) => LoadClientKeys(serviceProvider));
@@ -1426,7 +1424,7 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 | ------------------------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | OP discovery or JWKS unreachable                             | Logins and refreshes fail                                 | Failure counters and a health check                               | Serve the last good JWKS within a bounded TTL. Never relax validation. Logins fail with a clear error page.       |
 | Session store unreachable                                    | No session can be resolved                                | Store-operation error rate                                        | Fail closed with `503`, never `401` ([§5.4](#54-state-every-replica-sees)).                                       |
-| Several replicas on the in-process store                     | Callbacks fail on other replicas; sessions appear random  | `login.failed` with reason `unknown_state` spikes                  | Register the Valkey adapter. The in-process default is documented as single-replica only.                         |
+| Several replicas on the in-process store                     | Callbacks fail on other replicas; sessions appear random  | `login.failed` with reason `unknown_state` spikes                  | Set `Coordination:Provider` to a networked provider. The in-process default is documented as single-replica only. |
 | Refresh lease wait times out                                 | That call fails                                           | Lease-wait histogram                                              | `503`. Never refresh again with the old token.                                                                   |
 | `invalid_grant` on refresh (revoked, expired, or reuse found) | The session ends                                          | `session.ended` with reason `refresh_failed`                       | `401`, and the SPA logs in again.                                                                                 |
 | The OP rotates its signing key                               | Brief validation misses                                   | Unknown-`kid` refreshes                                           | Refresh the JWKS on an unknown `kid`, rate-limited.                                                               |
@@ -1459,7 +1457,8 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
   - (a) also keeps the cookie small (no chunking, no header-size risk), allows immediate revocation, and never writes a
     token to the browser's disk.
   - RFC 10017 §6.1.2.3 calls server-side sessions suitable "only in small-scale scenarios" because they need sticky
-    sessions or replication. A shared expiring store (Valkey, which the family already uses) removes both needs.
+    sessions or replication. A shared coordination provider (Valkey or PostgreSQL, which the family already uses)
+    removes both needs.
 
 ### D2. Login state and cookie protection
 
@@ -1527,7 +1526,7 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 - **Why:**
   - (b) weakens detection for every client and depends on the OP, and other OPs may offer no such window.
   - (c) gives up a defense RFC 9700 §4.14.2 recommends.
-  - (a) is correct against any OP and needs only the lease primitive SharedState already has.
+  - (a) is correct against any OP and needs only the lease primitive NCode.Coordination already has.
 
 ### D7. DPoP key custody
 
@@ -1584,7 +1583,7 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 
 | Area                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SharedState                    | Versioned expiring values with atomic take and compare-and-swap, plus membership indexes, in the in-process and Valkey adapters ([§5.4](#54-state-every-replica-sees), [ADR-1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| NCode.Coordination             | Records with atomic take and compare-and-swap, sets, leases and occurrences, through the configured provider, in-process, Valkey or PostgreSQL ([§5.4](#54-state-every-replica-sees), [ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `NCode.Identity.OpenId.Client` | Discovery and JWKS caching, client authentication strategies including mTLS, code / refresh / client-credentials / token-exchange requests and revocation ([ADR-1285](decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md), [ADR-1300](decisions/1300-the-protocol-client-authenticates-with-a-key-rings-tls-client-certificate-and-its-issuers-certificates.md)); ID-token validation (ADR-1273) and logout-token validation ([ADR-1274](decisions/1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md)); PAR ([ADR-1275](decisions/1275-the-protocol-client-pushes-authorization-requests-whenever-the-provider-offers-par.md)); encrypted ID and logout tokens ([ADR-1280](decisions/1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)); DPoP ([ADR-1286](decisions/1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md)). |
 | `NCode.Identity.Bff` core      | The scheme handler, login and callback, the session store, `/bff/user`, logout, back-channel logout, local APIs, the CSRF layers, and the `user` token requirement with single-flight refresh and DPoP ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md), [ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md), [ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md), [ADR-1293](decisions/1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).                                                                                                                                                                                                                                                                  |
 | Remote APIs                    | Remote APIs through the forwarder, the `client`, `user_or_client`, `exchange`, and `none` requirements, and token attachment for routes in YARP configuration, with the YARP support in `NCode.Identity.Bff` itself ([ADR-1381](decisions/1381-the-bff-serves-client-and-exchanged-tokens-without-a-lease-and-forwards-remote-apis-through-yarp.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1700,12 +1699,14 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 - [Cookies: HTTP State Management Mechanism (RFC 6265bis)](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/)
   — the `__Host-` and `__Host-Http-` prefixes and `SameSite`.
 - [Fetch Metadata Request Headers](https://www.w3.org/TR/fetch-metadata/).
-- Family ADRs: [1001](decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md),
-  [1380](decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md), [1112](decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
+- Family ADRs:
+  [1001](decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md),
+  [1380](decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md),
+  [1112](decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
   [1217](decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md),
   [1089](decisions/1089-a-pushed-authorization-request-is-a-single-use-client-bound-grant-expanded-before-anything-is-trusted.md),
   [1097](decisions/1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md),
   [1150](decisions/1150-vocabularies-are-open-unless-provably-closed.md),
   [1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md),
   [1158](decisions/1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md),
-  [1164](decisions/1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md).
+  [1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md).

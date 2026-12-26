@@ -717,22 +717,18 @@ Until the first stable release, the [Unreleased] section describes the product a
   a model change adds first and drops in a later release (issue [#85](https://github.com/NCodeGroup/Identity/issues/85),
   [ADR-1180](docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
 
-- **The host assembles its Postgres and Valkey connections from the parts an operator's Secret holds.** The
-  `OpenIdDatabase` configuration section (`Host`, `Port`, `Name`, `Username`, `Password`) is an alternative to the
+- **The host assembles its Postgres connection from the parts an operator's Secret holds.** The `OpenIdDatabase`
+  configuration section (`Host`, `Port`, `Name`, `Username`, `Password`) is an alternative to the
   `ConnectionStrings:openiddb` connection string: the host and the migration worker assemble the Npgsql connection with
   the password quoted, so any password works, and refuse a configuration that sets both forms or leaves a required part
-  out. The `ValkeyConnection` section (`Host`, `Port` (6379 by default), `Username`, `Password`, `Ssl`) is the same for
-  `ConnectionStrings:valkey`: `AddValkey` builds the StackExchange.Redis options from the parts, so a password that
-  holds `,` or `=` stays a password, and stops the host when both forms are set or the parts lack `Host`. The chart's
-  `database.parts` and `migrations.database.parts` pass a Secret's `host`, `port`, `dbname`, `user` and `password` keys,
-  the keys of a CloudNativePG `<cluster>-app` Secret by default, from `secretKeyRef`s, and `valkey.parts` and
-  `managementConsole.valkey.parts` pass the `host`, `port` and `password` keys of a Valkey operator's Secret and a
-  boolean `ssl` the same way, so an operator's Secret works as it is and a rotated password reaches the pods at their
-  next start. Rendering fails for a connection that names both forms or a parts Secret with an empty required key, and
-  the `Host chart` workflow installs a kind release whose database is such a Secret
+  out. The chart's `database.parts` and `migrations.database.parts` pass a Secret's `host`, `port`, `dbname`, `user` and
+  `password` keys, the keys of a CloudNativePG `<cluster>-app` Secret by default, from `secretKeyRef`s, so an operator's
+  Secret works as it is and a rotated password reaches the pods at their next start. Rendering fails for a connection
+  that names both forms or a parts Secret with an empty required key, and the `Host chart` workflow installs a kind
+  release whose database is such a Secret
   ([ADR-1509](docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md),
-  [ADR-1510](docs/decisions/1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md),
-  issue [#780](https://github.com/NCodeGroup/Identity/issues/780)).
+  issue [#780](https://github.com/NCodeGroup/Identity/issues/780),
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **The host chart's README documents a GitOps deployment with Flux, and CI checks the example.** The `GitOps` section
   deploys the chart from Git: two Flux `Kustomization`s apply a namespace that enforces the restricted Pod Security
@@ -2773,19 +2769,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   host registers the key rings its configuration names ([#413](https://github.com/NCodeGroup/Identity/issues/413),
   [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
 
-- **The BFF releases a refresh lease only by the owner token its winner holds.**
-  `IExpiringValueSet.TryRemoveAsync(key, expectedValue, cancellationToken)` is an atomic compare-and-remove that deletes
-  a value only while it still holds the expected bytes; the in-process and Valkey adapters implement it, and the Valkey
-  script is recorded as the `value_set.try_remove` operation. `IBffSessionStore.TryAcquireRefreshLeaseAsync` returns a
-  `BffRefreshLease` naming a fresh random owner token, or `null` when the lease is held, and `ReleaseRefreshLeaseAsync`
-  takes that lease and removes it only while its owner still holds it; a custom `IExpiringValueSet` adapter or
-  `IBffSessionStore` implements these members. The winner of a refresh releases its own lease as soon as it finishes and
-  never removes a lease another replica took after its own expired. When the session store cannot be reached as the
-  winner releases its lease, the refresh whose tokens are written succeeds, the release failure is logged
-  (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own; a failure of the refresh itself is
-  reported as that failure ([#422](https://github.com/NCodeGroup/Identity/issues/422),
-  [#462](https://github.com/NCodeGroup/Identity/issues/462),
-  [ADR-1291](docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
+- **The BFF releases a refresh lease only by the owner token its winner holds.** The refresh lease is an
+  NCode.Coordination lease. `IBffSessionStore.TryAcquireRefreshLeaseAsync` returns a `BffRefreshLease` naming the owner
+  token of its grant, or `null` when the lease is held, and `ReleaseRefreshLeaseAsync` takes that lease and releases it
+  only while its owner still holds it; a custom `IBffSessionStore` implements these members. The winner of a refresh
+  releases its own lease as soon as it finishes and never removes a lease another replica took after its own expired.
+  When the session store cannot be reached as the winner releases its lease, the refresh whose tokens are written
+  succeeds, the release failure is logged (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own;
+  a failure of the refresh itself is reported as that failure
+  ([#422](https://github.com/NCodeGroup/Identity/issues/422), [#462](https://github.com/NCodeGroup/Identity/issues/462),
+  [ADR-1291](docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **BFF session claim and `/bff/user` contributors.** `IBffSessionClaimContributor` strategies shape a session's claims
   once, at login, after the ID token validates and before the login gates, which judge the shaped claims;
@@ -3213,14 +3207,15 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A committed tenant, team or platform settings change is applied and announced on its own bounded token.**
   `TenantChangedHandler`, `TeamChangedHandler` and `PlatformSettingsChangedHandler` evict, read back and announce a
   committed change each on its own 30-second token, so a client that disconnects does not skip the announcement and a
-  store or Valkey timeout does not fail a write that has already committed; a failed refresh or announcement is logged,
-  and a failed eviction is still announced. A cell's directory change feed reads the highest sequence it applied from
-  the cell's `DirectoryFeedCheckpoint` row and applies a change that loses a concurrency race again, up to three
-  attempts. It sends a mirrored team's change and mirrors its owner root key, each on its own 30-second token, once it
-  commits the team's row, so a host that stops after the commit skips neither and a key-service call that hangs ends
-  after 30 seconds; a mirror that fails is logged and redone by the team's next document or the feed's root-key
-  reconcile ([#485](https://github.com/NCodeGroup/Identity/issues/485),
-  [ADR-1351](docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
+  store or coordination provider timeout does not fail a write that has already committed; a failed refresh or
+  announcement is logged, and a failed eviction is still announced. A cell's directory change feed reads the highest
+  sequence it applied from the cell's `DirectoryFeedCheckpoint` row and applies a change that loses a concurrency race
+  again, up to three attempts. It sends a mirrored team's change and mirrors its owner root key, each on its own
+  30-second token, once it commits the team's row, so a host that stops after the commit skips neither and a key-service
+  call that hangs ends after 30 seconds; a mirror that fails is logged and redone by the team's next document or the
+  feed's root-key reconcile ([#485](https://github.com/NCodeGroup/Identity/issues/485),
+  [ADR-1351](docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md),
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **Protocol-endpoint metrics.** The protocol endpoints tag ASP.NET Core's `http.server.request.duration` with
   `ncode.identity.openid.endpoint` (the endpoint's registered name, stable when routes or tenant routing change),
@@ -5130,10 +5125,11 @@ Until the first stable release, the [Unreleased] section describes the product a
   `Retry-After` until the window ends and `Cache-Control: no-store`; it is audited as a `client.authentication` failure
   with the error code `attempt_limit_reached`, logged as event 2072 without the address or the `client_id`, and not
   recorded as usage. A request without a remote address is not limited, and the first one logs event 2073 at `Warning`,
-  so a host whose proxy does not forward the client's address learns that the limit is off. A shared state that cannot
-  be reached fails client authentication rather than admitting unlimited guesses
+  so a host whose proxy does not forward the client's address learns that the limit is off. A coordination provider that
+  cannot be reached fails client authentication rather than admitting unlimited guesses
   ([ADR-1399](docs/decisions/1399-failed-client-authentications-are-limited-per-remote-address-by-default.md),
-  [#533](https://github.com/NCodeGroup/Identity/issues/533)).
+  [#533](https://github.com/NCodeGroup/Identity/issues/533),
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **The Data Protection key ring is encrypted under the platform master key, and a key it cannot decrypt stops the
   host.** The host configures the key ring through the `SecretProtection` section, and the Helm chart through its
@@ -6308,11 +6304,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   name or security stamp
   ([ADR-1395](docs/decisions/1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)).
 
-- **The BFF's client index names each client only by a digest.** A member of the `bff:clients` index is the UTC day of
-  a session's absolute expiry and the client's digest, so the key space of a shared Valkey names no client. Every
-  replica reads the same members, and each member has a value, `bff:client-member:<member>`, that holds the plaintext
-  client and expires with the member. Retirement reads one value per member and no session, leaves out the clients that
-  its frontends are configured as, and a member whose value is missing or holds another client expires on its own.
+- **The BFF's client index names each client only by a digest.** A member of the `bff:clients` index is the UTC day of a
+  session's absolute expiry and the client's digest, so the keyspace of a shared coordination provider names no client.
+  Every replica reads the same members, and each member has a value, `bff:client-member:<member>`, that holds the
+  plaintext client and expires with the member. Retirement reads one value per member and no session, leaves out the
+  clients that its frontends are configured as, and a member whose value is missing or holds another client expires on
+  its own ([#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **Only a cell's own directory client reaches the directory.** The directory's endpoints accept a bearer token that the
   directory issued, for the audience `urn:ncode:directory` with the scope `directory`, and only when the token carries
@@ -6582,16 +6579,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   and its tenants cannot lift, a verified password leads to a code page instead of a session; the right code adds `otp`
   and `mfa` to `amr`, an account without an address is refused, and the resource-owner password grant is refused before
   any password is verified. A completed or failed second factor is audited as `subject.second_factor`. Codes are kept
-  only as hashes in shared state, bound to the flow that asked for them and to the address they were mailed to, spent
-  with one atomic take after every check and before their effect, and never logged; a forgot-password request answers
-  the same and does the same remote work whether or not an account exists; a failed SMTP delivery reports the server's
-  numeric status, never its reply text or the recipient; Amazon SES reports only its error code and status; a decoy
-  request's entries expire within a minute; the queued mail's model prints neither its code nor its address; a stored
-  flow that lacks a member refuses every code; passwords and codes cross the interactive surface's interfaces as
+  only as hashes in coordination records, bound to the flow that asked for them and to the address they were mailed to,
+  spent with one atomic take after every check and before their effect, and never logged; a forgot-password request
+  answers the same and does the same remote work whether or not an account exists; a failed SMTP delivery reports the
+  server's numeric status, never its reply text or the recipient; Amazon SES reports only its error code and status; a
+  decoy request's entries expire within a minute; the queued mail's model prints neither its code nor its address; a
+  stored flow that lacks a member refuses every code; passwords and codes cross the interactive surface's interfaces as
   `Secret<char>`; `Mail:Smtp:Tls=None` is refused outside local development
   ([ADR-1533](docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
   [ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md),
-  [#911](https://github.com/NCodeGroup/Identity/issues/911)).
+  [#911](https://github.com/NCodeGroup/Identity/issues/911),
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
 
 - **Anonymous discovery and JSON Web Key Set requests cannot spend a tenant's daily request quota.** The two endpoints
   are not metered: they count only against the per-minute rate limits and are not recorded as `requests` usage, so no

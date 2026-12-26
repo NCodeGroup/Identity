@@ -87,9 +87,9 @@ var postgres = builder
     .WithRuntimeRole(runtimeRolePassword);
 var openIdDb = postgres.AddDatabase(LocalDatabase.DatabaseName);
 
-// The shared state every OP replica must see — DPoP nonces and the single-use records of DPoP proofs and client
-// assertions (ADR-1164) — lives in Valkey, as in a multi-replica deployment, so local development exercises the same
-// adapter. It is a cache, not a system of record, so it has no data volume: a restart only clears records that expire
+// The coordination state every OP replica must see — DPoP nonces and the single-use records of DPoP proofs and client
+// assertions (ADR-1554) — lives in Valkey, as in a multi-replica deployment, so local development exercises the same
+// provider. It is a cache, not a system of record, so it has no data volume: a restart only clears records that expire
 // within minutes. WithReference injects the 'valkey' connection string (with the generated password).
 var valkey = builder.AddValkey("valkey");
 

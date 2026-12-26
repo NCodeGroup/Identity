@@ -483,20 +483,21 @@ the deployment provides:
   ([ADR-1165](../../docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 - `Cell__Name` and `Cell__Region`: the cell's name, unique across the platform, and the region it runs in, each 1 to 31
   characters of lowercase letters, digits and single hyphens, starting with a letter and ending with a letter or digit,
-  with no two hyphens in a row. The name tags the keys the cell creates in a key management service and prefixes its
-  Valkey keys. The control-plane cell also sets `Cell__IsControlPlane=true`, and every other cell sets
-  `Cell__ControlPlane__Issuer` to the control-plane cell's issuer. A cell on a platform with a directory also sets
-  `Cell__ManagementUrl`, whose origin is the origin of its root tenant's issuer, and `Directory__Url`.
-  `Cell__KeyCustodyReconcileInterval` (default `00:15:00`, from `00:00:00.001` to `49.17:02:47.294`) sets the time
-  between two passes that hold the keys of an incoming tenant that the directory places in the cell
+  with no two hyphens in a row. The name tags the keys the cell creates in a key management service. The control-plane
+  cell also sets `Cell__IsControlPlane=true`, and every other cell sets `Cell__ControlPlane__Issuer` to the
+  control-plane cell's issuer. A cell on a platform with a directory also sets `Cell__ManagementUrl`, whose origin is
+  the origin of its root tenant's issuer, and `Directory__Url`. `Cell__KeyCustodyReconcileInterval` (default `00:15:00`,
+  from `00:00:00.001` to `49.17:02:47.294`) sets the time between two passes that hold the keys of an incoming tenant
+  that the directory places in the cell
   ([ADR-1411](../../docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 
-More than one replica needs Valkey to share single-use state: set `ConnectionStrings__valkey`, or the parts
-`ValkeyConnection__Host`, `ValkeyConnection__Port`, `ValkeyConnection__Username`, `ValkeyConnection__Password` and
-`ValkeyConnection__Ssl`. Setting both forms, or the parts without `ValkeyConnection__Host`, stops the host at start
-([ADR-1510](../../docs/decisions/1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md)).
-Every key and channel the host writes in Valkey starts with `ncode-identity:`, the value of `Cell:Name` and `:`, so cells
-can share one Valkey server without sharing state.
+More than one replica needs a networked coordination provider to share single-use state, counters and claims: set
+`Coordination__Provider` to `resp`, for Valkey, or `postgresql`, and `ConnectionStrings__coordination` to its connection
+string. A networked provider without the connection string stops the host at start, and so does a provider that cannot
+keep a guarantee one of the host's needs requires
+([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+The host's nodes join the coordination cluster `openid` unless `Coordination__Host__Cluster` names another, and every
+key lies in that cluster's keyspace, so cells that share one Valkey server or database each name their own cluster.
 
 The host does not migrate on boot. The image also carries the migration worker, which runs from `/app/migrations` with
 `dotnet NCode.Identity.OpenId.Host.MigrationService.dll`. It takes the same database settings with the schema owner's

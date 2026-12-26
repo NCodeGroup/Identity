@@ -1,8 +1,8 @@
 # NCode.Identity.Bff.Server
 
-The turnkey composition root of NCode.Identity's backend for frontend: one call that composes shared state (in-process
-by default), events, secrets, JOSE, JWT, the OpenID protocol client and the BFF, configured from the host's
-configuration, and loads the key rings the configuration names when the host starts.
+The turnkey composition root of NCode.Identity's backend for frontend: one call that composes events, secrets, JOSE,
+JWT, the OpenID protocol client and the BFF, configured from the host's configuration, and loads the key rings the
+configuration names when the host starts.
 
 ## Registration
 
@@ -11,7 +11,7 @@ section, and the local development relaxations from the `LocalDevelopment` secti
 The host's `AllowedHosts` must list the deployment's host names, unless `LocalDevelopment:Enabled` is true. The host
 still provides what is unsafe to default: the key rings its configuration names, NCode.Coordination through
 `AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions and whose leases fence the
-refresh of their tokens, and a shared-state adapter, such as Valkey's, when it runs several replicas.
+refresh of their tokens, with a networked provider when it runs several replicas.
 
 ```csharp
 builder.Services.AddIdentityBff(builder.Configuration);

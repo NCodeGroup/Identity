@@ -125,9 +125,9 @@ HTTP client that a host configures.
   rights. `user_or_client` covers the API that serves anonymous callers, and only on the endpoints that name it.
 - **Fall back from `user` to `client` in `user_or_client`.** Rejected: an expired session would silently call the API
   with the BFF's rights instead of the user's, and the frontend would never learn the session had ended.
-- **Cache the BFF's own tokens in shared state under a lease, as `user` does.** Rejected: nothing is revoked when two
-  replicas each request a token, so a lease would only add a shared-state round trip to every request. Storing the
-  token would also put a bearer credential in shared state for no gain.
+- **Cache the BFF's own tokens in a coordination record under a lease, as `user` does.** Rejected: nothing is revoked
+  when two replicas each request a token, so a lease would only add a coordination round trip to every request. Storing
+  the token would also put a bearer credential in the coordination provider for no gain.
 - **Lease the exchange across replicas.** Rejected for the same reason: the exchange presents the user's access token,
   which a second exchange can present again.
 - **A private lock table in each service.** Rejected: the table is the one place that bounds every wait and releases a

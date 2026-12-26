@@ -15,7 +15,7 @@ name no NCode.Identity concept.
 
 The product's registrations use `IServiceBuilder<TMarker>` with the markers `JoseLibrary`, `JwtLibrary`, `CoseLibrary`,
 `CwtLibrary` and `SecretsLibrary`, and `TryAddEnumerableInstance`; its KMS providers bind options with `BindStrictly`.
-Only NCode.Identity's protocol client, server, ASP.NET Core helpers, directory, Valkey adapter and hosts use
+Only NCode.Identity's protocol client, server, ASP.NET Core helpers, directory, coordination package and hosts use
 `IStartupPrerequisite` and `HealthCheckTags`.
 
 NCode's general libraries, such as NCode.Buffers and NCode.Disposables, ship from repositories of their own, and

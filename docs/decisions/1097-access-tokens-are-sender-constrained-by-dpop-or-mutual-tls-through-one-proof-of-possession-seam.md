@@ -165,7 +165,6 @@ codes are `invalid_dpop_proof` and `use_dpop_nonce`.
 - Issue [#54](https://github.com/NCodeGroup/Identity/issues/54) (FAPI) and issue
   [#256](https://github.com/NCodeGroup/Identity/issues/256) (the DPoP requirement setting).
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md),
-  [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md),
   [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md),
   [ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md),
   [NCodeGroup/Jose ADR-1580](https://github.com/NCodeGroup/Jose/blob/v0.5.4/docs/decisions/1580-dpop-proofs-are-created-and-validated-by-one-jose-service-and-their-stateful-checks-stay-with-the-caller.md),

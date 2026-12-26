@@ -110,10 +110,10 @@ rate limit refuses.**
    limit and the window, never the address or the `client_id`. The limiter marks the request refused on its rate-limit
    state, so it is not recorded as the tenant's usage.
 7. **The limit fails closed.** A counter store that throws propagates its exception, so client authentication fails
-   while the shared state is unreachable instead of admitting unlimited guesses; the request rate limiter, a capacity
-   guard, fails open. The limit complements the PBKDF2 gate of
-   [ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md), which bounds the
-   processors, not the guesses.
+   while the coordination provider is unreachable instead of admitting unlimited guesses; the request rate limiter, a
+   capacity guard, fails open. The limit complements the PBKDF2 gate of
+   [ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md), which bounds
+   the processors, not the guesses.
 
 ## Options considered
 
@@ -135,8 +135,8 @@ rate limit refuses.**
   upper bound; aligned windows give the exact time.
 - **Answer a refusal with `invalid_client`.** Rejected: a legitimate client behind the address would read its
   credential as wrong and stop instead of retrying.
-- **Fail open with a breaker, as the rate limits do.** Rejected: an outage of the shared state would lift the limit
-  exactly when an attacker can cause one (project-template ADR-0144).
+- **Fail open with a breaker, as the rate limits do.** Rejected: an outage of the coordination provider would lift the
+  limit exactly when an attacker can cause one (project-template ADR-0144).
 - **Audit only the failure that reaches a limit.** Rejected: an operator investigating a refused client needs each
   refusal.
 - **Refuse and count a public client's `none` authentication too.** Rejected: it verifies no credential, so a refusal
@@ -167,7 +167,7 @@ rate limit refuses.**
   is public, which a public `client_id` reveals anyway.
 - Concurrent failures can exceed a limit by the number in flight, because the count is read before the verification and
   incremented after it.
-- An outage of the shared state fails client authentication.
+- An outage of the coordination provider fails client authentication.
 
 ## References
 

@@ -11,10 +11,8 @@ The [backend-for-frontend design](../backend-for-frontend.md) (issue #123) makes
 confidential OAuth client of its browser frontend: the browser holds only an `HttpOnly` cookie, and the tokens stay on
 the server. The core of that library is built on the protocol client
 ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
-and on NCode.Coordination's records and sets
-([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
-with the refresh lease in the versioned expiring values of SharedState
-([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)).
+and on NCode.Coordination's records, sets and leases
+([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 Four things need a decision: how the packages are named (§11.5), how a session record is keyed, encrypted and laid out,
 how the login is bound to the browser that started it, and what the session principal holds. The refresh, the cookie
 acceptance rules and logout have their own records
@@ -35,8 +33,8 @@ without the cookie.**
    spans login, cookie sessions, CSRF and token forwarding, so it is not under `OpenId`. The abstractions reference the
    ASP.NET Core shared framework, because their contracts take `HttpContext` and `BffApiAttribute` derives from
    `AuthorizeAttribute`. `NCode.Identity.Bff` references only the family's abstraction and foundation packages
-   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)): the host registers the
-   protocol client, the events pipeline and the shared-state adapters. `AddBffLibrary(events)` extends
+   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)):
+   the host registers the protocol client, the events pipeline and NCode.Coordination. `AddBffLibrary(events)` extends
    `IServiceBuilder<OpenIdClientLibrary>` and mints `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)`
    binds the `Bff` section strictly. The `NCode.Identity.Bff.Server` composition root, the one package that references
    the implementations, composes all of it with `AddIdentityBff(configuration)`, as `AddIdentityServer()` composes the
@@ -75,12 +73,12 @@ without the cookie.**
    `ncode.bff.login.payload`), with the store key as associated data. The initiator secret is 32 random bytes in the
    `__Host-Http-bff-login.<frontend>` cookie (`SameSite=Lax`, because the callback is a cross-site navigation;
    `Session:LoginLifetime`, 10 minutes by default, 1 to 30). The callback **takes** the transaction atomically
-   (`TryTakeAsync`) **before** it decrypts it, so a `state` is single-use on every replica and a wrong initiator cannot
-   probe a transaction twice. It refuses a transaction another frontend started (`frontend_mismatch`), deletes the login
-   cookie on every path, checks `iss` (RFC 9207) before it exchanges the code, and always mints a new handle. A provider
-   that cannot be reached or read at login or at the callback (its metadata, its keys or its token endpoint, an
-   `OpenIdProviderException`, an `HttpRequestException` or a timeout the caller did not cause) fails the login as
-   `provider_unavailable`, the classification the refresh, logout and back-channel logout share.
+   (`TryTakeTransactionAsync`) **before** it decrypts it, so a `state` is single-use on every replica and a wrong
+   initiator cannot probe a transaction twice. It refuses a transaction another frontend started (`frontend_mismatch`),
+   deletes the login cookie on every path, checks `iss` (RFC 9207) before it exchanges the code, and always mints a new
+   handle. A provider that cannot be reached or read at login or at the callback (its metadata, its keys or its token
+   endpoint, an `OpenIdProviderException`, an `HttpRequestException` or a timeout the caller did not cause) fails the
+   login as `provider_unavailable`, the classification the refresh, logout and back-channel logout share.
 8. **The session cookie** is `__Host-Http-bff.<frontend>`: `Secure`, `HttpOnly`, `Path=/`, no `Domain`, `SameSite=Strict`
    by default (`Lax` selectable, `None` refused, design D4), and a `Max-Age` that ends with the session. A page reached
    without its Strict cookie reloads itself once
@@ -135,23 +133,22 @@ without the cookie.**
 
 - A store dump, a store operator or a replacement `IBffSessionStore` sees only ciphertext and digests.
 - Losing the cookie loses the session: nothing on the server can recover it, by design.
-- A host composes the BFF in one call, `AddIdentityBff(configuration)` from `NCode.Identity.Bff.Server`, or composes
-  the six libraries (secrets, JOSE, JWT, protocol client, events and shared state) itself before `AddBffLibrary`.
+- A host composes the BFF in one call, `AddIdentityBff(configuration)` from `NCode.Identity.Bff.Server`, or composes the
+  five libraries (secrets, JOSE, JWT, protocol client and events) and NCode.Coordination itself before `AddBffLibrary`.
   The one-call composition refuses an empty or wildcard `AllowedHosts` at startup unless `LocalDevelopment:Enabled` is
   set, and a host that composes the libraries itself calls `AddHostFilteringValidation(configuration)` for the same
   refusal
-([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+  ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 - `IdTokenValidationResult.Identity` is public surface of the protocol client.
 
 ## References
 
 - [Backend-for-frontend design](../backend-for-frontend.md) §5.2–§5.4, §5.7, §5.11, §11.5, D1, D2 and D4
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — abstractions-only dependencies
-- [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md) — claim mapping
-- [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md)
-  — versioned values
+- [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)
+  — claim mapping
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
-  — records and sets
+  — records, sets and leases
 - [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
 - [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — frontends
 - RFC 5869 (HKDF), RFC 6265bis (`__Host-` prefix, `SameSite`), RFC 9207 (`iss`), RFC 7636 (PKCE)

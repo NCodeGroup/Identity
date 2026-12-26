@@ -19,8 +19,8 @@ already measures and traces each inbound request, and `System.Net.Http` each out
 measure only what neither of them nor the event seam
 ([ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md))
 already measures. The rate limiter's refusals
-([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) and the health of
-the shared state those refusals depend on are such mechanisms.
+([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) are such a
+mechanism.
 
 Two forces of the family's own add to those:
 
@@ -48,7 +48,7 @@ that traces does so through one activity source whose spans mirror its duration 
 | Request count, latency and status of every protocol endpoint        | ASP.NET Core's `http.server.request.duration`, enriched with protocol attributes (§3) |
 | Outbound calls (`jwks_uri`, `request_uri`, `sector_identifier_uri`) | `System.Net.Http`'s `http.client.request.duration`, through named `HttpClient`s       |
 | Domain outcomes (token issued, client authentication failed, …)     | The event seam: `DefaultEventMetricsHandler` counts each published event (§4)         |
-| Mechanisms that are not domain events (rate limiting, shared state) | A family instrument, defined once in the package that owns the mechanism (§5)         |
+| Mechanisms that are not domain events (rate limiting)               | A family instrument, defined once in the package that owns the mechanism (§5)         |
 
 A fact is an event when someone would audit it; its count derives from the event, never from a parallel counter. A
 mechanism on a flood path (a refused request, a counter-store call) is not an event, because a flood of refusals must
@@ -56,10 +56,9 @@ not flood the event pipeline, so it gets a direct instrument.
 
 ### 2. Meters, names and units
 
-- **One meter per package that owns instruments**, named after the package by a public `MeterName` constant that
-  starts with `NCode.Identity.`: `NCode.Identity.OpenId.Authentication`, `NCode.Identity.Events`,
-  `NCode.Identity.SharedState.Valkey`, `NCode.Identity.OpenId.Client` and `NCode.Identity.Bff`. A host subscribes to
-  the whole family with one wildcard.
+- **One meter per package that owns instruments**, named after the package by a public `MeterName` constant that starts
+  with `NCode.Identity.`: `NCode.Identity.OpenId.Authentication`, `NCode.Identity.Events`,
+  `NCode.Identity.OpenId.Client` and `NCode.Identity.Bff`. A host subscribes to the whole family with one wildcard.
 - **Meters come from `IMeterFactory`**, never `new Meter(…)`: the factory scopes a meter to its service provider, so
   two hosts in one process (tests, the Aspire orchestrator) never share instruments, and tests read them with
   `MetricCollector<T>`. A package's instruments live in one internal singleton `…Metrics` class that the factory's
@@ -118,13 +117,6 @@ tenant, client or subject.
   `rejected`, `store_unavailable`), recorded once per judged partition and tagged with the tenant's environment type
   (§4), mirroring ASP.NET Core's `aspnetcore.rate_limiting.requests`. `store_unavailable` makes the fail-open path of
   [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) alertable.
-- **Shared state** (each networked adapter, in its own package's meter, such as `NCode.Identity.SharedState.Valkey`):
-  histogram `ncode.identity.shared_state.operation.duration` (`s`) with `ncode.identity.shared_state.operation`
-  (one value per shared-state primitive operation, such as `key_set.try_add`, `counter.increment` or `value_set.get`,
-  listed in [`docs/metrics.md`](../metrics.md)), `ncode.identity.shared_state.adapter`
-  (`valkey`, or the name another adapter declares) and `error.type` on failure, timing the server round trip only.
-  Replay checks, DPoP nonces and rate limits all depend on it, so its latency and failures are one view. The in-process
-  adapter records nothing: a dictionary operation in memory has no latency or failure worth a series.
 
 ### 6. Tenant, client, subject and address are never metric attributes
 

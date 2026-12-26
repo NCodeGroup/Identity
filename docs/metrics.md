@@ -28,7 +28,6 @@ the only package that references the OpenTelemetry SDK. It adds:
 | --------------------------------------- | --------------------------------------- | --------------------------------------- |
 | `NCode.Identity.OpenId.Authentication`  | `NCode.Identity.OpenId.Authentication`  | `OpenIdAuthenticationMetrics.MeterName` |
 | `NCode.Identity.Events`                 | `NCode.Identity.Events`                 | `EventMetrics.MeterName`                |
-| `NCode.Identity.SharedState.Valkey`     | `NCode.Identity.SharedState.Valkey`     | `ValkeyMetrics.MeterName`               |
 | `NCode.Identity.Mail`                   | `NCode.Identity.Mail`                   | `MailMetrics.MeterName`                 |
 | `NCode.Identity.Bff`                    | `NCode.Identity.Bff`                    | `BffTelemetry.MeterName`                |
 | `NCode.Identity.OpenId.GlobalDirectory` | `NCode.Identity.OpenId.GlobalDirectory` | `GlobalDirectoryMetrics.MeterName`      |
@@ -119,17 +118,6 @@ An event type adds bounded attributes of its own by implementing `ISupportMetric
 
 The BFF's logins, session ends, refresh failures and rejections are audit events (`bff.login.succeeded`, `bff.session.ended`, …), so this counter is the one that counts them, by `ncode.identity.audit.event_name` and `ncode.identity.bff.reason`.
 
-### `ncode.identity.shared_state.operation.duration`
-
-Histogram, unit `s`, meter `NCode.Identity.SharedState.Valkey`. Recorded for each round trip to the shared-state
-server. The in-process adapter records nothing: a dictionary operation in memory has no latency or failure to watch.
-
-| Attribute                               | Values                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ncode.identity.shared_state.operation` | `counter.increment`, `counter.increment_until_exceeded`, `counter.get`, `counter.remove`, `key_set.try_add`, `key_set.contains`, `broadcast.publish`, `value_set.try_add`, `value_set.get`, `value_set.try_replace`, `value_set.try_take`, `value_set.remove`, `value_set.try_remove`, `index_set.add_member`, `index_set.get_members`, `index_set.remove_member`, `index_set.remove` |
-| `ncode.identity.shared_state.adapter`   | `valkey`, or the name another networked adapter declares                                                                                                                                                                                                                                                                                                                              |
-| `error.type`                            | On failure only: the full type name of the exception                                                                                                                                                                                                                                                                                                                                  |
-
 ### `ncode.identity.mail.messages`
 
 Counter, unit `{message}`, meter `NCode.Identity.Mail`. Recorded once for each delivery attempt of a queued mail message
@@ -202,9 +190,8 @@ served from the cache records nothing. The token endpoint call itself is also `S
 ### `ncode.identity.bff.session_store.operation.duration`
 
 Histogram, unit `s`, meter `NCode.Identity.Bff`. Recorded for each operation the BFF performs against its
-`IBffSessionStore`, whichever store is registered. The default store is built on shared state, whose networked adapters
-also time each round trip (`ncode.identity.shared_state.operation.duration`); one session store operation may be
-several round trips.
+`IBffSessionStore`, whichever store is registered. The default store is built on NCode.Coordination's records, sets and
+leases, and one session store operation may be several round trips to the coordination provider.
 
 | Attribute                                    | Values                                                                                                                                                                                          |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

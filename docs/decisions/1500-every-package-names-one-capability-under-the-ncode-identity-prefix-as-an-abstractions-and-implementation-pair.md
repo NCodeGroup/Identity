@@ -37,13 +37,12 @@ any package may reference.**
 2. **Pairs.** A capability's `.Abstractions` package holds contracts and data, and the form rules of the values its
    contracts carry: pure checks and builders over the BCL and the family's `NCode.Buffers` library, such as
    `TenantIdentifierRules`, `CellLabelRules`, `AbsoluteUri`, `DatabaseRoleNameRules` with the Postgres identifier
-   quoting and runtime-role grant statements built on it (`PostgresIdentifiers`, `RuntimeRoleGrants`), and the
-   `ExpiringKeys` key shape, so every implementation of a contract applies one rule; it holds no service logic. The
-   implementation shares its namespace, so a pair is one namespace across two assemblies. A capability whose
-   implementation is one technology's names that implementation for its technology:
-   `NCode.Identity.OpenId.Persistence.Abstractions` holds the OpenID provider's persisted models and store contracts,
-   and `NCode.Identity.OpenId.Persistence.EntityFramework` and its slices hold their stores, so no package carries the
-   capability's bare name without code
+   quoting and runtime-role grant statements built on it (`PostgresIdentifiers`, `RuntimeRoleGrants`), so every
+   implementation of a contract applies one rule; it holds no service logic. The implementation shares its namespace, so
+   a pair is one namespace across two assemblies. A capability whose implementation is one technology's names that
+   implementation for its technology: `NCode.Identity.OpenId.Persistence.Abstractions` holds the OpenID provider's
+   persisted models and store contracts, and `NCode.Identity.OpenId.Persistence.EntityFramework` and its slices hold
+   their stores, so no package carries the capability's bare name without code
    ([ADR-1501](1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)). A package whose
    contracts another product publishes has no `.Abstractions` pair: `NCode.Identity.Coordination` composes
    NCode.Coordination, whose contracts are `NCode.Coordination.Abstractions`
@@ -61,8 +60,8 @@ any package may reference.**
    shapes of a seam are
    [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)'s. A
    composition root hands the opt-in implementations it does not reference what only it knows through options in their
-   `.Abstractions` packages: the server names its cell's name in `SharedStateOptions` and its cloud regions in
-   `KeyResidencyOptions`, which the Valkey adapter and the AWS and Google Cloud key management service adapters apply.
+   `.Abstractions` packages: the server names its cloud regions in `KeyResidencyOptions`, which the AWS and Google Cloud
+   key management service adapters apply.
 4. **The layered references.** An Entity Framework slice references the Entity Framework framework it plugs into
    ([ADR-1052](1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)). A mail
    transport that submits MIME references `NCode.Identity.Mail.Mime`, registers through its `AddMimeMailTransport` and

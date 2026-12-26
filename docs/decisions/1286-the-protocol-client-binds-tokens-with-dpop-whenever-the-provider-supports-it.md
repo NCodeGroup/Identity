@@ -69,7 +69,7 @@ key says so, and it never accepts a downgrade.**
 - **A key per session.** Rejected: D7 forbids it, because it stores the key next to the tokens.
 - **Reusing `KeyRing` without a separate name.** Rejected: it mixes key purposes and blocks independent rotation.
 - **Retrying `use_dpop_nonce` more than once, or replaying the same form.** Rejected: it would replay a client assertion.
-- **Sharing nonces through SharedState.** Rejected: a stale nonce costs only one retry.
+- **Sharing nonces through NCode.Coordination.** Rejected: a stale nonce costs only one retry.
 - **Accepting a `Bearer` response to a proof.** Rejected: it is a silent downgrade.
 - **A proof on the PAR push instead of `dpop_jkt`.** Rejected: `dpop_jkt` covers both channels.
 - **Chosen:** a shared, named DPoP key ring, `when_supported` unless required, a proof on every token request and

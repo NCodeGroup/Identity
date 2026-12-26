@@ -13,10 +13,9 @@ sender-constrained ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-a
 and presenting a rotated token twice is reuse, which revokes the whole family (RFC 9700 §4.14.2). The design (§5.5, D6)
 chooses cluster-wide single-flight refresh in the BFF over a reuse grace window at the OP.
 
-A lease needs an owner. `IExpiringValueSet` ([ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md))
-restarts a key that expires and is added again at version one (an ABA hazard), so a version the winner read cannot tell
-its own lease from a newer one that another replica took after it expired. A winner that leaves its lease held until it
-expires makes every replica that lost the race wait for an expiry although the refresh has ended.
+A lease needs an owner. A lease known only by its key cannot tell the winner's own lease from a newer one that another
+replica took after the winner's expired. A winner that leaves its lease held until it expires makes every replica that
+lost the race wait for an expiry although the refresh has ended.
 
 A BFF session belongs to a present user: it starts at a login at the OpenID Provider (OP), is bound to the OP's login
 session by the ID token's `sid`, and ends at the BFF's logout or at the OP's back-channel logout
@@ -44,9 +43,9 @@ grant's owner token when it finishes.**
    refresh token, one presentation. The lease is an NCode.Coordination lease, `refresh-lease` in the host's keyspace
    under `bff` (the `identity.refresh-token-lease` need of
    [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
-   not an `IExpiringKeySet` key, because it must be released when the provider does not rotate. Under the local lock the
-   replica re-reads the session and serves a token another request has just refreshed; otherwise it takes the lease for
-   the refresh token it read.
+   not an occurrence, because it must be released when the provider does not rotate. Under the local lock the replica
+   re-reads the session and serves a token another request has just refreshed; otherwise it takes the lease for the
+   refresh token it read.
 3. **The fence.** `BffRefreshLeases` admits a winner only after it raises a fence record (`refresh-fence`, same key
    parts) to its grant's fencing token
    ([NCodeGroup/Coordination ADR-1013](https://github.com/NCodeGroup/Coordination/blob/HEAD/docs/decisions/1013-ownership-is-granted-with-a-fencing-token-and-an-owner-token-and-bound-to-a-session-or-a-time-to-live.md)),
@@ -108,8 +107,8 @@ grant's owner token when it finishes.**
 
 - **A lease keyed by the record version.** Rejected: an idle-slide write bumps the version, which would admit a second
   refresher with the same refresh token.
-- **An `IExpiringKeySet` lease.** Rejected: a key set entry cannot be released, so against a provider that does not
-  rotate every later refresh would wait out the lease.
+- **An occurrence as the lease.** Rejected: an occurrence cannot be released, so against a provider that does not rotate
+  every later refresh would wait out the lease.
 - **Relying on a reuse interval at the OP.** Rejected: the interval is an opt-in client setting that weakens reuse
   detection while it lasts
   ([ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)), and a
@@ -156,7 +155,7 @@ grant's owner token when it finishes.**
 ## References
 
 - [Backend-for-frontend design](../backend-for-frontend.md) §5.5, §11.2, D6 and D7
-- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md), [ADR-1164](1164-replicas-share-expiring-keys-values-and-indexes-through-ports-with-in-process-and-valkey-adapters.md),
+- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md),
   [ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md),
   [ADR-1286](1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md),
   [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md),

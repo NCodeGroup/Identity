@@ -11,8 +11,8 @@ Two hosts, `NCode.Identity.OpenId.Host` and `NCode.Identity.ManagementConsole.Ho
 readiness probes. A copy of the probe options in each host would drift from the other. Four facts shape where the helper
 and the readiness tag live:
 
-- The readiness tag must be reachable by a package that registers a check without ASP.NET Core, such as the Valkey
-  adapter.
+- The readiness tag must be reachable by a package that registers a check without ASP.NET Core, such as
+  `NCode.Identity.Coordination`.
 - `NCode.Identity.AspNetCore` names no identity concept
   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 - `NCode.Identity.AspNetCore` references `NCode.Identity.Registration`
@@ -32,8 +32,8 @@ and `HealthCheckTags.Readiness` implement its two endpoints and its `ready` tag.
 2. **Liveness runs no check and readiness runs the checks tagged `ready`.** Both probes belong to one returned route
    group, so a host can add `RequireHost` to both.
 3. **`HealthCheckTags.Readiness` (`"ready"`) lives in `NCode.Identity.Registration`.** It marks a check a replica cannot
-   serve without. A package without ASP.NET Core, such as the Valkey adapter, tags its check with it, and
-   `NCode.Identity.AspNetCore` references `NCode.Identity.Registration` to read it.
+   serve without. A package without ASP.NET Core tags its check with it, as `NCode.Identity.Coordination` tags its
+   `coordination` check, and `NCode.Identity.AspNetCore` references `NCode.Identity.Registration` to read it.
 4. **Each host calls `app.MapHealthProbes()` and builds no `HealthCheckOptions`.** `NCode.Identity.OpenId.Host` tags its
    `openiddb` database check `HealthCheckTags.Readiness`.
 5. **The chart's probes and the AppHost's `WithHttpHealthCheck` call these same two paths.**
@@ -44,8 +44,8 @@ and `HealthCheckTags.Readiness` implement its two endpoints and its `ready` tag.
 - **The tag in `NCode.Identity.Abstractions`, which `NCode.Identity.AspNetCore` references.** Rejected:
   `NCode.Identity.AspNetCore` names no identity concept
   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
-- **The tag in `NCode.Identity.AspNetCore`.** Rejected: the Valkey adapter would take the ASP.NET Core shared framework
-  to tag its check.
+- **The tag in `NCode.Identity.AspNetCore`.** Rejected: `NCode.Identity.Coordination` would take the ASP.NET Core shared
+  framework to tag its `coordination` check.
 - **A tag parameter on `MapHealthProbes`.** Rejected: every caller passes the same constant.
 - **A hosting package.** Rejected: it would hold one constant.
 - **One helper in `NCode.Identity.AspNetCore` and the tag in `NCode.Identity.Registration`.** Chosen: the hosts share one

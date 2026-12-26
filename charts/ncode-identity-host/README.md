@@ -290,6 +290,11 @@ Rendering fails, before anything is applied, when:
 - a `secretProtection.remoteKeyProviders` location, `awsKms.region`, `azureKeyVault.vaultUri` or
   `googleCloudKms.keyRing`, is set and the provider's `enabled` is `false`, because a location registers nothing on its
   own;
+- a `secretProtection.remoteKeyProviders.keyRing` value is malformed: a store's name is not lowercase letters and digits
+  in groups separated by single hyphens, a store has no `provider` or no `keyUriTemplate`, a key URI template has not
+  exactly one `{key}` or holds `pin-value`, or a store's `maxConcurrency` is below 1;
+- `secretProtection.remoteKeyProviders.keyRing.deviceResources` is set and `keyRing.stores` is empty, because a device
+  registers nothing on its own;
 - `cell.name` or `cell.region` is empty or is not a cell name (1 to 31 characters of lowercase letters, digits and
   single hyphens, starting with a letter and ending with a letter or digit, with no two hyphens in a row), or
   `cell.isControlPlane` is `false` and `cell.controlPlaneIssuer` is empty, because the host's remote-key sweep reads the
@@ -834,6 +839,40 @@ secretProtection:
     awsKms:
       enabled: true
 ```
+
+**Keys a TPM or an HSM holds.** `secretProtection.remoteKeyProviders.keyRing.stores` registers NCode.Secrets' key ring,
+which reaches the keys that a TPM or an HSM holds through an OpenSSL provider, such as `tpm2` or `pkcs11`, and binds
+them as an enabled provider without its location binds a key a KMS holds: the management API binds a key by its
+identifier, `<store>/<key>`, and the server reads, signs with and decrypts with it; the key ring creates, lists and
+destroys no key, so `tenant_key_provider` cannot name it and the sweep skips it. Each store is named as its keys'
+identifiers name it and has `provider`, the OpenSSL provider; `keyUriTemplate`, the provider's URI of a key, with one
+`{key}` that the key's name replaces, such as `handle:{key}`, and never a `pin-value`; the optional
+`publicKeyUriTemplate`, the URI of a key's public half for a provider whose private-key object doesn't export it; and
+the optional `maxConcurrency` (default 1), the calls the provider makes to the store at once. The chart renders each
+store as `SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__Provider` and `__KeyUriTemplate`, and
+`__PublicKeyUriTemplate` and `__MaxConcurrency` when set; an empty map renders nothing and registers no key ring.
+
+```yaml
+secretProtection:
+  remoteKeyProviders:
+    keyRing:
+      stores:
+        tpm:
+          provider: tpm2
+          keyUriTemplate: "handle:{key}"
+      deviceResources:
+        squat.ai/tpm: 1
+```
+
+**The device.** `secretProtection.remoteKeyProviders.keyRing.deviceResources` names the extended resources that a device
+plugin advertises for the TPM or the HSM, such as `squat.ai/tpm: 1`. The chart adds them to the limits of the
+Deployment's container, which Kubernetes also takes as its requests, so each pod runs on a node that has the device and
+the plugin gives the pod the device without a `hostPath` volume, which the restricted Pod Security Standard refuses. The
+Jobs carry the stores' settings and request no device, because only the Deployment's pods use a tenant's key. The node's
+container runtime gives the device to the pod's user, as containerd's `device_ownership_from_security_context` does. The
+image carries no OpenSSL provider module, so `extraVolumes` and `extraVolumeMounts` mount the provider's module and the
+libraries it needs, and `extraEnv` names their folders as `OPENSSL_MODULES` and `LD_LIBRARY_PATH`.
+`ci/key-ring-values.yaml` shows a release that binds keys a TPM holds.
 
 **Credentials.** An enabled provider reuses the credentials set up for it in the sections above, so a pod carries them:
 for AWS KMS the web identity (`aws.webIdentity.roleArn`), for Azure Key Vault the workload identity

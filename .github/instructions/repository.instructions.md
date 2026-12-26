@@ -75,6 +75,10 @@ package, type, setting, endpoint or behavior is and does, never how it differs f
   record's only relation lines, `Refines`, `Supersedes` and `Conflicts with`, name project template records
   ([ADR-1508](../../docs/decisions/1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md));
   its Context states its forces in the present tense.
+- **A split or renumbered record has every citation of it repointed.** When a change splits a record or renumbers its
+  decisions, it runs `git grep -n -E 'ADR-NNNN,? decision'`, with the record's number in place of `NNNN`, over the whole
+  repository and repoints every citation of a moved or renumbered decision in the same change, not only those in the
+  record's own file.
 
 ### Extensibility is the goal — nothing closed by default
 

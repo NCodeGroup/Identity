@@ -19,7 +19,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.GlobalDirectory;
 
-public sealed class DefaultPlatformDocumentApplierTests : BaseTests
+public sealed class DefaultPlatformDocumentApplierTests : BaseTests, IAsyncLifetime
 {
     private const string UnscopedReason = "directory platform mirror";
 
@@ -59,14 +59,11 @@ public sealed class DefaultPlatformDocumentApplierTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            ServiceProvider.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     #region ApplyAsync Tests

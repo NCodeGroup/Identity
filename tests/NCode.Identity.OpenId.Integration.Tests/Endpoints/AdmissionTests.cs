@@ -51,7 +51,7 @@ public class AdmissionTests
     {
         // A limit of one at half the capacity allows one request in flight, so each request is admitted only if the
         // one before it released its place.
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Admission:ConcurrencyLimit"] = "1",
@@ -66,7 +66,7 @@ public class AdmissionTests
     [Fact]
     public async Task PostToken_WithTheDefaultOptions_AdmitsEveryRequest()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
 
         await AssertEveryRequestIsAdmittedAsync(client, CancellationToken.None);

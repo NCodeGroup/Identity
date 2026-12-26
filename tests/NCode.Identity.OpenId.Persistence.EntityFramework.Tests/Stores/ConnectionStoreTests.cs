@@ -11,7 +11,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class ConnectionStoreTests : IDisposable
+public sealed class ConnectionStoreTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ConnectionId = "conn-1";
@@ -53,10 +53,12 @@ public sealed class ConnectionStoreTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private static PersistedConnection CreateConnection(

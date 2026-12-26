@@ -21,8 +21,8 @@ public class ControlPlaneTenantDirectoryTests
     {
         // The directory accepts only tokens the control-plane cell's control-plane tenant issues, so that tenant is
         // created, judged and keyed without the directory (issue #918).
-        using var factory = new HostApplicationFactory();
-        using var host = factory.WithWebHostBuilder(builder =>
+        await using var factory = new HostApplicationFactory();
+        await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
             {
                 serviceCollection.RemoveAll<ITenantDirectory>();

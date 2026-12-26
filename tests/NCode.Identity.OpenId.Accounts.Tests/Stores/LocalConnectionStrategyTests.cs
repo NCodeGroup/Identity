@@ -91,7 +91,7 @@ public sealed class LocalConnectionStrategyTests
     #region AddLocalAccountStore Tests
 
     [Fact]
-    public void AddLocalAccountStore_WhenCalledTwice_RegistersOneStrategyAndOneMarker()
+    public async Task AddLocalAccountStore_WhenCalledTwice_RegistersOneStrategyAndOneMarker()
     {
         var serviceCollection = new ServiceCollection();
 
@@ -111,7 +111,7 @@ public sealed class LocalConnectionStrategyTests
             descriptor => descriptor.ServiceType == typeof(IRegistrationMarker<LocalAccountLibrary>)
         );
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var catalog = serviceProvider.GetRequiredService<LocalAccountStoreCatalog>();
         Assert.True(catalog.Contains("default"));
         Assert.True(catalog.Contains("other"));

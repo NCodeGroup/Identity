@@ -21,7 +21,7 @@ namespace NCode.Identity.Server.Tests;
 /// <summary>
 /// Provides a base class for tests that need a real secret generator, serializer and protector provider.
 /// </summary>
-public abstract class SecretProtectionTestBase : BaseTests
+public abstract class SecretProtectionTestBase : BaseTests, IAsyncLifetime
 {
     /// <summary>
     /// Gets the service providers that the test has built. They are disposed with the test.
@@ -35,13 +35,17 @@ public abstract class SecretProtectionTestBase : BaseTests
         {
             // The providers own the master keys that the protectors use, so they are disposed before the mocks that
             // back them are verified.
-            foreach (var serviceProvider in ServiceProviders)
-            {
-                serviceProvider.Dispose();
-            }
+            foreach (var serviceProvider in ServiceProviders) { }
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await serviceProvider.DisposeAsync();
     }
 
     /// <summary>

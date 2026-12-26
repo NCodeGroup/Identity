@@ -12,7 +12,7 @@ using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class TenantStoreLifecycleTests : IDisposable
+public sealed class TenantStoreLifecycleTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ClientId = "client-1";
@@ -76,10 +76,12 @@ public sealed class TenantStoreLifecycleTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private static PersistedSecret CreateSecret(string secretId) =>

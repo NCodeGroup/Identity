@@ -37,9 +37,9 @@ public class ConcurrencyTokenSaveChangesInterceptorTests
     #region SavingChanges Tests
 
     [Fact]
-    public void SavingChanges_WhenEntityAdded_GeneratesConcurrencyToken()
+    public async Task SavingChanges_WhenEntityAdded_GeneratesConcurrencyToken()
     {
-        using var context = CreateContext();
+        await using var context = CreateContext();
         var entity = new TestEntity
         {
             Id = 1,
@@ -55,9 +55,9 @@ public class ConcurrencyTokenSaveChangesInterceptorTests
     }
 
     [Fact]
-    public void SavingChanges_WhenEntityModified_ChangesConcurrencyToken()
+    public async Task SavingChanges_WhenEntityModified_ChangesConcurrencyToken()
     {
-        using var context = CreateContext();
+        await using var context = CreateContext();
         var entity = new TestEntity
         {
             Id = 1,

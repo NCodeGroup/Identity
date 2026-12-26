@@ -15,11 +15,11 @@ public class DirectoryDatabaseGrantsTests
 
     private static IModel CreateModel()
     {
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        await using var connection = new SqliteConnection("DataSource=:memory:");
         var options = new DbContextOptionsBuilder<DirectoryDbContext>()
             .UseSqlite(connection)
             .Options;
-        using var dbContext = new DirectoryDbContext(options);
+        await using var dbContext = new DirectoryDbContext(options);
         return dbContext.GetService<IDesignTimeModel>().Model;
     }
 

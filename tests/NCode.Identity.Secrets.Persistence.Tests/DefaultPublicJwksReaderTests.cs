@@ -15,7 +15,7 @@ using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence;
 
-public class DefaultPublicJwksReaderTests : BaseTests
+public class DefaultPublicJwksReaderTests : BaseTests, IAsyncLifetime
 {
     private ServiceProvider Services { get; }
     private DefaultPublicJwksReader Reader { get; }
@@ -42,9 +42,14 @@ public class DefaultPublicJwksReaderTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            Services.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
     }
 
     private DefaultPublicJwksReader CreateReader(IJsonWebKeyProjectionCatalog catalog)

@@ -15,7 +15,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants;
 
-public sealed class TenantChangedHandlerTests : IDisposable
+public sealed class TenantChangedHandlerTests : IDisposable, IAsyncLifetime
 {
     private const string TenantId = "acme";
 
@@ -59,8 +59,14 @@ public sealed class TenantChangedHandlerTests : IDisposable
 
     public void Dispose()
     {
-        ServiceProvider.Dispose();
         Mocks.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private static Expression<Func<TimeProvider, ITimer>> CreateTimerExpression =>

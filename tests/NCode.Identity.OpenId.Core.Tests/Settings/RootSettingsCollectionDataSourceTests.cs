@@ -131,7 +131,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Collection Property Tests
 
     [Fact]
-    public void Collection_IsThePlatformSettingsExpandedWithTheProfilesTheySelect()
+    public async Task Collection_IsThePlatformSettingsExpandedWithTheProfilesTheySelect()
     {
         IReadOnlyCollection<Setting> expanded = [];
         IReadOnlyCollection<Setting>? capturedScope = null;
@@ -159,7 +159,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
             .Returns(expanded)
             .Verifiable();
 
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             CreateConfiguration(),
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object,
             mockCatalog.Object
@@ -338,7 +338,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
             )
             .Verifiable();
 
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             configuration,
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object,
             mockCatalog.Object,
@@ -364,10 +364,10 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Reload Tests
 
     [Fact]
-    public void Reload_WhenSettingsCanBeHonored_ReloadsTheCollection()
+    public async Task Reload_WhenSettingsCanBeHonored_ReloadsTheCollection()
     {
         var configuration = CreateConfiguration();
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             configuration,
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object
         );
@@ -385,7 +385,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     [Theory]
     [InlineData("unregistered_setting", "https://op.example")]
     [InlineData("flag", "yes")]
-    public void Reload_WhenSettingsCannotBeHonored_KeepsThePreviousSettingsAndLogsAnError(
+    public async Task Reload_WhenSettingsCannotBeHonored_KeepsThePreviousSettingsAndLogsAnError(
         string name,
         string value
     )
@@ -404,7 +404,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
                 )
             )
             .Verifiable();
-        using var dataSource = CreateDataSource(configuration, mockLogger.Object);
+        await using var dataSource = CreateDataSource(configuration, mockLogger.Object);
         var initialCollection = dataSource.Collection;
         var changeToken = dataSource.GetChangeToken();
 

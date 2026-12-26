@@ -95,7 +95,7 @@ public class PasswordAttemptLimitTests
     [Fact]
     public async Task PasswordGrant_WhenTheLimitIsReached_RefusesTheRightPasswordAsAWrongOne()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedLimitAsync(factory, CancellationToken.None);
         await factory.SeedConfidentialClientAsync(
             ClientId,
@@ -139,7 +139,7 @@ public class PasswordAttemptLimitTests
     [Fact]
     public async Task SignIn_WhenTheLimitIsReached_RefusesTheRightPassword()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedLimitAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
@@ -174,7 +174,7 @@ public class PasswordAttemptLimitTests
     [Fact]
     public async Task SignIn_AfterTheRightPassword_CountsTheFailuresFromZero()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedLimitAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);

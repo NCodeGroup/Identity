@@ -15,7 +15,7 @@ public class StreamMailContentTests : BaseTests
     private static DeflateStream CreateNonSeekableStream()
     {
         var compressed = new MemoryStream();
-        using (
+        await using (
             var deflate = new DeflateStream(compressed, CompressionMode.Compress, leaveOpen: true)
         )
             deflate.Write(Bytes);
@@ -29,7 +29,7 @@ public class StreamMailContentTests : BaseTests
         CancellationToken cancellationToken
     )
     {
-        using var copy = new MemoryStream();
+        await using var copy = new MemoryStream();
         await stream.CopyToAsync(copy, cancellationToken);
         return copy.ToArray();
     }
@@ -37,9 +37,13 @@ public class StreamMailContentTests : BaseTests
     #region Constructor Tests
 
     [Fact]
-    public void Constructor_WithAMediaTypeAndACharset_SetsBoth()
+    public async Task Constructor_WithAMediaTypeAndACharset_SetsBoth()
     {
-        using var content = new StreamMailContent(CreateSeekableStream(), "text/plain", "utf-8");
+        await using var content = new StreamMailContent(
+            CreateSeekableStream(),
+            "text/plain",
+            "utf-8"
+        );
 
         Assert.Equal("text/plain", content.MediaType);
         Assert.Equal("utf-8", content.Charset);
@@ -56,9 +60,9 @@ public class StreamMailContentTests : BaseTests
     [InlineData("text/plain; charset=utf-8")]
     [InlineData("text/pl\r\nain")]
     [InlineData("text/pla\u007Fin")]
-    public void Constructor_WithAMalformedMediaType_Throws(string mediaType)
+    public async Task Constructor_WithAMalformedMediaType_Throws(string mediaType)
     {
-        using var stream = CreateSeekableStream();
+        await using var stream = CreateSeekableStream();
 
         Assert.Throws<ArgumentException>(() => new StreamMailContent(stream, mediaType));
     }
@@ -68,9 +72,9 @@ public class StreamMailContentTests : BaseTests
     #region IsReusable Tests
 
     [Fact]
-    public void IsReusable_WithASeekableStream_ReturnsTrue()
+    public async Task IsReusable_WithASeekableStream_ReturnsTrue()
     {
-        using var content = new StreamMailContent(
+        await using var content = new StreamMailContent(
             CreateSeekableStream(),
             "application/octet-stream"
         );
@@ -79,9 +83,9 @@ public class StreamMailContentTests : BaseTests
     }
 
     [Fact]
-    public void IsReusable_WithANonSeekableStream_ReturnsFalse()
+    public async Task IsReusable_WithANonSeekableStream_ReturnsFalse()
     {
-        using var content = new StreamMailContent(
+        await using var content = new StreamMailContent(
             CreateNonSeekableStream(),
             "application/octet-stream"
         );
@@ -179,7 +183,7 @@ public class StreamMailContentTests : BaseTests
     [Fact]
     public async Task LoadIntoBufferAsync_WithASeekableStream_LeavesTheStreamAsTheSource()
     {
-        using var stream = CreateSeekableStream();
+        await using var stream = CreateSeekableStream();
         await using var content = new StreamMailContent(stream, "application/octet-stream");
 
         await content.LoadIntoBufferAsync(CancellationToken.None);

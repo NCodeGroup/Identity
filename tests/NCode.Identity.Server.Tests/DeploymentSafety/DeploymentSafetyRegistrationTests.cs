@@ -262,14 +262,14 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingUnprotected_FailsOnStart()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingUnprotected_FailsOnStart()
     {
         var serviceCollection = CreateServiceCollection(Environments.Production);
         serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
         serviceCollection.Configure<KeyManagementOptions>(options =>
             options.XmlRepository = new Mock<IXmlRepository>(MockBehavior.Strict).Object
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -279,11 +279,11 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingHasNoRepository_FailsOnStart()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingHasNoRepository_FailsOnStart()
     {
         var serviceCollection = CreateServiceCollection(Environments.Production);
         serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -301,13 +301,13 @@ public class DeploymentSafetyRegistrationTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Staging")]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffInAnyEnvironmentAndKeyRingHasNoRepository_FailsOnStart(
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffInAnyEnvironmentAndKeyRingHasNoRepository_FailsOnStart(
         string environmentName
     )
     {
         var serviceCollection = CreateServiceCollection(environmentName);
         serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -320,7 +320,7 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPbkdf2IterationsAreBelowTheRecommendation_FailsOnStart()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPbkdf2IterationsAreBelowTheRecommendation_FailsOnStart()
     {
         var serviceCollection = CreateServiceCollection(Environments.Production);
         serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
@@ -332,7 +332,7 @@ public class DeploymentSafetyRegistrationTests
         serviceCollection.Configure<Pbkdf2SecretVerifierOptions>(options =>
             options.Iterations = Pbkdf2SecretVerifierOptions.MinimumDeploymentIterations - 1
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -349,18 +349,18 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOn_AllowsAnyPbkdf2Iterations()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOn_AllowsAnyPbkdf2Iterations()
     {
         var serviceCollection = CreateServiceCollection(Environments.Development);
         serviceCollection.AddDeploymentSafety(CreateLocalDevelopmentConfiguration());
         serviceCollection.Configure<Pbkdf2SecretVerifierOptions>(options => options.Iterations = 1);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingProtected_StartsCleanly()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndKeyRingProtected_StartsCleanly()
     {
         var serviceCollection = CreateServiceCollection(Environments.Production);
         serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
@@ -369,7 +369,7 @@ public class DeploymentSafetyRegistrationTests
             options.XmlRepository = new Mock<IXmlRepository>(MockBehavior.Strict).Object;
             options.XmlEncryptor = new Mock<IXmlEncryptor>(MockBehavior.Strict).Object;
         });
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
     }
@@ -403,9 +403,12 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPlatformEnvironmentTypeIsNotProduction_FailsOnStart()
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPlatformEnvironmentTypeIsNotProduction_FailsOnStart()
     {
-        using var serviceProvider = BuildProtectedProvider("development", Environments.Production);
+        await using var serviceProvider = BuildProtectedProvider(
+            "development",
+            Environments.Production
+        );
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -419,11 +422,11 @@ public class DeploymentSafetyRegistrationTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Staging")]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffInAnyEnvironmentAndPlatformEnvironmentTypeIsNotProduction_FailsOnStart(
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffInAnyEnvironmentAndPlatformEnvironmentTypeIsNotProduction_FailsOnStart(
         string environmentName
     )
     {
-        using var serviceProvider = BuildProtectedProvider("development", environmentName);
+        await using var serviceProvider = BuildProtectedProvider("development", environmentName);
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IStartupValidator>().Validate()
@@ -437,11 +440,11 @@ public class DeploymentSafetyRegistrationTests
     [InlineData("production")]
     [InlineData("unregistered")]
     [InlineData(null)]
-    public void AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPlatformEnvironmentTypeIsNotANonProductionType_StartsCleanly(
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndPlatformEnvironmentTypeIsNotANonProductionType_StartsCleanly(
         string? typeName
     )
     {
-        using var serviceProvider = BuildProtectedProvider(typeName, Environments.Production);
+        await using var serviceProvider = BuildProtectedProvider(typeName, Environments.Production);
 
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
     }

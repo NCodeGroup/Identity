@@ -33,7 +33,10 @@ public class BffBackChannelLogoutEndToEndTests
     public async Task BackChannelLogout_EndsTheSession()
     {
         var deliveries = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory { BackChannelLogoutExchanges = deliveries };
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = deliveries,
+        };
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             BffTestHost.ClientId,
@@ -104,7 +107,7 @@ public class BffBackChannelLogoutEndToEndTests
     [Fact]
     public async Task UseBffAfterAuthentication_Fails()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSharedSecretClientWithSettingsAsync(
             BffTestHost.ClientId,
             BffTestHost.ClientSecret,

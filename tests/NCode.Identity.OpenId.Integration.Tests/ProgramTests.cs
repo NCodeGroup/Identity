@@ -73,7 +73,7 @@ public class ProgramTests
             exception,
             static (state, _) => state
         );
-        using var writer = new StringWriter();
+        await using var writer = new StringWriter();
         formatter.Write(in entry, null, writer);
         var text = writer.ToString().TrimEnd('\r', '\n');
 

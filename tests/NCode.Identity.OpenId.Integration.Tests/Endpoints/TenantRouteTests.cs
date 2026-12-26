@@ -44,7 +44,7 @@ public class TenantRouteTests
     [Fact]
     public async Task GetDiscovery_WhenStaticTenantPathConfigured_IsServedBeneathIt()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StaticSingle:TenantPath"] = "/identity",
@@ -72,7 +72,7 @@ public class TenantRouteTests
     [Fact]
     public async Task GetDiscovery_WhenStaticTenantPathConfigured_IsNotServedAtTheRoot()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StaticSingle:TenantPath"] = "/identity",
@@ -91,7 +91,7 @@ public class TenantRouteTests
     {
         const string issuer = "https://op.example/identity";
 
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StaticSingle:TenantPath"] = "/identity",
@@ -119,7 +119,7 @@ public class TenantRouteTests
     {
         const string tenantId = "acme";
 
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StrategyCode"] = OpenIdConstants
@@ -151,7 +151,7 @@ public class TenantRouteTests
     [Fact]
     public async Task GetDiscovery_WhenTenantIsSelectedByPathAndUnknown_ReturnsNotFound()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StrategyCode"] = OpenIdConstants
@@ -170,7 +170,7 @@ public class TenantRouteTests
     [Fact]
     public async Task GetDiscovery_WhenTheRootTenantIsReachedByPath_CreatesItAtItsDerivedIssuer()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StrategyCode"] = OpenIdConstants
@@ -195,7 +195,7 @@ public class TenantRouteTests
     {
         const string tenantId = "legacy";
 
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StrategyCode"] = OpenIdConstants

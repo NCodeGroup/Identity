@@ -28,8 +28,8 @@ public class DurationSecondsParserTests : BaseTests
     private string Write(TimeSpan? value)
     {
         var parameter = Parser.Create(Environment, Descriptor, Parser, value);
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        await using var stream = new MemoryStream();
+        await using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
             Parser.Write(

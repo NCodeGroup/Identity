@@ -22,7 +22,7 @@ public class ManagementConsoleDevelopmentOverlayTests(
 {
     private static BffFrontendOptions GetConsoleFrontend()
     {
-        using var consoleFactory = new ManagementConsoleApplicationFactory();
+        await using var consoleFactory = new ManagementConsoleApplicationFactory();
         return consoleFactory.Services.GetRequiredService<IOptions<BffOptions>>().Value.Frontends[
             ManagementConsoleDefaults.FrontendName
         ];

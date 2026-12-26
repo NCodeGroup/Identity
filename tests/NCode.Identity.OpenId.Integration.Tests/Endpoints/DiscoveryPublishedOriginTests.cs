@@ -59,7 +59,7 @@ public class DiscoveryPublishedOriginTests(HostApplicationFactory factory)
     [Fact]
     public async Task GetDiscovery_WhenHostHeaderIsForeign_PublishesTheConfiguredIssuer()
     {
-        using var pinned = new PinnedIssuerApplicationFactory();
+        await using var pinned = new PinnedIssuerApplicationFactory();
 
         var json = await GetDiscoveryAsync(pinned, "attacker.example", CancellationToken.None);
         var jsonElement = JsonElement.Parse(json);
@@ -87,7 +87,7 @@ public class DiscoveryPublishedOriginTests(HostApplicationFactory factory)
     [Fact]
     public async Task GetDiscovery_WhenHostHeaderIsForeign_PublishesNoForeignUrlAnywhere()
     {
-        using var pinned = new PinnedIssuerApplicationFactory();
+        await using var pinned = new PinnedIssuerApplicationFactory();
 
         // A blunt sweep of the whole document, so an endpoint added later cannot quietly reintroduce the defect.
         var json = await GetDiscoveryAsync(pinned, "attacker.example", CancellationToken.None);

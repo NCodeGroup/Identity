@@ -18,7 +18,7 @@ public sealed class RowLevelSecurityTests
 
     private static IModel CreateHostModel()
     {
-        using var context = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
+        await using var context = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
         return context.Model;
     }
 

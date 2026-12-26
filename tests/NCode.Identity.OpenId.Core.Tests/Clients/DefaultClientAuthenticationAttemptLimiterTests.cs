@@ -22,7 +22,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Clients;
 
-public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
+public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -62,9 +62,14 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            CoordinationServices.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await CoordinationServices.DisposeAsync();
     }
 
     private DefaultClientAuthenticationAttemptLimiter CreateLimiter(

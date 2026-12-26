@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryOutboxPublisherTests : BaseTests
+public class DirectoryOutboxPublisherTests : BaseTests, IAsyncLifetime
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(10);
 
@@ -56,10 +56,16 @@ public class DirectoryOutboxPublisherTests : BaseTests
         if (disposing)
         {
             Publisher.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private static ReplicatedDocument Document(string kind, string key, long revision) =>

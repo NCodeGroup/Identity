@@ -124,7 +124,7 @@ public class RedirectUriAsWrittenTests
     public async Task Authorize_WithAPrivateUseRedirectUri_RedirectsToTheUriAsWritten()
     {
         const string clientId = "it-as-written-direct";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientAsync(
             clientId,
             [PrivateUseRedirectUri],
@@ -155,7 +155,7 @@ public class RedirectUriAsWrittenTests
     public async Task Continue_WithAPrivateUseRedirectUri_DeliversToTheUriAsWrittenAndRedeemsWithIt()
     {
         const string clientId = "it-as-written-continue";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(
             clientId,
@@ -204,7 +204,7 @@ public class RedirectUriAsWrittenTests
     {
         const string clientId = "it-as-written-normalized";
         const string normalizedRedirectUri = "com.example.app://callback/";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(
             clientId,
@@ -248,7 +248,7 @@ public class RedirectUriAsWrittenTests
     {
         const string clientId = "it-as-written-host-case";
         const string hostCaseRedirectUri = "https://CLIENT.example/callback";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [WebRedirectUri], CancellationToken.None);
         var client = CreateClient(factory);

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace NCode.Identity.Events;
 
-public sealed class DefaultEventMetricsHandlerTests : IDisposable
+public sealed class DefaultEventMetricsHandlerTests : IDisposable, IAsyncLifetime
 {
     private sealed record SampleEvent : IEvent;
 
@@ -41,7 +41,13 @@ public sealed class DefaultEventMetricsHandlerTests : IDisposable
     public void Dispose()
     {
         Collector.Dispose();
-        ServiceProvider.Dispose();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     #region HandleAsync Tests

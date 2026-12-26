@@ -283,7 +283,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -334,7 +336,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -387,7 +391,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -446,7 +452,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -525,7 +533,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -575,7 +585,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Verifiable();
 
         var mockTenantResolver = MockRepository.Create<ITenantResolver>();
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -622,7 +634,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Verifiable();
 
         var mockTenantResolver = MockRepository.Create<ITenantResolver>();
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -817,7 +831,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Verifiable();
 
         var mockTenantResolver = MockRepository.Create<ITenantResolver>();
-        using var serviceProvider = new ServiceCollection()
+        await using var serviceProvider = new ServiceCollection()
             .AddRouting()
             .AddSingleton(mockAuthentication.Object)
             .BuildServiceProvider();
@@ -900,7 +914,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Verifiable();
 
         var mockTenantResolver = MockRepository.Create<ITenantResolver>();
-        using var serviceProvider = new ServiceCollection()
+        await using var serviceProvider = new ServiceCollection()
             .AddRouting()
             .AddSingleton(mockAuthentication.Object)
             .BuildServiceProvider();
@@ -1027,7 +1041,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection()
+        await using var serviceProvider = new ServiceCollection()
             .AddRouting()
             .AddSingleton(mockAuthentication.Object)
             .BuildServiceProvider();
@@ -1140,7 +1154,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection()
+        await using var serviceProvider = new ServiceCollection()
             .AddRouting()
             .AddSingleton(mockAuthentication.Object)
             .BuildServiceProvider();
@@ -1243,7 +1257,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -1299,7 +1315,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,
@@ -1353,7 +1371,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns(RoutePatternFactory.Parse("/{tenantId}"))
             .Verifiable();
 
-        using var serviceProvider = new ServiceCollection().AddRouting().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
         using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
         var handler = CreateHandler(
             mockCatalog.Object,

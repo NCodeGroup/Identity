@@ -31,7 +31,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants.Keys;
 
-public sealed class TenantKeyRolloverServiceTests : BaseTests
+public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
 {
     private const string FirstTenantId = "acme";
     private const string SecondTenantId = "globex";
@@ -134,10 +134,16 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         if (disposing)
         {
             Service.Dispose();
-            ServiceProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private OpenIdTenantKeyProvisioningOptions KeyProvisioning =>

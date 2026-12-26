@@ -83,9 +83,9 @@ public sealed class HostDatabaseTests
     #region CreateDataProtectionContext Tests
 
     [Fact]
-    public void CreateDataProtectionContext_WhenCalled_KeepsItsOwnMigrationsHistory()
+    public async Task CreateDataProtectionContext_WhenCalled_KeepsItsOwnMigrationsHistory()
     {
-        using var context = HostDatabase.CreateDataProtectionContext(ConnectionString);
+        await using var context = HostDatabase.CreateDataProtectionContext(ConnectionString);
 
         var relational = RelationalOptionsExtension.Extract(
             context.GetService<IDbContextOptions>()

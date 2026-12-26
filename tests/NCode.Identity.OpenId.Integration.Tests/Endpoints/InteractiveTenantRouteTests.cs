@@ -102,7 +102,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task GetLogin_WhenTenantIsSelectedByPath_IsServedBeneathTheTenantRoute()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -117,7 +117,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task GetLogin_WhenTenantIsSelectedByPath_IsNotServedAtTheRoot()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/account/login");
@@ -128,7 +128,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task GetAccount_WhenAnonymousUnderAPathTenant_RedirectsToThatTenantsLoginPage()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -144,7 +144,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task GetAccount_WhenRequestedWithATrailingSlash_IsServedAsTheAccountPage()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -169,7 +169,7 @@ public class InteractiveTenantRouteTests
         var bundleRoot = CreateBundle();
         try
         {
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
 
@@ -195,7 +195,7 @@ public class InteractiveTenantRouteTests
         var bundleRoot = CreateBundle();
         try
         {
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
 
@@ -229,7 +229,7 @@ public class InteractiveTenantRouteTests
         var bundleRoot = CreateBundle();
         try
         {
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             using var client = CreateClient(factory);
 
             using var response = await client.GetAsync("/nobody/account/assets/app.js");
@@ -250,7 +250,7 @@ public class InteractiveTenantRouteTests
         var bundleRoot = CreateBundle();
         try
         {
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
 
@@ -283,7 +283,7 @@ public class InteractiveTenantRouteTests
         {
             var iconPath = Path.Combine(bundleRoot.FullName, "assets", fileName);
             await File.WriteAllTextAsync(iconPath, "icon", SecureEncoding.UTF8);
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
             var requestPath = $"/acme/account/assets/{fileName}";
@@ -312,7 +312,7 @@ public class InteractiveTenantRouteTests
         {
             var assetPath = Path.Combine(bundleRoot.FullName, "assets", fileName);
             await File.WriteAllTextAsync(assetPath, "asset", SecureEncoding.UTF8);
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
             var requestPath = $"/acme/account/assets/{fileName}";
@@ -338,7 +338,7 @@ public class InteractiveTenantRouteTests
         var bundleRoot = CreateBundle();
         try
         {
-            using var factory = CreatePathFactory(bundleRoot.FullName);
+            await using var factory = CreatePathFactory(bundleRoot.FullName);
             await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
             using var client = CreateClient(factory);
 
@@ -360,7 +360,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task PostLogin_WhenTenantIsSelectedByPath_NamesTheSessionForThatTenant()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
         await SeedTenantAsync(factory, "beta", settings: NoSettings, CancellationToken.None);
         await SeedLocalAccountAsync(factory, "acme", CancellationToken.None);
@@ -395,7 +395,7 @@ public class InteractiveTenantRouteTests
     [Fact]
     public async Task PostLogout_WhenTenantIsSelectedByPath_ClearsTheTenantsCookieAndReturnsToItsLoginPage()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         await SeedTenantAsync(factory, "acme", settings: NoSettings, CancellationToken.None);
         await SeedLocalAccountAsync(factory, "acme", CancellationToken.None);
         using var client = CreateClient(factory);

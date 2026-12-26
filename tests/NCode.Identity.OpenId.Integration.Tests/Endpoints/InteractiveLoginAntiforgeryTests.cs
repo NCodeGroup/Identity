@@ -32,7 +32,7 @@ public class InteractiveLoginAntiforgeryTests
     [Fact]
     public async Task PostLogin_WhenAntiforgeryTokenMintedUnderAnExistingSessionCookie_Succeeds()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
 
         var client = factory.CreateClient(
@@ -80,7 +80,7 @@ public class InteractiveLoginAntiforgeryTests
     [Fact]
     public async Task GetLogin_OnPlainHttp_AppendsTheRequestTokenCookieAsSecure()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions
             {

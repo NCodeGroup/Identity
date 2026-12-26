@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Validates ClientStore.RemoveAsync against a relational provider that enforces foreign keys (ADR-1212). The EF
 // InMemory provider skips foreign keys, so the delete order and the exact set of rows removed are proven here.
-public sealed class ClientStoreRelationalRemovalTests : IDisposable
+public sealed class ClientStoreRelationalRemovalTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ResourceServerId = "rs-1";
@@ -84,11 +84,13 @@ public sealed class ClientStoreRelationalRemovalTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

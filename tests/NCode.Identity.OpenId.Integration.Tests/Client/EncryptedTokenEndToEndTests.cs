@@ -349,7 +349,7 @@ public class EncryptedTokenEndToEndTests
 
         using var clientRsa = RSA.Create(2048);
         var jwks = BuildEncryptionJwks(clientRsa);
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             BackChannelLogoutExchanges = new(),
             ClientJwksResponder = _ => jwks,
@@ -424,7 +424,7 @@ public class EncryptedTokenEndToEndTests
 
         using var clientRsa = RSA.Create(2048);
         var jwks = BuildEncryptionJwks(clientRsa);
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             BackChannelLogoutExchanges = new(),
             ClientJwksResponder = _ => jwks,
@@ -469,7 +469,7 @@ public class EncryptedTokenEndToEndTests
         var jwks = BuildEncryptionJwks(clientRsa);
         var kmsKeyId = kms.AddKey(clientRsa);
 
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             BackChannelLogoutExchanges = new(),
             ClientJwksResponder = _ => jwks,
@@ -538,7 +538,7 @@ public class EncryptedTokenEndToEndTests
         using var clientRsa = RSA.Create(2048);
         var jwks = BuildEncryptionJwks(clientRsa);
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             BackChannelLogoutExchanges = exchanges,
             ClientJwksResponder = _ => jwks,

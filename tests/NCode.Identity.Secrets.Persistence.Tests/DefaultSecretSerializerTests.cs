@@ -19,7 +19,7 @@ using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence;
 
-public class DefaultSecretSerializerTests : BaseTests
+public class DefaultSecretSerializerTests : BaseTests, IAsyncLifetime
 {
     private static SecretOwner TenantOwner { get; } = SecretOwner.ForTenant("tenant-one");
 
@@ -80,9 +80,14 @@ public class DefaultSecretSerializerTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            Services.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
     }
 
     private Mock<IRemoteKeyDescriptorSource> CreateRemoteDescriptorSource()
@@ -724,7 +729,7 @@ public class DefaultSecretSerializerTests : BaseTests
     }
 
     [Fact]
-    public void DeserializePublicSecret_WhenRemote_ReadsTheStoredPublicKeyWithoutTheCatalog()
+    public async Task DeserializePublicSecret_WhenRemote_ReadsTheStoredPublicKeyWithoutTheCatalog()
     {
         using var rsa = RSA.Create(2048);
         var expectedModulus = rsa.ExportParameters(false).Modulus;
@@ -735,7 +740,7 @@ public class DefaultSecretSerializerTests : BaseTests
             "RS256",
             "other-kms:key-1"
         );
-        using var emptyServices = KeyModelServices.Create();
+        await using var emptyServices = KeyModelServices.Create();
         var remoteKeyResolver = emptyServices.GetRequiredService<IRemoteKeyResolver>();
         var serializer = new DefaultSecretSerializer(
             Catalog,

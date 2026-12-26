@@ -15,7 +15,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
 // A local account belongs to one connection, whose user names and email addresses are unique within it. SQLite
 // enforces the unique indexes, which the in-memory provider does not.
-public sealed class LocalAccountStoreConnectionTests : IDisposable
+public sealed class LocalAccountStoreConnectionTests : IDisposable, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ConnectionOne = "tenant-1-local";
@@ -59,9 +59,15 @@ public sealed class LocalAccountStoreConnectionTests : IDisposable
     public void Dispose()
     {
         TenantScope.Dispose();
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

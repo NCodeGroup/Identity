@@ -19,13 +19,13 @@ public class DefaultRegistrationTests : IDisposable
     #region AddSurrogateKeyGenerator Tests
 
     [Fact]
-    public void AddSurrogateKeyGenerator_WhenCalled_RegistersASingletonThatMintsVersion7Keys()
+    public async Task AddSurrogateKeyGenerator_WhenCalled_RegistersASingletonThatMintsVersion7Keys()
     {
         var serviceCollection = new ServiceCollection();
 
         serviceCollection.AddSurrogateKeyGenerator();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var first = serviceProvider.GetRequiredService<ISurrogateKeyGenerator>();
         var second = serviceProvider.GetRequiredService<ISurrogateKeyGenerator>();
 
@@ -40,7 +40,7 @@ public class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddSurrogateKeyGenerator_WhenAGeneratorIsRegisteredFirst_KeepsIt()
+    public async Task AddSurrogateKeyGenerator_WhenAGeneratorIsRegisteredFirst_KeepsIt()
     {
         var mockGenerator = Mocks.Create<ISurrogateKeyGenerator>();
         var serviceCollection = new ServiceCollection();
@@ -48,7 +48,7 @@ public class DefaultRegistrationTests : IDisposable
 
         serviceCollection.AddSurrogateKeyGenerator();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var generator = serviceProvider.GetRequiredService<ISurrogateKeyGenerator>();
 
         Assert.Same(mockGenerator.Object, generator);

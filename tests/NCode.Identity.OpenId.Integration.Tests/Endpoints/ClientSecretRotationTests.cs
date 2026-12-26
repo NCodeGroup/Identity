@@ -19,7 +19,7 @@ public class ClientSecretRotationTests
     [Fact]
     public async Task PostRotate_WhenSecretIsShared_KeepsTheRotatedSecretUntilItIsDeleted()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -101,7 +101,7 @@ public class ClientSecretRotationTests
     [Fact]
     public async Task PostRotate_WhenTheRotatedSecretExpiresAtOnce_OnlyTheReplacementAuthenticates()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -141,7 +141,7 @@ public class ClientSecretRotationTests
     [Fact]
     public async Task PostRotate_WhenSecretIsUnknown_ReturnsNotFound()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 
-public sealed class DirectoryAnchorInitializerTests : IDisposable
+public sealed class DirectoryAnchorInitializerTests : IAsyncLifetime
 {
     private const string ControlPlaneCell = "control";
     private const string ControlPlaneTenantId = "root";
@@ -40,14 +40,16 @@ public sealed class DirectoryAnchorInitializerTests : IDisposable
         Provider = serviceCollection.BuildServiceProvider();
         DbContextFactory = Provider.GetRequiredService<IDbContextFactory<DirectoryDbContext>>();
 
-        using var dbContext = DbContextFactory.CreateDbContext();
+        await using var dbContext = DbContextFactory.CreateDbContext();
         dbContext.Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private DirectoryAnchorInitializer CreateInitializer(DirectoryAnchorState? state = null) =>

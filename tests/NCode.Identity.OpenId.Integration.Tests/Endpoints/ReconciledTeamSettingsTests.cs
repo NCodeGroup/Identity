@@ -29,7 +29,7 @@ public class ReconciledTeamSettingsTests
     [Fact]
     public async Task Reconciliation_WhenThePlatformSettingsChange_RecordsTheTeamsEffectiveSettings()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

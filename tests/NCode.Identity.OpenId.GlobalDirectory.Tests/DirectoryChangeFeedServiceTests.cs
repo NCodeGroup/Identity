@@ -18,7 +18,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryChangeFeedServiceTests : BaseTests
+public class DirectoryChangeFeedServiceTests : BaseTests, IAsyncLifetime
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(10);
 
@@ -74,9 +74,14 @@ public class DirectoryChangeFeedServiceTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            MetricsProvider.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private DirectoryChangeFeedService CreateService(bool isControlPlane = false) =>

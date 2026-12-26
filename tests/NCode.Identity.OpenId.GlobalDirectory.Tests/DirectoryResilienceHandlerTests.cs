@@ -11,7 +11,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryResilienceHandlerTests : BaseTests
+public class DirectoryResilienceHandlerTests : BaseTests, IAsyncLifetime
 {
     private static Uri Uri { get; } = new("https://directory.example.test/directory/v1/tenants/a");
 
@@ -21,9 +21,14 @@ public class DirectoryResilienceHandlerTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            Provider.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await Provider.DisposeAsync();
     }
 
     private DirectoryResiliencePipelines CreatePipelines(DirectoryClientOptions options)

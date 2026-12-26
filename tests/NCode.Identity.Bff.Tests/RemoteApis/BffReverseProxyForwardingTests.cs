@@ -31,7 +31,7 @@ namespace NCode.Identity.Bff.Tests.RemoteApis;
 /// Forwards requests through YARP's configured routes, the BFF's transform provider and its client factory decorator,
 /// to a stub upstream.
 /// </summary>
-public sealed class BffReverseProxyForwardingTests : BaseTests
+public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
 {
     private const string Destination = "https://upstream.example.com/";
     private const string TokenRouteId = "orders";
@@ -69,8 +69,14 @@ public sealed class BffReverseProxyForwardingTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing && App is not null)
-            ((IDisposable)App).Dispose();
-        base.Dispose(disposing);
+            base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await App.DisposeAsync();
     }
 
     private static RouteConfig CreateRoute(

@@ -779,7 +779,7 @@ public class TeamManagementTests
     [Fact]
     public async Task CreateTeam_ThenCreateItsTenant_ServesTheTenantUnderTheTeamsSettings()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         await CreateTeamAsync(
@@ -808,7 +808,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CreatesATenantUnderItsTeamAndManagesItsClients()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -862,7 +862,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CreatesTwoClientsAndAResourceServerAndOwnsEach()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -939,7 +939,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CannotCreateATenantUnderAnotherTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -967,7 +967,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CannotReadOrWriteThePlatformOrCreateATeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1018,7 +1018,7 @@ public class TeamManagementTests
     [Fact]
     public async Task Owner_CannotCreateATenantOrGrantTeamAdmin()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1046,7 +1046,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PlatformAssignment_ListsTeamsAndTenantsAcrossTeams()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1080,7 +1080,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CannotReEnableATeamThePlatformDisabled()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1116,7 +1116,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DisableTeam_MakesItsTenantsAnswerNotFoundAtTheTokenEndpoint()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1172,7 +1172,7 @@ public class TeamManagementTests
     [Fact]
     public async Task MachineClient_GrantedTeamAdmin_CreatesTenantsUnderItsTeamOnly()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1212,7 +1212,7 @@ public class TeamManagementTests
     [Fact]
     public async Task MachineClient_WithoutAnAssignment_CannotCreateATenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1241,7 +1241,7 @@ public class TeamManagementTests
     [Fact]
     public async Task MachineClient_WhenDisabled_LosesItsAuthority()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1285,7 +1285,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PostClientSecret_ForATeamsMachineClient_ByAnotherTeamsMachineClient_ReturnsForbidden()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1325,7 +1325,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PostClientSecret_ByTheControlPlaneTenantAdministrator_ForAMachineClientThatHoldsNoRole_ReturnsForbidden()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1365,7 +1365,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PostClientSecret_ByTheTeamsAdministrator_ForItsMachineClientThatHoldsTheTeamsRole_ReturnsCreated()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1397,7 +1397,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PostClientSecret_WhenTheCallerIsAGlobalAdmin_ReturnsCreated()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1422,7 +1422,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GrantTeamAdmin_ToAnOrdinaryClient_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1448,7 +1448,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GrantTeamAdmin_ToAnotherTeamsMachineClient_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1472,7 +1472,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GrantTenantOwner_ToTheTeamsMachineClient_ReturnsCreated()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1496,7 +1496,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GrantTeamAdmin_ToThePlatformsMachineClient_ReturnsCreated()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1519,7 +1519,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CreatesAMachineClientThatAdministersItsTeamOnly()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1567,7 +1567,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListTeamClients_ListsOnlyTheTeamsMachineClients()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1601,7 +1601,7 @@ public class TeamManagementTests
     [Fact]
     public async Task CreatePlatformClient_IsOwnedByThePlatformAndListedThere()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1631,7 +1631,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_GetsForbiddenForAnotherTeamsAndThePlatformsMachineClients()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1666,7 +1666,7 @@ public class TeamManagementTests
     [Fact]
     public async Task CreateTeamClient_WithAnInteractiveGrantType_ReturnsBadRequest()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1691,7 +1691,7 @@ public class TeamManagementTests
     [Fact]
     public async Task CreateTeamClient_ForATeamThatDoesNotExist_ReturnsNotFound()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1708,7 +1708,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PatchMachineClientSettings_WithAnotherGrantType_ReturnsBadRequest()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1741,7 +1741,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DeleteTeam_WhileItOwnsAMachineClient_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1765,7 +1765,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetCaller_AsTheBootstrapAdministrator_HoldsPlatformAuthority()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1780,7 +1780,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetCaller_WhenTheCallerIsATeamAdmin_ReportsItsAssignment()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1812,7 +1812,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetCallerTeams_WhenTheCallerIsATeamAdmin_ListsItsTeamOnly()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1844,7 +1844,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListTeams_WhenTheCallerIsATeamAdmin_IsForbidden()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1865,7 +1865,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetCallerTenants_AsATenantOwner_ListsTheTenantAndNoTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1909,7 +1909,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetCaller_AsAMachineClient_ReportsItsPrincipal()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1938,7 +1938,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantAdmin_CreatesAClientInItsTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1972,7 +1972,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantAdmin_CannotReachItsTeamOrCreateATenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2002,7 +2002,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantAdminOfTheRootTenant_CannotReachThePlatformOrATeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2038,7 +2038,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantAdminOfTheRootTenant_CannotTakeOverTheBootstrapClient()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2089,7 +2089,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_GetsForbiddenForAnUnknownTeamAndAnotherTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2159,7 +2159,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_GetsForbiddenForAnUnknownTenantAndAnotherTeamsTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2221,7 +2221,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_GetsForbiddenForWritesInAnotherTeamsTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2336,7 +2336,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ClientOwner_ManagesItsClientsSecretsButCreatesNone()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2390,7 +2390,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantAdmin_GetsForbiddenForAnUnknownTenantAndASiblingTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2434,7 +2434,7 @@ public class TeamManagementTests
     [Fact]
     public async Task Administrator_GetsNotFoundForAnUnknownTeamAndTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2466,7 +2466,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_CannotChangeItsTeamsLimits()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2530,7 +2530,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PlatformAdministrator_ChangesATeamsLimits()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2560,7 +2560,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamAdmin_SetsALimitOnItsTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2593,7 +2593,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TenantOwner_CannotChangeItsTenantsLimits()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2637,7 +2637,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetSettingLimits_AsATeamAdmin_ReportsItsTeamsLimitsItCannotChange()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2668,7 +2668,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetSettingLimits_AsATeamAdmin_ReportsItsTenantsLimitsItCanChange()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2695,7 +2695,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetSettingLimits_AsATenantOwner_ReportsItsTenantsLimitsItCannotChange()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2721,7 +2721,7 @@ public class TeamManagementTests
     [Fact]
     public async Task GetSettingLimits_AsThePlatformAdministrator_ReportsATeamsLimitsItCanChange()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2759,7 +2759,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsATenantOwner_ReportsItMayChangeTheOwners()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2785,7 +2785,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsATenantOwner_ReportsItMayNotChangeTheAdministrators()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2810,7 +2810,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsATeamAdmin_ReportsItMayChangeItsTenantsAdministrators()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2836,7 +2836,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsATeamAdmin_ReportsItMayChangeItsTeamsAdministrators()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2861,7 +2861,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsATeamOwner_ReportsItMayChangeItsTeamsOwners()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2882,7 +2882,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsAnAdministrator_ReportsItMayChangeAClientsOwners()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2906,7 +2906,7 @@ public class TeamManagementTests
     [Fact]
     public async Task ListRoleAssignments_AsAnAdministrator_ReportsItMayChangeAResourceServersOwners()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -2985,7 +2985,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PatchTeamSettings_ReachesTheTeamsTenantsAtOnce()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "globex", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "globex", "globex-dev", CancellationToken.None);
@@ -3024,7 +3024,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PatchTeamSettings_LeavesAnotherTeamsTenantsAlone()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "globex", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "globex", "globex-dev", CancellationToken.None);
@@ -3082,7 +3082,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DisableTeam_MakesItsTenantsAnswerNotFound()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "initech", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "initech", "initech-dev", CancellationToken.None);
@@ -3104,7 +3104,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DisableTeam_KeepsItsTenantsManageable()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "umbrella", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "umbrella", "umbrella-dev", CancellationToken.None);
@@ -3177,7 +3177,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DisableTeam_RefusesRuntimeWritesOnItsTenants()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "wonka", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "wonka", "wonka-dev", CancellationToken.None);
@@ -3260,7 +3260,7 @@ public class TeamManagementTests
     [Fact]
     public async Task CreateTenant_WhenTheTeamIsFull_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "hooli", new { max_tenants = 1 }, CancellationToken.None);
         await CreateTenantAsync(client, "hooli", "hooli-one", CancellationToken.None);
@@ -3283,7 +3283,7 @@ public class TeamManagementTests
     [Fact]
     public async Task DeleteTeam_WhileItHasTenants_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTeamAsync(client, "umbrella", new { }, CancellationToken.None);
         await CreateTenantAsync(client, "umbrella", "umbrella-dev", CancellationToken.None);
@@ -3297,7 +3297,7 @@ public class TeamManagementTests
     [Fact]
     public async Task TeamOwner_CannotDeleteTheTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3326,8 +3326,8 @@ public class TeamManagementTests
     [Fact]
     public async Task GetTeamUsage_AfterAdmittedRequests_ListsEachTenantsCounts()
     {
-        using var host = CreateFactory();
-        using var recordingHost = host.WithWebHostBuilder(builder =>
+        await using var host = CreateFactory();
+        await using var recordingHost = host.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.Configure<TenantUsageOptions>(options =>
                     options.FlushInterval = TimeSpan.FromMilliseconds(50)
@@ -3399,7 +3399,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PreviewTenantPromotion_ReportsTheChangesAndNotesWithoutApplying()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3453,7 +3453,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_CopiesConfigurationButNoSecretsOrEnvironmentValues()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3527,7 +3527,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_WhenPromotedAgain_ReportsEveryChangeUnchanged()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3568,7 +3568,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_WithEnvironmentSettings_WritesTheSuppliedValues()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3617,7 +3617,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_ByATeamOwner_ReturnsForbidden()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3648,7 +3648,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_ToAnotherTeamsTenant_ReturnsNotFound()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3672,7 +3672,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_ByATenantAdminOfBoth_WhenALimitChanges_ReturnsForbidden()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3758,7 +3758,7 @@ public class TeamManagementTests
     [Fact]
     public async Task PromoteTenant_LeavesTheHostManagedClientAlone()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3800,7 +3800,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ServesItsTenantsUnderItsParentsSettings()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3835,7 +3835,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_PatchingTheParentsSettings_ReachesTheChildsTenantsAtOnce()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3888,7 +3888,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_DisablingTheParent_MakesTheChildsTenantsAnswerNotFound()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3946,7 +3946,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_DeletingAParentWithAChildTeam_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -3968,7 +3968,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ParentTeamAdmin_CreatesAChildTeamAndItsTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4006,7 +4006,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ParentTeamAdmin_ChangesAChildTeamsLimits()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4045,7 +4045,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ChildTeamAdmin_CannotChangeItsTeamsLimits()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4088,7 +4088,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_CreatingATenantWhenTheParentIsFull_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4121,7 +4121,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_BeneathThePlatformsOwnTeam_ReturnsConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4141,7 +4141,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_Stranger_GetsForbiddenOnEveryChildTeamRouteForAnUnknownTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4185,7 +4185,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ChildTeamAdmin_GetsForbiddenForItsParentAndSiblings()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4246,7 +4246,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ChildTeamAdmin_CannotDisableOrDeleteItsOwnTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4298,7 +4298,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ParentTeamAdmin_DisablesRestoresAndDeletesAChildTeam()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4340,7 +4340,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_Administrator_GetsNotFoundForAnUnknownParent()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -4360,8 +4360,8 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ParentUsage_ListsTheChildTeamsTenantsWithTheirTeam()
     {
-        using var host = CreateFactory();
-        using var recordingHost = host.WithWebHostBuilder(builder =>
+        await using var host = CreateFactory();
+        await using var recordingHost = host.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.Configure<TenantUsageOptions>(options =>
                     options.FlushInterval = TimeSpan.FromMilliseconds(50)
@@ -4429,7 +4429,7 @@ public class TeamManagementTests
     [Fact]
     public async Task NestedTeam_ParentTeamAdmin_PromotesBetweenAChildTeamsTenants()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

@@ -192,7 +192,7 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
         ForwardedHeadersOptions Forwarded
     ) Resolve(Dictionary<string, string?> configurationData)
     {
-        using var serviceProvider = BuildServiceProvider(configurationData);
+        await using var serviceProvider = BuildServiceProvider(configurationData);
 
         return (
             serviceProvider.GetRequiredService<IOptions<TrustedForwardedHeadersOptions>>().Value,

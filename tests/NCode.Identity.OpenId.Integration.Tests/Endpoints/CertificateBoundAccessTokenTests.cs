@@ -36,7 +36,7 @@ public class CertificateBoundAccessTokenTests
     {
         const string clientId = "it-cbat-optional";
 
-        using var factory = CreateSupportingFactory();
+        await using var factory = CreateSupportingFactory();
         await factory.SeedConfidentialClientAsync(
             clientId,
             ClientSecret,
@@ -76,7 +76,7 @@ public class CertificateBoundAccessTokenTests
     [Fact]
     public async Task GetDiscovery_WhenTheServerSupportsBinding_AdvertisesIt()
     {
-        using var factory = CreateSupportingFactory();
+        await using var factory = CreateSupportingFactory();
 
         var client = CreateClient(factory);
         using var response = await client.GetAsync(DiscoveryPath);
@@ -90,7 +90,7 @@ public class CertificateBoundAccessTokenTests
     [Fact]
     public async Task GetDiscovery_ByDefault_DoesNotAdvertiseBinding()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var client = CreateClient(factory);
         using var response = await client.GetAsync(DiscoveryPath);

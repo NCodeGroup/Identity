@@ -53,7 +53,7 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<OpenIdAuthenticationLibrary>()
             .AddInteractiveAuthentication(configuration, hostEnvironment, configureOptions);
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         return serviceProvider
             .GetRequiredService<IOptions<InteractiveAuthenticationOptions>>()
             .Value;
@@ -208,7 +208,7 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<OpenIdAuthenticationLibrary>()
             .AddInteractiveAuthentication(configuration, hostEnvironment.Object);
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var passwordChanger = serviceProvider.GetRequiredService<IInteractivePasswordChanger>();
 
         using var current = Secret.Create("current".AsSpan());
@@ -225,9 +225,9 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_ConfiguresAHostOnlySessionCookie()
+    public async Task AddInteractiveAuthentication_ConfiguresAHostOnlySessionCookie()
     {
-        using var serviceProvider = BuildCookieServiceProvider();
+        await using var serviceProvider = BuildCookieServiceProvider();
 
         var cookie = serviceProvider
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
@@ -242,9 +242,9 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_Always_ExpiresThePendingSignInAfterFifteenMinutes()
+    public async Task AddInteractiveAuthentication_Always_ExpiresThePendingSignInAfterFifteenMinutes()
     {
-        using var serviceProvider = BuildCookieServiceProvider();
+        await using var serviceProvider = BuildCookieServiceProvider();
 
         var options = serviceProvider
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
@@ -257,7 +257,7 @@ public sealed class DefaultRegistrationTests : IDisposable
     [Fact]
     public async Task AddInteractiveAuthentication_WhenTheHostNamesNoDefaultScheme_DefaultsToTheSessionCookie()
     {
-        using var serviceProvider = BuildCookieServiceProvider();
+        await using var serviceProvider = BuildCookieServiceProvider();
         var schemeProvider = serviceProvider.GetRequiredService<IAuthenticationSchemeProvider>();
 
         var challengeScheme = await schemeProvider.GetDefaultChallengeSchemeAsync();
@@ -268,10 +268,10 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenTheHostNamesADefaultScheme_KeepsIt()
+    public async Task AddInteractiveAuthentication_WhenTheHostNamesADefaultScheme_KeepsIt()
     {
         const string hostScheme = "host-scheme";
-        using var serviceProvider = BuildCookieServiceProvider(configureServices: services =>
+        await using var serviceProvider = BuildCookieServiceProvider(configureServices: services =>
             services.Configure<AuthenticationOptions>(options => options.DefaultScheme = hostScheme)
         );
 
@@ -281,9 +281,9 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_ConfiguresAHostOnlyAntiforgeryCookie()
+    public async Task AddInteractiveAuthentication_ConfiguresAHostOnlyAntiforgeryCookie()
     {
-        using var serviceProvider = BuildCookieServiceProvider();
+        await using var serviceProvider = BuildCookieServiceProvider();
 
         var cookie = serviceProvider
             .GetRequiredService<IOptions<AntiforgeryOptions>>()
@@ -295,9 +295,9 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_RegistersTheLocalesTheSurfaceShipsEnglishFirst()
+    public async Task AddInteractiveAuthentication_RegistersTheLocalesTheSurfaceShipsEnglishFirst()
     {
-        using var serviceProvider = BuildCookieServiceProvider();
+        await using var serviceProvider = BuildCookieServiceProvider();
 
         var locales = serviceProvider.GetServices<IUiLocale>().ToList();
 
@@ -528,7 +528,7 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenARegisteredLocaleCarriesNoMessages_FailsTheOptionsValidation()
+    public async Task AddInteractiveAuthentication_WhenARegisteredLocaleCarriesNoMessages_FailsTheOptionsValidation()
     {
         // The validation runs when the host starts, so the misregistration stops the host, not its first page.
         var hostEnvironment = CreateHostEnvironment();
@@ -539,7 +539,7 @@ public sealed class DefaultRegistrationTests : IDisposable
         serviceCollection
             .NewBuilder<OpenIdAuthenticationLibrary>()
             .AddInteractiveAuthentication(configuration, hostEnvironment);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var options = serviceProvider.GetRequiredService<
             IOptions<InteractiveAuthenticationOptions>
         >();
@@ -633,7 +633,7 @@ public sealed class DefaultRegistrationTests : IDisposable
         string expectedQuerySuffix
     )
     {
-        using var serviceProvider = BuildCookieServiceProvider(
+        await using var serviceProvider = BuildCookieServiceProvider(
             RoutePatternFactory.Parse("/{tenantId}")
         );
         var options = serviceProvider

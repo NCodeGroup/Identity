@@ -43,17 +43,17 @@ public sealed class DirectoryNpgsqlModelCustomizerTests
     #region CreateDbContext Tests
 
     [Fact]
-    public void CreateDbContext_WhenCalled_UsesNpgsql()
+    public async Task CreateDbContext_WhenCalled_UsesNpgsql()
     {
-        using var context = CreateContext();
+        await using var context = CreateContext();
 
         Assert.True(context.Database.IsNpgsql());
     }
 
     [Fact]
-    public void CreateDbContext_WhenCalled_PointsMigrationsAtTheHostAssembly()
+    public async Task CreateDbContext_WhenCalled_PointsMigrationsAtTheHostAssembly()
     {
-        using var context = CreateContext();
+        await using var context = CreateContext();
 
         var migrationsAssembly = context.GetService<IMigrationsAssembly>();
 
@@ -65,12 +65,12 @@ public sealed class DirectoryNpgsqlModelCustomizerTests
     #region Customize Tests
 
     [Fact]
-    public void Customize_WhenTheModelIsBuilt_OrdersTeamPathsByTheirBytes()
+    public async Task Customize_WhenTheModelIsBuilt_OrdersTeamPathsByTheirBytes()
     {
-        using var control = CreateContextWithoutTheCustomizer();
+        await using var control = CreateContextWithoutTheCustomizer();
         Assert.Null(GetNormalizedPathCollation(control));
 
-        using var context = CreateContext();
+        await using var context = CreateContext();
 
         var collation = GetNormalizedPathCollation(context);
 

@@ -16,7 +16,7 @@ public class BffResponsesTests : BaseTests
     public async Task WriteProblemAsync_Unauthorized_WritesProblemJson()
     {
         var httpContext = new DefaultHttpContext();
-        using var body = new MemoryStream();
+        await using var body = new MemoryStream();
         httpContext.Response.Body = body;
 
         await BffResponses.WriteProblemAsync(

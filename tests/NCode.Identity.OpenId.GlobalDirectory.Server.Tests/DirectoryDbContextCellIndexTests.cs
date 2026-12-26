@@ -15,7 +15,7 @@ public sealed class DirectoryDbContextCellIndexTests : IDisposable
     public DirectoryDbContextCellIndexTests()
     {
         Connection.Open();
-        using var dbContext = CreateDbContext();
+        await using var dbContext = CreateDbContext();
         dbContext.Database.EnsureCreated();
     }
 

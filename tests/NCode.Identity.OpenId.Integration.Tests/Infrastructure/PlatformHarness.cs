@@ -1616,7 +1616,7 @@ public sealed class PlatformHarness : IAsyncDisposable
             var schemaOptions = new DbContextOptionsBuilder<DirectoryDbContext>()
                 .UseSqlite(Connection)
                 .Options;
-            using (var schemaContext = new DirectoryDbContext(schemaOptions))
+            await using (var schemaContext = new DirectoryDbContext(schemaOptions))
             {
                 schemaContext.Database.EnsureCreated();
             }

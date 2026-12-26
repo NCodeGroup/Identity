@@ -19,7 +19,7 @@ public class InteractiveSessionsTests
     [Fact]
     public async Task GetSessionsList_AfterSignIn_ListsTheSessionEndingAfterTheDefaultIdleTimeout()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
 
         var client = factory.CreateClient(

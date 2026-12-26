@@ -71,7 +71,7 @@ public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposabl
         Provider = serviceCollection.BuildServiceProvider();
         DbContextFactory = Provider.GetRequiredService<IDbContextFactory<DirectoryDbContext>>();
 
-        using (var dbContext = DbContextFactory.CreateDbContext())
+        await using (var dbContext = DbContextFactory.CreateDbContext())
         {
             dbContext.Database.EnsureCreated();
         }

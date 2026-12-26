@@ -27,7 +27,7 @@ public sealed class DeveloperKeysRegistrationTests
 
     private static bool IsProvisioningEnabled(IServiceCollection serviceCollection)
     {
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         return serviceProvider
             .GetRequiredService<IOptions<OpenIdOptions>>()
             .Value.Tenant.KeyProvisioning.Enabled;

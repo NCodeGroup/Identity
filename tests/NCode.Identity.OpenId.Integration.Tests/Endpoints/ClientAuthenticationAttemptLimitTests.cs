@@ -90,7 +90,7 @@ public class ClientAuthenticationAttemptLimitTests
     [Fact]
     public async Task PostToken_WhenTheAddressReachedTheLimitForTheClient_RefusesTheRightSecretWithTooManyRequests()
     {
-        using var factory = CreateFactory(limit: 2);
+        await using var factory = CreateFactory(limit: 2);
         await SeedAsync(factory, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -129,7 +129,7 @@ public class ClientAuthenticationAttemptLimitTests
     public async Task PostToken_WhenAnotherAddressReachedTheLimitForTheClient_AuthenticatesTheClient()
     {
         // Failures from one address never lock the client out from another: the limit is no lockout lever.
-        using var factory = CreateFactory(limit: 2);
+        await using var factory = CreateFactory(limit: 2);
         await SeedAsync(factory, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -158,7 +158,7 @@ public class ClientAuthenticationAttemptLimitTests
     [Fact]
     public async Task PostToken_WhenBelowTheLimit_AuthenticatesTheRightSecret()
     {
-        using var factory = CreateFactory(limit: 2);
+        await using var factory = CreateFactory(limit: 2);
         await SeedAsync(factory, CancellationToken.None);
         var client = CreateClient(factory);
 

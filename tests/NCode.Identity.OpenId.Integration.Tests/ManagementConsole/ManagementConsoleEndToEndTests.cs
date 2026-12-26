@@ -103,7 +103,7 @@ public class ManagementConsoleEndToEndTests
     public async Task Login_ThroughTheProvider_CreatesTheConsoleSession()
     {
         using var clientKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var provider = new ManagementConsoleSeedingHostApplicationFactory(
+        await using var provider = new ManagementConsoleSeedingHostApplicationFactory(
             CreateClientJwks(clientKey)
         );
         await provider.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);

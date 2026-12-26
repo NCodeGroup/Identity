@@ -19,7 +19,7 @@ using Xunit;
 
 namespace NCode.Identity.Mail.Smtp.Tests;
 
-public class SmtpMailTransportTests : BaseTests
+public class SmtpMailTransportTests : BaseTests, IAsyncLifetime
 {
     private Mock<ISmtpClientFactory> ClientFactoryMock { get; }
 
@@ -64,15 +64,12 @@ public class SmtpMailTransportTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Message.Dispose();
-            MimeServices.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Message.DisposeAsync();
+        await MimeServices.DisposeAsync();
     }
 
     private static StreamMailContent CreateContent(string text, string mediaType) =>
@@ -110,7 +107,7 @@ public class SmtpMailTransportTests : BaseTests
                 (formatOptions, request, cancellationToken) =>
                 {
                     // The MIME message is disposed when the delivery ends, so the capture reads what was written.
-                    using var stream = new MemoryStream();
+                    await using var stream = new MemoryStream();
                     request.Message.WriteTo(formatOptions, stream, cancellationToken);
                     var wire = SecureEncoding.UTF8.GetString(stream.ToArray());
                     stream.Position = 0;
@@ -225,7 +222,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             FromDisplayName = "Acme Accounts",
@@ -247,7 +244,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             Subject = "Your code",
@@ -274,7 +271,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             Bcc = [new MailAddress("hidden@example.net")],

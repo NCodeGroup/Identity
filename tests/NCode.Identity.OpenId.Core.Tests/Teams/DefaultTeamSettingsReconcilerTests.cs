@@ -21,7 +21,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Teams;
 
-public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
+public sealed class DefaultTeamSettingsReconcilerTests : BaseTests, IAsyncLifetime
 {
     private const string TeamId = "acme";
     private const string ConcurrencyToken = "token-1";
@@ -111,14 +111,11 @@ public sealed class DefaultTeamSettingsReconcilerTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            ServiceProvider.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     #region ReconcileAsync Tests

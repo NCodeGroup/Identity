@@ -14,7 +14,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // A package's tenant-owned entity, such as a local account, is erased with its tenant (ADR-1212). The contributed
 // entity changes the model, which Entity Framework caches per context type, so this context disables that caching.
-public sealed class TenantStoreContributedEntityRemovalTests : IDisposable
+public sealed class TenantStoreContributedEntityRemovalTests : IAsyncLifetime
 {
     private const string TenantOneId = "tenant-1";
     private const string TenantTwoId = "tenant-2";
@@ -50,11 +50,13 @@ public sealed class TenantStoreContributedEntityRemovalTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

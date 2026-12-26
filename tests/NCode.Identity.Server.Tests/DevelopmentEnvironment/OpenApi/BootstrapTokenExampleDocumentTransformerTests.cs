@@ -82,7 +82,7 @@ public class BootstrapTokenExampleDocumentTransformerTests
         CancellationToken cancellationToken
     )
     {
-        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
+        await using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var context = new OpenApiDocumentTransformerContext
         {
             DocumentName = "v1",

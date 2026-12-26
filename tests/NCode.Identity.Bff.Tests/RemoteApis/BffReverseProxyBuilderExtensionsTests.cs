@@ -18,7 +18,7 @@ using Yarp.ReverseProxy.Transforms.Builder;
 
 namespace NCode.Identity.Bff.Tests.RemoteApis;
 
-public sealed class BffReverseProxyBuilderExtensionsTests : BaseTests
+public sealed class BffReverseProxyBuilderExtensionsTests : BaseTests, IAsyncLifetime
 {
     private ServiceCollection ServiceCollection { get; } = new();
 
@@ -52,8 +52,15 @@ public sealed class BffReverseProxyBuilderExtensionsTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            Provider?.Dispose();
-        base.Dispose(disposing);
+            base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        if (Provider is not null)
+            await Provider.DisposeAsync();
     }
 
     private IServiceProvider Build()

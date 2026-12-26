@@ -26,7 +26,7 @@ using Yarp.ReverseProxy.Forwarder;
 
 namespace NCode.Identity.Bff.Tests.Hosting;
 
-public sealed class BffEndpointStartupCheckTests : BaseTests
+public sealed class BffEndpointStartupCheckTests : BaseTests, IAsyncLifetime
 {
     private const string TokenRouteId = "orders";
     private const string FrontendRouteId = "pages";
@@ -44,10 +44,16 @@ public sealed class BffEndpointStartupCheckTests : BaseTests
         if (disposing)
         {
             foreach (var app in Apps)
-                ((IDisposable)app).Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await app.DisposeAsync();
     }
 
     private static RouteConfig CreateRoute(string routeId, Dictionary<string, string> metadata) =>

@@ -26,7 +26,7 @@ public class TokenEndpointPasswordTests
     [Fact]
     public async Task PostToken_WithResourceOwnerPassword_ReturnsAccessToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -81,7 +81,7 @@ public class TokenEndpointPasswordTests
     [Fact]
     public async Task PostToken_WithWrongPassword_DoesNotReturnAccessToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -125,7 +125,7 @@ public class TokenEndpointPasswordTests
     [Fact]
     public async Task PostToken_WhenClientRegistersEncryptedIdToken_ReturnsIdTokenEncryptedToClientKey()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }

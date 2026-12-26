@@ -67,9 +67,9 @@ public sealed class ControlPlaneAdapterRegistrationTests : IDisposable
     #region Resolve Tests
 
     [Fact]
-    public void Resolve_ControlPlaneCellWithKeyedRemote_ReturnsLocalAdapters()
+    public async Task Resolve_ControlPlaneCellWithKeyedRemote_ReturnsLocalAdapters()
     {
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             isControlPlane: true,
             registerRemote: true
         );
@@ -85,9 +85,9 @@ public sealed class ControlPlaneAdapterRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_WorkloadCellWithKeyedRemote_ReturnsRemoteAdapters()
+    public async Task Resolve_WorkloadCellWithKeyedRemote_ReturnsRemoteAdapters()
     {
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             isControlPlane: false,
             registerRemote: true
         );
@@ -105,9 +105,9 @@ public sealed class ControlPlaneAdapterRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_WorkloadCellWithoutRemote_ReturnsLocalAdapters()
+    public async Task Resolve_WorkloadCellWithoutRemote_ReturnsLocalAdapters()
     {
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             isControlPlane: false,
             registerRemote: false
         );

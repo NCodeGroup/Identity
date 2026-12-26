@@ -30,7 +30,7 @@ public class TokenExchangeEndpointTests
     [Fact]
     public async Task PostToken_WhenTheSubjectTokenIsAClientCredentialsAccessToken_ReturnsInvalidGrant()
     {
-        using var factory = new ConfiguredHostApplicationFactory(Configuration);
+        await using var factory = new ConfiguredHostApplicationFactory(Configuration);
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,

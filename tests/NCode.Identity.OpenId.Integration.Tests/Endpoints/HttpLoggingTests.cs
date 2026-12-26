@@ -44,8 +44,8 @@ public sealed class HttpLoggingTests
     [Fact]
     public async Task PostToken_WithDebugLoggingWithoutLocalDevelopment_WritesNoBodyAndNoCredentialHeaderValue()
     {
-        using var factory = new StrictPostureHostApplicationFactory(DebugLogging);
-        using var staging = factory.WithWebHostBuilder(builder =>
+        await using var factory = new StrictPostureHostApplicationFactory(DebugLogging);
+        await using var staging = factory.WithWebHostBuilder(builder =>
             builder.ConfigureLogging(logging => logging.AddFakeLogging())
         );
         using var client = staging.CreateClient();
@@ -116,8 +116,8 @@ public sealed class HttpLoggingTests
     [Fact]
     public async Task GetAuthorization_WithDebugLoggingWithoutLocalDevelopment_WritesNoQueryString()
     {
-        using var factory = new StrictPostureHostApplicationFactory(DebugLogging);
-        using var staging = factory.WithWebHostBuilder(builder =>
+        await using var factory = new StrictPostureHostApplicationFactory(DebugLogging);
+        await using var staging = factory.WithWebHostBuilder(builder =>
             builder.ConfigureLogging(logging => logging.AddFakeLogging())
         );
         var clientOptions = new WebApplicationFactoryClientOptions { AllowAutoRedirect = false };
@@ -160,9 +160,9 @@ public sealed class HttpLoggingTests
     [InlineData(InteractiveAuthenticationDefaults.PasswordPath)]
     [InlineData("/local-accounts/{localAccountId}/password")]
     [InlineData("/clients/{clientId}/secrets")]
-    public void Endpoint_ThatCarriesCredentials_HasConfidentialBodies(string pathSuffix)
+    public async Task Endpoint_ThatCarriesCredentials_HasConfidentialBodies(string pathSuffix)
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var endpoints = factory
             .Services.GetRequiredService<EndpointDataSource>()

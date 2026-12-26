@@ -11,7 +11,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce concurrency tokens or unique indexes, which keep two
 // replicas from losing each other's usage (ADR-1199).
-public sealed class TenantUsageStoreTests : IDisposable
+public sealed class TenantUsageStoreTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string Requests = "requests";
@@ -35,10 +35,12 @@ public sealed class TenantUsageStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private TenantUsageStore CreateStore(OpenIdDbContext context) =>

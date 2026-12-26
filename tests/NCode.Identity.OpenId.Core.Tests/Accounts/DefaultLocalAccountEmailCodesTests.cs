@@ -26,7 +26,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
 
-public class DefaultLocalAccountEmailCodesTests : BaseTests
+public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string LocalAccountId = "account-1";
@@ -70,9 +70,14 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            CoordinationServices.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await CoordinationServices.DisposeAsync();
     }
 
     #region Scaffolding

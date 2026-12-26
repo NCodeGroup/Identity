@@ -53,10 +53,10 @@ public class TimerPeriodTests
     #region MaxValue Tests
 
     [Fact]
-    public void MaxValue_IsTheLongestPeriodATimerAccepts()
+    public async Task MaxValue_IsTheLongestPeriodATimerAccepts()
     {
         using var periodicTimer = new PeriodicTimer(TimerPeriod.MaxValue, TimeProvider.System);
-        using var timer = TimeProvider.System.CreateTimer(
+        await using var timer = TimeProvider.System.CreateTimer(
             _ => { },
             null,
             TimerPeriod.MaxValue,

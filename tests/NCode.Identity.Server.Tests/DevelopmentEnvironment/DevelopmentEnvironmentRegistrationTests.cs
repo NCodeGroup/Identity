@@ -91,7 +91,7 @@ public sealed class DevelopmentEnvironmentRegistrationTests
     }
 
     [Fact]
-    public void AddDevelopmentEnvironment_WhenBootstrapAdminConfigured_BindsIt()
+    public async Task AddDevelopmentEnvironment_WhenBootstrapAdminConfigured_BindsIt()
     {
         var serviceCollection = AddDevelopmentEnvironment(
             CreateConfiguration(
@@ -100,7 +100,7 @@ public sealed class DevelopmentEnvironmentRegistrationTests
                 ("BootstrapAdmin:TenantId", ControlPlaneTenantId)
             )
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<BootstrapAdminOptions>>().Value;
 
@@ -113,12 +113,12 @@ public sealed class DevelopmentEnvironmentRegistrationTests
     }
 
     [Fact]
-    public void AddDevelopmentEnvironment_WhenBootstrapAdminHasUnknownKey_Throws()
+    public async Task AddDevelopmentEnvironment_WhenBootstrapAdminHasUnknownKey_Throws()
     {
         var serviceCollection = AddDevelopmentEnvironment(
             CreateConfiguration(("BootstrapAdmin:Secret", "c2VjcmV0"))
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<BootstrapAdminOptions>>().Value

@@ -245,7 +245,7 @@ public class TokenClientDPoPEndToEndTests
 
         using var keyA = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var keyB = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientAsync(factory, clientId, CancellationToken.None);
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var provider = CreateClientProvider(factory, exchanges, keyA, keyB);
@@ -323,7 +323,7 @@ public class TokenClientDPoPEndToEndTests
 
         using var keyA = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var keyB = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientAsync(factory, clientId, CancellationToken.None);
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var provider = CreateClientProvider(factory, exchanges, keyA, keyB);
@@ -381,7 +381,7 @@ public class TokenClientDPoPEndToEndTests
 
         using var keyA = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var keyB = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientAsync(factory, clientId, CancellationToken.None);
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
         await using var provider = CreateClientProvider(factory, exchanges, keyA, keyB);

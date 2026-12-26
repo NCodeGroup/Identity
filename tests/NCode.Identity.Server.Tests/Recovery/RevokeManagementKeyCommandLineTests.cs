@@ -85,7 +85,7 @@ public class RevokeManagementKeyCommandLineTests : BaseTests
     public async Task RunAsync_InvalidArguments_ReturnsTwoWithoutTouchingTheStore()
     {
         var factory = CreateStrictMock<IStoreManagerFactory>();
-        using var services = CreateServices(factory.Object, isControlPlane: false);
+        await using var services = CreateServices(factory.Object, isControlPlane: false);
 
         var exitCode = await Parse("revoke-management-key")
             .RunAsync(services, CancellationToken.None);
@@ -98,7 +98,7 @@ public class RevokeManagementKeyCommandLineTests : BaseTests
     {
         var loggerProvider = new CapturingLoggerProvider();
         var factory = CreateStrictMock<IStoreManagerFactory>();
-        using var services = CreateServices(factory.Object, true, loggerProvider);
+        await using var services = CreateServices(factory.Object, true, loggerProvider);
 
         var exitCode = await Parse("revoke-management-key", KeyId)
             .RunAsync(services, CancellationToken.None);
@@ -137,7 +137,7 @@ public class RevokeManagementKeyCommandLineTests : BaseTests
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<IStoreManager>(storeManager.Object))
             .Verifiable();
-        using var services = CreateServices(factory.Object, isControlPlane: false);
+        await using var services = CreateServices(factory.Object, isControlPlane: false);
 
         var exitCode = await Parse("revoke-management-key", KeyId)
             .RunAsync(services, CancellationToken.None);
@@ -156,7 +156,7 @@ public class RevokeManagementKeyCommandLineTests : BaseTests
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .Throws(new InvalidOperationException("The database is down."))
             .Verifiable();
-        using var services = CreateServices(factory.Object, isControlPlane: false);
+        await using var services = CreateServices(factory.Object, isControlPlane: false);
 
         var exitCode = await Parse("revoke-management-key", KeyId)
             .RunAsync(services, CancellationToken.None);

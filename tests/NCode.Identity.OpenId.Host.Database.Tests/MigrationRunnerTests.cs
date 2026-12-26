@@ -57,10 +57,10 @@ public sealed class MigrationRunnerTests
     #region CreateAccessStatements Tests
 
     [Fact]
-    public void CreateAccessStatements_WhenModelsAreValid_PutsRowLevelSecurityBeforeTheDataProtectionGrants()
+    public async Task CreateAccessStatements_WhenModelsAreValid_PutsRowLevelSecurityBeforeTheDataProtectionGrants()
     {
-        using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
-        using var dataProtectionContext =
+        await using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
+        await using var dataProtectionContext =
             new DeveloperDataProtectionDbContextDesignTimeFactory().CreateDbContext([]);
 
         var statements = MigrationRunner.CreateAccessStatements(
@@ -87,10 +87,10 @@ public sealed class MigrationRunnerTests
     }
 
     [Fact]
-    public void CreateAccessStatements_WhenModelsAreValid_GrantsEveryTableOfBothModels()
+    public async Task CreateAccessStatements_WhenModelsAreValid_GrantsEveryTableOfBothModels()
     {
-        using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
-        using var dataProtectionContext =
+        await using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
+        await using var dataProtectionContext =
             new DeveloperDataProtectionDbContextDesignTimeFactory().CreateDbContext([]);
 
         var statements = MigrationRunner.CreateAccessStatements(
@@ -125,10 +125,10 @@ public sealed class MigrationRunnerTests
     [InlineData("")]
     [InlineData("Runtime")]
     [InlineData("runtime\"; DROP TABLE x; --")]
-    public void CreateAccessStatements_WhenRoleIsInvalid_Throws(string role)
+    public async Task CreateAccessStatements_WhenRoleIsInvalid_Throws(string role)
     {
-        using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
-        using var dataProtectionContext =
+        await using var openIdContext = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
+        await using var dataProtectionContext =
             new DeveloperDataProtectionDbContextDesignTimeFactory().CreateDbContext([]);
 
         var exception = Assert.Throws<ArgumentException>(() =>

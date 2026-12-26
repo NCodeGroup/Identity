@@ -93,7 +93,7 @@ public class SharedSecretVerifierOptionsValidatorTests : BaseTests
         var serviceCollection = new ServiceCollection();
         new ServiceBuilder<SecretsLibrary>(serviceCollection).AddPersistenceLibrary();
         configure(serviceCollection);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
     }
 

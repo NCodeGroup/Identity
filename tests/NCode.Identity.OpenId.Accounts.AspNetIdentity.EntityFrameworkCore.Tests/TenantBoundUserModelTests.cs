@@ -16,9 +16,9 @@ public sealed class TenantBoundUserModelTests
     #region HasTenantLookupLengths Tests
 
     [Fact]
-    public void HasTenantLookupLengths_WhenCalled_SizesTheLookupColumnsForTenantPrefixedValues()
+    public async Task HasTenantLookupLengths_WhenCalled_SizesTheLookupColumnsForTenantPrefixedValues()
     {
-        using var dbContext = new TenantBoundIdentityDbContext(
+        await using var dbContext = new TenantBoundIdentityDbContext(
             CreateOptions<TenantBoundIdentityDbContext>()
         );
 
@@ -41,10 +41,10 @@ public sealed class TenantBoundUserModelTests
     }
 
     [Fact]
-    public void HasTenantLookupLengths_WhenCalled_SizesTheDisplayNameColumnAndRequiresIt()
+    public async Task HasTenantLookupLengths_WhenCalled_SizesTheDisplayNameColumnAndRequiresIt()
     {
         var options = CreateOptions<TenantBoundIdentityDbContext>();
-        using var dbContext = new TenantBoundIdentityDbContext(options);
+        await using var dbContext = new TenantBoundIdentityDbContext(options);
 
         var maxLength = GetMaxLength(dbContext, nameof(TestTenantUser.DisplayName));
         var isNullable = IsNullable(dbContext, nameof(TestTenantUser.DisplayName));
@@ -54,10 +54,10 @@ public sealed class TenantBoundUserModelTests
     }
 
     [Fact]
-    public void HasTenantLookupLengths_WhenCalled_SizesTheConnectionIdColumnAndRequiresIt()
+    public async Task HasTenantLookupLengths_WhenCalled_SizesTheConnectionIdColumnAndRequiresIt()
     {
         var options = CreateOptions<TenantBoundIdentityDbContext>();
-        using var dbContext = new TenantBoundIdentityDbContext(options);
+        await using var dbContext = new TenantBoundIdentityDbContext(options);
 
         var maxLength = GetMaxLength(dbContext, nameof(TestTenantUser.ConnectionId));
         var isNullable = IsNullable(dbContext, nameof(TestTenantUser.ConnectionId));
@@ -83,9 +83,9 @@ public sealed class TenantBoundUserModelTests
     #region Identity Model Tests
 
     [Fact]
-    public void IdentityModel_WithoutHasTenantLookupLengths_SizesTheLookupColumnsAt256()
+    public async Task IdentityModel_WithoutHasTenantLookupLengths_SizesTheLookupColumnsAt256()
     {
-        using var dbContext = new IdentityDbContext<TestTenantUser>(
+        await using var dbContext = new IdentityDbContext<TestTenantUser>(
             CreateOptions<IdentityDbContext<TestTenantUser>>()
         );
 

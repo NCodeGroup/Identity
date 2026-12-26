@@ -102,7 +102,7 @@ public class RateLimitTests
     public async Task Discovery_WhenTheTenantIsOverItsRateLimit_ReturnsTooManyRequests()
     {
         // The platform's settings cascade into the tenant, so a platform-wide limit of two applies to the static tenant.
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 [$"OpenId:Platform:Settings:{OpenIdSettingNames.RateLimitTenantPerMinute}"] = "2",
@@ -133,7 +133,7 @@ public class RateLimitTests
     public async Task Discovery_WhenTheTenantIsOverItsRateLimit_StillRepliesWithAFapiInteractionId()
     {
         // The rate-limit filter refuses the request before the endpoint runs, and the refusal still carries the header.
-        using var factory = CreateFactory(OpenIdSettingNames.RateLimitTenantPerMinute, "1");
+        await using var factory = CreateFactory(OpenIdSettingNames.RateLimitTenantPerMinute, "1");
         var client = CreateClient(factory);
 
         using var admitted = await GetDiscoveryAsync(client, null, CancellationToken.None);
@@ -153,7 +153,7 @@ public class RateLimitTests
     [Fact]
     public async Task PostToken_WhenTheTenantHasSpentItsDailyQuota_ReturnsTooManyRequestsUntilMidnight()
     {
-        using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantRequestsPerDay, "2");
+        await using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantRequestsPerDay, "2");
         var client = CreateClient(factory);
 
         // A quota is one fixed window per UTC day, so the third request is refused unless midnight UTC passes between
@@ -175,7 +175,7 @@ public class RateLimitTests
     {
         // Discovery and the JSON Web Key Set are public metadata, so anonymous callers cannot spend the tenant's quota
         // and refuse its clients (ADR-1198); the per-minute limits still cover them.
-        using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantRequestsPerDay, "1");
+        await using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantRequestsPerDay, "1");
         var client = CreateClient(factory);
 
         for (var i = 0; i < 3; ++i)
@@ -195,7 +195,10 @@ public class RateLimitTests
     [Fact]
     public async Task PostToken_WhenAConfidentialClientHasSpentTheTokenQuota_ReturnsTooManyRequests()
     {
-        using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantTokenRequestsPerDay, "1");
+        await using var factory = CreateFactory(
+            OpenIdSettingNames.QuotaTenantTokenRequestsPerDay,
+            "1"
+        );
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -215,7 +218,10 @@ public class RateLimitTests
     public async Task PostToken_WhenAPublicClientRequestsTokens_DoesNotSpendTheTokenQuota()
     {
         // A public client is named by its client_id alone, so its requests must not spend the tenant's token quota.
-        using var factory = CreateFactory(OpenIdSettingNames.QuotaTenantTokenRequestsPerDay, "1");
+        await using var factory = CreateFactory(
+            OpenIdSettingNames.QuotaTenantTokenRequestsPerDay,
+            "1"
+        );
         await factory.SeedPublicClientAsync(
             ClientId,
             ["https://client.example/callback"],
@@ -248,7 +254,7 @@ public class RateLimitTests
     {
         // The limit is registered beside the built-in ones, and a request with another partition value, or with none,
         // does not count against the partition that is over its limit.
-        using var factory = new RegisteredLimitApplicationFactory();
+        await using var factory = new RegisteredLimitApplicationFactory();
         var client = CreateClient(factory);
 
         using var first = await GetDiscoveryAsync(client, "a", CancellationToken.None);

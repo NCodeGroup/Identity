@@ -248,7 +248,7 @@ public class TokenEndpointMutualTlsTests
         const string clientId = "it-mtls-self-signed";
         using var certificate = CreateCertificate(clientId);
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             certificate,
@@ -281,7 +281,7 @@ public class TokenEndpointMutualTlsTests
         using var certificate = CreateCertificate(clientId);
         using var otherCertificate = CreateCertificate("it-mtls-chain-other");
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             certificate,
@@ -317,7 +317,7 @@ public class TokenEndpointMutualTlsTests
         const string clientId = "it-mtls-self-signed-malformed";
         using var certificate = CreateCertificate(clientId);
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             certificate,
@@ -346,7 +346,7 @@ public class TokenEndpointMutualTlsTests
         using var registeredCertificate = CreateCertificate(clientId);
         using var presentedCertificate = CreateCertificate(clientId);
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             registeredCertificate,
@@ -417,7 +417,7 @@ public class TokenEndpointMutualTlsTests
         using var certificate = CreateCertificate(clientId);
         var jwks = BuildJwks(certificate, publishCertificate);
 
-        using var factory = new HostApplicationFactory { ClientJwksResponder = _ => jwks };
+        await using var factory = new HostApplicationFactory { ClientJwksResponder = _ => jwks };
         await factory.SeedSelfSignedTlsClientWithJwksUriAsync(
             clientId,
             JwksUri,
@@ -447,7 +447,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-root");
         using var certificate = CreateIssuedCertificate(authority, clientId);
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             certificate.SubjectName.Name,
             [authority.ExportCertificatePem()],
@@ -472,7 +472,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-utf8-root");
         using var certificate = CreateIssuedCertificate(authority, CreateUtf8SubjectName());
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             "cn=IT-MTLS-PKI-UTF8 ,  o=example   org",
             [authority.ExportCertificatePem()],
@@ -494,7 +494,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-otherorg-root");
         using var certificate = CreateIssuedCertificate(authority, CreateUtf8SubjectName());
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             "CN=it-mtls-pki-utf8, O=Other Org",
             [authority.ExportCertificatePem()],
@@ -520,7 +520,7 @@ public class TokenEndpointMutualTlsTests
         );
         using var certificate = CreateIssuedCertificate(intermediate, clientId);
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             certificate.SubjectName.Name,
             [authority.ExportCertificatePem()],
@@ -548,7 +548,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-forged-root");
         using var forged = CreateCertificate(clientId);
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             forged.SubjectName.Name,
             [authority.ExportCertificatePem()],
@@ -569,7 +569,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-noanchor-root");
         using var certificate = CreateIssuedCertificate(authority, clientId);
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             certificate.SubjectName.Name,
             [],
@@ -589,7 +589,7 @@ public class TokenEndpointMutualTlsTests
         const string clientId = "it-mtls-pki-nocert";
         using var authority = CreateAuthority("it-mtls-pki-nocert-root");
 
-        using var factory = await CreatePkiFactoryAsync(
+        await using var factory = await CreatePkiFactoryAsync(
             clientId,
             $"CN={clientId}",
             [authority.ExportCertificatePem()],
@@ -613,7 +613,7 @@ public class TokenEndpointMutualTlsTests
         using var certificate = CreateIssuedCertificate(authority, clientId);
         using var proxyCertificate = CreateCertificate("it-mtls-pki-proxied-proxy");
 
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             VerifiedProxyCertificate = proxyCertificate,
         };
@@ -650,7 +650,7 @@ public class TokenEndpointMutualTlsTests
         using var certificate = CreateCertificate(clientId);
         using var proxyCertificate = CreateCertificate("it-mtls-self-signed-proxied-proxy");
 
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             VerifiedProxyCertificate = proxyCertificate,
         };
@@ -686,7 +686,7 @@ public class TokenEndpointMutualTlsTests
         using var authority = CreateAuthority("it-mtls-pki-proxied-nocert-root");
         using var proxyCertificate = CreateIssuedCertificate(authority, "it-mtls-ingress");
 
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             VerifiedProxyCertificate = proxyCertificate,
         };
@@ -737,7 +737,7 @@ public class TokenEndpointMutualTlsTests
             RSASignaturePadding.Pkcs1
         );
 
-        using var factory = await CreateRevocationCheckedFactoryAsync(
+        await using var factory = await CreateRevocationCheckedFactoryAsync(
             clientId,
             authority,
             certificate,
@@ -772,7 +772,7 @@ public class TokenEndpointMutualTlsTests
             RSASignaturePadding.Pkcs1
         );
 
-        using var factory = await CreateRevocationCheckedFactoryAsync(
+        await using var factory = await CreateRevocationCheckedFactoryAsync(
             clientId,
             authority,
             certificate,
@@ -805,7 +805,7 @@ public class TokenEndpointMutualTlsTests
     [Fact]
     public async Task Discovery_AdvertisesMutualTlsAuthMethods()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/.well-known/openid-configuration");

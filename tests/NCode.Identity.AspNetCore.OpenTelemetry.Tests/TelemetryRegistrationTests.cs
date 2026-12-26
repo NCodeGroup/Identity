@@ -89,12 +89,12 @@ public sealed class TelemetryRegistrationTests
     }
 
     [Fact]
-    public void AddOpenTelemetryMetrics_WhenAnEndpointIsConfigured_ExportsNoLogsOrTraces()
+    public async Task AddOpenTelemetryMetrics_WhenAnEndpointIsConfigured_ExportsNoLogsOrTraces()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOpenTelemetryMetrics(CreateConfiguration("http://localhost:4317"));
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         Assert.NotNull(serviceProvider.GetService<MeterProvider>());
         Assert.Null(serviceProvider.GetService<TracerProvider>());
@@ -102,14 +102,14 @@ public sealed class TelemetryRegistrationTests
     }
 
     [Fact]
-    public void AddOpenTelemetryMetrics_WhenMetricsAreRecorded_CollectsTheFamilyAndBoundsOutboundHttp()
+    public async Task AddOpenTelemetryMetrics_WhenMetricsAreRecorded_CollectsTheFamilyAndBoundsOutboundHttp()
     {
         var exporter = new CollectingExporter();
         using var reader = new BaseExportingMetricReader(exporter);
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOpenTelemetryMetrics(CreateConfiguration(otlpEndpoint: null));
         serviceCollection.ConfigureOpenTelemetryMeterProvider(builder => builder.AddReader(reader));
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         _ = serviceProvider.GetRequiredService<MeterProvider>();
 
         using var familyMeter = new Meter($"NCode.Identity.Tests.{Guid.NewGuid():N}");
@@ -160,14 +160,14 @@ public sealed class TelemetryRegistrationTests
     }
 
     [Fact]
-    public void AddOpenTelemetryMetrics_WhenAMeterNamedNCodeBuffersRecords_CollectsIt()
+    public async Task AddOpenTelemetryMetrics_WhenAMeterNamedNCodeBuffersRecords_CollectsIt()
     {
         var exporter = new CollectingExporter();
         using var reader = new BaseExportingMetricReader(exporter);
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOpenTelemetryMetrics(CreateConfiguration(otlpEndpoint: null));
         serviceCollection.ConfigureOpenTelemetryMeterProvider(builder => builder.AddReader(reader));
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         _ = serviceProvider.GetRequiredService<MeterProvider>();
 
         using var bufferMeter = new Meter(BufferMetrics.MeterName);

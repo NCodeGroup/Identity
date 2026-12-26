@@ -33,7 +33,7 @@ public class FrontChannelCorsTests
     [InlineData("/account/consent")]
     public async Task Get_FrontChannelEndpointFromAnAllowedOrigin_ReturnsNoCorsHeaders(string path)
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Add("Origin", AllowedOrigin);
@@ -56,7 +56,7 @@ public class FrontChannelCorsTests
         string path
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
         using var request = new HttpRequestMessage(HttpMethod.Options, path);
         request.Headers.Add("Origin", AllowedOrigin);
@@ -79,7 +79,7 @@ public class FrontChannelCorsTests
         string path
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
         using var request = new HttpRequestMessage(HttpMethod.Options, path);
         request.Headers.Add("Origin", AllowedOrigin);
@@ -96,7 +96,7 @@ public class FrontChannelCorsTests
     [Fact]
     public async Task Preflight_TokenEndpointFromAnAllowedOrigin_ReturnsCorsHeaders()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
         using var request = new HttpRequestMessage(HttpMethod.Options, "/oauth2/token");
         request.Headers.Add("Origin", AllowedOrigin);
@@ -113,7 +113,7 @@ public class FrontChannelCorsTests
     [Fact]
     public async Task Get_DiscoveryFromAnAllowedOrigin_ReturnsCorsHeaders()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
@@ -129,9 +129,9 @@ public class FrontChannelCorsTests
     }
 
     [Fact]
-    public void FrontChannelEndpoints_CarryNoCorsMetadata()
+    public async Task FrontChannelEndpoints_CarryNoCorsMetadata()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var endpoints = factory
             .Services.GetRequiredService<EndpointDataSource>()
             .Endpoints.Where(endpoint => endpoint.IsFrontChannel)

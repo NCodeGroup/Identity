@@ -14,7 +14,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce unique indexes or concurrency tokens, which keep two
 // replicas from creating the same version of an owner's master key (ADR-1235).
-public sealed class MasterKeyStoreTests : IDisposable
+public sealed class MasterKeyStoreTests : IAsyncLifetime
 {
     private const string TenantOneId = "Tenant-One";
     private const string TenantTwoId = "tenant-two";
@@ -37,10 +37,12 @@ public sealed class MasterKeyStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

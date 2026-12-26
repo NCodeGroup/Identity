@@ -56,7 +56,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddDeveloperCors_WhenSectionHasUnknownKey_Throws()
+    public async Task AddDeveloperCors_WhenSectionHasUnknownKey_Throws()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -65,7 +65,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
             .Build();
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddDeveloperCors(configuration);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<CorsOptions>>().Value
@@ -79,11 +79,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     #region UseDeveloperCors Tests
 
     [Fact]
-    public void UseDeveloperCors_WhenPolicyNotRegistered_AddsNoMiddleware()
+    public async Task UseDeveloperCors_WhenPolicyNotRegistered_AddsNoMiddleware()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOptions();
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         // Strict: the mock has no Use(...) setup, so adding middleware would fail the test — which is exactly what a
         // deployment, where the developer policy is never registered, must not do.
@@ -217,7 +217,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddDeveloperCors(configuration);
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var corsOptions = serviceProvider.GetRequiredService<IOptions<CorsOptions>>().Value;
 
         return corsOptions.GetPolicy(DeveloperCorsRegistration.PolicyName)

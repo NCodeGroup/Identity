@@ -28,7 +28,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
 
-public sealed class DefaultRequestRateLimiterTests : BaseTests
+public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -119,11 +119,17 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests
         if (disposing)
         {
             Collector.Dispose();
-            CoordinationServices.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await CoordinationServices.DisposeAsync();
+        await MetricsProvider.DisposeAsync();
     }
 
     #region Scaffolding

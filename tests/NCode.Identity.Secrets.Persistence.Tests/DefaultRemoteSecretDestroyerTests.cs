@@ -12,7 +12,7 @@ using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence;
 
-public class DefaultRemoteSecretDestroyerTests : BaseTests
+public class DefaultRemoteSecretDestroyerTests : BaseTests, IAsyncLifetime
 {
     private ServiceProvider Services { get; }
     private Mock<IRemoteKeyProvider> Provider { get; }
@@ -44,9 +44,14 @@ public class DefaultRemoteSecretDestroyerTests : BaseTests
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            Services.Dispose();
+            base.Dispose(disposing);
+    }
 
-        base.Dispose(disposing);
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
     }
 
     private static PersistedSecret CreateSecret(

@@ -22,8 +22,8 @@ public class BffAuditEventTests : BaseTests
 
     private static string WriteDetails(BffAuditEvent auditEvent)
     {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        await using var stream = new MemoryStream();
+        await using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
             auditEvent.WriteAuditDetails(writer);

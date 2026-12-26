@@ -427,7 +427,10 @@ public class DirectoryOutboxPublisherTests : BaseTests, IAsyncLifetime
             TaskCreationOptions.RunContinuationsAsynchronously
         );
         var timerMock = CreateStrictMock<ITimer>();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         timerMock.Setup(x => x.Dispose());
+#pragma warning restore NCID0007
         var timeProviderMock = CreateStrictMock<TimeProvider>();
         timeProviderMock
             .Setup(x =>

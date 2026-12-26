@@ -8,18 +8,18 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 
-public sealed class DirectoryDbContextCellIndexTests : IDisposable
+public sealed class DirectoryDbContextCellIndexTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; } = new("DataSource=:memory:");
 
-    public DirectoryDbContextCellIndexTests()
+    public async Task InitializeAsync()
     {
-        Connection.Open();
+        await Connection.OpenAsync();
         await using var dbContext = CreateDbContext();
-        dbContext.Database.EnsureCreated();
+        await dbContext.Database.EnsureCreatedAsync();
     }
 
-    public void Dispose() => Connection.Dispose();
+    public async Task DisposeAsync() => await Connection.DisposeAsync();
 
     private DirectoryDbContext CreateDbContext() =>
         new(new DbContextOptionsBuilder<DirectoryDbContext>().UseSqlite(Connection).Options);

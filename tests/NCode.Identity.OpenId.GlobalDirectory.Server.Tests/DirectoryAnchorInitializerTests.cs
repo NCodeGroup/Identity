@@ -39,12 +39,13 @@ public sealed class DirectoryAnchorInitializerTests : IAsyncLifetime
         serviceCollection.AddSurrogateKeyGenerator();
         Provider = serviceCollection.BuildServiceProvider();
         DbContextFactory = Provider.GetRequiredService<IDbContextFactory<DirectoryDbContext>>();
-
-        await using var dbContext = DbContextFactory.CreateDbContext();
-        dbContext.Database.EnsureCreated();
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public async Task InitializeAsync()
+    {
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+        await dbContext.Database.EnsureCreatedAsync();
+    }
 
     public async Task DisposeAsync()
     {

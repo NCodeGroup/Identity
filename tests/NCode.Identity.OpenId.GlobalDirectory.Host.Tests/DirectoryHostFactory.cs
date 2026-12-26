@@ -17,9 +17,7 @@ namespace NCode.Identity.OpenId.GlobalDirectory.Host.Tests;
 /// Hosts the directory host in-process on a <see cref="TestServer"/>. The host's database is one open in-memory Sqlite
 /// connection that holds the directory's schema, and its key ring holds one generated EC P-256 key.
 /// </summary>
-public sealed class DirectoryHostFactory
-    : WebApplicationFactory<DirectoryHostMarker>,
-        IAsyncLifetime
+public sealed class DirectoryHostFactory : WebApplicationFactory<DirectoryHostMarker>
 {
     private const string TestIssuer = "https://directory.example";
     private const string TestControlPlaneCell = "control";
@@ -44,10 +42,13 @@ public sealed class DirectoryHostFactory
         var schemaOptions = new DbContextOptionsBuilder<DirectoryDbContext>()
             .UseSqlite(Connection)
             .Options;
-        await using (var schemaContext = new DirectoryDbContext(schemaOptions))
+        // ConfigureWebHost is synchronous and has no asynchronous form (ADR-1555).
+#pragma warning disable NCID0007
+        using (var schemaContext = new DirectoryDbContext(schemaOptions))
         {
             schemaContext.Database.EnsureCreated();
         }
+#pragma warning restore NCID0007
 
         Directory.CreateDirectory(KeyDirectory);
         var keyPath = Path.Combine(KeyDirectory, "directory.pem");
@@ -116,10 +117,10 @@ public sealed class DirectoryHostFactory
             Directory.Delete(KeyDirectory, recursive: true);
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public async Task DisposeAsync()
+    /// <inheritdoc />
+    public override async ValueTask DisposeAsync()
     {
+        await base.DisposeAsync();
         await Connection.DisposeAsync();
     }
 }

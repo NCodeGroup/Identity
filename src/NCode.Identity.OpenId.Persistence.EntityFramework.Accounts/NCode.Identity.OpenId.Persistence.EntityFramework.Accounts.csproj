@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Persistence.EntityFramework.Accounts</RootNamespace>
+        <Description>The local-account schema slice of NCode.Identity's Entity Framework persistence: the generic Entity Framework local-account store, and the model contributor that adds the account entities to the shared OpenIdDbContext.</Description>
     </PropertyGroup>
 
     <ItemGroup>

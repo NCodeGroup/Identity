@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Management</RootNamespace>
+        <Description>The contracts of NCode.Identity's management API: its wire contracts, the requests and resources of every endpoint under the NCode.Identity.OpenId.Management.Contracts namespace, and the audit events each change records.</Description>
     </PropertyGroup>
 
     <ItemGroup>

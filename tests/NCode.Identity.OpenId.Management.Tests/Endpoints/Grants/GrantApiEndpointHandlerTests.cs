@@ -597,7 +597,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -688,7 +688,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -755,7 +755,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -826,7 +826,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)

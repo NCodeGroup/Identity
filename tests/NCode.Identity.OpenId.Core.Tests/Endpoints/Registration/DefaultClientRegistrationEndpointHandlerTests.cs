@@ -1695,7 +1695,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
                 x.CreateGrantId(
                     "tenant-1",
                     OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-                    "registration-token"
+                    token
                 )
             )
             .Returns(grantId)
@@ -1761,7 +1761,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
                 x.CreateGrantId(
                     "tenant-1",
                     OpenIdConstants.PersistedGrantTypes.RegistrationAccessToken,
-                    "registration-token"
+                    token
                 )
             )
             .Returns(grantId)

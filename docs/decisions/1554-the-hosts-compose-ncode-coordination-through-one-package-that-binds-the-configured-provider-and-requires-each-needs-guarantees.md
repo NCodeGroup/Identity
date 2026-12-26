@@ -75,7 +75,8 @@ NCode.Coordination primitive.**
      that creates an audit stream once, a team's settings reconciliation lease, and the replay records of directory
      assertions, management proofs and logout tokens; a record is taken once, or replaced by compare-and-swap on the
      revision the caller read;
-   - a set indexes the BFF's sessions by `sid`, `sub` and client;
+   - records index the BFF's sessions by `sid`, `sub` and client, listed page by page, and a transaction that is atomic
+     across partitions writes a session's record with its index entries and removes them together;
    - a lease lets one request refresh a BFF session's tokens, released by its holder
      ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md));
    - a counter counts rate limits and attempt limits

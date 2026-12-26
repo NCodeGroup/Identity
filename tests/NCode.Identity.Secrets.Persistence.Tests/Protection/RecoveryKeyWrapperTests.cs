@@ -146,6 +146,18 @@ public class RecoveryKeyWrapperTests(SecretKeyFactoryFixture fixture)
         Assert.Contains("never deploy the private key", exception.Message);
     }
 
+    [Fact]
+    public void FromPem_EcPublicKeyPem_Throws()
+    {
+        using var ecKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            RecoveryKeyWrapper.FromPem(SecretKeyFactory, ecKey.ExportSubjectPublicKeyInfoPem())
+        );
+
+        Assert.Contains("is not a valid RSA public key", exception.Message);
+    }
+
     #endregion
 
     #region Wrap Tests

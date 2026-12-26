@@ -308,11 +308,16 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
         RsaSecretKey publicKey;
         try
         {
-            // The platform reads the PEM block, and the factory holds its public key.
-            var block = pem.AsSpan()[fields.Location];
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(block);
-            publicKey = secretKeyFactory.CreateRsaPublicKey(default, rsa);
+            // The block's base64, which PemEncoding.TryFind has validated, holds the SubjectPublicKeyInfo that the
+            // factory reads.
+            var base64 = pem.AsSpan(fields.Base64Data);
+            using var lease = BinaryTextEncoding.RentDecoded(
+                base64,
+                BinaryTextFormat.Base64,
+                isSensitive: false,
+                out Span<byte> subjectPublicKeyInfo
+            );
+            publicKey = secretKeyFactory.CreateRsaSpki(default, subjectPublicKeyInfo);
         }
         catch (CryptographicException exception)
         {

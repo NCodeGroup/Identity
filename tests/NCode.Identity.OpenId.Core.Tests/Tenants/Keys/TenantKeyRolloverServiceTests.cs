@@ -780,7 +780,10 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             TaskCreationOptions.RunContinuationsAsynchronously
         );
         var mockTimer = CreateStrictMock<ITimer>();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         mockTimer.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
         var mockTimeProvider = CreateStrictMock<TimeProvider>();
         mockTimeProvider
             .Setup(x =>

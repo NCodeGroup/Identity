@@ -176,13 +176,13 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Grant Types Enabled Tests
 
     [Fact]
-    public void Collection_GrantTypesEnabledConfigured_AddsToBaseline()
+    public async Task Collection_GrantTypesEnabledConfigured_AddsToBaseline()
     {
         var configuration = CreateGrantTypesConfiguration(
             enabled: [OpenIdProtocol.GrantTypes.ClientCredentials]
         );
 
-        var (scope, baseline) = LoadGrantTypes(configuration);
+        var (scope, baseline) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [
@@ -200,14 +200,14 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     }
 
     [Fact]
-    public void Collection_GrantTypesSupportedAndEnabledConfigured_KeepsConfiguredList()
+    public async Task Collection_GrantTypesSupportedAndEnabledConfigured_KeepsConfiguredList()
     {
         var configuration = CreateGrantTypesConfiguration(
             supported: [OpenIdProtocol.GrantTypes.AuthorizationCode],
             enabled: [OpenIdProtocol.GrantTypes.ClientCredentials]
         );
 
-        var (scope, _) = LoadGrantTypes(configuration);
+        var (scope, _) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [OpenIdProtocol.GrantTypes.AuthorizationCode],
@@ -216,11 +216,11 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     }
 
     [Fact]
-    public void Collection_GrantTypesEnabledNotConfigured_LeavesTheBaseline()
+    public async Task Collection_GrantTypesEnabledNotConfigured_LeavesTheBaseline()
     {
         var configuration = CreateGrantTypesConfiguration();
 
-        var (scope, baseline) = LoadGrantTypes(configuration);
+        var (scope, baseline) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.RefreshToken],
@@ -288,10 +288,13 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    private (
+    private async ValueTask<(
         IReadOnlyCollection<Setting> Scope,
         IReadOnlyCollection<Setting> Baseline
-    ) LoadGrantTypes(IConfigurationRoot configuration)
+    )> LoadGrantTypesAsync(
+        IConfigurationRoot configuration,
+        CancellationToken cancellationToken = default
+    )
     {
         IReadOnlyCollection<Setting>? capturedScope = null;
         IReadOnlyCollection<Setting>? capturedBaseline = null;

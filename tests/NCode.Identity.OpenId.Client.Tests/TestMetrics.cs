@@ -16,7 +16,7 @@ namespace NCode.Identity.OpenId.Client.Tests;
 /// It listens with <see cref="MeterListener"/> rather than <c>Microsoft.Extensions.Diagnostics.Testing</c>, whose
 /// telemetry dependency the client package must never carry, and which a test project would copy beside it.
 /// </remarks>
-internal sealed class TestMetrics : IDisposable, IAsyncLifetime
+internal sealed class TestMetrics : IAsyncDisposable
 {
     private ServiceProvider ServiceProvider { get; }
 
@@ -77,15 +77,9 @@ internal sealed class TestMetrics : IDisposable, IAsyncLifetime
     public (string Meter, string? Unit) Describe(string instrumentName) =>
         Instruments[instrumentName];
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         Listener.Dispose();
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public async Task DisposeAsync()
-    {
         await ServiceProvider.DisposeAsync();
     }
 }

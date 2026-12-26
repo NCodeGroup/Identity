@@ -10,16 +10,13 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Client.Tests.Http;
 
-public class ProviderResiliencePipelinesTests : BaseTests
+public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
 {
     private TestMetrics Metrics { get; } = new();
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Metrics.Dispose();
-        base.Dispose(disposing);
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await Metrics.DisposeAsync();
 
     private ProviderResiliencePipelines CreatePipelines()
     {

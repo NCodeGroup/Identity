@@ -37,10 +37,11 @@ public sealed class DefaultRegistrationTests : IDisposable
         return hostEnvironment.Object;
     }
 
-    private static InteractiveAuthenticationOptions ResolveOptions(
+    private static async ValueTask<InteractiveAuthenticationOptions> ResolveOptionsAsync(
         IHostEnvironment hostEnvironment,
         Dictionary<string, string?> configurationData,
-        Action<InteractiveAuthenticationOptions>? configureOptions = null
+        Action<InteractiveAuthenticationOptions>? configureOptions = null,
+        CancellationToken cancellationToken = default
     )
     {
         var configuration = new ConfigurationBuilder()
@@ -113,21 +114,21 @@ public sealed class DefaultRegistrationTests : IDisposable
     #region AddInteractiveAuthentication Tests
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenSectionIsAbsent_LeavesTheBundleUnset()
+    public async Task AddInteractiveAuthentication_WhenSectionIsAbsent_LeavesTheBundleUnset()
     {
         var hostEnvironment = CreateHostEnvironment();
 
-        var options = ResolveOptions(hostEnvironment, []);
+        var options = await ResolveOptionsAsync(hostEnvironment, []);
 
         Assert.Null(options.BundleRootPath);
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenBundleRootPathIsRelative_ResolvesItAgainstTheContentRoot()
+    public async Task AddInteractiveAuthentication_WhenBundleRootPathIsRelative_ResolvesItAgainstTheContentRoot()
     {
         var hostEnvironment = CreateHostEnvironment();
 
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             hostEnvironment,
             new Dictionary<string, string?>
             {
@@ -142,13 +143,13 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenBundleRootPathIsRooted_UsesItAsIs()
+    public async Task AddInteractiveAuthentication_WhenBundleRootPathIsRooted_UsesItAsIs()
     {
         var rooted = Path.Combine(Path.GetTempPath(), "bundle");
 
         var hostEnvironment = CreateHostEnvironment();
 
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             hostEnvironment,
             new Dictionary<string, string?>
             {
@@ -160,11 +161,11 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenConfiguredInCode_OverridesConfiguration()
+    public async Task AddInteractiveAuthentication_WhenConfiguredInCode_OverridesConfiguration()
     {
         var hostEnvironment = CreateHostEnvironment();
 
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             hostEnvironment,
             new Dictionary<string, string?> { ["InteractiveAuthentication:BundleRootPath"] = "a" },
             configure => configure.BundleRootPath = "b"
@@ -174,13 +175,13 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddInteractiveAuthentication_WhenSectionHasUnknownKey_Throws()
+    public async Task AddInteractiveAuthentication_WhenSectionHasUnknownKey_Throws()
     {
         // A misspelled key would otherwise leave the surface without its bundle and no sign of why.
         var hostEnvironment = MockRepository.Create<IHostEnvironment>().Object;
 
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            ResolveOptions(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await ResolveOptionsAsync(
                 hostEnvironment,
                 new Dictionary<string, string?>
                 {

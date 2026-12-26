@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Identity.Coordination;
 using System.Collections.Immutable;
 using System.Diagnostics.Metrics;
 using System.Globalization;

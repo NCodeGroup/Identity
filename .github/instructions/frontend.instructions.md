@@ -21,3 +21,11 @@ applyTo: "frontend/**/*.{ts,tsx}"
   `frontend/apps/mgmt/src/routes.ts` adds its row to the table in
   [ADR-1255](../../docs/decisions/1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md)
   in the same change, so the decision record names every address the console answers.
+- 👁 **A comment names the repository of another repository's decision record.** A code comment cites another
+  repository's decision record as `<owner>/<repo> ADR-NNNN` with a link into that repository on the same line, or cites
+  this repository's own record that links it, such as
+  [ADR-1516](../../docs/decisions/1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md),
+  the record that themes the frontends with NCode Brand's design system, for NCode Brand's rules; a bare `ADR-NNNN`
+  names one of this repository's records. [`build/adr-index.ps1`](../../build/adr-index.ps1), which the `adr index`
+  stage of [`build/dod.ps1`](../../build/dod.ps1) runs, fails a bare number that names no record in `docs/decisions/`
+  and leaves unchecked a `<owner>/<repo> ADR-NNNN` citation whose line links into that repository.

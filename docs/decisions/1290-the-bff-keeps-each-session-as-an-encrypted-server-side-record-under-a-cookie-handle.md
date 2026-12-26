@@ -87,7 +87,7 @@ without the cookie.**
    without its Strict cookie reloads itself once
    ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 9. **Lifetimes.** `Session:AbsoluteLifetime` is 8 hours and `Session:IdleTimeout` 1 hour, per frontend. The stored value
-   expires at the earlier of the idle and absolute expiry, and the index members at the absolute expiry. The idle window
+   expires at the earlier of the idle and absolute expiry, and the index entries at the absolute expiry. The idle window
    slides on API, page and hub requests and on connection activity
    ([ADR-1435](1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md),
    [ADR-1441](1441-a-bff-connection-ends-with-its-session-even-when-idle-and-every-watcher-learns-at-once.md)), never on

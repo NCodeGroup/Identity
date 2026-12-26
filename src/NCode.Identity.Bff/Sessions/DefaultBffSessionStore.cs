@@ -272,10 +272,11 @@ internal class DefaultBffSessionStore(
             var value = EncodeSession(record);
             var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
             var recordWrite = RecordWrite.Put(key, value, lifetime);
-            var writes = new List<RecordWrite> { recordWrite };
+            var entryKeys = IndexEntryKeys(storeKey, metadata);
+            var writes = new List<RecordWrite>(entryKeys.Count + 2) { recordWrite };
 
             var entryLifetime = RecordLifetime.ForTimeToLive(entryTimeToLive);
-            foreach (var entryKey in IndexEntryKeys(storeKey, metadata))
+            foreach (var entryKey in entryKeys)
             {
                 var entryWrite = RecordWrite.Put(
                     entryKey,
@@ -387,8 +388,9 @@ internal class DefaultBffSessionStore(
         try
         {
             var key = SessionKey(storeKey);
-            var entryDeletes = new List<RecordWrite>();
-            foreach (var entryKey in IndexEntryKeys(storeKey, metadata))
+            var entryKeys = IndexEntryKeys(storeKey, metadata);
+            var entryDeletes = new List<RecordWrite>(entryKeys.Count);
+            foreach (var entryKey in entryKeys)
             {
                 var entryDelete = RecordWrite.Delete(entryKey);
                 entryDeletes.Add(entryDelete);
@@ -581,7 +583,8 @@ internal class DefaultBffSessionStore(
         {
             var clientIndex = ClientIndexKey(client);
             var entryKey = IndexEntryKey(clientIndex, storeKey);
-            await records.TakeAsync(entryKey, options: null, cancellationToken);
+            // The take deletes the entry, and an entry that is already gone is fine.
+            _ = await records.TakeAsync(entryKey, options: null, cancellationToken);
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {

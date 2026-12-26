@@ -25,7 +25,9 @@ internal class DefaultPersistedGrantService(
     // The attempts that a write which must not lose a race makes, each in a new unit of work. See ADR-1222.
     private const int MaxSaveAttempts = 3;
 
-    // The bytes between the tenant identifier and the grant's key in the hashed input.
+    /// <summary>
+    /// The bytes between the tenant identifier and the grant's key in the hashed input.
+    /// </summary>
     private static ReadOnlySpan<byte> TenantDelimiter => "~~"u8;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -66,6 +68,13 @@ internal class DefaultPersistedGrantService(
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64);
     }
 
+    /// <summary>
+    /// Builds the identifier of a grant from the key's characters, which are hashed and never kept.
+    /// </summary>
+    /// <param name="tenantId">The tenant identifier that scopes the grant.</param>
+    /// <param name="grantType">The type of the grant.</param>
+    /// <param name="grantKey">The characters of the grant's key.</param>
+    /// <returns>The identifier of the grant, which carries the hash of the key and not the key.</returns>
     private static PersistedGrantId CreateGrantId(
         string tenantId,
         string grantType,

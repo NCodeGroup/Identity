@@ -381,8 +381,9 @@ rows as a tenant's keys.
   secret names it, so the sweep ([Orphaned keys](#orphaned-keys)) never lists it unless it carries an `ncid-` group name
   and the cell's tag. Give it neither, and keep it in a scope of its own.
 - **The Helm chart holds the management console's keys.** `managementConsole.keyRings.client` and `.dpop` name each key
-  ring's PEM Secret and remote keys, the chart registers each vendor a remote key names, and the console reaches it
-  through its own workload identity under `managementConsole.secretProtection`; see
+  ring's PEM Secret and remote keys, the chart registers each provider a remote key names, and the console reaches a
+  vendor through its own workload identity under `managementConsole.secretProtection` and a TPM or an HSM through the
+  stores and the device of its own key ring, `managementConsole.secretProtection.keyRing`; see
   [The console's keys in a key management service](../../charts/ncode-identity-host/README.md#the-consoles-keys-in-a-key-management-service).
 - **A BFF the server can't reach imports its keys.** When the server can't fetch the BFF's `/bff/jwks`, as when the
   BFF is reachable only on a private network that the outbound guard refuses, register the client without a

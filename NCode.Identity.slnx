@@ -32,6 +32,7 @@
         <Project Path="src/NCode.Identity.Claims.Abstractions/NCode.Identity.Claims.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Claims/NCode.Identity.Claims.csproj" />
         <Project Path="src/NCode.Identity.Coordination/NCode.Identity.Coordination.csproj" />
+        <Project Path="src/NCode.Identity.Coordination.Abstractions/NCode.Identity.Coordination.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Cryptography.Abstractions/NCode.Identity.Cryptography.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Cryptography/NCode.Identity.Cryptography.csproj" />
         <Project Path="src/NCode.Identity.Dispatch.Abstractions/NCode.Identity.Dispatch.Abstractions.csproj" />

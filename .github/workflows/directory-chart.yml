@@ -110,8 +110,8 @@ jobs:
           # A loopback http issuer, on any 127.x.x.x address, renders, as the directory host accepts it.
           helm template release "$CHART" --values "$base" --set issuer=http://localhost:8080 > /dev/null
           helm template release "$CHART" --values "$base" --set issuer=http://127.0.0.2:8080 > /dev/null
-          # More than one replica shares its coordination state through a networked provider, which names the Secret of its
-          # connection string, and in-process names none (ADR-1510).
+          # More than one replica shares its coordination state through a networked provider, which names the Secret
+          # of its connection string, and in-process names none (ADR-1510).
           refuse --set replicaCount=2
           refuse --set replicaCount=0
           refuse --set coordination.provider=resp

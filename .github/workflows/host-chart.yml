@@ -5,11 +5,11 @@
 # it, or its replicas would not share state — must fail to render. The pre-deploy migration Job must render unless
 # disabled (ADR-1180). The chart takes the database as a finished connection string or as the parts of a Postgres
 # operator's Secret, and refuses both for one connection (ADR-1509). Each host's coordination provider is in-process for
-# one replica, or a networked provider whose connection string a Secret holds (ADR-1510). The
-# chart's management console component is checked too: it must render on a host of its own that routes every path to
-# the console, call the management API at its authority's origin, stay opt-in (ADR-1458, ADR-1437), and hold its key
-# rings in a key management service under its own identity. A server remote key provider is registered only when
-# enabled, with or without its location (ADR-1485).
+# one replica, or a networked provider whose connection string a Secret holds (ADR-1510). The chart's management console
+# component is checked too: it must render on a host of its own that routes every path to the console, call the
+# management API at its authority's origin, stay opt-in (ADR-1458, ADR-1437), and hold its key rings in a key management
+# service under its own identity. A server remote key provider is registered only when enabled, with or without its
+# location (ADR-1485).
 # The pods serve HTTPS only: the probes, the Service and the Ingress backend use it, a cert-manager Certificate issues
 # the certificate, and the chosen route verifies it (ADR-1504, ADR-1507). The pods can require the ingress controller's
 # client certificate, and the chart's ingress certificate and its Secret are checked. The cluster job installs the

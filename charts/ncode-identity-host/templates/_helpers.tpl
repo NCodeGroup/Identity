@@ -393,6 +393,9 @@ applied. Rendered for its side effect only.
 {{- fail (printf "secretProtection.remoteKeyProviders.%s.%s is set and %s.enabled is false: set enabled to register the provider, or clear %s." $vendor $location $vendor $location) }}
 {{- end }}
 {{- end }}
+{{- if and $remoteKeyProviders.keyRing.deviceResources (not $remoteKeyProviders.keyRing.stores) }}
+{{- fail "secretProtection.remoteKeyProviders.keyRing.deviceResources is set and keyRing.stores is empty: name a store to register the key ring, or clear deviceResources." }}
+{{- end }}
 {{- if .Values.secretProtection.rewrapJob.enabled }}
 {{- if and (eq .Values.secretProtection.rewrapJob.command "rewrap-recovery") (not .Values.secretProtection.recovery.publicKeyConfigMap) }}
 {{- fail "secretProtection.rewrapJob.command rewrap-recovery replaces the recovery copies, so secretProtection.recovery.publicKeyConfigMap must name the recovery public key ConfigMap." }}
@@ -544,6 +547,23 @@ a dict with the chart context as root and the key management service name as nam
 {{- $remoteKeyProviders := .root.Values.secretProtection.remoteKeyProviders }}
 {{- $remoteKeyProvider := or (and (eq .name "aws-kms") $remoteKeyProviders.awsKms.enabled) (and (eq .name "azure-key-vault") $remoteKeyProviders.azureKeyVault.enabled) (and (eq .name "google-cloud-kms") $remoteKeyProviders.googleCloudKms.enabled) }}
 {{- if or (eq .root.Values.secretProtection.rootKeyProvider .name) (has .name .root.Values.secretProtection.ownerRootKeys.providers) $remoteKeyProvider }}true{{ end }}
+{{- end }}
+
+{{/*
+The resources of the host container: resources, with the extended resources of
+secretProtection.remoteKeyProviders.keyRing.deviceResources added to its limits, which Kubernetes also takes as their
+requests, so a pod runs only on a node whose device plugin offers the key ring's device and the plugin gives the pod
+that device. Only the Deployment's pods use a tenant's key; the Jobs need no device. Takes the chart context.
+*/}}
+{{- define "identity-host.hostResources" -}}
+{{- $resources := deepCopy (default (dict) .Values.resources) }}
+{{- with .Values.secretProtection.remoteKeyProviders.keyRing.deviceResources }}
+{{- $_ := set $resources "limits" (merge (deepCopy .) (default (dict) $resources.limits)) }}
+{{- end }}
+{{- with $resources }}
+resources:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -970,6 +990,21 @@ same configuration the pods it rewraps keys for read.
   value: "ncode-identity"
 - name: SecretProtection__RemoteKeyProviders__GoogleCloudKms__HardwareProtected
   value: {{ $remoteKeyProviders.googleCloudKms.hardwareProtected | quote }}
+{{- end }}
+{{- /* A store registers the key ring, which reads and uses a key bound as <store>/<key> and creates none. */}}
+{{- range $store, $options := $remoteKeyProviders.keyRing.stores }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__Provider
+  value: {{ $options.provider | quote }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__KeyUriTemplate
+  value: {{ $options.keyUriTemplate | quote }}
+{{- with $options.publicKeyUriTemplate }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__PublicKeyUriTemplate
+  value: {{ . | quote }}
+{{- end }}
+{{- with $options.maxConcurrency }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__MaxConcurrency
+  value: {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- $remoteKeys := .Values.secretProtection.remoteKeys }}
 - name: SecretProtection__RemoteKeys__SweepEnabled

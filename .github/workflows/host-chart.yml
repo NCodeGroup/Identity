@@ -141,6 +141,16 @@ jobs:
           refuse --set 'secretProtection.ownerRootKeys.providers={nope}'
           refuse --set secretProtection.remoteKeyProviders.awsKms.enabled=true --set secretProtection.remoteKeyProviders.awsKms.region=Not_A_Region
           refuse --set secretProtection.remoteKeyProviders.awsKms.enabled=true --set secretProtection.remoteKeyProviders.awsKms.pendingWindowInDays=6
+          # A key ring store is named as its keys' identifiers name it and gives its provider and a key URI with one
+          # {key} and no PIN; its device needs a store.
+          store=secretProtection.remoteKeyProviders.keyRing.stores
+          refuse --set "$store.TPM.provider=tpm2" --set "$store.TPM.keyUriTemplate=handle:{key}"
+          refuse --set "$store.tpm.keyUriTemplate=handle:{key}"
+          refuse --set "$store.tpm.provider=tpm2"
+          refuse --set "$store.tpm.provider=tpm2" --set "$store.tpm.keyUriTemplate=handle:0x81000001"
+          refuse --set "$store.tpm.provider=pkcs11" --set "$store.tpm.keyUriTemplate=pkcs11:object={key};pin-value=1234"
+          refuse --set "$store.tpm.provider=tpm2" --set "$store.tpm.keyUriTemplate=handle:{key}" --set "$store.tpm.maxConcurrency=0"
+          refuse --set 'secretProtection.remoteKeyProviders.keyRing.deviceResources.squat\.ai/tpm=1'
           # A platform console lists cells, named as cells are and reached over https; a cell console lists none.
           refuse --set managementConsole.cells.Not_A_Cell=https://manage.example.com/api
           refuse --set managementConsole.cells.eu--1=https://manage.example.com/api

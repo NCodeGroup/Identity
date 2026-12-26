@@ -308,6 +308,26 @@ secretProtection:
       keyRing: ""
       # false creates software-protected keys.
       hardwareProtected: true
+    # The key stores of the operating system that hold tenants' keys, a TPM or an HSM that an OpenSSL provider reaches
+    # (SecretProtection:RemoteKeyProviders:KeyRing). The key ring reads and uses a key bound by its identifier,
+    # <store>/<key>, and creates none. The image carries no OpenSSL provider module: extraVolumes and extraVolumeMounts
+    # mount the provider's module and libraries, and extraEnv names their folders as OPENSSL_MODULES and
+    # LD_LIBRARY_PATH.
+    keyRing:
+      # The stores, each under the name its keys' identifiers carry, lowercase letters and digits in groups separated by
+      # single hyphens; an empty map registers no key ring. Each store has:
+      #   provider: the OpenSSL provider that holds the keys, such as tpm2 or pkcs11. Required.
+      #   keyUriTemplate: the provider's URI of a key, with one {key} that the key's name replaces, such as
+      #     handle:{key}; never a pin-value. Required.
+      #   publicKeyUriTemplate: the URI of a key's public half, with one {key}, for a provider whose private-key object
+      #     doesn't export it. Optional.
+      #   maxConcurrency: the calls the provider makes to the store at once, at least 1 (default 1).
+      # For example: {tpm: {provider: tpm2, keyUriTemplate: "handle:{key}"}}
+      stores: {}
+      # Extended resources that a device plugin advertises for the stores' device, such as squat.ai/tpm: 1. The
+      # Deployment's pods request them, so each runs on a node that has the device and the plugin gives the pod the
+      # device.
+      deviceResources: {}
   # The keys the host creates in those services (SecretProtection:RemoteKeys) and the sweep that destroys the ones no
   # stored secret names.
   # The host tags the keys it creates with cell.name, and the sweep destroys only keys of that name. A cell is one

@@ -836,6 +836,59 @@
                   "type": "boolean"
                 }
               }
+            },
+            "keyRing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stores": {
+                  "type": "object",
+                  "propertyNames": {
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "provider",
+                      "keyUriTemplate"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "keyUriTemplate": {
+                        "type": "string",
+                        "pattern": "^[^{}]*\\{key\\}[^{}]*$",
+                        "not": {
+                          "pattern": "pin-value"
+                        }
+                      },
+                      "publicKeyUriTemplate": {
+                        "type": "string",
+                        "pattern": "^([^{}]*\\{key\\}[^{}]*)?$",
+                        "not": {
+                          "pattern": "pin-value"
+                        }
+                      },
+                      "maxConcurrency": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                },
+                "deviceResources": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
+                  }
+                }
+              }
             }
           }
         },

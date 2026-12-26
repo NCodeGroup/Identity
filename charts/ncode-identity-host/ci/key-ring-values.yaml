@@ -1,0 +1,44 @@
+# A production release whose root key is a local key, and whose server binds tenants' keys that a TPM holds through the
+# key ring: the store tpm names the OpenSSL provider tpm2 and its persistent key handles, and the pods request the TPM
+# that a device plugin advertises. The provider's module comes from a volume the cluster provides.
+cell:
+  name: ci-key-ring
+  region: ci
+  isControlPlane: true
+allowedHosts:
+  - id.example.com
+tenantResolution:
+  staticSingle:
+    issuer: https://id.example.com
+database:
+  existingSecret: identity-database
+  runtimeRole: ncode_identity_app
+migrations:
+  database:
+    existingSecret: identity-database-owner
+secretProtection:
+  rootKeyProvider: local
+  local:
+    keySecret: identity-root-key
+  remoteKeyProviders:
+    keyRing:
+      stores:
+        tpm:
+          provider: tpm2
+          keyUriTemplate: "handle:{key}"
+      deviceResources:
+        squat.ai/tpm: 1
+  recovery:
+    publicKeyConfigMap: identity-recovery-key
+extraEnv:
+  - name: OPENSSL_MODULES
+    value: /opt/openssl/modules
+extraVolumes:
+  - name: openssl-modules
+    persistentVolumeClaim:
+      claimName: openssl-tpm2-provider
+      readOnly: true
+extraVolumeMounts:
+  - name: openssl-modules
+    mountPath: /opt/openssl/modules
+    readOnly: true

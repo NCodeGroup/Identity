@@ -150,9 +150,8 @@ spec:
             preStop:
               sleep:
                 seconds: {{ .Values.preStopSleepSeconds }}
-          {{- with .Values.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
+          {{- with include "identity-host.hostResources" . }}
+          {{- . | trim | nindent 10 }}
           {{- end }}
           volumeMounts:
             {{- include "identity-host.hostVolumeMounts" . | trim | nindent 12 }}

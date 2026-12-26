@@ -59,12 +59,6 @@ public sealed class DefaultClientAuthenticationAttemptLimiterTests : BaseTests, 
         Limiter = CreateLimiter(CounterService);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()

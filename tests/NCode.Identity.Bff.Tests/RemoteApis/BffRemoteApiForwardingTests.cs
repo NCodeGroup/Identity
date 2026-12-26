@@ -67,12 +67,6 @@ public sealed class BffRemoteApiForwardingTests : BaseTests, IAsyncLifetime
         Contexts = new BffTokenContexts(Frontends, resolver, cookies);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()

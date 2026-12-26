@@ -111,12 +111,6 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
         Serializer = new DefaultSecretSerializer(Catalog, VerifierCatalog, remoteKeyResolver);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()

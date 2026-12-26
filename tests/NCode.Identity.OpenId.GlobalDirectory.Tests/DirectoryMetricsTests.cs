@@ -24,12 +24,6 @@ public class DirectoryMetricsTests : BaseTests, IAsyncLifetime
         Metrics = new DirectoryMetrics(MeterFactory);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()

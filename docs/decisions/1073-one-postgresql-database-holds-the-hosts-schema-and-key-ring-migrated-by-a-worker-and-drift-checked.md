@@ -84,7 +84,7 @@ host never does and serves as a separate runtime role, and the build fails on dr
   `hosts/NCode.Identity.OpenId.GlobalDirectory.Host`, as project and startup project, for `DirectoryDbContext`. A model
   change without its migration fails pre-push and in CI.
 - **Migrations are generated code.** Everything under `Migrations/` is `generated_code = true` in `.editorconfig` and
-  listed in `.csharpierignore`. Hand-written types such as `ExpandOnlyRule` stay outside that folder.
+  listed in `.csharpierignore`. Hand-written types such as `MigrationRunner` stay outside that folder.
 
 ## Options considered
 

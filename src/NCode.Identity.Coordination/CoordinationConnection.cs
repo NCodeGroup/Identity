@@ -3,6 +3,8 @@
 
 using System.Data.Common;
 using System.Globalization;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Coordination;
@@ -15,19 +17,26 @@ namespace NCode.Identity.Coordination;
 /// The connection of a networked coordination provider, resolved from configuration in one of two forms: a finished
 /// connection string under <c>ConnectionStrings:coordination</c>, or its parts under the <c>CoordinationConnection</c>
 /// section (<c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>, the values an operator writes
-/// to its Secret). The parts are assembled as values, never spliced into a string, so a password that holds <c>,</c>,
-/// <c>;</c>, <c>'</c> or <c>"</c> stays a password, and the assembled connection always uses TLS and verifies the
-/// server's certificate. A message names configuration paths and never holds a configured value.
+/// to its Secret, and <c>CaCertificatesPath</c>, the authorities that sign the server's certificate). The parts are
+/// assembled as values, never spliced into a string, so a password that holds <c>,</c>, <c>;</c>, <c>'</c> or <c>"</c>
+/// stays a password, and the assembled connection always uses TLS and verifies the server's certificate, against the
+/// authorities in <c>CaCertificatesPath</c> when it is set. A message names configuration paths and never holds a
+/// configured value.
 /// </summary>
 // See ADR-1510.
 internal sealed class CoordinationConnection
 {
     private const int DefaultRespPort = 6379;
 
-    private CoordinationConnection(string? connectionString, ConfigurationOptions? respOptions)
+    private CoordinationConnection(
+        string? connectionString,
+        ConfigurationOptions? respOptions,
+        RemoteCertificateValidationCallback? respCertificateValidation
+    )
     {
         ConnectionString = connectionString;
         RespOptions = respOptions;
+        RespCertificateValidation = respCertificateValidation;
     }
 
     /// <summary>
@@ -41,6 +50,12 @@ internal sealed class CoordinationConnection
     /// every other connection.
     /// </summary>
     public ConfigurationOptions? RespOptions { get; }
+
+    /// <summary>
+    /// Gets the check of the server's certificate that <see cref="RespOptions"/> carries when the <c>resp</c>
+    /// provider's parts set <c>CaCertificatesPath</c>, or <see langword="null"/> for every other connection.
+    /// </summary>
+    public RemoteCertificateValidationCallback? RespCertificateValidation { get; }
 
     /// <summary>
     /// Resolves the connection of <paramref name="provider"/> from <paramref name="configuration"/>. The parts section
@@ -60,13 +75,21 @@ internal sealed class CoordinationConnection
         var isResp = provider == RespCoordinationBuilderExtensions.ProviderName;
         var isPostgreSql = provider == PostgreSqlCoordinationBuilderExtensions.ProviderName;
         if (!isResp && !isPostgreSql)
-            return new CoordinationConnection(null, null);
+            return new CoordinationConnection(null, null, null);
 
         var connectionString = configuration.GetConnectionString(
             DefaultRegistration.ConnectionStringName
         );
 
-        string?[] partValues = [parts.Host, parts.Port, parts.Name, parts.Username, parts.Password];
+        string?[] partValues =
+        [
+            parts.Host,
+            parts.Port,
+            parts.Name,
+            parts.Username,
+            parts.Password,
+            parts.CaCertificatesPath,
+        ];
 
         var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
         var hasParts = partValues.Any(part => !string.IsNullOrEmpty(part));
@@ -81,7 +104,7 @@ internal sealed class CoordinationConnection
         }
 
         if (hasConnectionString)
-            return new CoordinationConnection(connectionString, null);
+            return new CoordinationConnection(connectionString, null, null);
 
         if (!hasParts)
         {
@@ -95,11 +118,70 @@ internal sealed class CoordinationConnection
         if (isResp)
         {
             var respOptions = CreateRespOptions(parts);
-            return new CoordinationConnection(null, respOptions);
+            var respCertificateValidation = CreateRespCertificateValidation(
+                parts.CaCertificatesPath
+            );
+            if (respCertificateValidation is not null)
+                respOptions.CertificateValidation += respCertificateValidation;
+
+            return new CoordinationConnection(null, respOptions, respCertificateValidation);
         }
 
         var postgreSqlConnectionString = CreatePostgreSqlConnectionString(parts);
-        return new CoordinationConnection(postgreSqlConnectionString, null);
+        return new CoordinationConnection(postgreSqlConnectionString, null, null);
+    }
+
+    /// <summary>
+    /// Creates the check of the <c>resp</c> server's certificate against the authorities in
+    /// <paramref name="caCertificatesPath"/>, which reads the file on each connection, so a rotated authority reaches a
+    /// running host.
+    /// </summary>
+    /// <param name="caCertificatesPath">The path of the PEM file of the authorities, or <see langword="null"/>.</param>
+    /// <returns>The check, or <see langword="null"/> when no path is set, so the authorities the pod trusts
+    /// apply.</returns>
+    private static RemoteCertificateValidationCallback? CreateRespCertificateValidation(
+        string? caCertificatesPath
+    )
+    {
+        if (string.IsNullOrEmpty(caCertificatesPath))
+            return null;
+
+        return (_, certificate, _, errors) =>
+            IsTrustedServerCertificate(caCertificatesPath, certificate, errors);
+    }
+
+    /// <summary>
+    /// Checks the server's certificate: it must name the server and chain to one of the authorities in
+    /// <paramref name="caCertificatesPath"/>, and the authorities the pod trusts otherwise are not consulted.
+    /// </summary>
+    /// <param name="caCertificatesPath">The path of the PEM file of the authorities.</param>
+    /// <param name="certificate">The server's certificate.</param>
+    /// <param name="errors">The errors TLS found, of which only a missing certificate or a name that differs from the
+    /// server's counts, since the chain is built again against the authorities.</param>
+    /// <returns><see langword="true"/> when the certificate is trusted.</returns>
+    private static bool IsTrustedServerCertificate(
+        string caCertificatesPath,
+        X509Certificate? certificate,
+        SslPolicyErrors errors
+    )
+    {
+        const SslPolicyErrors refused =
+            SslPolicyErrors.RemoteCertificateNotAvailable
+            | SslPolicyErrors.RemoteCertificateNameMismatch;
+        if (certificate is null || (errors & refused) != 0)
+            return false;
+
+        var authorities = new X509Certificate2Collection();
+        authorities.ImportFromPemFile(caCertificatesPath);
+
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.ChainPolicy.CustomTrustStore.AddRange(authorities);
+
+        using var serverCertificate = new X509Certificate2(certificate);
+        return chain.Build(serverCertificate);
     }
 
     /// <summary>
@@ -147,7 +229,7 @@ internal sealed class CoordinationConnection
 
     /// <summary>
     /// Assembles the <c>postgresql</c> provider's Npgsql connection string from the parts, with
-    /// <c>SSL Mode=VerifyFull</c>.
+    /// <c>SSL Mode=VerifyFull</c> and, when <c>CaCertificatesPath</c> is set, that file as its <c>Root Certificate</c>.
     /// </summary>
     /// <param name="parts">The parts.</param>
     /// <returns>The connection string.</returns>
@@ -187,6 +269,9 @@ internal sealed class CoordinationConnection
         var port = ParsePort(parts.Port);
         if (port is not null)
             builder["Port"] = port.Value.ToString(CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrEmpty(parts.CaCertificatesPath))
+            builder["Root Certificate"] = parts.CaCertificatesPath;
 
         return builder.ConnectionString;
     }

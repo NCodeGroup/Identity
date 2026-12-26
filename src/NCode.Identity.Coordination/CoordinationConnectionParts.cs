@@ -34,4 +34,11 @@ internal sealed class CoordinationConnectionParts
     /// The password.
     /// </summary>
     public string? Password { get; set; }
+
+    /// <summary>
+    /// The path of a PEM file that holds one or more certificate authorities, such as the authority of an operator's
+    /// cluster. When it is set, the server's certificate must chain to one of them, and the authorities the pod trusts
+    /// otherwise are not consulted.
+    /// </summary>
+    public string? CaCertificatesPath { get; set; }
 }

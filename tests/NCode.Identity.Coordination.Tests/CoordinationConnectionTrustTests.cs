@@ -1,0 +1,163 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Data.Common;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace NCode.Identity.Coordination.Tests;
+
+public sealed class CoordinationConnectionTrustTests : IDisposable
+{
+    private DirectoryInfo Folder { get; } =
+        Directory.CreateTempSubdirectory("coordination-connection-trust");
+
+    public void Dispose() => Folder.Delete(recursive: true);
+
+    private string WriteAuthorities(params IEnumerable<X509Certificate2> authorities)
+    {
+        var path = Path.Combine(Folder.FullName, Guid.NewGuid().ToString("N") + ".pem");
+        var pem = string.Join('\n', authorities.Select(x => x.ExportCertificatePem()));
+        File.WriteAllText(path, pem, new UTF8Encoding(false, true));
+        return path;
+    }
+
+    private static IConfiguration CreateConfiguration(
+        params IEnumerable<(string Key, string? Value)> values
+    )
+    {
+        var pairs = values.Select(x => KeyValuePair.Create(x.Key, x.Value));
+        return new ConfigurationBuilder().AddInMemoryCollection(pairs).Build();
+    }
+
+    private static X509Certificate2 CreateAuthority(string subject)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        request.CertificateExtensions.Add(
+            new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true)
+        );
+        var now = DateTimeOffset.UtcNow;
+        return request.CreateSelfSigned(now.AddMinutes(-5), now.AddHours(1));
+    }
+
+    private static X509Certificate2 CreateServerCertificate(X509Certificate2 authority)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=valkey", key, HashAlgorithmName.SHA256);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("valkey");
+        request.CertificateExtensions.Add(names.Build());
+        request.CertificateExtensions.Add(
+            new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false)
+        );
+        var now = DateTimeOffset.UtcNow;
+        var serial = RandomNumberGenerator.GetBytes(8);
+        return request.Create(authority, now.AddMinutes(-1), now.AddMinutes(30), serial);
+    }
+
+    private static RemoteCertificateValidationCallback ResolveRespValidation(string path)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Host", "valkey"),
+            ("CoordinationConnection:CaCertificatesPath", path)
+        );
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+        return Assert.IsType<RemoteCertificateValidationCallback>(
+            connection.RespCertificateValidation
+        );
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithCaCertificatesPath_TrustsACertificateFromThoseAuthorities()
+    {
+        using var other = CreateAuthority("CN=other-ca");
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var server = CreateServerCertificate(authority);
+        var validation = ResolveRespValidation(WriteAuthorities(other, authority));
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.True(trusted);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithCaCertificatesPath_RefusesACertificateFromAnotherAuthority()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var other = CreateAuthority("CN=other-ca");
+        using var server = CreateServerCertificate(authority);
+        var validation = ResolveRespValidation(WriteAuthorities(other));
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithCaCertificatesPath_RefusesACertificateForAnotherName()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var server = CreateServerCertificate(authority);
+        var validation = ResolveRespValidation(WriteAuthorities(authority));
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateNameMismatch);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithoutCaCertificatesPath_KeepsTheTrustOfThePod()
+    {
+        var configuration = CreateConfiguration(("CoordinationConnection:Host", "valkey"));
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        Assert.Null(connection.RespCertificateValidation);
+    }
+
+    [Fact]
+    public void Resolve_PostgreSqlPartsWithCaCertificatesPath_SetsTheRootCertificate()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Host", "coordination-rw"),
+            ("CoordinationConnection:Name", "coordination"),
+            ("CoordinationConnection:Username", "identity"),
+            ("CoordinationConnection:Password", "password"),
+            ("CoordinationConnection:CaCertificatesPath", "/etc/coordination-ca/ca.crt")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "postgresql");
+
+        var builder = new DbConnectionStringBuilder
+        {
+            ConnectionString = connection.ConnectionString,
+        };
+        Assert.Equal("/etc/coordination-ca/ca.crt", builder["Root Certificate"]);
+        Assert.Equal("VerifyFull", builder["SSL Mode"]);
+        Assert.Null(connection.RespCertificateValidation);
+    }
+
+    [Theory]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public void Resolve_ConnectionStringWithCaCertificatesPath_ThrowsNamingBoth(string provider)
+    {
+        var configuration = CreateConfiguration(
+            ("ConnectionStrings:coordination", "server.example.com"),
+            ("CoordinationConnection:CaCertificatesPath", "/etc/coordination-ca/ca.crt")
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, provider)
+        );
+
+        Assert.Contains("'ConnectionStrings:coordination'", exception.Message);
+        Assert.Contains("'CoordinationConnection'", exception.Message);
+    }
+}

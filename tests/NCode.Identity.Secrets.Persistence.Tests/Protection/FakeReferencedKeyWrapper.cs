@@ -131,14 +131,11 @@ public sealed class FakeReferencedKeyWrapper(string name = "fake-kms") : IRefere
         ThrowIfRevoked(keyReference);
 
         var kek = Keys.GetOrAdd(keyReference, static _ => RandomNumberGenerator.GetBytes(32));
-        var ciphertext = string.Create(
+        var ciphertext = BufferFactory.CreateString(
             AesGcmKeyWrap.GetWrappedLength(key.Length),
             (Kek: kek, Key: key, Context: context),
-            static (chars, state) =>
-            {
-                var writer = chars.GetFixedBufferWriter();
-                AesGcmKeyWrap.Wrap(state.Kek, state.Key.Span, state.Context.Span, ref writer);
-            }
+            static (ref writer, state) =>
+                AesGcmKeyWrap.Wrap(state.Kek, state.Key.Span, state.Context.Span, ref writer)
         );
 
         return ValueTask.FromResult(

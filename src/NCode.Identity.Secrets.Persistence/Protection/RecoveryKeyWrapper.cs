@@ -130,21 +130,10 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
             throw new InvalidOperationException("No recovery key is configured.");
         }
 
-        var ciphertext = string.Create(
+        var ciphertext = BufferFactory.CreateString(
             WrappedLength,
             (Wrapper: this, Key: key),
-            static (chars, state) =>
-            {
-                var writer = chars.GetFixedBufferWriter();
-                state.Wrapper.Wrap(state.Key.Span, ref writer);
-
-                if (writer.WrittenCount != chars.Length)
-                {
-                    throw new InvalidOperationException(
-                        "The recovery key wrapper wrote fewer characters than it reported."
-                    );
-                }
-            }
+            static (ref writer, state) => state.Wrapper.Wrap(state.Key.Span, ref writer)
         );
 
         var wrappedKey = new WrappedKey

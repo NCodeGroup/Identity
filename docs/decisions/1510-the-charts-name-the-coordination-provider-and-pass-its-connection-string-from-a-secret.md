@@ -9,7 +9,7 @@
 Each host keeps the state every replica sees, such as single-use records, counters, claims and the BFF's sessions, in
 NCode.Coordination primitives bound to the provider that `Coordination:Provider` names: `in-process`, the default, which
 keeps its promises only while one node runs, or `resp` and `postgresql`, which connect with
-`ConnectionStrings:coordination`
+`ConnectionStrings:coordination` or with its parts under `CoordinationConnection`
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 A host cannot count its replicas, so it starts on `in-process` whatever the deployment runs.
 
@@ -17,51 +17,76 @@ The host chart deploys the server and its management console, each a host with r
 chart deploys the global directory
 ([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
 Each chart knows its replica count, so it is the one place that can refuse more than one replica on `in-process`. The
-connection string carries the server's password, and a chart's values never hold a secret.
+connection carries the server's password, and a chart's values never hold a secret. An operator, such as a Valkey or
+PostgreSQL operator, or External Secrets Operator over a managed service, writes the parts of a connection to a Secret
+of its own, not a connection string, and a connection string built by hand from them is a second copy of the password
+that a rotation leaves behind.
 
 ## Decision
 
-**Each chart names the coordination provider of each host it deploys, passes a networked provider's connection string
-from a Secret, and refuses a release whose replicas would not share their coordination state.**
+**Each chart names the coordination provider of each host it deploys, passes a networked provider's connection from a
+Secret, as a connection string or as the parts of an operator's Secret, which the host assembles, and refuses a release
+whose replicas would not share their coordination state.**
 
 1. **One shape per host.** `coordination` in each chart, and `managementConsole.coordination` for the console, hold
-   `provider` (`in-process` by default, `resp` or `postgresql`), `existingSecret` and `connectionStringKey`
-   (`connection-string` by default). The pods receive the provider as `Coordination__Provider`, and a networked
-   provider's connection string as `ConnectionStrings__coordination`, from a `secretKeyRef` to the key that
-   `connectionStringKey` names in the Secret that `existingSecret` names.
-2. **The provider is one the image registers.** The schema accepts only `in-process`, `resp` and `postgresql`, the
+   `provider` (`in-process` by default, `resp` or `postgresql`), `existingSecret`, `connectionStringKey`
+   (`connection-string` by default) and `parts`, which names an operator's Secret (`parts.existingSecret`) and the key
+   of each part in it (`hostKey`, `host` by default; `portKey`; `databaseKey`; `usernameKey`; `passwordKey`, `password`
+   by default). The pods receive the provider as `Coordination__Provider`, and a networked provider's connection either
+   as `ConnectionStrings__coordination`, from a `secretKeyRef` to the key that `connectionStringKey` names in the Secret
+   that `existingSecret` names, or as one `CoordinationConnection__*` entry per part whose key is set (`Host`, `Port`,
+   `Name`, `Username`, `Password`), each from a `secretKeyRef` to that key of the Secret that `parts.existingSecret`
+   names.
+2. **The host assembles the parts.** `AddIdentityCoordination` reads `ConnectionStrings:coordination` or the
+   `CoordinationConnection` section, which binds strictly, and refuses both forms at once, neither, a part the provider
+   doesn't take (`Name` for `resp`), an incomplete set (`Host` for `resp`; `Host`, `Name`, `Username` and `Password` for
+   `postgresql`) and a `Port` outside 1-65535; its messages name configuration paths and never a configured value. For
+   `resp` it builds StackExchange.Redis `ConfigurationOptions` with TLS and connects the host's own
+   `IConnectionMultiplexer`, which the service provider owns and disposes, since a configuration string can't carry a
+   password that holds a comma. For `postgresql` it builds the Npgsql connection string with `DbConnectionStringBuilder`
+   and `SSL Mode=VerifyFull`, so a password stays a password whatever characters it holds. The assembled connection
+   always uses TLS and verifies the server's certificate: both providers refuse a connection without TLS to a server
+   that isn't local, and the parts form serves a deployed server.
+3. **The provider is one the image registers.** The schema accepts only `in-process`, `resp` and `postgresql`, the
    providers `AddIdentityCoordination` registers, because the charts deploy the published images, which register no
    other.
-3. **The chart refuses a release whose coordination cannot work.** Rendering fails for a networked provider without
-   `existingSecret`, for an `existingSecret` with `in-process`, which connects to nothing, and for more than one replica
-   on `in-process`.
-4. **The update strategy follows the provider.** On a networked provider a new replica becomes ready before an old one
+4. **The chart refuses a release whose coordination cannot work.** Rendering fails for a networked provider with neither
+   `existingSecret` nor `parts.existingSecret`, or with both, for either with `in-process`, which connects to nothing,
+   for parts without `hostKey`, for `postgresql` parts without `databaseKey`, `usernameKey` or `passwordKey`, for `resp`
+   parts with `databaseKey`, and for more than one replica on `in-process`.
+5. **The update strategy follows the provider.** On a networked provider a new replica becomes ready before an old one
    stops (`RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`). On `in-process` the `Recreate` strategy starts
    the new pod only after the old one has terminated, so two pods never hold coordination state of their own at once.
-5. **The console's coordination is its own.** `managementConsole.coordination` never falls back to the server's, so the
+6. **The console's coordination is its own.** `managementConsole.coordination` never falls back to the server's, so the
    console's sessions stay out of the server's provider and the console's credentials out of the server's pods.
 
 ## Options considered
 
 - **One coordination setting for every host of a release.** Rejected: the console would reach the server's records, and
   one Secret would carry both hosts' credentials.
-- **The parts of an operator's Secret, as the database takes them
-  ([ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)).**
-  Rejected: the hosts read the coordination connection only as `ConnectionStrings:coordination` and assemble none from
-  parts.
+- **A connection string alone.** Rejected: an operator writes parts, not a connection string, so the deployer would
+  build one by hand and hold a second copy of the password.
+- **A part that turns TLS off.** Rejected: both providers refuse a connection without TLS to a server that isn't local,
+  so the part could only fail the host's start.
 - **A networked provider as the default.** Rejected: a single-replica release on `in-process` is a legitimate
   deployment, and it needs no server.
 - **Any provider name, passed through.** Rejected: a name the image registers no provider for fails the host's start,
   which the schema refuses before anything is applied.
-- **A provider and a connection-string Secret per host, checked at render time (chosen).**
+- **A provider per host and its connection from a Secret, as a connection string or as the parts of an operator's
+  Secret, as the database takes them
+  ([ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
+  checked at render time and at the host's start (chosen).**
 
 ## Consequences
 
 - A release of more than one replica runs a Valkey or PostgreSQL server for coordination and names a Secret that holds
-  its connection string. Both providers refuse a connection without TLS to a server that isn't local.
+  its connection string, or an operator's Secret that holds its parts. Both providers refuse a connection without TLS to
+  a server that isn't local, and the connection the host assembles from parts verifies the server's certificate against
+  the authorities the pod trusts.
 - A rotated password reaches the pods when they restart, because a `secretKeyRef` is read as a container starts.
 - A single-replica release has downtime on each update.
-- The `Host chart` and `Directory chart` workflows render each provider and refuse each release above.
+- The `Host chart` and `Directory chart` workflows render each provider and each form of its connection and refuse each
+  release above, and `NCode.Identity.Coordination.Tests` checks each form the host resolves and refuses.
 
 ## References
 
@@ -72,4 +97,5 @@ from a Secret, and refuses a release whose replicas would not share their coordi
 - [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md):
   the database's connection parts
 - Issue [#1204](https://github.com/NCodeGroup/Identity/issues/1204)
-- `charts/ncode-identity-host`, `charts/ncode-identity-directory`
+- `charts/ncode-identity-host`, `charts/ncode-identity-directory`,
+  `src/NCode.Identity.Coordination/CoordinationConnection.cs`

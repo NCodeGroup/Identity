@@ -52,8 +52,9 @@ release the host or the console would refuse.**
      `database.runtimeRole` is empty; or `database.runtimeRole` is set and is not a lower-case Postgres role name;
    - a connection names both its connection-string Secret and its parts Secret, or a parts Secret leaves its host,
      database, user or password key empty;
-   - a coordination provider (`coordination` or `managementConsole.coordination`) is networked and names no Secret, or
-     is `in-process` and names one;
+   - a coordination provider (`coordination` or `managementConsole.coordination`) is networked and names neither its
+     connection-string Secret nor its parts Secret, or both, or is `in-process` and names one, or its parts Secret
+     leaves a key empty that the provider needs or sets one it doesn't take;
    - the `StaticSingle` strategy has no `tenantResolution.staticSingle.issuer` (the schema requires `https://`);
    - `secretProtection.rootKeyProvider` is empty;
    - `replicaCount` is above 1 on the `in-process` coordination provider;

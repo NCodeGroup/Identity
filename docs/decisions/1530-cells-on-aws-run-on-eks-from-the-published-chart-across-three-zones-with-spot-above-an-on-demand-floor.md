@@ -41,7 +41,8 @@ that carries its committed load and spot capacity for headroom.**
    Topology spread and pod disruption budgets keep each cell at its replica count.
 3. **Data.** RDS for PostgreSQL Multi-AZ through the chart's connection parts
    ([ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
-   and ElastiCache Serverless for Valkey as the coordination provider, through a Secret that holds its connection string
+   and ElastiCache Serverless for Valkey as the coordination provider, through the chart's coordination parts from the
+   Secret that holds its endpoint and its user's password, so no connection string built by hand copies the password
    ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)). Nothing
    stateful runs on spot.
 4. **Ingress.** A Network Load Balancer through the AWS Load Balancer Controller, with IP targets, PROXY protocol v2,
@@ -94,7 +95,7 @@ that carries its committed load and spot capacity for headroom.**
 - [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md):
   the PostgreSQL connection's parts.
 - [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md): the
-  coordination provider and the Secret of its connection string.
+  coordination provider and the Secret of its connection or its parts.
 - [ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md): moving a tenant
   between cells.
 - [ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md):

@@ -12,6 +12,15 @@ template rule links its section there. Where the two differ, this file wins. Pro
 seams, facades, and `InternalsVisibleTo` wiring that make code mockable — live in
 [`csharp-production.instructions.md`](csharp-production.instructions.md) §7.
 
+## Nested calls
+
+Test code may nest a call in an assertion or an argument list: `.editorconfig` turns `NCID0006` off under `tests/` and
+`benchmarks/`
+([ADR-1522](../../docs/decisions/1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md)
+decision 3), so the named-local rule of [`csharp.instructions.md`](csharp.instructions.md) binds production code only.
+This overrides that rule, which names no exception for tests. `./.template/Test-NestedCalls.ps1` still names the nested
+calls of any C# file, and a call it names in test code needs no fix.
+
 ## Structure & naming
 
 - 👁 **Test files mirror the folder structure and namespace of the code under test** — template

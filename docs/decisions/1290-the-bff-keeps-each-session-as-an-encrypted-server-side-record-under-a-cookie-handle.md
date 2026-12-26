@@ -55,18 +55,21 @@ without the cookie.**
    ([ADR-1443](1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)) need it without
    the handle.
 6. **The store seam.** `IBffSessionStore` is a public, replaceable service. It holds opaque records, the `sid`, `sub`
-   and client membership indexes, the plaintext client of each member of `bff:clients`, login transactions and refresh
+   and client membership indexes, the plaintext client of each entry of `bff:clients`, login transactions and refresh
    leases, so a replacement only ever sees a payload as ciphertext and cannot skip the encryption. The default store
-   keeps the sessions, the client of each member and the login transactions in NCode.Coordination records and the
-   indexes in its sets, in the host's keyspace under the segment `bff`, each key one segment that holds the key below; a
-   session's record holds its version as a big-endian 64-bit integer before the envelope, and each client's index is
-   spread across 64 sets by the first character of the store key, so no set nears the provider's 10,000 members. It
-   prefixes its keys `bff:session:`, `bff:txn:` and `bff:lease:`. Index keys are `bff:sid:` or `bff:sub:` plus
-   base64url(SHA-256) of the length-prefixed issuer and value, and `bff:client:` plus the same digest of the frontend
-   and the digest of the authority and the client id, with `bff:clients` listing the clients and `bff:client-member:`
-   plus a member of that list (its UTC day and the client digest) holding that client in plaintext, so the key space
-   names no client and a value an attacker supplies cannot make a key ambiguous or unbounded. Any adapter exception
-   surfaces as `BffStoreUnavailableException`, which is answered with `503`, never `401`
+   keeps the sessions, their index entries, the clients index and the login transactions in NCode.Coordination records,
+   in the host's keyspace under the segment `bff`; a session's record holds its version as a big-endian 64-bit integer
+   before the envelope. One transaction writes a session's record, its index entries and its client's entry in
+   `bff:clients`, only while the record is absent, and another deletes the record and its entries, so a session is
+   stored with all of its entries or none of them, and of two callers that remove one session only one finds it. An
+   index is the records under one key, each entry that key followed by a store key as its last segment, and a lookup
+   lists them page by page, so an index holds any number of sessions. The store prefixes its keys `bff:session:`,
+   `bff:txn:` and `bff:lease:`. Index keys are `bff:sid:` or `bff:sub:` plus base64url(SHA-256) of the length-prefixed
+   issuer and value, and `bff:client:` plus the same digest of the frontend and the digest of the authority and the
+   client id; each entry of `bff:clients` has the UTC day of a session's absolute expiry and the client digest as its
+   last segment and the client in plaintext as its value, so the key space names no client and a value an attacker
+   supplies cannot make a key ambiguous or unbounded. Any adapter exception surfaces as `BffStoreUnavailableException`,
+   which is answered with `503`, never `401`
    ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 7. **The login transaction** (issuer, redirect URI, PKCE verifier, nonce, return URL, the DPoP `jkt`, `max_age` and the
    frontend) is stored under base64url(HKDF(state, `ncode.bff.login.id`)) and encrypted under HKDF(initiator secret,
@@ -148,8 +151,10 @@ without the cookie.**
 - [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)
   — claim mapping
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
-  — records, sets and leases
+  — records, transactions and leases
 - [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
 - [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — frontends
 - RFC 5869 (HKDF), RFC 6265bis (`__Host-` prefix, `SameSite`), RFC 9207 (`iss`), RFC 7636 (PKCE)
 - Issue #123
+- Issues [#1219](https://github.com/NCodeGroup/Identity/issues/1219) and
+  [#1220](https://github.com/NCodeGroup/Identity/issues/1220)

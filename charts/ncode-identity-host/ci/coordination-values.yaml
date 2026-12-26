@@ -1,10 +1,10 @@
-# A release whose Valkey servers are a Valkey operator's Secrets: the server's and the management console's own. No
-# connection string is built by hand.
+# A release whose server keeps its coordination in PostgreSQL and whose management console keeps its own in Valkey,
+# each with replicas of its own and a connection-string Secret of its own.
 replicaCount: 3
 image:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 cell:
-  name: ci-valkey-parts
+  name: ci-coordination
   region: ci
   isControlPlane: true
 allowedHosts:
@@ -24,9 +24,9 @@ migrations:
   database:
     parts:
       existingSecret: identity-db-schema
-valkey:
-  parts:
-    existingSecret: identity-valkey-app
+coordination:
+  provider: postgresql
+  existingSecret: identity-coordination
 secretProtection:
   rootKeyProvider: local
   local:
@@ -50,15 +50,16 @@ ingress:
         - id.example.com
 managementConsole:
   enabled: true
+  replicaCount: 2
   host: manage.example.com
   keyRings:
     client:
       pemSecret: identity-mgmt-client-key
     dpop:
       pemSecret: identity-mgmt-dpop-key
-  valkey:
-    parts:
-      existingSecret: console-valkey-app
+  coordination:
+    provider: resp
+    existingSecret: console-coordination
   ingress:
     enabled: true
     className: traefik

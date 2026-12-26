@@ -1,7 +1,8 @@
 # Default values for the ncode-identity-host chart (ADR-1458). Secrets are never values: the chart references Secrets
 # the operator creates, by name.
 
-# The number of replicas. More than one requires Valkey (ADR-1554), because replicas share coordination state through it.
+# The number of replicas. More than one requires coordination.provider resp or postgresql (ADR-1554), because replicas
+# share their coordination state through it.
 replicaCount: 1
 
 image:
@@ -208,21 +209,17 @@ migrations:
     limits:
       memory: 256Mi
 
-# Valkey (ConnectionStrings:valkey), shared by every replica. Required when replicaCount is greater than 1: name either
-# existingSecret, a Secret holding the finished connection string, or parts.existingSecret, a Secret holding the
-# server's address and password, as a Valkey operator writes it; never both.
-valkey:
+# Coordination (ADR-1510, ADR-1554): the provider that holds the state every replica sees, such as single-use records,
+# counters and claims. in-process keeps it in the pod, so the release runs one replica; resp, a Valkey server, and
+# postgresql, a PostgreSQL database, share it between replicas and connect with the connection string in
+# existingSecret. More than one replica requires resp or postgresql.
+coordination:
+  # Coordination:Provider: in-process, resp or postgresql.
+  provider: in-process
+  # A Secret holding ConnectionStrings:coordination under connectionStringKey. Required by resp and postgresql, and
+  # refused with in-process, which connects to nothing.
   existingSecret: ""
   connectionStringKey: connection-string
-  # The keys of the Secret. An empty portKey leaves the port at 6379, an empty usernameKey and an empty passwordKey
-  # leave them out, and ssl connects over TLS.
-  parts:
-    existingSecret: ""
-    hostKey: host
-    portKey: port
-    usernameKey: ""
-    passwordKey: password
-    ssl: false
 
 # The AWS identity of the host's pods. One IAM role serves every AWS service a pod calls, such as AWS KMS under
 # secretProtection and Amazon SES under mail.
@@ -569,7 +566,7 @@ priorityClassName: ""
 # API at /api on its authority's origin (ADR-1437).
 managementConsole:
   enabled: false
-  # More than one replica requires valkey.existingSecret or valkey.parts.existingSecret below.
+  # More than one replica requires managementConsole.coordination.provider resp or postgresql below.
   replicaCount: 1
   image:
     repository: ghcr.io/ncodegroup/ncode-identity-management-console
@@ -646,18 +643,11 @@ managementConsole:
         # Service account to impersonate; empty when the key grants its role to the federated principal.
         serviceAccountEmail: ""
         tokenExpirationSeconds: 3600
-  # The console's own Valkey, never the server's.
-  valkey:
+  # The console's own coordination, never the server's: the same values as coordination, for the console's sessions.
+  coordination:
+    provider: in-process
     existingSecret: ""
     connectionStringKey: connection-string
-    # An empty key falls back to valkey.parts; ssl is the console's own.
-    parts:
-      existingSecret: ""
-      hostKey: ""
-      portKey: ""
-      usernameKey: ""
-      passwordKey: ""
-      ssl: false
   # The console's serving certificate: a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt, or empty for a
   # cert-manager Certificate from the issuer of backendTls.certManager.
   backendTls:

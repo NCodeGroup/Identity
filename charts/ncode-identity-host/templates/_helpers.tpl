@@ -110,7 +110,8 @@ scope, such as .Values.coordination.
 
 {{/*
 The coordination environment entries of a host container: the provider Coordination:Provider names and, for a
-networked provider, ConnectionStrings:coordination from the Secret the scope names (ADR-1510). Takes the scope.
+networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
+as a CoordinationConnection entry from the key its *Key value names (ADR-1510). Takes the scope.
 */}}
 {{- define "identity-host.coordinationEnv" -}}
 - name: Coordination__Provider
@@ -121,22 +122,53 @@ networked provider, ConnectionStrings:coordination from the Secret the scope nam
     secretKeyRef:
       name: {{ .existingSecret }}
       key: {{ .connectionStringKey | quote }}
+{{- else if .parts.existingSecret }}
+{{- $parts := .parts }}
+{{- range $part := list (list "Host" "hostKey") (list "Port" "portKey") (list "Name" "databaseKey") (list "Username" "usernameKey") (list "Password" "passwordKey") }}
+{{- with index $parts (last $part) }}
+- name: CoordinationConnection__{{ first $part }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $parts.existingSecret }}
+      key: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 
 {{/*
-Refuses a coordination scope whose provider and Secret disagree: a networked provider without the Secret that holds its
-connection string, or a Secret for the in-process provider, which connects to nothing. Takes a dict with the scope's
-values path as path and the scope as scope. Rendered for its side effect only.
+Refuses a coordination scope whose provider and Secrets disagree: a networked provider without the Secret that holds its
+connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; or parts
+the provider can't connect with. Takes a dict with the scope's values path as path and the scope as scope. Rendered for
+its side effect only.
 */}}
 {{- define "identity-host.coordinationValidate" -}}
 {{- $scope := .scope }}
+{{- $parts := $scope.parts }}
 {{- $shared := include "identity-host.coordinationShared" $scope }}
-{{- if and $shared (not $scope.existingSecret) }}
-{{- fail (printf "%s.existingSecret must name the Secret that holds the connection string of the %s provider." .path $scope.provider) }}
+{{- if and $scope.existingSecret $parts.existingSecret }}
+{{- fail (printf "%s.existingSecret and %s.parts.existingSecret are both set: name the Secret that holds the connection string or the Secret that holds its parts, not both." .path .path) }}
 {{- end }}
-{{- if and (not $shared) $scope.existingSecret }}
-{{- fail (printf "%s.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path) }}
+{{- if and $shared (not $scope.existingSecret) (not $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret must name the Secret that holds the connection string of the %s provider, or %s.parts.existingSecret the Secret that holds its parts." .path $scope.provider .path) }}
+{{- end }}
+{{- if and (not $shared) (or $scope.existingSecret $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret or %s.parts.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path .path) }}
+{{- end }}
+{{- if $parts.existingSecret }}
+{{- if not $parts.hostKey }}
+{{- fail (printf "%s.parts.hostKey must name the key that holds the host in the Secret." .path) }}
+{{- end }}
+{{- if eq $scope.provider "postgresql" }}
+{{- range $part := list (list "database" "databaseKey") (list "user" "usernameKey") (list "password" "passwordKey") }}
+{{- if not (index $parts (last $part)) }}
+{{- fail (printf "%s.parts.%s must name the key that holds the %s in the Secret: the postgresql provider needs it." $.path (last $part) (first $part)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (eq $scope.provider "resp") $parts.databaseKey }}
+{{- fail (printf "%s.parts.databaseKey is set, but the resp provider takes no database." .path) }}
+{{- end }}
 {{- end }}
 {{- end }}
 

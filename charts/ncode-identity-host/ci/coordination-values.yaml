@@ -1,5 +1,5 @@
-# A release whose server keeps its coordination in PostgreSQL and whose management console keeps its own in Valkey,
-# each with replicas of its own and a connection-string Secret of its own.
+# A release whose server keeps its coordination in PostgreSQL, from the parts of a CloudNativePG cluster's Secret, and
+# whose management console keeps its own in Valkey, from a connection-string Secret, each with replicas of its own.
 replicaCount: 3
 image:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -26,7 +26,10 @@ migrations:
       existingSecret: identity-db-schema
 coordination:
   provider: postgresql
-  existingSecret: identity-coordination
+  parts:
+    existingSecret: identity-coordination
+    databaseKey: dbname
+    usernameKey: user
 secretProtection:
   rootKeyProvider: local
   local:

@@ -5,11 +5,11 @@
 # it, or its replicas would not share state — must fail to render. The pre-deploy migration Job must render unless
 # disabled (ADR-1180). The chart takes the database as a finished connection string or as the parts of a Postgres
 # operator's Secret, and refuses both for one connection (ADR-1509). Each host's coordination provider is in-process for
-# one replica, or a networked provider whose connection string a Secret holds (ADR-1510). The chart's management console
-# component is checked too: it must render on a host of its own that routes every path to the console, call the
-# management API at its authority's origin, stay opt-in (ADR-1458, ADR-1437), and hold its key rings in a key management
-# service under its own identity. A server remote key provider is registered only when enabled, with or without its
-# location (ADR-1485).
+# one replica, or a networked provider that connects with a connection string or with the parts of an operator's Secret,
+# never both (ADR-1510). The chart's management console component is checked too: it must render on a host of its own
+# that routes every path to the console, call the management API at its authority's origin, stay opt-in (ADR-1458,
+# ADR-1437), and hold its key rings in a key management service under its own identity. A server remote key provider is
+# registered only when enabled, with or without its location (ADR-1485).
 # The pods serve HTTPS only: the probes, the Service and the Ingress backend use it, a cert-manager Certificate issues
 # the certificate, and the chosen route verifies it (ADR-1504, ADR-1507). The pods can require the ingress controller's
 # client certificate, and the chart's ingress certificate and its Secret are checked. The cluster job installs the
@@ -140,6 +140,15 @@ jobs:
           refuse --set coordination.provider=redis --set coordination.existingSecret=identity-coordination
           refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.connectionStringKey=
           refuse --set coordination.unknownKey=x
+          # A networked provider connects with a connection string or with the parts of an operator's Secret, never
+          # both, and its parts name every key the provider needs (ADR-1510).
+          refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.parts.existingSecret=valkey
+          refuse --set coordination.parts.existingSecret=valkey
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.hostKey=
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.databaseKey=dbname
+          refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app
+          refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app --set coordination.parts.databaseKey=dbname --set coordination.parts.usernameKey=user --set coordination.parts.passwordKey=
+          refuse --set coordination.parts.unknownKey=x
           refuse --set secretProtection.rootKeyProvider=
           refuse --set secretProtection.rootKeyProvider=ephemeral
           refuse --set environment=Staging --set secretProtection.rootKeyProvider=
@@ -479,10 +488,21 @@ jobs:
             --show-only templates/deployment.yaml)
           expect "$shared" 'value: "resp"' 'name: ConnectionStrings__coordination' 'name: identity-coordination' \
             'key: "connection-string"'
+          # The parts of an operator's Secret reach the pods each from the key the release names, and a part without a
+          # key is not passed (ADR-1510).
+          parts=$(helm template release "$CHART" --values "$CHART/ci/single-replica-values.yaml" \
+            --set coordination.provider=resp --set coordination.parts.existingSecret=valkey \
+            --set coordination.parts.usernameKey=username --show-only templates/deployment.yaml)
+          expect "$parts" 'value: "resp"' 'name: CoordinationConnection__Host' 'name: CoordinationConnection__Username' \
+            'name: CoordinationConnection__Password' 'name: valkey' 'key: "username"'
+          reject "$parts" 'ConnectionStrings__coordination' 'CoordinationConnection__Port' \
+            'CoordinationConnection__Name'
           # The management console reads its own provider and Secret, never the server's.
           server=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
             --show-only templates/deployment.yaml)
-          expect "$server" 'value: "postgresql"' 'name: identity-coordination'
+          expect "$server" 'value: "postgresql"' 'name: identity-coordination' 'name: CoordinationConnection__Name' \
+            'key: "dbname"'
+          reject "$server" 'ConnectionStrings__coordination'
           console=$(helm template release "$CHART" --values "$CHART/ci/coordination-values.yaml" \
             --show-only templates/management-console-deployment.yaml)
           expect "$console" 'value: "resp"' 'name: console-coordination'
@@ -866,6 +886,7 @@ jobs:
           # The console's coordination takes the server's values, with a provider and a Secret of its own (ADR-1510).
           refuse --set managementConsole.coordination.provider=resp
           refuse --set managementConsole.coordination.existingSecret=console-coordination
+          refuse --set managementConsole.coordination.parts.existingSecret=console-valkey
           # Every path of the console's host reaches the console; the server answers only at its own hosts (ADR-1437).
           ingress=$(helm template release "$CHART" --values "$base" --show-only templates/management-console-ingress.yaml)
           if grep -q 'path: /api' <<< "$ingress" || grep -Eq 'name: release-ncode-identity-host$' <<< "$ingress"; then

@@ -212,14 +212,25 @@ migrations:
 # Coordination (ADR-1510, ADR-1554): the provider that holds the state every replica sees, such as single-use records,
 # counters and claims. in-process keeps it in the pod, so the release runs one replica; resp, a Valkey server, and
 # postgresql, a PostgreSQL database, share it between replicas and connect with the connection string in
-# existingSecret. More than one replica requires resp or postgresql.
+# existingSecret or the parts in parts.existingSecret. More than one replica requires resp or postgresql.
 coordination:
   # Coordination:Provider: in-process, resp or postgresql.
   provider: in-process
-  # A Secret holding ConnectionStrings:coordination under connectionStringKey. Required by resp and postgresql, and
-  # refused with in-process, which connects to nothing.
+  # A Secret holding ConnectionStrings:coordination under connectionStringKey. resp and postgresql require it or
+  # parts.existingSecret, never both, and in-process, which connects to nothing, refuses both.
   existingSecret: ""
   connectionStringKey: connection-string
+  # The parts of a Valkey or PostgreSQL operator's Secret (CoordinationConnection), each under the key its *Key value
+  # names; an empty key passes no part. The host assembles them into a connection that uses TLS and verifies the
+  # server's certificate. hostKey is required; postgresql also requires databaseKey, usernameKey and passwordKey, such
+  # as dbname, user and password for a CloudNativePG cluster's <cluster>-app Secret; resp takes no databaseKey.
+  parts:
+    existingSecret: ""
+    hostKey: host
+    portKey: ""
+    databaseKey: ""
+    usernameKey: ""
+    passwordKey: password
 
 # The AWS identity of the host's pods. One IAM role serves every AWS service a pod calls, such as AWS KMS under
 # secretProtection and Amazon SES under mail.
@@ -648,6 +659,13 @@ managementConsole:
     provider: in-process
     existingSecret: ""
     connectionStringKey: connection-string
+    parts:
+      existingSecret: ""
+      hostKey: host
+      portKey: ""
+      databaseKey: ""
+      usernameKey: ""
+      passwordKey: password
   # The console's serving certificate: a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt, or empty for a
   # cert-manager Certificate from the issuer of backendTls.certManager.
   backendTls:

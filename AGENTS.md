@@ -495,6 +495,10 @@ already the conventional commit subject the squash merge takes, so `pr-format` i
 template's shipped text are fixed in the template's public repository, so `template-feedback` is
 `NCodeGroup/project-template`.
 
+No run lands a pull request whose description has a `Hold:` line. `/ship-plan` writes one for each check a plan leaves
+to a person before the merge, and that person makes the check, marks the pull request ready and merges it
+(project-template ADR-0943).
+
 - integrate: pull-request
 - release: tag+release
 - changelog: CHANGELOG.md

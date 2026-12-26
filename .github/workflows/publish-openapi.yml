@@ -159,8 +159,22 @@ jobs:
           } else {
             Push-Location artifacts/openapi
             try {
-              oras push "ghcr.io/$($repository):$env:VERSION" --artifact-type application/vnd.oai.openapi+json v1.json:application/vnd.oai.openapi+json | Out-Host
-              if ($LASTEXITCODE) { throw "oras push failed with exit code $LASTEXITCODE for $repository." }
+              # A failed push is tried again, $maxTries tries in all, reading the registry before each later try, since a
+              # push that failed may still have stored the version: that read is what makes a resend safe. The template's
+              # publish-image.yml and publish-chart.yml retry their pushes in loops of the same shape.
+              $maxTries = 3
+              $delaySeconds = 15
+              foreach ($try in 1..$maxTries) {
+                if ($try -gt 1) {
+                  Start-Sleep -Seconds ($delaySeconds * ($try - 1) + (Get-Random -Maximum 5))
+                  $digest = & ./build/registry-tag-digest.ps1 -Repository $repository -Tag $env:VERSION -Username $env:ACTOR -Token $env:GH_TOKEN
+                  if ($digest) { "$($repository):$env:VERSION is in the registry after try $($try - 1), at ${digest}."; break }
+                }
+                oras push "ghcr.io/$($repository):$env:VERSION" --artifact-type application/vnd.oai.openapi+json v1.json:application/vnd.oai.openapi+json | Out-Host
+                if (-not $LASTEXITCODE) { break }
+                if ($try -eq $maxTries) { throw "oras push failed with exit code $LASTEXITCODE for $repository, $maxTries times." }
+                "oras push failed with exit code $LASTEXITCODE for $($repository):${env:VERSION}: reading the registry again before try $($try + 1) of $maxTries."
+              }
             }
             finally {
               Pop-Location

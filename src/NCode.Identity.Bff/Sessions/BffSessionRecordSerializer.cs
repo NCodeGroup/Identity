@@ -61,10 +61,9 @@ internal static class BffSessionRecordSerializer
         {
             var span = memory.Span;
             span[0] = FormatVersion;
-            var lengthSpan = span.Slice(sizeof(byte), sizeof(int));
-            BinaryPrimitives.WriteInt32BigEndian(lengthSpan, metadataSpan.Length);
-            metadataSpan.CopyTo(span[HeaderLength..]);
-            protectedPayload.CopyTo(span[(HeaderLength + metadataSpan.Length)..]);
+            var writer = span[sizeof(byte)..].GetFixedBufferWriter();
+            LengthPrefixed.Write(metadataSpan, ref writer);
+            BufferWriter.Write(ref writer, protectedPayload);
         }
         catch
         {

@@ -126,7 +126,7 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     {
         var inner = Provider.GetRequiredService<ITransactionService>();
         var executed = new List<RecordTransaction>();
-        var transactions = new Mock<ITransactionService>();
+        var transactions = CreateStrictMock<ITransactionService>();
         transactions
             .Setup(x =>
                 x.ExecuteAsync(
@@ -145,7 +145,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
                     executed.Add(transaction);
                     return inner.ExecuteAsync(transaction, options, token);
                 }
-            );
+            )
+            .Verifiable();
         var records = Provider.GetRequiredService<IRecordService>();
         var hostOptions = BffCoordination.CreateHostOptions();
         var store = new DefaultBffSessionStore(records, transactions.Object, hostOptions, Time);
@@ -421,6 +422,32 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemoveAsync_CalledConcurrentlyForOneSession_ReportsRemovedToExactlyOneCaller()
+    {
+        await CreateAsync(Store, "store-key", null, CancellationToken.None);
+        var record = CreateRecord();
+
+        var first = Store
+            .RemoveAsync("store-key", record.Metadata, CancellationToken.None)
+            .AsTask();
+        var second = Store
+            .RemoveAsync("store-key", record.Metadata, CancellationToken.None)
+            .AsTask();
+        var results = await Task.WhenAll(first, second);
+
+        var removedCount = results.Count(removed => removed);
+        var result = await Store.GetAsync("store-key", CancellationToken.None);
+        var bySessionId = await Store.FindBySessionIdAsync(Issuer, "sid-1", CancellationToken.None);
+        var bySubject = await Store.FindBySubjectAsync(Issuer, "sub-1", CancellationToken.None);
+        var byClient = await Store.FindByClientAsync(Client, CancellationToken.None);
+        Assert.Equal(1, removedCount);
+        Assert.Null(result);
+        Assert.Empty(bySessionId);
+        Assert.Empty(bySubject);
+        Assert.Empty(byClient);
+    }
+
+    [Fact]
     public async Task RemoveAsync_Present_RemovesTheRecordAndEveryEntryInOneTransaction()
     {
         await CreateAsync(Store, "store-key", null, CancellationToken.None);
@@ -523,8 +550,10 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
         var bySubject = await Store.FindBySubjectAsync(Issuer, "sub-1", CancellationToken.None);
         var byClient = await Store.FindByClientAsync(Client, CancellationToken.None);
 
-        Assert.Equal(expected, Sorted(bySubject));
-        Assert.Equal(expected, Sorted(byClient));
+        var subjectKeys = Sorted(bySubject);
+        var clientKeys = Sorted(byClient);
+        Assert.Equal(expected, subjectKeys);
+        Assert.Equal(expected, clientKeys);
     }
 
     [Fact]

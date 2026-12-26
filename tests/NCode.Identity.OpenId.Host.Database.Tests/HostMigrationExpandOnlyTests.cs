@@ -10,6 +10,8 @@ public sealed class HostMigrationExpandOnlyTests
 {
     public static TheoryData<string> HostMigrations => HostMigrationCatalog.GetNames();
 
+    #region Expand-Only Tests
+
     [Theory]
     [MemberData(nameof(HostMigrations))]
     public void HostMigration_WhenChecked_KeepsThePreviousReleaseWorking(string migrationName)
@@ -17,10 +19,10 @@ public sealed class HostMigrationExpandOnlyTests
         var migration = HostMigrationCatalog.Create(migrationName);
 
         var violations = ExpandOnlyRule.Check(migration);
+        var violationText = string.Join(" ", violations);
 
-        Assert.True(
-            violations.Count == 0,
-            $"{migrationName}: {string.Join(" ", violations)} See ADR-1180."
-        );
+        Assert.True(violations.Count == 0, $"{migrationName}: {violationText} See ADR-1180.");
     }
+
+    #endregion
 }

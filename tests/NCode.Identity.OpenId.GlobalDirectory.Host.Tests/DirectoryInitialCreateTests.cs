@@ -88,11 +88,9 @@ public sealed class DirectoryInitialCreateTests
         var migration = CreateMigration(migrationName);
 
         var violations = ExpandOnlyRule.Check(migration);
+        var violationText = string.Join(" ", violations);
 
-        Assert.True(
-            violations.Count == 0,
-            $"{migrationName}: {string.Join(" ", violations)} See ADR-1180."
-        );
+        Assert.True(violations.Count == 0, $"{migrationName}: {violationText} See ADR-1180.");
     }
 
     #endregion

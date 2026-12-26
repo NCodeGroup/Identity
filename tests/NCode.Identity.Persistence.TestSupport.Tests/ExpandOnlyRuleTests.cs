@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
-namespace NCode.Identity.Persistence.TestSupport.Tests;
+namespace NCode.Identity.Persistence.Tests;
 
 public sealed class ExpandOnlyRuleTests
 {

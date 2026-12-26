@@ -7,6 +7,8 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.KeyMaterial;
+using NCode.Secrets.Keys;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
@@ -16,17 +18,17 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The public key is read once, when the wrapper is created, from the PEM file that the recovery options name. The
-/// key must be an RSA public key in the <c>PUBLIC KEY</c> (SubjectPublicKeyInfo) format whose modulus is at least
-/// 3072 bits. A PEM that holds any other kind of key, including a private key, is refused so that the private half
-/// of the recovery key is never deployed.
+/// The public key is read once, when the wrapper is created, from the PEM file that the recovery options name, and
+/// <see cref="ISecretKeyFactory"/> holds it as an <see cref="RsaSecretKey"/>. The key must be an RSA public key in the
+/// <c>PUBLIC KEY</c> (SubjectPublicKeyInfo) format whose modulus is at least 3072 bits. A PEM that holds any other kind
+/// of key, including a private key, is refused so that the private half of the recovery key is never deployed.
 /// </para>
 /// <para>
 /// When the options disable recovery or do not configure a key, no recovery key is loaded and nothing is wrapped.
 /// </para>
 /// </remarks>
 // See ADR-1235.
-internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
+internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
 {
     /// <summary>
     /// The name that <see cref="Name"/> reports. The name is never persisted or configured, because the recovery
@@ -41,11 +43,7 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
 
     private const int MinimumModulusBits = 3072;
 
-    // The DER overhead of a SubjectPublicKeyInfo that holds an RSA public key is below 64 bytes, and the public
-    // exponent of a valid key is shorter than its modulus.
-    private const int SubjectPublicKeyInfoOverheadBytes = 64;
-
-    private RSA? PublicKey { get; }
+    private RsaSecretKey? PublicKey { get; }
 
     // The size of an RSA-OAEP ciphertext, which equals the size of the modulus.
     private int WrappedSizeBytes { get; }
@@ -63,21 +61,25 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
     /// that the options configure, if any.
     /// </summary>
     /// <param name="options">The options that configure the recovery key.</param>
+    /// <param name="secretKeyFactory">The factory that holds the recovery public key.</param>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the options both disable recovery and name a public key, or when the configured public key cannot
     /// be read or is not an RSA public key of at least 3072 bits.
     /// </exception>
-    public RecoveryKeyWrapper(IOptions<SecretProtectionOptions> options)
-        : this(LoadPublicKey(options.Value.Recovery)) { }
+    public RecoveryKeyWrapper(
+        IOptions<SecretProtectionOptions> options,
+        ISecretKeyFactory secretKeyFactory
+    )
+        : this(LoadPublicKey(options.Value.Recovery, secretKeyFactory)) { }
 
-    private RecoveryKeyWrapper(RSA? publicKey)
+    private RecoveryKeyWrapper(RsaSecretKey? publicKey)
     {
         PublicKey = publicKey;
 
         if (publicKey is not null)
         {
             RecoveryKeyId = ComputeRecoveryKeyId(publicKey);
-            WrappedSizeBytes = (publicKey.KeySize + 7) / 8;
+            WrappedSizeBytes = publicKey.KeySizeBytes;
             WrappedLength = BinaryTextEncoding.GetEncodedLength(
                 WrappedSizeBytes,
                 BinaryTextFormat.Base64UrlStrict
@@ -88,14 +90,15 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
     /// <summary>
     /// Creates a wrapper over the RSA public key in the specified PEM text.
     /// </summary>
+    /// <param name="secretKeyFactory">The factory that holds the recovery public key.</param>
     /// <param name="pem">The PEM text of an RSA public key with the <c>PUBLIC KEY</c> label.</param>
     /// <returns>The new wrapper.</returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the text is not an RSA public key of at least 3072 bits.
     /// </exception>
-    internal static RecoveryKeyWrapper FromPem(string pem)
+    internal static RecoveryKeyWrapper FromPem(ISecretKeyFactory secretKeyFactory, string pem)
     {
-        var publicKey = ImportPublicKey(pem);
+        var publicKey = ImportPublicKey(secretKeyFactory, pem);
         return new(publicKey);
     }
 
@@ -206,19 +209,7 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
             out Span<byte> wrapped
         );
 
-        if (
-            !PublicKey.TryEncrypt(
-                masterKey,
-                wrapped,
-                RSAEncryptionPadding.OaepSHA256,
-                out var bytesWritten
-            )
-        )
-        {
-            throw new CryptographicException(
-                "The master key could not be wrapped under the recovery key."
-            );
-        }
+        var bytesWritten = PublicKey.Encrypt(masterKey, wrapped, RSAEncryptionPadding.OaepSHA256);
 
         var chars = destination.GetSpan(WrappedLength);
         if (
@@ -238,15 +229,10 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
         destination.Advance(charsWritten);
     }
 
-    /// <summary>
-    /// Disposes the recovery public key, when one is loaded.
-    /// </summary>
-    public void Dispose()
-    {
-        PublicKey?.Dispose();
-    }
-
-    private static RSA? LoadPublicKey(RecoveryKeyOptions recovery)
+    private static RsaSecretKey? LoadPublicKey(
+        RecoveryKeyOptions recovery,
+        ISecretKeyFactory secretKeyFactory
+    )
     {
         var path = recovery.PublicKeyPath;
         if (string.IsNullOrWhiteSpace(path))
@@ -284,28 +270,29 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
             );
         }
 
-        return ImportPublicKey(pem);
+        return ImportPublicKey(secretKeyFactory, pem);
     }
 
-    internal static string ComputeRecoveryKeyId(RSA publicKey)
+    /// <summary>
+    /// Computes the identifier of a recovery key from its public half.
+    /// </summary>
+    /// <param name="recoveryKey">The recovery key, its public half or the whole key.</param>
+    /// <returns>The base64url-encoded SHA-256 digest of the key's SubjectPublicKeyInfo.</returns>
+    internal static string ComputeRecoveryKeyId(AsymmetricSecretKey recoveryKey)
     {
-        var capacity = ((publicKey.KeySize + 7) / 8 * 2) + SubjectPublicKeyInfoOverheadBytes;
-        using var lease = BufferFactory.Rent(capacity, isSensitive: false, out Span<byte> buffer);
-        if (!publicKey.TryExportSubjectPublicKeyInfo(buffer, out var bytesWritten))
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        if (!recoveryKey.TryComputeSubjectPublicKeyInfoHash(HashAlgorithmName.SHA256, hash, out _))
         {
             throw new InvalidOperationException(
-                "The recovery public key could not be exported to compute its identifier."
+                "The identifier of the recovery key could not be computed."
             );
         }
-
-        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(buffer[..bytesWritten], hash);
 
         // The identifier is persisted with each wrapped master key, which makes it a storage boundary.
         return BinaryTextEncoding.EncodeToString(hash, BinaryTextFormat.Base64UrlStrict);
     }
 
-    private static RSA ImportPublicKey(string pem)
+    private static RsaSecretKey ImportPublicKey(ISecretKeyFactory secretKeyFactory, string pem)
     {
         if (
             !PemEncoding.TryFind(pem, out var fields)
@@ -318,49 +305,31 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper, IDisposable
             );
         }
 
-        var base64 = pem.AsSpan()[fields.Base64Data];
-        var capacity = (base64.Length / 4 * 3) + 3;
-        using var lease = BufferFactory.Rent(capacity, isSensitive: false, out Span<byte> buffer);
-        if (
-            !BinaryTextEncoding.IsValid(base64, BinaryTextFormat.Base64)
-            || !BinaryTextEncoding.TryDecode(
-                base64,
-                BinaryTextFormat.Base64,
-                buffer,
-                out var bytesWritten
-            )
-        )
+        RsaSecretKey publicKey;
+        try
+        {
+            // The platform reads the PEM block, and the factory holds its public key.
+            var block = pem.AsSpan()[fields.Location];
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(block);
+            publicKey = secretKeyFactory.CreateRsaPublicKey(default, rsa);
+        }
+        catch (CryptographicException exception)
         {
             throw new InvalidOperationException(
                 $"The recovery key must be an RSA public key in PEM format with the '{PublicKeyLabel}' label; "
-                    + "its Base64 data is not valid."
+                    + "its data is not a valid RSA public key.",
+                exception
             );
         }
 
-        var subjectPublicKeyInfo = buffer[..bytesWritten];
-
-        var rsa = RSA.Create();
-        var succeeded = false;
-        try
+        if (publicKey.KeySizeBits < MinimumModulusBits)
         {
-            rsa.ImportSubjectPublicKeyInfo(subjectPublicKeyInfo, out _);
-
-            if (rsa.KeySize < MinimumModulusBits)
-            {
-                throw new InvalidOperationException(
-                    $"The recovery key must be at least {MinimumModulusBits} bits but it is {rsa.KeySize} bits."
-                );
-            }
-
-            succeeded = true;
-            return rsa;
+            throw new InvalidOperationException(
+                $"The recovery key must be at least {MinimumModulusBits} bits but it is {publicKey.KeySizeBits} bits."
+            );
         }
-        finally
-        {
-            if (!succeeded)
-            {
-                rsa.Dispose();
-            }
-        }
+
+        return publicKey;
     }
 }

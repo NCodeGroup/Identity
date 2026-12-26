@@ -3,11 +3,15 @@
 
 using System.Buffers;
 using System.Security.Cryptography;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class RecoveryKeyUnwrapperTests
+public class RecoveryKeyUnwrapperTests(SecretKeyFactoryFixture fixture)
+    : IClassFixture<SecretKeyFactoryFixture>
 {
+    private ISecretKeyFactory SecretKeyFactory { get; } = fixture.SecretKeyFactory;
+
     private static string Wrap(RecoveryKeyWrapper wrapper, byte[] masterKey)
     {
         var writer = new ArrayBufferWriter<char>();
@@ -21,7 +25,7 @@ public class RecoveryKeyUnwrapperTests
     public void FromPem_TextWithoutPem_ThrowsNamingTheLabel()
     {
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyUnwrapper.FromPem("not a pem")
+            RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, "not a pem")
         );
 
         Assert.Contains("PRIVATE KEY", exception.Message);
@@ -33,7 +37,7 @@ public class RecoveryKeyUnwrapperTests
         using var rsa = RSA.Create(3072);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyUnwrapper.FromPem(rsa.ExportSubjectPublicKeyInfoPem())
+            RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, rsa.ExportSubjectPublicKeyInfoPem())
         );
 
         Assert.Contains("PRIVATE KEY", exception.Message);
@@ -48,7 +52,7 @@ public class RecoveryKeyUnwrapperTests
         var corrupt = string.Concat(pem.AsSpan(0, index), "*", pem.AsSpan(index + 1));
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyUnwrapper.FromPem(corrupt)
+            RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, corrupt)
         );
 
         Assert.Contains("PRIVATE KEY", exception.Message);
@@ -60,7 +64,7 @@ public class RecoveryKeyUnwrapperTests
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyUnwrapper.FromPem(ecdsa.ExportPkcs8PrivateKeyPem())
+            RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, ecdsa.ExportPkcs8PrivateKeyPem())
         );
 
         Assert.IsAssignableFrom<CryptographicException>(exception.InnerException);
@@ -72,7 +76,7 @@ public class RecoveryKeyUnwrapperTests
         using var rsa = RSA.Create(2048);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyUnwrapper.FromPem(rsa.ExportPkcs8PrivateKeyPem())
+            RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, rsa.ExportPkcs8PrivateKeyPem())
         );
 
         Assert.Contains("3072", exception.Message);
@@ -83,9 +87,15 @@ public class RecoveryKeyUnwrapperTests
     public void FromPem_A3072BitKey_HasTheRecoveryKeyIdOfItsPublicKey()
     {
         using var rsa = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(rsa.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportSubjectPublicKeyInfoPem()
+        );
 
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(rsa.ExportPkcs8PrivateKeyPem());
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportPkcs8PrivateKeyPem()
+        );
 
         Assert.Equal(wrapper.RecoveryKeyId, unwrapper.RecoveryKeyId);
     }
@@ -98,8 +108,14 @@ public class RecoveryKeyUnwrapperTests
     public void Unwrap_ACopyWrappedUnderThisKey_WritesTheMasterKey()
     {
         using var rsa = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(rsa.ExportSubjectPublicKeyInfoPem());
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(rsa.ExportPkcs8PrivateKeyPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportSubjectPublicKeyInfoPem()
+        );
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportPkcs8PrivateKeyPem()
+        );
         var masterKey = RandomNumberGenerator.GetBytes(SecretProtectionFormat.MasterKeySizeBytes);
         var copy = Wrap(wrapper, masterKey);
         var destination = new ArrayBufferWriter<byte>();
@@ -114,8 +130,14 @@ public class RecoveryKeyUnwrapperTests
     {
         using var rsa = RSA.Create(3072);
         using var other = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(other.ExportSubjectPublicKeyInfoPem());
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(rsa.ExportPkcs8PrivateKeyPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            other.ExportSubjectPublicKeyInfoPem()
+        );
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportPkcs8PrivateKeyPem()
+        );
         var copy = Wrap(
             wrapper,
             RandomNumberGenerator.GetBytes(SecretProtectionFormat.MasterKeySizeBytes)
@@ -130,7 +152,10 @@ public class RecoveryKeyUnwrapperTests
     public void Unwrap_NullDestination_ThrowsArgumentNull()
     {
         using var rsa = RSA.Create(3072);
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(rsa.ExportPkcs8PrivateKeyPem());
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            rsa.ExportPkcs8PrivateKeyPem()
+        );
 
         Assert.Throws<ArgumentNullException>(() => unwrapper.Unwrap("copy", null!));
     }

@@ -281,16 +281,9 @@ internal class AwsKmsKeyWrapper(
 
         var text = wrappedKey.Ciphertext;
 
-        var byteCount = WrappedKeyCiphertext.GetByteCount(text);
-        using var ciphertextLease = BufferFactory.Rent(
-            byteCount,
-            isSensitive: false,
-            out Memory<byte> ciphertext
-        );
+        using var ciphertextLease = WrappedKeyCiphertext.Rent(text, out var ciphertext);
 
-        var written = WrappedKeyCiphertext.Decode(text, ciphertext.Span);
-
-        using var ciphertextStream = CreateStream(ciphertext, written);
+        using var ciphertextStream = CreateStream(ciphertext, ciphertext.Length);
         var request = new DecryptRequest
         {
             KeyId = keyId,

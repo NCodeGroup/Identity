@@ -101,13 +101,7 @@ internal sealed class RecoveryKeyUnwrapper
     {
         ArgumentNullException.ThrowIfNull(destination);
 
-        var wrappedSize = WrappedKeyCiphertext.GetByteCount(ciphertext);
-        using var wrappedLease = BufferFactory.Rent(
-            wrappedSize,
-            isSensitive: false,
-            out Span<byte> wrapped
-        );
-        WrappedKeyCiphertext.Decode(ciphertext, wrapped);
+        using var wrappedLease = WrappedKeyCiphertext.Rent(ciphertext, out var wrapped);
 
         using var plaintextLease = BufferFactory.Rent(
             PrivateKey.KeySizeBytes,
@@ -115,7 +109,7 @@ internal sealed class RecoveryKeyUnwrapper
             out Span<byte> plaintext
         );
         using var rsa = PrivateKey.ExportRSA();
-        var bytesWritten = rsa.Decrypt(wrapped, plaintext, RSAEncryptionPadding.OaepSHA256);
+        var bytesWritten = rsa.Decrypt(wrapped.Span, plaintext, RSAEncryptionPadding.OaepSHA256);
 
         destination.Write(plaintext[..bytesWritten]);
     }

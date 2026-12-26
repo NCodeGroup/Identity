@@ -343,8 +343,8 @@ internal class AzureKeyVaultKeyWrapper(
 
         // The SDK demands an array of exactly the ciphertext's length.
         var text = wrappedKey.Ciphertext;
-        var ciphertext = new byte[WrappedKeyCiphertext.GetByteCount(text)];
-        WrappedKeyCiphertext.Decode(text, ciphertext);
+        using var ciphertextLease = WrappedKeyCiphertext.Rent(text, out var decoded);
+        var ciphertext = decoded.ToArray();
 
         UnwrapResult result;
         try

@@ -133,20 +133,14 @@ internal static class AesGcmKeyWrap
     )
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        var wrappedSize = WrappedKeyCiphertext.GetByteCount(ciphertext);
-        if (wrappedSize < MinimumWrappedSizeBytes)
+        using var lease = WrappedKeyCiphertext.Rent(ciphertext, out var decoded);
+        if (decoded.Length < MinimumWrappedSizeBytes)
         {
             throw new CryptographicException("The wrapped key is too short.");
         }
 
-        var keyLength = wrappedSize - MinimumWrappedSizeBytes;
-        using var lease = BufferFactory.Rent(
-            wrappedSize,
-            isSensitive: false,
-            out Span<byte> wrapped
-        );
-
-        WrappedKeyCiphertext.Decode(ciphertext, wrapped);
+        var wrapped = decoded.Span;
+        var keyLength = wrapped.Length - MinimumWrappedSizeBytes;
 
         var nonce = wrapped[..SecretProtectionFormat.NonceSizeBytes];
         var encrypted = wrapped.Slice(SecretProtectionFormat.NonceSizeBytes, keyLength);

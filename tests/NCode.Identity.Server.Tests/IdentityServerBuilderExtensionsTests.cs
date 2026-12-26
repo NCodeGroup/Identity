@@ -911,9 +911,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     #region AddFrontendBootstrap Tests
 
     [Fact]
-    public void AddFrontendBootstrap_BindsOptionsFromDefaultSection()
+    public async Task AddFrontendBootstrap_BindsOptionsFromDefaultSection()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?>
             {
                 ["Frontend:ClientId"] = "spa",
@@ -930,9 +930,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_BindsOptionsFromCustomSection()
+    public async Task AddFrontendBootstrap_BindsOptionsFromCustomSection()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?> { ["Ui:ClientId"] = "custom-spa" },
             sectionName: "Ui"
         );
@@ -941,9 +941,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_AppliesConfigureOverrideAfterBinding()
+    public async Task AddFrontendBootstrap_AppliesConfigureOverrideAfterBinding()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?> { ["Frontend:ClientId"] = "from-config" },
             configureOptions: o => o.ClientId = "from-code"
         );
@@ -952,20 +952,23 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_WhenSectionHasUnknownKey_Throws()
+    public async Task AddFrontendBootstrap_WhenSectionHasUnknownKey_Throws()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            ResolveOptions(new Dictionary<string, string?> { ["Frontend:ClientID2"] = "spa" })
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await ResolveOptionsAsync(
+                new Dictionary<string, string?> { ["Frontend:ClientID2"] = "spa" }
+            )
         );
 
         Assert.Contains("'Frontend'", exception.Message, StringComparison.Ordinal);
         Assert.Contains("'Frontend:ClientID2'", exception.Message, StringComparison.Ordinal);
     }
 
-    private FrontendBootstrapOptions ResolveOptions(
+    private async ValueTask<FrontendBootstrapOptions> ResolveOptionsAsync(
         Dictionary<string, string?> configurationData,
         string? sectionName = null,
-        Action<FrontendBootstrapOptions>? configureOptions = null
+        Action<FrontendBootstrapOptions>? configureOptions = null,
+        CancellationToken cancellationToken = default
     )
     {
         var configuration = new ConfigurationBuilder()

@@ -29,11 +29,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddDeveloperCors_WhenConfiguredOrigins_UsesThem()
+    public async Task AddDeveloperCors_WhenConfiguredOrigins_UsesThem()
     {
         string[] expected = ["https://app.example"];
 
-        var policy = ResolvePolicy(expected);
+        var policy = await ResolvePolicyAsync(expected);
 
         Assert.Equal(expected, policy.Origins);
     }
@@ -44,9 +44,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     [InlineData("https://*.example.com")]
     [InlineData("*")]
     [InlineData("app.example.com")]
-    public void AddDeveloperCors_WhenOriginCanNeverMatch_Throws(string origin)
+    public async Task AddDeveloperCors_WhenOriginCanNeverMatch_Throws(string origin)
     {
-        var exception = Assert.Throws<OptionsValidationException>(() => ResolvePolicy([origin]));
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ResolvePolicyAsync([origin])
+        );
 
         Assert.Contains(
             $"Cors:AllowedOrigins:0 '{origin}'",
@@ -210,7 +212,10 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(configurationData).Build();
     }
 
-    private static CorsPolicy ResolvePolicy(string[] configuredOrigins)
+    private static async ValueTask<CorsPolicy> ResolvePolicyAsync(
+        string[] configuredOrigins,
+        CancellationToken cancellationToken = default
+    )
     {
         var configuration = CreateConfiguration(configuredOrigins);
 

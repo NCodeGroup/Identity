@@ -109,6 +109,45 @@ the pods mount at `/etc/ncode-identity/coordination-ca`; `postgresql` needs `dat
 local. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
+A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
+`connection-string`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  existingSecret: directory-coordination
+```
+
+The same release from a Valkey operator's Secret that holds `host` and `password`, with the authority that signs the
+server's certificate under `ca.crt` in the Secret `valkey-ca`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
+The same release on PostgreSQL, from the `coordination-app` Secret of a CloudNativePG cluster named `coordination` and
+the `ca.crt` of its `coordination-ca` Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: postgresql
+  parts:
+    existingSecret: coordination-app
+    portKey: port
+    databaseKey: dbname
+    usernameKey: user
+    caCertificates:
+      existingSecret: coordination-ca
+```
+
 A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such as a node drain, evict at most
 `podDisruptionBudget.maxUnavailable` of the directory's pods at a time, one by default, so a release of more than one
 replica keeps serving through it, while a single replica's eviction has downtime, as its update does.

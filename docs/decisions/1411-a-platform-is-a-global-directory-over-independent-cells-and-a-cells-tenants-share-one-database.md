@@ -275,11 +275,12 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   a publish, a retire or the re-pathing of a subtree, parses nothing, so a stored text that does not parse fails only
   the reads of its document, and the next publish repairs it. A `JsonElement` column would parse the text at every
   load of its row and fail that publish too.
-- The directory runs one replica with the `Recreate` strategy and keeps its coordination state on the in-process
-  provider, an accepted exception to points 4 and 5 of
-  [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md). Serving never calls
-  the directory (its point 13), so while it restarts only creating, deleting and moving tenants and teams answer `503`.
-  A second replica needs a networked coordination provider first.
+- The directory runs `replicaCount` replicas
+  ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)): one with
+  the `Recreate` strategy on the in-process coordination provider, an accepted exception to points 4 and 5 of
+  [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md), or a rolling update
+  whose replicas share their coordination state on a networked provider. Serving never calls the directory (its point
+  13), so while a single replica restarts only creating, deleting and moving tenants and teams answer `503`.
 - No cell calls another cell at run time. A workload cell authenticates and authorizes management requests from the
   authority and keys it replicated into its own database, so an outage of the control-plane cell or the directory
   leaves its management available; a change to authority reaches it within the publish latency plus one feed poll

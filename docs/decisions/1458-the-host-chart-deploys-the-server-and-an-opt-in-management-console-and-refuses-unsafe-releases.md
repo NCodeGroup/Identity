@@ -38,7 +38,7 @@ release the host or the console would refuse.**
 2. **Secrets are referenced, never passed.** The database connection (a finished connection string, or the parts of a
    Postgres operator's Secret,
    [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
-   the coordination provider's connection string (
+   the coordination provider's connection (a finished connection string, or the parts of an operator's Secret,
    [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)), the root
    key, previous root key and recovery Secrets or ConfigMap
    ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),

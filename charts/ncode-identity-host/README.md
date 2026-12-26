@@ -1664,6 +1664,45 @@ provider that `coordination.provider` names
   Secret. The pods mount it at `/etc/ncode-identity/coordination-ca` and receive its path as
   `CoordinationConnection__CaCertificatesPath`, and the host verifies the server against those authorities alone.
 
+A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
+`connection-string`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  existingSecret: identity-coordination
+```
+
+The same release from a Valkey operator's Secret that holds `host` and `password`, with the authority that signs the
+server's certificate under `ca.crt` in the Secret `valkey-ca`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
+The same release on PostgreSQL, from the `coordination-app` Secret of a CloudNativePG cluster named `coordination` and
+the `ca.crt` of its `coordination-ca` Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: postgresql
+  parts:
+    existingSecret: coordination-app
+    portKey: port
+    databaseKey: dbname
+    usernameKey: user
+    caCertificates:
+      existingSecret: coordination-ca
+```
+
 The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
 or name one it doesn't take, authorities in both a Secret and a ConfigMap or without the parts, and a Secret for
 `in-process`, which connects to nothing. `managementConsole.coordination` takes the same values for the console's own

@@ -1,12 +1,12 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using NCode.Identity.Coordination;
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.RateLimiting;

@@ -4,7 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using NCode.Coordination;
-using NCode.Identity.OpenId.Coordination;
+using NCode.Identity.Coordination;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Coordination;

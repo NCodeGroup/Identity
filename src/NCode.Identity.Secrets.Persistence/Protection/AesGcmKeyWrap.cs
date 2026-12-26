@@ -171,31 +171,14 @@ internal static class AesGcmKeyWrap
     /// that wrapped it.
     /// </summary>
     /// <param name="rootKey">The root key.</param>
-    /// <param name="destination">
-    /// The buffer that receives the base64url encoding of the SHA-256 hash of the root key, which must be at least
-    /// <see cref="FingerprintLength"/> characters long.
-    /// </param>
-    /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="destination"/> is shorter than <see cref="FingerprintLength"/>.
-    /// </exception>
-    public static void ComputeFingerprint(ReadOnlySpan<byte> rootKey, Span<char> destination)
+    /// <returns>
+    /// The base64url encoding of the SHA-256 hash of the root key, which is <see cref="FingerprintLength"/> characters
+    /// long.
+    /// </returns>
+    public static string ComputeFingerprint(ReadOnlySpan<byte> rootKey)
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(rootKey, hash);
-
-        if (
-            !BinaryTextEncoding.TryEncode(
-                hash,
-                BinaryTextFormat.Base64UrlStrict,
-                destination,
-                out _
-            )
-        )
-        {
-            throw new ArgumentException(
-                "The destination is too small to hold the fingerprint.",
-                nameof(destination)
-            );
-        }
+        return BinaryTextEncoding.EncodeToString(hash, BinaryTextFormat.Base64UrlStrict);
     }
 }

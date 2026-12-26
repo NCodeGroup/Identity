@@ -247,7 +247,7 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
     }
 
     [Fact]
-    public async Task RevokeAsync_WhenTheOtherKeyHasExpired_GeneratesOneActiveAtOnce()
+    public async Task RevokeAsync_WhenTheOtherKeyHasExpired_ReturnsTheGeneratedKeyAsTheReplacement()
     {
         var revoked = CreateSecret("old", Now.AddDays(-30));
         var expired = TenantKeyTestData.CreateSecret(
@@ -264,10 +264,8 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
 
         var result = await Revoker.RevokeAsync("old", CancellationToken.None);
 
-        Assert.True(
-            result.ReplacementKeyId == "fresh",
-            "an expired key is not the active key that keeps signing"
-        );
+        // An expired key is not the active key that keeps signing, so the revocation generates one.
+        Assert.Equal("fresh", result.ReplacementKeyId);
     }
 
     private async ValueTask AssertKeepsTheActiveKeyAsync(

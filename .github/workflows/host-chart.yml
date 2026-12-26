@@ -88,6 +88,19 @@ jobs:
             fi
           done
 
+      # A helper that renders nothing leaves a whitespace-only line where a template includes it with nindent, and
+      # every GitOps diff and kubectl diff of the release shows it, so each template guards such an include
+      # (.github/instructions/charts.instructions.md, issue #868).
+      - name: Render no whitespace-only line
+        run: |
+          for values in "$CHART"/ci/*-values.yaml; do
+            rendered=$(helm template release "$CHART" --values "$values")
+            if lines=$(grep -n -E '^[[:space:]]+$' <<< "$rendered"); then
+              echo "::error::$values renders a whitespace-only line, at line ${lines%%:*} of the release"
+              exit 1
+            fi
+          done
+
       - name: Refuse each unsafe release
         run: |
           base="$CHART/ci/single-replica-values.yaml"

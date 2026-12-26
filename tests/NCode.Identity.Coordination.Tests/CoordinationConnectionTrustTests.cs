@@ -20,9 +20,12 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
 
     private string WriteAuthorities(params IEnumerable<X509Certificate2> authorities)
     {
-        var path = Path.Combine(Folder.FullName, Guid.NewGuid().ToString("N") + ".pem");
-        var pem = string.Join('\n', authorities.Select(x => x.ExportCertificatePem()));
-        File.WriteAllText(path, pem, new UTF8Encoding(false, true));
+        var name = Guid.NewGuid().ToString("N");
+        var path = Path.Combine(Folder.FullName, name + ".pem");
+        var certificates = authorities.Select(x => x.ExportCertificatePem());
+        var pem = string.Join('\n', certificates);
+        var encoding = new UTF8Encoding(false, true);
+        File.WriteAllText(path, pem, encoding);
         return path;
     }
 
@@ -38,12 +41,14 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256);
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-        request.CertificateExtensions.Add(
-            new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true)
-        );
+        var constraints = new X509BasicConstraintsExtension(true, false, 0, true);
+        request.CertificateExtensions.Add(constraints);
+        var usage = new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true);
+        request.CertificateExtensions.Add(usage);
         var now = DateTimeOffset.UtcNow;
-        return request.CreateSelfSigned(now.AddMinutes(-5), now.AddHours(1));
+        var notBefore = now.AddMinutes(-5);
+        var notAfter = now.AddHours(1);
+        return request.CreateSelfSigned(notBefore, notAfter);
     }
 
     private static X509Certificate2 CreateServerCertificate(X509Certificate2 authority)
@@ -52,13 +57,16 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         var request = new CertificateRequest("CN=valkey", key, HashAlgorithmName.SHA256);
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName("valkey");
-        request.CertificateExtensions.Add(names.Build());
-        request.CertificateExtensions.Add(
-            new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false)
-        );
+        var nameExtension = names.Build();
+        request.CertificateExtensions.Add(nameExtension);
+        var serverAuth = new Oid("1.3.6.1.5.5.7.3.1");
+        var usages = new X509EnhancedKeyUsageExtension([serverAuth], false);
+        request.CertificateExtensions.Add(usages);
         var now = DateTimeOffset.UtcNow;
+        var notBefore = now.AddMinutes(-1);
+        var notAfter = now.AddMinutes(30);
         var serial = RandomNumberGenerator.GetBytes(8);
-        return request.Create(authority, now.AddMinutes(-1), now.AddMinutes(30), serial);
+        return request.Create(authority, notBefore, notAfter, serial);
     }
 
     private static RemoteCertificateValidationCallback ResolveRespValidation(string path)
@@ -79,7 +87,8 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         using var other = CreateAuthority("CN=other-ca");
         using var authority = CreateAuthority("CN=coordination-ca");
         using var server = CreateServerCertificate(authority);
-        var validation = ResolveRespValidation(WriteAuthorities(other, authority));
+        var path = WriteAuthorities(other, authority);
+        var validation = ResolveRespValidation(path);
 
         var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
 
@@ -92,7 +101,8 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         using var authority = CreateAuthority("CN=coordination-ca");
         using var other = CreateAuthority("CN=other-ca");
         using var server = CreateServerCertificate(authority);
-        var validation = ResolveRespValidation(WriteAuthorities(other));
+        var path = WriteAuthorities(other);
+        var validation = ResolveRespValidation(path);
 
         var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
 
@@ -104,7 +114,8 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
     {
         using var authority = CreateAuthority("CN=coordination-ca");
         using var server = CreateServerCertificate(authority);
-        var validation = ResolveRespValidation(WriteAuthorities(authority));
+        var path = WriteAuthorities(authority);
+        var validation = ResolveRespValidation(path);
 
         var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateNameMismatch);
 

@@ -38,7 +38,8 @@ public class CoordinationConnectionTests
 
         Assert.Null(connection.ConnectionString);
         var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
-        var endPoint = Assert.IsType<DnsEndPoint>(Assert.Single(options.EndPoints));
+        var singleEndPoint = Assert.Single(options.EndPoints);
+        var endPoint = Assert.IsType<DnsEndPoint>(singleEndPoint);
         Assert.Equal("valkey.example.com", endPoint.Host);
         Assert.Equal(6380, endPoint.Port);
         Assert.True(options.Ssl);
@@ -55,7 +56,8 @@ public class CoordinationConnectionTests
         var connection = CoordinationConnection.Resolve(configuration, "resp");
 
         var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
-        var endPoint = Assert.IsType<DnsEndPoint>(Assert.Single(options.EndPoints));
+        var singleEndPoint = Assert.Single(options.EndPoints);
+        var endPoint = Assert.IsType<DnsEndPoint>(singleEndPoint);
         Assert.Equal(6379, endPoint.Port);
         Assert.True(options.Ssl);
         Assert.Null(options.User);

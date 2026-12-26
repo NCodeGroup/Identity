@@ -174,14 +174,22 @@ internal sealed class CoordinationConnection
         var authorities = new X509Certificate2Collection();
         authorities.ImportFromPemFile(caCertificatesPath);
 
-        using var chain = new X509Chain();
-        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        chain.ChainPolicy.DisableCertificateDownloads = true;
-        chain.ChainPolicy.CustomTrustStore.AddRange(authorities);
+        try
+        {
+            using var chain = new X509Chain();
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            chain.ChainPolicy.DisableCertificateDownloads = true;
+            chain.ChainPolicy.CustomTrustStore.AddRange(authorities);
 
-        using var serverCertificate = new X509Certificate2(certificate);
-        return chain.Build(serverCertificate);
+            using var serverCertificate = new X509Certificate2(certificate);
+            return chain.Build(serverCertificate);
+        }
+        finally
+        {
+            foreach (var authority in authorities)
+                authority.Dispose();
+        }
     }
 
     /// <summary>

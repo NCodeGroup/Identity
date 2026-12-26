@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -24,36 +25,77 @@ internal class DefaultPersistedGrantService(
     // The attempts that a write which must not lose a race makes, each in a new unit of work. See ADR-1222.
     private const int MaxSaveAttempts = 3;
 
-    // This uses C# compiler's ability to refer to static data directly.
-    // For more information see https://vcsjones.dev/2019/02/01/csharp-readonly-span-bytes-static
-    private static ReadOnlySpan<char> TenantDelimiter => "~~";
+    // The bytes between the tenant identifier and the grant's key in the hashed input.
+    private static ReadOnlySpan<byte> TenantDelimiter => "~~"u8;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ICryptoService CryptoService { get; } = cryptoService;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IGrantPayloadProtector PayloadProtector { get; } = payloadProtector;
 
-    private static string GetHashInput(PersistedGrantId grantId)
+    /// <summary>
+    /// Hashes the UTF-8 bytes of the tenant identifier, the delimiter and the grant's key with SHA-256, the key's bytes
+    /// in a sensitive rental that is zeroed once hashed, and returns the hash as Base64.
+    /// </summary>
+    /// <param name="tenantId">The tenant identifier that scopes the grant.</param>
+    /// <param name="grantKey">The characters of the grant's key.</param>
+    /// <returns>The Base64 SHA-256 hash that keys the grant in storage.</returns>
+    // See ADR-1050.
+    private static string HashKey(string tenantId, ReadOnlySpan<char> grantKey)
     {
-        var tenantId = grantId.TenantId.AsSpan();
-        var grantKey = grantId.GrantKey.AsSpan();
-        return string.Concat(tenantId, TenantDelimiter, grantKey);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        using var tenantLease = SecureEncoding.UTF8.RentBytes(
+            tenantId,
+            isSensitive: false,
+            out Span<byte> tenantBytes
+        );
+        hash.AppendData(tenantBytes);
+
+        hash.AppendData(TenantDelimiter);
+
+        using var keyLease = SecureEncoding.UTF8.RentBytes(
+            grantKey,
+            isSensitive: true,
+            out Span<byte> keyBytes
+        );
+        hash.AppendData(keyBytes);
+
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        hash.GetHashAndReset(digest);
+        return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64);
     }
 
-    private string GetHashedKey(PersistedGrantId grantId)
+    private static PersistedGrantId CreateGrantId(
+        string tenantId,
+        string grantType,
+        ReadOnlySpan<char> grantKey
+    )
     {
-        var hashInput = GetHashInput(grantId);
-        return CryptoService.HashValue(hashInput, HashAlgorithmName.SHA256, BinaryEncodings.Base64);
-    }
-
-    /// <inheritdoc />
-    public PersistedGrantId CreateGrantId(string tenantId, string grantType, string grantKey) =>
-        new()
+        var hashedKey = HashKey(tenantId, grantKey);
+        return new PersistedGrantId
         {
             TenantId = tenantId,
             GrantType = grantType,
-            GrantKey = grantKey,
+            HashedKey = hashedKey,
         };
+    }
+
+    /// <inheritdoc />
+    public PersistedGrantId CreateGrantId(string tenantId, string grantType, string grantKey)
+    {
+        ArgumentNullException.ThrowIfNull(grantKey);
+        var characters = grantKey.AsSpan();
+        return CreateGrantId(tenantId, grantType, characters);
+    }
+
+    /// <inheritdoc />
+    public PersistedGrantId CreateGrantId(string tenantId, string grantType, Secret<char> grantKey)
+    {
+        ArgumentNullException.ThrowIfNull(grantKey);
+        var characters = grantKey.Reveal();
+        return CreateGrantId(tenantId, grantType, characters);
+    }
 
     /// <inheritdoc />
     public async ValueTask<string> AddAsync<TPayload>(
@@ -97,7 +139,7 @@ internal class DefaultPersistedGrantService(
     {
         var openIdEnvironment = openIdContext.Environment;
 
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         var expiresWhen = createdWhen + lifetime;
 
@@ -150,7 +192,7 @@ internal class DefaultPersistedGrantService(
         var openIdEnvironment = openIdContext.Environment;
 
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IGrantStore>();
@@ -201,7 +243,7 @@ internal class DefaultPersistedGrantService(
         var openIdEnvironment = openIdContext.Environment;
 
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IGrantStore>();
@@ -269,7 +311,7 @@ internal class DefaultPersistedGrantService(
     )
     {
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         for (var attempt = 1; ; attempt++)
         {
@@ -313,7 +355,7 @@ internal class DefaultPersistedGrantService(
     )
     {
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         for (var attempt = 1; ; attempt++)
         {
@@ -394,7 +436,7 @@ internal class DefaultPersistedGrantService(
         var utcNow = TimeProvider.GetUtcNowWithPrecisionInSeconds();
 
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         for (var attempt = 1; ; attempt++)
         {
@@ -447,7 +489,7 @@ internal class DefaultPersistedGrantService(
         var utcNow = TimeProvider.GetUtcNowWithPrecisionInSeconds();
 
         var replacedGrantType = replacedGrantId.GrantType;
-        var replacedHashedKey = GetHashedKey(replacedGrantId);
+        var replacedHashedKey = replacedGrantId.HashedKey;
 
         for (var attempt = 1; ; attempt++)
         {
@@ -684,7 +726,7 @@ internal class DefaultPersistedGrantService(
     )
     {
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IGrantStore>();
@@ -720,7 +762,7 @@ internal class DefaultPersistedGrantService(
     )
     {
         var grantType = grantId.GrantType;
-        var hashedKey = GetHashedKey(grantId);
+        var hashedKey = grantId.HashedKey;
 
         for (var attempt = 1; ; attempt++)
         {

@@ -62,7 +62,7 @@ public class DefaultRefreshTokenGrantHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.RefreshToken,
-            GrantKey = RefreshTokenValue,
+            HashedKey = RefreshTokenValue,
         };
 
     private static SecurityToken CreateSecurityToken(string tokenValue) =>

@@ -590,7 +590,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
@@ -681,7 +681,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
@@ -748,7 +748,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
@@ -819,7 +819,7 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>

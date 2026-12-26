@@ -1026,9 +1026,11 @@ managementConsole:
 
 The chart renders each remote key as `KeyRings__<ring>__RemoteKeys__<kid>__Provider`, `__KeyId`, `__Algorithm`,
 `__SecretType`, `__KeySizeBits` and `__Curve`, where `<ring>` is `mgmt-client` or `mgmt-dpop`. The console image
-registers the AWS KMS, Azure Key Vault and Google Cloud KMS providers without a key-creation location, and the console
-reads every key where the key's own identifier names, so the chart renders no
-`SecretProtection__RemoteKeyProviders__…` setting for it
+registers a provider only when its section exists, so for each vendor a console remote key names the chart renders that
+provider's section without a key-creation location: `SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix`,
+`SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix` or
+`SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix`, each `ncode-identity`. The console reads every key
+where the key's own identifier names it and creates none
 ([ADR-1474](../../docs/decisions/1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)).
 
 **Credentials.** The console has an identity of its own: `managementConsole.aws.webIdentity`, and under

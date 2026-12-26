@@ -1383,6 +1383,19 @@ The environment of the management console container.
 {{- include "identity-host.kmsCredentials.awsEnv" $credentials }}
 {{- include "identity-host.kmsCredentials.azureEnv" $credentials }}
 {{- include "identity-host.kmsCredentials.googleEnv" $credentials }}
+{{- /* The console registers a remote key provider only when its SecretProtection:RemoteKeyProviders section exists, so each service a remote key of the console names gets its section; the console creates and lists no key, so the prefix only names the application. */}}
+{{- if $credentials.awsKms }}
+- name: SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix
+  value: "ncode-identity"
+{{- end }}
+{{- if $credentials.azureKeyVault }}
+- name: SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix
+  value: "ncode-identity"
+{{- end }}
+{{- if $credentials.googleCloudKms }}
+- name: SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix
+  value: "ncode-identity"
+{{- end }}
 - name: ManagementConsole__ManagementApiUrl
   value: {{ include "identity-host.managementConsole.managementApiUrl" . | quote }}
 {{- if $console.cellConsole }}

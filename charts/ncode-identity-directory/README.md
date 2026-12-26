@@ -26,9 +26,9 @@ The chart takes no secret values. It references Secrets you create in the releas
   runtime role does not.
 - `database.runtimeRole`: the name of the runtime role, a value rather than a Secret. The migration Job grants the role
   access to the directory's tables.
-- `coordination.existingSecret`, for more than one replica: a Secret holding the connection string of the coordination
-  provider that `coordination.provider` names, `resp` for Valkey or `postgresql`, under the `connection-string` key; see
-  [Replicas](#replicas).
+- `coordination.existingSecret` or `coordination.parts.existingSecret`, for more than one replica: a Secret holding the
+  connection string of the coordination provider that `coordination.provider` names, `resp` for Valkey or `postgresql`,
+  under the `connection-string` key, or an operator's Secret holding its parts; see [Replicas](#replicas).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pod's serving certificate.
 - A router that reaches the pod over HTTPS: a Gateway API implementation with `BackendTLSPolicy`, Traefik, or another
@@ -98,9 +98,12 @@ The directory keeps the state every replica sees, such as its single-use records
 On `in-process`, the default, the chart runs one replica with the `Recreate` strategy: an update replaces the pod with
 downtime, and two pods never run at once. On `resp`, a Valkey server, or `postgresql`, a PostgreSQL database, the chart
 runs `replicaCount` replicas, passes the connection string that `coordination.existingSecret` holds under
-`coordination.connectionStringKey` (`connection-string` by default) as `ConnectionStrings__coordination`, and rolls an
-update out one new replica before an old one stops. Both providers refuse a connection without TLS to a server that
-isn't local. The decision is recorded in
+`coordination.connectionStringKey` (`connection-string` by default) as `ConnectionStrings__coordination`, or each part
+of the operator's Secret that `coordination.parts.existingSecret` names as a `CoordinationConnection__*` entry from the
+key its `hostKey`, `portKey`, `databaseKey`, `usernameKey` or `passwordKey` names, and rolls an update out one new
+replica before an old one stops. The directory assembles the parts into a connection that uses TLS and verifies the
+server's certificate; `postgresql` needs `databaseKey`, `usernameKey` and `passwordKey`, and `resp` takes no
+`databaseKey`. Both providers refuse a connection without TLS to a server that isn't local. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such as a node drain, evict at most
@@ -125,7 +128,8 @@ Rendering fails, before anything is applied, when:
   identifier of 1 to 63 lowercase letters, digits or hyphens;
 - `database.runtimeRole` is empty or is not a lower-case Postgres role name;
 - `replicaCount` is above 1 on the `in-process` coordination provider, `coordination.provider` is `resp` or `postgresql`
-  and `coordination.existingSecret` is empty, or it is `in-process` and `coordination.existingSecret` is set;
+  and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
+  `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
   `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets
   both forms, or leaves a required key empty;
@@ -184,7 +188,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `telemetry.otlpEndpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` of every pod. |
 | `database.existingSecret`, `.connectionStringKey`, `.parts.*`, `.runtimeRole` | The runtime role's connection, as a connection string or as the parts of a Postgres operator's Secret, and the role's name. |
 | `migrations.database.*` | The schema owner's connection, in the same two forms; an empty key falls back to the one under `database`. |
-| `coordination.provider`, `.existingSecret`, `.connectionStringKey` | `Coordination:Provider` and the Secret of a networked provider's `ConnectionStrings:coordination`, as [Replicas](#replicas) says. |
+| `coordination.provider`, `.existingSecret`, `.connectionStringKey`, `.parts.*` | `Coordination:Provider` and the Secret of a networked provider's `ConnectionStrings:coordination`, or of its parts, as [Replicas](#replicas) says. |
 | `migrations.backoffLimit`, `.activeDeadlineSeconds`, `.resources` | The migration Job. |
 | `aws.webIdentity.*` | The AWS identity through which the pod reaches AWS KMS keys. |
 | `azure.workloadIdentity.*` | The Azure workload identity through which the pod reaches Key Vault keys. |

@@ -450,11 +450,12 @@ anchor.
   `directory.clientId`, `directory.keyRing` and `directory.keys.*` give the cell its directory client, and `recovery.*`
   renders the break-glass commands as Jobs. The chart `ncode-identity-directory` deploys the directory with its
   `keyRing` and `keys`, the `controlPlane.*` values that pin the anchor, its own database Secret and a migration Job.
-  Each chart's `coordination.provider` and `coordination.existingSecret` name each host's coordination provider and the
-  Secret of its connection string. `backup.location` annotates the pods of each release and their migration Jobs with
-  `ncode.io/backup-location`, and `telemetry.otlpEndpoint` sets the OTLP endpoint, with `cell.name` and `cell.region` as
-  resource attributes on every pod, so a signal names its cell. The
-  [host chart README](../charts/ncode-identity-host/README.md#the-cell) lists every value.
+  Each chart's `coordination.provider` names each host's coordination provider, and `coordination.existingSecret` the
+  Secret of its connection string or `coordination.parts.existingSecret` an operator's Secret of its parts.
+  `backup.location` annotates the pods of each release and their migration Jobs with `ncode.io/backup-location`, and
+  `telemetry.otlpEndpoint` sets the OTLP endpoint, with `cell.name` and `cell.region` as resource attributes on every
+  pod, so a signal names its cell. The [host chart README](../charts/ncode-identity-host/README.md#the-cell) lists every
+  value.
 
 ## 3. Compute sizing
 

@@ -26,8 +26,9 @@ The chart takes no secret values. It references Secrets you create in the releas
 - `secretProtection.recovery.publicKeyConfigMap`: a ConfigMap holding the recovery public key under the
   `recovery-public.pem` key, so losing the root key does not lose every stored secret; see
   [Secret protection](#secret-protection).
-- `coordination.existingSecret`, for more than one replica: a Secret holding the connection string of the coordination
-  provider that `coordination.provider` names, `resp` for Valkey or `postgresql`, under the `connection-string` key; see
+- `coordination.existingSecret` or `coordination.parts.existingSecret`, for more than one replica: a Secret holding the
+  connection string of the coordination provider that `coordination.provider` names, `resp` for Valkey or `postgresql`,
+  under the `connection-string` key, or an operator's Secret holding its parts; see
   [Database and coordination](#database-and-coordination).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pods' serving certificate; see
@@ -63,6 +64,9 @@ can create the provider's schema for `postgresql`:
 kubectl create secret generic identity-coordination \
   --from-literal=connection-string='<host>:6379,password=<password>,ssl=true'
 ```
+
+A Valkey or PostgreSQL operator's own Secret needs no connection string: name it in `coordination.parts.existingSecret`
+instead; see [Coordination](#coordination).
 
 The setup token, as `setup.token.existingSecret` reads it, at least 32 characters:
 
@@ -968,7 +972,8 @@ adds the release's own cell as `<cell.managementUrl>/api`. The chart refuses `ce
 
 For more than one replica, set `managementConsole.coordination.provider` to `resp` or `postgresql` and
 `managementConsole.coordination.existingSecret` to a Secret that holds the console's own connection string under the
-`connection-string` key; see [Coordination](#coordination). Never name the server's Secret for the console.
+`connection-string` key, or `managementConsole.coordination.parts.existingSecret` to an operator's Secret that holds its
+parts; see [Coordination](#coordination). Never name the server's Secret for the console.
 
 Pass console settings such as `ManagementConsole__Branding__DisplayName` through `managementConsole.extraEnv`.
 
@@ -1522,7 +1527,8 @@ spec:
   `upgrade.cleanupOnFail` removes the resources the failed upgrade created.
 - `values` is the release's values, the same text as `ci/gitops-values.yaml`. The example runs one replica on the
   `in-process` coordination provider, so each update has a short outage ([Updates](#updates)). For a rolling update, set
-  `replicaCount` above 1, `coordination.provider` to `resp` or `postgresql` and `coordination.existingSecret`.
+  `replicaCount` above 1, `coordination.provider` to `resp` or `postgresql` and `coordination.existingSecret` or
+  `coordination.parts.existingSecret`.
 
 ### Migrations and failed releases
 
@@ -1640,16 +1646,23 @@ provider that `coordination.provider` names
 
 - `in-process`, the default, keeps it in the pod, so the release runs one replica. The pods receive
   `Coordination__Provider` alone.
-- `resp`, a Valkey server, and `postgresql`, a PostgreSQL database, share it between replicas.
-  `coordination.existingSecret` names a Secret that holds the provider's connection string under
-  `coordination.connectionStringKey` (`connection-string` by default), and the pods receive it as
-  `ConnectionStrings__coordination`. Both providers refuse a connection without TLS to a server that isn't local, and
-  `postgresql` creates its schema at start, so its role needs the right to create one.
+- `resp`, a Valkey server, and `postgresql`, a PostgreSQL database, share it between replicas. Both providers refuse a
+  connection without TLS to a server that isn't local, and `postgresql` creates its schema at start, so its role needs
+  the right to create one. The connection comes from a Secret in one of two forms:
+  - `coordination.existingSecret` names a Secret that holds the provider's connection string under
+    `coordination.connectionStringKey` (`connection-string` by default), and the pods receive it as
+    `ConnectionStrings__coordination`.
+  - `coordination.parts.existingSecret` names an operator's Secret that holds the connection's parts, and each part
+    whose key is set reaches the pods as a `CoordinationConnection__*` entry: `hostKey` (`host` by default), `portKey`,
+    `databaseKey`, `usernameKey` and `passwordKey` (`password` by default). The host assembles them into a connection
+    that uses TLS and verifies the server's certificate. `postgresql` needs `databaseKey`, `usernameKey` and
+    `passwordKey`, such as `dbname`, `user` and `password` for a CloudNativePG cluster's `<cluster>-app` Secret, and
+    `resp` takes no `databaseKey`.
 
-The chart refuses a networked provider without its Secret and a Secret for `in-process`, which connects to nothing.
-`managementConsole.coordination` takes the same values for the console's own provider and never falls back to the
-server's. A Secret is read when a pod starts, so a rotated password reaches the pods at their next restart. The decision
-is recorded in
+The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
+or name one it doesn't take, and a Secret for `in-process`, which connects to nothing. `managementConsole.coordination`
+takes the same values for the console's own provider and never falls back to the server's. A Secret is read when a pod
+starts, so a rotated password reaches the pods at their next restart. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings

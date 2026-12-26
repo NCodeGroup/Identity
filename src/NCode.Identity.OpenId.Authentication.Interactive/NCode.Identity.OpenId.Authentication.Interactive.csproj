@@ -8,6 +8,7 @@
              Guarded by LocalAccountLifecycleTests.ChangePassword_WithoutTheAntiforgeryToken_ChangesNothing.
              See ADR-1262 and issue #186. -->
         <EnableRequestDelegateGenerator>false</EnableRequestDelegateGenerator>
+        <Description>The opt-in interactive sign-in, consent and account surface of NCode.Identity's OpenID Connect provider, served from the apps/auth single-page bundle beneath each tenant's route: the sign-in and consent pages the authorization endpoint challenges into, a cookie scheme, antiforgery, and the end user's self-service pages, in the locales the host registers, English first.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts.Management</RootNamespace>
+        <Description>The contracts of NCode.Identity's local-account management: the requests and resources of the local-account endpoints, the account creator and validator seams (ILocalAccountCreator, ILocalAccountValidator), and the audit event of a changed account.</Description>
     </PropertyGroup>
 
     <ItemGroup>

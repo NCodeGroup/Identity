@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Reflection;
-using JetBrains.Annotations;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using NCode.Identity.Persistence;
 
-namespace NCode.Identity.OpenId.Host.Database;
+namespace NCode.Identity.Persistence;
 
 /// <summary>
 /// Finds the schema operations that would break the release still serving while a migration runs. The previous release
@@ -19,7 +17,6 @@ namespace NCode.Identity.OpenId.Host.Database;
 /// makes one states what it does to the previous release with a marker.
 /// </remarks>
 // See ADR-1180.
-[PublicAPI]
 public static class ExpandOnlyRule
 {
     /// <summary>

@@ -3,7 +3,7 @@
 
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Migrations;
-using NCode.Identity.OpenId.Host.Database;
+using NCode.Identity.Persistence;
 using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Host.Tests;

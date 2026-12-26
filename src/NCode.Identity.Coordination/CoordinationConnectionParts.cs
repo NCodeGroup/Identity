@@ -11,34 +11,35 @@ namespace NCode.Identity.Coordination;
 internal sealed class CoordinationConnectionParts
 {
     /// <summary>
-    /// The host name or address of the server.
+    /// Gets or sets the host name or address of the server.
     /// </summary>
     public string? Host { get; set; }
 
     /// <summary>
-    /// The TCP port of the server, a number from 1 to 65535.
+    /// Gets or sets the TCP port of the server, a number from 1 to 65535.
     /// </summary>
     public string? Port { get; set; }
 
     /// <summary>
-    /// The name of the database, which the <c>postgresql</c> provider needs and the <c>resp</c> provider refuses.
+    /// Gets or sets the name of the database, which the <c>postgresql</c> provider needs and the <c>resp</c> provider
+    /// refuses.
     /// </summary>
     public string? Name { get; set; }
 
     /// <summary>
-    /// The user name.
+    /// Gets or sets the user name.
     /// </summary>
     public string? Username { get; set; }
 
     /// <summary>
-    /// The password.
+    /// Gets or sets the password.
     /// </summary>
     public string? Password { get; set; }
 
     /// <summary>
-    /// The path of a PEM file that holds one or more certificate authorities, such as the authority of an operator's
-    /// cluster. When it is set, the server's certificate must chain to one of them, and the authorities the pod trusts
-    /// otherwise are not consulted.
+    /// Gets or sets the path of a PEM file that holds one or more certificate authorities, such as the authority of an
+    /// operator's cluster. When it is set, the server's certificate must chain to one of them, and the authorities the
+    /// pod trusts otherwise are not consulted.
     /// </summary>
     public string? CaCertificatesPath { get; set; }
 }

@@ -199,6 +199,24 @@ public class CoordinationConnectionTests
         Assert.Contains("'CoordinationConnection:Port'", exception.Message);
     }
 
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("65535", 65535)]
+    public void Resolve_RespPortAtAnEdgeOfTheRange_ConnectsToIt(string port, int expected)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Host", "server"),
+            ("CoordinationConnection:Port", port)
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        var singleEndPoint = Assert.Single(options.EndPoints);
+        var endPoint = Assert.IsType<DnsEndPoint>(singleEndPoint);
+        Assert.Equal(expected, endPoint.Port);
+    }
+
     [Fact]
     public void Resolve_PostgreSqlPortOutOfRange_Throws()
     {
@@ -218,6 +236,28 @@ public class CoordinationConnectionTests
     }
 
     [Theory]
+    [InlineData("1")]
+    [InlineData("65535")]
+    public void Resolve_PostgreSqlPortAtAnEdgeOfTheRange_ConnectsToIt(string port)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Host", "server"),
+            ("CoordinationConnection:Port", port),
+            ("CoordinationConnection:Name", "coordination"),
+            ("CoordinationConnection:Username", "identity"),
+            ("CoordinationConnection:Password", Password)
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "postgresql");
+
+        var builder = new DbConnectionStringBuilder
+        {
+            ConnectionString = connection.ConnectionString,
+        };
+        Assert.Equal(port, builder["Port"]);
+    }
+
+    [Theory]
     [InlineData("in-process")]
     [InlineData("resp")]
     public void Resolve_UnknownPart_Throws(string provider)
@@ -234,15 +274,43 @@ public class CoordinationConnectionTests
         Assert.Contains("Database", exception.Message);
     }
 
+    [Theory]
+    [InlineData("ConnectionStrings:coordination")]
+    [InlineData("CoordinationConnection:Host")]
+    public void Resolve_InProcessWithAConnection_ThrowsNamingBothForms(string key)
+    {
+        var configuration = CreateConfiguration((key, "server.example.com"));
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "in-process")
+        );
+
+        Assert.Contains("'in-process'", exception.Message);
+        Assert.Contains("'ConnectionStrings:coordination'", exception.Message);
+        Assert.Contains("'CoordinationConnection'", exception.Message);
+        Assert.DoesNotContain("server.example.com", exception.Message);
+    }
+
     [Fact]
-    public void Resolve_InProcess_IgnoresTheConnection()
+    public void Resolve_InProcessWithoutAConnection_HoldsNothing()
+    {
+        var configuration = CreateConfiguration();
+
+        var connection = CoordinationConnection.Resolve(configuration, "in-process");
+
+        Assert.Null(connection.ConnectionString);
+        Assert.Null(connection.RespOptions);
+    }
+
+    [Fact]
+    public void Resolve_ProviderTheHostRegisters_IgnoresTheConnection()
     {
         var configuration = CreateConfiguration(
             ("ConnectionStrings:coordination", "server.example.com"),
             ("CoordinationConnection:Host", "server.example.com")
         );
 
-        var connection = CoordinationConnection.Resolve(configuration, "in-process");
+        var connection = CoordinationConnection.Resolve(configuration, "custom");
 
         Assert.Null(connection.ConnectionString);
         Assert.Null(connection.RespOptions);

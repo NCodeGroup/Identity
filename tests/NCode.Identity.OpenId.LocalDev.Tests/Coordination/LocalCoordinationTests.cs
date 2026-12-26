@@ -48,13 +48,21 @@ public class LocalCoordinationTests
     [InlineData(" ")]
     public void HostSettings_WhenNodeIdIsBlank_Throws(string nodeId)
     {
-        Assert.Throws<ArgumentException>(() => LocalCoordination.HostSettings(nodeId));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            LocalCoordination.HostSettings(nodeId)
+        );
+
+        Assert.Equal("nodeId", exception.ParamName);
     }
 
     [Fact]
     public void HostSettings_WhenNodeIdIsNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => LocalCoordination.HostSettings(null!));
+        var exception = Assert.Throws<ArgumentNullException>(() =>
+            LocalCoordination.HostSettings(null!)
+        );
+
+        Assert.Equal("nodeId", exception.ParamName);
     }
 
     #endregion

@@ -30,9 +30,10 @@ public static class DefaultRegistration
 
     /// <summary>
     /// The configuration section that holds the parts the <c>resp</c> and <c>postgresql</c> providers connect with when
-    /// no connection string is configured: <c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>.
+    /// no connection string is configured: <c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>,
+    /// and <c>CaCertificatesPath</c>, the path of the PEM file of the authorities that sign the server's certificate.
     /// </summary>
-    public const string ConnectionSectionName = "CoordinationConnection";
+    internal const string ConnectionSectionName = "CoordinationConnection";
 
     /// <summary>
     /// Registers the built-in provider that <paramref name="provider"/> names. A name that no built-in provider takes
@@ -103,9 +104,10 @@ public static class DefaultRegistration
         /// <exception cref="ArgumentNullException">The service collection or the configuration is null.</exception>
         /// <exception cref="ArgumentException">The cluster is null, empty or white space.</exception>
         /// <exception cref="InvalidOperationException">A networked provider is named without its connection string or
-        /// its parts, with both, or with parts that are incomplete or that it does not take; the
-        /// <c>CoordinationConnection</c> section holds a key that is not one of the parts; or the <c>Coordination</c>
-        /// section holds a key other than <c>Provider</c> and <c>Host</c>.</exception>
+        /// its parts, with both, or with parts that are incomplete or that it does not take; the <c>in-process</c>
+        /// provider is named with either; the <c>CoordinationConnection</c> section holds a key that is not one of the
+        /// parts; or the <c>Coordination</c> section holds a key other than <c>Provider</c> and
+        /// <c>Host</c>.</exception>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
             IConfiguration configuration,

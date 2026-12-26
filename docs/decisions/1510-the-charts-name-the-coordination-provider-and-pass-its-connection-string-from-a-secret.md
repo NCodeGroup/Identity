@@ -42,17 +42,18 @@ whose replicas would not share their coordination state.**
 2. **The host assembles the parts.** `AddIdentityCoordination` reads `ConnectionStrings:coordination` or the
    `CoordinationConnection` section, which binds strictly, and refuses both forms at once, neither, a part the provider
    doesn't take (`Name` for `resp`), an incomplete set (`Host` for `resp`; `Host`, `Name`, `Username` and `Password` for
-   `postgresql`) and a `Port` outside 1-65535; its messages name configuration paths and never a configured value. For
-   `resp` it builds StackExchange.Redis `ConfigurationOptions` with TLS and connects the host's own
-   `IConnectionMultiplexer`, which the service provider owns and disposes, since a configuration string can't carry a
-   password that holds a comma. For `postgresql` it builds the Npgsql connection string with `DbConnectionStringBuilder`
-   and `SSL Mode=VerifyFull`, so a password stays a password whatever characters it holds. The assembled connection
-   always uses TLS and verifies the server's certificate: both providers refuse a connection without TLS to a server
-   that isn't local, and the parts form serves a deployed server. With `CaCertificatesPath`, a PEM file of one or more
-   authorities, the server's certificate must chain to one of them alone: Npgsql takes the file as its
-   `Root Certificate`, and the `resp` connection checks the name and builds the chain against the file, which it reads
-   on each connection. Without it, the authorities the pod trusts apply. An operator signs its server's certificate with
-   an authority of its own, such as a CloudNativePG cluster's, which no pod trusts by default.
+   `postgresql`) and a `Port` outside 1-65535, and refuses either form for `in-process`, which connects to nothing; its
+   messages name configuration paths and never a configured value. For `resp` it builds StackExchange.Redis
+   `ConfigurationOptions` with TLS and connects the host's own `IConnectionMultiplexer`, which the service provider owns
+   and disposes, since a configuration string can't carry a password that holds a comma. For `postgresql` it builds the
+   Npgsql connection string with `DbConnectionStringBuilder` and `SSL Mode=VerifyFull`, so a password stays a password
+   whatever characters it holds. The assembled connection always uses TLS and verifies the server's certificate: both
+   providers refuse a connection without TLS to a server that isn't local, and the parts form serves a deployed server.
+   With `CaCertificatesPath`, a PEM file of one or more authorities, the server's certificate must chain to one of them
+   alone: Npgsql takes the file as its `Root Certificate`, and the `resp` connection checks the name and builds the
+   chain against the file, which it reads on each connection. Without it, the authorities the pod trusts apply. An
+   operator signs its server's certificate with an authority of its own, such as a CloudNativePG cluster's, which no pod
+   trusts by default.
 3. **The provider is one the image registers.** The schema accepts only `in-process`, `resp` and `postgresql`, the
    providers `AddIdentityCoordination` registers, because the charts deploy the published images, which register no
    other.

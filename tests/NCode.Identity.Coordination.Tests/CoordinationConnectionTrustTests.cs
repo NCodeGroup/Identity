@@ -81,6 +81,8 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         );
     }
 
+    #region Resolve Tests
+
     [Fact]
     public void Resolve_RespPartsWithCaCertificatesPath_TrustsACertificateFromThoseAuthorities()
     {
@@ -118,6 +120,31 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         var validation = ResolveRespValidation(path);
 
         var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateNameMismatch);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithCaCertificatesPath_RefusesAMissingCertificate()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        var path = WriteAuthorities(authority);
+        var validation = ResolveRespValidation(path);
+
+        var trusted = validation(this, null, null, SslPolicyErrors.None);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithCaCertificatesPath_RefusesACertificateTlsReportsNotAvailable()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var server = CreateServerCertificate(authority);
+        var path = WriteAuthorities(authority);
+        var validation = ResolveRespValidation(path);
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateNotAvailable);
 
         Assert.False(trusted);
     }
@@ -171,4 +198,6 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         Assert.Contains("'ConnectionStrings:coordination'", exception.Message);
         Assert.Contains("'CoordinationConnection'", exception.Message);
     }
+
+    #endregion
 }

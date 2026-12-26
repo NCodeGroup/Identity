@@ -26,8 +26,21 @@ namespace NCode.Identity.Coordination;
 // See ADR-1510.
 internal sealed class CoordinationConnection
 {
+    /// <summary>
+    /// The port the <c>resp</c> provider's parts connect to when they set no <c>Port</c>, the port a Valkey server
+    /// listens on by default.
+    /// </summary>
     private const int DefaultRespPort = 6379;
 
+    /// <summary>
+    /// Initializes the connection that <see cref="Resolve"/> resolves from configuration, the only way to create one.
+    /// </summary>
+    /// <param name="connectionString">The connection string the provider connects with, or
+    /// <see langword="null"/>.</param>
+    /// <param name="respOptions">The options the <c>resp</c> provider's parts assemble, or
+    /// <see langword="null"/>.</param>
+    /// <param name="respCertificateValidation">The check of the <c>resp</c> server's certificate, or
+    /// <see langword="null"/>.</param>
     private CoordinationConnection(
         string? connectionString,
         ConfigurationOptions? respOptions,
@@ -59,23 +72,19 @@ internal sealed class CoordinationConnection
 
     /// <summary>
     /// Resolves the connection of <paramref name="provider"/> from <paramref name="configuration"/>. The parts section
-    /// binds strictly for every provider; only the <c>resp</c> and <c>postgresql</c> providers connect with it.
+    /// binds strictly for every provider; only the <c>resp</c> and <c>postgresql</c> providers connect with it, and the
+    /// <c>in-process</c> provider, which connects to nothing, refuses a connection string or parts.
     /// </summary>
     /// <param name="configuration">The host's configuration.</param>
     /// <param name="provider">The provider name, which the failure messages name.</param>
     /// <returns>The connection, which holds nothing for a provider that is not networked.</returns>
-    /// <exception cref="InvalidOperationException">The section holds a key that is not one of the parts, or a networked
-    /// provider has both forms, neither form, an incomplete set of parts, a part it does not take, or a port that is
-    /// not a number from 1 to 65535.</exception>
+    /// <exception cref="InvalidOperationException">The section holds a key that is not one of the parts, the
+    /// <c>in-process</c> provider has either form, or a networked provider has both forms, neither form, an incomplete
+    /// set of parts, a part it does not take, or a port that is not a number from 1 to 65535.</exception>
     public static CoordinationConnection Resolve(IConfiguration configuration, string provider)
     {
         var parts = new CoordinationConnectionParts();
         configuration.GetSection(DefaultRegistration.ConnectionSectionName).BindStrictly(parts);
-
-        var isResp = provider == RespCoordinationBuilderExtensions.ProviderName;
-        var isPostgreSql = provider == PostgreSqlCoordinationBuilderExtensions.ProviderName;
-        if (!isResp && !isPostgreSql)
-            return new CoordinationConnection(null, null, null);
 
         var connectionString = configuration.GetConnectionString(
             DefaultRegistration.ConnectionStringName
@@ -93,6 +102,22 @@ internal sealed class CoordinationConnection
 
         var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
         var hasParts = partValues.Any(part => !string.IsNullOrEmpty(part));
+
+        var isInProcess = provider == InProcessCoordinationBuilderExtensions.ProviderName;
+        if (isInProcess && (hasConnectionString || hasParts))
+        {
+            throw new InvalidOperationException(
+                $"The coordination provider '{provider}' connects to nothing, but the connection string "
+                    + $"'ConnectionStrings:{DefaultRegistration.ConnectionStringName}' or the "
+                    + $"'{DefaultRegistration.ConnectionSectionName}' parts are configured; remove them or name a "
+                    + "networked provider."
+            );
+        }
+
+        var isResp = provider == RespCoordinationBuilderExtensions.ProviderName;
+        var isPostgreSql = provider == PostgreSqlCoordinationBuilderExtensions.ProviderName;
+        if (!isResp && !isPostgreSql)
+            return new CoordinationConnection(null, null, null);
 
         if (hasConnectionString && hasParts)
         {
@@ -172,10 +197,10 @@ internal sealed class CoordinationConnection
             return false;
 
         var authorities = new X509Certificate2Collection();
-        authorities.ImportFromPemFile(caCertificatesPath);
-
         try
         {
+            authorities.ImportFromPemFile(caCertificatesPath);
+
             using var chain = new X509Chain();
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;

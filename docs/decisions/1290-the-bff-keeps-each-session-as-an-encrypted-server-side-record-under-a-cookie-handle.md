@@ -11,7 +11,7 @@ The [backend-for-frontend design](../backend-for-frontend.md) (issue #123) makes
 confidential OAuth client of its browser frontend: the browser holds only an `HttpOnly` cookie, and the tokens stay on
 the server. The core of that library is built on the protocol client
 ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
-and on NCode.Coordination's records, sets and leases
+and on NCode.Coordination's records, transactions and leases
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 Four things need a decision: how the packages are named (§11.5), how a session record is keyed, encrypted and laid out,
 how the login is bound to the browser that started it, and what the session principal holds. The refresh, the cookie

@@ -753,7 +753,8 @@ public class DefaultBffSessionStoreTests : BaseTests, IAsyncLifetime
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(exception);
+            .ThrowsAsync(exception)
+            .Verifiable(Times.Once);
         var records = Provider.GetRequiredService<IRecordService>();
         var hostOptions = BffCoordination.CreateHostOptions();
         return new DefaultBffSessionStore(records, transactions.Object, hostOptions, Time);

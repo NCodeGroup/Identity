@@ -2643,9 +2643,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   `RemoteKeyRefusedException`. `IRemoteKeyProver` proves that a remote key holds the private half of its public half, a
   signing key by a challenge it signs and an encryption key by a challenge it decrypts, for the management API's bind
   and a BFF's key rings. The remote key providers register on the secrets library's builder, and a provider registers
-  without a key-creation location, so the management console's reference host registers all three and needs no
-  `SecretProtection:RemoteKeyProviders` setting ([#651](https://github.com/NCodeGroup/Identity/issues/651),
-  [#721](https://github.com/NCodeGroup/Identity/issues/721),
+  without a key-creation location, so the management console's reference host registers each provider a section names
+  with no more than its tag or label prefix, which the host chart renders for each vendor a console remote key names
+  ([#651](https://github.com/NCodeGroup/Identity/issues/651), [#721](https://github.com/NCodeGroup/Identity/issues/721),
   [ADR-1479](docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md),
   [ADR-1474](docs/decisions/1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)).
 

@@ -128,6 +128,12 @@ jobs:
           refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.databaseKey=dbname
           refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app
           refuse --set coordination.parts.unknownKey=x
+          # The authorities of the server's certificate come from a Secret or a ConfigMap, never both, and only with the
+          # parts whose server they verify (ADR-1510).
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.existingConfigMap=valkey-ca
+          refuse --set coordination.provider=resp --set coordination.existingSecret=directory-coordination --set coordination.parts.caCertificates.existingSecret=valkey-ca
+          refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.key=
+          refuse --set coordination.parts.caCertificates.unknownKey=x
           refuse --set 'allowedHosts={*}'
           refuse --set-json 'allowedHosts=[]'
           refuse --set 'allowedHosts={*.example.com}'
@@ -265,6 +271,18 @@ jobs:
             || ! grep -q 'key: "dbname"' <<< "$parts" || ! grep -q 'name: directory-coordination-app' <<< "$parts" \
             || grep -q 'ConnectionStrings__coordination' <<< "$parts" || grep -q 'CoordinationConnection__Port' <<< "$parts"; then
             echo "::error::A release on the parts of an operator's Secret must pass each part from its key, and no connection string."
+            exit 1
+          fi
+          # The authority of the server's certificate is mounted from the ConfigMap the release names, and the host
+          # verifies the server against it alone (ADR-1510).
+          ca=$(helm template release "$CHART" --values "$CHART/ci/high-availability-values.yaml" \
+            --set coordination.existingSecret= --set coordination.parts.existingSecret=directory-valkey \
+            --set coordination.parts.caCertificates.existingConfigMap=directory-valkey-ca \
+            --show-only templates/deployment.yaml)
+          if ! grep -q 'name: CoordinationConnection__CaCertificatesPath' <<< "$ca" \
+            || ! grep -q 'mountPath: /etc/ncode-identity/coordination-ca' <<< "$ca" \
+            || ! grep -q 'name: directory-valkey-ca' <<< "$ca" || grep -q 'coordination-ca' <<< "$parts"; then
+            echo "::error::A release that names the authorities of its server's certificate must mount them and pass their path."
             exit 1
           fi
 

@@ -106,6 +106,14 @@ coordination:
     databaseKey: ""
     usernameKey: ""
     passwordKey: password
+    # The authorities that sign the server's certificate when the pods don't trust them already, such as the ca.crt of
+    # a CloudNativePG cluster's <cluster>-ca Secret: existingSecret or existingConfigMap, never both, holds a PEM bundle
+    # under key. The pods mount it and verify the server against those authorities alone
+    # (CoordinationConnection:CaCertificatesPath). Refused without parts.existingSecret.
+    caCertificates:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: ca.crt
 
 # The directory's own Postgres database (ConnectionStrings:directory), as the runtime role. Required: name either
 # existingSecret, a Secret holding the finished Npgsql connection string, or parts.existingSecret, a Secret holding the

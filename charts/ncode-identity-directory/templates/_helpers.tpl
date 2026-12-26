@@ -578,7 +578,8 @@ scope, such as .Values.coordination.
 {{/*
 The coordination environment entries of the directory container: the provider Coordination:Provider names and, for a
 networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
-as a CoordinationConnection entry from the key its *Key value names (ADR-1510). Takes the scope.
+as a CoordinationConnection entry from the key its *Key value names, with the path of the authorities that
+coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope.
 */}}
 {{- define "identity-directory.coordinationEnv" -}}
 - name: Coordination__Provider
@@ -600,14 +601,56 @@ as a CoordinationConnection entry from the key its *Key value names (ADR-1510). 
       key: {{ . | quote }}
 {{- end }}
 {{- end }}
+{{- if or $parts.caCertificates.existingSecret $parts.caCertificates.existingConfigMap }}
+- name: CoordinationConnection__CaCertificatesPath
+  value: "/etc/ncode-identity/coordination-ca/ca.crt"
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+The volume mount of the authorities that sign a coordination server's certificate, which the scope's
+parts.caCertificates names, at /etc/ncode-identity/coordination-ca (ADR-1510). Takes the scope.
+*/}}
+{{- define "identity-directory.coordinationVolumeMounts" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret (or $ca.existingSecret $ca.existingConfigMap) }}
+- name: coordination-ca
+  mountPath: /etc/ncode-identity/coordination-ca
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+The volume of the authorities that sign a coordination server's certificate: the key of the Secret or the ConfigMap that
+the scope's parts.caCertificates names, as ca.crt (ADR-1510). Takes the scope.
+*/}}
+{{- define "identity-directory.coordinationVolumes" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret $ca.existingSecret }}
+- name: coordination-ca
+  secret:
+    secretName: {{ $ca.existingSecret }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0444
+{{- else if and .parts.existingSecret $ca.existingConfigMap }}
+- name: coordination-ca
+  configMap:
+    name: {{ $ca.existingConfigMap }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0444
 {{- end }}
 {{- end }}
 
 {{/*
 Refuses a coordination scope whose provider and Secrets disagree: a networked provider without the Secret that holds its
-connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; or parts
-the provider can't connect with. Takes a dict with the scope's values path as path and the scope as scope. Rendered for
-its side effect only.
+connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; parts
+the provider can't connect with; or authorities of the server's certificate without parts, or in both a Secret and a
+ConfigMap. Takes a dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
 */}}
 {{- define "identity-directory.coordinationValidate" -}}
 {{- $scope := .scope }}
@@ -621,6 +664,13 @@ its side effect only.
 {{- end }}
 {{- if and (not $shared) (or $scope.existingSecret $parts.existingSecret) }}
 {{- fail (printf "%s.existingSecret or %s.parts.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path .path) }}
+{{- end }}
+{{- $ca := $parts.caCertificates }}
+{{- if and $ca.existingSecret $ca.existingConfigMap }}
+{{- fail (printf "%s.parts.caCertificates.existingSecret and %s.parts.caCertificates.existingConfigMap are both set: name the Secret or the ConfigMap that holds the authorities of the server's certificate, not both." .path .path) }}
+{{- end }}
+{{- if and (or $ca.existingSecret $ca.existingConfigMap) (not $parts.existingSecret) }}
+{{- fail (printf "%s.parts.caCertificates is set, but %s.parts.existingSecret is empty: the authorities verify the server the parts connect to, so set the parts or clear %s.parts.caCertificates." .path .path .path) }}
 {{- end }}
 {{- if $parts.existingSecret }}
 {{- if not $parts.hostKey }}

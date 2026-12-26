@@ -122,6 +122,9 @@ spec:
             {{- with include "identity-directory.kmsCredentials.volumeMounts" (include "identity-directory.kmsCredentials.server" . | fromYaml) }}
             {{- . | trim | nindent 12 }}
             {{- end }}
+            {{- with include "identity-directory.coordinationVolumeMounts" .Values.coordination }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -137,6 +140,9 @@ spec:
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with include "identity-directory.kmsCredentials.volumes" (include "identity-directory.kmsCredentials.server" . | fromYaml) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- with include "identity-directory.coordinationVolumes" .Values.coordination }}
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with .Values.extraVolumes }}

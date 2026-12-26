@@ -660,23 +660,24 @@ Until the first stable release, the [Unreleased] section describes the product a
   `ServersTransport` that verifies them against the Secret `<release>-ingress` that cert-manager issues for the
   controller, or the `ingressSecret` the operator names, or an `Ingress` whose controller the operator wires
   (`httpRoute`, `ingress.controller`), so no router receives a pod's private key. The database connection (a finished
-  connection string, or the parts of a Postgres operator's Secret), the connection string of the coordination provider
-  that `coordination.provider` names (`resp` or `postgresql`) and the local root key are referenced as existing Secrets
-  and the recovery public key as a ConfigMap, never passed as values. The chart takes no bootstrap-administrator values:
-  the setup token is an existing Secret (`setup.token.existingSecret` and `setup.token.key`) that the pods read as
-  `Setup__Token`, and `setup.job` is an opt-in Job that runs the host's `setup` command once per release. Rendering
-  fails for a release the host would refuse to start (an empty or wildcard `allowedHosts`, a missing database Secret or
-  one named in both forms, a `StaticSingle` issuer that is not `https`, a missing or incomplete root key provider,
-  `ephemeral`, a local provider without its Secret, a release with no recovery decision, a `setup.token.existingSecret`
-  without its key, an enabled `setup.job` without its Secret or a missing `database.runtimeRole`), in any `environment`,
-  for more than one replica on the `in-process` coordination provider, for a networked provider without its Secret or a
-  Secret with `in-process`, and for unknown values. On the `in-process` provider the chart uses the `Recreate`
-  deployment strategy, which waits for the old pod to terminate before starting the next, so it never runs two replicas
-  at once. The `Host chart` CI workflow lints the chart, renders each example release, and checks that each unsafe
-  release is refused; the workflow also installs the chart with the management console in a kind cluster, behind Traefik
-  and behind an Envoy Gateway, and proves the pods are Ready over HTTPS, that the controller and the Gateway's
-  `BackendTLSPolicy` verify their certificate, that the pods require the controller's or the Gateway's client
-  certificate, and that a controller or a policy holding the wrong CA is refused
+  connection string, or the parts of a Postgres operator's Secret), the connection of the coordination provider that
+  `coordination.provider` names (`resp` or `postgresql`, a connection string or the parts of an operator's Secret) and
+  the local root key are referenced as existing Secrets and the recovery public key as a ConfigMap, never passed as
+  values. The chart takes no bootstrap-administrator values: the setup token is an existing Secret
+  (`setup.token.existingSecret` and `setup.token.key`) that the pods read as `Setup__Token`, and `setup.job` is an
+  opt-in Job that runs the host's `setup` command once per release. Rendering fails for a release the host would refuse
+  to start (an empty or wildcard `allowedHosts`, a missing database Secret or one named in both forms, a `StaticSingle`
+  issuer that is not `https`, a missing or incomplete root key provider, `ephemeral`, a local provider without its
+  Secret, a release with no recovery decision, a `setup.token.existingSecret` without its key, an enabled `setup.job`
+  without its Secret or a missing `database.runtimeRole`), in any `environment`, for more than one replica on the
+  `in-process` coordination provider, for a networked provider with neither Secret or with both or a Secret with
+  `in-process`, and for unknown values. On the `in-process` provider the chart uses the `Recreate` deployment strategy,
+  which waits for the old pod to terminate before starting the next, so it never runs two replicas at once. The
+  `Host chart` CI workflow lints the chart, renders each example release, and checks that each unsafe release is
+  refused; the workflow also installs the chart with the management console in a kind cluster, behind Traefik and behind
+  an Envoy Gateway, and proves the pods are Ready over HTTPS, that the controller and the Gateway's `BackendTLSPolicy`
+  verify their certificate, that the pods require the controller's or the Gateway's client certificate, and that a
+  controller or a policy holding the wrong CA is refused
   ([ADR-1458](docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1506](docs/decisions/1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md),
   [ADR-1507](docs/decisions/1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md),

@@ -82,19 +82,14 @@ internal static class AuditStreamSignature
             Version.Length
             + 1
             + BinaryTextEncoding.GetEncodedLength(HashLength, BinaryTextFormat.Base64);
-        return string.Create(
+        return BufferFactory.CreateString(
             signatureLength,
             (ReadOnlySpan<byte>)hash,
-            static (chars, h) =>
+            static (ref writer, h) =>
             {
-                Version.CopyTo(chars);
-                chars[Version.Length] = ',';
-                var text = chars[(Version.Length + 1)..];
-                if (
-                    !BinaryTextEncoding.TryEncode(h, BinaryTextFormat.Base64, text, out var written)
-                    || written != text.Length
-                )
-                    throw new InvalidOperationException("The signature does not fit its buffer.");
+                ReadOnlySpan<char> prefix = Version + ",";
+                BufferWriter.Write(ref writer, prefix);
+                BinaryTextEncoding.WriteEncoded(h, BinaryTextFormat.Base64, ref writer);
             }
         );
     }

@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -76,8 +77,8 @@ internal sealed class LocalManagementTokenValidator(
     {
         // Accept both the Bearer scheme and the DPoP scheme (RFC 9449 §7.1).
         if (
-            ManagementAuthorizationHeader.TryReadToken(
-                httpContext,
+            AuthorizationHeader.TryReadToken(
+                httpContext.Request,
                 OpenIdProtocol.TokenTypes.DPoP,
                 out var dpopToken
             )
@@ -89,8 +90,8 @@ internal sealed class LocalManagementTokenValidator(
         }
 
         if (
-            ManagementAuthorizationHeader.TryReadToken(
-                httpContext,
+            AuthorizationHeader.TryReadToken(
+                httpContext.Request,
                 OpenIdProtocol.TokenTypes.Bearer,
                 out var bearerToken
             )

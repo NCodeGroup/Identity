@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using NCode.Identity.AspNetCore;
 
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
@@ -17,17 +18,10 @@ public static class ManagementProblems
     private const string DPoPScheme = "DPoP";
     private const string InvalidTokenError = "invalid_token";
 
-    private static string ToChallenge(string challengeScheme, string requestScheme)
-    {
-        var isRequestScheme = string.Equals(
-            challengeScheme,
-            requestScheme,
-            StringComparison.OrdinalIgnoreCase
-        );
-        return isRequestScheme
+    private static string ToChallenge(HttpRequest request, string challengeScheme) =>
+        AuthorizationHeader.HasScheme(request, challengeScheme)
             ? $"{challengeScheme} error=\"{InvalidTokenError}\""
             : challengeScheme;
-    }
 
     /// <summary>
     /// Creates the <c>401 Unauthorized</c> problem for a request that carries no valid management access token, and
@@ -42,11 +36,9 @@ public static class ManagementProblems
     {
         ArgumentNullException.ThrowIfNull(httpContext);
 
-        var authorization = httpContext.Request.Headers.Authorization.ToString();
-        var separator = authorization.IndexOf(' ');
-        var requestScheme = separator < 0 ? authorization : authorization[..separator];
-        var bearerChallenge = ToChallenge(BearerScheme, requestScheme);
-        var dPoPChallenge = ToChallenge(DPoPScheme, requestScheme);
+        var request = httpContext.Request;
+        var bearerChallenge = ToChallenge(request, BearerScheme);
+        var dPoPChallenge = ToChallenge(request, DPoPScheme);
         string[] challenges = [bearerChallenge, dPoPChallenge];
         httpContext.Response.Headers.WWWAuthenticate = challenges;
 

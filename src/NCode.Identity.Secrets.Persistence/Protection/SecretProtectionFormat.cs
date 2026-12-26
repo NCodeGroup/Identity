@@ -128,7 +128,7 @@ internal static class SecretProtectionFormat
         + KeyIdSizeBytes
         + GetLowerInvariantLengthPrefixedSize(owner.OwnerType)
         + GetLowerInvariantLengthPrefixedSize(owner.OwnerId)
-        + GetLengthPrefixedSize(context.Purpose)
+        + LengthPrefixed.GetByteCount(context.Purpose)
         + GetLowerInvariantLengthPrefixedSize(context.ItemId);
 
     /// <summary>
@@ -391,20 +391,20 @@ internal static class SecretProtectionFormat
         Span<byte> bytes = stackalloc byte[KeyIdSizeBytes];
         WriteMasterKeyId(masterKeyId, bytes);
 
-        Span<char> chars = stackalloc char[MasterKeyIdPrefixLength - Prefix.Length];
-        if (
-            !BinaryTextEncoding.TryEncode(
-                bytes[..MasterKeyIdPrefixByteCount],
-                BinaryTextFormat.Base64UrlStrict,
-                chars,
-                out _
-            )
-        )
-        {
-            throw new InvalidOperationException("The master key identifier cannot be encoded.");
-        }
-
-        return string.Concat(Prefix, chars);
+        return BufferFactory.CreateString(
+            MasterKeyIdPrefixLength,
+            (ReadOnlySpan<byte>)bytes[..MasterKeyIdPrefixByteCount],
+            static (ref writer, keyIdBytes) =>
+            {
+                ReadOnlySpan<char> prefix = Prefix;
+                BufferWriter.Write(ref writer, prefix);
+                BinaryTextEncoding.WriteEncoded(
+                    keyIdBytes,
+                    BinaryTextFormat.Base64UrlStrict,
+                    ref writer
+                );
+            }
+        );
     }
 
     /// <summary>
@@ -486,19 +486,15 @@ internal static class SecretProtectionFormat
         }
     }
 
-    private static int GetLengthPrefixedSize(ReadOnlySpan<char> value) =>
-        sizeof(int) + SecureEncoding.UTF8.GetByteCount(value);
-
     // Writes the 4-byte big-endian length of the UTF-8 bytes of the value followed by those bytes, and returns the
     // number of bytes written.
     private static int WriteLengthPrefixed(Span<byte> destination, ReadOnlySpan<char> value)
     {
-        var byteCount = SecureEncoding.UTF8.GetByteCount(value);
-        EnsureCapacity(destination, sizeof(int) + byteCount);
+        var byteCount = LengthPrefixed.GetByteCount(value);
+        EnsureCapacity(destination, byteCount);
 
-        BinaryPrimitives.WriteInt32BigEndian(destination, byteCount);
-        SecureEncoding.UTF8.GetBytes(value, destination[sizeof(int)..]);
-        return sizeof(int) + byteCount;
+        var writer = destination.GetFixedBufferWriter();
+        return LengthPrefixed.Write(value, ref writer);
     }
 
     // The size of the value after it is lower-cased using the invariant culture, which is measured on the lower-cased
@@ -511,7 +507,7 @@ internal static class SecretProtectionFormat
             out Span<char> buffer
         );
         var lowered = buffer[..MemoryExtensions.ToLowerInvariant(value, buffer)];
-        return GetLengthPrefixedSize(lowered);
+        return LengthPrefixed.GetByteCount(lowered);
     }
 
     // Lower-cases the value using the invariant culture into a rented buffer and writes it length-prefixed.

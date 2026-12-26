@@ -12,9 +12,9 @@ It requires Kubernetes 1.30 or later.
 The chart takes no secret values. It references Secrets you create in the release's namespace:
 
 - `database.existingSecret` or `database.parts.existingSecret`: the Postgres database as the runtime role's connection,
-  the one the pods read, as a Secret holding the finished Npgsql connection string under the `connection-string` key,
-  or as the Secret your Postgres operator writes, with no Secret of your own to build; see
-  [Database and Valkey](#database-and-valkey).
+  the one the pods read, as a Secret holding the finished Npgsql connection string under the `connection-string` key, or
+  as the Secret your Postgres operator writes, with no Secret of your own to build; see
+  [Database and coordination](#database-and-coordination).
 - `migrations.database.existingSecret` or `migrations.database.parts.existingSecret`: the schema owner's connection,
   read only by the migration Job, in the same two forms. The role has the right to create and change the schema; the
   runtime role does not.
@@ -26,9 +26,9 @@ The chart takes no secret values. It references Secrets you create in the releas
 - `secretProtection.recovery.publicKeyConfigMap`: a ConfigMap holding the recovery public key under the
   `recovery-public.pem` key, so losing the root key does not lose every stored secret; see
   [Secret protection](#secret-protection).
-- `valkey.existingSecret` or `valkey.parts.existingSecret`, for more than one replica: the Valkey server, as a Secret
-  holding the finished connection string under the `connection-string` key, or as the Secret your Valkey operator
-  writes, with no Secret of your own to build; see [Database and Valkey](#database-and-valkey).
+- `coordination.existingSecret`, for more than one replica: a Secret holding the connection string of the coordination
+  provider that `coordination.provider` names, `resp` for Valkey or `postgresql`, under the `connection-string` key; see
+  [Database and coordination](#database-and-coordination).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pods' serving certificate; see
   [Transport security](#transport-security). The chart also creates the ingress `Certificate` `<release>-ingress`
@@ -55,11 +55,12 @@ kubectl create secret generic identity-database-owner \
   --from-literal=connection-string='Host=<host>;Database=<database>;Username=<owner>;Password=<password>'
 ```
 
-The Valkey connection string, as `valkey.existingSecret` reads it, for more than one replica. Use your server's
-StackExchange.Redis connection string:
+The coordination provider's connection string, as `coordination.existingSecret` reads it, for more than one replica. Use
+your Valkey server's StackExchange.Redis connection string for `resp`, or the Npgsql connection string of a role that
+can create the provider's schema for `postgresql`:
 
 ```bash
-kubectl create secret generic identity-valkey \
+kubectl create secret generic identity-coordination \
   --from-literal=connection-string='<host>:6379,password=<password>,ssl=true'
 ```
 
@@ -152,13 +153,14 @@ helm install identity charts/ncode-identity-host \
 ```
 
 `pg-app` is a CloudNativePG cluster's Secret for the schema owner, and `pg-runtime` holds the runtime role's connection
-(see [Database and Valkey](#database-and-valkey)); a deployer without an operator names connection-string Secrets with
-`database.existingSecret` and `migrations.database.existingSecret` instead. The release is one cell, named and placed by
-`cell.name` and `cell.region` (see [The cell](#the-cell)).
+(see [Database and coordination](#database-and-coordination)); a deployer without an operator names connection-string
+Secrets with `database.existingSecret` and `migrations.database.existingSecret` instead. The release is one cell, named
+and placed by `cell.name` and `cell.region` (see [The cell](#the-cell)).
 
-`ci/high-availability-values.yaml` shows a rolling three-replica release with Valkey, an ingress, and a retired local
-root key. `ci/cell-values.yaml` shows a cell that is not the control plane, and `ci/directory-values.yaml` the
-control-plane cell that reaches the platform's directory as its own client.
+`ci/high-availability-values.yaml` shows a rolling three-replica release that keeps its coordination in Valkey, an
+ingress, and a retired local root key. `ci/coordination-values.yaml` keeps the server's coordination in PostgreSQL and
+the management console's own in Valkey. `ci/cell-values.yaml` shows a cell that is not the control plane, and
+`ci/directory-values.yaml` the control-plane cell that reaches the platform's directory as its own client.
 
 ## The cell
 
@@ -265,9 +267,9 @@ Rendering fails, before anything is applied, when:
   connection (`database` or `migrations.database`) sets both forms, a connection's `existingSecret` is set and the key
   of its connection string, `connectionStringKey`, is empty (a `migrations.database` key falls back to the one under
   `database`), or a parts Secret leaves `hostKey`, `databaseKey`, `usernameKey` or `passwordKey` empty;
-- a Valkey connection (`valkey` or `managementConsole.valkey`) sets both `existingSecret` and `parts.existingSecret`,
-  sets `existingSecret` and leaves `connectionStringKey` empty, or has a parts Secret that leaves `hostKey` empty. The
-  other `parts` keys may be empty, because an empty key leaves that part out;
+- a coordination provider (`coordination` or `managementConsole.coordination`) is `resp` or `postgresql` and its
+  `existingSecret` is empty, or is `in-process` and its `existingSecret` is set, because `in-process` connects to
+  nothing;
 - `setup.token.existingSecret` is set and `setup.token.key` is empty, or `setup.job.enabled` is `true` and
   `setup.job.existingSecret`, `setup.job.userNameKey` or `setup.job.passwordKey` is empty;
 - the `StaticSingle` strategy has no `https` issuer;
@@ -316,8 +318,8 @@ Rendering fails, before anything is applied, when:
   names;
 - `secretProtection.recovery.publicKeyConfigMap` is empty, in any environment, and
   `secretProtection.recovery.disabled` is not `true`, because losing the root key would then lose every stored secret;
-- `replicaCount` is above 1 without `valkey.existingSecret` or `valkey.parts.existingSecret`, because replicas share
-  single-use state through Valkey;
+- `replicaCount` is above 1 on the `in-process` coordination provider, because replicas share their coordination state
+  through a networked one;
 - `managementConsole.enabled` is `true` and `managementConsole.host` is empty or contains `*`;
 - `managementConsole.enabled` is `true` and the console's authority is empty or does not start with `https://`;
 - `managementConsole.enabled` is `true` and `setup.managementConsole.clientId` is empty, because the setup wizard hints
@@ -328,8 +330,8 @@ Rendering fails, before anything is applied, when:
   `mgmt-client` or `mgmt-dpop`;
 - a console remote key's `keyId` is not the form its provider reads: an AWS KMS key or alias ARN, a Key Vault or
   Managed HSM key version identifier, or a Cloud KMS crypto key version name;
-- `managementConsole.replicaCount` is above 1 without `managementConsole.valkey.existingSecret` or
-  `managementConsole.valkey.parts.existingSecret`, because replicas share their sessions through Valkey;
+- `managementConsole.replicaCount` is above 1 on the console's `in-process` coordination provider, because replicas
+  share their sessions through a networked one;
 - `apiReference.pageEnabled` is `true` and `apiReference.documentEnabled` is not, because the page renders the OpenAPI
   document the host serves;
 - a value is unknown or has the wrong type.
@@ -351,9 +353,9 @@ To apply migrations another way, such as with a generated idempotent script, set
 
 ## Updates
 
-With Valkey, a new replica becomes ready before an old one stops. Without it, each replica keeps single-use state in its
-own process, so the chart never runs two at once: it uses the `Recreate` strategy, which starts the new replica only
-after the old one has terminated, so each update has a short outage.
+On a networked coordination provider, a new replica becomes ready before an old one stops. On `in-process`, each replica
+keeps its coordination state in its own process, so the chart never runs two at once: it uses the `Recreate` strategy,
+which starts the new replica only after the old one has terminated, so each update has a short outage.
 
 ## First use
 
@@ -964,9 +966,9 @@ the form of `cell.name` and URLs are `https`. When `cell.managementUrl` is set a
 adds the release's own cell as `<cell.managementUrl>/api`. The chart refuses `cells` together with `cellConsole`.
 `ci/platform-console-values.yaml` is a whole release of a platform console that lists two cells.
 
-For more than one replica, set `managementConsole.valkey.existingSecret` to a Secret that holds the console's own
-Valkey connection string under the `connection-string` key, or `managementConsole.valkey.parts.existingSecret` to the
-Secret your Valkey operator writes for it; see [Valkey](#valkey). Never share the server's Valkey with the console.
+For more than one replica, set `managementConsole.coordination.provider` to `resp` or `postgresql` and
+`managementConsole.coordination.existingSecret` to a Secret that holds the console's own connection string under the
+`connection-string` key; see [Coordination](#coordination). Never name the server's Secret for the console.
 
 Pass console settings such as `ManagementConsole__Branding__DisplayName` through `managementConsole.extraEnv`.
 
@@ -1518,9 +1520,9 @@ spec:
 - `install.remediation` retries a failed install three times, uninstalling between attempts. `upgrade.remediation`
   retries a failed upgrade three times and rolls the last failure back to the previous revision, and
   `upgrade.cleanupOnFail` removes the resources the failed upgrade created.
-- `values` is the release's values, the same text as `ci/gitops-values.yaml`. The example runs one replica without
-  Valkey, so each update has a short outage ([Updates](#updates)). For a rolling update, set `replicaCount` above 1 and
-  name `valkey.existingSecret` or `valkey.parts.existingSecret`.
+- `values` is the release's values, the same text as `ci/gitops-values.yaml`. The example runs one replica on the
+  `in-process` coordination provider, so each update has a short outage ([Updates](#updates)). For a rolling update, set
+  `replicaCount` above 1, `coordination.provider` to `resp` or `postgresql` and `coordination.existingSecret`.
 
 ### Migrations and failed releases
 
@@ -1576,7 +1578,7 @@ To serve them on an internal host only, route `/openapi/` and `/scalar/` to the 
 ingress. The published `openapi/ncode-identity-host` artifact holds the same document, so a client generator reads it
 without a release enabling it.
 
-## Database and Valkey
+## Database and coordination
 
 The Postgres database takes two credentials. `database` is the runtime role's connection, which the pods read, and
 `migrations.database` is the schema owner's connection, which only the migration Job reads. `database` is always
@@ -1630,42 +1632,24 @@ the connection needs beyond the parts, such as a CA bundle, goes through `extraE
 [Other settings](#other-settings). The decision is recorded in
 [ADR-1509](../../docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md).
 
-### Valkey
+### Coordination
 
-The Valkey connection takes the same two forms, and a connection never takes both:
+The host keeps the state every replica sees, such as single-use records, counters and claims, with the coordination
+provider that `coordination.provider` names
+([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
 
-- `valkey.existingSecret` names a Secret that holds the finished StackExchange.Redis connection string under
-  `valkey.connectionStringKey` (`connection-string` by default). The pods receive it as `ConnectionStrings__valkey`.
-- `valkey.parts.existingSecret` names a Secret that holds the server's address and password, as a Valkey operator writes
-  it. The pods receive each part from a `secretKeyRef` as a `ValkeyConnection__*` environment variable, and the adapter
-  assembles the connection from them.
+- `in-process`, the default, keeps it in the pod, so the release runs one replica. The pods receive
+  `Coordination__Provider` alone.
+- `resp`, a Valkey server, and `postgresql`, a PostgreSQL database, share it between replicas.
+  `coordination.existingSecret` names a Secret that holds the provider's connection string under
+  `coordination.connectionStringKey` (`connection-string` by default), and the pods receive it as
+  `ConnectionStrings__coordination`. Both providers refuse a connection without TLS to a server that isn't local, and
+  `postgresql` creates its schema at start, so its role needs the right to create one.
 
-The key that holds each part is a value, and the defaults name the keys `host`, `port` and `password`:
-
-| Value                      | Default    | Environment variable         | Part                        |
-|----------------------------|------------|------------------------------|-----------------------------|
-| `valkey.parts.hostKey`     | `host`     | `ValkeyConnection__Host`     | the server's host name      |
-| `valkey.parts.portKey`     | `port`     | `ValkeyConnection__Port`     | the server's port, optional |
-| `valkey.parts.usernameKey` | empty      | `ValkeyConnection__Username` | the user, optional          |
-| `valkey.parts.passwordKey` | `password` | `ValkeyConnection__Password` | the password, optional      |
-| `valkey.parts.ssl`         | `false`    | `ValkeyConnection__Ssl`      | TLS when `true`, no key     |
-
-The host key must name a key. An empty `portKey` leaves the port at 6379, and an empty `usernameKey` or `passwordKey`
-leaves that part out.
-
-`managementConsole.valkey.parts` takes the same values for the console's own Valkey. Its keys default to empty and fall
-back to the ones under `valkey.parts`, so a Secret of the same shape needs only its name; its `ssl` is its own value and
-does not fall back. The console's Valkey is never the server's.
-
-For a Valkey operator whose Secret is named `valkey-app`:
-
-```shell
---set valkey.parts.existingSecret=valkey-app
-```
-
-The adapter builds the connection from the parts, so a password that holds `,` or `=` stays a password. The Secrets are
-read when a pod starts, so a rotated password reaches the pods at their next restart. A setting the connection needs
-beyond the parts goes through `extraEnv`. The decision is recorded in
+The chart refuses a networked provider without its Secret and a Secret for `in-process`, which connects to nothing.
+`managementConsole.coordination` takes the same values for the console's own provider and never falls back to the
+server's. A Secret is read when a pod starts, so a rotated password reaches the pods at their next restart. The decision
+is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings

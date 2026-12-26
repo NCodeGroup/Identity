@@ -1,9 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using JetBrains.Annotations;
 using NCode.Coordination;
 
-namespace NCode.Identity.OpenId.GlobalDirectory;
+namespace NCode.Identity.Coordination;
 
 /// <summary>
 /// Claims the window of a periodic pass, so one node runs the pass in each interval. The claim's name is the host's
@@ -11,11 +12,8 @@ namespace NCode.Identity.OpenId.GlobalDirectory;
 /// its window is the interval, counted from the Unix epoch, that holds the current instant.
 /// </summary>
 // See ADR-1223 and ADR-1554.
-// The assemblies that run periodic passes share no package that can hold this helper, so it is copied byte for byte,
-// apart from its namespace, in src/NCode.Identity.OpenId.Core/Coordination/PeriodicPassClaims.cs and
-// src/NCode.Identity.OpenId.Authentication/Coordination/PeriodicPassClaims.cs. Change all three together:
-// PeriodicPassClaimsTests pins each copy to the same name and window.
-internal static class PeriodicPassClaims
+[PublicAPI]
+public static class PeriodicPassClaims
 {
     /// <summary>
     /// The segment that follows the host's keyspace in the name of every periodic pass's claim.

@@ -14,7 +14,7 @@ using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.GlobalDirectory;
 
-public sealed class LocalTeamDirectoryTests : IDisposable
+public sealed class LocalTeamDirectoryTests : IDisposable, IAsyncLifetime
 {
     private const string TeamId = "platform";
     private const string OtherTeamId = "acme";
@@ -52,9 +52,15 @@ public sealed class LocalTeamDirectoryTests : IDisposable
 
     public void Dispose()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
         Mocks.VerifyAll();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private void SetupUnscoped()

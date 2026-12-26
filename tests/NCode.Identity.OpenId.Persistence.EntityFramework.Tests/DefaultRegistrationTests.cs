@@ -21,19 +21,19 @@ public sealed class DefaultRegistrationTests : IDisposable
     #region AddEntityFrameworkPersistenceServices Tests
 
     [Fact]
-    public void AddEntityFrameworkPersistenceServices_WhenCalled_RegistersAVersion7KeyGenerator()
+    public async Task AddEntityFrameworkPersistenceServices_WhenCalled_RegistersAVersion7KeyGenerator()
     {
         var serviceCollection = new ServiceCollection();
 
         serviceCollection.AddEntityFrameworkPersistenceServices<OpenIdDbContext>();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var generator = serviceProvider.GetRequiredService<ISurrogateKeyGenerator>();
         Assert.Equal(7, generator.CreateKey().Version);
     }
 
     [Fact]
-    public void AddEntityFrameworkPersistenceServices_WhenDataProtectionIsRegistered_ResolvesTheDefaultCursorProtector()
+    public async Task AddEntityFrameworkPersistenceServices_WhenDataProtectionIsRegistered_ResolvesTheDefaultCursorProtector()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IDataProtectionProvider>(
@@ -42,7 +42,7 @@ public sealed class DefaultRegistrationTests : IDisposable
 
         serviceCollection.AddEntityFrameworkPersistenceServices<OpenIdDbContext>();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var protector = serviceProvider.GetRequiredService<IPageCursorProtector>();
         Assert.IsType<DefaultPageCursorProtector>(protector);
     }

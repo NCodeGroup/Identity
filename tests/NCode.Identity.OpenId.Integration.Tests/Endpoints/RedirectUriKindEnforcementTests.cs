@@ -291,7 +291,7 @@ public class RedirectUriKindEnforcementTests(HostApplicationFactory factory)
     [Fact]
     public async Task Register_WhenTheTenantPermitsOnlyHttps_RefusesAnHttpRedirectUri()
     {
-        using var registrationFactory = new AnonymousRegistrationApplicationFactory();
+        await using var registrationFactory = new AnonymousRegistrationApplicationFactory();
         var client = await CreateHttpsOnlyRegistrationClientAsync(
             registrationFactory,
             CancellationToken.None
@@ -316,7 +316,7 @@ public class RedirectUriKindEnforcementTests(HostApplicationFactory factory)
     [Fact]
     public async Task Register_WhenTheTenantPermitsOnlyHttps_RegistersAnHttpsRedirectUri()
     {
-        using var registrationFactory = new AnonymousRegistrationApplicationFactory();
+        await using var registrationFactory = new AnonymousRegistrationApplicationFactory();
         var client = await CreateHttpsOnlyRegistrationClientAsync(
             registrationFactory,
             CancellationToken.None
@@ -335,7 +335,7 @@ public class RedirectUriKindEnforcementTests(HostApplicationFactory factory)
     [Fact]
     public async Task Register_WhenThePrivateUseSchemeIsNotAReverseDomainName_ReturnsInvalidRedirectUri()
     {
-        using var registrationFactory = new AnonymousRegistrationApplicationFactory();
+        await using var registrationFactory = new AnonymousRegistrationApplicationFactory();
         var client = registrationFactory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );

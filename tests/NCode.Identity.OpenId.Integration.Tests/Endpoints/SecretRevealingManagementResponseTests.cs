@@ -25,7 +25,7 @@ public class SecretRevealingManagementResponseTests
     [Fact]
     public async Task PostClientSecret_Always_MarksTheResponseNoStore()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -49,7 +49,7 @@ public class SecretRevealingManagementResponseTests
     [Fact]
     public async Task PostRotateClientSecret_Always_MarksTheResponseNoStore()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -74,7 +74,7 @@ public class SecretRevealingManagementResponseTests
     [Fact]
     public async Task PostResourceServerSecret_Always_MarksTheResponseNoStore()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         await factory.SeedConfidentialClientAsync(
             ResourceServerClientId,
             ResourceServerClientSecret,
@@ -116,7 +116,7 @@ public class SecretRevealingManagementResponseTests
     [Fact]
     public async Task PostInitialAccessToken_Always_MarksTheResponseNoStore()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

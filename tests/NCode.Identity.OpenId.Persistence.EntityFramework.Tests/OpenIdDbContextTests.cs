@@ -13,7 +13,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework;
 
-public sealed class OpenIdDbContextTests : IDisposable
+public sealed class OpenIdDbContextTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }
     private ServiceProvider? ScopeProvider { get; set; }
@@ -26,10 +26,13 @@ public sealed class OpenIdDbContextTests : IDisposable
         Connection.Open();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        ScopeProvider?.Dispose();
-        Connection.Dispose();
+        if (ScopeProvider is not null)
+            await ScopeProvider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private async ValueTask<OpenIdDbContext> CreateSeededDbContextAsync(
@@ -92,13 +95,13 @@ public sealed class OpenIdDbContextTests : IDisposable
     #region OnConfiguring Tests
 
     [Fact]
-    public void OnConfiguring_WhenTheProviderIsRelational_SplitsQueries()
+    public async Task OnConfiguring_WhenTheProviderIsRelational_SplitsQueries()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddTestOpenIdDbContext(options => options.UseSqlite(Connection));
 
-        using var provider = serviceCollection.BuildServiceProvider();
-        using var dbContext = provider.GetRequiredService<OpenIdDbContext>();
+        await using var provider = serviceCollection.BuildServiceProvider();
+        await using var dbContext = provider.GetRequiredService<OpenIdDbContext>();
 
         var relational = RelationalOptionsExtension.Extract(
             dbContext.GetService<IDbContextOptions>()
@@ -108,7 +111,7 @@ public sealed class OpenIdDbContextTests : IDisposable
     }
 
     [Fact]
-    public void OnConfiguring_WhenTheHostChoseAQuerySplittingBehavior_KeepsIt()
+    public async Task OnConfiguring_WhenTheHostChoseAQuerySplittingBehavior_KeepsIt()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddTestOpenIdDbContext(options =>
@@ -118,8 +121,8 @@ public sealed class OpenIdDbContextTests : IDisposable
             )
         );
 
-        using var provider = serviceCollection.BuildServiceProvider();
-        using var dbContext = provider.GetRequiredService<OpenIdDbContext>();
+        await using var provider = serviceCollection.BuildServiceProvider();
+        await using var dbContext = provider.GetRequiredService<OpenIdDbContext>();
 
         var relational = RelationalOptionsExtension.Extract(
             dbContext.GetService<IDbContextOptions>()

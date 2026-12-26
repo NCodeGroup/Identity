@@ -10,7 +10,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce concurrency tokens, which keep a raise from a stale read
 // from overwriting a higher checkpoint.
-public sealed class DirectoryFeedCheckpointStoreTests : IDisposable
+public sealed class DirectoryFeedCheckpointStoreTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
@@ -28,10 +28,12 @@ public sealed class DirectoryFeedCheckpointStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

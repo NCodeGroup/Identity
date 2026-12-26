@@ -26,7 +26,7 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Tokens;
 
-public class DefaultBffUserTokenServiceTests : BaseTests
+public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 1, 2, 5, 0, 0, TimeSpan.Zero);
 
@@ -119,11 +119,17 @@ public class DefaultBffUserTokenServiceTests : BaseTests
             Listener.Dispose();
             Parent.Dispose();
             RefreshCollector.Dispose();
-            MetricsProvider.Dispose();
-            CoordinationProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
+        await CoordinationProvider.DisposeAsync();
     }
 
     private void AssertRefreshRecorded(string result, string? errorType)

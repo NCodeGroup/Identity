@@ -13,7 +13,7 @@ using NCode.Identity.Persistence;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.GlobalDirectory;
 
-public sealed class LocalTenantDirectoryTests : IDisposable
+public sealed class LocalTenantDirectoryTests : IDisposable, IAsyncLifetime
 {
     private const string TeamId = "platform";
     private const string TenantId = "tenant-1";
@@ -57,9 +57,15 @@ public sealed class LocalTenantDirectoryTests : IDisposable
 
     public void Dispose()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
         Mocks.VerifyAll();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private void SetupUnscoped()

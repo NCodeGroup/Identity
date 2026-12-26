@@ -12,7 +12,7 @@ using Xunit;
 
 namespace NCode.Identity.Mail.Tests;
 
-public class MailDeliveryJobHandlerTests : BaseTests
+public class MailDeliveryJobHandlerTests : BaseTests, IAsyncLifetime
 {
     private const string Recipient = "user@example.com";
     private const string BodyText = "Your code is 123456";
@@ -72,10 +72,16 @@ public class MailDeliveryJobHandlerTests : BaseTests
         if (disposing)
         {
             MessagesCollector.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private static (MailMessage Message, MemoryStream Stream) CreateMessage()

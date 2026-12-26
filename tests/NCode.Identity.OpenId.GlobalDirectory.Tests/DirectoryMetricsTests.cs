@@ -8,7 +8,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryMetricsTests : BaseTests
+public class DirectoryMetricsTests : BaseTests, IAsyncLifetime
 {
     private const string ExpectedMeterName = "NCode.Identity.OpenId.GlobalDirectory";
     private const string ExpectedCellNameAttribute = "cell.name";
@@ -24,12 +24,11 @@ public class DirectoryMetricsTests : BaseTests
         Metrics = new DirectoryMetrics(MeterFactory);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Provider.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Provider.DisposeAsync();
     }
 
     [Fact]

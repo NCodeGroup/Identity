@@ -123,7 +123,7 @@ internal sealed class DefaultClientSecretIssuer(
 
         var canServe = secrets.Any(secret =>
             IsSharedSecret(secret)
-            && secret.ExpiresWhen > now
+            && !secret.IsExpired(now)
             && (!usesClientSecretAsKey || IsReversible(secret))
         );
 

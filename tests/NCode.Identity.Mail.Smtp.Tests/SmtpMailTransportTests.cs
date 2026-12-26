@@ -19,7 +19,7 @@ using Xunit;
 
 namespace NCode.Identity.Mail.Smtp.Tests;
 
-public class SmtpMailTransportTests : BaseTests
+public class SmtpMailTransportTests : BaseTests, IAsyncLifetime
 {
     private Mock<ISmtpClientFactory> ClientFactoryMock { get; }
 
@@ -64,15 +64,12 @@ public class SmtpMailTransportTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Message.Dispose();
-            MimeServices.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Message.DisposeAsync();
+        await MimeServices.DisposeAsync();
     }
 
     private static StreamMailContent CreateContent(string text, string mediaType) =>
@@ -93,7 +90,10 @@ public class SmtpMailTransportTests : BaseTests
             )
             .Returns(Task.CompletedTask)
             .Verifiable();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         ClientMock.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
     }
 
     private void SetupSend(Action<SentMail> capture)
@@ -106,19 +106,19 @@ public class SmtpMailTransportTests : BaseTests
                     CancellationToken.None
                 )
             )
-            .Callback<FormatOptions, ISendRequest, CancellationToken>(
-                (formatOptions, request, cancellationToken) =>
+            .Returns<FormatOptions, ISendRequest, CancellationToken>(
+                async (formatOptions, request, cancellationToken) =>
                 {
                     // The MIME message is disposed when the delivery ends, so the capture reads what was written.
-                    using var stream = new MemoryStream();
-                    request.Message.WriteTo(formatOptions, stream, cancellationToken);
+                    await using var stream = new MemoryStream();
+                    await request.Message.WriteToAsync(formatOptions, stream, cancellationToken);
                     var wire = SecureEncoding.UTF8.GetString(stream.ToArray());
                     stream.Position = 0;
-                    var parsed = MimeMessage.Load(stream, cancellationToken);
+                    var parsed = await MimeMessage.LoadAsync(stream, cancellationToken);
                     capture(new SentMail(parsed, wire));
+                    return new SendResult("250 queued", [], []);
                 }
             )
-            .ReturnsAsync(new SendResult("250 queued", [], []))
             .Verifiable();
         ClientMock
             .Setup(x => x.DisconnectAsync(true, CancellationToken.None))
@@ -225,7 +225,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             FromDisplayName = "Acme Accounts",
@@ -247,7 +247,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             Subject = "Your code",
@@ -274,7 +274,7 @@ public class SmtpMailTransportTests : BaseTests
         SetupConnection(SecureSocketOptions.StartTls);
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             Bcc = [new MailAddress("hidden@example.net")],
@@ -342,7 +342,10 @@ public class SmtpMailTransportTests : BaseTests
             )
             .ThrowsAsync(failure)
             .Verifiable();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         ClientMock.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
 
         var actual = await Assert.ThrowsAsync<IOException>(async () =>
             await Transport.DeliverAsync(Message, CancellationToken.None)

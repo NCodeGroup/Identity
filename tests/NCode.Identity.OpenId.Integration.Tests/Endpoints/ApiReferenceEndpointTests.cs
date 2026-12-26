@@ -36,7 +36,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetOpenApiDocument_WithoutLocalDevelopmentByDefault_ReturnsNotFound()
     {
-        using var factory = new StrictPostureHostApplicationFactory(StrictSettings());
+        await using var factory = new StrictPostureHostApplicationFactory(StrictSettings());
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/openapi/v1.json");
@@ -47,7 +47,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetApiReferencePage_WithoutLocalDevelopmentByDefault_ReturnsNotFound()
     {
-        using var factory = new StrictPostureHostApplicationFactory(StrictSettings());
+        await using var factory = new StrictPostureHostApplicationFactory(StrictSettings());
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync(IdentityServerApiReferenceOptions.PagePath);
@@ -58,7 +58,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetOpenApiDocument_WhenEnabledWithoutLocalDevelopment_ReturnsTheDocument()
     {
-        using var factory = new StrictPostureHostApplicationFactory(
+        await using var factory = new StrictPostureHostApplicationFactory(
             StrictSettings(("ApiReference:DocumentEnabled", "true"))
         );
         using var client = CreateClient(factory);
@@ -72,7 +72,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetApiReferencePage_WhenOnlyTheDocumentIsEnabled_ReturnsNotFound()
     {
-        using var factory = new StrictPostureHostApplicationFactory(
+        await using var factory = new StrictPostureHostApplicationFactory(
             StrictSettings(("ApiReference:DocumentEnabled", "true"))
         );
         using var client = CreateClient(factory);
@@ -85,7 +85,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetApiReferencePage_WithLocalDevelopment_SendsAStrictContentSecurityPolicyWithItsNonce()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync(IdentityServerApiReferenceOptions.PagePath);
@@ -112,7 +112,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetApiReferencePage_WithLocalDevelopment_NamesNoExternalOrigin()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync(IdentityServerApiReferenceOptions.PagePath);
@@ -132,7 +132,7 @@ public sealed class ApiReferenceEndpointTests
     [Fact]
     public async Task GetApiReferencePage_WithLocalDevelopment_DisablesTelemetryAgentMcpAndDefaultFonts()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync(IdentityServerApiReferenceOptions.PagePath);

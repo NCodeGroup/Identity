@@ -17,7 +17,7 @@ public class InteractiveHtmlResultTests
     public async Task ExecuteAsync_Always_WritesTheHtmlAsUtf8()
     {
         const string Page = "<p>Grüße — 你好</p>";
-        using var body = new MemoryStream();
+        await using var body = new MemoryStream();
         var httpContext = new DefaultHttpContext { Response = { Body = body } };
         var html = InteractiveHtmlResult.CreateBuffer();
         html.Write(Page);
@@ -32,7 +32,7 @@ public class InteractiveHtmlResultTests
     [Fact]
     public async Task ExecuteAsync_Always_ServesThePageUnderItsPolicy()
     {
-        using var body = new MemoryStream();
+        await using var body = new MemoryStream();
         var httpContext = new DefaultHttpContext { Response = { Body = body } };
         var html = InteractiveHtmlResult.CreateBuffer();
         html.Write("<p>page</p>");

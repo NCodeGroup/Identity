@@ -172,7 +172,7 @@ public class InteractivePasswordResetTests
     [Fact]
     public async Task GetLogin_WhenResetIsEnabled_LinksTheForgotPasswordPage()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -190,7 +190,7 @@ public class InteractivePasswordResetTests
     [Fact]
     public async Task GetLogin_WhenResetIsDisabled_LinksNothing()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
 
         var (statusCode, body) = await GetPageAsync(client, LoginPath, CancellationToken.None);
@@ -206,7 +206,7 @@ public class InteractivePasswordResetTests
     [Fact]
     public async Task GetForgotPassword_WhenResetIsDisabled_ReturnsNotFound()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateClient(factory);
 
         var (statusCode, _) = await GetPageAsync(client, ForgotPath, CancellationToken.None);
@@ -218,7 +218,7 @@ public class InteractivePasswordResetTests
     public async Task PostForgotPassword_ForAnUnknownUserName_RedirectsToTheResetPageAndSendsNothing()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             OtherUserName,
@@ -227,7 +227,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var location = await RequestResetAsync(
@@ -253,7 +253,7 @@ public class InteractivePasswordResetTests
     public async Task PostForgotPassword_ForAnUnverifiedAddress_SendsNothing()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UnverifiedUserName,
@@ -269,7 +269,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var location = await RequestResetAsync(client, UnverifiedUserName, CancellationToken.None);
@@ -292,7 +292,7 @@ public class InteractivePasswordResetTests
     public async Task PostForgotPassword_WithoutTheAntiforgeryToken_IsRefusedAndMailsNothing()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -308,7 +308,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         using var request = new HttpRequestMessage(HttpMethod.Post, ForgotPath);
         request.Content = new FormUrlEncodedContent(
@@ -340,7 +340,7 @@ public class InteractivePasswordResetTests
     public async Task PostResetPassword_WithoutTheAntiforgeryToken_IsRefusedAndChangesNothing()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -349,7 +349,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (flowId, code) = await RequestAndReadCodeAsync(
             client,
@@ -401,7 +401,7 @@ public class InteractivePasswordResetTests
     public async Task PostResetPassword_WithTheMailedCode_ChangesThePasswordAndEndsTheSessions()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -410,7 +410,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var earlierCookie = await InteractiveLogin.SignInAsync(
             client,
@@ -478,7 +478,7 @@ public class InteractivePasswordResetTests
     public async Task PostResetPassword_WithAWrongCode_RedirectsWithInvalidCode()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -487,7 +487,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (flowId, code) = await RequestAndReadCodeAsync(
             client,
@@ -517,7 +517,7 @@ public class InteractivePasswordResetTests
     public async Task PostResetPassword_WhenTheConfirmationDiffers_RedirectsWithPasswordMismatch()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedResetEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -526,7 +526,7 @@ public class InteractivePasswordResetTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (flowId, code) = await RequestAndReadCodeAsync(
             client,

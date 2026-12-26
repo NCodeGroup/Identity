@@ -599,7 +599,7 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddIdentityServer_WhenAClientJwtCredentialSelectorIsRegistered_KeepsIt()
+    public async Task AddIdentityServer_WhenAClientJwtCredentialSelectorIsRegistered_KeepsIt()
     {
         var selector = CreateStrictMock<IClientJwtCredentialSelector>().Object;
         var serviceCollection = new ServiceCollection();
@@ -607,7 +607,7 @@ public sealed class DefaultRegistrationTests : BaseTests
 
         serviceCollection.AddIdentityServer();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         Assert.Same(selector, serviceProvider.GetRequiredService<IClientJwtCredentialSelector>());
     }
 

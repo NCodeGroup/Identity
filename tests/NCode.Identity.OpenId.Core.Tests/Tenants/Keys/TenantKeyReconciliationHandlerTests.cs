@@ -23,7 +23,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants.Keys;
 
-public sealed class TenantKeyReconciliationHandlerTests : BaseTests
+public sealed class TenantKeyReconciliationHandlerTests : BaseTests, IAsyncLifetime
 {
     private const string TeamId = "platform";
     private const string OtherTeamId = "other-team";
@@ -98,14 +98,11 @@ public sealed class TenantKeyReconciliationHandlerTests : BaseTests
             logger
         );
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            ServiceProvider.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private OpenIdTenantKeyProvisioningOptions KeyProvisioning =>

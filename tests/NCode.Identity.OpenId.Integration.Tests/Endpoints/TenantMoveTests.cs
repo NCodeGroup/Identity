@@ -41,8 +41,18 @@ public class TenantMoveTests
     {
         using var provider = new TestRemoteKeyProvider();
         var directory = CreateDirectory();
-        using var cellA = new CellApplicationFactory(provider, directory, CellA, RegionEurope);
-        using var cellB = new CellApplicationFactory(provider, directory, CellB, RegionEurope);
+        await using var cellA = new CellApplicationFactory(
+            provider,
+            directory,
+            CellA,
+            RegionEurope
+        );
+        await using var cellB = new CellApplicationFactory(
+            provider,
+            directory,
+            CellB,
+            RegionEurope
+        );
         using var administratorA = await cellA.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -134,9 +144,24 @@ public class TenantMoveTests
     {
         using var provider = new TestRemoteKeyProvider();
         var directory = CreateDirectory();
-        using var cellA = new CellApplicationFactory(provider, directory, CellA, RegionEurope);
-        using var cellB = new CellApplicationFactory(provider, directory, CellB, RegionEurope);
-        using var cellD = new CellApplicationFactory(provider, directory, CellD, RegionEurope);
+        await using var cellA = new CellApplicationFactory(
+            provider,
+            directory,
+            CellA,
+            RegionEurope
+        );
+        await using var cellB = new CellApplicationFactory(
+            provider,
+            directory,
+            CellB,
+            RegionEurope
+        );
+        await using var cellD = new CellApplicationFactory(
+            provider,
+            directory,
+            CellD,
+            RegionEurope
+        );
         using var administratorA = await cellA.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -176,8 +201,18 @@ public class TenantMoveTests
     {
         using var provider = new TestRemoteKeyProvider();
         var directory = CreateDirectory();
-        using var cellA = new CellApplicationFactory(provider, directory, CellA, RegionEurope);
-        using var cellC = new CellApplicationFactory(provider, directory, CellC, RegionAmerica);
+        await using var cellA = new CellApplicationFactory(
+            provider,
+            directory,
+            CellA,
+            RegionEurope
+        );
+        await using var cellC = new CellApplicationFactory(
+            provider,
+            directory,
+            CellC,
+            RegionAmerica
+        );
         using var administratorA = await cellA.CreateAdministratorClientAsync(
             CancellationToken.None
         );

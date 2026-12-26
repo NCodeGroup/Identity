@@ -244,7 +244,10 @@ public class LogoutTokenValidatorEndToEndTests
         const string clientId = "it-logout-e2e-public";
 
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory { BackChannelLogoutExchanges = exchanges };
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = exchanges,
+        };
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await SeedClientAsync(
             factory,
@@ -301,7 +304,10 @@ public class LogoutTokenValidatorEndToEndTests
         const string pairwiseClientId = "it-logout-e2e-pairwise";
 
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory { BackChannelLogoutExchanges = exchanges };
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = exchanges,
+        };
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await SeedClientAsync(
             factory,
@@ -365,7 +371,10 @@ public class LogoutTokenValidatorEndToEndTests
         const string clientId = "it-logout-e2e-retry";
 
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory { BackChannelLogoutExchanges = exchanges };
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = exchanges,
+        };
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await SeedClientAsync(
             factory,
@@ -418,7 +427,10 @@ public class LogoutTokenValidatorEndToEndTests
         const string clientId = "it-logout-e2e-replay";
 
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
-        using var factory = new HostApplicationFactory { BackChannelLogoutExchanges = exchanges };
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = exchanges,
+        };
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await SeedClientAsync(
             factory,

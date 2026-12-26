@@ -11,7 +11,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class ClientStorePagingTests : IDisposable
+public sealed class ClientStorePagingTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -47,10 +47,12 @@ public sealed class ClientStorePagingTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private static PersistedClient CreateClient(

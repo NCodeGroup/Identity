@@ -9,9 +9,9 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
-using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.Core.Tests.Coordination;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -31,7 +31,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants.Keys;
 
-public sealed class TenantKeyRolloverServiceTests : BaseTests
+public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
 {
     private const string FirstTenantId = "acme";
     private const string SecondTenantId = "globex";
@@ -134,10 +134,16 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
         if (disposing)
         {
             Service.Dispose();
-            ServiceProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private OpenIdTenantKeyProvisioningOptions KeyProvisioning =>
@@ -774,7 +780,10 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests
             TaskCreationOptions.RunContinuationsAsynchronously
         );
         var mockTimer = CreateStrictMock<ITimer>();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         mockTimer.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
         var mockTimeProvider = CreateStrictMock<TimeProvider>();
         mockTimeProvider
             .Setup(x =>

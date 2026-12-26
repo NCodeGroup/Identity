@@ -315,17 +315,9 @@ internal class GoogleCloudKmsKeyWrapper(
 
         var text = wrappedKey.Ciphertext;
 
-        var byteCount = WrappedKeyCiphertext.GetByteCount(text);
-        using var ciphertextLease = BufferFactory.Rent(
-            byteCount,
-            isSensitive: false,
-            out Memory<byte> ciphertext
-        );
-
-        var written = WrappedKeyCiphertext.Decode(text, ciphertext.Span);
+        using var ciphertextLease = WrappedKeyCiphertext.Rent(text, out var decoded);
 
         // The calls only read the buffers and they outlive them, so they are wrapped without a copy.
-        var decoded = ciphertext[..written];
         var request = new DecryptRequest
         {
             Name = GoogleCloudKmsKeyName.GetCryptoKeyName(keyId),

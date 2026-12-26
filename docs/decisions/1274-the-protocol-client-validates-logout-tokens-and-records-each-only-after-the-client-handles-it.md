@@ -58,12 +58,13 @@ reports that it handled the token. An invalid token is returned as data.**
    `backchannel_logout_session_required`, as `IdTokenSigningAlgorithms` mirrors `id_token_signed_response_alg`. It is
    per client, not process configuration, because two clients of one process can register differently. The BFF sets it
    from its frontend option, which defaults to `true`.
-5. **The replay key.** The parts `logout_token_jti` and the lowercase hexadecimal SHA-256 of the UTF-8 text
-   `$"{issuer.Length}:{issuer}{clientId.Length}:{clientId}{jti}"`, in the host's keyspace and its `client` segment, name
-   an empty NCode.Coordination record
+5. **The replay key.** `CoordinationKeys.Create` builds it in the host's keyspace and its `client` segment from the
+   purpose `logout_token_jti` and the base64url SHA-256 of the length-prefixed UTF-8 issuer, client identifier and
+   `jti`, and it names an empty NCode.Coordination record
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
    A `jti` is therefore scoped to its issuer and client, distinct component lists never collide, and request text never
-   reaches the store. The client package references only `NCode.Coordination.Abstractions` and its hosting options
+   reaches the store. The client package references only `NCode.Identity.Coordination.Abstractions`,
+   `NCode.Coordination.Abstractions` and its hosting options
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 6. **`ValidateAsync` only looks the key up.** The replay check reads the record. A present record fails validation with
    the code `token_replayed` and the reason `"The logout token has already been handled."`. Validation never adds the

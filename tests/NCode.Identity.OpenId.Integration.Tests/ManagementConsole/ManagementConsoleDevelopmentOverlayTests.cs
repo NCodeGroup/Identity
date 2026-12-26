@@ -20,9 +20,11 @@ public class ManagementConsoleDevelopmentOverlayTests(
     DeveloperSeedingHostApplicationFactory providerFactory
 ) : IClassFixture<DeveloperSeedingHostApplicationFactory>
 {
-    private static BffFrontendOptions GetConsoleFrontend()
+    private static async ValueTask<BffFrontendOptions> GetConsoleFrontendAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var consoleFactory = new ManagementConsoleApplicationFactory();
+        await using var consoleFactory = new ManagementConsoleApplicationFactory();
         return consoleFactory.Services.GetRequiredService<IOptions<BffOptions>>().Value.Frontends[
             ManagementConsoleDefaults.FrontendName
         ];
@@ -40,20 +42,20 @@ public class ManagementConsoleDevelopmentOverlayTests(
     #region BffClients Tests
 
     [Fact]
-    public void BffClients_InDevelopment_RegistersTheClientTheConsoleLogsInAs()
+    public async Task BffClients_InDevelopment_RegistersTheClientTheConsoleLogsInAs()
     {
         var seed = GetSeededConsoleClient();
-        var frontend = GetConsoleFrontend();
+        var frontend = await GetConsoleFrontendAsync();
 
         Assert.False(string.IsNullOrEmpty(frontend.ClientId));
         Assert.Equal(frontend.ClientId, seed.ClientId);
     }
 
     [Fact]
-    public void BffClients_InDevelopment_RegistersTheConsolesCallbackUri()
+    public async Task BffClients_InDevelopment_RegistersTheConsolesCallbackUri()
     {
         var seed = GetSeededConsoleClient();
-        var frontend = GetConsoleFrontend();
+        var frontend = await GetConsoleFrontendAsync();
 
         Assert.Contains(
             frontend.PublicOrigin + frontend.PathPrefix + "/callback",
@@ -62,19 +64,19 @@ public class ManagementConsoleDevelopmentOverlayTests(
     }
 
     [Fact]
-    public void BffClients_InDevelopment_RegistersTheConsolesPostLogoutUri()
+    public async Task BffClients_InDevelopment_RegistersTheConsolesPostLogoutUri()
     {
         var seed = GetSeededConsoleClient();
-        var frontend = GetConsoleFrontend();
+        var frontend = await GetConsoleFrontendAsync();
 
         Assert.Contains(frontend.PublicOrigin + "/", seed.PostLogoutRedirectUris);
     }
 
     [Fact]
-    public void BffClients_InDevelopment_RegistersTheConsolesBackChannelLogoutUri()
+    public async Task BffClients_InDevelopment_RegistersTheConsolesBackChannelLogoutUri()
     {
         var seed = GetSeededConsoleClient();
-        var frontend = GetConsoleFrontend();
+        var frontend = await GetConsoleFrontendAsync();
 
         Assert.Equal(
             frontend.PublicOrigin + frontend.PathPrefix + "/backchannel-logout",

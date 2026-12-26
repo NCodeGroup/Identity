@@ -346,6 +346,10 @@ side effect only.
 {{- if not (regexMatch "^projects/[a-z0-9.:-]+/locations/[a-z0-9-]+/keyRings/[A-Za-z0-9_-]{1,63}/cryptoKeys/[A-Za-z0-9_-]{1,63}/cryptoKeyVersions/[0-9]{1,19}$" .keyId) }}
 {{- fail (printf "%s must be the resource name of a Cloud KMS crypto key version, such as projects/my-project/locations/us-central1/keyRings/%s/cryptoKeys/%s/cryptoKeyVersions/1." .path .example.keyRing .example.keyName) }}
 {{- end }}
+{{- else if eq .provider "key-ring" }}
+{{- if not (regexMatch "^[a-z0-9]+(-[a-z0-9]+)*/.+$" .keyId) }}
+{{- fail (printf "%s must be a key ring key identifier, <store>/<key>, such as tpm/0x81000001." .path) }}
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -463,6 +467,9 @@ applied. Rendered for its side effect only.
 {{- if and (index $provider $location) (not $provider.enabled) }}
 {{- fail (printf "secretProtection.remoteKeyProviders.%s.%s is set and %s.enabled is false: set enabled to register the provider, or clear %s." $vendor $location $vendor $location) }}
 {{- end }}
+{{- end }}
+{{- if and $remoteKeyProviders.keyRing.deviceResources (not $remoteKeyProviders.keyRing.stores) }}
+{{- fail "secretProtection.remoteKeyProviders.keyRing.deviceResources is set and keyRing.stores is empty: name a store to register the key ring, or clear deviceResources." }}
 {{- end }}
 {{- if .Values.secretProtection.rewrapJob.enabled }}
 {{- if and (eq .Values.secretProtection.rewrapJob.command "rewrap-recovery") (not .Values.secretProtection.recovery.publicKeyConfigMap) }}
@@ -615,6 +622,44 @@ a dict with the chart context as root and the key management service name as nam
 {{- $remoteKeyProviders := .root.Values.secretProtection.remoteKeyProviders }}
 {{- $remoteKeyProvider := or (and (eq .name "aws-kms") $remoteKeyProviders.awsKms.enabled) (and (eq .name "azure-key-vault") $remoteKeyProviders.azureKeyVault.enabled) (and (eq .name "google-cloud-kms") $remoteKeyProviders.googleCloudKms.enabled) }}
 {{- if or (eq .root.Values.secretProtection.rootKeyProvider .name) (has .name .root.Values.secretProtection.ownerRootKeys.providers) $remoteKeyProvider }}true{{ end }}
+{{- end }}
+
+{{/*
+The resources of a container: resources, with the extended resources of a key ring's device (deviceResources) added
+to its limits, which Kubernetes also takes as their requests, so a pod runs only on a node whose device plugin offers
+the key ring's device and the plugin gives the pod that device. Takes a dict with resources and deviceResources.
+*/}}
+{{- define "identity-host.containerResources" -}}
+{{- $resources := deepCopy (default (dict) .resources) }}
+{{- with .deviceResources }}
+{{- $_ := set $resources "limits" (merge (deepCopy .) (default (dict) $resources.limits)) }}
+{{- end }}
+{{- with $resources }}
+resources:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
+The settings of a key ring's stores, SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__*: a store
+registers the key ring, which reads and uses a key bound as <store>/<key> and creates none. Takes the stores map and
+renders nothing for an empty one.
+*/}}
+{{- define "identity-host.keyRingEnv" -}}
+{{- range $store, $options := . }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__Provider
+  value: {{ $options.provider | quote }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__KeyUriTemplate
+  value: {{ $options.keyUriTemplate | quote }}
+{{- with $options.publicKeyUriTemplate }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__PublicKeyUriTemplate
+  value: {{ . | quote }}
+{{- end }}
+{{- with $options.maxConcurrency }}
+- name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__{{ $store }}__MaxConcurrency
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -1039,6 +1084,7 @@ same configuration the pods it rewraps keys for read.
 - name: SecretProtection__RemoteKeyProviders__GoogleCloudKms__HardwareProtected
   value: {{ $remoteKeyProviders.googleCloudKms.hardwareProtected | quote }}
 {{- end }}
+{{- include "identity-host.keyRingEnv" $remoteKeyProviders.keyRing.stores }}
 {{- $remoteKeys := .Values.secretProtection.remoteKeys }}
 - name: SecretProtection__RemoteKeys__SweepEnabled
   value: {{ $remoteKeys.sweepEnabled | quote }}
@@ -1307,9 +1353,9 @@ the server compares the console's DPoP proofs with. A cell console calls /api on
 {{- end }}
 
 {{/*
-The identifier of the first of the console's remote keys that the named key management service holds, the client key
-ring before the DPoP key ring and key ids in sorted order; empty when no console remote key names the service. Takes a
-dict with the chart context as root and the provider name (aws-kms, azure-key-vault or google-cloud-kms) as name.
+The identifier of the first of the console's remote keys that the named provider holds, the client key ring before the
+DPoP key ring and key ids in sorted order; empty when no console remote key names the provider. Takes a dict with the
+chart context as root and the provider name (aws-kms, azure-key-vault, google-cloud-kms or key-ring) as name.
 */}}
 {{- define "identity-host.managementConsole.remoteKeyId" -}}
 {{- $found := "" }}
@@ -1379,10 +1425,17 @@ is applied. Rendered for its side effect only.
 {{- $ids = append $ids (lower $kid) }}
 {{- $path := printf "managementConsole.keyRings.%s.remoteKeys.%s.keyId" $ring $kid }}
 {{- include "identity-host.remoteKeyIdValidate" (dict "path" $path "provider" $key.provider "keyId" $key.keyId "example" (dict "keyName" "mgmt-client" "keyRing" "ncode-identity-console")) }}
+{{- $store := first (splitList "/" $key.keyId) }}
+{{- if and (eq $key.provider "key-ring") (not (hasKey $console.secretProtection.keyRing.stores $store)) }}
+{{- fail (printf "%s names the store %s, which managementConsole.secretProtection.keyRing.stores does not name." $path $store) }}
+{{- end }}
 {{- end }}
 {{- if ne (len $ids) (len (uniq $ids)) }}
 {{- fail (printf "managementConsole.keyRings.%s holds two keys with the same id: each remote key's id differs from every other key's in the ring, compared without case, and from mgmt-%s when pemSecret is set." $ring $ring) }}
 {{- end }}
+{{- end }}
+{{- if and $console.secretProtection.keyRing.deviceResources (not $console.secretProtection.keyRing.stores) }}
+{{- fail "managementConsole.secretProtection.keyRing.deviceResources is set and keyRing.stores is empty: name a store to register the key ring, or clear deviceResources." }}
 {{- end }}
 {{- if and (gt (int $console.replicaCount) 1) (not (include "identity-host.coordinationShared" $console.coordination)) }}
 {{- fail "managementConsole.replicaCount above 1 requires managementConsole.coordination.provider resp or postgresql: replicas share their sessions through it." }}
@@ -1446,6 +1499,22 @@ The environment of the management console container.
 {{- include "identity-host.kmsCredentials.awsEnv" $credentials }}
 {{- include "identity-host.kmsCredentials.azureEnv" $credentials }}
 {{- include "identity-host.kmsCredentials.googleEnv" $credentials }}
+{{- /* The console registers a remote key provider only when its SecretProtection:RemoteKeyProviders section exists, so each service a remote key of the console names gets its section, and the key ring its stores; the console creates and lists no key, so the prefix only names the application. */}}
+{{- if $credentials.awsKms }}
+- name: SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix
+  value: "ncode-identity"
+{{- end }}
+{{- if $credentials.azureKeyVault }}
+- name: SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix
+  value: "ncode-identity"
+{{- end }}
+{{- if $credentials.googleCloudKms }}
+- name: SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix
+  value: "ncode-identity"
+{{- end }}
+{{- if include "identity-host.managementConsole.usesKeyManagementService" (dict "root" $ "name" "key-ring") }}
+{{- include "identity-host.keyRingEnv" $console.secretProtection.keyRing.stores }}
+{{- end }}
 - name: ManagementConsole__ManagementApiUrl
   value: {{ include "identity-host.managementConsole.managementApiUrl" . | quote }}
 {{- if $console.cellConsole }}

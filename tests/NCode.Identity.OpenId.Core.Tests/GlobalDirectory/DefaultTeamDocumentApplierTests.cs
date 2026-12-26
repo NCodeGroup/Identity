@@ -21,7 +21,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.GlobalDirectory;
 
-public sealed class DefaultTeamDocumentApplierTests : BaseTests
+public sealed class DefaultTeamDocumentApplierTests : BaseTests, IAsyncLifetime
 {
     private const string TeamId = "acme";
     private const string Region = "region-a";
@@ -68,14 +68,11 @@ public sealed class DefaultTeamDocumentApplierTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            ServiceProvider.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     #region ApplyAsync Tests

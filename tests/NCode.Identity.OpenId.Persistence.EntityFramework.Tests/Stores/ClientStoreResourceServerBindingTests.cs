@@ -11,7 +11,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // A client may act for a resource server of its tenant; the binding is a relational foreign key the client and
 // resource-server stores both honor.
-public sealed class ClientStoreResourceServerBindingTests : IDisposable
+public sealed class ClientStoreResourceServerBindingTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ResourceServerId = "rs-1";
@@ -54,10 +54,12 @@ public sealed class ClientStoreResourceServerBindingTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     #region Helpers

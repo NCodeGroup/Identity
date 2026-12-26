@@ -84,7 +84,10 @@ public sealed class TenantMoveOfferPruneServiceTests : IDisposable
             TaskCreationOptions.RunContinuationsAsynchronously
         );
         var mockTimer = MockRepository.Create<ITimer>();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         mockTimer.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
         var mockTimeProvider = MockRepository.Create<TimeProvider>();
         mockTimeProvider
             .Setup(x =>

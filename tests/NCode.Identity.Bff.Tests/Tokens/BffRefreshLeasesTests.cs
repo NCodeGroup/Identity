@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Tokens;
 
-public class BffRefreshLeasesTests : BaseTests
+public class BffRefreshLeasesTests : BaseTests, IAsyncLifetime
 {
     private static TimeSpan Duration { get; } = TimeSpan.FromSeconds(40);
 
@@ -28,12 +28,11 @@ public class BffRefreshLeasesTests : BaseTests
     public BffRefreshLeasesTests() =>
         Provider = BffCoordination.CreateServiceProvider(TimeProvider);
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Provider.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Provider.DisposeAsync();
     }
 
     #region TryAcquireAsync Tests

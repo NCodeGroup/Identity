@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryOutboxPublisherTests : BaseTests
+public class DirectoryOutboxPublisherTests : BaseTests, IAsyncLifetime
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(10);
 
@@ -56,10 +56,16 @@ public class DirectoryOutboxPublisherTests : BaseTests
         if (disposing)
         {
             Publisher.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private static ReplicatedDocument Document(string kind, string key, long revision) =>
@@ -421,7 +427,10 @@ public class DirectoryOutboxPublisherTests : BaseTests
             TaskCreationOptions.RunContinuationsAsynchronously
         );
         var timerMock = CreateStrictMock<ITimer>();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         timerMock.Setup(x => x.Dispose());
+#pragma warning restore NCID0007
         var timeProviderMock = CreateStrictMock<TimeProvider>();
         timeProviderMock
             .Setup(x =>

@@ -54,7 +54,10 @@ public class RemoteSigningKeyTests
     public async Task GetJwks_WhenTheTenantSelectsAProvider_StoresEachProvisionedKeyAsRemote()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         // The first request serves the tenant, which provisions its keys.
@@ -97,7 +100,10 @@ public class RemoteSigningKeyTests
     public async Task GetJwks_WhenTheKeysAreRemote_PublishesTheirStoredPublicKeysWithoutCallingTheProvider()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         var keys = await GetJwksAsync(client, host: null, CancellationToken.None);
@@ -135,7 +141,10 @@ public class RemoteSigningKeyTests
     public async Task PostToken_WhenTheKeysAreRemote_IssuesATokenTheProviderSignedAndTheKeySetVerifies()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         var accessToken = await BootstrapAdminApplicationFactory.TokenRequest.GetAccessTokenAsync(
@@ -152,7 +161,10 @@ public class RemoteSigningKeyTests
     public async Task PostToken_WhenTheSignatureIsAltered_DoesNotVerifyAgainstThePublishedKey()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         var accessToken = await BootstrapAdminApplicationFactory.TokenRequest.GetAccessTokenAsync(
@@ -177,7 +189,7 @@ public class RemoteSigningKeyTests
     public async Task PatchPlatformSettings_WhenATenantStartsLocal_PublishesRemoteKeysThatActivateAfterTheDelayWhileLocalKeysSign()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(
+        await using var factory = new RemoteKeyApplicationFactory(
             provider,
             CreateDynamicConfiguration(),
             "root"
@@ -251,7 +263,10 @@ public class RemoteSigningKeyTests
     public async Task DeleteSecret_WhenTheSecretIsRemote_DestroysItsKeyInTheProvider()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,
@@ -284,7 +299,10 @@ public class RemoteSigningKeyTests
     public async Task PostRemoteSecret_WhenTheProviderIsRegistered_CreatesTheKeyInTheProviderAndNamesIt()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,
@@ -329,7 +347,10 @@ public class RemoteSigningKeyTests
     public async Task PostRemoteSecretImport_WhenTheProviderHoldsTheKey_BindsItWithThePublicKeyTheProviderReturns()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,
@@ -369,7 +390,10 @@ public class RemoteSigningKeyTests
     public async Task PostRemoteSecretImport_WhenTheKeyIsNotOfTheAlgorithmsKeyType_ReturnsBadRequest()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,
@@ -400,7 +424,10 @@ public class RemoteSigningKeyTests
     public async Task DeleteSecret_WhenTheKeyWasBound_LeavesItInTheProvider()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,

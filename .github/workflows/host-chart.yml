@@ -174,6 +174,16 @@ jobs:
           refuse --set 'secretProtection.ownerRootKeys.providers={nope}'
           refuse --set secretProtection.remoteKeyProviders.awsKms.enabled=true --set secretProtection.remoteKeyProviders.awsKms.region=Not_A_Region
           refuse --set secretProtection.remoteKeyProviders.awsKms.enabled=true --set secretProtection.remoteKeyProviders.awsKms.pendingWindowInDays=6
+          # A key ring store is named as its keys' identifiers name it and gives its provider and a key URI with one
+          # {key} and no PIN; its device needs a store.
+          store=secretProtection.remoteKeyProviders.keyRing.stores
+          refuse --set "$store.TPM.provider=tpm2" --set "$store.TPM.keyUriTemplate=handle:{key}"
+          refuse --set "$store.tpm.keyUriTemplate=handle:{key}"
+          refuse --set "$store.tpm.provider=tpm2"
+          refuse --set "$store.tpm.provider=tpm2" --set "$store.tpm.keyUriTemplate=handle:0x81000001"
+          refuse --set "$store.tpm.provider=pkcs11" --set "$store.tpm.keyUriTemplate=pkcs11:object={key};pin-value=1234"
+          refuse --set "$store.tpm.provider=tpm2" --set "$store.tpm.keyUriTemplate=handle:{key}" --set "$store.tpm.maxConcurrency=0"
+          refuse --set 'secretProtection.remoteKeyProviders.keyRing.deviceResources.squat\.ai/tpm=1'
           # A platform console lists cells, named as cells are and reached over https; a cell console lists none.
           refuse --set managementConsole.cells.Not_A_Cell=https://manage.example.com/api
           refuse --set managementConsole.cells.eu--1=https://manage.example.com/api
@@ -977,6 +987,16 @@ jobs:
           refuse --set "$key.provider=google-cloud-kms" \
             --set "$key.keyId=projects/p/locations/l/keyRings/r/cryptoKeys/k/cryptoKeyVersions/1" \
             --set managementConsole.secretProtection.googleCloudKms.workloadIdentityFederation.provider=not-a-provider
+          # A key ring key is <store>/<key> under a store of the console's own key ring, whose device needs a store.
+          stores=managementConsole.secretProtection.keyRing.stores
+          tpm=(--set "$key.provider=key-ring" --set "$stores.tpm.provider=tpm2"
+            --set "$stores.tpm.keyUriTemplate=handle:{key}")
+          helm template release "$CHART" --values "$base" "${tpm[@]}" --set "$key.keyId=tpm/0x81000001" > /dev/null
+          refuse "${tpm[@]}" --set "$key.keyId=0x81000001"
+          refuse "${tpm[@]}" --set "$key.keyId=hsm/0x81000001"
+          refuse --set "$key.provider=key-ring" --set "$key.keyId=tpm/0x81000001"
+          refuse "${tpm[@]}" --set "$key.keyId=tpm/0x81000001" --set "$stores.tpm.maxConcurrency=0"
+          refuse --set 'managementConsole.secretProtection.keyRing.deviceResources.squat\.ai/tpm=1'
 
       - name: Refuse an unsafe cell directory client
         run: |
@@ -1023,6 +1043,11 @@ jobs:
           refuse --set directory.keys.pemSecret= --set "$key.provider=google-cloud-kms" \
             --set "$key.keyId=projects/p/locations/l/keyRings/r/cryptoKeys/cell-client" \
             --set "$key.algorithm=ES256" --set "$key.secretType=ecc" --set "$key.keySizeBits=256"
+          # The Jobs use the directory client and request no device, so a directory key is never a key ring's.
+          refuse --set directory.keys.pemSecret= --set "$key.provider=key-ring" --set "$key.keyId=tpm/0x81000001" \
+            --set "$key.algorithm=ES256" --set "$key.secretType=ecc" --set "$key.keySizeBits=256" \
+            --set secretProtection.remoteKeyProviders.keyRing.stores.tpm.provider=tpm2 \
+            --set 'secretProtection.remoteKeyProviders.keyRing.stores.tpm.keyUriTemplate=handle:{key}'
           # A remote key under the key ring's id, while the PEM Secret holds a key of that id.
           refuse --set "$key.provider=aws-kms" --set "$key.keyId=arn:aws:kms:us-west-2:111122223333:key/abcd" \
             --set "$key.algorithm=ES256" --set "$key.secretType=ecc" --set "$key.keySizeBits=256"
@@ -1053,12 +1078,15 @@ jobs:
             done
           }
           aws=$(console)
+          # The console registers a provider only when its section exists, so it renders the section of each vendor a
+          # remote key names, without a key-creation location (ADR-1474).
           expect "$aws" 'name: KeyRings__mgmt-client__RemoteKeys__mgmt-client__KeyId' \
             'name: AWS_ROLE_ARN' \
-            'name: aws-web-identity' 'name: KeyRings__mgmt-dpop__PemFiles__0'
+            'name: aws-web-identity' 'name: KeyRings__mgmt-dpop__PemFiles__0' \
+            'name: SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix'
           # A key ring without pemSecret mounts no Secret.
-          # The console registers every vendor without a key-creation location, so it renders no provider section (ADR-1474).
-          reject "$aws" 'KeyRings__mgmt-client__PemFiles' 'name: client-key' 'RemoteKeyProviders'
+          reject "$aws" 'KeyRings__mgmt-client__PemFiles' 'name: client-key' 'AwsKms__Region' 'AzureKeyVault' \
+            'GoogleCloudKms' 'KeyRing__Stores'
           # The server's pods never carry the console's identity.
           reject "$(helm template release "$CHART" --values "$base" --show-only templates/deployment.yaml)" 'AWS_ROLE_ARN'
           # A vendor no remote key names gets no credentials.
@@ -1066,19 +1094,33 @@ jobs:
             --set "$key.keyId=https://contoso.vault.azure.net/keys/mgmt-client/0123456789abcdef0123456789abcdef" \
             --set managementConsole.secretProtection.azureKeyVault.workloadIdentity.tenantId=11111111-2222-3333-4444-555555555555 \
             --set managementConsole.secretProtection.azureKeyVault.workloadIdentity.clientId=66666666-7777-8888-9999-000000000000)
-          expect "$azure" 'name: AZURE_CLIENT_ID'
-          reject "$azure" 'AwsKms' 'AWS_ROLE_ARN' 'RemoteKeyProviders'
+          expect "$azure" 'name: AZURE_CLIENT_ID' 'name: SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix'
+          reject "$azure" 'AwsKms' 'AWS_ROLE_ARN' 'GoogleCloudKms'
           google=$(helm template release "$CHART" --values "$base" --set "$key.provider=google-cloud-kms" \
             --set "$key.keyId=projects/my-project/locations/us-central1/keyRings/ncode-identity-console/cryptoKeys/mgmt-client/cryptoKeyVersions/1" \
             --set managementConsole.secretProtection.googleCloudKms.workloadIdentityFederation.provider=projects/123456789012/locations/global/workloadIdentityPools/ncode-identity/providers/cluster)
           expect "$google" 'name: GOOGLE_APPLICATION_CREDENTIALS' \
             'name: release-ncode-identity-host-management-console-google-cloud' 'checksum/google-cloud-credentials'
-          reject "$google" 'name: release-ncode-identity-host-google-cloud$' 'AWS_ROLE_ARN' 'RemoteKeyProviders'
-          # A console whose keys are all PEM Secrets carries no identity, whatever its identity values say.
+          expect "$google" 'name: SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix'
+          reject "$google" 'name: release-ncode-identity-host-google-cloud$' 'AWS_ROLE_ARN' 'AwsKms' 'AzureKeyVault'
+          # A console whose keys are all PEM Secrets carries no identity and no key ring, whatever their values say.
           pem=$(helm template release "$CHART" --values "$CHART/ci/management-console-values.yaml" \
             --show-only templates/management-console-deployment.yaml \
-            --set managementConsole.aws.webIdentity.roleArn=arn:aws:iam::111122223333:role/x)
-          reject "$pem" 'AWS_ROLE_ARN' 'RemoteKeyProviders'
+            --set managementConsole.aws.webIdentity.roleArn=arn:aws:iam::111122223333:role/x \
+            --set managementConsole.secretProtection.keyRing.stores.tpm.provider=tpm2 \
+            --set 'managementConsole.secretProtection.keyRing.stores.tpm.keyUriTemplate=handle:{key}' \
+            --set 'managementConsole.secretProtection.keyRing.deviceResources.squat\.ai/tpm=1')
+          reject "$pem" 'AWS_ROLE_ARN' 'RemoteKeyProviders' 'squat.ai/tpm'
+          # A key a TPM holds: the console renders its key ring's stores and requests their device, and carries no
+          # vendor's section or identity; the server's pods carry neither the stores nor the device.
+          ring="$CHART/ci/management-console-key-ring-values.yaml"
+          tpm=$(helm template release "$CHART" --values "$ring" \
+            --show-only templates/management-console-deployment.yaml)
+          expect "$tpm" 'name: KeyRings__mgmt-client__RemoteKeys__mgmt-client__KeyId' \
+            'name: SecretProtection__RemoteKeyProviders__KeyRing__Stores__tpm__KeyUriTemplate' 'squat.ai/tpm: 1'
+          reject "$tpm" 'AWS_ROLE_ARN' 'AwsKms' 'AzureKeyVault' 'GoogleCloudKms'
+          reject "$(helm template release "$CHART" --values "$ring" --show-only templates/deployment.yaml)" \
+            'KeyRing__Stores' 'squat.ai/tpm'
 
   # Rendering cannot prove what only a cluster does: cert-manager issuing the certificates, Traefik reading the
   # ServersTransport the chart renders, Traefik and Envoy Gateway verifying the pods' certificate and presenting

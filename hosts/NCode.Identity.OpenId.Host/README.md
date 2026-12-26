@@ -94,26 +94,30 @@ A tenant's signing and encryption keys can be held in a key management service t
 content key sent to the tenant, so the private key never leaves it. Each service has a remote-key provider package
 (`NCode.Secrets.<Vendor>`) and a key-wrapper package (`NCode.Identity.Secrets.<Vendor>`). The server's
 `AddConfiguration` registers each provider whose configuration section exists, validated when the host starts, and every
-key wrapper. A tenant selects a registered provider through the tenant setting
+key wrapper. The key ring provider (`NCode.Secrets.KeyRing`) reaches the keys a TPM or an HSM holds through the key
+stores of the operating system; it reads and uses a key a remote secret or a key ring names, as `key-ring` and
+`<store>/<key>`, and creates none. A tenant selects a registered provider through the tenant setting
 `OpenId:Platform:Settings:tenant_key_provider` (`aws-kms`, `azure-key-vault` or `google-cloud-kms`). A provider
 registered without its region, vault URI or key ring binds a key a KMS already holds and creates none:
 `tenant_key_provider` cannot name it, and the sweep skips it.
 
-| Setting                                                                | Meaning                                                                                                                                         |
-|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SecretProtection:RemoteKeyProviders:AwsKms:Region`                    | AWS region in which keys are created; empty creates no keys, such as `us-west-2`                                                                |
-| `SecretProtection:RemoteKeyProviders:AwsKms:TagPrefix`                 | Prefix of the tag keys of the keys the provider creates and lists, required with `Region`; NCode.Identity's is `ncode-identity`                 |
-| `SecretProtection:RemoteKeyProviders:AwsKms:PendingWindowInDays`       | Days, 7 to 30, that AWS KMS waits before it deletes a destroyed key (default `30`)                                                              |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:VaultUri`           | URI of the Key Vault or Managed HSM in which keys are created; empty creates no keys, such as `https://contoso.vault.azure.net`                 |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:TagPrefix`          | Prefix of the tag keys of the keys the provider creates and lists, required with `VaultUri`; NCode.Identity's is `ncode-identity`               |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:HardwareProtected`  | `false` creates software-protected keys (default `true`)                                                                                        |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:KeyRing`           | Resource name of the key ring in which keys are created; empty creates no keys, `projects/<project>/locations/<location>/keyRings/<ring>`       |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:LabelPrefix`       | Prefix of the label keys of the keys the provider creates and lists, required with `KeyRing`; NCode.Identity's is `ncode-identity`              |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:HardwareProtected` | `false` creates software-protected keys (default `true`)                                                                                        |
-| `SecretProtection:RemoteKeys:Deployment`                               | Derived from `Cell:Name`, the tag of the keys the cell creates and sweeps; an explicit value must equal it                                      |
-| `SecretProtection:RemoteKeys:SweepEnabled`                             | `false` turns the orphaned-key sweep off (default `true`)                                                                                       |
-| `SecretProtection:RemoteKeys:SweepInterval`                            | Time between sweeps (default one day)                                                                                                           |
-| `SecretProtection:RemoteKeys:SweepGracePeriod`                         | Age a key reaches before the sweep may destroy it (default one day, between one hour and 365 days)                                              |
+| Setting                                                                     | Meaning                                                                                                                                         |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SecretProtection:RemoteKeyProviders:AwsKms:Region`                         | AWS region in which keys are created; empty creates no keys, such as `us-west-2`                                                                |
+| `SecretProtection:RemoteKeyProviders:AwsKms:TagPrefix`                      | Prefix of the tag keys of the keys the provider creates and lists, required with `Region`; NCode.Identity's is `ncode-identity`                 |
+| `SecretProtection:RemoteKeyProviders:AwsKms:PendingWindowInDays`            | Days, 7 to 30, that AWS KMS waits before it deletes a destroyed key (default `30`)                                                              |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:VaultUri`                | URI of the Key Vault or Managed HSM in which keys are created; empty creates no keys, such as `https://contoso.vault.azure.net`                 |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:TagPrefix`               | Prefix of the tag keys of the keys the provider creates and lists, required with `VaultUri`; NCode.Identity's is `ncode-identity`               |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:HardwareProtected`       | `false` creates software-protected keys (default `true`)                                                                                        |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:KeyRing`                | Resource name of the key ring in which keys are created; empty creates no keys, `projects/<project>/locations/<location>/keyRings/<ring>`       |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:LabelPrefix`            | Prefix of the label keys of the keys the provider creates and lists, required with `KeyRing`; NCode.Identity's is `ncode-identity`              |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:HardwareProtected`      | `false` creates software-protected keys (default `true`)                                                                                        |
+| `SecretProtection:RemoteKeyProviders:KeyRing:Stores:<store>:Provider`       | Key storage provider of the store: a Windows CNG provider, such as `Microsoft Platform Crypto Provider`, or an OpenSSL provider, such as `tpm2` |
+| `SecretProtection:RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` | OpenSSL provider's URI of a key on Linux, with one `{key}`, such as `handle:{key}`                                                              |
+| `SecretProtection:RemoteKeys:Deployment`                                    | Derived from `Cell:Name`, the tag of the keys the cell creates and sweeps; an explicit value must equal it                                      |
+| `SecretProtection:RemoteKeys:SweepEnabled`                                  | `false` turns the orphaned-key sweep off (default `true`)                                                                                       |
+| `SecretProtection:RemoteKeys:SweepInterval`                                 | Time between sweeps (default one day)                                                                                                           |
+| `SecretProtection:RemoteKeys:SweepGracePeriod`                              | Age a key reaches before the sweep may destroy it (default one day, between one hour and 365 days)                                              |
 
 Each provider uses its SDK's default credential chain, and no credential is read from configuration. The server creates
 sign-only or decrypt-only keys and destroys only the keys it created. The deployment's identity needs these permissions:

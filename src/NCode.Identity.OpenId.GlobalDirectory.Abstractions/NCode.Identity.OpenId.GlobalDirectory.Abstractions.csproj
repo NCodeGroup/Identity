@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Jose.Json" />
         <PackageReference Include="NCode.Secrets.Abstractions" />
     </ItemGroup>

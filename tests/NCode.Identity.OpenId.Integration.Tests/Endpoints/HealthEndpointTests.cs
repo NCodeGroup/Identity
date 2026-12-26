@@ -32,7 +32,7 @@ public class HealthEndpointTests(HostApplicationFactory factory)
     [Fact]
     public async Task GetHealth_WhenReadinessCheckFails_ReportsNotReadyButAlive()
     {
-        using var failingFactory = Factory.WithWebHostBuilder(builder =>
+        await using var failingFactory = Factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection
                     .AddHealthChecks()
@@ -51,7 +51,7 @@ public class HealthEndpointTests(HostApplicationFactory factory)
     [Fact]
     public async Task GetHealth_WhenUntaggedCheckFails_StaysReady()
     {
-        using var failingFactory = Factory.WithWebHostBuilder(builder =>
+        await using var failingFactory = Factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection
                     .AddHealthChecks()

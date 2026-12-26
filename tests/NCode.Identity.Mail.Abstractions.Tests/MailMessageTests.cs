@@ -68,8 +68,11 @@ public class MailMessageTests : BaseTests
             LinkedResources = [CreateAttachment(resource)],
         };
 
+        // The test checks the synchronous Dispose() itself (ADR-1555).
+#pragma warning disable NCID0007
         message.Dispose();
         message.Dispose();
+#pragma warning restore NCID0007
 
         foreach (var stream in streams)
             stream.Verify(x => x.Close(), Times.Once());
@@ -107,7 +110,10 @@ public class MailMessageTests : BaseTests
     {
         var message = new MailMessage { Subject = "Your code" };
 
+        // The test checks the synchronous Dispose() itself (ADR-1555).
+#pragma warning disable NCID0007
         message.Dispose();
+#pragma warning restore NCID0007
     }
 
     #endregion

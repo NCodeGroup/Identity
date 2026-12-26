@@ -34,7 +34,7 @@ public class ConnectionLifecycleTests
     [Fact]
     public async Task PostToken_WhenTheSameEmailExistsInTwoConnections_SignsInThroughTheNamedConnection()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var (localConnectionId, secondConnectionId) = await SeedTwoConnectionsAsync(
             factory,
             CancellationToken.None
@@ -73,7 +73,7 @@ public class ConnectionLifecycleTests
     [Fact]
     public async Task PostToken_WhenTheClientDoesNotAllowTheRequestedConnection_ReturnsInvalidRequest()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var (localConnectionId, secondConnectionId) = await SeedTwoConnectionsAsync(
             factory,
             CancellationToken.None

@@ -90,7 +90,7 @@ public class ManagementControlPlaneTests
     [Fact]
     public async Task CreateTenant_WhenReachedOnAHostThatIsNoTenants_AuthenticatesAgainstTheRootTenant()
     {
-        using var factory = CreateHostFactory();
+        await using var factory = CreateHostFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         var created = await CreateTenantAsync(
@@ -106,7 +106,7 @@ public class ManagementControlPlaneTests
     [Fact]
     public async Task ListClients_WhenReachedOnAnotherTenantsHost_AuthenticatesAgainstTheRootTenant()
     {
-        using var factory = CreateHostFactory();
+        await using var factory = CreateHostFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await CreateTenantAsync(client, "acme", host: null, CancellationToken.None);
 
@@ -125,7 +125,7 @@ public class ManagementControlPlaneTests
     [Fact]
     public async Task CreateTenant_WhenTheStrategyIsByPath_AuthenticatesAgainstTheRootTenant()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         using var client = await factory.CreateAdministratorClientAsync(
             "/root/oauth2/token",
             CancellationToken.None
@@ -139,7 +139,7 @@ public class ManagementControlPlaneTests
     [Fact]
     public async Task ListClients_WhenTheStrategyIsByPath_AuthenticatesAgainstTheRootTenant()
     {
-        using var factory = CreatePathFactory();
+        await using var factory = CreatePathFactory();
         using var client = await factory.CreateAdministratorClientAsync(
             "/root/oauth2/token",
             CancellationToken.None

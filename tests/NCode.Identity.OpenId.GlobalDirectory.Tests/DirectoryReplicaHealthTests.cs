@@ -10,7 +10,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryReplicaHealthTests : BaseTests
+public class DirectoryReplicaHealthTests : BaseTests, IAsyncLifetime
 {
     private ServiceProvider MetricsProvider { get; } =
         new ServiceCollection().AddMetrics().BuildServiceProvider();
@@ -26,12 +26,11 @@ public class DirectoryReplicaHealthTests : BaseTests
             Options.Create(new CellOptions { Name = "cell-a" })
         );
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            MetricsProvider.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     [Fact]

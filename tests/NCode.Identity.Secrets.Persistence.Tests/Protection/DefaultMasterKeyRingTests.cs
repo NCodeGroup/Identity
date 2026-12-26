@@ -13,10 +13,11 @@ using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Logging;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class DefaultMasterKeyRingTests : BaseTests
+public class DefaultMasterKeyRingTests : BaseTests, IClassFixture<SecretKeyFactoryFixture>
 {
     // The mixed case proves that the ring matches owners without regard to case.
     private static SecretOwner Owner { get; } = SecretOwner.ForTenant("Tenant-A");
@@ -36,19 +37,22 @@ public class DefaultMasterKeyRingTests : BaseTests
     private Queue<IStoreManager> StoreManagers { get; } = new();
     private bool StoreManagerFactorySetUp { get; set; }
     private EphemeralKeyWrapper Provider { get; } = new();
-    private RecoveryKeyWrapper Recovery { get; } =
-        new(
+    private ISecretKeyFactory SecretKeyFactory { get; }
+    private RecoveryKeyWrapper Recovery { get; }
+    private MasterKeyFactory Factory { get; }
+
+    public DefaultMasterKeyRingTests(SecretKeyFactoryFixture fixture)
+    {
+        SecretKeyFactory = fixture.SecretKeyFactory;
+        Recovery = new RecoveryKeyWrapper(
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions
                 {
                     Recovery = new RecoveryKeyOptions { Disabled = true },
                 }
-            )
+            ),
+            SecretKeyFactory
         );
-    private MasterKeyFactory Factory { get; }
-
-    public DefaultMasterKeyRingTests()
-    {
         var catalog = new DefaultKeyWrapperCatalog(
             [Provider],
             Microsoft.Extensions.Options.Options.Create(
@@ -65,7 +69,6 @@ public class DefaultMasterKeyRingTests : BaseTests
     {
         if (disposing)
         {
-            Recovery.Dispose();
             Provider.Dispose();
         }
 

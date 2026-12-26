@@ -12,12 +12,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Tests;
 
-public class DirectoryChangeFeedServiceTests : BaseTests
+public class DirectoryChangeFeedServiceTests : BaseTests, IAsyncLifetime
 {
     private static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(10);
 
@@ -70,12 +71,11 @@ public class DirectoryChangeFeedServiceTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            MetricsProvider.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private DirectoryChangeFeedService CreateService(bool isControlPlane = false) =>

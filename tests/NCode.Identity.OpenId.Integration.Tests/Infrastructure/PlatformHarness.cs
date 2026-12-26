@@ -1616,10 +1616,13 @@ public sealed class PlatformHarness : IAsyncDisposable
             var schemaOptions = new DbContextOptionsBuilder<DirectoryDbContext>()
                 .UseSqlite(Connection)
                 .Options;
+            // ConfigureWebHost is synchronous and has no asynchronous form (ADR-1555).
+#pragma warning disable NCID0007
             using (var schemaContext = new DirectoryDbContext(schemaOptions))
             {
                 schemaContext.Database.EnsureCreated();
             }
+#pragma warning restore NCID0007
 
             Directory.CreateDirectory(KeyDirectory);
             var keyPath = Path.Combine(KeyDirectory, "directory.pem");
@@ -1672,13 +1675,10 @@ public sealed class PlatformHarness : IAsyncDisposable
             );
 
         /// <inheritdoc />
-        protected override void Dispose(bool disposing)
+        public override async ValueTask DisposeAsync()
         {
-            base.Dispose(disposing);
-            if (!disposing)
-                return;
-
-            Connection.Dispose();
+            await base.DisposeAsync();
+            await Connection.DisposeAsync();
             if (Directory.Exists(KeyDirectory))
                 Directory.Delete(KeyDirectory, recursive: true);
         }

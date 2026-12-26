@@ -30,7 +30,7 @@ public class DefaultEventPublisherTests
         var order = new List<string>();
         var handler = new RecordingEventHandler<SampleEvent>("exact", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(handler)
         );
         var publisher = provider.GetRequiredService<IEventPublisher>();
@@ -50,7 +50,7 @@ public class DefaultEventPublisherTests
         var auditHandler = new RecordingEventHandler<IAuditEvent>("audit", order);
         var concreteHandler = new RecordingEventHandler<TestAuditEvent>("concrete", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
         {
             serviceCollection.AddSingleton<IEventHandler<IEvent>>(eventHandler);
             serviceCollection.AddSingleton<IEventHandler<IAuditEvent>>(auditHandler);
@@ -84,7 +84,7 @@ public class DefaultEventPublisherTests
         );
         var middle = new RecordingEventHandler<SampleEvent>("middle", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
         {
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(low);
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(high);
@@ -113,7 +113,7 @@ public class DefaultEventPublisherTests
             DefaultHandlerPriorities.Low
         );
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
         {
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(faulting);
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(healthy);
@@ -129,7 +129,7 @@ public class DefaultEventPublisherTests
     [Fact]
     public async Task PublishAsync_WhenNoSubscribers_CompletesWithoutError()
     {
-        using var provider = BuildProvider(_ => { });
+        await using var provider = BuildProvider(_ => { });
         var publisher = provider.GetRequiredService<IEventPublisher>();
 
         await publisher.PublishAsync(new SampleEvent("value"), CancellationToken.None);
@@ -140,12 +140,12 @@ public class DefaultEventPublisherTests
     #region HasSubscribers Tests
 
     [Fact]
-    public void HasSubscribers_WhenHandlerRegisteredForExactType_ReturnsTrue()
+    public async Task HasSubscribers_WhenHandlerRegisteredForExactType_ReturnsTrue()
     {
         var order = new List<string>();
         var handler = new RecordingEventHandler<SampleEvent>("exact", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(handler)
         );
         var publisher = provider.GetRequiredService<IEventPublisher>();
@@ -154,12 +154,12 @@ public class DefaultEventPublisherTests
     }
 
     [Fact]
-    public void HasSubscribers_WhenHandlerRegisteredForBaseType_ReturnsTrue()
+    public async Task HasSubscribers_WhenHandlerRegisteredForBaseType_ReturnsTrue()
     {
         var order = new List<string>();
         var auditHandler = new RecordingEventHandler<IAuditEvent>("audit", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
             serviceCollection.AddSingleton<IEventHandler<IAuditEvent>>(auditHandler)
         );
         var publisher = provider.GetRequiredService<IEventPublisher>();
@@ -168,9 +168,9 @@ public class DefaultEventPublisherTests
     }
 
     [Fact]
-    public void HasSubscribers_WhenNoHandlerRegistered_ReturnsFalse()
+    public async Task HasSubscribers_WhenNoHandlerRegistered_ReturnsFalse()
     {
-        using var provider = BuildProvider(_ => { });
+        await using var provider = BuildProvider(_ => { });
         var publisher = provider.GetRequiredService<IEventPublisher>();
 
         Assert.False(publisher.HasSubscribers<SampleEvent>());

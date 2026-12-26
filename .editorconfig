@@ -132,6 +132,9 @@ dotnet_diagnostic.IDE0005.severity = warning
 file_header_template = Copyright © NCode Group\nSPDX-License-Identifier: Apache-2.0
 dotnet_diagnostic.IDE0073.severity = warning
 
+# The await-using rule binds the code under tests/ only, whose section raises it to an error (ADR-1555).
+dotnet_diagnostic.NCID0007.severity = none
+
 # ── Test projects only ──────────────────────────────────────────────────────
 # The following rules are legitimate on shipping code but pure noise in xUnit tests.
 [tests/**/*.cs]
@@ -148,6 +151,8 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1869.severity = none
 # The named-local rule binds production code only (ADR-1522).
 dotnet_diagnostic.NCID0006.severity = none
+# A test disposes an asynchronously disposable value with await using (ADR-1555).
+dotnet_diagnostic.NCID0007.severity = error
 
 # ── Benchmark projects only ─────────────────────────────────────────────────
 [benchmarks/**/*.cs]

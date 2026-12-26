@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Client.Abstractions\NCode.Identity.OpenId.Client.Abstractions.csproj" />
         <PackageReference Include="NCode.Jwt.Abstractions" />
         <PackageReference Include="NCode.Jose.Json" />

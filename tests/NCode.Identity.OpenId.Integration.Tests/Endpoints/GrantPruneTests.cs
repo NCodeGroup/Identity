@@ -85,8 +85,8 @@ public class GrantPruneTests
     [Fact]
     public async Task HostedService_RemovesTheGrantsThatEndedBeforeTheRetention()
     {
-        using var factory = new HostApplicationFactory();
-        using var host = factory.WithWebHostBuilder(builder =>
+        await using var factory = new HostApplicationFactory();
+        await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.Configure<GrantRetentionOptions>(options =>
                 {

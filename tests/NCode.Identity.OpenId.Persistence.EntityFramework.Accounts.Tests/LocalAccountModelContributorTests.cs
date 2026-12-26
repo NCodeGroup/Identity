@@ -7,7 +7,7 @@ using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 
-public sealed class LocalAccountModelContributorTests : IDisposable
+public sealed class LocalAccountModelContributorTests : IAsyncLifetime
 {
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
@@ -23,10 +23,12 @@ public sealed class LocalAccountModelContributorTests : IDisposable
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     #region Model Tests

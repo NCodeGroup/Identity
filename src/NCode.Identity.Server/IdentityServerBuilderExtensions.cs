@@ -128,8 +128,9 @@ public static class IdentityServerBuilderExtensions
         /// library loads, and the top-level <c>Directory</c> section (<see cref="DirectoryClientOptions"/>) selects the
         /// remote global directory: a host whose <c>Directory:Url</c> is set reads the directory with its client
         /// <c>Directory:ClientId</c> and the key ring <c>Directory:KeyRing</c>, and a host without it keeps the local
-        /// directory. It registers the AWS KMS, Azure Key Vault and Google Cloud KMS key wrappers, and each one's
-        /// remote key provider whose <c>SecretProtection:RemoteKeyProviders:&lt;Vendor&gt;</c> section exists.
+        /// directory. It registers the AWS KMS, Azure Key Vault and Google Cloud KMS key wrappers, and each remote key
+        /// provider whose <c>SecretProtection:RemoteKeyProviders:&lt;Provider&gt;</c> section exists: AWS KMS, Azure
+        /// Key Vault, Google Cloud KMS and the key ring of the operating system's key stores.
         /// </summary>
         /// <remarks>
         /// Binding is strict and checked when the host starts: a key that maps to no option — a misspelling, or a

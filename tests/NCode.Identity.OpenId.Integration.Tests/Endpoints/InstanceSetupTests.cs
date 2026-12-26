@@ -108,7 +108,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task GetStatus_OverPlainHttpWithoutTheLocalDevelopmentSwitch_ReturnsNotFound()
     {
-        using var factory = new StrictPostureHostApplicationFactory(
+        await using var factory = new StrictPostureHostApplicationFactory(
             new Dictionary<string, string?> { [$"{SetupOptions.SectionName}:Token"] = SetupToken }
         );
         using var client = factory.CreateClient(
@@ -127,7 +127,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task GetStatus_OverHttpsWithoutTheLocalDevelopmentSwitch_ReturnsTheStatus()
     {
-        using var factory = new StrictPostureHostApplicationFactory(
+        await using var factory = new StrictPostureHostApplicationFactory(
             new Dictionary<string, string?> { [$"{SetupOptions.SectionName}:Token"] = SetupToken }
         );
         using var client = CreateClient(factory);
@@ -144,7 +144,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task GetStatus_WhenTheInstanceIsUninitialized_ReturnsTheConfiguredTokenSource()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync(StatusPath);
@@ -163,7 +163,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostToken_WhenTheTokenIsWrong_ReturnsForbidden()
     {
-        using var factory = CreateConsoleHintedFactory();
+        await using var factory = CreateConsoleHintedFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostTokenAsync(
@@ -178,7 +178,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostToken_WhenTheTokenIsRight_ReturnsNoConsoleHint()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostTokenAsync(client, SetupToken, CancellationToken.None);
@@ -192,7 +192,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostToken_WhenTheWizardNamesAConsole_ReturnsTheHint()
     {
-        using var factory = CreateConsoleHintedFactory();
+        await using var factory = CreateConsoleHintedFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostTokenAsync(client, SetupToken, CancellationToken.None);
@@ -220,7 +220,7 @@ public class InstanceSetupTests
                 IndexHtml,
                 SecureEncoding.UTF8
             );
-            using var factory = CreateFactory(
+            await using var factory = CreateFactory(
                 new Dictionary<string, string?>
                 {
                     [$"{SetupOptions.SectionName}:Wizard:ManagementConsole:BaseUrl"] =
@@ -253,7 +253,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostRoot_WhenTheTokenIsWrong_ReturnsForbiddenAndLeavesTheInstanceUninitialized()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostRootAsync(
@@ -272,7 +272,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostRoot_WhenTheTokenIsRight_ReturnsCreatedAndAssignsGlobalAdminAtThePlatform()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostRootAsync(client, SetupToken, null, CancellationToken.None);
@@ -303,7 +303,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostRoot_WhenTheRequestNamesADisplayName_StoresItOnTheRootAccount()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostRootAsync(
@@ -349,7 +349,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostRoot_WhenTheTokenIsRight_ReturnsTheInstanceAddresses()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var response = await PostRootAsync(client, SetupToken, null, CancellationToken.None);
@@ -374,7 +374,7 @@ public class InstanceSetupTests
     [Fact]
     public async Task PostRoot_WhenTheInstanceIsInitialized_AnswersNotFoundOnEverySetupRoute()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = CreateClient(factory);
 
         using var created = await PostRootAsync(client, SetupToken, null, CancellationToken.None);

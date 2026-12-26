@@ -341,24 +341,30 @@ calls of any C# file, and a call it names in test code needs no fix.
   refusal, not the flow. Sign a user in with `InteractiveLogin.SignInAsync` rather than another copy of the antiforgery
   dance.
 - ✅ **A test project's async methods are async methods of ours** — template
-  [Language and Async](csharp.instructions.md#language-and-async). Every method of a test project (`tests/**`) that
-  does asynchronous work — in the integration project, an `Infrastructure` helper, `BffTestHost`, and each test
-  class's own helpers — returns `ValueTask` or `ValueTask<T>`, ends in `Async` and takes a `CancellationToken` last,
-  which it passes to every awaited call that accepts one. `NCID0002` and `NCID0003` enforce this in every test
-  project, as in production
+  [Language and Async](csharp.instructions.md#language-and-async). Every method of a test project (`tests/**`) that does
+  asynchronous work — in the integration project, an `Infrastructure` helper, `BffTestHost`, and each test class's own
+  helpers — returns `ValueTask` or `ValueTask<T>`, ends in `Async` and takes a `CancellationToken` last, which it passes
+  to every awaited call that accepts one. `NCID0002` and `NCID0003` enforce this in every test project, as in production
   ([ADR-1496](../../docs/decisions/1496-an-analyzer-reports-an-own-async-method-that-returns-task-or-lacks-a-trailing-cancellation-token.md)).
-  A test method passes
-  `CancellationToken.None` to each of these methods and leaves the optional token of a framework call, such as
-  `HttpClient.SendAsync` or `HttpContent.ReadAsStringAsync`, at its default, which is `CancellationToken.None` too.
-  A list it takes, such as a client's redirect URIs, grant types or scopes, is an
+  A test method passes `CancellationToken.None` to each of these methods and leaves the optional token of a framework
+  call, such as `HttpClient.SendAsync` or `HttpContent.ReadAsStringAsync`, at its default, which is
+  `CancellationToken.None` too. A list it takes, such as a client's redirect URIs, grant types or scopes, is an
   `IReadOnlyList<T>` before the token, never a `params` array, so a test passes a collection expression and
-  `CancellationToken.None` (`factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None)`).
-  Nothing optional precedes the token: every caller passes each input, and a set of optional inputs is a type with
-  `init` properties (`BffTestHostOptions`). A caller that hands a helper's result to an API that takes a `Task`, such
-  as `Task.WhenAll`, passes `.AsTask()`. A member a framework contract declares keeps that contract's shape: xUnit
-  test methods, `WebApplicationFactory`, `HttpMessageHandler` and `AuthenticationHandler` overrides,
-  `IAsyncDisposable.DisposeAsync`, `IHost` and `IHostedLifecycleService` members, and the async lambdas a framework
-  API takes, such as a minimal-API handler.
+  `CancellationToken.None` (`factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None)`). Nothing
+  optional precedes the token: every caller passes each input, and a set of optional inputs is a type with `init`
+  properties (`BffTestHostOptions`). A caller that hands a helper's result to an API that takes a `Task`, such as
+  `Task.WhenAll`, passes `.AsTask()`. A member a framework contract declares keeps that contract's shape: xUnit test
+  methods, `WebApplicationFactory`, `HttpMessageHandler` and `AuthenticationHandler` overrides,
+  `IAsyncDisposable.DisposeAsync`, `IHost` and `IHostedLifecycleService` members, and the async lambdas a framework API
+  takes, such as a minimal-API handler.
+- ✅ **A test disposes an asynchronously disposable value asynchronously.** A value whose type implements
+  `IAsyncDisposable`, such as a service provider, a scope, a `WebApplicationFactory`, a `DbContext`, a connection or a
+  stream, is disposed with `await using` or `await value.DisposeAsync()`, and a test class that holds one implements
+  `IAsyncLifetime` and disposes it in `DisposeAsync()`. `NCID0007` fails the build on a `using` without `await` or a
+  `Dispose()` call on such a value in `tests/`; a test of a type's own synchronous `Dispose()`, a mock's
+  `Setup(x => x.Dispose())` and the synchronous `ConfigureWebHost` override disable it at that line with a
+  `#pragma warning disable NCID0007` and `restore` pair and a comment that gives the reason
+  ([ADR-1555](../../docs/decisions/1555-a-test-disposes-an-asynchronously-disposable-value-with-await-using-which-ncid0007-enforces.md)).
 - 👁 **Call the management API through the one management token request.** `ManagementTokenRequest` is the
   `client_credentials` request (`client_secret_basic`, scope `read:clients`) a test sends for a management token.
   `BootstrapAdminApplicationFactory.CreateAdministratorClientAsync` returns a client acting as the bootstrap

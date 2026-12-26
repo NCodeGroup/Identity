@@ -27,7 +27,7 @@ public class DispatchRegistrationTests
     #region AddInProcessJobDispatcher Tests
 
     [Fact]
-    public void AddInProcessJobDispatcher_RegistersTheDefaultAdapterAndWorker()
+    public async Task AddInProcessJobDispatcher_RegistersTheDefaultAdapterAndWorker()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -35,14 +35,14 @@ public class DispatchRegistrationTests
 
         serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         Assert.IsType<DefaultInProcessJobDispatcher>(provider.GetRequiredService<IJobDispatcher>());
         Assert.Single(provider.GetServices<IHostedService>().OfType<JobDispatchWorker>());
     }
 
     [Fact]
-    public void AddInProcessJobDispatcher_WhenCustomDispatcherRegisteredFirst_KeepsCustomAdapter()
+    public async Task AddInProcessJobDispatcher_WhenCustomDispatcherRegisteredFirst_KeepsCustomAdapter()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -51,13 +51,13 @@ public class DispatchRegistrationTests
 
         serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         Assert.IsType<CustomDispatcher>(provider.GetRequiredService<IJobDispatcher>());
     }
 
     [Fact]
-    public void AddInProcessJobDispatcher_WhenConfigured_AppliesTheOptions()
+    public async Task AddInProcessJobDispatcher_WhenConfigured_AppliesTheOptions()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -72,7 +72,7 @@ public class DispatchRegistrationTests
                 options.FullMode = BoundedChannelFullMode.DropOldest;
             });
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         var options = provider.GetRequiredService<IOptions<InProcessJobDispatcherOptions>>().Value;
         Assert.Equal(7, options.QueueCapacity);
@@ -81,7 +81,7 @@ public class DispatchRegistrationTests
     }
 
     [Fact]
-    public void AddInProcessJobDispatcher_ByDefault_RunsSixteenJobsAtOnce()
+    public async Task AddInProcessJobDispatcher_ByDefault_RunsSixteenJobsAtOnce()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -89,14 +89,14 @@ public class DispatchRegistrationTests
 
         serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         var options = provider.GetRequiredService<IOptions<InProcessJobDispatcherOptions>>().Value;
         Assert.Equal(16, options.MaxConcurrentJobs);
     }
 
     [Fact]
-    public void AddInProcessJobDispatcher_WhenMaxConcurrentJobsIsZero_RefusesTheOptions()
+    public async Task AddInProcessJobDispatcher_WhenMaxConcurrentJobsIsZero_RefusesTheOptions()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -106,7 +106,7 @@ public class DispatchRegistrationTests
             .AddDispatchServices()
             .AddInProcessJobDispatcher(options => options.MaxConcurrentJobs = 0);
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         var optionsAccessor = provider.GetRequiredService<
             IOptions<InProcessJobDispatcherOptions>
@@ -120,13 +120,13 @@ public class DispatchRegistrationTests
     #region AddDispatchJobHandler Tests
 
     [Fact]
-    public void AddDispatchJobHandler_RegistersTheHandlerForItsJobType()
+    public async Task AddDispatchJobHandler_RegistersTheHandlerForItsJobType()
     {
         var serviceCollection = new ServiceCollection();
 
         serviceCollection.AddDispatchServices().AddDispatchJobHandler<SampleJob, SampleHandler>();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
 
         Assert.IsType<SampleHandler>(
             Assert.Single(provider.GetServices<IDispatchJobHandler<SampleJob>>())

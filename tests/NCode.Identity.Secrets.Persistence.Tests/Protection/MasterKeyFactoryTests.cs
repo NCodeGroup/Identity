@@ -9,10 +9,11 @@ using NCode.Buffers;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class MasterKeyFactoryTests : BaseTests
+public class MasterKeyFactoryTests : BaseTests, IClassFixture<SecretKeyFactoryFixture>
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 22, 12, 0, 0, TimeSpan.Zero);
 
@@ -22,11 +23,16 @@ public class MasterKeyFactoryTests : BaseTests
     private Mock<IKeyWrapperCatalog> Catalog { get; }
     private FakeTimeProvider TimeProvider { get; } = new(Now);
     private EphemeralKeyWrapper Provider { get; } = new();
-    private RecoveryKeyWrapper DisabledRecovery { get; } =
-        new(Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions()));
+    private ISecretKeyFactory SecretKeyFactory { get; }
+    private RecoveryKeyWrapper DisabledRecovery { get; }
 
-    public MasterKeyFactoryTests()
+    public MasterKeyFactoryTests(SecretKeyFactoryFixture fixture)
     {
+        SecretKeyFactory = fixture.SecretKeyFactory;
+        DisabledRecovery = new RecoveryKeyWrapper(
+            Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions()),
+            SecretKeyFactory
+        );
         Catalog = CreateStrictMock<IKeyWrapperCatalog>();
     }
 
@@ -34,7 +40,6 @@ public class MasterKeyFactoryTests : BaseTests
     {
         if (disposing)
         {
-            DisabledRecovery.Dispose();
             Provider.Dispose();
         }
 
@@ -151,7 +156,8 @@ public class MasterKeyFactoryTests : BaseTests
     public async Task Create_RecordsProviderAndRecovery()
     {
         using var recoveryKey = RSA.Create(3072);
-        using var recovery = RecoveryKeyWrapper.FromPem(
+        var recovery = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
             recoveryKey.ExportSubjectPublicKeyInfoPem()
         );
         ExpectCreate();
@@ -454,7 +460,10 @@ public class MasterKeyFactoryTests : BaseTests
     public async Task UnwrapWithRecovery_ARowWithoutARecoveryCopy_Throws()
     {
         using var pair = RSA.Create(3072);
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(pair.ExportPkcs8PrivateKeyPem());
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            pair.ExportPkcs8PrivateKeyPem()
+        );
         ExpectCreate();
         var created = await CreateFactory(DisabledRecovery)
             .CreateAsync(Owner.Normalize(), 1, rootKey: null, CancellationToken.None);
@@ -469,8 +478,14 @@ public class MasterKeyFactoryTests : BaseTests
     public async Task UnwrapWithRecovery_ARowWithARecoveryCopy_ReturnsTheKey()
     {
         using var pair = RSA.Create(3072);
-        using var recovery = RecoveryKeyWrapper.FromPem(pair.ExportSubjectPublicKeyInfoPem());
-        using var unwrapper = RecoveryKeyUnwrapper.FromPem(pair.ExportPkcs8PrivateKeyPem());
+        var recovery = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            pair.ExportSubjectPublicKeyInfoPem()
+        );
+        var unwrapper = RecoveryKeyUnwrapper.FromPem(
+            SecretKeyFactory,
+            pair.ExportPkcs8PrivateKeyPem()
+        );
         ExpectCreate();
         var created = await CreateFactory(recovery)
             .CreateAsync(Owner.Normalize(), 1, rootKey: null, CancellationToken.None);
@@ -504,7 +519,10 @@ public class MasterKeyFactoryTests : BaseTests
     public async Task Wrap_WithARecoveryKey_ReturnsARecoveryCopy()
     {
         using var pair = RSA.Create(3072);
-        using var recovery = RecoveryKeyWrapper.FromPem(pair.ExportSubjectPublicKeyInfoPem());
+        var recovery = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            pair.ExportSubjectPublicKeyInfoPem()
+        );
         ExpectCreate();
         var created = await CreateFactory(recovery)
             .CreateAsync(Owner.Normalize(), 1, rootKey: null, CancellationToken.None);
@@ -705,7 +723,10 @@ public class MasterKeyFactoryTests : BaseTests
     public async Task Create_ActiveOwnerRootKey_WrapsUnderItWithNoRecoveryCopy()
     {
         using var pair = RSA.Create(3072);
-        using var recovery = RecoveryKeyWrapper.FromPem(pair.ExportSubjectPublicKeyInfoPem());
+        var recovery = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            pair.ExportSubjectPublicKeyInfoPem()
+        );
         var fake = new FakeReferencedKeyWrapper();
         Catalog.Setup(x => x.GetReferenced("fake-kms")).Returns(fake).Verifiable();
         ExpectGetFake(fake);

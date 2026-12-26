@@ -1,0 +1,10 @@
+#nullable enable
+const NCode.Identity.Coordination.PeriodicPassClaims.Purpose = "periodic-pass" -> string!
+NCode.Identity.Coordination.CoordinationKeys
+NCode.Identity.Coordination.PeriodicPassClaims
+static NCode.Identity.Coordination.CoordinationKeys.ComputeDigest(params System.ReadOnlySpan<string!> components) -> string!
+static NCode.Identity.Coordination.CoordinationKeys.Create(NCode.Coordination.Keyspace! keyspace, string! purpose, params System.ReadOnlySpan<string!> components) -> NCode.Coordination.CoordinationKey!
+static NCode.Identity.Coordination.PeriodicPassClaims.CreateName(NCode.Coordination.CoordinationHostOptions! hostOptions, string! pass) -> NCode.Coordination.CoordinationKey!
+static NCode.Identity.Coordination.PeriodicPassClaims.GetWindow(System.DateTimeOffset now, System.TimeSpan interval) -> NCode.Coordination.TimeWindow!
+static NCode.Identity.Coordination.PeriodicPassClaims.SkewAllowance.get -> System.TimeSpan
+static NCode.Identity.Coordination.PeriodicPassClaims.TryClaimAsync(NCode.Coordination.IClaimService! claimService, NCode.Coordination.CoordinationHostOptions! hostOptions, string! pass, System.TimeSpan interval, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

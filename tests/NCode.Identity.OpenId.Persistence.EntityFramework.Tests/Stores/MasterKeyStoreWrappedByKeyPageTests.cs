@@ -11,7 +11,7 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses the in-memory provider, as MasterKeyStoreActivePageTests does.
-public sealed class MasterKeyStoreWrappedByKeyPageTests : IDisposable
+public sealed class MasterKeyStoreWrappedByKeyPageTests : IAsyncLifetime
 {
     private static DateTimeOffset CreatedWhen { get; } = new(2026, 10, 22, 12, 0, 0, TimeSpan.Zero);
 
@@ -27,7 +27,9 @@ public sealed class MasterKeyStoreWrappedByKeyPageTests : IDisposable
         Provider = serviceCollection.BuildServiceProvider();
     }
 
-    public void Dispose() => Provider.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await Provider.DisposeAsync();
 
     private static PersistedMasterKey CreateMasterKey(
         string ownerId,

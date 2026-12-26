@@ -11,7 +11,7 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class ClientStoreTenantScopingTests : IDisposable
+public sealed class ClientStoreTenantScopingTests : IAsyncLifetime
 {
     private const string TenantA = "tenant-a";
     private const string TenantB = "tenant-b";
@@ -62,10 +62,12 @@ public sealed class ClientStoreTenantScopingTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     #region Helpers

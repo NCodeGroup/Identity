@@ -13,22 +13,24 @@ public class DirectoryDatabaseGrantsTests
 {
     private const string RuntimeRole = "ncode_directory_app";
 
-    private static IModel CreateModel()
+    private static async ValueTask<IModel> CreateModelAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        await using var connection = new SqliteConnection("DataSource=:memory:");
         var options = new DbContextOptionsBuilder<DirectoryDbContext>()
             .UseSqlite(connection)
             .Options;
-        using var dbContext = new DirectoryDbContext(options);
+        await using var dbContext = new DirectoryDbContext(options);
         return dbContext.GetService<IDesignTimeModel>().Model;
     }
 
     #region CreateStatements Tests
 
     [Fact]
-    public void CreateStatements_DirectoryModel_GrantsDataAccessOnEveryTable()
+    public async Task CreateStatements_DirectoryModel_GrantsDataAccessOnEveryTable()
     {
-        var model = CreateModel();
+        var model = await CreateModelAsync();
 
         var statements = DirectoryDatabaseGrants.CreateStatements(model, RuntimeRole);
 
@@ -48,12 +50,15 @@ public class DirectoryDatabaseGrantsTests
     }
 
     [Fact]
-    public void CreateStatements_CalledTwice_ReturnsSameOrder()
+    public async Task CreateStatements_CalledTwice_ReturnsSameOrder()
     {
-        var model = CreateModel();
+        var model = await CreateModelAsync();
 
         var first = DirectoryDatabaseGrants.CreateStatements(model, RuntimeRole);
-        var second = DirectoryDatabaseGrants.CreateStatements(CreateModel(), RuntimeRole);
+        var second = DirectoryDatabaseGrants.CreateStatements(
+            await CreateModelAsync(),
+            RuntimeRole
+        );
 
         Assert.Equal(first, second);
     }
@@ -63,9 +68,9 @@ public class DirectoryDatabaseGrantsTests
     [InlineData("Upper")]
     [InlineData("a b")]
     [InlineData("a\"b")]
-    public void CreateStatements_InvalidRole_Throws(string role)
+    public async Task CreateStatements_InvalidRole_Throws(string role)
     {
-        var model = CreateModel();
+        var model = await CreateModelAsync();
 
         var exception = Assert.Throws<ArgumentException>(() =>
             DirectoryDatabaseGrants.CreateStatements(model, role)

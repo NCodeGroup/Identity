@@ -3,7 +3,7 @@
 
 using System.Text;
 using NCode.Coordination;
-using NCode.Identity.OpenId.Authentication.Coordination;
+using NCode.Identity.Coordination;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Coordination;
@@ -57,6 +57,21 @@ public sealed class CoordinationKeysTests
         Assert.Throws<EncoderFallbackException>(() =>
             CoordinationKeys.Create(keyspace, "dpop-jti", loneSurrogate)
         );
+    }
+
+    #endregion
+
+    #region ComputeDigest Tests
+
+    [Fact]
+    public void ComputeDigest_IsTheDigestSegmentOfTheKey()
+    {
+        var keyspace = new Keyspace("openid", "tenant-1");
+
+        var digest = CoordinationKeys.ComputeDigest("thumbprint", "jti-1");
+
+        var key = CoordinationKeys.Create(keyspace, "dpop-jti", "thumbprint", "jti-1");
+        Assert.Equal(key.Segments[1].Text, digest);
     }
 
     #endregion

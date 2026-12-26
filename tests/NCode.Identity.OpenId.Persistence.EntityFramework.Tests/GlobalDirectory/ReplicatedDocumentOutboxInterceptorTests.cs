@@ -16,7 +16,7 @@ using NCode.Secrets;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.GlobalDirectory;
 
 // Uses SQLite because the EF InMemory provider does not enforce concurrency tokens.
-public sealed class ReplicatedDocumentOutboxInterceptorTests : IDisposable
+public sealed class ReplicatedDocumentOutboxInterceptorTests : IAsyncLifetime
 {
     private const string ControlPlaneTenantId = "control-plane";
 
@@ -53,10 +53,12 @@ public sealed class ReplicatedDocumentOutboxInterceptorTests : IDisposable
         context.SeedTenant(keyGenerator, ControlPlaneTenantId);
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

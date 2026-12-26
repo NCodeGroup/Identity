@@ -132,7 +132,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WithQueryJwt_ReturnsTheResponseAsASignedJwtInTheQuery()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -159,7 +159,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WithTheJwtShorthandForACode_ResolvesToQueryJwt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -180,7 +180,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WithFragmentJwt_ReturnsTheResponseJwtInTheFragment()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -201,7 +201,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WithFormPostJwt_PostsTheResponseJwtAsTheOnlyField()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -220,7 +220,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WhenTheRequestFailsWithQueryJwt_ReturnsTheErrorAsASignedJwt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, _) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -246,7 +246,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WithAResponseModeNoHandlerServes_IsRefusedWithoutARedirect()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await AuthorizeAsync(
@@ -268,7 +268,7 @@ public class JwtSecuredAuthorizationResponseTests
     public async Task Authorize_WhenTheTenantHasNoKeyForTheResponseAlgorithm_RefusesBeforeTheUserSignsIn()
     {
         const string clientId = "it-jarm-no-key";
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Tenant:KeyProvisioning:Keys:0:Algorithm"] = "RS256",
@@ -316,7 +316,7 @@ public class JwtSecuredAuthorizationResponseTests
     public async Task Authorize_WhenTheClientRegistersEncryptionWithoutAKey_RefusesBeforeTheUserSignsIn()
     {
         const string clientId = "it-jarm-no-enc-key";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientWithSettingsAsync(
             clientId,
             new Dictionary<string, object>
@@ -356,7 +356,7 @@ public class JwtSecuredAuthorizationResponseTests
     [Fact]
     public async Task Authorize_WhenTheClientRegistersEncryption_ReturnsTheResponseAsAnEncryptedJwt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );

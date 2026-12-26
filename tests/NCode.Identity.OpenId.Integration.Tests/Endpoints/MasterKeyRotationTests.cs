@@ -23,7 +23,7 @@ public class MasterKeyRotationTests
     [Fact]
     public async Task Rekey_OfATenant_RewrapsItsSecretsAndTheClientStillAuthenticates()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -121,7 +121,7 @@ public class MasterKeyRotationTests
     [Fact]
     public async Task Rekey_OfAnUnknownTenant_ReturnsNotFoundAndCreatesNoKey()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -147,7 +147,7 @@ public class MasterKeyRotationTests
     [Fact]
     public async Task Rekey_OfThePlatform_KeepsTheHostServingTheManagementApi()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -183,7 +183,7 @@ public class MasterKeyRotationTests
     [Fact]
     public async Task SecretProtectionCommand_DryRun_VerifiesEveryMasterKeyAndReturnsZero()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

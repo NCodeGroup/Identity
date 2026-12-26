@@ -9,7 +9,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class TenantStoreHostLookupTests : IDisposable
+public sealed class TenantStoreHostLookupTests : IAsyncLifetime
 {
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
@@ -34,10 +34,12 @@ public sealed class TenantStoreHostLookupTests : IDisposable
         DbContext.SeedTeam(Provider.GetRequiredService<ISurrogateKeyGenerator>(), "platform");
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private static PersistedTenant CreateTenant(

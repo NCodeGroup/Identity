@@ -4,6 +4,7 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Authentication.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Connections;

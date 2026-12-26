@@ -283,7 +283,7 @@ public class LocalAccountLifecycleTests
     public async Task Disable_EndsTheAccountsSessionsAndRevokesItsRefreshToken()
     {
         const string clientId = "it-lifecycle-disable";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -317,7 +317,7 @@ public class LocalAccountLifecycleTests
     public async Task ResetPassword_EndsTheAccountsSessionsAndRevokesItsRefreshToken()
     {
         const string clientId = "it-lifecycle-reset";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -351,7 +351,7 @@ public class LocalAccountLifecycleTests
     public async Task Delete_EndsTheAccountsSessionsAndErasesItsRefreshToken()
     {
         const string clientId = "it-lifecycle-delete";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -382,7 +382,7 @@ public class LocalAccountLifecycleTests
     public async Task Refresh_WhenTheAccountWasDisabledInTheStore_IsRefused()
     {
         const string clientId = "it-lifecycle-store";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -408,7 +408,7 @@ public class LocalAccountLifecycleTests
     public async Task DeviceCode_WhenTheApprovingAccountIsEnabled_IssuesTokens()
     {
         const string clientId = "it-lifecycle-device-enabled";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -453,7 +453,7 @@ public class LocalAccountLifecycleTests
     {
         const string ownerClientId = "it-lifecycle-device-owner";
         const string otherClientId = "it-lifecycle-device-other";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(ownerClientId, [RedirectUri], CancellationToken.None);
         await factory.SeedPublicClientAsync(otherClientId, [RedirectUri], CancellationToken.None);
@@ -494,7 +494,7 @@ public class LocalAccountLifecycleTests
     public async Task DeviceCode_WhenTheApprovingAccountWasDisabledInTheStore_IsRefused()
     {
         const string clientId = "it-lifecycle-device";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -541,7 +541,7 @@ public class LocalAccountLifecycleTests
     public async Task DeviceVerification_WhenTheSessionHasEnded_ChallengesForANewLogin()
     {
         const string clientId = "it-lifecycle-device-session";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -585,7 +585,7 @@ public class LocalAccountLifecycleTests
     public async Task Block_EndsThePrincipalsSessionsAndRevokesItsRefreshToken()
     {
         const string clientId = "it-lifecycle-block";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -631,7 +631,7 @@ public class LocalAccountLifecycleTests
     public async Task Refresh_WhenThePrincipalWasBlockedInTheStore_IsRefused()
     {
         const string clientId = "it-lifecycle-principal-store";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -663,7 +663,7 @@ public class LocalAccountLifecycleTests
     {
         const string userName = "policy-user";
         const string password = "policy-user-password";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -689,7 +689,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task Create_WhenThePolicyRefusesThePassword_AnswersBadRequest()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -708,7 +708,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task Create_ThenGrantTenantAdmin_UsesOnlyThePrincipalIdOfTheCreateAnswer()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -740,7 +740,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task Get_AfterCreate_ReturnsThePrincipalIdOfTheCreateAnswer()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -772,7 +772,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task List_AfterCreate_ReturnsThePrincipalIdOfTheCreateAnswer()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -808,7 +808,7 @@ public class LocalAccountLifecycleTests
         const string userName = "named-user";
         const string password = "named-user-password";
         const string displayName = "Grace Hopper";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -841,7 +841,7 @@ public class LocalAccountLifecycleTests
         const string displayName = "Grace Hopper";
         const string clientId = "it-lifecycle-userinfo";
         const string clientSecret = "lifecycle-userinfo-client-secret";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         await factory.SeedLocalAccountWithDisplayNameAsync(
             userName,
             displayName,
@@ -892,7 +892,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task Update_WithAJsonPatch_ChangesTheDisplayName()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -934,7 +934,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task Update_WhenThePatchRemovesTheUserName_Returns400()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -964,7 +964,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task SetClaims_WithANameClaim_Returns400()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -989,7 +989,7 @@ public class LocalAccountLifecycleTests
     {
         const string userName = "platform-user";
         const string password = "platform-user-password";
-        using var factory = new BootstrapAdminApplicationFactory(
+        await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["Cell:Name"] = "platform-list",
@@ -1034,7 +1034,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task ResetPassword_WhenThePolicyRefusesThePassword_KeepsThePassword()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1067,7 +1067,7 @@ public class LocalAccountLifecycleTests
     public async Task ChangePassword_WhenThePolicyRefusesTheNewPassword_ChangesNothing()
     {
         const string refusedPassword = "short-pass";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await InteractiveLogin.SignInAsync(
@@ -1110,7 +1110,7 @@ public class LocalAccountLifecycleTests
     {
         const string wrongPassword = "lifecycle-wrong-password";
         const string resetPassword = "lifecycle-password-reset";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
 
         // The tenant reads its settings at its first request, so they are seeded before anything is sent.
         await factory.SeedTenantSettingsAsync(
@@ -1179,7 +1179,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task AccountMe_WhenThePrincipalWasBlocked_ReturnsUnauthorized()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1218,7 +1218,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task SignIn_WhenThePrincipalIsBlocked_ShowsTheRefusalOnTheLoginPage()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1252,7 +1252,7 @@ public class LocalAccountLifecycleTests
     public async Task SignIn_WhenThePrincipalIsBlockedDuringAnAuthorizationRequest_AnswersTheClientWithAccessDenied()
     {
         const string clientId = "it-lifecycle-signin-blocked";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1301,7 +1301,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task SignIn_WhenTheAccountIsDisabled_ShowsTheRefusalOnTheLoginPage()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1330,7 +1330,7 @@ public class LocalAccountLifecycleTests
     public async Task Authorize_WhenTheSignedInPrincipalIsBlocked_AnswersTheClientWithAccessDenied()
     {
         const string clientId = "it-lifecycle-authorize-blocked";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -1373,7 +1373,7 @@ public class LocalAccountLifecycleTests
     public async Task ChangePassword_KeepsTheCurrentSessionAndEndsTheOthers()
     {
         const string clientId = "it-lifecycle-change-password";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -1433,7 +1433,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task ChangePassword_WhenTheCurrentPasswordIsWrong_ChangesNothing()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await InteractiveLogin.SignInAsync(
@@ -1476,7 +1476,7 @@ public class LocalAccountLifecycleTests
     {
         const string passwordClientId = "it-lifecycle-change-password-ropc";
         const string passwordClientSecret = "lifecycle-password-client-secret";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedConfidentialClientAsync(
             passwordClientId,
@@ -1544,7 +1544,7 @@ public class LocalAccountLifecycleTests
     [Fact]
     public async Task ChangePassword_WithoutTheAntiforgeryToken_ChangesNothing()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await InteractiveLogin.SignInAsync(

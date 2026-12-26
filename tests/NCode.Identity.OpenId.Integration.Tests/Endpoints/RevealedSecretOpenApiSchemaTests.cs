@@ -54,7 +54,7 @@ public class RevealedSecretOpenApiSchemaTests
         string stringProperty
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var document = await GetDocumentAsync(factory, CancellationToken.None);
 

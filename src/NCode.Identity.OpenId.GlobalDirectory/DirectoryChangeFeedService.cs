@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.GlobalDirectory.Logging;
 using NCode.Identity.Persistence.Stores;
 

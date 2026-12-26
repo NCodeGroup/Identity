@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Jose.Algorithms;
 
 namespace NCode.Identity.OpenId.GlobalDirectory;
 
@@ -64,5 +65,12 @@ public static class GlobalDirectoryProtocol
     /// directory's token endpoint, which the directory accepts when its algorithm collection holds them.
     /// </summary>
     public static IReadOnlyList<string> ClientAssertionSigningAlgorithms { get; } =
-    ["PS256", "ES256", "PS384", "ES384", "PS512", "ES512"];
+    [
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha256,
+        AlgorithmNames.DigitalSignature.EcdsaSha256,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha384,
+        AlgorithmNames.DigitalSignature.EcdsaSha384,
+        AlgorithmNames.DigitalSignature.RsaSsaPssSha512,
+        AlgorithmNames.DigitalSignature.EcdsaSha512,
+    ];
 }

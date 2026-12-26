@@ -211,17 +211,21 @@ provisioned signature and encryption key. A provider registered without one read
 destroys keys by their identifiers and binds a key a KMS already holds, but creates and lists none:
 `tenant_key_provider` cannot name it, the management API refuses to create a key in it, and the sweep skips it. Each
 package's `AddAwsKmsRemoteKeyProviderIfConfigured`, `AddAzureKeyVaultRemoteKeyProviderIfConfigured` and
-`AddGoogleCloudKmsRemoteKeyProviderIfConfigured` method registers its provider only when its section exists, and the
-identity server's `AddConfiguration` calls them. The providers register on the secrets library's builder
-(`IServiceBuilder<SecretsLibrary>`), so a BFF host registers them too. A BFF host, which creates no keys, registers the
-providers with `Add<Vendor>RemoteKeyProvider` and no section. A host without secret persistence, such as a BFF, needs no
-`SecretProtection:RemoteKeys`.
+`AddGoogleCloudKmsRemoteKeyProviderIfConfigured` method registers its provider only when its section exists.
+`NCode.Identity.Secrets.RemoteKeys`' `AddRemoteKeyProvidersIfConfigured` calls them and the key ring's
+`AddKeyRingRemoteKeyProviderIfConfigured`, and the identity server's `AddConfiguration`, the global directory host and
+the management console host call it. The key ring reaches the keys that the operating system's key stores hold, a TPM or
+an HSM through a Windows CNG key storage provider or an OpenSSL provider such as `tpm2` or `pkcs11`, and creates and
+lists none. The providers register on the secrets library's builder (`IServiceBuilder<SecretsLibrary>`), so a BFF host
+registers them too. A BFF host, which creates no keys, registers the providers with `Add<Vendor>RemoteKeyProvider` and
+no section. A host without secret persistence, such as a BFF, needs no `SecretProtection:RemoteKeys`.
 
-| Provider           | Section                                              | Settings                                                                                                                                                    |
-| ------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aws-kms`          | `SecretProtection:RemoteKeyProviders:AwsKms`         | `Region` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `PendingWindowInDays`, 7 to 30 (default 30) |
-| `azure-key-vault`  | `SecretProtection:RemoteKeyProviders:AzureKeyVault`  | `VaultUri` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `HardwareProtected` (default `true`)      |
-| `google-cloud-kms` | `SecretProtection:RemoteKeyProviders:GoogleCloudKms` | `KeyRing` and `LabelPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their label keys); `HardwareProtected` (default `true`)   |
+| Provider           | Section                                              | Settings                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aws-kms`          | `SecretProtection:RemoteKeyProviders:AwsKms`         | `Region` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `PendingWindowInDays`, 7 to 30 (default 30)                                                         |
+| `azure-key-vault`  | `SecretProtection:RemoteKeyProviders:AzureKeyVault`  | `VaultUri` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `HardwareProtected` (default `true`)                                                              |
+| `google-cloud-kms` | `SecretProtection:RemoteKeyProviders:GoogleCloudKms` | `KeyRing` and `LabelPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their label keys); `HardwareProtected` (default `true`)                                                           |
+| `key-ring`         | `SecretProtection:RemoteKeyProviders:KeyRing`        | `Stores:<store>`, at least one: `Provider`, the CNG key storage provider or OpenSSL provider; `KeyUriTemplate`, such as `handle:{key}` on Linux; `PublicKeyUriTemplate`; `MachineKey`; `MaxConcurrency` (default 1) |
 
 The cell names itself through `Cell:Name` and tunes the sweep ([Orphaned keys](#orphaned-keys)) in
 `SecretProtection:RemoteKeys`, which binds strictly. The `SecretProtection` section recognizes the `RemoteKeys` and
@@ -234,13 +238,15 @@ The cell names itself through `Cell:Name` and tunes the sweep ([Orphaned keys](#
 | `SweepInterval`                          | one day     | How often the sweep runs: at least one minute, at most the timer maximum.                                                         |
 | `SweepGracePeriod`                       | one day     | How old a key is before the sweep may destroy it: between one hour and 365 days.                                                  |
 
-The reference host's Helm chart configures them with the `secretProtection.remoteKeyProviders` values
-(`awsKms.enabled`, `region` and `pendingWindowInDays`, `azureKeyVault.enabled`, `vaultUri` and `hardwareProtected`,
-`googleCloudKms.enabled`, `keyRing` and `hardwareProtected`) and the `secretProtection.remoteKeys` values
-(`sweepEnabled`, `sweepInterval` and `sweepGracePeriod`). The chart sets `Cell:Name` from `cell.name`, which the host
-uses as the tag of the keys it creates. It registers a provider whose `enabled` is `true` and renders
-its location only when set, so a release binds keys without creating any, and mounts that vendor's workload identity
-into the pods
+The reference host's Helm chart configures them with the `secretProtection.remoteKeyProviders` values (`awsKms.enabled`,
+`region` and `pendingWindowInDays`, `azureKeyVault.enabled`, `vaultUri` and `hardwareProtected`,
+`googleCloudKms.enabled`, `keyRing` and `hardwareProtected`, and the key ring's `keyRing.stores` and
+`keyRing.deviceResources`) and the `secretProtection.remoteKeys` values (`sweepEnabled`, `sweepInterval` and
+`sweepGracePeriod`). The chart sets `Cell:Name` from `cell.name`, which the host uses as the tag of the keys it creates.
+It registers a provider whose `enabled` is `true` and renders its location only when set, so a release binds keys
+without creating any, and mounts that vendor's workload identity into the pods; it registers the key ring when
+`keyRing.stores` names a store, and the Deployment's pods request the device that `keyRing.deviceResources` names from a
+device plugin
 ([ADR-1485](../decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md));
 see the chart README's
 [Tenant keys in a key management service](../../charts/ncode-identity-host/README.md#tenant-keys-in-a-key-management-service).
@@ -375,8 +381,9 @@ rows as a tenant's keys.
   secret names it, so the sweep ([Orphaned keys](#orphaned-keys)) never lists it unless it carries an `ncid-` group name
   and the cell's tag. Give it neither, and keep it in a scope of its own.
 - **The Helm chart holds the management console's keys.** `managementConsole.keyRings.client` and `.dpop` name each key
-  ring's PEM Secret and remote keys, the chart registers each vendor a remote key names, and the console reaches it
-  through its own workload identity under `managementConsole.secretProtection`; see
+  ring's PEM Secret and remote keys, the chart registers each provider a remote key names, and the console reaches a
+  vendor through its own workload identity under `managementConsole.secretProtection` and a TPM or an HSM through the
+  stores and the device of its own key ring, `managementConsole.secretProtection.keyRing`; see
   [The console's keys in a key management service](../../charts/ncode-identity-host/README.md#the-consoles-keys-in-a-key-management-service).
 - **A BFF the server can't reach imports its keys.** When the server can't fetch the BFF's `/bff/jwks`, as when the
   BFF is reachable only on a private network that the outbound guard refuses, register the client without a

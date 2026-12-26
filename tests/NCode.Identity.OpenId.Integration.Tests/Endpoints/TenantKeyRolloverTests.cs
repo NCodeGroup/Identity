@@ -31,7 +31,7 @@ public class TenantKeyRolloverTests
     public async Task PutSecret_WhenTheActiveKeyRetiresSoon_PublishesItsSuccessorAheadAndKeepsSigningWithIt()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new KeyRolloverAuditHostApplicationFactory(recorder);
+        await using var factory = new KeyRolloverAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -96,7 +96,7 @@ public class TenantKeyRolloverTests
     public async Task PutSecret_WhenAKeyHasExpired_RemovesItFromTheKeySetAndReplacesIt()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new KeyRolloverAuditHostApplicationFactory(recorder);
+        await using var factory = new KeyRolloverAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -146,7 +146,7 @@ public class TenantKeyRolloverTests
     [Fact]
     public async Task PutSecret_WhenTheLifecycleIsOutOfOrder_AnswersBadRequest()
     {
-        using var factory = new KeyRolloverAuditHostApplicationFactory(
+        await using var factory = new KeyRolloverAuditHostApplicationFactory(
             new RecordingAuditEventHandler()
         );
         using var administrator = await factory.CreateAdministratorClientAsync(

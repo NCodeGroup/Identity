@@ -569,11 +569,11 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_WhenBundlePathIsRelative_ResolvesItAgainstTheContentRoot()
+    public async Task AddInstanceSetup_WhenBundlePathIsRelative_ResolvesItAgainstTheContentRoot()
     {
         var contentRootPath = Path.Combine(Path.GetTempPath(), "content-root");
         var mockHostEnvironment = CreateHostEnvironment(contentRootPath);
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             new Dictionary<string, string?> { ["Setup:BundleRootPath"] = "setup-bundle" },
             mockHostEnvironment
         );
@@ -584,10 +584,10 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_WhenSectionIsAbsent_BindsTheDefaults()
+    public async Task AddInstanceSetup_WhenSectionIsAbsent_BindsTheDefaults()
     {
         var mockHostEnvironment = CreateHostEnvironment(Path.GetTempPath());
-        using var serviceProvider = BuildServiceProvider([], mockHostEnvironment);
+        await using var serviceProvider = BuildServiceProvider([], mockHostEnvironment);
 
         var options = serviceProvider.GetRequiredService<IOptions<SetupOptions>>().Value;
 
@@ -597,10 +597,10 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_WhenWizardConsoleIsConfigured_BindsIt()
+    public async Task AddInstanceSetup_WhenWizardConsoleIsConfigured_BindsIt()
     {
         var mockHostEnvironment = CreateHostEnvironment(Path.GetTempPath());
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             new Dictionary<string, string?>
             {
                 ["Setup:Wizard:ManagementConsole:BaseUrl"] = "https://console.example.com",
@@ -618,10 +618,10 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_WhenSectionHasAnUnknownKey_FailsWhenOptionsAreResolved()
+    public async Task AddInstanceSetup_WhenSectionHasAnUnknownKey_FailsWhenOptionsAreResolved()
     {
         var mockHostEnvironment = MockRepository.Create<IHostEnvironment>();
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             new Dictionary<string, string?> { ["Setup:Tokan"] = "misspelled" },
             mockHostEnvironment
         );
@@ -634,10 +634,10 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_WhenTokenIsTooShort_FailsWhenOptionsAreResolved()
+    public async Task AddInstanceSetup_WhenTokenIsTooShort_FailsWhenOptionsAreResolved()
     {
         var mockHostEnvironment = CreateHostEnvironment(Path.GetTempPath());
-        using var serviceProvider = BuildServiceProvider(
+        await using var serviceProvider = BuildServiceProvider(
             new Dictionary<string, string?> { ["Setup:Token"] = "short" },
             mockHostEnvironment
         );
@@ -650,10 +650,10 @@ public sealed class SetupOptionsValidatorTests : IDisposable
     }
 
     [Fact]
-    public void AddInstanceSetup_Always_RegistersTheSystemTimeProvider()
+    public async Task AddInstanceSetup_Always_RegistersTheSystemTimeProvider()
     {
         var mockHostEnvironment = MockRepository.Create<IHostEnvironment>();
-        using var serviceProvider = BuildServiceProvider([], mockHostEnvironment);
+        await using var serviceProvider = BuildServiceProvider([], mockHostEnvironment);
 
         var timeProvider = serviceProvider.GetRequiredService<TimeProvider>();
 

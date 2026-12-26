@@ -79,7 +79,7 @@ public class DefaultRegistrationTests
     }
 
     [Fact]
-    public void AddIdentityCoordination_HostSection_OverridesDefaults()
+    public async Task AddIdentityCoordination_HostSection_OverridesDefaults()
     {
         var configuration = CreateConfiguration(
             ("Coordination:Host:NodeId", "node-1"),
@@ -89,7 +89,7 @@ public class DefaultRegistrationTests
         serviceCollection.AddLogging();
         serviceCollection.AddMetrics();
         serviceCollection.AddIdentityCoordination(configuration, Cluster);
-        using var serviceProvider = serviceCollection.BuildServiceProvider(
+        await using var serviceProvider = serviceCollection.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
         );
 

@@ -11,7 +11,7 @@ using NCode.Identity.Persistence;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.GlobalDirectory;
 
-public sealed class LocalPlatformDirectoryTests : IDisposable
+public sealed class LocalPlatformDirectoryTests : IDisposable, IAsyncLifetime
 {
     private MockRepository Mocks { get; } = new(MockBehavior.Strict);
     private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
@@ -41,9 +41,15 @@ public sealed class LocalPlatformDirectoryTests : IDisposable
 
     public void Dispose()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
         Mocks.VerifyAll();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private void SetupUnscoped()

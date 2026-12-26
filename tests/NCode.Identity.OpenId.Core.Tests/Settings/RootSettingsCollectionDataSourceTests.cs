@@ -131,7 +131,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Collection Property Tests
 
     [Fact]
-    public void Collection_IsThePlatformSettingsExpandedWithTheProfilesTheySelect()
+    public async Task Collection_IsThePlatformSettingsExpandedWithTheProfilesTheySelect()
     {
         IReadOnlyCollection<Setting> expanded = [];
         IReadOnlyCollection<Setting>? capturedScope = null;
@@ -159,7 +159,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
             .Returns(expanded)
             .Verifiable();
 
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             CreateConfiguration(),
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object,
             mockCatalog.Object
@@ -176,13 +176,13 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Grant Types Enabled Tests
 
     [Fact]
-    public void Collection_GrantTypesEnabledConfigured_AddsToBaseline()
+    public async Task Collection_GrantTypesEnabledConfigured_AddsToBaseline()
     {
         var configuration = CreateGrantTypesConfiguration(
             enabled: [OpenIdProtocol.GrantTypes.ClientCredentials]
         );
 
-        var (scope, baseline) = LoadGrantTypes(configuration);
+        var (scope, baseline) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [
@@ -200,14 +200,14 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     }
 
     [Fact]
-    public void Collection_GrantTypesSupportedAndEnabledConfigured_KeepsConfiguredList()
+    public async Task Collection_GrantTypesSupportedAndEnabledConfigured_KeepsConfiguredList()
     {
         var configuration = CreateGrantTypesConfiguration(
             supported: [OpenIdProtocol.GrantTypes.AuthorizationCode],
             enabled: [OpenIdProtocol.GrantTypes.ClientCredentials]
         );
 
-        var (scope, _) = LoadGrantTypes(configuration);
+        var (scope, _) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [OpenIdProtocol.GrantTypes.AuthorizationCode],
@@ -216,11 +216,11 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     }
 
     [Fact]
-    public void Collection_GrantTypesEnabledNotConfigured_LeavesTheBaseline()
+    public async Task Collection_GrantTypesEnabledNotConfigured_LeavesTheBaseline()
     {
         var configuration = CreateGrantTypesConfiguration();
 
-        var (scope, baseline) = LoadGrantTypes(configuration);
+        var (scope, baseline) = await LoadGrantTypesAsync(configuration);
 
         Assert.Equal(
             [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.RefreshToken],
@@ -288,10 +288,13 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    private (
+    private async ValueTask<(
         IReadOnlyCollection<Setting> Scope,
         IReadOnlyCollection<Setting> Baseline
-    ) LoadGrantTypes(IConfigurationRoot configuration)
+    )> LoadGrantTypesAsync(
+        IConfigurationRoot configuration,
+        CancellationToken cancellationToken = default
+    )
     {
         IReadOnlyCollection<Setting>? capturedScope = null;
         IReadOnlyCollection<Setting>? capturedBaseline = null;
@@ -338,7 +341,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
             )
             .Verifiable();
 
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             configuration,
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object,
             mockCatalog.Object,
@@ -364,10 +367,10 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     #region Reload Tests
 
     [Fact]
-    public void Reload_WhenSettingsCanBeHonored_ReloadsTheCollection()
+    public async Task Reload_WhenSettingsCanBeHonored_ReloadsTheCollection()
     {
         var configuration = CreateConfiguration();
-        using var dataSource = CreateDataSource(
+        await using var dataSource = CreateDataSource(
             configuration,
             CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object
         );
@@ -385,7 +388,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     [Theory]
     [InlineData("unregistered_setting", "https://op.example")]
     [InlineData("flag", "yes")]
-    public void Reload_WhenSettingsCannotBeHonored_KeepsThePreviousSettingsAndLogsAnError(
+    public async Task Reload_WhenSettingsCannotBeHonored_KeepsThePreviousSettingsAndLogsAnError(
         string name,
         string value
     )
@@ -404,7 +407,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
                 )
             )
             .Verifiable();
-        using var dataSource = CreateDataSource(configuration, mockLogger.Object);
+        await using var dataSource = CreateDataSource(configuration, mockLogger.Object);
         var initialCollection = dataSource.Collection;
         var changeToken = dataSource.GetChangeToken();
 

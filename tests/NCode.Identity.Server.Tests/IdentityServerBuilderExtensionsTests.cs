@@ -48,9 +48,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     #region AddConfiguration Tests
 
     [Fact]
-    public void AddConfiguration_WhenTenantResolutionConfigured_BindsIt()
+    public async Task AddConfiguration_WhenTenantResolutionConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StrategyCode"] = "DynamicByPath",
@@ -78,11 +78,11 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTenantResolutionIsPlacedUnderTenant_Throws()
+    public async Task AddConfiguration_WhenTenantResolutionIsPlacedUnderTenant_Throws()
     {
         // The shape the reference host once shipped: tenant selection written into the materialization section, where
         // it bound to nothing and was silently ignored.
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:Tenant:Mode"] = "StaticSingle",
@@ -104,9 +104,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTenantResolutionHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenTenantResolutionHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:TenantResolution:Mode"] = "StaticSingle" }
         );
 
@@ -123,9 +123,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenApiReferenceConfigured_BindsIt()
+    public async Task AddConfiguration_WhenApiReferenceConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["ApiReference:DocumentEnabled"] = "true",
@@ -142,9 +142,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenApiReferenceNotConfigured_LeavesItOff()
+    public async Task AddConfiguration_WhenApiReferenceNotConfigured_LeavesItOff()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider([]);
+        await using var serviceProvider = BuildConfiguredServiceProvider([]);
 
         var options = serviceProvider
             .GetRequiredService<IOptions<IdentityServerApiReferenceOptions>>()
@@ -155,9 +155,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTheApiReferencePageIsEnabled_GivesSetupItsPath()
+    public async Task AddConfiguration_WhenTheApiReferencePageIsEnabled_GivesSetupItsPath()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["ApiReference:DocumentEnabled"] = "true",
@@ -173,9 +173,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTheApiReferencePageIsDisabled_GivesSetupNoPath()
+    public async Task AddConfiguration_WhenTheApiReferencePageIsDisabled_GivesSetupNoPath()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider([]);
+        await using var serviceProvider = BuildConfiguredServiceProvider([]);
 
         var options = serviceProvider
             .GetRequiredService<IOptions<SetupInstanceLinksOptions>>()
@@ -185,9 +185,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenApiReferenceHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenApiReferenceHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["ApiReference:Enabled"] = "true" }
         );
 
@@ -199,9 +199,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenStrategyOptionsHaveUnknownKey_Throws()
+    public async Task AddConfiguration_WhenStrategyOptionsHaveUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolution:StaticSingle:Path"] = "/identity",
@@ -220,9 +220,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenOpenIdSectionHasUnknownSubsection_Throws()
+    public async Task AddConfiguration_WhenOpenIdSectionHasUnknownSubsection_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantResolutions:StrategyCode"] = "DynamicByHost",
@@ -237,9 +237,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenPlatformAndTenantConfigured_BindsThem()
+    public async Task AddConfiguration_WhenPlatformAndTenantConfigured_BindsThem()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:grant_types_supported:0"] = "authorization_code",
@@ -262,9 +262,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTeamHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenTeamHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:Team:CacheLifetime"] = "00:30:00" }
         );
 
@@ -277,9 +277,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenPlatformSectionAbsent_StillAssignsTheSettingsSection()
+    public async Task AddConfiguration_WhenPlatformSectionAbsent_StillAssignsTheSettingsSection()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider([]);
+        await using var serviceProvider = BuildConfiguredServiceProvider([]);
 
         var options = serviceProvider.GetRequiredService<IOptions<OpenIdOptions>>().Value;
 
@@ -288,9 +288,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenMutualTlsConfigured_BindsIt()
+    public async Task AddConfiguration_WhenMutualTlsConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:MutualTls:CertificateHeaderName"] = "X-Client-Cert",
@@ -305,9 +305,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenAdmissionConfigured_BindsIt()
+    public async Task AddConfiguration_WhenAdmissionConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:Admission:ConcurrencyLimit"] = "64",
@@ -322,9 +322,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenAdmissionHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenAdmissionHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:Admission:Limit"] = "64" }
         );
 
@@ -337,9 +337,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenGrantRetentionConfigured_BindsIt()
+    public async Task AddConfiguration_WhenGrantRetentionConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:GrantRetention:Retention"] = "7.00:00:00",
@@ -354,9 +354,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenGrantRetentionHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenGrantRetentionHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:GrantRetention:Interval"] = "00:30:00" }
         );
 
@@ -373,9 +373,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenClientCertificateRevocationConfigured_BindsIt()
+    public async Task AddConfiguration_WhenClientCertificateRevocationConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:ClientCertificateRevocation:FetchTimeout"] = "00:00:10",
@@ -392,9 +392,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenClientCertificateRevocationHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenClientCertificateRevocationHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:ClientCertificateRevocation:Timeout"] = "00:00:10",
@@ -418,9 +418,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenOutboundHttpConfigured_BindsIt()
+    public async Task AddConfiguration_WhenOutboundHttpConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:OutboundHttp:AttemptTimeout"] = "00:00:05",
@@ -435,9 +435,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenOutboundHttpHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenOutboundHttpHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:OutboundHttp:Timeout"] = "00:00:10" }
         );
 
@@ -454,9 +454,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenEndedSessionTerminationConfigured_BindsIt()
+    public async Task AddConfiguration_WhenEndedSessionTerminationConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:EndedSessionTermination:Interval"] = "00:05:00",
@@ -471,9 +471,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenEndedSessionTerminationHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenEndedSessionTerminationHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:EndedSessionTermination:PruneInterval"] = "00:05:00",
@@ -497,9 +497,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTenantUsageConfigured_BindsIt()
+    public async Task AddConfiguration_WhenTenantUsageConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:TenantUsage:FlushInterval"] = "00:00:30",
@@ -514,9 +514,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenInProcessJobDispatcherConfigured_BindsIt()
+    public async Task AddConfiguration_WhenInProcessJobDispatcherConfigured_BindsIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["OpenId:InProcessJobDispatcher:QueueCapacity"] = "64",
@@ -535,9 +535,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenInProcessJobDispatcherHasUnknownKey_Throws()
+    public async Task AddConfiguration_WhenInProcessJobDispatcherHasUnknownKey_Throws()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?> { ["OpenId:InProcessJobDispatcher:Capacity"] = "64" }
         );
 
@@ -558,7 +558,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_DoesNotRegisterBootstrapAdmin()
+    public async Task AddConfiguration_DoesNotRegisterBootstrapAdmin()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -580,15 +580,15 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             serviceCollection,
             descriptor => descriptor.ImplementationType == typeof(BootstrapAdminSeedHandler)
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var options = serviceProvider.GetRequiredService<IOptions<BootstrapAdminOptions>>().Value;
         Assert.False(options.IsEnabled);
     }
 
     [Fact]
-    public void AddConfiguration_WhenSectionNameSpecified_BindsEverySubsectionFromIt()
+    public async Task AddConfiguration_WhenSectionNameSpecified_BindsEverySubsectionFromIt()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["Identity:TenantResolution:StaticSingle:TenantId"] = "acme",
@@ -809,9 +809,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddConfiguration_WhenTheCellNamesCloudRegions_MakesThemTheKeyResidency()
+    public async Task AddConfiguration_WhenTheCellNamesCloudRegions_MakesThemTheKeyResidency()
     {
-        using var serviceProvider = BuildConfiguredServiceProvider(
+        await using var serviceProvider = BuildConfiguredServiceProvider(
             new Dictionary<string, string?>
             {
                 ["Cell:Name"] = "eu-1",
@@ -911,9 +911,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     #region AddFrontendBootstrap Tests
 
     [Fact]
-    public void AddFrontendBootstrap_BindsOptionsFromDefaultSection()
+    public async Task AddFrontendBootstrap_BindsOptionsFromDefaultSection()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?>
             {
                 ["Frontend:ClientId"] = "spa",
@@ -930,9 +930,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_BindsOptionsFromCustomSection()
+    public async Task AddFrontendBootstrap_BindsOptionsFromCustomSection()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?> { ["Ui:ClientId"] = "custom-spa" },
             sectionName: "Ui"
         );
@@ -941,9 +941,9 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_AppliesConfigureOverrideAfterBinding()
+    public async Task AddFrontendBootstrap_AppliesConfigureOverrideAfterBinding()
     {
-        var options = ResolveOptions(
+        var options = await ResolveOptionsAsync(
             new Dictionary<string, string?> { ["Frontend:ClientId"] = "from-config" },
             configureOptions: o => o.ClientId = "from-code"
         );
@@ -952,20 +952,23 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public void AddFrontendBootstrap_WhenSectionHasUnknownKey_Throws()
+    public async Task AddFrontendBootstrap_WhenSectionHasUnknownKey_Throws()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            ResolveOptions(new Dictionary<string, string?> { ["Frontend:ClientID2"] = "spa" })
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await ResolveOptionsAsync(
+                new Dictionary<string, string?> { ["Frontend:ClientID2"] = "spa" }
+            )
         );
 
         Assert.Contains("'Frontend'", exception.Message, StringComparison.Ordinal);
         Assert.Contains("'Frontend:ClientID2'", exception.Message, StringComparison.Ordinal);
     }
 
-    private FrontendBootstrapOptions ResolveOptions(
+    private async ValueTask<FrontendBootstrapOptions> ResolveOptionsAsync(
         Dictionary<string, string?> configurationData,
         string? sectionName = null,
-        Action<FrontendBootstrapOptions>? configureOptions = null
+        Action<FrontendBootstrapOptions>? configureOptions = null,
+        CancellationToken cancellationToken = default
     )
     {
         var configuration = new ConfigurationBuilder()
@@ -983,7 +986,7 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
         );
         Assert.Same(builder.Object, result);
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         return serviceProvider.GetRequiredService<IOptions<FrontendBootstrapOptions>>().Value;
     }
 

@@ -24,7 +24,7 @@ public sealed class StrictTransportSecurityTests
     [Fact]
     public async Task GetHealth_OverHttpsWithoutLocalDevelopment_SendsStrictTransportSecurity()
     {
-        using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
+        await using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
         using var client = CreateClient(factory, HttpsBaseAddress);
 
         using var response = await client.GetAsync("/health/live");
@@ -39,7 +39,7 @@ public sealed class StrictTransportSecurityTests
     [Fact]
     public async Task GetHealth_WithLocalDevelopment_SendsNoStrictTransportSecurity()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory, HttpsBaseAddress);
 
         using var response = await client.GetAsync("/health/live");
@@ -51,7 +51,7 @@ public sealed class StrictTransportSecurityTests
     [Fact]
     public async Task GetHealth_OverHttpWithoutLocalDevelopment_SendsNoStrictTransportSecurity()
     {
-        using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
+        await using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
         using var client = CreateClient(factory, HttpBaseAddress);
 
         using var response = await client.GetAsync("/health/live");
@@ -62,7 +62,7 @@ public sealed class StrictTransportSecurityTests
     [Fact]
     public async Task GetHealth_ForwardedAsHttpsByATrustedProxy_SendsStrictTransportSecurity()
     {
-        using var factory = new StrictPostureHostApplicationFactory(
+        await using var factory = new StrictPostureHostApplicationFactory(
             new Dictionary<string, string?>(StrictSettings)
             {
                 ["ForwardedHeaders:KnownProxies:0"] = "127.0.0.1",
@@ -85,7 +85,7 @@ public sealed class StrictTransportSecurityTests
     [Fact]
     public async Task GetHealth_ForwardedAsHttpsWithoutATrustedProxy_SendsNoStrictTransportSecurity()
     {
-        using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
+        await using var factory = new StrictPostureHostApplicationFactory(StrictSettings);
         using var client = CreateClient(factory, HttpBaseAddress);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
         request.Headers.Add("X-Forwarded-For", "203.0.113.7");

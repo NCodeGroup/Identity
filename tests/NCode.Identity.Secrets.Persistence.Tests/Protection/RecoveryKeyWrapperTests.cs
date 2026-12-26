@@ -5,18 +5,18 @@ using System.Buffers;
 using System.Security.Cryptography;
 using NCode.Buffers;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class RecoveryKeyWrapperTests : IDisposable
+public class RecoveryKeyWrapperTests(SecretKeyFactoryFixture fixture)
+    : IClassFixture<SecretKeyFactoryFixture>,
+        IDisposable
 {
+    private ISecretKeyFactory SecretKeyFactory { get; } = fixture.SecretKeyFactory;
+
     private string TempDirectory { get; } =
         Path.Combine(Path.GetTempPath(), $"{nameof(RecoveryKeyWrapperTests)}-{Guid.NewGuid():N}");
-
-    public RecoveryKeyWrapperTests()
-    {
-        Directory.CreateDirectory(TempDirectory);
-    }
 
     public void Dispose()
     {
@@ -29,11 +29,12 @@ public class RecoveryKeyWrapperTests : IDisposable
     private static byte[] CreateMasterKey() =>
         RandomNumberGenerator.GetBytes(SecretProtectionFormat.MasterKeySizeBytes);
 
-    private static RecoveryKeyWrapper CreateWrapper(RecoveryKeyOptions recovery) =>
+    private RecoveryKeyWrapper CreateWrapper(RecoveryKeyOptions recovery) =>
         new(
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions { Recovery = recovery }
-            )
+            ),
+            SecretKeyFactory
         );
 
     // Wraps the master key into a writer and asserts that the wrapper writes the length that it reports.
@@ -48,6 +49,7 @@ public class RecoveryKeyWrapperTests : IDisposable
 
     private string WritePemFile(string pem)
     {
+        Directory.CreateDirectory(TempDirectory);
         var path = Path.Combine(TempDirectory, $"{Guid.NewGuid():N}.pem");
         File.WriteAllText(path, pem, SecureEncoding.UTF8);
         return path;
@@ -72,7 +74,7 @@ public class RecoveryKeyWrapperTests : IDisposable
     [Fact]
     public void Constructor_Disabled_WrapThrows()
     {
-        using var wrapper = CreateWrapper(new RecoveryKeyOptions { Disabled = true });
+        var wrapper = CreateWrapper(new RecoveryKeyOptions { Disabled = true });
 
         Assert.Throws<InvalidOperationException>(() => Wrap(wrapper, CreateMasterKey()));
         Assert.Equal(0, wrapper.GetWrappedLength());
@@ -82,7 +84,7 @@ public class RecoveryKeyWrapperTests : IDisposable
     [Fact]
     public void Constructor_NothingConfigured_WrapThrows()
     {
-        using var wrapper = CreateWrapper(new RecoveryKeyOptions());
+        var wrapper = CreateWrapper(new RecoveryKeyOptions());
 
         Assert.Throws<InvalidOperationException>(() => Wrap(wrapper, CreateMasterKey()));
         Assert.Equal(0, wrapper.GetWrappedLength());
@@ -94,7 +96,7 @@ public class RecoveryKeyWrapperTests : IDisposable
     {
         using var privateKey = RSA.Create(3072);
         var path = WritePemFile(privateKey.ExportSubjectPublicKeyInfoPem());
-        using var wrapper = CreateWrapper(new RecoveryKeyOptions { PublicKeyPath = path });
+        var wrapper = CreateWrapper(new RecoveryKeyOptions { PublicKeyPath = path });
         var masterKey = CreateMasterKey();
 
         var result = Wrap(wrapper, masterKey);
@@ -128,7 +130,7 @@ public class RecoveryKeyWrapperTests : IDisposable
         using var weakKey = RSA.Create(2048);
 
         Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyWrapper.FromPem(weakKey.ExportSubjectPublicKeyInfoPem())
+            RecoveryKeyWrapper.FromPem(SecretKeyFactory, weakKey.ExportSubjectPublicKeyInfoPem())
         );
     }
 
@@ -138,10 +140,22 @@ public class RecoveryKeyWrapperTests : IDisposable
         using var privateKey = RSA.Create(3072);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            RecoveryKeyWrapper.FromPem(privateKey.ExportPkcs8PrivateKeyPem())
+            RecoveryKeyWrapper.FromPem(SecretKeyFactory, privateKey.ExportPkcs8PrivateKeyPem())
         );
 
         Assert.Contains("never deploy the private key", exception.Message);
+    }
+
+    [Fact]
+    public void FromPem_EcPublicKeyPem_Throws()
+    {
+        using var ecKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            RecoveryKeyWrapper.FromPem(SecretKeyFactory, ecKey.ExportSubjectPublicKeyInfoPem())
+        );
+
+        Assert.Contains("is not a valid RSA public key", exception.Message);
     }
 
     #endregion
@@ -152,7 +166,10 @@ public class RecoveryKeyWrapperTests : IDisposable
     public void Wrap_ThenPrivateKeyDecrypts_ReturnsMasterKey()
     {
         using var privateKey = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(privateKey.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            privateKey.ExportSubjectPublicKeyInfoPem()
+        );
         var masterKey = CreateMasterKey();
 
         var result = Wrap(wrapper, masterKey);
@@ -168,7 +185,10 @@ public class RecoveryKeyWrapperTests : IDisposable
     public void GetWrappedLength_Rsa3072_IsBase64UrlLengthOfModulus()
     {
         using var privateKey = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(privateKey.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            privateKey.ExportSubjectPublicKeyInfoPem()
+        );
 
         var result = wrapper.GetWrappedLength();
 
@@ -186,7 +206,10 @@ public class RecoveryKeyWrapperTests : IDisposable
     public async Task WrapAsync_ThenPrivateKeyDecrypts_ReturnsWrappedKey()
     {
         using var privateKey = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(privateKey.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            privateKey.ExportSubjectPublicKeyInfoPem()
+        );
         var masterKey = CreateMasterKey();
 
         var wrapped = await wrapper.WrapAsync(
@@ -208,7 +231,7 @@ public class RecoveryKeyWrapperTests : IDisposable
     [Fact]
     public async Task WrapAsync_NothingConfigured_Throws()
     {
-        using var wrapper = CreateWrapper(new RecoveryKeyOptions());
+        var wrapper = CreateWrapper(new RecoveryKeyOptions());
 
         Assert.False(wrapper.IsConfigured);
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
@@ -224,7 +247,10 @@ public class RecoveryKeyWrapperTests : IDisposable
     public async Task UnwrapAsync_Throws()
     {
         using var privateKey = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(privateKey.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            privateKey.ExportSubjectPublicKeyInfoPem()
+        );
         var wrapped = await wrapper.WrapAsync(
             CreateMasterKey(),
             ReadOnlyMemory<byte>.Empty,
@@ -248,7 +274,7 @@ public class RecoveryKeyWrapperTests : IDisposable
     [Fact]
     public void GetConfigurationFailures_ReturnsNone()
     {
-        using var wrapper = CreateWrapper(new RecoveryKeyOptions());
+        var wrapper = CreateWrapper(new RecoveryKeyOptions());
 
         var failures = wrapper.GetConfigurationFailures();
 
@@ -263,7 +289,10 @@ public class RecoveryKeyWrapperTests : IDisposable
     public void RecoveryKeyId_IsSpkiThumbprint()
     {
         using var privateKey = RSA.Create(3072);
-        using var wrapper = RecoveryKeyWrapper.FromPem(privateKey.ExportSubjectPublicKeyInfoPem());
+        var wrapper = RecoveryKeyWrapper.FromPem(
+            SecretKeyFactory,
+            privateKey.ExportSubjectPublicKeyInfoPem()
+        );
         var expected = BinaryTextEncoding.EncodeToString(
             SHA256.HashData(privateKey.ExportSubjectPublicKeyInfo()),
             BinaryTextFormat.Base64UrlStrict

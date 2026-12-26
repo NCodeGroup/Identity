@@ -42,10 +42,13 @@ public sealed class DirectoryHostFactory : WebApplicationFactory<DirectoryHostMa
         var schemaOptions = new DbContextOptionsBuilder<DirectoryDbContext>()
             .UseSqlite(Connection)
             .Options;
+        // ConfigureWebHost is synchronous and has no asynchronous form (ADR-1555).
+#pragma warning disable NCID0007
         using (var schemaContext = new DirectoryDbContext(schemaOptions))
         {
             schemaContext.Database.EnsureCreated();
         }
+#pragma warning restore NCID0007
 
         Directory.CreateDirectory(KeyDirectory);
         var keyPath = Path.Combine(KeyDirectory, "directory.pem");
@@ -110,8 +113,14 @@ public sealed class DirectoryHostFactory : WebApplicationFactory<DirectoryHostMa
         if (!disposing)
             return;
 
-        Connection.Dispose();
         if (Directory.Exists(KeyDirectory))
             Directory.Delete(KeyDirectory, recursive: true);
+    }
+
+    /// <inheritdoc />
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 }

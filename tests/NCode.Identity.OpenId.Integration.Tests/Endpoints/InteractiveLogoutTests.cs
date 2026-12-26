@@ -33,7 +33,7 @@ public class InteractiveLogoutTests
     [Fact]
     public async Task GetMe_WhenAnonymous_ReturnsUnauthorized()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
 
         var client = factory.CreateClient(
@@ -48,7 +48,7 @@ public class InteractiveLogoutTests
     [Fact]
     public async Task InteractiveLogout_WhenAuthenticated_ReturnsSessionThenClearsCookie()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
 
         var client = factory.CreateClient(
@@ -99,7 +99,7 @@ public class InteractiveLogoutTests
         const string clientId = "it-concurrent-prompt-none";
         const string redirectUri = "https://client.example/cb";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [redirectUri], CancellationToken.None);
 

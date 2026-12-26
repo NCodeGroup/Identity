@@ -54,12 +54,14 @@ the provider configuration names, requires each of NCode.Identity's needs' guara
 session for the host's lifetime; each host calls it once, and every state that every replica must see is a
 NCode.Coordination primitive.**
 
-1. **One package, no pair.** `NCode.Identity.Coordination` references `NCode.Coordination`,
-   `NCode.Coordination.Hosting`, `NCode.Coordination.Resp` and `NCode.Coordination.PostgreSql` at one release. Its
-   contracts are `NCode.Coordination.Abstractions`, so it has no `.Abstractions` package of its own
-   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
-   Only the hosts reference it. A library takes the primitives' services from `NCode.Coordination.Abstractions` and
-   registers none of them, and no library registers an `IDistributedCache`.
+1. **One composition package and the libraries' helpers.** `NCode.Identity.Coordination` references
+   `NCode.Coordination`, `NCode.Coordination.Hosting`, `NCode.Coordination.Resp` and `NCode.Coordination.PostgreSql` at
+   one release, and only the hosts reference it. `NCode.Identity.Coordination.Abstractions`, its abstractions half
+   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
+   holds the helpers the libraries share over `NCode.Coordination.Abstractions` and its hosting options:
+   `CoordinationKeys`, which builds a key from a purpose and the digest of its components, and `PeriodicPassClaims`,
+   which claims a periodic pass's window. A library takes the primitives' services from
+   `NCode.Coordination.Abstractions` and registers none of them, and no library registers an `IDistributedCache`.
 2. **The provider is configuration.** `Coordination:Provider` names the one provider every primitive is bound to:
    `in-process`, the default, which keeps its promises only while one node runs and so declares a single node; `resp`;
    or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, or with its parts under
@@ -115,7 +117,10 @@ NCode.Coordination primitive.**
   NCode.Coordination already states and checks.
 - **Each host composes NCode.Coordination in its `Program.cs`.** Rejected: three hosts would repeat the provider switch
   and the requirements, branching a host file does not hold.
-- **An `.Abstractions` and implementation pair.** Rejected: the needs are NCode.Coordination's own type.
+- **A copy of the key and claim helpers in each library.** Rejected: five libraries would each carry the digest and the
+  window claim, and a change to one copy would split the keys the others build.
+- **The needs' contracts in the abstractions package.** Rejected: the needs are NCode.Coordination's own type, so the
+  abstractions package holds only the helpers.
 - **Declare each need when its feature uses it.** Rejected: a deployment would learn a release later that its provider
   cannot keep a guarantee.
 - **Refusing the in-process provider in a deployment.** Rejected: a single-replica production deployment is legitimate,

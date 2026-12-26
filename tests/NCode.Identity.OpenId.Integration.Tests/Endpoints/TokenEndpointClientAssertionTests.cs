@@ -172,7 +172,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_ReturnsAccessToken()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -190,7 +190,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenExpAtMaxNumericDate_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -210,7 +210,7 @@ public class TokenEndpointClientAssertionTests
     public async Task PostToken_ClientSecretJwt_WhenLifetimeExceedsMaximum_Returns400()
     {
         // The default client_assertion_max_lifetime is five minutes.
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -231,7 +231,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenIssuedLongerAgoThanMaximum_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -252,7 +252,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_AdvertisedInDiscovery()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/.well-known/openid-configuration");
@@ -272,7 +272,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenReplayed_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -295,7 +295,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenWrongAudience_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var assertion = BuildClientSecretJwt(ClientId, ClientSecret, "https://wrong.audience.test");
@@ -315,7 +315,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenAudienceIsThePublishedTokenEndpoint_ReturnsAccessToken()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var tokenEndpoint = await GetMetadataAsync(
@@ -334,7 +334,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenAudienceIsTheTokenEndpointUnderTheRequestsForgedHost_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         // The Host header names an origin the tenant does not publish, so an audience built from it is not accepted.
@@ -356,7 +356,7 @@ public class TokenEndpointClientAssertionTests
     [Fact]
     public async Task PostToken_ClientSecretJwt_WhenTampered_Returns400()
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -382,7 +382,7 @@ public class TokenEndpointClientAssertionTests
     [InlineData("eyJhbGciOiJIUzI1NiJ9.WzFd.c2ln")]
     public async Task PostToken_ClientAssertion_WhenMalformed_ReturnsInvalidClient(string assertion)
     {
-        using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
+        await using var factory = await CreateSeededFactoryAsync(CancellationToken.None);
         var client = CreateClient(factory);
 
         using var response = await client.PostAsync(TokenPath, ClientAssertionBody(assertion));
@@ -395,7 +395,7 @@ public class TokenEndpointClientAssertionTests
     {
         const string privateKeyClientId = "it-assert-pk-client";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest(
             $"CN={privateKeyClientId}",

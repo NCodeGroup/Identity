@@ -180,3 +180,7 @@ static NCode.Identity.AspNetCore.RetryAfterProblem.GetWaitSeconds(System.TimeSpa
 NCode.Identity.AspNetCore.EndpointGateConventionBuilderExtensions
 NCode.Identity.AspNetCore.EndpointGateConventionBuilderExtensions.extension<TBuilder>(TBuilder)
 NCode.Identity.AspNetCore.EndpointGateConventionBuilderExtensions.extension<TBuilder>(TBuilder).AddEndpointGate<TGate>() -> TBuilder
+NCode.Identity.AspNetCore.AuthorizationHeader
+static NCode.Identity.AspNetCore.AuthorizationHeader.HasScheme(Microsoft.AspNetCore.Http.HttpRequest! request, string! scheme) -> bool
+static NCode.Identity.AspNetCore.AuthorizationHeader.TryReadCredentials(Microsoft.AspNetCore.Http.HttpRequest! request, string! scheme, out System.ReadOnlyMemory<char> credentials) -> bool
+static NCode.Identity.AspNetCore.AuthorizationHeader.TryReadToken(Microsoft.AspNetCore.Http.HttpRequest! request, string! scheme, out string? token) -> bool

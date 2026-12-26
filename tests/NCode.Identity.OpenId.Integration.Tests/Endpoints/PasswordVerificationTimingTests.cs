@@ -143,7 +143,7 @@ public class PasswordVerificationTimingTests
     [Fact]
     public async Task PasswordGrant_WhenNoAccountHasTheUserName_VerifiesAgainstTheDummyHash()
     {
-        using var factory = new RecordingPasswordHasherFactory();
+        await using var factory = new RecordingPasswordHasherFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -166,7 +166,7 @@ public class PasswordVerificationTimingTests
     [Fact]
     public async Task SignIn_WhenNoAccountHasTheUserName_VerifiesAgainstTheDummyHash()
     {
-        using var factory = new RecordingPasswordHasherFactory();
+        await using var factory = new RecordingPasswordHasherFactory();
         var client = CreateClient(factory);
 
         await AssertSignInRefusedAsync(client, UnknownUserName, CancellationToken.None);
@@ -177,7 +177,7 @@ public class PasswordVerificationTimingTests
     [Fact]
     public async Task SignIn_WhenTheAccountHasNoPassword_VerifiesAgainstTheDummyHash()
     {
-        using var factory = new RecordingPasswordHasherFactory();
+        await using var factory = new RecordingPasswordHasherFactory();
         await factory.SeedPasswordlessLocalAccountAsync(
             PasswordlessUserName,
             CancellationToken.None
@@ -192,7 +192,7 @@ public class PasswordVerificationTimingTests
     [Fact]
     public async Task SignIn_WhenTheLimitIsReached_VerifiesAgainstTheDummyHash()
     {
-        using var factory = new RecordingPasswordHasherFactory();
+        await using var factory = new RecordingPasswordHasherFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object> { [OpenIdSettingNames.PasswordFailedAttemptsLimit] = 1 },
             CancellationToken.None

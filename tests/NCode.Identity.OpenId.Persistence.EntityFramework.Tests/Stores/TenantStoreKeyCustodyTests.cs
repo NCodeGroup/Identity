@@ -11,7 +11,7 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Validates the key-custody fence a tenant row carries (ADR-1536).
-public sealed class TenantStoreKeyCustodyTests : IDisposable
+public sealed class TenantStoreKeyCustodyTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -43,11 +43,13 @@ public sealed class TenantStoreKeyCustodyTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private async ValueTask SeedTenantAsync(

@@ -21,11 +21,12 @@ public sealed class DefaultRegistrationTests : IDisposable
 
     #region Helpers
 
-    private static IPasswordHasher<TestTenantUser> ResolveHasher(
-        IServiceCollection serviceCollection
+    private static async ValueTask<IPasswordHasher<TestTenantUser>> ResolveHasherAsync(
+        IServiceCollection serviceCollection,
+        CancellationToken cancellationToken = default
     )
     {
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         using var scope = provider.CreateScope();
         return scope.ServiceProvider.GetRequiredService<IPasswordHasher<TestTenantUser>>();
     }
@@ -35,7 +36,7 @@ public sealed class DefaultRegistrationTests : IDisposable
     #region AddAspNetIdentityLocalAccountStore Tests
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedAfterIt_ResolvesTheNormalizingHasher()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedAfterIt_ResolvesTheNormalizingHasher()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection
@@ -43,13 +44,13 @@ public sealed class DefaultRegistrationTests : IDisposable
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
         serviceCollection.AddIdentityCore<TestTenantUser>();
 
-        var hasher = ResolveHasher(serviceCollection);
+        var hasher = await ResolveHasherAsync(serviceCollection);
 
         Assert.IsType<NormalizingPasswordHasher<TestTenantUser>>(hasher);
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedBeforeIt_ResolvesTheNormalizingHasher()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedBeforeIt_ResolvesTheNormalizingHasher()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddIdentityCore<TestTenantUser>();
@@ -57,13 +58,13 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<StoreManagerLibrary>()
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
 
-        var hasher = ResolveHasher(serviceCollection);
+        var hasher = await ResolveHasherAsync(serviceCollection);
 
         Assert.IsType<NormalizingPasswordHasher<TestTenantUser>>(hasher);
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredItsOwnHasher_WrapsIt()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredItsOwnHasher_WrapsIt()
     {
         var innerHasher = Mocks.Create<IPasswordHasher<TestTenantUser>>();
         innerHasher
@@ -76,14 +77,14 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<StoreManagerLibrary>()
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
 
-        var hasher = ResolveHasher(serviceCollection);
+        var hasher = await ResolveHasherAsync(serviceCollection);
 
         var hash = hasher.HashPassword(new TestTenantUser("alice"), DecomposedPassword);
         Assert.Equal(MadeHash, hash);
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredANormalizingHasher_DoesNotWrapItAgain()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredANormalizingHasher_DoesNotWrapItAgain()
     {
         var innerHasher = Mocks.Create<IPasswordHasher<TestTenantUser>>();
         var registered = new NormalizingPasswordHasher<TestTenantUser>(innerHasher.Object);
@@ -93,13 +94,13 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<StoreManagerLibrary>()
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
 
-        var hasher = ResolveHasher(serviceCollection);
+        var hasher = await ResolveHasherAsync(serviceCollection);
 
         Assert.Same(registered, hasher);
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredASingletonHasherType_KeepsItsLifetime()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredASingletonHasherType_KeepsItsLifetime()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<
@@ -116,7 +117,7 @@ public sealed class DefaultRegistrationTests : IDisposable
         );
         Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         using var firstScope = provider.CreateScope();
         using var secondScope = provider.CreateScope();
         var first = firstScope.ServiceProvider.GetRequiredService<
@@ -131,7 +132,7 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredATransientHasherFactory_WrapsItAndKeepsItsLifetime()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenTheHostRegisteredATransientHasherFactory_WrapsItAndKeepsItsLifetime()
     {
         var innerHasher = Mocks.Create<IPasswordHasher<TestTenantUser>>();
         innerHasher
@@ -150,7 +151,7 @@ public sealed class DefaultRegistrationTests : IDisposable
         );
         Assert.Equal(ServiceLifetime.Transient, descriptor.Lifetime);
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         using var scope = provider.CreateScope();
         var first = scope.ServiceProvider.GetRequiredService<IPasswordHasher<TestTenantUser>>();
         var second = scope.ServiceProvider.GetRequiredService<IPasswordHasher<TestTenantUser>>();
@@ -161,7 +162,7 @@ public sealed class DefaultRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedAfterIt_ResolvesTheTenantLookupNormalizer()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedAfterIt_ResolvesTheTenantLookupNormalizer()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IAmbientTenantAccessor>(new TestAmbientTenantAccessor());
@@ -170,14 +171,14 @@ public sealed class DefaultRegistrationTests : IDisposable
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
         serviceCollection.AddIdentityCore<TestTenantUser>();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         var normalizer = provider.GetRequiredService<ILookupNormalizer>();
 
         Assert.IsType<TenantLookupNormalizer>(normalizer);
     }
 
     [Fact]
-    public void AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedBeforeIt_ResolvesTheTenantLookupNormalizer()
+    public async Task AddAspNetIdentityLocalAccountStore_WhenIdentityIsAddedBeforeIt_ResolvesTheTenantLookupNormalizer()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IAmbientTenantAccessor>(new TestAmbientTenantAccessor());
@@ -186,7 +187,7 @@ public sealed class DefaultRegistrationTests : IDisposable
             .NewBuilder<StoreManagerLibrary>()
             .AddAspNetIdentityLocalAccountStore<TestTenantUser>();
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         var normalizer = provider.GetRequiredService<ILookupNormalizer>();
 
         Assert.IsType<TenantLookupNormalizer>(normalizer);

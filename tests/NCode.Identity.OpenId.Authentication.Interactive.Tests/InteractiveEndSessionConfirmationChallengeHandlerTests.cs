@@ -15,7 +15,9 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
-public sealed class InteractiveEndSessionConfirmationChallengeHandlerTests : IDisposable
+public sealed class InteractiveEndSessionConfirmationChallengeHandlerTests
+    : IDisposable,
+        IAsyncLifetime
 {
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private Mock<ITenantResolver> MockTenantResolver { get; }
@@ -36,8 +38,14 @@ public sealed class InteractiveEndSessionConfirmationChallengeHandlerTests : IDi
 
     public void Dispose()
     {
-        ServiceProvider.Dispose();
         MockRepository.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     #region HandleAsync Tests

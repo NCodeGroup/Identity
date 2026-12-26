@@ -140,7 +140,7 @@ public class RemoteClientKeyEndToEndTests
         SecretKey? dpopKey = null;
         string? jwks = null;
 
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             ClientJwksResponder = _ =>
                 jwks ?? throw new InvalidOperationException("The client's key set is not ready."),

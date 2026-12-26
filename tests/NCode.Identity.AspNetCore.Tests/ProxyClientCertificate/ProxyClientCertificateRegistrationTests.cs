@@ -76,12 +76,12 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
     #region AddProxyClientCertificate Tests
 
     [Fact]
-    public void AddProxyClientCertificate_WhenSectionHasUnknownKey_Throws()
+    public async Task AddProxyClientCertificate_WhenSectionHasUnknownKey_Throws()
     {
         var configuration = CreateConfiguration(
             new Dictionary<string, string?> { ["ProxyClientCertificate:Require"] = "true" }
         );
-        using var serviceProvider = BuildProvider(configuration);
+        await using var serviceProvider = BuildProvider(configuration);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<ProxyClientCertificateOptions>>().Value
@@ -96,7 +96,7 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddProxyClientCertificate_WhenRequiredWithoutAPath_FailsValidation()
+    public async Task AddProxyClientCertificate_WhenRequiredWithoutAPath_FailsValidation()
     {
         var configuration = CreateConfiguration(
             new Dictionary<string, string?>
@@ -105,7 +105,7 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
                 ["ProxyClientCertificate:AllowedSubjects:0"] = "CN=ingress",
             }
         );
-        using var serviceProvider = BuildProvider(configuration);
+        await using var serviceProvider = BuildProvider(configuration);
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IOptions<ProxyClientCertificateOptions>>().Value
@@ -119,7 +119,7 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void AddProxyClientCertificate_WhenRequiredAndValid_BindsTheOptions()
+    public async Task AddProxyClientCertificate_WhenRequiredAndValid_BindsTheOptions()
     {
         var path = WriteAnchorFile();
         var configuration = CreateConfiguration(
@@ -130,7 +130,7 @@ public sealed class ProxyClientCertificateRegistrationTests : IDisposable
                 ["ProxyClientCertificate:AllowedSubjects:0"] = "CN=ingress",
             }
         );
-        using var serviceProvider = BuildProvider(configuration);
+        await using var serviceProvider = BuildProvider(configuration);
 
         var options = serviceProvider
             .GetRequiredService<IOptions<ProxyClientCertificateOptions>>()

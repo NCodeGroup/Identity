@@ -324,6 +324,26 @@ secretProtection:
       keyRing: ""
       # false creates software-protected keys.
       hardwareProtected: true
+    # The key stores of the operating system that hold tenants' keys, a TPM or an HSM that an OpenSSL provider reaches
+    # (SecretProtection:RemoteKeyProviders:KeyRing). The key ring reads and uses a key bound by its identifier,
+    # <store>/<key>, and creates none. The image carries no OpenSSL provider module: extraVolumes and extraVolumeMounts
+    # mount the provider's module and libraries, and extraEnv names their folders as OPENSSL_MODULES and
+    # LD_LIBRARY_PATH.
+    keyRing:
+      # The stores, each under the name its keys' identifiers carry, lowercase letters and digits in groups separated by
+      # single hyphens; an empty map registers no key ring. Each store has:
+      #   provider: the OpenSSL provider that holds the keys, such as tpm2 or pkcs11. Required.
+      #   keyUriTemplate: the provider's URI of a key, with one {key} that the key's name replaces, such as
+      #     handle:{key}; never a pin-value. Required.
+      #   publicKeyUriTemplate: the URI of a key's public half, with one {key}, for a provider whose private-key object
+      #     doesn't export it. Optional.
+      #   maxConcurrency: the calls the provider makes to the store at once, at least 1 (default 1).
+      # For example: {tpm: {provider: tpm2, keyUriTemplate: "handle:{key}"}}
+      stores: {}
+      # Extended resources that a device plugin advertises for the stores' device, such as squat.ai/tpm: 1. The
+      # Deployment's pods request them, so each runs on a node that has the device and the plugin gives the pod the
+      # device.
+      deviceResources: {}
   # The keys the host creates in those services (SecretProtection:RemoteKeys) and the sweep that destroys the ones no
   # stored secret names.
   # The host tags the keys it creates with cell.name, and the sweep destroys only keys of that name. A cell is one
@@ -617,9 +637,10 @@ managementConsole:
     client:
       # Secret holding the client's private key under the key 'mgmt-client.pem'; the key's id is mgmt-client.
       pemSecret: ""
-      # Keys a key management service holds, by key id: provider (aws-kms, azure-key-vault or google-cloud-kms), keyId
-      # (an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto key version name),
-      # algorithm, secretType, keySizeBits and, for an elliptic-curve key, curve.
+      # Keys a key management service, a TPM or an HSM holds, by key id: provider (aws-kms, azure-key-vault,
+      # google-cloud-kms or key-ring), keyId (an AWS KMS key or alias ARN, a Key Vault key version identifier, a Cloud
+      # KMS crypto key version name, or <store>/<key> for key-ring, with a store of secretProtection.keyRing.stores
+      # below), algorithm, secretType, keySizeBits and, for an elliptic-curve key, curve.
       remoteKeys: {}
       #  mgmt-client:
       #    provider: aws-kms
@@ -662,6 +683,13 @@ managementConsole:
         # Service account to impersonate; empty when the key grants its role to the federated principal.
         serviceAccountEmail: ""
         tokenExpirationSeconds: 3600
+    # The console's own key ring, with the shape of the server's secretProtection.remoteKeyProviders.keyRing: the
+    # stores that hold the keys a console remote key names as key-ring, and the extended resources a device plugin
+    # advertises for their device. The pods render the stores and request the device only when a remote key names
+    # key-ring. extraVolumes, extraVolumeMounts and extraEnv below supply the OpenSSL provider's module.
+    keyRing:
+      stores: {}
+      deviceResources: {}
   # The console's own coordination, never the server's: the same values as coordination, for the console's sessions.
   coordination:
     provider: in-process

@@ -25,9 +25,12 @@ public sealed class DeveloperKeysRegistrationTests
         return (serviceCollection, new ServiceBuilder<IdentityServer>(serviceCollection));
     }
 
-    private static bool IsProvisioningEnabled(IServiceCollection serviceCollection)
+    private static async ValueTask<bool> IsProvisioningEnabledAsync(
+        IServiceCollection serviceCollection,
+        CancellationToken cancellationToken = default
+    )
     {
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         return serviceProvider
             .GetRequiredService<IOptions<OpenIdOptions>>()
             .Value.Tenant.KeyProvisioning.Enabled;
@@ -36,7 +39,7 @@ public sealed class DeveloperKeysRegistrationTests
     #region AddDeveloperKeyPruning Tests
 
     [Fact]
-    public void AddDeveloperKeyPruning_PrunesUnreadableKeysAndKeepsProvisioning()
+    public async Task AddDeveloperKeyPruning_PrunesUnreadableKeysAndKeepsProvisioning()
     {
         var (serviceCollection, builder) = CreateBuilder();
 
@@ -51,7 +54,7 @@ public sealed class DeveloperKeysRegistrationTests
             serviceCollection,
             descriptor => descriptor.ServiceType == typeof(DeveloperMasterKeyReset)
         );
-        Assert.True(IsProvisioningEnabled(serviceCollection));
+        Assert.True(await IsProvisioningEnabledAsync(serviceCollection));
     }
 
     [Fact]

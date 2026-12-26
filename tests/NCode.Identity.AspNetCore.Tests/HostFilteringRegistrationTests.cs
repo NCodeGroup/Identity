@@ -45,12 +45,12 @@ public sealed class HostFilteringRegistrationTests
     }
 
     [Fact]
-    public void AddHostFilteringValidation_WildcardOutsideLocalDevelopment_ThrowsOnRead()
+    public async Task AddHostFilteringValidation_WildcardOutsideLocalDevelopment_ThrowsOnRead()
     {
         var serviceCollection = CreateServiceCollection("*");
         serviceCollection.AddHostFilteringValidation(CreateConfiguration());
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IOptions<HostFilteringOptions>>().Value
@@ -58,12 +58,12 @@ public sealed class HostFilteringRegistrationTests
     }
 
     [Fact]
-    public void AddHostFilteringValidation_NamedHost_ReadsCleanly()
+    public async Task AddHostFilteringValidation_NamedHost_ReadsCleanly()
     {
         var serviceCollection = CreateServiceCollection("id.example.com");
         serviceCollection.AddHostFilteringValidation(CreateConfiguration());
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<HostFilteringOptions>>().Value;
         Assert.Equal(["id.example.com"], options.AllowedHosts);

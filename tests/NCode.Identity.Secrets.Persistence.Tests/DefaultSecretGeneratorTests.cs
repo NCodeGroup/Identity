@@ -20,7 +20,7 @@ using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence;
 
-public class DefaultSecretGeneratorTests : BaseTests
+public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
 {
     private static SecretOwner TenantOwner { get; } = SecretOwner.ForTenant("tenant-one");
 
@@ -111,12 +111,11 @@ public class DefaultSecretGeneratorTests : BaseTests
         Serializer = new DefaultSecretSerializer(Catalog, VerifierCatalog, remoteKeyResolver);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Services.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
     }
 
     private DefaultSecretGenerator CreateGenerator(
@@ -1373,7 +1372,7 @@ public class DefaultSecretGeneratorTests : BaseTests
             .SetupGet(x => x.Algorithms)
             .Returns([RsaRow, LargeRsaRow, EccRow, OtherCurveEccRow, OaepRow])
             .Verifiable();
-        using var noKeysServices = KeyModelServices.Create([source.Object]);
+        await using var noKeysServices = KeyModelServices.Create([source.Object]);
         var descriptorCatalog = noKeysServices.GetRequiredService<IRemoteKeyDescriptorCatalog>();
         var generator = CreateGenerator(
             new SharedSecretVerifierOptions(),

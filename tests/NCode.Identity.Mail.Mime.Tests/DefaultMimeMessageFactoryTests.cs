@@ -36,18 +36,24 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         CancellationToken cancellationToken = default
     ) => Factory.CreateAsync(message, DefaultFrom, cancellationToken);
 
-    private byte[] Write(MimeMessage mimeMessage)
+    private async ValueTask<byte[]> WriteAsync(
+        MimeMessage mimeMessage,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var stream = new MemoryStream();
         var options = Factory.CreateFormatOptions();
-        mimeMessage.WriteTo(options, stream);
+        await mimeMessage.WriteToAsync(options, stream, cancellationToken);
         return stream.ToArray();
     }
 
-    private static MimeMessage Parse(byte[] bytes)
+    private static async ValueTask<MimeMessage> ParseAsync(
+        byte[] bytes,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var stream = new MemoryStream(bytes);
-        return MimeMessage.Load(stream);
+        return await MimeMessage.LoadAsync(stream, cancellationToken);
     }
 
     #region CreateAsync Tests
@@ -438,8 +444,8 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         Assert.Equal("report.pdf", attachment.FileName);
         Assert.Equal("The report", attachment.ContentDescription);
 
-        var bytes = Write(mimeMessage);
-        using var parsed = Parse(bytes);
+        var bytes = await WriteAsync(mimeMessage);
+        using var parsed = await ParseAsync(bytes);
         var parsedAttachment = Assert.IsType<MimePart>(Assert.Single(parsed.Attachments));
         Assert.NotNull(parsedAttachment.Content);
 
@@ -471,12 +477,12 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         using var mimeMessage = await CreateAsync(message);
 
-        var first = Write(mimeMessage);
-        var second = Write(mimeMessage);
+        var first = await WriteAsync(mimeMessage);
+        var second = await WriteAsync(mimeMessage);
 
         Assert.Equal(first, second);
 
-        using var parsed = Parse(first);
+        using var parsed = await ParseAsync(first);
         var parsedBody = Assert.IsType<TextPart>(parsed.Body);
         Assert.Equal("a body from a stream that does not seek", parsedBody.Text);
     }
@@ -521,11 +527,11 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         };
 
         var firstMessage = await CreateAsync(message);
-        var first = Write(firstMessage);
+        var first = await WriteAsync(firstMessage);
         firstMessage.Dispose();
 
         using var secondMessage = await CreateAsync(message);
-        var second = Write(secondMessage);
+        var second = await WriteAsync(secondMessage);
 
         Assert.Equal(first, second);
     }
@@ -543,7 +549,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         using var mimeMessage = await CreateAsync(message);
 
-        var bytes = Write(mimeMessage);
+        var bytes = await WriteAsync(mimeMessage);
         var text = SecureEncoding.UTF8.GetString(bytes);
         Assert.DoesNotContain("bcc@example.org", text);
         Assert.Contains("to@example.com", text);

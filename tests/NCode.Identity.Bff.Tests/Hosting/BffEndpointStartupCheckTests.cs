@@ -39,21 +39,12 @@ public sealed class BffEndpointStartupCheckTests : BaseTests, IAsyncLifetime
 
     private IServiceProvider Services { get; } = new ServiceCollection().BuildServiceProvider();
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            foreach (var app in Apps)
-        }
-
-        base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        await app.DisposeAsync();
+        foreach (var app in Apps)
+            await app.DisposeAsync();
     }
 
     private static RouteConfig CreateRoute(string routeId, Dictionary<string, string> metadata) =>

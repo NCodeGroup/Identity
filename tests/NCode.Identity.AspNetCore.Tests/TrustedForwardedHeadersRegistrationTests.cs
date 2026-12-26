@@ -21,9 +21,9 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     #region AddTrustedForwardedHeaders Tests
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenNotConfigured_TrustsNoProxy()
+    public async Task AddTrustedForwardedHeaders_WhenNotConfigured_TrustsNoProxy()
     {
-        var (options, forwarded) = Resolve([]);
+        var (options, forwarded) = await ResolveAsync([]);
 
         Assert.False(options.HasTrustedProxy);
 
@@ -34,9 +34,9 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenKnownProxyConfigured_TrustsOnlyThatAddress()
+    public async Task AddTrustedForwardedHeaders_WhenKnownProxyConfigured_TrustsOnlyThatAddress()
     {
-        var (options, forwarded) = Resolve(
+        var (options, forwarded) = await ResolveAsync(
             new Dictionary<string, string?>
             {
                 ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.4",
@@ -52,9 +52,9 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenKnownNetworkConfigured_TrustsThatNetwork()
+    public async Task AddTrustedForwardedHeaders_WhenKnownNetworkConfigured_TrustsThatNetwork()
     {
-        var (options, forwarded) = Resolve(
+        var (options, forwarded) = await ResolveAsync(
             new Dictionary<string, string?>
             {
                 ["ForwardedHeaders:KnownNetworks:0"] = "172.16.0.0/12",
@@ -70,10 +70,15 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     [InlineData("KnownProxies", "10.0.0")]
     [InlineData("KnownNetworks", "not-a-network")]
     [InlineData("KnownNetworks", "10.0.0.4/8")]
-    public void AddTrustedForwardedHeaders_WhenEntryCannotBeHonored_Throws(string key, string entry)
+    public async Task AddTrustedForwardedHeaders_WhenEntryCannotBeHonored_Throws(
+        string key,
+        string entry
+    )
     {
-        var exception = Assert.Throws<OptionsValidationException>(() =>
-            Resolve(new Dictionary<string, string?> { [$"ForwardedHeaders:{key}:0"] = entry })
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ResolveAsync(
+                new Dictionary<string, string?> { [$"ForwardedHeaders:{key}:0"] = entry }
+            )
         );
 
         Assert.Contains(
@@ -84,18 +89,18 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenForwardLimitNotConfigured_AllowsOneHop()
+    public async Task AddTrustedForwardedHeaders_WhenForwardLimitNotConfigured_AllowsOneHop()
     {
-        var (options, forwarded) = Resolve([]);
+        var (options, forwarded) = await ResolveAsync([]);
 
         Assert.Equal(1, options.ForwardLimit);
         Assert.Equal(1, forwarded.ForwardLimit);
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenForwardLimitConfigured_UsesIt()
+    public async Task AddTrustedForwardedHeaders_WhenForwardLimitConfigured_UsesIt()
     {
-        var (_, forwarded) = Resolve(
+        var (_, forwarded) = await ResolveAsync(
             new Dictionary<string, string?> { ["ForwardedHeaders:ForwardLimit"] = "2" }
         );
 
@@ -103,9 +108,9 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_Always_ForwardsForProtoAndHost()
+    public async Task AddTrustedForwardedHeaders_Always_ForwardsForProtoAndHost()
     {
-        var (_, forwarded) = Resolve([]);
+        var (_, forwarded) = await ResolveAsync([]);
 
         Assert.Equal(
             ForwardedHeaders.XForwardedFor
@@ -116,10 +121,10 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddTrustedForwardedHeaders_WhenSectionHasUnknownKey_Throws()
+    public async Task AddTrustedForwardedHeaders_WhenSectionHasUnknownKey_Throws()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            Resolve(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await ResolveAsync(
                 new Dictionary<string, string?> { ["ForwardedHeaders:KnownProxy:0"] = "10.0.0.4" }
             )
         );
@@ -187,10 +192,13 @@ public sealed class TrustedForwardedHeadersRegistrationTests : BaseTests
         return serviceCollection.BuildServiceProvider();
     }
 
-    private static (
+    private static async ValueTask<(
         TrustedForwardedHeadersOptions Options,
         ForwardedHeadersOptions Forwarded
-    ) Resolve(Dictionary<string, string?> configurationData)
+    )> ResolveAsync(
+        Dictionary<string, string?> configurationData,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var serviceProvider = BuildServiceProvider(configurationData);
 

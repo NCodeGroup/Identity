@@ -11,25 +11,18 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Blazor.Tests;
 
-public sealed class BffRazorComponentsEndpointConventionBuilderExtensionsTests : BaseTests, IAsyncLifetime
+public sealed class BffRazorComponentsEndpointConventionBuilderExtensionsTests
+    : BaseTests,
+        IAsyncLifetime
 {
     private List<WebApplication> Apps { get; } = [];
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            foreach (var app in Apps)
-        }
-
-        base.Dispose(disposing);
-    }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        await app.DisposeAsync();
+        foreach (var app in Apps)
+            await app.DisposeAsync();
     }
 
     private List<Endpoint> MapComponentEndpoints()

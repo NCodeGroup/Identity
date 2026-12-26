@@ -25,17 +25,12 @@ public sealed class BffRemoteApiEndpointsTests : BaseTests, IAsyncLifetime
 
     private WebApplication? App { get; set; }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && App is not null)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        await App.DisposeAsync();
+        if (App is not null)
+            await App.DisposeAsync();
     }
 
     private IEndpointRouteBuilder CreateEndpoints(

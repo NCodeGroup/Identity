@@ -90,7 +90,10 @@ public class SmtpMailTransportTests : BaseTests, IAsyncLifetime
             )
             .Returns(Task.CompletedTask)
             .Verifiable();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         ClientMock.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
     }
 
     private void SetupSend(Action<SentMail> capture)
@@ -103,19 +106,19 @@ public class SmtpMailTransportTests : BaseTests, IAsyncLifetime
                     CancellationToken.None
                 )
             )
-            .Callback<FormatOptions, ISendRequest, CancellationToken>(
-                (formatOptions, request, cancellationToken) =>
+            .Returns<FormatOptions, ISendRequest, CancellationToken>(
+                async (formatOptions, request, cancellationToken) =>
                 {
                     // The MIME message is disposed when the delivery ends, so the capture reads what was written.
                     await using var stream = new MemoryStream();
-                    request.Message.WriteTo(formatOptions, stream, cancellationToken);
+                    await request.Message.WriteToAsync(formatOptions, stream, cancellationToken);
                     var wire = SecureEncoding.UTF8.GetString(stream.ToArray());
                     stream.Position = 0;
-                    var parsed = MimeMessage.Load(stream, cancellationToken);
+                    var parsed = await MimeMessage.LoadAsync(stream, cancellationToken);
                     capture(new SentMail(parsed, wire));
+                    return new SendResult("250 queued", [], []);
                 }
             )
-            .ReturnsAsync(new SendResult("250 queued", [], []))
             .Verifiable();
         ClientMock
             .Setup(x => x.DisconnectAsync(true, CancellationToken.None))
@@ -339,7 +342,10 @@ public class SmtpMailTransportTests : BaseTests, IAsyncLifetime
             )
             .ThrowsAsync(failure)
             .Verifiable();
+        // The mock stands for the synchronous Dispose() the code under test calls (ADR-1555).
+#pragma warning disable NCID0007
         ClientMock.Setup(x => x.Dispose()).Verifiable();
+#pragma warning restore NCID0007
 
         var actual = await Assert.ThrowsAsync<IOException>(async () =>
             await Transport.DeliverAsync(Message, CancellationToken.None)

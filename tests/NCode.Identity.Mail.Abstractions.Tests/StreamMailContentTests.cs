@@ -12,13 +12,15 @@ public class StreamMailContentTests : BaseTests
 
     private static MemoryStream CreateSeekableStream() => new(Bytes);
 
-    private static DeflateStream CreateNonSeekableStream()
+    private static async ValueTask<DeflateStream> CreateNonSeekableStreamAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         var compressed = new MemoryStream();
         await using (
             var deflate = new DeflateStream(compressed, CompressionMode.Compress, leaveOpen: true)
         )
-            deflate.Write(Bytes);
+            await deflate.WriteAsync(Bytes, cancellationToken);
 
         compressed.Position = 0;
         return new DeflateStream(compressed, CompressionMode.Decompress);
@@ -86,7 +88,7 @@ public class StreamMailContentTests : BaseTests
     public async Task IsReusable_WithANonSeekableStream_ReturnsFalse()
     {
         await using var content = new StreamMailContent(
-            CreateNonSeekableStream(),
+            await CreateNonSeekableStreamAsync(),
             "application/octet-stream"
         );
 
@@ -118,7 +120,7 @@ public class StreamMailContentTests : BaseTests
     public async Task ReadAsStreamAsync_WithANonSeekableStreamTwice_Throws()
     {
         await using var content = new StreamMailContent(
-            CreateNonSeekableStream(),
+            await CreateNonSeekableStreamAsync(),
             "application/octet-stream"
         );
 
@@ -135,7 +137,7 @@ public class StreamMailContentTests : BaseTests
     public async Task ReadAsStreamAsync_AfterDisposal_Throws()
     {
         var content = new StreamMailContent(CreateSeekableStream(), "application/octet-stream");
-        content.Dispose();
+        await content.DisposeAsync();
 
         await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
             await content.ReadAsStreamAsync(CancellationToken.None)
@@ -150,7 +152,7 @@ public class StreamMailContentTests : BaseTests
     public async Task LoadIntoBufferAsync_WithANonSeekableStream_ReadsTheSameBytesTwice()
     {
         await using var content = new StreamMailContent(
-            CreateNonSeekableStream(),
+            await CreateNonSeekableStreamAsync(),
             "application/octet-stream"
         );
 
@@ -168,7 +170,7 @@ public class StreamMailContentTests : BaseTests
     public async Task LoadIntoBufferAsync_Twice_BuffersOnce()
     {
         await using var content = new StreamMailContent(
-            CreateNonSeekableStream(),
+            await CreateNonSeekableStreamAsync(),
             "application/octet-stream"
         );
 
@@ -196,7 +198,7 @@ public class StreamMailContentTests : BaseTests
     public async Task LoadIntoBufferAsync_WithANonSeekableStreamThatWasRead_Throws()
     {
         await using var content = new StreamMailContent(
-            CreateNonSeekableStream(),
+            await CreateNonSeekableStreamAsync(),
             "application/octet-stream"
         );
         await content.ReadAsStreamAsync(CancellationToken.None);
@@ -216,8 +218,11 @@ public class StreamMailContentTests : BaseTests
         var stream = CreateSeekableStream();
         var content = new StreamMailContent(stream, "application/octet-stream");
 
+        // The test checks the synchronous Dispose() itself (ADR-1555).
+#pragma warning disable NCID0007
         content.Dispose();
         content.Dispose();
+#pragma warning restore NCID0007
 
         Assert.False(stream.CanRead);
     }
@@ -237,7 +242,10 @@ public class StreamMailContentTests : BaseTests
     [Fact]
     public async Task DisposeAsync_AfterLoadingIntoABuffer_DisposesTheBuffer()
     {
-        var content = new StreamMailContent(CreateNonSeekableStream(), "application/octet-stream");
+        var content = new StreamMailContent(
+            await CreateNonSeekableStreamAsync(),
+            "application/octet-stream"
+        );
         await content.LoadIntoBufferAsync(CancellationToken.None);
         var buffer = await content.ReadAsStreamAsync(CancellationToken.None);
 

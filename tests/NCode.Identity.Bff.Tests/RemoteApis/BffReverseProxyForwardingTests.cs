@@ -66,17 +66,12 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && App is not null)
-            base.Dispose(disposing);
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        await App.DisposeAsync();
+        if (App is not null)
+            await App.DisposeAsync();
     }
 
     private static RouteConfig CreateRoute(

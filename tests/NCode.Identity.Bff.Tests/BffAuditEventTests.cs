@@ -20,7 +20,10 @@ public class BffAuditEventTests : BaseTests
             Reason = reason,
         };
 
-    private static string WriteDetails(BffAuditEvent auditEvent)
+    private static async ValueTask<string> WriteDetailsAsync(
+        BffAuditEvent auditEvent,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var stream = new MemoryStream();
         await using (var writer = new Utf8JsonWriter(stream))
@@ -56,21 +59,21 @@ public class BffAuditEventTests : BaseTests
     #region WriteAuditDetails Tests
 
     [Fact]
-    public void WriteAuditDetails_WithReason_WritesReason()
+    public async Task WriteAuditDetails_WithReason_WritesReason()
     {
         var auditEvent = CreateEvent("x");
 
-        var json = WriteDetails(auditEvent);
+        var json = await WriteDetailsAsync(auditEvent);
 
         Assert.Equal("{\"reason\":\"x\"}", json);
     }
 
     [Fact]
-    public void WriteAuditDetails_WithoutReason_WritesNothing()
+    public async Task WriteAuditDetails_WithoutReason_WritesNothing()
     {
         var auditEvent = CreateEvent(null);
 
-        var json = WriteDetails(auditEvent);
+        var json = await WriteDetailsAsync(auditEvent);
 
         Assert.Equal("{}", json);
     }

@@ -9,6 +9,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Jose;
 using NCode.Jose.Json;
+using NCode.Jwt.Claims;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 
@@ -63,51 +64,8 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
     /// </returns>
     private static bool HasScope(JsonElement payload)
     {
-        if (!payload.TryGetProperty(ScopeClaimType, out var scope))
-            return false;
-
-        switch (scope.ValueKind)
-        {
-            case JsonValueKind.String:
-                var text = scope.GetString() ?? string.Empty;
-                foreach (var candidate in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    if (
-                        string.Equals(
-                            candidate,
-                            GlobalDirectoryProtocol.DirectoryScope,
-                            StringComparison.Ordinal
-                        )
-                    )
-                        return true;
-                }
-
-                return false;
-
-            case JsonValueKind.Array:
-                foreach (var element in scope.EnumerateArray())
-                {
-                    if (element.ValueKind != JsonValueKind.String)
-                        continue;
-
-                    var candidate = element.GetString();
-                    if (
-                        string.Equals(
-                            candidate,
-                            GlobalDirectoryProtocol.DirectoryScope,
-                            StringComparison.Ordinal
-                        )
-                    )
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-
-            default:
-                return false;
-        }
+        var scopes = payload.GetScopes();
+        return scopes.Contains(GlobalDirectoryProtocol.DirectoryScope, StringComparer.Ordinal);
     }
 
     /// <summary>

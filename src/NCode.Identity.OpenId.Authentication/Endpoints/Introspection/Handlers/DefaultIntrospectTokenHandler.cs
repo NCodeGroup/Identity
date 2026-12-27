@@ -12,8 +12,8 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Jose;
-using NCode.Jose.Json;
 using NCode.Jose.Time;
+using NCode.Jwt.Claims;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Introspection.Handlers;
@@ -136,14 +136,14 @@ internal class DefaultIntrospectTokenHandler(
         IntrospectionResult result
     )
     {
-        if (!payload.TryGetPropertyValue<string>(JoseClaimNames.Payload.Scope, out var scope))
+        if (!payload.TryGetProperty(JoseClaimNames.Payload.Scope, out _))
         {
             return;
         }
 
         var ownedScopes = resourceServer.Scopes;
-        var narrowed = scope
-            .Split(OpenIdProtocol.ParameterSeparatorChar, StringSplitOptions.RemoveEmptyEntries)
+        var narrowed = payload
+            .GetScopes()
             .Where(value => ownedScopes.Contains(value, StringComparer.Ordinal))
             .ToList();
 

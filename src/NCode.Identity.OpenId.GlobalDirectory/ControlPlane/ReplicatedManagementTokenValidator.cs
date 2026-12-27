@@ -14,6 +14,7 @@ using NCode.Jose.Algorithms;
 using NCode.Jose.DPoP;
 using NCode.Jose.Json;
 using NCode.Jwt;
+using NCode.Jwt.Claims;
 using NCode.Secrets.Collections;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.ControlPlane;
@@ -116,8 +117,10 @@ internal sealed class ReplicatedManagementTokenValidator(
             identity.AddClaim(clientIdClaim);
         }
 
-        if (payload.TryGetNonEmptyString(JoseClaimNames.Payload.Scope, out var scope))
+        var scopes = payload.GetScopes();
+        if (scopes.Count > 0)
         {
+            var scope = string.Join(' ', scopes);
             var scopeClaim = new Claim(JoseClaimNames.Payload.Scope, scope);
             identity.AddClaim(scopeClaim);
         }

@@ -210,7 +210,7 @@ public class AuthorizationRequestClientEndToEndTests
     {
         const string clientId = "it-par-e2e-secret-basic";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             clientId,
@@ -247,7 +247,7 @@ public class AuthorizationRequestClientEndToEndTests
     {
         const string clientId = "it-par-e2e-secret-post";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             clientId,
@@ -293,7 +293,7 @@ public class AuthorizationRequestClientEndToEndTests
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1
         ).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPrivateKeyJwtClientWithSettingsAsync(
             clientId,
@@ -347,7 +347,7 @@ public class AuthorizationRequestClientEndToEndTests
     {
         const string clientId = "it-par-e2e-provider-requires";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object>
             {
@@ -394,7 +394,7 @@ public class AuthorizationRequestClientEndToEndTests
     {
         const string clientId = "it-par-e2e-registration-requires";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             clientId,

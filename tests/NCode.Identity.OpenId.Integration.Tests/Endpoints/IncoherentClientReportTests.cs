@@ -22,7 +22,7 @@ public class IncoherentClientReportTests
     [Fact]
     public async Task GetIncoherentClients_WhenAStoredClientsRedirectUriIsNotPermitted_ListsTheClient()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
 
         // A direct store write, so no coherence check refuses the client.
         await factory.SeedPublicClientWithSettingsAsync(
@@ -70,7 +70,7 @@ public class IncoherentClientReportTests
     [Fact]
     public async Task GetIncoherentClients_WhenAStoredClientsAccessTokenLifetimeExceedsItsTenants_ListsTheClient()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
 
         // A direct store write, so no coherence check refuses the client.
         await factory.SeedPublicClientWithSettingsAsync(
@@ -111,7 +111,7 @@ public class IncoherentClientReportTests
     [Fact]
     public async Task GetIncoherentClients_WhenEveryClientIsCoherent_ListsNoClient()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

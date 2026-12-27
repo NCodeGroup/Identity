@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff</RootNamespace>
+        <Description>The contracts of NCode.Identity's backend for frontend: the session record, metadata, store (IBffSessionStore) and validators, the connection session of a circuit or hub, the token requirements, requests and accessor (IBffTokenAccessor), the login gate (IBffLoginGate), the endpoint attributes (BffApiAttribute, BffPageAttribute), the audit events and problem types, and the BffLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

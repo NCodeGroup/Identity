@@ -14,7 +14,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Runs on the EF InMemory provider, because EF's SQLite provider cannot compare a DateTimeOffset in a query, which the
 // due-state read does. The store checks the concurrency tokens itself, so the stale-token tests hold on every provider.
-public sealed class AuditStreamStoreTests : IDisposable
+public sealed class AuditStreamStoreTests : IAsyncLifetime
 {
     private const string TenantA = "tenant-a";
     private const string TenantB = "tenant-b";
@@ -45,9 +45,11 @@ public sealed class AuditStreamStoreTests : IDisposable
         context.SeedTenant(keyGenerator, TenantC);
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
+        await Provider.DisposeAsync();
     }
 
     #region Helpers

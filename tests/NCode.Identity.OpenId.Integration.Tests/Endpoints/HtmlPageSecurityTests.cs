@@ -108,7 +108,7 @@ public class HtmlPageSecurityTests
     [Fact]
     public async Task GetLogin_WhenTheBrowserIsNew_ServesTheSurfacePolicy()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/account/login?ReturnUrl=%2Ffoo");
@@ -121,7 +121,7 @@ public class HtmlPageSecurityTests
     public async Task GetLogin_WhenTheBrowserReturnsWithItsAntiforgeryCookie_StillForbidsFraming()
     {
         const string loginUrl = "/account/login?ReturnUrl=%2Ffoo";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var first = await client.GetAsync(loginUrl);
@@ -142,7 +142,7 @@ public class HtmlPageSecurityTests
     public async Task GetConsent_WhenAConsentIsPending_ForbidsFraming()
     {
         const string clientId = "it-page-consent";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientWithSettingsAsync(
             clientId,
@@ -193,7 +193,7 @@ public class HtmlPageSecurityTests
     [Fact]
     public async Task GetAuthorize_WhenTheErrorPageIsRendered_ServesTheSurfacePolicy()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var request = new HttpRequestMessage(
@@ -223,7 +223,7 @@ public class HtmlPageSecurityTests
                 NonceBundleIndexHtml,
                 SecureEncoding.UTF8
             );
-            using var factory = new ConfiguredHostApplicationFactory(
+            await using var factory = new ConfiguredHostApplicationFactory(
                 new Dictionary<string, string?>
                 {
                     ["InteractiveAuthentication:BundleRootPath"] = bundleRoot.FullName,
@@ -284,7 +284,7 @@ public class HtmlPageSecurityTests
     public async Task Authorize_WithFormPost_AllowsOnlyTheFormsScriptAndItsClientsFrame()
     {
         const string clientId = "it-page-form-post";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         using var client = CreateClient(factory);
@@ -326,7 +326,7 @@ public class HtmlPageSecurityTests
     [Fact]
     public async Task GetCheckSession_Always_MayBeFramedAndRunsOnlyItsScript()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/oauth2/check_session");
@@ -343,7 +343,7 @@ public class HtmlPageSecurityTests
     [Fact]
     public async Task ConfirmEndSession_WhenFrontChannelLogoutUrisAreRendered_FramesOnlyTheirOrigins()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object>
             {
@@ -352,7 +352,7 @@ public class HtmlPageSecurityTests
             CancellationToken.None
         );
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
-        using var host = factory.WithWebHostBuilder(builder =>
+        await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.AddSingleton<IFrontChannelLogoutService>(
                     new StubFrontChannelLogoutService()

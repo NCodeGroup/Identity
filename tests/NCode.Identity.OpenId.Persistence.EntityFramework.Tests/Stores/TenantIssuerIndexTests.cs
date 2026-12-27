@@ -12,7 +12,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Validates the filtered UNIQUE index on TenantEntity.NormalizedIssuer, and that the derived NormalizedIssuerHost
 // index is deliberately NOT unique. Uses SQLite because the EF InMemory provider does not enforce unique indexes.
-public sealed class TenantIssuerIndexTests : IDisposable
+public sealed class TenantIssuerIndexTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
@@ -31,10 +31,12 @@ public sealed class TenantIssuerIndexTests : IDisposable
         context.Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

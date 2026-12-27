@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff.Blazor</RootNamespace>
+        <Description>The opt-in Blazor server library of NCode.Identity's backend for frontend: an AuthenticationStateProvider that revalidates a circuit's connection session and persists the user document for a WebAssembly client, and a circuit handler that lets a circuit's access token handlers obtain tokens without an HttpContext.</Description>
     </PropertyGroup>
 
     <ItemGroup>

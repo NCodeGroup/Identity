@@ -1,20 +1,19 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
-using NCode.Buffers;
+using NCode.Identity.Coordination;
 
 namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
-/// Builds the keys that the default session store uses in its coordination records and sets.
+/// Builds the keys that the default session store uses in its coordination records.
 /// </summary>
 internal static class BffStoreKeys
 {
     /// <summary>
-    /// The key of the index whose members list the clients that have sessions.
+    /// The key of the index whose entries list the clients that have sessions, each entry's last key segment a member
+    /// of the index and its value the plaintext client.
     /// </summary>
     public const string ClientsIndex = "bff:clients";
 
@@ -47,13 +46,13 @@ internal static class BffStoreKeys
     /// Gets the key of the index of the sessions of an OP session identifier.
     /// </summary>
     public static string SessionIdIndex(string issuer, string sessionId) =>
-        "bff:sid:" + Digest(issuer, sessionId);
+        "bff:sid:" + CoordinationKeys.ComputeDigest(issuer, sessionId);
 
     /// <summary>
     /// Gets the key of the index of the sessions of a subject.
     /// </summary>
     public static string SubjectIndex(string issuer, string subject) =>
-        "bff:sub:" + Digest(issuer, subject);
+        "bff:sub:" + CoordinationKeys.ComputeDigest(issuer, subject);
 
     /// <summary>
     /// Gets the key of the index of the sessions of a client.
@@ -75,8 +74,8 @@ internal static class BffStoreKeys
     /// </summary>
     public static string ClientDigest(BffSessionClient client)
     {
-        var authorityDigest = Digest(client.Authority, client.ClientId);
-        return Digest(client.Frontend, authorityDigest);
+        var authorityDigest = CoordinationKeys.ComputeDigest(client.Authority, client.ClientId);
+        return CoordinationKeys.ComputeDigest(client.Frontend, authorityDigest);
     }
 
     /// <summary>
@@ -98,14 +97,6 @@ internal static class BffStoreKeys
         absoluteExpiresAt.UtcDateTime.ToString(ClientMemberDayFormat, CultureInfo.InvariantCulture)
         + ClientMemberSeparator
         + ClientDigest(client);
-
-    /// <summary>
-    /// Gets the key of the value that holds the plaintext client of a member of <see cref="ClientsIndex"/>, which
-    /// expires with that member.
-    /// </summary>
-    /// <param name="member">The member of <see cref="ClientsIndex"/>.</param>
-    /// <returns>The key.</returns>
-    public static string ClientMemberValue(string member) => "bff:client-member:" + member;
 
     /// <summary>
     /// Reads the client digest of a member of <see cref="ClientsIndex"/>.
@@ -135,30 +126,5 @@ internal static class BffStoreKeys
 
         digest = member[(separator + 1)..];
         return true;
-    }
-
-    // Each value is length-prefixed, so a value cannot make a key ambiguous or unbounded.
-    private static string Digest(string first, string second)
-    {
-        var firstLength = SecureEncoding.UTF8.GetByteCount(first);
-        var secondLength = SecureEncoding.UTF8.GetByteCount(second);
-
-        var secondOffset = sizeof(int) + firstLength;
-        using var lease = BufferFactory.Rent(
-            secondOffset + sizeof(int) + secondLength,
-            isSensitive: false,
-            out Span<byte> buffer
-        );
-        BinaryPrimitives.WriteInt32BigEndian(buffer[..sizeof(int)], firstLength);
-        var firstDestination = buffer.Slice(sizeof(int), firstLength);
-        SecureEncoding.UTF8.GetBytes(first, firstDestination);
-        var secondLengthDestination = buffer.Slice(secondOffset, sizeof(int));
-        BinaryPrimitives.WriteInt32BigEndian(secondLengthDestination, secondLength);
-        var secondDestination = buffer.Slice(secondOffset + sizeof(int), secondLength);
-        SecureEncoding.UTF8.GetBytes(second, secondDestination);
-
-        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(buffer, hash);
-        return BinaryTextEncoding.EncodeToString(hash, BinaryTextFormat.Base64UrlStrict);
     }
 }

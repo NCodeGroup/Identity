@@ -27,7 +27,7 @@ namespace NCode.Identity.Bff.Tests.RemoteApis;
 /// Forwards requests through YARP's real forwarder, the remote API transformer and the access token handler, to a
 /// stub remote API.
 /// </summary>
-public sealed class BffRemoteApiForwardingTests : BaseTests
+public sealed class BffRemoteApiForwardingTests : BaseTests, IAsyncLifetime
 {
     private const string Jkt = "thumbprint";
     private static Uri RemoteUri { get; } = new("https://api.example.com/v1/items/1?expand=lines");
@@ -67,11 +67,11 @@ public sealed class BffRemoteApiForwardingTests : BaseTests
         Contexts = new BffTokenContexts(Frontends, resolver, cookies);
     }
 
-    protected override void Dispose(bool disposing)
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        if (disposing)
-            Provider.Dispose();
-        base.Dispose(disposing);
+        await Provider.DisposeAsync();
     }
 
     private BffRemoteApi CreateApi(StubHttpMessageHandler remote, HttpContext? context = null)

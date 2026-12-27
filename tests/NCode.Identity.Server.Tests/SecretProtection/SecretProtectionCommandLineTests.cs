@@ -164,7 +164,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             .Callback<MasterKeyRewrapRequest, CancellationToken>((r, _) => captured = r)
             .Returns(new ValueTask<MasterKeyRewrapResult>(new MasterKeyRewrapResult(2, 2, 0, 0)))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object);
+        await using var services = CreateServices(rewrapper.Object);
 
         var exitCode = await Parse(
                 "secret-protection",
@@ -193,7 +193,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<MasterKeyRewrapResult>(new MasterKeyRewrapResult(2, 1, 0, 1)))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object);
+        await using var services = CreateServices(rewrapper.Object);
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -212,7 +212,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<MasterKeyRewrapResult>(new MasterKeyRewrapResult(0, 0, 0, 0)))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+        await using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
 
         var exitCode = await Parse("secret-protection", "rewrap", "--owner", "tenant:acme")
             .RunAsync(services, CancellationToken.None);
@@ -235,7 +235,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<MasterKeyRewrapResult>(new MasterKeyRewrapResult(0, 0, 0, 0)))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object);
+        await using var services = CreateServices(rewrapper.Object);
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -269,7 +269,7 @@ public class SecretProtectionCommandLineTests : BaseTests
                     new ValueTask<MasterKeyRewrapResult>(new MasterKeyRewrapResult(1, 1, 0, 0))
                 )
                 .Verifiable();
-            using var services = CreateServices(rewrapper.Object);
+            await using var services = CreateServices(rewrapper.Object);
 
             var exitCode = await Parse(
                     "secret-protection",
@@ -296,7 +296,7 @@ public class SecretProtectionCommandLineTests : BaseTests
     {
         var loggerProvider = new CapturingLoggerProvider();
         var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
-        using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+        await using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
 
         var exitCode = await Parse(
                 "secret-protection",
@@ -323,7 +323,10 @@ public class SecretProtectionCommandLineTests : BaseTests
         {
             var loggerProvider = new CapturingLoggerProvider();
             var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
-            using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+            await using var services = CreateServices(
+                rewrapper.Object,
+                loggerProvider: loggerProvider
+            );
 
             var exitCode = await Parse(
                     "secret-protection",
@@ -356,7 +359,10 @@ public class SecretProtectionCommandLineTests : BaseTests
             await File.WriteAllBytesAsync(path, new byte[(64 * 1024) + 1]);
             var loggerProvider = new CapturingLoggerProvider();
             var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
-            using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+            await using var services = CreateServices(
+                rewrapper.Object,
+                loggerProvider: loggerProvider
+            );
 
             var exitCode = await Parse(
                     "secret-protection",
@@ -388,7 +394,7 @@ public class SecretProtectionCommandLineTests : BaseTests
         {
             await File.WriteAllTextAsync(path, "-----BEGIN PRIVATE KEY-----", SecureEncoding.UTF8);
             var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
-            using var services = CreateServices(rewrapper.Object);
+            await using var services = CreateServices(rewrapper.Object);
             using var cancelled = new CancellationTokenSource();
             await cancelled.CancelAsync();
 
@@ -410,7 +416,7 @@ public class SecretProtectionCommandLineTests : BaseTests
     {
         var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
         var validator = CreateStrictMock<IStartupValidator>();
-        using var services = CreateServices(rewrapper.Object, validator.Object);
+        await using var services = CreateServices(rewrapper.Object, validator.Object);
 
         var command = SecretProtectionCommandLine.Parse(["secret-protection", "rewrap", "--force"]);
         Assert.NotNull(command);
@@ -432,7 +438,11 @@ public class SecretProtectionCommandLineTests : BaseTests
             .Setup(x => x.Validate())
             .Throws(new OptionsValidationException("x", typeof(object), ["bad"]))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, validator.Object, loggerProvider);
+        await using var services = CreateServices(
+            rewrapper.Object,
+            validator.Object,
+            loggerProvider
+        );
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -460,7 +470,11 @@ public class SecretProtectionCommandLineTests : BaseTests
                 )
             )
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, validator.Object, loggerProvider);
+        await using var services = CreateServices(
+            rewrapper.Object,
+            validator.Object,
+            loggerProvider
+        );
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -481,7 +495,11 @@ public class SecretProtectionCommandLineTests : BaseTests
         var rewrapper = CreateStrictMock<IMasterKeyRewrapper>();
         var validator = CreateStrictMock<IStartupValidator>();
         validator.Setup(x => x.Validate()).Throws(failure).Verifiable();
-        using var services = CreateServices(rewrapper.Object, validator.Object, loggerProvider);
+        await using var services = CreateServices(
+            rewrapper.Object,
+            validator.Object,
+            loggerProvider
+        );
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -501,7 +519,7 @@ public class SecretProtectionCommandLineTests : BaseTests
         var loggerProvider = new CapturingLoggerProvider();
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging(builder => builder.AddProvider(loggerProvider));
-        using var services = serviceCollection.BuildServiceProvider();
+        await using var services = serviceCollection.BuildServiceProvider();
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, CancellationToken.None);
@@ -526,7 +544,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             )
             .Returns(() => ValueTask.FromException<MasterKeyRewrapResult>(failure))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+        await using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
 
         var exitCode = await Parse("secret-protection", "rewrap-recovery")
             .RunAsync(services, CancellationToken.None);
@@ -553,7 +571,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             .Setup(x => x.RewrapAsync(It.IsAny<MasterKeyRewrapRequest>(), cancellationToken))
             .Returns(() => ValueTask.FromException<MasterKeyRewrapResult>(cancellation))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+        await using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
 
         var thrown = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await Parse("secret-protection", "rewrap").RunAsync(services, cancellationToken)
@@ -577,7 +595,7 @@ public class SecretProtectionCommandLineTests : BaseTests
             .Setup(x => x.RewrapAsync(It.IsAny<MasterKeyRewrapRequest>(), cancellationToken))
             .Returns(() => ValueTask.FromException<MasterKeyRewrapResult>(failure))
             .Verifiable();
-        using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
+        await using var services = CreateServices(rewrapper.Object, loggerProvider: loggerProvider);
 
         var exitCode = await Parse("secret-protection", "rewrap")
             .RunAsync(services, cancellationToken);

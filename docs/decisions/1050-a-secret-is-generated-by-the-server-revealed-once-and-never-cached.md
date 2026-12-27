@@ -85,8 +85,10 @@ does for the product's generated keys.
   initial access token that the grant management endpoint mints (`CreatedInitialAccessTokenResource.InitialAccessToken`)
   are `Secret<char>` properties too. `ICryptoService.GenerateUrlSafeSecret` writes each token's base64url text straight
   into its secret, the endpoint registers the secret with `HttpResponse.RegisterForDispose` as soon as it holds it, and
-  `RevealedSecretJsonConverter` writes it. Each token keys its persisted grant through
-  `IPersistedGrantService.CreateGrantId`, which takes the token's text as a `string`.
+  `RevealedSecretJsonConverter` writes it. Each token keys its persisted grant through the `Secret<char>` overload of
+  `IPersistedGrantService.CreateGrantId`, which hashes the tenant identifier and the token's characters with SHA-256,
+  the characters' UTF-8 bytes in a sensitive rental that is zeroed once hashed, so `PersistedGrantId` carries only that
+  hash and no copy of the token becomes a `string`.
 - Each endpoint that generates or issues a secret registers its `GeneratedSecret` with
   `HttpResponse.RegisterForDispose` as soon as it holds it, so the material is disposed once the response is
   written, on every path, a refusal or an error included. A caller that keeps only the stored form, such as the
@@ -181,8 +183,9 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
   [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
 - Issues [#473](https://github.com/NCodeGroup/Identity/issues/473),
   [#488](https://github.com/NCodeGroup/Identity/issues/488), [#492](https://github.com/NCodeGroup/Identity/issues/492),
-  [#1063](https://github.com/NCodeGroup/Identity/issues/1063) and
-  [#1070](https://github.com/NCodeGroup/Identity/issues/1070)
+  [#1063](https://github.com/NCodeGroup/Identity/issues/1063),
+  [#1070](https://github.com/NCodeGroup/Identity/issues/1070) and
+  [#1079](https://github.com/NCodeGroup/Identity/issues/1079)
 - RFC [6749](https://www.rfc-editor.org/rfc/rfc6749), [7591](https://www.rfc-editor.org/rfc/rfc7591),
   [7592](https://www.rfc-editor.org/rfc/rfc7592), [8628](https://www.rfc-editor.org/rfc/rfc8628),
   [9111](https://www.rfc-editor.org/rfc/rfc9111) and [9126](https://www.rfc-editor.org/rfc/rfc9126);

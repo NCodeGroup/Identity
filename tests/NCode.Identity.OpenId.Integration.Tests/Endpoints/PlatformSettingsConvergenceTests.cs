@@ -19,7 +19,7 @@ public class PlatformSettingsConvergenceTests
     [Fact]
     public async Task PatchPlatformSettings_WhenItNarrowsADiscoverableList_ServesTheChangeAtOnce()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

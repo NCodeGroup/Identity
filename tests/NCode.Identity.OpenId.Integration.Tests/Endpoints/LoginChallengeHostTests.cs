@@ -21,7 +21,7 @@ public class LoginChallengeHostTests
     [Fact]
     public async Task Authorize_WhenTheHostHeaderIsForged_RedirectsToTheLoginPageOnTheSameOrigin()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         using var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions

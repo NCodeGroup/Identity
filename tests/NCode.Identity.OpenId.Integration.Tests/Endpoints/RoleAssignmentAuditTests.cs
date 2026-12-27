@@ -35,7 +35,7 @@ public class RoleAssignmentAuditTests
     public async Task CreateTeam_RecordsTheCreatorsOwnerAndTeamAdminAssignments()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
+        await using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -76,7 +76,7 @@ public class RoleAssignmentAuditTests
     public async Task AddTeamAdmin_RecordsACreatedRoleAssignmentNamingTheActor()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
+        await using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -120,7 +120,7 @@ public class RoleAssignmentAuditTests
     public async Task AddTeamAdmin_WhenAlreadyHeld_ReturnsOkAndRecordsNothing()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
+        await using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -150,7 +150,7 @@ public class RoleAssignmentAuditTests
     public async Task RemoveTenantOwner_RecordsADeletedRoleAssignment()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
+        await using var factory = new RoleAssignmentAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

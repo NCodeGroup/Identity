@@ -94,8 +94,12 @@ internal sealed class DefaultTenantTransferKeyService(
     {
         var byteCount = SecureEncoding.UTF8.GetByteCount(keyId);
         // A caller supplies the kid, so only a short one is encoded on the stack.
-        Span<byte> keyIdBytes =
-            byteCount <= MaxStackKeyIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
+        using var lease = BufferFactory.RentOrStack(
+            stackalloc byte[MaxStackKeyIdBytes],
+            byteCount,
+            isSensitive: false,
+            out var keyIdBytes
+        );
         SecureEncoding.UTF8.GetBytes(keyId, keyIdBytes);
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(keyIdBytes, digest);

@@ -61,7 +61,9 @@ spec:
             {{- include "identity-directory.databaseEnv" (dict "scope" .Values.migrations.database "defaults" .Values.database "connectionStringName" "directory" "sectionName" "DirectoryDatabase") | trim | nindent 12 }}
             - name: DirectoryMigration__RuntimeRole
               value: {{ .Values.database.runtimeRole | quote }}
-            {{- include "identity-directory.telemetryEnv" . | trim | nindent 12 }}
+            {{- with include "identity-directory.telemetryEnv" . | trim }}
+            {{- . | nindent 12 }}
+            {{- end }}
             # The directory's extra settings and volumes apply to the Job too, such as the CA bundle and SSL mode a TLS
             # connection to Postgres needs.
             {{- with .Values.extraEnv }}

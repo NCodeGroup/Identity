@@ -140,7 +140,7 @@ public class DefaultIntrospectTokenHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.RefreshToken,
-            GrantKey = Token,
+            HashedKey = Token,
         };
 
         MockPersistedGrantService

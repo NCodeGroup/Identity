@@ -107,7 +107,7 @@ public class ResourceServerDPoPRequirementTests
     public async Task PostToken_WhenTheResourceServerRequiresDPoPAndTheRequestHasNoProof_IsRefused()
     {
         const string clientId = "it-rs-dpop-no-proof";
-        using var factory = await SeedAsync(clientId, CancellationToken.None);
+        await using var factory = await SeedAsync(clientId, CancellationToken.None);
         using var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -141,7 +141,7 @@ public class ResourceServerDPoPRequirementTests
     {
         const string clientId = "it-rs-dpop-proof";
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var factory = await SeedAsync(clientId, CancellationToken.None);
+        await using var factory = await SeedAsync(clientId, CancellationToken.None);
         await using var provider = CreateClientProvider(factory, key);
         var registration = new ClientRegistration(
             HostApplicationFactory.TestServerIssuer,

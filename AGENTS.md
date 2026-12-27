@@ -39,9 +39,9 @@ holds only the published NuGet packages, and every project there packs, with cod
 the readme nuget.org shows; `hosts/` holds the deployables; `analyzers/` holds the repository's own Roslyn analyzers;
 `frontend/` holds the pnpm workspace of the web apps; and test projects (the `*Tests` projects) live under `tests/`.
 Each folder outside `src/` turns packing off in its `Directory.Build.props`, and the build fails a project under `src/`
-that does not pack, holds no code of its own or has no `README.md` and a project outside it that does pack. This
-overrides the project template's rule that production projects live under `src/`. Benchmark projects (the `*.Benchmarks`
-projects) live under `benchmarks/`; the build compiles them and nothing runs them
+that does not pack, holds no code of its own or has no `README.md` or `<Description>` of its own, and a project outside
+it that does pack. This overrides the project template's rule that production projects live under `src/`. Benchmark
+projects (the `*.Benchmarks` projects) live under `benchmarks/`; the build compiles them and nothing runs them
 ([ADR-1386](docs/decisions/1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md)).
 End-to-end suites (the `*.EndToEnd.Tests` projects) live under `tests/`; `./build/dod.ps1` never runs them, and
 `./build/e2e.ps1` and the `End-to-end` CI check do
@@ -74,7 +74,8 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
 - **Secrets** — `NCode.Identity.Secrets.Abstractions` (key wrapping, the client-secret verifiers and key residency, over
   the key model), `NCode.Identity.Secrets.Persistence(.Abstractions)` and its opt-in KMS key wrappers
   `NCode.Identity.Secrets.AwsKms`, `.AzureKeyVault` and `.GoogleCloudKms`, which wrap root keys over each service's
-  remote-key provider package
+  remote-key provider package, and `NCode.Identity.Secrets.RemoteKeys` (`AddRemoteKeyProvidersIfConfigured()`, which
+  registers the AWS KMS, Azure Key Vault, Google Cloud KMS and key ring providers whose sections exist, for every host)
   ([ADR-1235](docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md),
   [ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md))
 - **OpenID** — `NCode.Identity.OpenId.Abstractions` + `.Core` (environments, errors, messages, serialization),
@@ -146,8 +147,9 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   `NCode.Identity.Events(.Abstractions)`, `NCode.Identity.Mail(.Abstractions)` (outbound mail), its MIME form
   `NCode.Identity.Mail.Mime` and its opt-in `NCode.Identity.Mail.Smtp` and `NCode.Identity.Mail.AmazonSes` adapters
   ([ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
-  and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the NCode.Coordination
-  product, its provider binding and each need's guarantees —
+  `NCode.Identity.Coordination.Abstractions` (the coordination keys, their digest and the periodic pass's window claim
+  that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the
+  NCode.Coordination product, its provider binding and each need's guarantees —
   [ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
 - **Composition** — the registration builder `IServiceBuilder<TMarker>`, from the `NCode.Registration` package that
   `NCodeGroup/Registration` publishes
@@ -174,11 +176,13 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   ([ADR-1486](docs/decisions/1486-the-repositorys-own-analyzer-project-fails-the-build-on-a-field-an-auto-property-could-replace.md)),
   `NCID0004` reports an `IgnoreQueryFilters()` call that no `// Cross-tenant: <why>` comment explains
   ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)),
-  `NCID0005` reports a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace, where a
-  surrogate key would reach a caller
+  `NCID0005` reports a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace, where a surrogate
+  key would reach a caller
   ([ADR-1517](docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)),
-  and `NCID0006` reports a call, `await` or object creation nested in another call's arguments in production code
-  ([ADR-1522](docs/decisions/1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md))
+  `NCID0006` reports a call, `await` or object creation nested in another call's arguments in production code
+  ([ADR-1522](docs/decisions/1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md)),
+  and `NCID0007` reports a synchronous disposal of an asynchronously disposable value in a test
+  ([ADR-1555](docs/decisions/1555-a-test-disposes-an-asynchronously-disposable-value-with-await-using-which-ncid0007-enforces.md))
 - **Frontend (`frontend/`)** — the pnpm workspace of the web apps (`apps/auth`, `apps/conformance`,
   `apps/conformance-runner`, `apps/mgmt`, `apps/playground`, `apps/setup`) and their shared `@ncodegroup/identity-*`
   packages, themed with NCode Brand's Instrument, whose files `frontend/packages/brand` vendors from the release
@@ -280,6 +284,9 @@ The build scripts' PowerShell conventions are in
 The frontend's conventions are in [`frontend.instructions.md`](.github/instructions/frontend.instructions.md), which
 applies to every `.ts` and `.tsx` file under `frontend/`; [`.claude/rules/frontend.md`](.claude/rules/frontend.md)
 points Claude Code at it.
+
+The Helm charts' conventions are in [`charts.instructions.md`](.github/instructions/charts.instructions.md), which
+applies to every file under `charts/`; [`.claude/rules/charts.md`](.claude/rules/charts.md) points Claude Code at it.
 
 The Markdown conventions are in [`markdown.instructions.md`](.github/instructions/markdown.instructions.md), which
 applies to every `.md` file; [`.claude/rules/markdown.md`](.claude/rules/markdown.md) points Claude Code at it.
@@ -487,6 +494,10 @@ which puts the release `.node-version` names on `PATH` through nvs (project-temp
 already the conventional commit subject the squash merge takes, so `pr-format` is `none`; and problems with the
 template's shipped text are fixed in the template's public repository, so `template-feedback` is
 `NCodeGroup/project-template`.
+
+No run lands a pull request whose description has a `Hold:` line. `/ship-plan` writes one for each check a plan leaves
+to a person before the merge, and that person makes the check, marks the pull request ready and merges it
+(project-template ADR-0943).
 
 - integrate: pull-request
 - release: tag+release

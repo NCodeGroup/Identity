@@ -15,7 +15,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.SecretProtection;
 
-public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
+public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests, IAsyncLifetime
 {
     private Mock<IChangeNotifier> MockChangeNotifier { get; }
     private Mock<IMediator> Mediator { get; }
@@ -37,12 +37,11 @@ public sealed class OwnerRootKeyChangeAnnouncerTests : BaseTests
         Services = serviceCollection.BuildServiceProvider();
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Services.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
     }
 
     private OwnerRootKeyChangeAnnouncer CreateAnnouncer() =>

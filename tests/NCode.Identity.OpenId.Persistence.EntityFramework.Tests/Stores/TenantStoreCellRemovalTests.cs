@@ -15,7 +15,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Validates TenantStore.RemoveFromCellAsync against a relational provider that enforces foreign keys (ADR-1514). The
 // tenant lives on in another cell, so every row it owns here is removed and nothing is retired.
-public sealed class TenantStoreCellRemovalTests : IDisposable
+public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
 {
     private const string TenantOneId = "tenant-1";
     private const string TenantTwoId = "tenant-2";
@@ -62,11 +62,13 @@ public sealed class TenantStoreCellRemovalTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

@@ -27,9 +27,9 @@ public class BackchannelAuthenticationEndpointTests
     [Fact]
     public async Task PostBackchannelAuthentication_WhenTheLoginHintResolves_MarksTheResponseNoStore()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var handler = new ResolvedLoginHintHandler();
-        using var cibaFactory = factory.WithWebHostBuilder(builder =>
+        await using var cibaFactory = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.AddSingleton<
                     ICommandResponseHandler<

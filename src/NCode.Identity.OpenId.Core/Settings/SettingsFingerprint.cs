@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NCode.Buffers;
@@ -35,8 +34,7 @@ internal static class SettingsFingerprint
             )
         )
         {
-            var name = SecureEncoding.UTF8.GetBytes(setting.Descriptor.Name);
-            AppendLengthPrefixed(hash, name);
+            LengthPrefixed.AppendData(hash, setting.Descriptor.Name);
 
             // A list is a set for every rule that reads it, so its order does not change the fingerprint.
             var value = setting.GetValue();
@@ -47,18 +45,10 @@ internal static class SettingsFingerprint
 
             var valueType = value.GetType();
             var json = JsonSerializer.SerializeToUtf8Bytes(value, valueType, jsonOptions);
-            AppendLengthPrefixed(hash, json);
+            LengthPrefixed.AppendData(hash, json);
         }
 
         var digest = hash.GetHashAndReset();
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64UrlStrict);
-    }
-
-    private static void AppendLengthPrefixed(IncrementalHash hash, ReadOnlySpan<byte> bytes)
-    {
-        Span<byte> length = stackalloc byte[sizeof(int)];
-        BinaryPrimitives.WriteInt32BigEndian(length, bytes.Length);
-        hash.AppendData(length);
-        hash.AppendData(bytes);
     }
 }

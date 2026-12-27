@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.CodeAnalysis;
+using NCode.Identity.OpenId.LocalDev.Coordination;
 using NCode.Identity.OpenId.LocalDev.Database;
 using NCode.Identity.OpenId.LocalDev.DevelopmentSecrets;
 using NCode.Identity.OpenId.LocalDev.Frontend;
@@ -87,10 +88,11 @@ var postgres = builder
     .WithRuntimeRole(runtimeRolePassword);
 var openIdDb = postgres.AddDatabase(LocalDatabase.DatabaseName);
 
-// The coordination state every OP replica must see — DPoP nonces and the single-use records of DPoP proofs and client
-// assertions (ADR-1554) — lives in Valkey, as in a multi-replica deployment, so local development exercises the same
-// provider. It is a cache, not a system of record, so it has no data volume: a restart only clears records that expire
-// within minutes. WithReference injects the 'valkey' connection string (with the generated password).
+// The coordination state every host's replicas must see — DPoP nonces, single-use records and the console's sessions
+// (ADR-1554) — lives in Valkey through the `resp` provider, as in a multi-replica deployment, so local development runs
+// the provider a deployment runs. It has no data volume, so a restart clears every coordination record and ends the
+// console's sessions. WithCoordination hands a host the 'coordination' connection string (with the generated password)
+// and its own node identity.
 var valkey = builder.AddValkey("valkey");
 
 // The local stack's mail goes to Mailpit, which keeps every message for the developer to read at its web page and
@@ -114,24 +116,23 @@ var migrations = builder
     .WithEnvironment("HostDatabase__RuntimeRole", LocalDatabase.RuntimeRole)
     .WaitFor(postgres);
 
-// The reference OpenID Provider host. Its default launch profile supplies the Development environment variables and
-// the fixed dev endpoints (https://localhost:5001, http://localhost:5000) the rest of the stack is pinned to — the
-// tenant's issuer (pinned by the same profile), the browser-published bootstrap document, the seeded SPA redirect URIs,
-// and the developer CORS origins all assume those ports. WithHttpHealthCheck gates dependents on the app being HEALTHY
-// (its /health/ready returns 200 once Kestrel is listening and the database answers), not merely "process started", which is what deterministically
-// removes the UI-before-API race.
-// The host gets the runtime role's connection parts (the OpenIdDatabase__ variables); the owner's connection string
-// reaches only the migrations resource, and the host refuses both forms at once. WaitForCompletion holds the api until
-// migrations succeed and have granted the role its access. WithReference(valkey) injects the 'valkey' connection
-// string.
-// The SecretProtection__ variables select the `local` root key provider and point it at the development root key file.
-// The BootstrapAdmin__ and DeveloperInteractiveSeed__ variables hand it the per-machine development credentials.
-// The Mail__Smtp__ variables point it at Mailpit.
+// The reference OpenID Provider host. Its default launch profile supplies the Development environment variables and the
+// fixed dev endpoints (https://localhost:5001, http://localhost:5000) the rest of the stack is pinned to — the tenant's
+// issuer (pinned by the same profile), the browser-published bootstrap document, the seeded SPA redirect URIs, and the
+// developer CORS origins all assume those ports. WithHttpHealthCheck gates dependents on the app being HEALTHY (its
+// /health/ready returns 200 once Kestrel is listening and the database answers), not merely "process started", which is
+// what deterministically removes the UI-before-API race. The host gets the runtime role's connection parts (the
+// OpenIdDatabase__ variables); the owner's connection string reaches only the migrations resource, and the host refuses
+// both forms at once. WaitForCompletion holds the api until migrations succeed and have granted the role its access.
+// WithCoordination binds its coordination to Valkey as the node `api`. The SecretProtection__ variables select the
+// `local` root key provider and point it at the development root key file. The BootstrapAdmin__ and
+// DeveloperInteractiveSeed__ variables hand it the per-machine development credentials. The Mail__Smtp__ variables
+// point it at Mailpit.
 var api = builder
     .AddProject<Projects.NCode_Identity_OpenId_Host>("api")
     .WithHttpHealthCheck("/health/ready")
     .WithRuntimeDatabase(postgres.Resource.PrimaryEndpoint, runtimeRolePassword)
-    .WithReference(valkey)
+    .WithCoordination(valkey, "api")
     .WithEnvironment("SecretProtection__RootKeyProvider", "local")
     .WithEnvironment("SecretProtection__RootKeyProviders__Local__KeyPath", rootKeyPath)
     .WithEnvironment("BootstrapAdmin__ClientSecret", bootstrapAdminClientSecret)
@@ -141,7 +142,6 @@ var api = builder
     .WithEnvironment("Mail__Smtp__Port", mailpitSmtpPort)
     .WithEnvironment("Mail__Smtp__Tls", "None")
     .WithEnvironment("Mail__Smtp__From", "no-reply@identity.localhost")
-    .WaitFor(valkey)
     .WaitFor(mailpit)
     .WaitForCompletion(migrations)
     .WithExternalHttpEndpoints();
@@ -166,12 +166,11 @@ var conformanceApi = builder
     )
     .WithHttpHealthCheck("/health/ready")
     .WithRuntimeDatabase(postgres.Resource.PrimaryEndpoint, runtimeRolePassword)
-    .WithReference(valkey)
+    .WithCoordination(valkey, "conformanceapi")
     .WithEnvironment("SecretProtection__RootKeyProvider", "local")
     .WithEnvironment("SecretProtection__RootKeyProviders__Local__KeyPath", rootKeyPath)
     .WithEnvironment("BootstrapAdmin__ClientSecret", bootstrapAdminClientSecret)
     .WithConformanceSeedSecrets(conformanceSeedEnvironment)
-    .WaitFor(valkey)
     .WaitForCompletion(migrations)
     .WithExternalHttpEndpoints();
 
@@ -198,11 +197,13 @@ builder.AddJavaScriptApp("setup", "../../frontend/apps/setup").WithPnpm(install:
 // The management console's BFF host (`console`) is a confidential client of the `api` on https://localhost:5005 (the
 // origin the developer seed's `mgmt-console` redirect URIs assume). It serves the `mgmt` bundle, its own /bff/*
 // endpoints and the forwarded management API on one origin, and holds the browser's tokens. Its private_key_jwt and
-// DPoP keys are the per-machine PEM files generated above, handed over by path as the `mgmt-client` and `mgmt-dpop`
-// key rings. WaitFor holds startup until the `api` is healthy so the first sign-in cannot race it.
+// DPoP keys are the per-machine PEM files generated above, handed over by path as the `mgmt-client` and `mgmt-dpop` key
+// rings. WithCoordination keeps its sessions in Valkey as the node `console`. WaitFor holds startup until the `api` is
+// healthy so the first sign-in cannot race it.
 builder
     .AddProject<Projects.NCode_Identity_ManagementConsole_Host>("console")
     .WithHttpHealthCheck("/health/ready")
+    .WithCoordination(valkey, "console")
     .WithEnvironment("KeyRings__mgmt-client__PemFiles__0", consoleClientKeyPath)
     .WithEnvironment("KeyRings__mgmt-dpop__PemFiles__0", consoleDPoPKeyPath)
     .WaitFor(api)

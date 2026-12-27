@@ -34,6 +34,7 @@ NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext
 static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.Decode(System.ReadOnlySpan<char> ciphertext, System.Span<byte> destination) -> int
 static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.Decode<TWriter>(System.ReadOnlySpan<char> ciphertext, ref TWriter destination) -> void
 static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.GetByteCount(System.ReadOnlySpan<char> ciphertext) -> int
+static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.Rent(System.ReadOnlySpan<char> ciphertext, out System.Memory<byte> decoded) -> System.Buffers.IMemoryOwner<byte>!
 NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames
 const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.AwsKms = "aws-kms" -> string!
 const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.AzureKeyVault = "azure-key-vault" -> string!

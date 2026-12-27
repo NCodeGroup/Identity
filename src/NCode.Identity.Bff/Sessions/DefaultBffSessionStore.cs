@@ -10,28 +10,21 @@ using NCode.Coordination;
 namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
-/// The default <see cref="IBffSessionStore"/>, which keeps sessions and login transactions in NCode.Coordination
-/// records and indexes the sessions in its sets, under the host's keyspace and the segment <c>bff</c>. The refresh of a
-/// session's tokens is leased by <c>BffRefreshLeases</c> in NCode.Coordination, not by this store; the store keeps only
-/// the leases that session retirement takes, each a record whose value is its owner token and which only that owner
-/// deletes.
+/// The default <see cref="IBffSessionStore"/>, which keeps sessions, their index entries and login transactions in
+/// NCode.Coordination records, under the host's keyspace and the segment <c>bff</c>. One transaction writes a session's
+/// record with its index entries and another removes them together, so a stored session always has its entries, and an
+/// index lists its entries page by page with no bound on their number. The refresh of a session's tokens is leased by
+/// <c>BffRefreshLeases</c> in NCode.Coordination, not by this store; the store keeps only the leases that session
+/// retirement takes, each a record whose value is its owner token and which only that owner deletes.
 /// </summary>
+// See ADR-1290.
 internal class DefaultBffSessionStore(
     IRecordService records,
-    ISetService sets,
+    ITransactionService transactions,
     IOptions<CoordinationHostOptions> hostOptions,
     TimeProvider timeProvider
 ) : IBffSessionStore
 {
-    /// <summary>
-    /// The number of sets that the sessions of one client are spread across, so that no set reaches the provider's
-    /// limit on the members of a set.
-    /// </summary>
-    internal const int ClientIndexBuckets = 64;
-
-    private const string Base64UrlAlphabet =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
     /// <summary>
     /// Gets the keyspace of the BFF under the host's cluster and keyspace segments.
     /// </summary>
@@ -161,7 +154,7 @@ internal class DefaultBffSessionStore(
     }
 
     /// <summary>
-    /// Gets the key of the set that indexes the sessions of an issuer's session id.
+    /// Gets the key under which the entries of the index of an issuer's session id lie.
     /// </summary>
     /// <param name="issuer">The issuer.</param>
     /// <param name="sessionId">The session id.</param>
@@ -173,7 +166,7 @@ internal class DefaultBffSessionStore(
     }
 
     /// <summary>
-    /// Gets the key of the set that indexes the sessions of an issuer's subject.
+    /// Gets the key under which the entries of the index of an issuer's subject lie.
     /// </summary>
     /// <param name="issuer">The issuer.</param>
     /// <param name="subject">The subject.</param>
@@ -185,16 +178,24 @@ internal class DefaultBffSessionStore(
     }
 
     /// <summary>
-    /// Gets the key of one bucket of the set that indexes the sessions of a client.
+    /// Gets the key under which the entries of the index of a client's sessions lie.
     /// </summary>
     /// <param name="client">The client.</param>
-    /// <param name="bucket">The bucket, below <see cref="ClientIndexBuckets"/>.</param>
     /// <returns>The key.</returns>
-    private CoordinationKey ClientIndexKey(BffSessionClient client, long bucket)
+    private CoordinationKey ClientIndexKey(BffSessionClient client)
     {
         var segment = BffStoreKeys.ClientIndex(client);
-        return Keyspace.CreateKey(segment, bucket);
+        return Keyspace.CreateKey(segment);
     }
+
+    /// <summary>
+    /// Gets the key of the entry of a session in an index: the index's key followed by the session's key.
+    /// </summary>
+    /// <param name="indexKey">The key of the index.</param>
+    /// <param name="storeKey">The key of the session.</param>
+    /// <returns>The key.</returns>
+    private static CoordinationKey IndexEntryKey(CoordinationKey indexKey, string storeKey) =>
+        new(indexKey.Keyspace, [.. indexKey.Segments, storeKey]);
 
     /// <summary>
     /// Gets the key of the record of a lease.
@@ -208,35 +209,44 @@ internal class DefaultBffSessionStore(
     }
 
     /// <summary>
-    /// Gets the key of the set that indexes the clients that have sessions.
+    /// Gets the key under which the entries of the index of the clients that have sessions lie.
     /// </summary>
     /// <returns>The key.</returns>
     private CoordinationKey ClientsIndexKey() => Keyspace.CreateKey(BffStoreKeys.ClientsIndex);
 
     /// <summary>
-    /// Gets the key of the record that holds the client of a member of the clients index.
-    /// </summary>
-    /// <param name="member">The member of the clients index.</param>
-    /// <returns>The key.</returns>
-    private CoordinationKey ClientMemberValueKey(string member)
-    {
-        var segment = BffStoreKeys.ClientMemberValue(member);
-        return Keyspace.CreateKey(segment);
-    }
-
-    /// <summary>
-    /// Gets the bucket of a session in its client's index. The first character of a store key, a base64url secret,
-    /// spreads the sessions of a client evenly across the buckets by its 6-bit value.
+    /// Gets the keys of the index entries of a session: its session id's, when it has one, its subject's and its
+    /// client's.
     /// </summary>
     /// <param name="storeKey">The key of the session.</param>
-    /// <returns>The bucket, below <see cref="ClientIndexBuckets"/>.</returns>
-    private static long ClientIndexBucket(string storeKey)
+    /// <param name="metadata">The metadata of the session.</param>
+    /// <returns>The keys.</returns>
+    private List<CoordinationKey> IndexEntryKeys(string storeKey, BffSessionMetadata metadata)
     {
-        var index = Base64UrlAlphabet.IndexOf(storeKey[0]);
-        return index >= 0 ? index : storeKey[0] % ClientIndexBuckets;
+        var keys = new List<CoordinationKey>(3);
+        if (metadata.SessionId is { Length: > 0 } sessionId)
+        {
+            var sessionIdIndex = SessionIdIndexKey(metadata.Issuer, sessionId);
+            var sessionIdEntry = IndexEntryKey(sessionIdIndex, storeKey);
+            keys.Add(sessionIdEntry);
+        }
+
+        var subjectIndex = SubjectIndexKey(metadata.Issuer, metadata.Subject);
+        var subjectEntry = IndexEntryKey(subjectIndex, storeKey);
+        keys.Add(subjectEntry);
+
+        var clientIndex = ClientIndexKey(metadata.Client);
+        var clientEntry = IndexEntryKey(clientIndex, storeKey);
+        keys.Add(clientEntry);
+        return keys;
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// One transaction writes the session's record, its index entries and its client's entry in the clients index, only
+    /// when the record is absent, so a session is either written with every entry or not at all.
+    /// </remarks>
+    // See ADR-1290 and ADR-1443.
     public async ValueTask<bool> TryCreateAsync(
         BffSessionRecord record,
         CancellationToken cancellationToken
@@ -250,83 +260,53 @@ internal class DefaultBffSessionStore(
             if (GetTimeToLive(expiresWhen) is not { } timeToLive)
                 return false;
 
+            if (GetTimeToLive(metadata.AbsoluteExpiresAt) is not { } entryTimeToLive)
+                return false;
+
+            var client = metadata.Client;
+            var memberExpiresAt = BffStoreKeys.ClientMemberExpiresAt(metadata.AbsoluteExpiresAt);
+            if (GetTimeToLive(memberExpiresAt) is not { } memberTimeToLive)
+                return false;
+
             var key = SessionKey(storeKey);
             var value = EncodeSession(record);
             var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
-            var created = await records.CreateAsync(
-                key,
-                value,
-                lifetime,
-                options: null,
-                cancellationToken
-            );
-            if (!created.IsWritten)
-                return false;
+            var recordWrite = RecordWrite.Put(key, value, lifetime);
+            var entryKeys = IndexEntryKeys(storeKey, metadata);
+            var writes = new List<RecordWrite>(entryKeys.Count + 2) { recordWrite };
 
-            if (GetTimeToLive(metadata.AbsoluteExpiresAt) is not { } memberTimeToLive)
-                return true;
-
-            if (metadata.SessionId is { Length: > 0 } sessionId)
+            var entryLifetime = RecordLifetime.ForTimeToLive(entryTimeToLive);
+            foreach (var entryKey in entryKeys)
             {
-                var sessionIdIndex = SessionIdIndexKey(metadata.Issuer, sessionId);
-                await sets.AddAsync(
-                    sessionIdIndex,
-                    storeKey,
-                    memberTimeToLive,
-                    options: null,
-                    cancellationToken
+                var entryWrite = RecordWrite.Put(
+                    entryKey,
+                    ReadOnlyMemory<byte>.Empty,
+                    entryLifetime
                 );
+                writes.Add(entryWrite);
             }
 
-            var subjectIndex = SubjectIndexKey(metadata.Issuer, metadata.Subject);
-            await sets.AddAsync(
-                subjectIndex,
-                storeKey,
-                memberTimeToLive,
-                options: null,
-                cancellationToken
-            );
-
-            var client = metadata.Client;
-            var bucket = ClientIndexBucket(storeKey);
-            var clientIndex = ClientIndexKey(client, bucket);
-            await sets.AddAsync(
-                clientIndex,
-                storeKey,
-                memberTimeToLive,
-                options: null,
-                cancellationToken
-            );
-
-            var member = BffStoreKeys.ClientMember(client, metadata.AbsoluteExpiresAt);
-            var memberExpiresAt = BffStoreKeys.ClientMemberExpiresAt(metadata.AbsoluteExpiresAt);
-            if (GetTimeToLive(memberExpiresAt) is not { } clientsTimeToLive)
-                return true;
-
+            // A present entry holds the same client and expires at the same instant, so writing it again changes
+            // neither.
             using var clientLease = BffSessionClientSerializer.Serialize(
                 client,
                 out var clientValue
             );
-            var memberValueKey = ClientMemberValueKey(member);
-            var memberLifetime = RecordLifetime.ForTimeToLive(clientsTimeToLive);
-            // A record that is already present holds the same client, so it stays.
-            await records.CreateAsync(
-                memberValueKey,
-                clientValue,
-                memberLifetime,
-                options: null,
-                cancellationToken
-            );
+            var member = BffStoreKeys.ClientMember(client, metadata.AbsoluteExpiresAt);
             var clientsIndex = ClientsIndexKey();
-            await sets.AddAsync(
-                clientsIndex,
-                member,
-                clientsTimeToLive,
+            var memberKey = IndexEntryKey(clientsIndex, member);
+            var memberLifetime = RecordLifetime.ForTimeToLive(memberTimeToLive);
+            var memberWrite = RecordWrite.Put(memberKey, clientValue, memberLifetime);
+            writes.Add(memberWrite);
+
+            var absent = RecordCondition.Absent(key);
+            var transaction = new RecordTransaction([absent], writes);
+            var result = await transactions.ExecuteAsync(
+                transaction,
                 options: null,
                 cancellationToken
             );
-
-            return true;
+            return result.Succeeded;
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -394,6 +374,11 @@ internal class DefaultBffSessionStore(
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// One transaction deletes the session's record and its index entries, and its outcome says whether the record was
+    /// there, so when two callers remove one session at once, only one of them is told that it removed it.
+    /// </remarks>
+    // See ADR-1443.
     public async ValueTask<bool> RemoveAsync(
         string storeKey,
         BffSessionMetadata metadata,
@@ -403,22 +388,26 @@ internal class DefaultBffSessionStore(
         try
         {
             var key = SessionKey(storeKey);
-            var taken = await records.TakeAsync(key, options: null, cancellationToken);
-
-            if (metadata.SessionId is { Length: > 0 } sessionId)
+            var entryKeys = IndexEntryKeys(storeKey, metadata);
+            var entryDeletes = new List<RecordWrite>(entryKeys.Count);
+            foreach (var entryKey in entryKeys)
             {
-                var sessionIdIndex = SessionIdIndexKey(metadata.Issuer, sessionId);
-                await sets.RemoveAsync(sessionIdIndex, storeKey, options: null, cancellationToken);
+                var entryDelete = RecordWrite.Delete(entryKey);
+                entryDeletes.Add(entryDelete);
             }
 
-            var subjectIndex = SubjectIndexKey(metadata.Issuer, metadata.Subject);
-            await sets.RemoveAsync(subjectIndex, storeKey, options: null, cancellationToken);
-
-            var bucket = ClientIndexBucket(storeKey);
-            var clientIndex = ClientIndexKey(metadata.Client, bucket);
-            await sets.RemoveAsync(clientIndex, storeKey, options: null, cancellationToken);
-
-            return taken is not null;
+            var recordDelete = RecordWrite.Delete(key);
+            var absent = RecordCondition.Absent(key);
+            var transaction = new RecordTransaction([absent], entryDeletes)
+            {
+                OnFailure = [recordDelete, .. entryDeletes],
+            };
+            var result = await transactions.ExecuteAsync(
+                transaction,
+                options: null,
+                cancellationToken
+            );
+            return result.Status == TransactionStatus.Failed;
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -427,26 +416,66 @@ internal class DefaultBffSessionStore(
     }
 
     /// <summary>
-    /// Lists the members of a set as strings.
+    /// Lists every entry of an index, reading one page after another until the last, so an index holds any number of
+    /// entries.
     /// </summary>
-    /// <param name="key">The key of the set.</param>
+    /// <param name="indexKey">The key of the index.</param>
     /// <param name="cancellationToken">The token to cancel the read.</param>
-    /// <returns>The members.</returns>
-    private async ValueTask<IReadOnlyList<string>> ListMembersAsync(
-        CoordinationKey key,
+    /// <returns>The entries, each a record under the index's key.</returns>
+    private async ValueTask<List<StoredRecord>> ListEntriesAsync(
+        CoordinationKey indexKey,
         CancellationToken cancellationToken
     )
     {
-        var members = await sets.ListAsync(key, options: null, cancellationToken);
-        var list = new List<string>();
-        foreach (var member in members)
+        var entries = new List<StoredRecord>();
+        var page = new RecordPageRequest(CoordinationLimits.MaxPageSize);
+        while (true)
         {
-            var text = member.ToString();
-            list.Add(text);
+            var read = await records.ListAsync(indexKey, page, options: null, cancellationToken);
+            entries.AddRange(read.Records);
+            if (read.ContinuationToken is not { } continuationToken)
+                return entries;
+
+            page = new RecordPageRequest(CoordinationLimits.MaxPageSize)
+            {
+                ContinuationToken = continuationToken,
+            };
+        }
+    }
+
+    /// <summary>
+    /// Lists the keys of the sessions an index names: the last segment of each of its entries' keys.
+    /// </summary>
+    /// <param name="indexKey">The key of the index.</param>
+    /// <param name="cancellationToken">The token to cancel the read.</param>
+    /// <returns>The keys of the sessions.</returns>
+    private async ValueTask<IReadOnlyList<string>> ListStoreKeysAsync(
+        CoordinationKey indexKey,
+        CancellationToken cancellationToken
+    )
+    {
+        var entries = await ListEntriesAsync(indexKey, cancellationToken);
+        var storeKeys = new List<string>(entries.Count);
+        foreach (var entry in entries)
+        {
+            if (!IsEntryOf(indexKey, entry.Key))
+                continue;
+
+            var storeKey = entry.Key.Segments[^1].ToString();
+            storeKeys.Add(storeKey);
         }
 
-        return list;
+        return storeKeys;
     }
+
+    /// <summary>
+    /// Determines whether a listed key is an entry of an index: one segment longer than the index's key.
+    /// </summary>
+    /// <param name="indexKey">The key of the index.</param>
+    /// <param name="key">The listed key.</param>
+    /// <returns><see langword="true"/> when the key is an entry of the index.</returns>
+    private static bool IsEntryOf(CoordinationKey indexKey, CoordinationKey key) =>
+        key.Segments.Length == indexKey.Segments.Length + 1;
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<string>> FindBySessionIdAsync(
@@ -458,7 +487,7 @@ internal class DefaultBffSessionStore(
         try
         {
             var indexKey = SessionIdIndexKey(issuer, sessionId);
-            return await ListMembersAsync(indexKey, cancellationToken);
+            return await ListStoreKeysAsync(indexKey, cancellationToken);
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -476,7 +505,7 @@ internal class DefaultBffSessionStore(
         try
         {
             var indexKey = SubjectIndexKey(issuer, subject);
-            return await ListMembersAsync(indexKey, cancellationToken);
+            return await ListStoreKeysAsync(indexKey, cancellationToken);
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -495,28 +524,21 @@ internal class DefaultBffSessionStore(
         try
         {
             var clientsIndex = ClientsIndexKey();
-            var members = await ListMembersAsync(clientsIndex, cancellationToken);
+            var entries = await ListEntriesAsync(clientsIndex, cancellationToken);
 
             var clients = new List<BffSessionClient>();
             var exceptDigests = except.Select(BffStoreKeys.ClientDigest);
             var resolved = new HashSet<string>(exceptDigests, StringComparer.Ordinal);
-            foreach (var member in members)
+            foreach (var entry in entries)
             {
+                if (!IsEntryOf(clientsIndex, entry.Key))
+                    continue;
+
+                var member = entry.Key.Segments[^1].ToString();
                 if (
                     !BffStoreKeys.TryParseClientMember(member, out var digest)
                     || resolved.Contains(digest)
-                )
-                    continue;
-
-                var memberValueKey = ClientMemberValueKey(member);
-                var stored = await records.ReadAsync(
-                    memberValueKey,
-                    options: null,
-                    cancellationToken
-                );
-                if (
-                    stored is null
-                    || BffSessionClientSerializer.Deserialize(stored.Value.Span) is not { } client
+                    || BffSessionClientSerializer.Deserialize(entry.Value.Span) is not { } client
                     || BffStoreKeys.ClientDigest(client) != digest
                 )
                     continue;
@@ -534,7 +556,6 @@ internal class DefaultBffSessionStore(
     }
 
     /// <inheritdoc />
-    /// <remarks>One lookup reads every one of the <see cref="ClientIndexBuckets"/> sets, concurrently.</remarks>
     public async ValueTask<IReadOnlyList<string>> FindByClientAsync(
         BffSessionClient client,
         CancellationToken cancellationToken
@@ -542,19 +563,8 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var reads = new Task<IReadOnlyList<string>>[ClientIndexBuckets];
-            for (var bucket = 0; bucket < ClientIndexBuckets; bucket++)
-            {
-                var indexKey = ClientIndexKey(client, bucket);
-                reads[bucket] = ListMembersAsync(indexKey, cancellationToken).AsTask();
-            }
-
-            var lists = await Task.WhenAll(reads);
-            var storeKeys = new List<string>();
-            foreach (var members in lists)
-                storeKeys.AddRange(members);
-
-            return storeKeys;
+            var indexKey = ClientIndexKey(client);
+            return await ListStoreKeysAsync(indexKey, cancellationToken);
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {
@@ -571,9 +581,10 @@ internal class DefaultBffSessionStore(
     {
         try
         {
-            var bucket = ClientIndexBucket(storeKey);
-            var clientIndex = ClientIndexKey(client, bucket);
-            await sets.RemoveAsync(clientIndex, storeKey, options: null, cancellationToken);
+            var clientIndex = ClientIndexKey(client);
+            var entryKey = IndexEntryKey(clientIndex, storeKey);
+            // The take deletes the entry, and an entry that is already gone is fine.
+            _ = await records.TakeAsync(entryKey, options: null, cancellationToken);
         }
         catch (Exception exception) when (IsStoreFailure(exception, cancellationToken))
         {

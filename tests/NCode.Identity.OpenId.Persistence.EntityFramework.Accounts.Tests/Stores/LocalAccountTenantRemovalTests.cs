@@ -14,7 +14,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
 // A local account and its claims belong to their tenant through a foreign key, so the tenant store erases them with
 // their tenant (ADR-1212). SQLite enforces the foreign key, which an account row left behind would violate.
-public sealed class LocalAccountTenantRemovalTests : IDisposable
+public sealed class LocalAccountTenantRemovalTests : IAsyncLifetime
 {
     private const string TenantOneId = "tenant-1";
     private const string TenantTwoId = "tenant-2";
@@ -56,11 +56,13 @@ public sealed class LocalAccountTenantRemovalTests : IDisposable
             .Invoke(storeProvider, DbContext);
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

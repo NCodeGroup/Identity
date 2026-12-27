@@ -220,7 +220,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
     {
         const string clientId = "it-fapi1-par-jwt";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedFapiClientAsync(factory, clientId, RedirectUri, CancellationToken.None);
         var client = CreateClient(factory);
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -245,7 +245,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
     {
         const string clientId = "it-fapi1-par-plain";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedFapiClientAsync(factory, clientId, RedirectUri, CancellationToken.None);
         var client = CreateClient(factory);
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -273,7 +273,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
         const string clientId = "it-fapi1-par-http";
         const string httpRedirectUri = "http://client.example/callback";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedFapiClientAsync(factory, clientId, httpRedirectUri, CancellationToken.None);
         var client = CreateClient(factory);
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -311,7 +311,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
     {
         const string clientId = "it-fapi1-par-no-nbf";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedFapiClientAsync(factory, clientId, RedirectUri, CancellationToken.None);
         var client = CreateClient(factory);
         var issuer = await GetIssuerAsync(client, CancellationToken.None);
@@ -347,7 +347,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
     {
         const string clientId = "it-fapi1-authorize-jwt";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await SeedFapiClientAsync(factory, clientId, RedirectUri, CancellationToken.None);
         var client = CreateClient(factory);
@@ -399,7 +399,7 @@ public sealed class Fapi1AdvancedAuthorizationTests : IDisposable
     {
         const string clientId = "it-fapi1-public";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientWithSettingsAsync(
             clientId,
             new Dictionary<string, object>

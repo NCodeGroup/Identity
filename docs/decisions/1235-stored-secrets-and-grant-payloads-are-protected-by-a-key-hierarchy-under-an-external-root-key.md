@@ -82,7 +82,7 @@ root lives outside the database.
     rented, secrets live in pinned buffers zeroed on release, and grant plaintext is written to and read from sensitive
     pooled writers. A `string` is produced only for a non-secret stored value at a storage or wire boundary, such as the
     envelope in a text column, a wrapped key or a key-management encryption context, and is written once, in place, with
-    `string.Create`.
+    `BufferFactory.CreateString`.
 12. **Public use.** Applications and sibling packages protect their own sensitive data through
     `ISecretProtectorProvider` and `ISecretProtector` with a namespaced purpose (`<vendor>/<name>`), inheriting the root
     key, tenant isolation, crypto-shredding and binding to owner, purpose and item id. The envelope layout, master keys,

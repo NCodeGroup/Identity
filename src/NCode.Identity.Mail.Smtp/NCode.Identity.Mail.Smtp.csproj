@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Mail.Smtp</RootNamespace>
+        <Description>The opt-in SMTP transport of NCode.Identity's outbound mail, which sends each message's MIME form to an SMTP server, over TLS as SmtpMailTransportOptions configures.</Description>
     </PropertyGroup>
 
     <ItemGroup>

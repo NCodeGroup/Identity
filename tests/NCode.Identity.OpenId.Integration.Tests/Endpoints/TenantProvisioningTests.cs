@@ -49,7 +49,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task CreateTenant_WithoutAnIssuer_IsServedSeededBeneathItsDerivedIssuer()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var createResponse = await client.PostAsJsonAsync(
@@ -94,7 +94,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task ListTenants_ShowsEachTenantsEffectiveEnvironment()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var createResponse = await client.PostAsJsonAsync(
@@ -128,7 +128,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task CreateTenant_WithAnMtlsEndpointAlias_IsServedOnTheAliasHostAndPublishesItsAliases()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var createResponse = await client.PostAsJsonAsync(
@@ -170,7 +170,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task CreateTenant_WithoutAnMtlsEndpointAlias_IsGivenTheTemplatesAliasAndServedOnItsHost()
     {
-        using var factory = CreateFactory(
+        await using var factory = CreateFactory(
             mtlsEndpointAliasTemplate: "https://{tenantId}.mtls.test"
         );
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
@@ -223,7 +223,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task CreateTenant_WithAnotherTenantsHostAsItsMtlsEndpointAlias_ReportsAConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var firstResponse = await client.PostAsJsonAsync(
@@ -257,7 +257,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task GetAddress_ForANewTenant_PreviewsItsDerivedIssuer()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var response = await client.GetAsync(
@@ -278,7 +278,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task GetTeamAddress_ForATakenTenantId_ReportsItExists()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await SaveTenantDirectlyAsync(
             factory,
@@ -301,7 +301,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task GetAddress_ForTheRootTenantsAddress_ReportsItAsReserved()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
 
         using var response = await client.GetAsync(
@@ -318,7 +318,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task CreateTenant_WithTheIdentifierOfADeletedTenant_ReportsAConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await SaveTenantDirectlyAsync(factory, "initech", issuer: null, CancellationToken.None);
 
@@ -344,7 +344,7 @@ public class TenantProvisioningTests
     [Fact]
     public async Task GetAddress_ForAnIssuerAnotherTenantGaveUp_ReportsAConflict()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
         await SaveTenantDirectlyAsync(
             factory,

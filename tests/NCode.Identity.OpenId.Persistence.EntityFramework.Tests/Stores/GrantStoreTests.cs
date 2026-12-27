@@ -10,7 +10,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class GrantStoreTests : IAsyncLifetime, IDisposable
+public sealed class GrantStoreTests : IAsyncLifetime
 {
     private const string GrantType = "authorization_code";
     private const string SessionGrantType = "session";
@@ -48,12 +48,10 @@ public sealed class GrantStoreTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync() => SeedTenantAsync(CancellationToken.None).AsTask();
 
-    public Task DisposeAsync() => Task.CompletedTask;
-
-    public void Dispose()
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private async ValueTask SeedTenantAsync(CancellationToken cancellationToken)

@@ -33,15 +33,8 @@ internal class EphemeralKeyWrapper : IKeyWrapper, IDisposable
             static (span, _) => RandomNumberGenerator.Fill(span)
         );
 
-        KeyId = string.Create(
-            AesGcmKeyWrap.FingerprintLength,
-            RootKey,
-            static (chars, key) =>
-            {
-                var keyBytes = key.Reveal();
-                AesGcmKeyWrap.ComputeFingerprint(keyBytes, chars);
-            }
-        );
+        var rootKeyBytes = RootKey.Reveal();
+        KeyId = AesGcmKeyWrap.ComputeFingerprint(rootKeyBytes);
     }
 
     private Secret<byte> RootKey { get; }
@@ -62,12 +55,11 @@ internal class EphemeralKeyWrapper : IKeyWrapper, IDisposable
     )
     {
         var wrappedLength = AesGcmKeyWrap.GetWrappedLength(key.Length);
-        var ciphertext = string.Create(
+        var ciphertext = BufferFactory.CreateString(
             wrappedLength,
             (RootKey: RootKey, Key: key, Context: context),
-            static (chars, state) =>
+            static (ref writer, state) =>
             {
-                var writer = chars.GetFixedBufferWriter();
                 var rootKeyBytes = state.RootKey.Reveal();
                 AesGcmKeyWrap.Wrap(rootKeyBytes, state.Key.Span, state.Context.Span, ref writer);
             }

@@ -29,11 +29,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddDeveloperCors_WhenConfiguredOrigins_UsesThem()
+    public async Task AddDeveloperCors_WhenConfiguredOrigins_UsesThem()
     {
         string[] expected = ["https://app.example"];
 
-        var policy = ResolvePolicy(expected);
+        var policy = await ResolvePolicyAsync(expected);
 
         Assert.Equal(expected, policy.Origins);
     }
@@ -44,9 +44,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     [InlineData("https://*.example.com")]
     [InlineData("*")]
     [InlineData("app.example.com")]
-    public void AddDeveloperCors_WhenOriginCanNeverMatch_Throws(string origin)
+    public async Task AddDeveloperCors_WhenOriginCanNeverMatch_Throws(string origin)
     {
-        var exception = Assert.Throws<OptionsValidationException>(() => ResolvePolicy([origin]));
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ResolvePolicyAsync([origin])
+        );
 
         Assert.Contains(
             $"Cors:AllowedOrigins:0 '{origin}'",
@@ -56,7 +58,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddDeveloperCors_WhenSectionHasUnknownKey_Throws()
+    public async Task AddDeveloperCors_WhenSectionHasUnknownKey_Throws()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -65,7 +67,7 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
             .Build();
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddDeveloperCors(configuration);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<CorsOptions>>().Value
@@ -79,11 +81,11 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
     #region UseDeveloperCors Tests
 
     [Fact]
-    public void UseDeveloperCors_WhenPolicyNotRegistered_AddsNoMiddleware()
+    public async Task UseDeveloperCors_WhenPolicyNotRegistered_AddsNoMiddleware()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOptions();
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         // Strict: the mock has no Use(...) setup, so adding middleware would fail the test — which is exactly what a
         // deployment, where the developer policy is never registered, must not do.
@@ -210,14 +212,17 @@ public sealed class DeveloperCorsRegistrationTests : BaseTests
         return new ConfigurationBuilder().AddInMemoryCollection(configurationData).Build();
     }
 
-    private static CorsPolicy ResolvePolicy(string[] configuredOrigins)
+    private static async ValueTask<CorsPolicy> ResolvePolicyAsync(
+        string[] configuredOrigins,
+        CancellationToken cancellationToken = default
+    )
     {
         var configuration = CreateConfiguration(configuredOrigins);
 
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddDeveloperCors(configuration);
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var corsOptions = serviceProvider.GetRequiredService<IOptions<CorsOptions>>().Value;
 
         return corsOptions.GetPolicy(DeveloperCorsRegistration.PolicyName)

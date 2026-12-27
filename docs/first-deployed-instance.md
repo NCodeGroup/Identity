@@ -51,7 +51,8 @@ section.
 - **TLS.** The host serves HTTPS only, and the setup wizard answers 404 to a request that is not HTTPS (a deployment
   never sets `LocalDevelopment:Enabled`, the only setting that admits plain HTTP from a loopback address).
   Give the pods a serving certificate.
-- **Valkey** when the instance runs more than one replica, so replicas share single-use state.
+- **A coordination provider**, Valkey (`resp`) or PostgreSQL (`postgresql`), when the instance runs more than one
+  replica, so replicas share their coordination state.
 
 ## 2. Install
 

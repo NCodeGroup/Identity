@@ -251,7 +251,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         {
             TenantId = "tenant-1",
             GrantType = OpenIdConstants.PersistedGrantTypes.RefreshToken,
-            GrantKey = grantKey,
+            HashedKey = grantKey,
         };
 
     // Everything the token service does before it spends the presented token and stores the successor.

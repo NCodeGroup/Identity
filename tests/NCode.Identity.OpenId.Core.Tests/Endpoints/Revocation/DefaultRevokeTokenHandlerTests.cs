@@ -90,7 +90,7 @@ public class DefaultRevokeTokenHandlerTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.RefreshToken,
-                    GrantKey = Token,
+                    HashedKey = Token,
                 }
             )
             .Verifiable();

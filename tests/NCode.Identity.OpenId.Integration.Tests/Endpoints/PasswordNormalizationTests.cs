@@ -60,7 +60,7 @@ public class PasswordNormalizationTests
     [Fact]
     public async Task SignIn_WhenTheComposedFormIsTyped_VerifiesAPasswordSetDecomposed()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, DecomposedPassword, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -77,7 +77,7 @@ public class PasswordNormalizationTests
     [Fact]
     public async Task PasswordGrant_WhenTheDecomposedFormIsTyped_VerifiesAPasswordSetComposed()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,

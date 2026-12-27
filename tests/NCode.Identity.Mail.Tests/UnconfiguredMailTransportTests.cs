@@ -13,7 +13,7 @@ public class UnconfiguredMailTransportTests : BaseTests
     public async Task DeliverAsync_Always_ThrowsNamingTheMissingTransport()
     {
         var transport = new UnconfiguredMailTransport();
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.com")],
             Subject = "Subject",

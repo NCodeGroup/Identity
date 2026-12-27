@@ -25,6 +25,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.GlobalDirectory.Host\NCode.Identity.OpenId.GlobalDirectory.Host.csproj" />
-        <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.Host.Database\NCode.Identity.OpenId.Host.Database.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Persistence.TestSupport\NCode.Identity.Persistence.TestSupport.csproj" />
     </ItemGroup>
 </Project>

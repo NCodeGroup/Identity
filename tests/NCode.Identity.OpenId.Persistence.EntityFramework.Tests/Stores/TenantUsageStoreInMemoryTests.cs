@@ -9,7 +9,7 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // EF InMemory supports no set-based delete, and the hermetic host runs on it (ADR-1199).
-public sealed class TenantUsageStoreInMemoryTests : IDisposable
+public sealed class TenantUsageStoreInMemoryTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string Requests = "requests";
@@ -30,9 +30,11 @@ public sealed class TenantUsageStoreInMemoryTests : IDisposable
         Provider = serviceCollection.BuildServiceProvider();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
+        await Provider.DisposeAsync();
     }
 
     private TenantUsageStore CreateStore(OpenIdDbContext context) =>

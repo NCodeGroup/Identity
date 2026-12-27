@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Events</RootNamespace>
+        <Description>The contracts of NCode.Identity's events: the event (IEvent) and its publisher (IEventPublisher), handler priority and background delivery, metric attributes, the background event queue, and the audit event model (AuditEvent, ResourceChangeAuditEvent, the actor, request, resource and outcome, and AuditRecordWriter), with the EventsLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

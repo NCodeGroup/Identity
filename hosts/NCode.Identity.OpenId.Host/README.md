@@ -94,26 +94,30 @@ A tenant's signing and encryption keys can be held in a key management service t
 content key sent to the tenant, so the private key never leaves it. Each service has a remote-key provider package
 (`NCode.Secrets.<Vendor>`) and a key-wrapper package (`NCode.Identity.Secrets.<Vendor>`). The server's
 `AddConfiguration` registers each provider whose configuration section exists, validated when the host starts, and every
-key wrapper. A tenant selects a registered provider through the tenant setting
+key wrapper. The key ring provider (`NCode.Secrets.KeyRing`) reaches the keys a TPM or an HSM holds through the key
+stores of the operating system; it reads and uses a key a remote secret or a key ring names, as `key-ring` and
+`<store>/<key>`, and creates none. A tenant selects a registered provider through the tenant setting
 `OpenId:Platform:Settings:tenant_key_provider` (`aws-kms`, `azure-key-vault` or `google-cloud-kms`). A provider
 registered without its region, vault URI or key ring binds a key a KMS already holds and creates none:
 `tenant_key_provider` cannot name it, and the sweep skips it.
 
-| Setting                                                                | Meaning                                                                                                                                         |
-|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SecretProtection:RemoteKeyProviders:AwsKms:Region`                    | AWS region in which keys are created; empty creates no keys, such as `us-west-2`                                                                |
-| `SecretProtection:RemoteKeyProviders:AwsKms:TagPrefix`                 | Prefix of the tag keys of the keys the provider creates and lists, required with `Region`; NCode.Identity's is `ncode-identity`                 |
-| `SecretProtection:RemoteKeyProviders:AwsKms:PendingWindowInDays`       | Days, 7 to 30, that AWS KMS waits before it deletes a destroyed key (default `30`)                                                              |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:VaultUri`           | URI of the Key Vault or Managed HSM in which keys are created; empty creates no keys, such as `https://contoso.vault.azure.net`                 |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:TagPrefix`          | Prefix of the tag keys of the keys the provider creates and lists, required with `VaultUri`; NCode.Identity's is `ncode-identity`               |
-| `SecretProtection:RemoteKeyProviders:AzureKeyVault:HardwareProtected`  | `false` creates software-protected keys (default `true`)                                                                                        |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:KeyRing`           | Resource name of the key ring in which keys are created; empty creates no keys, `projects/<project>/locations/<location>/keyRings/<ring>`       |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:LabelPrefix`       | Prefix of the label keys of the keys the provider creates and lists, required with `KeyRing`; NCode.Identity's is `ncode-identity`              |
-| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:HardwareProtected` | `false` creates software-protected keys (default `true`)                                                                                        |
-| `SecretProtection:RemoteKeys:Deployment`                               | Derived from `Cell:Name`, the tag of the keys the cell creates and sweeps; an explicit value must equal it                                      |
-| `SecretProtection:RemoteKeys:SweepEnabled`                             | `false` turns the orphaned-key sweep off (default `true`)                                                                                       |
-| `SecretProtection:RemoteKeys:SweepInterval`                            | Time between sweeps (default one day)                                                                                                           |
-| `SecretProtection:RemoteKeys:SweepGracePeriod`                         | Age a key reaches before the sweep may destroy it (default one day, between one hour and 365 days)                                              |
+| Setting                                                                     | Meaning                                                                                                                                         |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SecretProtection:RemoteKeyProviders:AwsKms:Region`                         | AWS region in which keys are created; empty creates no keys, such as `us-west-2`                                                                |
+| `SecretProtection:RemoteKeyProviders:AwsKms:TagPrefix`                      | Prefix of the tag keys of the keys the provider creates and lists, required with `Region`; NCode.Identity's is `ncode-identity`                 |
+| `SecretProtection:RemoteKeyProviders:AwsKms:PendingWindowInDays`            | Days, 7 to 30, that AWS KMS waits before it deletes a destroyed key (default `30`)                                                              |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:VaultUri`                | URI of the Key Vault or Managed HSM in which keys are created; empty creates no keys, such as `https://contoso.vault.azure.net`                 |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:TagPrefix`               | Prefix of the tag keys of the keys the provider creates and lists, required with `VaultUri`; NCode.Identity's is `ncode-identity`               |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:HardwareProtected`       | `false` creates software-protected keys (default `true`)                                                                                        |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:KeyRing`                | Resource name of the key ring in which keys are created; empty creates no keys, `projects/<project>/locations/<location>/keyRings/<ring>`       |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:LabelPrefix`            | Prefix of the label keys of the keys the provider creates and lists, required with `KeyRing`; NCode.Identity's is `ncode-identity`              |
+| `SecretProtection:RemoteKeyProviders:GoogleCloudKms:HardwareProtected`      | `false` creates software-protected keys (default `true`)                                                                                        |
+| `SecretProtection:RemoteKeyProviders:KeyRing:Stores:<store>:Provider`       | Key storage provider of the store: a Windows CNG provider, such as `Microsoft Platform Crypto Provider`, or an OpenSSL provider, such as `tpm2` |
+| `SecretProtection:RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` | OpenSSL provider's URI of a key on Linux, with one `{key}`, such as `handle:{key}`                                                              |
+| `SecretProtection:RemoteKeys:Deployment`                                    | Derived from `Cell:Name`, the tag of the keys the cell creates and sweeps; an explicit value must equal it                                      |
+| `SecretProtection:RemoteKeys:SweepEnabled`                                  | `false` turns the orphaned-key sweep off (default `true`)                                                                                       |
+| `SecretProtection:RemoteKeys:SweepInterval`                                 | Time between sweeps (default one day)                                                                                                           |
+| `SecretProtection:RemoteKeys:SweepGracePeriod`                              | Age a key reaches before the sweep may destroy it (default one day, between one hour and 365 days)                                              |
 
 Each provider uses its SDK's default credential chain, and no credential is read from configuration. The server creates
 sign-only or decrypt-only keys and destroys only the keys it created. The deployment's identity needs these permissions:
@@ -329,14 +333,16 @@ From the first stable release ([#535](https://github.com/NCodeGroup/Identity/iss
 marked a contract step
 ([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
 The Definition of Done enforces the rule over every migration, the `InitialCreate` migrations included, which pass
-unmarked. `ExpandOnlyRuleTests` runs `ExpandOnlyRule.Check` and fails a migration that drops or renames a table or
-column; adds a required column without a default; makes a column required, removes the default of a required column,
-changes its type, or shortens it or its precision; adds a unique index, unique constraint, primary key, check constraint
-or foreign key to an existing table; or adds a foreign key that restricts deleting rows of an existing table. A
-migration that runs raw SQL or changes seed data classifies the change with a marker: `[ExpandMigration("why")]` when
-the code that reads the existing schema still reads every row it writes, and `[ContractMigration("why")]` when it does
-not. A deliberate contract step, such as dropping a column or making one required, carries `[ContractMigration("why")]`,
-whose reason says why nothing reads what it removes. A migration that carries both markers fails.
+unmarked. `HostMigrationExpandOnlyTests` runs `ExpandOnlyRule.Check`, from the test-support project
+`NCode.Identity.Persistence.TestSupport`, and fails a migration that drops or renames a table or column; adds a required
+column without a default; makes a column required, removes the default of a required column, changes its type, or
+shortens it or its precision; adds a unique index, unique constraint, primary key, check constraint or foreign key to an
+existing table; or adds a foreign key that restricts deleting rows of an existing table. A migration that runs raw SQL
+or changes seed data classifies the change with a marker of `NCode.Identity.Persistence.Abstractions`:
+`[ExpandMigration("why")]` when the code that reads the existing schema still reads every row it writes, and
+`[ContractMigration("why")]` when it does not. A deliberate contract step, such as dropping a column or making one
+required, carries `[ContractMigration("why")]`, whose reason says why nothing reads what it removes. A migration that
+carries both markers fails.
 
 The Definition of Done fails if the model has changes no migration captures (`dotnet ef migrations
 has-pending-model-changes`, run for the cell's two contexts and the directory's), so scaffold the migration before
@@ -493,8 +499,11 @@ the deployment provides:
 
 More than one replica needs a networked coordination provider to share single-use state, counters and claims: set
 `Coordination__Provider` to `resp`, for Valkey, or `postgresql`, and `ConnectionStrings__coordination` to its connection
-string. A networked provider without the connection string stops the host at start, and so does a provider that cannot
-keep a guarantee one of the host's needs requires
+string, or `CoordinationConnection__Host`, `__Port`, `__Username`, `__Password` and, for `postgresql`, `__Name` to its
+parts, which the host assembles into a connection that uses TLS and verifies the server's certificate, against only the
+authorities in the PEM file that `CoordinationConnection__CaCertificatesPath` names when it is set. A networked provider
+with neither form or with both stops the host at start, and so does a provider that cannot keep a guarantee one of the
+host's needs requires
 ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 The host's nodes join the coordination cluster `openid` unless `Coordination__Host__Cluster` names another, and every
 key lies in that cluster's keyspace, so cells that share one Valkey server or database each name their own cluster.

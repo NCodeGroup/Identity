@@ -61,7 +61,7 @@ public class AuditRecordLookupTests
     [Fact]
     public async Task ListAuditRecords_ReturnsTheTenantsMatchingRecordsNewestFirst()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         var older = Record(HostApplicationFactory.TenantId, "client-a");
         var newer = Record(HostApplicationFactory.TenantId, "client-b");
         await SeedAsync(
@@ -96,7 +96,7 @@ public class AuditRecordLookupTests
     [Fact]
     public async Task ListAuditRecords_WithAResourceFilter_ReturnsOnlyTheRecordsNamingIt()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         var match = Record(HostApplicationFactory.TenantId, "client-a");
         await SeedAsync(
             factory,
@@ -120,7 +120,7 @@ public class AuditRecordLookupTests
     [Fact]
     public async Task ListAuditRecords_WithoutAToken_IsUnauthorized()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync($"{TenantApiPath}/audit-records");

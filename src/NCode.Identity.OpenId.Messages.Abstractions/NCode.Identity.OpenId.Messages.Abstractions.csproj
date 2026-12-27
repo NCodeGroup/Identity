@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Messages</RootNamespace>
+        <Description>The OpenID message model of NCode.Identity: OpenIdMessage, a typed view over a request's or a response's parameters (ParameterCollection, Parameter), with the parameter loaders and parsers of strings, string lists and sets, booleans, URIs, durations in seconds and dates.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -464,13 +464,15 @@ state uses three primitives:
   its revision. `CompareAndSwapAsync` succeeds only when the revision still matches. `TakeAsync` reads and removes in
   one atomic step. `CompareAndDeleteAsync` removes a record only while it still holds the revision the caller read. Each
   record carries an expiry.
-- **Sets** (`ISetService`), the indexes from a provider `sid`, a subject or a client to the sessions it names.
+- **Transactions** (`ITransactionService`), which write a session's record with its index entries, only while the record
+  is absent, and delete them together. An index is the records under one key, each entry naming one session by its last
+  key segment, listed page by page, so an index holds any number of sessions.
 - **Leases** (`ILeaseService`), the refresh lease. It is a lease rather than a record so that its winner releases it by
   owner token when the provider does not rotate the refresh token.
 
-The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records and sets,
-in the host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that
-shares the provider sees the same sessions and redeems a login transaction once
+The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records, in the
+host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that shares
+the provider sees the same sessions and redeems a login transaction once
 ([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 The host composes them with `AddIdentityCoordination(configuration, cluster)`. The refresh lease and its fence are held
 there too, under the same keyspace.
@@ -996,7 +998,7 @@ runs.
 
 | Seam                                     | Kind                          | Purpose                                                                                                                       |
 | ---------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `IBffSessionStore`                       | Service                       | Session and transaction persistence over NCode.Coordination's records and sets. It can be replaced, for example by a durable database adapter. |
+| `IBffSessionStore`                       | Service                       | Session and transaction persistence over NCode.Coordination's records and transactions. It can be replaced, for example by a durable database adapter. |
 | Client-authentication methods            | Strategy collection, by name  | How the BFF authenticates to the token, PAR, and revocation endpoints.                                                        |
 | Token requirements (`IBffTokenRequirement`) | Strategy collection, by name | How a local or remote API obtains its outbound token ([§5.5](#55-token-management)).                                          |
 | Frontend selection (`IBffFrontendSelector`) | Strategy collection, by name | Which frontend a request belongs to ([§5.10](#510-frontends)). The built-ins are `host` and `path`.                          |

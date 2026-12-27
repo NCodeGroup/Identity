@@ -63,9 +63,9 @@ internal sealed class BffTestHost : IAsyncDisposable
         );
         var provider = serviceCollection.BuildServiceProvider();
         var records = provider.GetRequiredService<IRecordService>();
-        var sets = provider.GetRequiredService<ISetService>();
+        var transactions = provider.GetRequiredService<ITransactionService>();
         var leases = provider.GetRequiredService<ILeaseService>();
-        return new BffCoordinationState(records, sets, leases);
+        return new BffCoordinationState(records, transactions, leases);
     }
 
     /// <summary>

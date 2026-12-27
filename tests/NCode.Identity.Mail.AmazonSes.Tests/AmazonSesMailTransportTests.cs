@@ -16,7 +16,7 @@ using Xunit;
 
 namespace NCode.Identity.Mail.AmazonSes.Tests;
 
-public class AmazonSesMailTransportTests : BaseTests
+public class AmazonSesMailTransportTests : BaseTests, IAsyncLifetime
 {
     private Mock<IAmazonSesClientFactory> ClientFactoryMock { get; }
 
@@ -57,15 +57,12 @@ public class AmazonSesMailTransportTests : BaseTests
         );
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Message.Dispose();
-            MimeServices.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await Message.DisposeAsync();
+        await MimeServices.DisposeAsync();
     }
 
     private static StreamMailContent CreateContent(string text, string mediaType) =>
@@ -97,7 +94,7 @@ public class AmazonSesMailTransportTests : BaseTests
     {
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             To = [new MailAddress("user@example.org")],
             Cc = [new MailAddress("copy@example.org")],
@@ -163,7 +160,7 @@ public class AmazonSesMailTransportTests : BaseTests
     {
         SentMail? sent = null;
         SetupSend(mail => sent = mail);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             From = new MailAddress("accounts@example.org"),
             To = [new MailAddress("user@example.org")],

@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.OpenId</RootNamespace>
+        <Description>The OAuth 2.0 and OpenID Connect wire vocabulary of NCode.Identity: OpenIdProtocol, the names of the parameters, grant types, response types, error codes, claims and metadata the specifications define, with the AbsoluteUri and LocalUrl values.</Description>
     </PropertyGroup>
 
     <ItemGroup>

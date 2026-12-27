@@ -150,7 +150,7 @@ public class TokenEndpointResourceServerPolicyTests
     public async Task PostToken_WhenTheResourceServerCapsTheLifetime_TheTokenExpiresSooner()
     {
         const string clientId = "it-rs-policy-lifetime";
-        using var factory = await SeedClientSecretPostClientAsync(
+        await using var factory = await SeedClientSecretPostClientAsync(
             clientId,
             new Dictionary<string, object>
             {
@@ -174,7 +174,7 @@ public class TokenEndpointResourceServerPolicyTests
     {
         // The test provisions an RS256 key only (ADR-1169); the resource server's ceiling is never widened to fit it.
         const string clientId = "it-rs-policy-signing";
-        using var factory = await SeedClientSecretPostClientAsync(
+        await using var factory = await SeedClientSecretPostClientAsync(
             clientId,
             new Dictionary<string, object>
             {
@@ -202,7 +202,7 @@ public class TokenEndpointResourceServerPolicyTests
     public async Task PostToken_WhenTheResourceServerRequiresASenderConstraint_RefusesAnUnboundRequest()
     {
         const string clientId = "it-rs-policy-unbound";
-        using var factory = await SeedClientSecretPostClientAsync(
+        await using var factory = await SeedClientSecretPostClientAsync(
             clientId,
             new Dictionary<string, object>
             {
@@ -228,7 +228,7 @@ public class TokenEndpointResourceServerPolicyTests
     {
         const string clientId = "it-rs-policy-mtls";
         using var certificate = CreateCertificate(clientId);
-        using var factory = await SeedCertificateBoundClientAsync(
+        await using var factory = await SeedCertificateBoundClientAsync(
             clientId,
             certificate,
             new Dictionary<string, object>
@@ -268,7 +268,7 @@ public class TokenEndpointResourceServerPolicyTests
         // FAPI 2.0's sender-constraint rule is a ceiling on the client's settings, enforced before the grant is spent.
         const string clientId = "it-rs-policy-fapi2";
         using var certificate = CreateCertificate(clientId);
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             certificate,
@@ -312,7 +312,7 @@ public class TokenEndpointResourceServerPolicyTests
     {
         const string clientId = "it-rs-policy-dpop-only";
         using var certificate = CreateCertificate(clientId);
-        using var factory = await SeedCertificateBoundClientAsync(
+        await using var factory = await SeedCertificateBoundClientAsync(
             clientId,
             certificate,
             new Dictionary<string, object>

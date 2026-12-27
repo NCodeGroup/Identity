@@ -36,18 +36,24 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         CancellationToken cancellationToken = default
     ) => Factory.CreateAsync(message, DefaultFrom, cancellationToken);
 
-    private byte[] Write(MimeMessage mimeMessage)
+    private async ValueTask<byte[]> WriteAsync(
+        MimeMessage mimeMessage,
+        CancellationToken cancellationToken = default
+    )
     {
-        using var stream = new MemoryStream();
+        await using var stream = new MemoryStream();
         var options = Factory.CreateFormatOptions();
-        mimeMessage.WriteTo(options, stream);
+        await mimeMessage.WriteToAsync(options, stream, cancellationToken);
         return stream.ToArray();
     }
 
-    private static MimeMessage Parse(byte[] bytes)
+    private static async ValueTask<MimeMessage> ParseAsync(
+        byte[] bytes,
+        CancellationToken cancellationToken = default
+    )
     {
-        using var stream = new MemoryStream(bytes);
-        return MimeMessage.Load(stream);
+        await using var stream = new MemoryStream(bytes);
+        return await MimeMessage.LoadAsync(stream, cancellationToken);
     }
 
     #region CreateAsync Tests
@@ -55,7 +61,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithoutFrom_UsesTheDefaultAddressAndTheMessagesDisplayName()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -73,7 +79,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithoutFromOrDisplayName_UsesTheDefaultDisplayName()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -90,7 +96,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithFrom_UsesIt()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             From = new MailAddress("sender@example.org", "Sender"),
@@ -109,7 +115,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WithEveryHeader_MapsEachOne()
     {
         var date = new DateTimeOffset(2026, 11, 22, 10, 30, 0, TimeSpan.Zero);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             Sender = new MailAddress("sender@example.org"),
@@ -150,7 +156,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithoutADate_DatesTheMessageByTheTimeProvider()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -165,7 +171,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_Always_MarksTheMessageAutoSubmitted()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -180,7 +186,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithAnAutoSubmittedHeader_KeepsIt()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -220,7 +226,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [InlineData("content-id")]
     public async Task CreateAsync_WithAReservedHeader_Throws(string name)
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -234,7 +240,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithoutARecipient_Throws()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             TextBody = CreateText("plain body"),
@@ -246,7 +252,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithOnlyABccRecipient_MapsIt()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             Bcc = [new MailAddress("bcc@example.org")],
@@ -261,7 +267,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithoutABody_Throws()
     {
-        using var message = new MailMessage { Subject = "Hello", To = [.. ToRecipients] };
+        await using var message = new MailMessage { Subject = "Hello", To = [.. ToRecipients] };
 
         await Assert.ThrowsAsync<ArgumentException>(async () => await CreateAsync(message));
     }
@@ -269,7 +275,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithTextAndHtml_WritesAlternatives()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -294,7 +300,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithAnExplicitTransferEncoding_UsesIt()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -318,7 +324,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithAnUnknownTransferEncoding_Throws()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -339,7 +345,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WithLinkedResources_WritesARelatedHtmlPart()
     {
         byte[] image = [1, 2, 3, 4];
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -374,7 +380,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithALinkedResourceWithoutAContentId_Throws()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -388,7 +394,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithLinkedResourcesAndNoHtmlBody_Throws()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -410,7 +416,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WithAttachments_WritesAMixedMessage()
     {
         byte[] file = [10, 20, 30, 40, 50];
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -438,12 +444,12 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         Assert.Equal("report.pdf", attachment.FileName);
         Assert.Equal("The report", attachment.ContentDescription);
 
-        var bytes = Write(mimeMessage);
-        using var parsed = Parse(bytes);
+        var bytes = await WriteAsync(mimeMessage);
+        using var parsed = await ParseAsync(bytes);
         var parsedAttachment = Assert.IsType<MimePart>(Assert.Single(parsed.Attachments));
         Assert.NotNull(parsedAttachment.Content);
 
-        using var decoded = new MemoryStream();
+        await using var decoded = new MemoryStream();
         parsedAttachment.Content.DecodeTo(decoded);
         Assert.Equal(file, decoded.ToArray());
     }
@@ -452,7 +458,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WithANonSeekableContent_WritesTheSameBytesTwice()
     {
         var compressed = new MemoryStream();
-        using (
+        await using (
             var deflate = new DeflateStream(compressed, CompressionMode.Compress, leaveOpen: true)
         )
         {
@@ -462,7 +468,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         compressed.Position = 0;
         var source = new DeflateStream(compressed, CompressionMode.Decompress);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -471,12 +477,12 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         using var mimeMessage = await CreateAsync(message);
 
-        var first = Write(mimeMessage);
-        var second = Write(mimeMessage);
+        var first = await WriteAsync(mimeMessage);
+        var second = await WriteAsync(mimeMessage);
 
         Assert.Equal(first, second);
 
-        using var parsed = Parse(first);
+        using var parsed = await ParseAsync(first);
         var parsedBody = Assert.IsType<TextPart>(parsed.Body);
         Assert.Equal("a body from a stream that does not seek", parsedBody.Text);
     }
@@ -485,7 +491,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WhenTheMimeMessageIsDisposed_LeavesTheContentStreamOpen()
     {
         var bodyStream = new MemoryStream(SecureEncoding.UTF8.GetBytes("plain body"));
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -502,7 +508,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     public async Task CreateAsync_WithANonSeekableContent_CreatesAgainOnceTheFirstMessageIsDisposed()
     {
         var compressed = new MemoryStream();
-        using (
+        await using (
             var deflate = new DeflateStream(compressed, CompressionMode.Compress, leaveOpen: true)
         )
         {
@@ -512,7 +518,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         compressed.Position = 0;
         var source = new DeflateStream(compressed, CompressionMode.Decompress);
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             MessageId = "same-message@example.com",
@@ -521,11 +527,11 @@ public class DefaultMimeMessageFactoryTests : BaseTests
         };
 
         var firstMessage = await CreateAsync(message);
-        var first = Write(firstMessage);
+        var first = await WriteAsync(firstMessage);
         firstMessage.Dispose();
 
         using var secondMessage = await CreateAsync(message);
-        var second = Write(secondMessage);
+        var second = await WriteAsync(secondMessage);
 
         Assert.Equal(first, second);
     }
@@ -533,7 +539,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
     [Fact]
     public async Task CreateAsync_WithBcc_HidesItWhenWritten()
     {
-        using var message = new MailMessage
+        await using var message = new MailMessage
         {
             Subject = "Hello",
             To = [.. ToRecipients],
@@ -543,7 +549,7 @@ public class DefaultMimeMessageFactoryTests : BaseTests
 
         using var mimeMessage = await CreateAsync(message);
 
-        var bytes = Write(mimeMessage);
+        var bytes = await WriteAsync(mimeMessage);
         var text = SecureEncoding.UTF8.GetString(bytes);
         Assert.DoesNotContain("bcc@example.org", text);
         Assert.Contains("to@example.com", text);

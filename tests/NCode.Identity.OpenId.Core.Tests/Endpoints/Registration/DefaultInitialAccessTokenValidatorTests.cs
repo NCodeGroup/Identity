@@ -21,7 +21,7 @@ public class DefaultInitialAccessTokenValidatorTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = Token,
+            HashedKey = Token,
         };
 
     private static void SetupGrantId(Mock<IPersistedGrantService> mockGrantService) =>

@@ -48,9 +48,9 @@ public static class DefaultRegistration
         /// catalog and the routing policy that keeps a request's endpoints to its frontend), the session store and
         /// manager, the retirement of the sessions of removed frontends, the audit recorder and the cookie writer,
         /// layered on the <see cref="OpenIdClientLibrary"/>. The composition root registers NCode.Coordination
-        /// (<c>AddIdentityCoordination</c>), whose records and sets hold the sessions, the login transactions, their
-        /// indexes and the leases that retire the sessions of removed frontends, and whose leases fence the refresh of
-        /// a session's tokens.
+        /// (<c>AddIdentityCoordination</c>), whose records hold the sessions, the login transactions, their indexes and
+        /// the leases that retire the sessions of removed frontends, whose transactions write a session and its index
+        /// entries together, and whose leases fence the refresh of a session's tokens.
         /// </summary>
         /// <param name="events">The <see cref="IServiceBuilder{T}"/> for <see cref="EventsLibrary"/> that proves the
         /// event services are registered.</param>

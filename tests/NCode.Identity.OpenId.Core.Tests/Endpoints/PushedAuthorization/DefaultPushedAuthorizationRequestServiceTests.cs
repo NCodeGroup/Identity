@@ -90,7 +90,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
-                    GrantKey = Reference,
+                    HashedKey = Reference,
                 }
             )
             .Verifiable();
@@ -179,7 +179,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
-                    GrantKey = Reference,
+                    HashedKey = Reference,
                 }
             )
             .Verifiable();
@@ -272,7 +272,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
-                    GrantKey = Reference,
+                    HashedKey = Reference,
                 }
             )
             .Verifiable();
@@ -326,7 +326,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
-                    GrantKey = Reference,
+                    HashedKey = Reference,
                 }
             )
             .Verifiable();

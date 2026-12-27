@@ -36,17 +36,17 @@ client; and a background pass on one replica ends every stored session whose fro
 3. **The store indexes sessions by client.** `IBffSessionStore.FindClientsAsync` lists the distinct clients
    (`BffSessionClient`: frontend, authority and client id) that have stored sessions, `FindByClientAsync` lists the
    store keys of one client's sessions, and `ForgetEndedSessionAsync` removes the key of a session whose record is gone
-   from its client's index; a store adapter implements all three. The default store keeps each client's index in 64
-   NCode.Coordination sets, `bff:client:` plus the bucket, chosen by the store key's first character, for each client,
-   keyed by digests of the length-prefixed values, and one `bff:clients` index whose members are the UTC day of its
-   sessions' absolute expiry and the client's digest. Every replica reads the same members, and each member expires at
-   the end of its day, so adding a session never shortens how long its client stays listed. Each member has a record of
-   its own, `bff:client-member:<member>`, that holds the plaintext client and expires with the member, so the members
-   and the keys name a client only by its digest, and `FindClientsAsync` reads one record per member and no session. It
-   leaves out the clients that its frontends are configured as, by digest, without reading their values, reads the
-   record of each other member until its client is listed, and skips a member whose record is missing or holds another
-   client, which expires on its own. A session stays in its client's index until its absolute expiry, after its record
-   has ended at its idle expiry, so the key of an ended session stays listed until a pass forgets it.
+   from its client's index; a store adapter implements all three. The default store keeps each client's index as
+   NCode.Coordination records under `bff:client:` plus digests of the length-prefixed values, one entry per session
+   whose last key segment is the store key, and one `bff:clients` index whose entries have the UTC day of their
+   sessions' absolute expiry and the client's digest as their last key segment and the plaintext client as their value.
+   Every replica reads the same entries, each index lists its entries page by page with no bound on their number, and
+   each `bff:clients` entry expires at the end of its day, so adding a session never shortens how long its client stays
+   listed. The same transaction that writes a session writes its entries. The keys name a client only by its digest, and
+   `FindClientsAsync` reads the entries of `bff:clients` and no session. It leaves out the clients that its frontends
+   are configured as, by digest, and skips an entry that is malformed or holds another client, which expires on its own.
+   A session stays in its client's index until its absolute expiry, after its record has ended at its idle expiry, so
+   the key of an ended session stays listed until a pass forgets it.
 4. **A pass reconciles the store with the set.** `BffSessionRetirementService` runs `BffSessionRetirement` when the host
    starts and after every change of the set. For each stored client whose frontend is gone, or is configured as another
    client, the pass takes the store lease `retire:<frontend>` for `Bff:SessionRetirement:LeaseDuration` (five minutes by
@@ -55,7 +55,7 @@ client; and a background pass on one replica ends every stored session whose fro
    event and logging event 19013. A key of the client's index whose record is already gone is forgotten through
    `ForgetEndedSessionAsync`, so no later pass reads it again. The pass names the clients that its frontends are
    configured as to the store, which skips their digests without reading their values, so a pass over a set that matches
-   the store reads only `bff:clients`.
+   the store reads only the entries of `bff:clients`.
 5. **One caller ends a session.** A session ends through an atomic take of its record, so when a request and the pass
    end one session at once, only the caller whose take removed it audits and counts it.
 6. **Failures retry.** A replica that cannot take the lease leaves the frontend to the one that holds it and runs the
@@ -111,5 +111,7 @@ client; and a background pass on one replica ends every stored session whose fro
 - [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md),
   [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md),
   [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)
+- Issues [#1219](https://github.com/NCodeGroup/Identity/issues/1219) and
+  [#1220](https://github.com/NCodeGroup/Identity/issues/1220)
 - `src/NCode.Identity.Bff/Sessions/BffSessionRetirement.cs`,
   `src/NCode.Identity.Bff/Sessions/DefaultBffSessionStore.cs`, `src/NCode.Identity.Bff.Abstractions/IBffSessionStore.cs`

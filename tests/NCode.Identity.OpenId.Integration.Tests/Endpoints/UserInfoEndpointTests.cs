@@ -197,7 +197,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WithoutAccessToken_ReturnsUnauthorized()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateHttpClient(factory);
 
         using var response = await client.GetAsync(UserInfoPath);
@@ -208,7 +208,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WithFapiInteractionId_EchoesTheInteractionId()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateHttpClient(factory);
         var interactionId = Guid.NewGuid().ToString("D");
 
@@ -226,7 +226,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WithoutFapiInteractionId_RepliesWithANewInteractionId()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateHttpClient(factory);
 
         using var response = await client.GetAsync(UserInfoPath);
@@ -240,8 +240,8 @@ public class UserInfoEndpointTests
     {
         // UserInfo is reached only with an access token (OpenID Connect Core 1.0 §5.3.1); an authenticated session is
         // never a credential for it.
-        using var factory = new HostApplicationFactory();
-        using var sessionFactory = factory.WithWebHostBuilder(builder =>
+        await using var factory = new HostApplicationFactory();
+        await using var sessionFactory = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection
                     .AddAuthentication(TestSubjectAuthenticationHandler.SchemeName)
@@ -263,7 +263,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WithAccessToken_ReturnsJsonClaims()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateHttpClient(factory);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -297,9 +297,9 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WhenAccessAuditingIsOn_AuditsTheSubjectClientAndClaimNames()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var recorder = new RecordingAuditEventHandler();
-        using var auditedFactory = factory.WithWebHostBuilder(builder =>
+        await using var auditedFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration(
                 (_, configuration) =>
@@ -351,9 +351,9 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WhenAccessAuditingIsOff_AuditsNoAccess()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var recorder = new RecordingAuditEventHandler();
-        using var recordedFactory = factory.WithWebHostBuilder(builder =>
+        await using var recordedFactory = factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(serviceCollection =>
                 serviceCollection.AddSingleton<IEventHandler<IAuditEvent>>(recorder)
             )
@@ -387,7 +387,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task PostUserInfo_WithAccessTokenInFormBody_ReturnsJsonClaims()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateHttpClient(factory);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -421,7 +421,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WhenClientRegistersSignedResponse_ReturnsJwtSignedByTenant()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateHttpClient(factory);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -459,7 +459,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task GetUserInfo_WhenClientRegistersSignedAndEncryptedResponse_ReturnsNestedJwtEncryptedToClientKey()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateHttpClient(factory);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -517,7 +517,7 @@ public class UserInfoEndpointTests
     public async Task PostRegister_WhenEncryptedResponseWithoutClientKeys_ReturnsInvalidClientMetadata()
     {
         // A response is encrypted to a public key the client publishes, so registering one requires its keys.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateHttpClient(factory);
 
         using var response = await client.PostAsJsonAsync(
@@ -540,7 +540,7 @@ public class UserInfoEndpointTests
     [Fact]
     public async Task Discovery_AdvertisesUserInfoEndpoint()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var client = CreateHttpClient(factory);
 
         using var response = await client.GetAsync("/.well-known/openid-configuration");

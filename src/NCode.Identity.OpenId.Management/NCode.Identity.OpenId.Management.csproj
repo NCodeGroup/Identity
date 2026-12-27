@@ -3,6 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <Description>The management API of NCode.Identity's OpenID Connect provider: the endpoints that manage the platform, teams, tenants and their promotion, connections, clients and machine clients, resource servers and client grants, principals and their roles, grants and sessions, audit records and audit streams, the caller's own assignments, and the capabilities the deployment offers.</Description>
     </PropertyGroup>
 
     <ItemGroup>

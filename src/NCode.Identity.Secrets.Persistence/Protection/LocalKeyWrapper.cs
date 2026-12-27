@@ -74,12 +74,11 @@ internal class LocalKeyWrapper(IOptions<LocalKeyWrapperOptions> options) : IKeyW
 
         var wrappedLength = AesGcmKeyWrap.GetWrappedLength(key.Length);
         var currentKeyMemory = currentKey.RevealMemory();
-        var ciphertext = string.Create(
+        var ciphertext = BufferFactory.CreateString(
             wrappedLength,
             (RootKey: currentKeyMemory, Key: key, Context: context),
-            static (chars, state) =>
+            static (ref writer, state) =>
             {
-                var writer = chars.GetFixedBufferWriter();
                 AesGcmKeyWrap.Wrap(
                     state.RootKey.Span,
                     state.Key.Span,
@@ -158,7 +157,7 @@ internal class LocalKeyWrapper(IOptions<LocalKeyWrapperOptions> options) : IKeyW
         {
             var currentKey = LoadCurrentKey(options);
             var currentKeyMemory = currentKey.RevealMemory();
-            var currentKeyId = ComputeFingerprint(currentKeyMemory);
+            var currentKeyId = AesGcmKeyWrap.ComputeFingerprint(currentKeyMemory.Span);
             keysById.Add(currentKeyId, currentKey);
 
             foreach (var path in options.PreviousKeyPaths)
@@ -168,7 +167,7 @@ internal class LocalKeyWrapper(IOptions<LocalKeyWrapperOptions> options) : IKeyW
                     nameof(LocalKeyWrapperOptions.PreviousKeyPaths)
                 );
                 var previousKeyMemory = previousKey.RevealMemory();
-                var previousKeyId = ComputeFingerprint(previousKeyMemory);
+                var previousKeyId = AesGcmKeyWrap.ComputeFingerprint(previousKeyMemory.Span);
                 if (!keysById.TryAdd(previousKeyId, previousKey))
                 {
                     previousKey.Dispose();
@@ -189,13 +188,6 @@ internal class LocalKeyWrapper(IOptions<LocalKeyWrapperOptions> options) : IKeyW
             }
         }
     }
-
-    private static string ComputeFingerprint(ReadOnlyMemory<byte> rootKey) =>
-        string.Create(
-            AesGcmKeyWrap.FingerprintLength,
-            rootKey,
-            static (chars, key) => AesGcmKeyWrap.ComputeFingerprint(key.Span, chars)
-        );
 
     private static Secret<byte> LoadCurrentKey(LocalKeyWrapperOptions options)
     {

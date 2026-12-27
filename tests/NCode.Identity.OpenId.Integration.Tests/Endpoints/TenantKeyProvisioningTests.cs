@@ -69,7 +69,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task GetJwks_WithoutDeveloperKeys_PublishesAKeyForEachDefaultAlgorithm()
     {
-        using var factory = CreateStaticFactory();
+        await using var factory = CreateStaticFactory();
         using var client = factory.CreateClient();
 
         var keys = await GetJwksAsync(client, host: null, CancellationToken.None);
@@ -92,7 +92,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task GetJwks_WhenProvisioningIsDisabled_PublishesOnlyTheKeysAnOperatorImports()
     {
-        using var factory = new BootstrapAdminApplicationFactory(
+        await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?> { ["OpenId:Tenant:KeyProvisioning:Enabled"] = "false" }
         );
         using var client = factory.CreateClient();
@@ -111,7 +111,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task PostToken_OnAColdStartWithoutDeveloperKeys_IssuesATokenSignedByAProvisionedKey()
     {
-        using var factory = CreateStaticFactory();
+        await using var factory = CreateStaticFactory();
         using var client = factory.CreateClient();
 
         // Nothing is seeded: this one request provisions the tenant, its keys, and the bootstrap administrator.
@@ -132,7 +132,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task SeedAsync_WhenTheTenantAlreadyHoldsItsKeys_ProvisionsNoMore()
     {
-        using var factory = CreateStaticFactory();
+        await using var factory = CreateStaticFactory();
         using var client = factory.CreateClient();
         await GetJwksAsync(client, host: null, CancellationToken.None);
         var provisioned = await GetSecretIdsAsync(
@@ -158,7 +158,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task GetJwks_OnAColdStart_CachesTheTenantWithTheRowTokenItsSeedCommitted()
     {
-        using var factory = CreateStaticFactory();
+        await using var factory = CreateStaticFactory();
         using var client = factory.CreateClient();
 
         // This materialization seeds the tenant's keys.
@@ -186,7 +186,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task CreateTenant_WithoutDeveloperKeys_ProvisionsItsKeysBeforeItIsServed()
     {
-        using var factory = CreateDynamicFactory();
+        await using var factory = CreateDynamicFactory();
         using var client = factory.CreateClient();
 
         // The root tenant's provisioned keys sign the bootstrap administrator's first management token.
@@ -220,7 +220,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task CreateTenant_WhenItsProfileExcludesAnAlgorithm_ProvisionsNoKeyForIt()
     {
-        using var factory = CreateDynamicFactory();
+        await using var factory = CreateDynamicFactory();
         using var client = factory.CreateClient();
 
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
@@ -257,7 +257,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task UpdatePlatformSettings_WhenTheChangePermitsAConfiguredAlgorithm_ProvisionsItsKeyForEveryTenant()
     {
-        using var factory = CreateDynamicFactory();
+        await using var factory = CreateDynamicFactory();
         using var client = factory.CreateClient();
 
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
@@ -317,7 +317,7 @@ public class TenantKeyProvisioningTests
             platformSettings[$"OpenId:Platform:Settings:{name}:1"] = "PS256";
         }
 
-        using var factory = CreateDynamicFactory(platformSettings);
+        await using var factory = CreateDynamicFactory(platformSettings);
         using var client = factory.CreateClient();
 
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
@@ -364,7 +364,7 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task DeleteTenant_WithProvisionedKeys_DeletesItWithItsKeys()
     {
-        using var factory = CreateDynamicFactory();
+        await using var factory = CreateDynamicFactory();
         using var client = factory.CreateClient();
 
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(

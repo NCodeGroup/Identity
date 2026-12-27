@@ -140,9 +140,9 @@ public class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void Register_UrlWithoutClientId_FailsStartupValidation()
+    public async Task Register_UrlWithoutClientId_FailsStartupValidation()
     {
-        using var serviceProvider = BuildProvider(
+        await using var serviceProvider = BuildProvider(
             CreateConfiguration(("Directory:Url", "https://directory.example"))
         );
 
@@ -154,9 +154,9 @@ public class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void Register_UrlClientIdAndKeyRing_PassesStartupValidation()
+    public async Task Register_UrlClientIdAndKeyRing_PassesStartupValidation()
     {
-        using var serviceProvider = BuildProvider(
+        await using var serviceProvider = BuildProvider(
             CreateConfiguration(
                 ("Directory:Url", "https://directory.example"),
                 ("Directory:ClientId", "cell-a"),

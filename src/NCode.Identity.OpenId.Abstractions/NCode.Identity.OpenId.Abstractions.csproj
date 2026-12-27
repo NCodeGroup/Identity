@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>NCode.Identity.OpenId</RootNamespace>
+        <Description>The contracts of NCode.Identity's OpenID Connect provider: the request context (OpenIdContext and its factory and HTTP feature), environments (OpenIdEnvironment), errors and exceptions (IOpenIdErrorFactory, IOpenIdExceptionHandler), results and the response formatter, redirect URI kinds, security profiles and their ceilings, defaults and requirements, and the tenant contracts: tenant planes, identifier rules, provisioning and seeding.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -174,7 +174,7 @@ public class RefreshTokenRotationTests
     public async Task Refresh_ForAPublicClientWithoutAProofOfPossession_RotatesTheRefreshToken()
     {
         const string clientId = "it-rotation-public";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -212,7 +212,7 @@ public class RefreshTokenRotationTests
     public async Task Refresh_ForARotatedFamily_AnnouncesTheFamilysFixedHorizon()
     {
         const string clientId = "it-rotation-horizon";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -254,7 +254,7 @@ public class RefreshTokenRotationTests
     public async Task Refresh_WithinTheReuseInterval_IssuesAnotherSuccessorAndKeepsTheFirst()
     {
         const string clientId = "it-rotation-reuse-interval";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientWithSettingsAsync(
             clientId,

@@ -42,8 +42,8 @@ internal sealed class DefaultManagementKeyRevoker(
 ) : IManagementKeyRevoker
 {
     /// <summary>
-    /// Finds a remaining key that is active at <paramref name="now"/> for the revoked key's use and algorithm. Such a
-    /// key keeps signing after the revocation, so no replacement is needed.
+    /// Finds a remaining key that is active at <paramref name="now"/>, activated and neither retired nor expired, for
+    /// the revoked key's use and algorithm. Such a key keeps signing after the revocation, so no replacement is needed.
     /// </summary>
     /// <param name="remaining">The tenant's keys that the revocation leaves.</param>
     /// <param name="revoked">The revoked key, whose use and algorithm the active key shares.</param>
@@ -56,8 +56,7 @@ internal sealed class DefaultManagementKeyRevoker(
     ) =>
         remaining
             .Where(secret =>
-                secret.ActivatesWhen <= now
-                && now < secret.RetiresWhen
+                secret.IsActive(now)
                 && string.Equals(secret.Use, revoked.Use, StringComparison.Ordinal)
                 && string.Equals(secret.Algorithm, revoked.Algorithm, StringComparison.Ordinal)
             )
@@ -80,7 +79,7 @@ internal sealed class DefaultManagementKeyRevoker(
         remaining
             .Where(secret =>
                 secret.ActivatesWhen > now
-                && secret.ExpiresWhen > now
+                && !secret.IsExpired(now)
                 && string.Equals(secret.Use, revoked.Use, StringComparison.Ordinal)
                 && string.Equals(secret.Algorithm, revoked.Algorithm, StringComparison.Ordinal)
             )

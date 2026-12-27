@@ -18,7 +18,7 @@ public class ManagementCapabilitiesTests
     [Fact]
     public async Task GetCapabilities_WithoutAToken_IsAnUnauthorizedProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(CapabilitiesPath);
@@ -30,7 +30,7 @@ public class ManagementCapabilitiesTests
     [Fact]
     public async Task GetCapabilities_AsTheBootstrapAdministrator_ReturnsTheDocument()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

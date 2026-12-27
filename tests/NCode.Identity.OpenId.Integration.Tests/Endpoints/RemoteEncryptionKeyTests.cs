@@ -49,7 +49,10 @@ public class RemoteEncryptionKeyTests
     public async Task GetJwks_WhenTheTenantSelectsAProvider_StoresTheEncryptionKeyAsRemote()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         // The first request serves the tenant, which provisions its keys.
@@ -79,7 +82,10 @@ public class RemoteEncryptionKeyTests
     public async Task DecodeAsync_ToTheTenantsRemoteEncryptionKey_DecryptsThroughTheProvider()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await GetJwksAsync(client, CancellationToken.None);
 
@@ -140,7 +146,10 @@ public class RemoteEncryptionKeyTests
     public async Task PostRemoteSecretImport_WhenTheProviderHoldsADecryptionKey_BindsItAfterItDecrypts()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
         await BootstrapAdminApplicationFactory.TokenRequest.AuthorizeAsync(
             client,

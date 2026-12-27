@@ -50,12 +50,12 @@ public class DirectoryLimitsTests
     #region DirectoryDbContext Tests
 
     [Fact]
-    public void DirectoryDbContext_Always_SizesTheTeamPathColumnWithTheLimit()
+    public async Task DirectoryDbContext_Always_SizesTheTeamPathColumnWithTheLimit()
     {
         var options = new DbContextOptionsBuilder<DirectoryDbContext>()
             .UseSqlite("DataSource=:memory:")
             .Options;
-        using var dbContext = new DirectoryDbContext(options);
+        await using var dbContext = new DirectoryDbContext(options);
 
         var teamType = dbContext.Model.FindEntityType(typeof(TeamRecord));
         Assert.NotNull(teamType);

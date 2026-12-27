@@ -79,7 +79,7 @@ public class RecoverAdminCommandLineTests : BaseTests
     public async Task RunAsync_InvalidArguments_ReturnsTwoWithoutRecovering()
     {
         var service = CreateStrictMock<IAdministratorRecoveryService>();
-        using var services = CreateServices(service.Object, isControlPlane: true);
+        await using var services = CreateServices(service.Object, isControlPlane: true);
 
         var exitCode = await Parse("recover-admin", "extra")
             .RunAsync(services, CancellationToken.None);
@@ -91,7 +91,7 @@ public class RecoverAdminCommandLineTests : BaseTests
     public async Task RunAsync_AWorkloadCellWithoutAManagementTenant_ReturnsTwoWithoutRecovering()
     {
         var service = CreateStrictMock<IAdministratorRecoveryService>();
-        using var services = CreateServices(service.Object, isControlPlane: false);
+        await using var services = CreateServices(service.Object, isControlPlane: false);
 
         var exitCode = await Parse("recover-admin").RunAsync(services, CancellationToken.None);
 
@@ -107,7 +107,7 @@ public class RecoverAdminCommandLineTests : BaseTests
                 x.RecoverAsync(It.IsAny<RecoveryAdminOptions>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(new AdministratorRecoveryResult { TenantId = "management" });
-        using var services = CreateServices(
+        await using var services = CreateServices(
             service.Object,
             isControlPlane: false,
             hasManagementTenant: true
@@ -129,7 +129,7 @@ public class RecoverAdminCommandLineTests : BaseTests
     )
     {
         var service = CreateStrictMock<IAdministratorRecoveryService>();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             service.Object,
             isControlPlane: true,
             userName: userName,
@@ -163,7 +163,7 @@ public class RecoverAdminCommandLineTests : BaseTests
                 }
             )
             .Verifiable(Times.Once());
-        using var services = CreateServices(service.Object, isControlPlane: true);
+        await using var services = CreateServices(service.Object, isControlPlane: true);
 
         var exitCode = await Parse("recover-admin").RunAsync(services, CancellationToken.None);
 
@@ -189,7 +189,7 @@ public class RecoverAdminCommandLineTests : BaseTests
                 }
             )
             .Verifiable(Times.Once());
-        using var services = CreateServices(service.Object, isControlPlane: true);
+        await using var services = CreateServices(service.Object, isControlPlane: true);
 
         var exitCode = await Parse("recover-admin").RunAsync(services, CancellationToken.None);
 
@@ -206,7 +206,7 @@ public class RecoverAdminCommandLineTests : BaseTests
             )
             .Throws(new InvalidOperationException("The database is down."))
             .Verifiable(Times.Once());
-        using var services = CreateServices(service.Object, isControlPlane: true);
+        await using var services = CreateServices(service.Object, isControlPlane: true);
 
         var exitCode = await Parse("recover-admin").RunAsync(services, CancellationToken.None);
 

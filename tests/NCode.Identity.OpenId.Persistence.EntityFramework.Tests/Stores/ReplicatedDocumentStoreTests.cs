@@ -10,7 +10,7 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce concurrency tokens.
-public sealed class ReplicatedDocumentStoreTests : IDisposable
+public sealed class ReplicatedDocumentStoreTests : IAsyncLifetime
 {
     private const string Kind = "platform-authority";
 
@@ -30,10 +30,12 @@ public sealed class ReplicatedDocumentStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

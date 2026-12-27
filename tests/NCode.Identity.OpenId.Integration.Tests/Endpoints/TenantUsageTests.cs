@@ -104,8 +104,8 @@ public class TenantUsageTests
     [Fact]
     public async Task GetUsage_AfterAdmittedRequests_ReturnsTheFlushedCounts()
     {
-        using var host = CreateHost(NoSettings);
-        using var factory = CreateFactory(host);
+        await using var host = CreateHost(NoSettings);
+        await using var factory = CreateFactory(host);
         using var administrator =
             await BootstrapAdminApplicationFactory.TokenRequest.CreateClientAsync(
                 factory,
@@ -152,14 +152,14 @@ public class TenantUsageTests
     [Fact]
     public async Task GetUsage_WhenTheTierAdmitsOverage_ReportsTheOverageUntilItsCeiling()
     {
-        using var host = CreateHost(
+        await using var host = CreateHost(
             new Dictionary<string, string?>
             {
                 [OpenIdSettingNames.QuotaTenantRequestsPerDay] = "2",
                 [OpenIdSettingNames.QuotaTenantRequestsOveragePerDay] = "2",
             }
         );
-        using var factory = CreateFactory(host);
+        await using var factory = CreateFactory(host);
         using var administrator =
             await BootstrapAdminApplicationFactory.TokenRequest.CreateClientAsync(
                 factory,
@@ -204,10 +204,10 @@ public class TenantUsageTests
     {
         // The per-client limit refuses inside the token endpoint, after the tenant-wide limits admitted the request; a
         // refused request is not usage (ADR-1199).
-        using var host = CreateHost(
+        await using var host = CreateHost(
             new Dictionary<string, string?> { [OpenIdSettingNames.RateLimitClientPerMinute] = "1" }
         );
-        using var factory = CreateFactory(host);
+        await using var factory = CreateFactory(host);
         using var administrator =
             await BootstrapAdminApplicationFactory.TokenRequest.CreateClientAsync(
                 factory,
@@ -246,8 +246,8 @@ public class TenantUsageTests
     [Fact]
     public async Task GetUsage_WhenTheRangeIsReversed_ReturnsValidationProblem()
     {
-        using var host = CreateHost(NoSettings);
-        using var factory = CreateFactory(host);
+        await using var host = CreateHost(NoSettings);
+        await using var factory = CreateFactory(host);
         using var administrator =
             await BootstrapAdminApplicationFactory.TokenRequest.CreateClientAsync(
                 factory,
@@ -266,8 +266,8 @@ public class TenantUsageTests
     [Fact]
     public async Task GetUsage_WhenAnonymous_ReturnsUnauthorized()
     {
-        using var host = CreateHost(NoSettings);
-        using var factory = CreateFactory(host);
+        await using var host = CreateHost(NoSettings);
+        await using var factory = CreateFactory(host);
         var client = CreateClient(factory);
 
         using var response = await client.GetAsync(UsagePath);
@@ -285,7 +285,7 @@ public class TenantUsageTests
         // The default one-minute flush interval means only the final flush at the host's stop writes the ledger. The
         // factory shares its in-memory database with the host it derives, so the parent factory reads what the stopped
         // host added.
-        using var host = CreateHost(NoSettings);
+        await using var host = CreateHost(NoSettings);
         var recordingHost = host.WithWebHostBuilder(_ => { });
         var client = CreateClient(recordingHost);
         for (var i = 0; i < 3; ++i)

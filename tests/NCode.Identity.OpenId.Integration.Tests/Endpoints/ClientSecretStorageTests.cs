@@ -23,7 +23,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PostSecret_ForAClientThatComparesItsSecret_StoresOnlyAVerifierAndRevealsTheSecretOnce()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -72,7 +72,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PostSecret_ForAClientSecretJwtClient_StoresASecretThatKeysTheClientAssertion()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -106,7 +106,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PatchSettings_WhenSwitchedToClientSecretJwt_IssuesASecretThatKeysTheAssertionAndRevealsItOnce()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -168,7 +168,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PatchSettings_WhenSwitchedAwayFromClientSecretJwt_StoresTheSecretAsAVerifier()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -226,7 +226,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PatchSettings_WhenTheMethodIsUnchanged_IssuesNoSecret()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -254,7 +254,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task PatchTenantSettings_WhenTheTenantsMethodChanges_KeepsEveryStoredClientsMethod()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -313,7 +313,7 @@ public class ClientSecretStorageTests
     public async Task PostClient_WhenAComparedSecretWouldSignRequestObjects_RefusesTheSettings()
     {
         // A secret stored as a one-way verifier keys no HS256 request object. See ADR-1391.
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -345,7 +345,7 @@ public class ClientSecretStorageTests
     [Fact]
     public async Task BootstrapAdministrator_IsStoredAsAVerifierOfItsConfiguredSecret()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

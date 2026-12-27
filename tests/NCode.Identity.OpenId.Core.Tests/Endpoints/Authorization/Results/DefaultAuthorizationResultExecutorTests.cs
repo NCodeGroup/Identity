@@ -105,7 +105,7 @@ public class DefaultAuthorizationResultExecutorTests : BaseTests
     )
     {
         var httpContext = new DefaultHttpContext();
-        using var body = new MemoryStream();
+        await using var body = new MemoryStream();
         httpContext.Response.Body = body;
 
         await executor.ExecuteAsync(httpContext, result, cancellationToken);

@@ -9,10 +9,11 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class DefaultMasterKeyRewrapperTests : BaseTests
+public class DefaultMasterKeyRewrapperTests : BaseTests, IClassFixture<SecretKeyFactoryFixture>
 {
     private static SecretOwner Owner { get; } = SecretOwner.ForTenant("tenant-a").Normalize();
 
@@ -29,8 +30,11 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     private EphemeralKeyWrapper OldProvider { get; } = new();
     private EphemeralKeyWrapper NewProvider { get; } = new();
 
-    public DefaultMasterKeyRewrapperTests()
+    private ISecretKeyFactory SecretKeyFactory { get; }
+
+    public DefaultMasterKeyRewrapperTests(SecretKeyFactoryFixture fixture)
     {
+        SecretKeyFactory = fixture.SecretKeyFactory;
         Catalog = CreateStrictMock<IKeyWrapperCatalog>();
         StoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         Parents = CreateStrictMock<ISecretOwnerParentResolver>();
@@ -53,11 +57,15 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         }
     }
 
-    private static RecoveryKeyWrapper CreateRecovery(bool configured) =>
+    private RecoveryKeyWrapper CreateRecovery(bool configured) =>
         configured
-            ? RecoveryKeyWrapper.FromPem(RecoveryPair.ExportSubjectPublicKeyInfoPem())
+            ? RecoveryKeyWrapper.FromPem(
+                SecretKeyFactory,
+                RecoveryPair.ExportSubjectPublicKeyInfoPem()
+            )
             : new RecoveryKeyWrapper(
-                Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions())
+                Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions()),
+                SecretKeyFactory
             );
 
     private void SetupOldProvider() =>
@@ -73,6 +81,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
             Parents.Object,
             StoreManagerFactory.Object,
             recovery,
+            SecretKeyFactory,
             NullLogger<DefaultMasterKeyRewrapper>.Instance
         );
 
@@ -182,7 +191,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
             .Setup(x => x.GetReferenced(Referenced.Name))
             .Returns(Referenced)
             .Verifiable();
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var created = await new MasterKeyFactory(creatorCatalog.Object, recovery, Time).CreateAsync(
             Owner,
             version,
@@ -312,7 +321,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_MovesTheRootWrapToTheConfiguredProviderAndKeepsTheMaterial()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         var originalRootKeyId = row.RootKeyId;
         SetupOldProvider();
@@ -338,7 +347,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_WithARecoveryKeyConfigured_ReplacesTheRecoveryCopy()
     {
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(
             CreateRecovery(configured: false),
             version: 1,
@@ -359,10 +368,10 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_WithoutARecoveryKey_LeavesTheExistingRecoveryCopy()
     {
-        using var creatingRecovery = CreateRecovery(configured: true);
+        var creatingRecovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(creatingRecovery, version: 1, CancellationToken.None);
         var copy = row.RecoveryWrappedKey;
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         SetupOldProvider();
         SetupNewProvider();
         SetupList(row);
@@ -376,7 +385,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_RecoveryOnly_ReplacesTheRecoveryCopyAndKeepsTheRootWrap()
     {
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(
             CreateRecovery(configured: false),
             version: 1,
@@ -398,7 +407,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_RecoveryOnlyWithoutARecoveryKey_ThrowsBeforeReadingAnyRow()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await CreateRewrapper(recovery)
@@ -409,7 +418,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_WithTheRecoveryPrivateKey_UnwrapsFromTheRecoveryCopy()
     {
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
 
         // The root provider that wrapped the row is unavailable: only the recovery copy unwraps it.
@@ -429,7 +438,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_WithTheRecoveryPrivateKeyOfAnotherKey_CountsTheRowFailed()
     {
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupList(row);
         using var other = RSA.Create(3072);
@@ -443,7 +452,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_DryRun_WritesNothingAndCountsVerified()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         var rootWrapped = row.RootWrappedKey;
         SetupOldProvider();
@@ -459,7 +468,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_AKeyCheckMismatch_CountsTheRowFailed()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var good = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         var bad = await CreateRowAsync(recovery, version: 2, CancellationToken.None);
         var tampered = new PersistedMasterKey
@@ -487,7 +496,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_AConflict_ReadsTheRowAgainAndRetries()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupOldProvider();
         SetupNewProvider();
@@ -517,7 +526,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_ConflictsOnEveryAttempt_StopsAfterThreeAttemptsAndCountsTheRowFailed()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupOldProvider();
         SetupNewProvider();
@@ -568,7 +577,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_AVanishedRowAfterAConflict_CountsAsExaminedOnly()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupOldProvider();
         SetupNewProvider();
@@ -594,7 +603,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_ARowDestroyedDuringTheRun_CountsAsExaminedOnly()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupOldProvider();
         SetupNewProvider();
@@ -620,7 +629,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_AnUpdateThatFailsWhileTheRowExists_CountsTheRowFailed()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         SetupOldProvider();
         SetupNewProvider();
@@ -646,7 +655,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_WithoutAnOwner_PagesEveryRow()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var first = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         var second = await CreateRowAsync(recovery, version: 2, CancellationToken.None);
         SetupOldProvider();
@@ -698,7 +707,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_ADeploymentRootedRowOfABoundOwner_MovesUnderTheOwnerRootKeyAndLosesItsRecoveryCopy()
     {
-        using var recoveryAtCreation = CreateRecovery(configured: true);
+        var recoveryAtCreation = CreateRecovery(configured: true);
         var row = await CreateRowAsync(recoveryAtCreation, version: 1, CancellationToken.None);
         Assert.NotNull(row.RecoveryWrappedKey);
         OwnerRootKey = CreateOwnerRootKey();
@@ -706,7 +715,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupReferenced();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -731,7 +740,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         var rootWrapped = row.RootWrappedKey;
         OwnerRootKey = CreateOwnerRootKey();
         SetupList(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: nonconformingOnly), CancellationToken.None);
@@ -752,7 +761,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         OwnerRootKey = CreateOwnerRootKey();
         SetupGetReferenced();
         SetupList(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(dryRun: true), CancellationToken.None);
@@ -809,7 +818,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
             )
             .Returns(new ValueTask<IReadOnlyList<PersistedMasterKey>>([current]))
             .Verifiable();
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery).RewrapAsync(Request(), CancellationToken.None);
 
@@ -842,7 +851,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
             .Returns(new ValueTask<IReadOnlyList<PersistedMasterKey>>([row]))
             .Verifiable();
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -878,7 +887,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
             .Returns(new ValueTask<IReadOnlyList<PersistedMasterKey>>([row]))
             .Verifiable();
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -914,7 +923,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupNewProvider();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -939,7 +948,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupNewProvider();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -961,7 +970,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupNewProvider();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(
@@ -976,7 +985,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_RecoveryOnlyOnAnOwnerRootedRowWithARecoveryCopy_RemovesTheCopyAndKeepsTheRootWrap()
     {
-        using var recoveryAtCreation = CreateRecovery(configured: true);
+        var recoveryAtCreation = CreateRecovery(configured: true);
         var row = await CreateOwnerRootedRowAsync(
             version: 1,
             rootKey: null,
@@ -989,7 +998,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupGetReferenced();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(recoveryOnly: true), CancellationToken.None);
@@ -1010,7 +1019,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         );
         OwnerRootKey = CreateOwnerRootKey();
         SetupList(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(recoveryOnly: true), CancellationToken.None);
@@ -1021,7 +1030,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_RecoveryOnlyOnADeploymentRootedRowOfAnOwnerRootedOwner_KeepsTheRecoveryCopy()
     {
-        using var recoveryAtCreation = CreateRecovery(configured: true);
+        var recoveryAtCreation = CreateRecovery(configured: true);
         var row = await CreateRowAsync(recoveryAtCreation, version: 1, CancellationToken.None);
         row.RecoveryWrappedKey = "stale";
         var rootWrapped = row.RootWrappedKey;
@@ -1029,7 +1038,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupOldProvider();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(recoveryOnly: true), CancellationToken.None);
@@ -1045,7 +1054,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_RecoveryOnlyOnADeploymentRootedRowWithoutARecoveryCopyOfAnOwnerRootedOwner_WritesTheRecoveryCopy()
     {
-        using var recoveryAtCreation = CreateRecovery(configured: false);
+        var recoveryAtCreation = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recoveryAtCreation, version: 1, CancellationToken.None);
         Assert.Null(row.RecoveryWrappedKey);
         Assert.Null(row.RecoveryKeyId);
@@ -1054,7 +1063,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupOldProvider();
         SetupList(row);
         SetupSave(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(recoveryOnly: true), CancellationToken.None);
@@ -1069,7 +1078,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_NonconformingOnlyOfAConformingDeploymentRootedRow_UnwrapsNothing()
     {
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         OwnerRootKey = null;
         SetupList(row);
@@ -1083,12 +1092,12 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_AnOwnerRootKeyThatIsUnavailable_CountsANonconformingRowFailed()
     {
-        using var recoveryAtCreation = CreateRecovery(configured: false);
+        var recoveryAtCreation = CreateRecovery(configured: false);
         var row = await CreateRowAsync(recoveryAtCreation, version: 1, CancellationToken.None);
         OwnerRootKey = CreateOwnerRootKey(OwnerRootKeyStates.Unavailable);
         SetupOldProvider();
         SetupList(row);
-        using var recovery = CreateRecovery(configured: false);
+        var recovery = CreateRecovery(configured: false);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(Request(nonconformingOnly: true), CancellationToken.None);
@@ -1099,7 +1108,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
     [Fact]
     public async Task Rewrap_ATeamWithItsDescendants_RewrapsOnlyTheRowsOfTheOwnersUnderIt()
     {
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
         var row = await CreateRowAsync(recovery, version: 1, CancellationToken.None);
         var other = new PersistedMasterKey
         {
@@ -1162,7 +1171,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupKeyPage(maxRootKeyReads: 2, teamKey, row);
         SetupSave(row);
         SetupOwnerPage(Owner);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(
@@ -1196,7 +1205,7 @@ public class DefaultMasterKeyRewrapperTests : BaseTests
         SetupKeyPage(maxRootKeyReads: 2, teamKey, row);
         SetupOwnerPage(Owner);
         SetupList(row);
-        using var recovery = CreateRecovery(configured: true);
+        var recovery = CreateRecovery(configured: true);
 
         var result = await CreateRewrapper(recovery)
             .RewrapAsync(

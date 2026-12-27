@@ -47,7 +47,7 @@ public class DefaultContinueRefusalServiceTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.Continue,
-            GrantKey = State,
+            HashedKey = State,
         };
 
         MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();

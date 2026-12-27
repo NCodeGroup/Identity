@@ -58,7 +58,7 @@ internal class DefaultOpenIdClientResolver(
         var expiredCount = 0;
         foreach (var secret in secrets)
         {
-            if (secret.ExpiresWhen <= now)
+            if (secret.IsExpired(now))
             {
                 expiredCount++;
             }
@@ -72,7 +72,7 @@ internal class DefaultOpenIdClientResolver(
         var unexpired = new List<PersistedSecret>(secrets.Count - expiredCount);
         foreach (var secret in secrets)
         {
-            if (secret.ExpiresWhen > now)
+            if (!secret.IsExpired(now))
             {
                 unexpired.Add(secret);
             }

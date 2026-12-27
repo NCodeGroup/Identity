@@ -44,7 +44,7 @@ public class ManagementCallerAuthenticationTests
     [InlineData("/api/me/tenants")]
     public async Task GetCaller_WithoutAToken_IsAnUnauthorizedProblem(string path)
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(path);
@@ -60,7 +60,7 @@ public class ManagementCallerAuthenticationTests
         const string redirectUri = "https://client.example/callback";
         const string userName = "it-revoked-session-user";
         const string password = "it-revoked-session-password";
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         await factory.SeedLocalAccountAsync(userName, password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [redirectUri], CancellationToken.None);
         using var caller = await factory.CreateManagementUserClientAsync(
@@ -118,8 +118,8 @@ public class ManagementCallerAuthenticationTests
         string path
     )
     {
-        using var factory = new BootstrapAdminApplicationFactory();
-        using var anotherSchemeFactory = WithAnotherDefaultScheme(factory);
+        await using var factory = new BootstrapAdminApplicationFactory();
+        await using var anotherSchemeFactory = WithAnotherDefaultScheme(factory);
         using var client = anotherSchemeFactory.CreateClient();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, path);

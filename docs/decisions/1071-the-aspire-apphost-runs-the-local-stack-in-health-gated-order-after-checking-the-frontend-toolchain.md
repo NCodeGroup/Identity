@@ -44,8 +44,10 @@ runtime (Docker or Podman) for Postgres and Valkey.
 
 ### The resource graph
 
-- `postgres` with the `openiddb` database ([ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)),
-  `valkey` and the `migrations` worker.
+- `postgres` with the `openiddb` database
+  ([ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)),
+  `valkey`, the coordination provider (`resp`) that `api`, `conformanceapi` and `console` share, each as a node of its
+  own, and the `migrations` worker.
 - `api`, the reference OP, on `https://localhost:5001` and `http://localhost:5000`.
 - `conformanceapi`, a second OP under the `ConformanceAspire` launch profile, on `https://localhost:5003` and
   `http://localhost:5002`.
@@ -58,9 +60,9 @@ runtime (Docker or Podman) for Postgres and Valkey.
 
 Ordering waits on health, not on process start. `api`, `conformanceapi` and `console` declare
 `WithHttpHealthCheck("/health/ready")`, the host's readiness endpoint, which runs every check tagged
-`HealthCheckTags.Readiness`. The OPs `WaitFor(valkey)` and `WaitForCompletion(migrations)`; `console` and `playground`
-`WaitFor(api)`; `conformance` `WaitFor(conformanceapi)`. Aspire holds a dependent resource until the health check
-returns `200`, which removes the surface-before-API race.
+`HealthCheckTags.Readiness`. `api`, `conformanceapi` and `console` `WaitFor(valkey)`, and the OPs
+`WaitForCompletion(migrations)`; `console` and `playground` `WaitFor(api)`; `conformance` `WaitFor(conformanceapi)`.
+Aspire holds a dependent resource until the health check returns `200`, which removes the surface-before-API race.
 
 ### Fixed, un-proxied ports
 

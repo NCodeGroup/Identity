@@ -110,7 +110,7 @@ public class OpenIdClientEndToEndTests
         using var rsa = RSA.Create(2048);
         var jwks = BuildJwks(rsa);
 
-        using var factory = new HostApplicationFactory { ClientJwksResponder = _ => jwks };
+        await using var factory = new HostApplicationFactory { ClientJwksResponder = _ => jwks };
         await factory.SeedConfidentialClientWithJwksUriAsync(
             clientId,
             JwksUri,
@@ -158,7 +158,7 @@ public class OpenIdClientEndToEndTests
     {
         const string clientId = "e2e-secret-post-client";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             clientId,
             ClientSecret,
@@ -186,7 +186,7 @@ public class OpenIdClientEndToEndTests
     {
         const string clientId = "e2e-revoke-client";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             clientId,
             ClientSecret,
@@ -226,7 +226,7 @@ public class OpenIdClientEndToEndTests
     [Fact]
     public async Task GetSigningKeysAsync_Provider_ReturnsKeys()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         await using var provider = CreateClientProvider(factory, CreateSecretKey);
 

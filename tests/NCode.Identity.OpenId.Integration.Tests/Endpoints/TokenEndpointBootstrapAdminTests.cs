@@ -18,7 +18,7 @@ public class TokenEndpointBootstrapAdminTests
     public async Task PostToken_WithConfiguredBootstrapAdmin_SelfSeedsAndIssuesGlobalAdminToken()
     {
         // The bootstrap credential is supplied out of band (ADR-1044); nothing is pre-seeded.
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
 
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
@@ -56,7 +56,7 @@ public class TokenEndpointBootstrapAdminTests
     {
         // The bootstrap client registers client_secret_basic itself, so a platform-wide default for clients that register
         // no method does not change how it authenticates.
-        using var factory = new BootstrapAdminApplicationFactory(
+        await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:token_endpoint_auth_method"] = OpenIdProtocol
@@ -80,7 +80,7 @@ public class TokenEndpointBootstrapAdminTests
     {
         // The bootstrap client registers client_secret_basic, which the platform's ceiling excludes, so the seed refuses
         // to store a client the tenant could never serve.
-        using var factory = new BootstrapAdminApplicationFactory(
+        await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:token_endpoint_auth_methods_supported:0"] =
@@ -103,7 +103,7 @@ public class TokenEndpointBootstrapAdminTests
     [Fact]
     public async Task PostToken_WhenBootstrapNotConfigured_DoesNotIssueTokenForBootstrapClient()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
@@ -119,7 +119,7 @@ public class TokenEndpointBootstrapAdminTests
     [Fact]
     public async Task PostToken_WhenBootstrapClientHasStaleSecret_HealsAndIssuesToken()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
 
         // Stage the bootstrap client with a secret that does not match configuration (as a prior run's now-unusable
         // master keys would leave it). The provisioning pass on the first token request must heal it to the

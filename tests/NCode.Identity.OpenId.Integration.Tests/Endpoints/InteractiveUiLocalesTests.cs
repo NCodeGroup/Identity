@@ -114,7 +114,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Authorize_WhenTheRequestPrefersASupportedLocale_TheLoginPageRendersInIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         using var client = CreateClient(factory);
@@ -137,7 +137,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Authorize_WhenTheRequestPrefersAnUnsupportedLocale_NeverFailsAndRendersTheDefault()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         using var client = CreateClient(factory);
@@ -159,7 +159,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Authorize_WhenTheRequestListsLocalesInOrder_RendersTheFirstSupportedOne()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         using var client = CreateClient(factory);
@@ -185,7 +185,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Authorize_WhenTheTenantSupportsNoLocaleInParticular_RendersAnyServedLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -205,7 +205,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task GetLoginPage_WhenTheTenantSetsADefaultLocale_RendersInItWithoutAPreference()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object> { [OpenIdSettingNames.DefaultUiLocale] = "es" },
             CancellationToken.None
@@ -227,7 +227,7 @@ public class InteractiveUiLocalesTests
     public async Task GetLoginPage_WhenTheTenantSupportsOnlyALaterRegisteredLocale_RendersInItWithoutAPreference()
     {
         // The advertised set bounds the fallback too, so the page never renders in a locale the tenant left out.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object>
             {
@@ -251,7 +251,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task GetLoginPage_WhenOnlyTheUserAgentStatesALanguage_RendersInItWhenSupported()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -268,7 +268,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task PostLogin_WhenTheCredentialsAreWrong_RedirectsBackInTheSameLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -310,7 +310,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task PostLogin_WhenACredentialIsMissing_RedirectsBackInTheSameLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -337,7 +337,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task PostConsent_WhenNoSessionExists_RedirectsToTheLoginPageInTheSameLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -364,7 +364,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task PostConsent_WhenTheReturnUrlIsMissing_RedirectsToTheLoginPageInTheSameLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         using var client = CreateClient(factory);
@@ -420,7 +420,7 @@ public class InteractiveUiLocalesTests
         string expectedMessage
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -438,7 +438,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task GetAuthorize_WhenTheRequestIsRefusedAndPrefersASupportedLocale_TheErrorPageRendersInIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -464,7 +464,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Authorize_WhenConsentIsRequiredAndTheRequestPrefersASupportedLocale_TheConsentPageRendersInIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientWithSettingsAsync(
@@ -505,7 +505,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task EndSession_WhenTheRequestPrefersASupportedLocale_TheConfirmationPageRendersInIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         using var client = CreateClient(factory);
@@ -540,7 +540,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task PostLogoutConfirmation_WhenTheEndUserDeclines_ReturnsToTheAccountPageInTheSameLocale()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         using var client = CreateClient(factory);
@@ -587,7 +587,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task GetAccountPage_WhenAnonymousAndTheRequestCarriesALocale_RedirectsToTheLoginPageInIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -608,7 +608,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Discovery_WhenTheTenantSupportsLocales_AdvertisesThem()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(EnglishAndFrench, CancellationToken.None);
         using var client = CreateClient(factory);
 
@@ -629,7 +629,7 @@ public class InteractiveUiLocalesTests
     [Fact]
     public async Task Discovery_WhenTheTenantSupportsNoLocaleInParticular_AdvertisesNone()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = CreateClient(factory);
 
         using var response = await client.GetAsync("/.well-known/openid-configuration");

@@ -12,7 +12,7 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce the unique index that keeps the platform to one row.
-public sealed class PlatformStoreMirrorTests : IDisposable
+public sealed class PlatformStoreMirrorTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
@@ -38,11 +38,13 @@ public sealed class PlatformStoreMirrorTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private static PersistedPlatformSettings CreateSettings(string settingsJson) =>

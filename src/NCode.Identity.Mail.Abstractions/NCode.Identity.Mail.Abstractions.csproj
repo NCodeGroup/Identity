@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Mail</RootNamespace>
+        <Description>The contracts of NCode.Identity's outbound mail: the sender (IMailSender), the composer that builds a message from its model (IMailComposer), the transport (IMailTransport) and its registration, the message model (MailMessage, MailAddress, MailContent, MailAttachment, MailHeader, priority and importance), and the MailLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -1199,6 +1199,7 @@ NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.AddAsync<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload> grant, System.DateTimeOffset createdWhen, System.TimeSpan? lifetime, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.ConsumeOnceOrDefault<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>?>
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.CreateGrantId(string! tenantId, string! grantType, string! grantKey) -> NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId
+NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.CreateGrantId(string! tenantId, string! grantType, NCode.Buffers.Secret<char>! grantKey) -> NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.GetOrDefaultAsync<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>?>
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.SetRevokedOnceAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.DateTimeOffset revokedWhen, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.RevokeSessionOnceAsync<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.DateTimeOffset revokedWhen, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>?>
@@ -1262,10 +1263,10 @@ NCode.Identity.OpenId.Authentication.ResourceServers.ResourceServerCredentialRes
 NCode.Identity.OpenId.Authentication.ResourceServers.ResourceServerCredentialResolution.ResourceServers.init -> void
 NCode.Identity.OpenId.Authentication.ResourceServers.ResourceServerCredentialResolution.Single.get -> NCode.Identity.OpenId.Authentication.ResourceServers.ResolvedResourceServer?
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId
-NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.GrantKey.get -> string!
-NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.GrantKey.init -> void
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.GrantType.get -> string!
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.GrantType.init -> void
+NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.HashedKey.get -> string!
+NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.HashedKey.init -> void
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.PersistedGrantId() -> void
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.TenantId.get -> string!
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId.TenantId.init -> void

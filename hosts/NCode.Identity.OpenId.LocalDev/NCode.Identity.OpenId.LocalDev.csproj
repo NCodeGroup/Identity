@@ -29,6 +29,7 @@
         <PackageReference Include="Aspire.Hosting.PostgreSQL" />
         <PackageReference Include="Aspire.Hosting.Valkey" />
         <PackageReference Include="NCode.Buffers" />
+        <PackageReference Include="NCode.Jose.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>

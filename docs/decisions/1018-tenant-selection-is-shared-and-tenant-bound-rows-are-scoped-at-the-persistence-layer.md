@@ -192,11 +192,11 @@ The policy applies to every query of the runtime role, one that calls `IgnoreQue
   package makes that one call, tested over a real `IdentityDbContext` model, while the adapter stays store-agnostic. The
   store stamps `TenantId` on create and treats a user of another tenant as not found, so one tenant's `alice` and
   another's are different users.
-- **BFF client members.** A member of the `bff:clients` index is the UTC day of a session's absolute expiry and the
-  client's digest, `<yyyy-MM-dd>:<digest>`, so the index names a client only by a digest. Every replica reads the same
-  members. Each member has a record, `bff:client-member:<member>`, that holds the plaintext client and expires with the
-  member, and retirement reads one value per member and no session. It leaves out the clients that its frontends are
-  configured as, and a member whose value is missing or holds another client expires on its own.
+- **BFF client members.** An entry of the `bff:clients` index has the UTC day of a session's absolute expiry and the
+  client's digest, `<yyyy-MM-dd>:<digest>`, as its last key segment, so the keys name a client only by a digest, and
+  holds the plaintext client as its value, expiring at the end of that day. Every replica reads the same entries, and
+  retirement reads the entries and no session. It leaves out the clients that its frontends are configured as, and an
+  entry that is malformed or holds another client expires on its own.
 
 ## Options considered
 
@@ -248,8 +248,8 @@ The policy applies to every query of the runtime role, one that calls `IgnoreQue
   cost of one round trip before the first command after the connection opens and one before a command under another
   ambient state. Outside an explicit transaction, EF Core opens the connection for each query and each `SaveChanges`,
   so each of them pays one.
-- A tenant's Identity users and local accounts are isolated like every other tenant child, and the `bff:clients`
-  members name each client only by a digest.
+- A tenant's Identity users and local accounts are isolated like every other tenant child, and the keys of the
+  `bff:clients` entries name each client only by a digest.
 
 ## References
 

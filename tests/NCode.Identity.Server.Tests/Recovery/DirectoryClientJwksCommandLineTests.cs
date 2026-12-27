@@ -126,7 +126,7 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
         Environment.SetEnvironmentVariable(variable, pemFile);
         try
         {
-            using var output = new StringWriter();
+            await using var output = new StringWriter();
             var exitCode = await DirectoryClientJwksCommandLine.RunStandaloneAsync(
                 ["directory-client-jwks", "--key-ring", keyRing],
                 output,
@@ -197,8 +197,8 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
     [Fact]
     public async Task RunAsync_InvalidArguments_ReturnsTwoAndWritesNothing()
     {
-        using var services = CreateServices(null, KeyRingName);
-        using var output = new StringWriter();
+        await using var services = CreateServices(null, KeyRingName);
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks", "--other")
             .RunAsync(services, output, CancellationToken.None);
@@ -210,8 +210,8 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
     [Fact]
     public async Task RunAsync_NoKeyRingNamed_ReturnsTwoAndWritesNothing()
     {
-        using var services = CreateServices(null, configuredKeyRing: null);
-        using var output = new StringWriter();
+        await using var services = CreateServices(null, configuredKeyRing: null);
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks")
             .RunAsync(services, output, CancellationToken.None);
@@ -225,8 +225,8 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
     {
         var keyRingProvider = CreateStrictMock<IClientKeyRingProvider>();
         keyRingProvider.Setup(x => x.HasKeyRing("missing")).Returns(false).Verifiable();
-        using var services = CreateServices(keyRingProvider.Object, null);
-        using var output = new StringWriter();
+        await using var services = CreateServices(keyRingProvider.Object, null);
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks", "--key-ring", "missing")
             .RunAsync(services, output, CancellationToken.None);
@@ -240,7 +240,7 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
     {
         using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var rsa = RSA.Create(2048);
-        using var bootstrap = CreateServices(null, null);
+        await using var bootstrap = CreateServices(null, null);
         var factory = bootstrap.GetRequiredService<ISecretKeyFactory>();
         SecretKey[] keys =
         {
@@ -252,8 +252,8 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
             ),
         };
         var keyRingProvider = CreateKeyRingProvider(bootstrap, keys);
-        using var services = CreateServices(keyRingProvider.Object, KeyRingName);
-        using var output = new StringWriter();
+        await using var services = CreateServices(keyRingProvider.Object, KeyRingName);
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks")
             .RunAsync(services, output, CancellationToken.None);
@@ -277,10 +277,10 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
     [Fact]
     public async Task RunAsync_TheOptionNamesTheKeyRing_OverridesTheConfiguredOne()
     {
-        using var bootstrap = CreateServices(null, null);
+        await using var bootstrap = CreateServices(null, null);
         var keyRingProvider = CreateKeyRingProvider(bootstrap);
-        using var services = CreateServices(keyRingProvider.Object, "other");
-        using var output = new StringWriter();
+        await using var services = CreateServices(keyRingProvider.Object, "other");
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks", "--key-ring", KeyRingName)
             .RunAsync(services, output, CancellationToken.None);
@@ -298,8 +298,8 @@ public class DirectoryClientJwksCommandLineTests : BaseTests
             .Setup(x => x.HasKeyRing(KeyRingName))
             .Throws(new InvalidOperationException("The key ring is unreadable."))
             .Verifiable();
-        using var services = CreateServices(keyRingProvider.Object, KeyRingName);
-        using var output = new StringWriter();
+        await using var services = CreateServices(keyRingProvider.Object, KeyRingName);
+        await using var output = new StringWriter();
 
         var exitCode = await Parse("directory-client-jwks")
             .RunAsync(services, output, CancellationToken.None);

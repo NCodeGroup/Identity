@@ -11,7 +11,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
-public sealed class InteractiveSurfacePathsTests : IDisposable
+public sealed class InteractiveSurfacePathsTests : IDisposable, IAsyncLifetime
 {
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private Mock<ITenantResolver> MockTenantResolver { get; }
@@ -30,8 +30,14 @@ public sealed class InteractiveSurfacePathsTests : IDisposable
 
     public void Dispose()
     {
-        ServiceProvider.Dispose();
         MockRepository.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private void SetupTenantRoute(string tenantRoute) =>

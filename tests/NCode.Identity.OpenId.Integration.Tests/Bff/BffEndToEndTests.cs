@@ -48,7 +48,7 @@ public class BffEndToEndTests
     [Fact]
     public async Task Login_WithUserInfoLoad_CreatesTheSessionWithTheUserInfoClaims()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
         var coordination = BffTestHost.CreateCoordinationState();
         var exchanges = new ConcurrentQueue<RecordedHttpExchange>();
@@ -92,7 +92,7 @@ public class BffEndToEndTests
     [Fact]
     public async Task Login_WithSignedUserInfo_ValidatesTheJwtAndCreatesTheSession()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedAsync(
             factory,
             new Dictionary<string, object>
@@ -143,7 +143,7 @@ public class BffEndToEndTests
         var dpopKmsKeyId = kms.AddKey(ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
         string? jwks = null;
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             ClientJwksResponder = _ =>
                 jwks ?? throw new InvalidOperationException("The BFF's key set is not ready."),
@@ -293,7 +293,7 @@ public class BffEndToEndTests
     [Fact]
     public async Task Login_ThenUserAndApi_Succeed()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
         var coordination = BffTestHost.CreateCoordinationState();
         await using var host = await BffTestHost.StartAsync(
@@ -393,7 +393,7 @@ public class BffEndToEndTests
     [Fact]
     public async Task Login_WithAForgedHost_RedirectsToTheConfiguredCallback()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedAsync(factory, settings: NoSettings, CancellationToken.None);
         var coordination = BffTestHost.CreateCoordinationState();
         await using var host = await BffTestHost.StartAsync(

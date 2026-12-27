@@ -11,7 +11,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.GlobalDirectory;
 
-public sealed class DefaultPostCommitCommandSenderTests : BaseTests
+public sealed class DefaultPostCommitCommandSenderTests : BaseTests, IAsyncLifetime
 {
     private static TeamChangedCommand Command { get; } = new("team-1", true);
 
@@ -33,14 +33,11 @@ public sealed class DefaultPostCommitCommandSenderTests : BaseTests
         Sender = new DefaultPostCommitCommandSender(serviceScopeFactory, TimeProvider);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            ServiceProvider.Dispose();
-        }
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private ValueTask SendAsync(CancellationToken cancellationToken) =>

@@ -222,7 +222,7 @@ public class PushedAuthorizationEndpointTests(HostApplicationFactory factory)
         // The PAR endpoint authenticates the client, and a client registered as confidential never authenticates as
         // public by omitting its credentials.
         const string confidentialClientId = "it-par-confidential";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             confidentialClientId,
             "par-client-secret",

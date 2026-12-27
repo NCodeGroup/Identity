@@ -590,14 +590,14 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -681,14 +681,14 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -748,14 +748,14 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)
@@ -819,14 +819,14 @@ public sealed class GrantApiEndpointHandlerTests : IDisposable
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-            GrantKey = token,
+            HashedKey = token,
         };
         MockPersistedGrantService
             .Setup(x =>
                 x.CreateGrantId(
                     TenantId,
                     OpenIdConstants.PersistedGrantTypes.InitialAccessToken,
-                    token
+                    tokenSecret
                 )
             )
             .Returns(grantId)

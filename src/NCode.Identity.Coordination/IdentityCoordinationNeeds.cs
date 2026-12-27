@@ -68,10 +68,24 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.session", Primitives.Record);
 
     /// <summary>
-    /// Gets the need that sessions are found by the provider's <c>sid</c> or <c>sub</c> for back-channel logout.
+    /// Gets the need that sessions are found by the provider's <c>sid</c> or <c>sub</c> for back-channel logout, and by
+    /// their client for retirement, by listing the records of an index, which hold any number of entries.
     /// </summary>
     public static FeatureRequirement SessionIndex { get; } =
-        Linearizable("identity.session-index", Primitives.Set);
+        Linearizable("identity.session-index", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that a session's record and its index entries are written together and removed together, or not at
+    /// all, whichever partitions their keys belong to.
+    /// </summary>
+    public static FeatureRequirement SessionWrite { get; } =
+        new(
+            "identity.session-write",
+            Primitives.Transaction,
+            Guarantees.LinearizableUntilFailover,
+            Guarantees.ServerClock,
+            Guarantees.AtomicAcrossPartitions
+        );
 
     /// <summary>
     /// Gets the need that a refresh token is presented at most once across nodes.
@@ -147,6 +161,7 @@ public static class IdentityCoordinationNeeds
         TenantTransferKey,
         Session,
         SessionIndex,
+        SessionWrite,
         RefreshTokenLease,
         RateLimit,
         PeriodicPass,

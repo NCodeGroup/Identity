@@ -39,11 +39,12 @@ that carries its committed load and spot capacity for headroom.**
    over several Graviton families and sizes with the price-capacity-optimized strategy. Karpenter's interruption
    handling drains a reclaimed node within the two-minute notice, which the chart's pre-stop wait and grace period fit.
    Topology spread and pod disruption budgets keep each cell at its replica count.
-3. **Data.** RDS for PostgreSQL Multi-AZ and ElastiCache Serverless for Valkey, both through the chart's connection
-   parts
-   ([ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md),
-   [ADR-1510](1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md)).
-   Nothing stateful runs on spot.
+3. **Data.** RDS for PostgreSQL Multi-AZ through the chart's connection parts
+   ([ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
+   and ElastiCache Serverless for Valkey as the coordination provider, through the chart's coordination parts from the
+   Secret that holds its endpoint and its user's password, so no connection string built by hand copies the password
+   ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)). Nothing
+   stateful runs on spot.
 4. **Ingress.** A Network Load Balancer through the AWS Load Balancer Controller, with IP targets, PROXY protocol v2,
    TLS passed through to Traefik and a deregistration delay under two minutes.
 5. **Keys and secrets.** KMS in the cell's region through EKS Pod Identity. Secrets reach the cluster through
@@ -93,8 +94,8 @@ that carries its committed load and spot capacity for headroom.**
   the chart's routing to its HTTPS-only pods.
 - [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md):
   the PostgreSQL connection's parts.
-- [ADR-1510](1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md):
-  the Valkey connection's parts.
+- [ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md): the
+  coordination provider and the Secret of its connection or its parts.
 - [ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md): moving a tenant
   between cells.
 - [ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md):

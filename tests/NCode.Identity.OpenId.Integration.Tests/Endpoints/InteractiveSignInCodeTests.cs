@@ -216,7 +216,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLogin_WhenTheSecondFactorIsRequired_RedirectsToTheCodePageWithoutASession()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -225,7 +225,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var (location, pendingCookie, sessionCookie) = await SubmitPasswordAsync(
@@ -251,7 +251,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLogin_WhenTheConnectionRequiresTheSecondFactor_RedirectsToTheCodePageWithoutASession()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConnectionSettingsAsync(
             ConnectionDefaults.Name,
             new Dictionary<string, object> { [OpenIdSettingNames.EmailMfaRequired] = true },
@@ -264,7 +264,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var (location, pendingCookie, sessionCookie) = await SubmitPasswordAsync(
@@ -281,7 +281,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLogin_WhenNeitherTheTenantNorTheConnectionRequiresTheSecondFactor_SignsIn()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConnectionSettingsAsync(
             ConnectionDefaults.Name,
             new Dictionary<string, object> { [OpenIdSettingNames.EmailMfaRequired] = false },
@@ -294,7 +294,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var (location, pendingCookie, sessionCookie) = await SubmitPasswordAsync(
@@ -312,10 +312,10 @@ public class InteractiveSignInCodeTests
     public async Task PostLogin_WhenTheSecondFactorIsRequiredAndTheAccountHasNoAddress_RefusesTheSignIn()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         var (location, pendingCookie, sessionCookie) = await SubmitPasswordAsync(
@@ -334,7 +334,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLogin_WhenTheTenantAllowsNoMoreCodes_RedirectsToTheLoginPageWithTooManyCodes()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object>
             {
@@ -350,7 +350,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (firstLocation, _, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         Assert.Equal(LoginCodePath, firstLocation.AbsolutePath);
@@ -377,7 +377,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLoginCode_WithTheMailedCode_SignsInWithOtpAndMfa()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -386,7 +386,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (_, pendingCookie, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         var code = await ReadMailedCodeAsync(transport, CancellationToken.None);
@@ -413,7 +413,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLoginCode_WithTheMailedCode_MarksAnUnverifiedAddressVerified()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
@@ -422,7 +422,7 @@ public class InteractiveSignInCodeTests
             emailVerified: false,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (_, pendingCookie, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         var code = await ReadMailedCodeAsync(transport, CancellationToken.None);
@@ -443,7 +443,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLoginCode_WithAWrongCode_RedirectsWithInvalidCode()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -452,7 +452,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (_, pendingCookie, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         var code = await ReadMailedCodeAsync(transport, CancellationToken.None);
@@ -475,7 +475,7 @@ public class InteractiveSignInCodeTests
     public async Task PostSignInCode_WithoutTheAntiforgeryToken_IsRefusedAndCreatesNoSession()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -484,7 +484,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (_, pendingCookie, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         var code = await ReadMailedCodeAsync(transport, CancellationToken.None);
@@ -504,9 +504,9 @@ public class InteractiveSignInCodeTests
     public async Task PostLoginCode_WithoutAPendingSignIn_RedirectsToTheLoginPage()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
 
         using var response = await PostCodeAsync(
@@ -525,7 +525,7 @@ public class InteractiveSignInCodeTests
     public async Task PostLoginCode_Resend_MailsANewCode()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -534,7 +534,7 @@ public class InteractiveSignInCodeTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var (_, pendingCookie, _) = await SubmitPasswordAsync(client, CancellationToken.None);
         await ReadMailedCodeAsync(transport, CancellationToken.None);
@@ -596,7 +596,7 @@ public class InteractiveSignInCodeTests
     [Fact]
     public async Task PostToken_PasswordGrant_WhenTheSecondFactorIsRequired_IsRefused()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedSecondFactorRequiredAsync(factory, CancellationToken.None);
         await factory.SeedConfidentialClientAsync(
             ClientId,

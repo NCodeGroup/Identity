@@ -16,7 +16,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
-public sealed class InteractiveConsentChallengeHandlerTests : IDisposable
+public sealed class InteractiveConsentChallengeHandlerTests : IDisposable, IAsyncLifetime
 {
     private const string ContinueUrl = "https://op.example/acme/oauth2/continue?state=k";
 
@@ -39,8 +39,14 @@ public sealed class InteractiveConsentChallengeHandlerTests : IDisposable
 
     public void Dispose()
     {
-        ServiceProvider.Dispose();
         MockRepository.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private ConsentChallengeCommand CreateCommand(IReadOnlyList<string> uiLocales)

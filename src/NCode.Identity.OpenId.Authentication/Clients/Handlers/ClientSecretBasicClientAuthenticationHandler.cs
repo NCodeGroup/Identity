@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
 using NCode.Buffers;
 using NCode.Disposables;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
@@ -107,23 +108,13 @@ internal class ClientSecretBasicClientAuthenticationHandler(
     {
         var httpContext = openIdContext.Http;
 
-        var authorizationHeader = httpContext.Request.Headers.Authorization;
-        if (authorizationHeader.Count != 1)
+        const string scheme = "Basic";
+        var request = httpContext.Request;
+        if (!AuthorizationHeader.HasScheme(request, scheme))
             // not basic auth, let another handler try
             return ClientAuthenticationResult.Undefined;
 
-        var authorizationValue = authorizationHeader[0].AsMemory();
-        if (authorizationValue.IsEmpty)
-            // not basic auth, let another handler try
-            return ClientAuthenticationResult.Undefined;
-
-        const string prefix = "Basic ";
-        if (!authorizationValue.Span.StartsWith(prefix, StringComparison.Ordinal))
-            // not basic auth, let another handler try
-            return ClientAuthenticationResult.Undefined;
-
-        var encodedCredentials = authorizationValue[prefix.Length..].Trim();
-        if (encodedCredentials.IsEmpty)
+        if (!AuthorizationHeader.TryReadCredentials(request, scheme, out var encodedCredentials))
             // The client attempted Basic authentication but supplied no credentials; this is a failed
             // authentication (invalid_client), which RFC 6749 §5.2 requires be answered with a 401 challenge. A header
             // that carries no credential verifies nothing, so it is answered without a count against the limit of

@@ -52,7 +52,7 @@ public class DefaultCibaRequestServiceTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.Ciba,
-            GrantKey = AuthReqId,
+            HashedKey = AuthReqId,
         };
 
     private static SubjectAuthentication CreateSubject() =>

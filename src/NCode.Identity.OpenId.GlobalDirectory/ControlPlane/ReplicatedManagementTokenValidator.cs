@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management.ControlPlane;
 using NCode.Jose;
@@ -153,8 +154,8 @@ internal sealed class ReplicatedManagementTokenValidator(
         var issuer = CellOptions.ControlPlane.Issuer;
         if (
             string.IsNullOrEmpty(issuer)
-            || !ManagementAuthorizationHeader.TryReadToken(
-                httpContext,
+            || !AuthorizationHeader.TryReadToken(
+                httpContext.Request,
                 OpenIdProtocol.TokenTypes.DPoP,
                 out var token
             )

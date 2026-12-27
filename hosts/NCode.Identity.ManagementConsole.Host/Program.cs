@@ -6,9 +6,7 @@ using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Hardening;
 using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole;
-using NCode.Secrets.AwsKms;
-using NCode.Secrets.AzureKeyVault;
-using NCode.Secrets.GoogleCloudKms;
+using NCode.Identity.Secrets.RemoteKeys;
 
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or
 // developer-only startup logic does NOT belong here — put it in the owning package as an extension
@@ -24,22 +22,11 @@ var managementConsole = builder.Services.AddManagementConsole(builder.Configurat
 // provider cannot keep a guarantee one of NCode.Identity's needs requires (ADR-1554).
 builder.Services.AddIdentityCoordination(builder.Configuration, "management-console");
 
-// AWS KMS can hold the console's client, decryption and DPoP keys (KeyRings:{name}:RemoteKeys). The provider
-// reads each key where its ARN names, so it registers without a region and creates no key.
-managementConsole.IdentityBffBuilder.SecretsLibraryBuilder.AddAwsKmsRemoteKeyProvider(
-    builder.Configuration
-);
-
-// Azure Key Vault or Managed HSM can hold the console's client, decryption and DPoP keys
-// (KeyRings:{name}:RemoteKeys). The provider reads each key where its key identifier names, so it registers
-// without a vault URI and creates no key.
-managementConsole.IdentityBffBuilder.SecretsLibraryBuilder.AddAzureKeyVaultRemoteKeyProvider(
-    builder.Configuration
-);
-
-// Google Cloud KMS can hold the console's client, decryption and DPoP keys (KeyRings:{name}:RemoteKeys). The
-// provider reads each key where its key version name names, so it registers without a key ring and creates no key.
-managementConsole.IdentityBffBuilder.SecretsLibraryBuilder.AddGoogleCloudKmsRemoteKeyProvider(
+// AWS KMS, Azure Key Vault or Managed HSM, Google Cloud KMS, and the key ring of the operating system's key stores,
+// which reaches a TPM or an HSM, can hold the console's client, decryption and DPoP keys (KeyRings:{name}:RemoteKeys).
+// Each provider registers when its 'SecretProtection:RemoteKeyProviders:<Provider>' section exists, reads each key
+// where its key reference names, and creates no key.
+managementConsole.IdentityBffBuilder.SecretsLibraryBuilder.AddRemoteKeyProvidersIfConfigured(
     builder.Configuration
 );
 

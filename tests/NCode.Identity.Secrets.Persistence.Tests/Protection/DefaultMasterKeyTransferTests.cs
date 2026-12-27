@@ -13,11 +13,12 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
+using NCode.Secrets.KeyMaterial;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
-public class DefaultMasterKeyTransferTests : BaseTests
+public class DefaultMasterKeyTransferTests : BaseTests, IClassFixture<SecretKeyFactoryFixture>
 {
     private const string PackageText = "transfer-package";
 
@@ -29,8 +30,8 @@ public class DefaultMasterKeyTransferTests : BaseTests
         new(SecretProtectionPurposes.PersistedSecret, "Item-One");
 
     private FakeTimeProvider Time { get; } = new();
-    private RecoveryKeyWrapper Recovery { get; } =
-        new(Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions()));
+    private ISecretKeyFactory SecretKeyFactory { get; }
+    private RecoveryKeyWrapper Recovery { get; }
     private List<IDisposable> Disposables { get; } = [];
     private List<string> Calls { get; } = [];
 
@@ -47,8 +48,13 @@ public class DefaultMasterKeyTransferTests : BaseTests
     private Mock<IOwnerRootKeyManager> OwnerRootKeyManager { get; }
     private FakeJoseEncoder Encoder { get; } = new();
 
-    public DefaultMasterKeyTransferTests()
+    public DefaultMasterKeyTransferTests(SecretKeyFactoryFixture fixture)
     {
+        SecretKeyFactory = fixture.SecretKeyFactory;
+        Recovery = new RecoveryKeyWrapper(
+            Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions()),
+            SecretKeyFactory
+        );
         Jose = CreateStrictMock<IJoseSerializer>();
         Algorithms = CreateStrictMock<IAlgorithmCollectionProvider>();
         Collection = CreateStrictMock<IAlgorithmCollection>();
@@ -70,8 +76,6 @@ public class DefaultMasterKeyTransferTests : BaseTests
             {
                 disposable.Dispose();
             }
-
-            Recovery.Dispose();
         }
 
         base.Dispose(disposing);

@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Moq.Protected;
 using NCode.Coordination;
-using NCode.Identity.OpenId.Authentication.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Contexts;
@@ -25,7 +25,7 @@ using ISessionService = NCode.Identity.OpenId.Authentication.Sessions.ISessionSe
 
 namespace NCode.Identity.OpenId.Core.Tests.Sessions;
 
-public sealed class EndedSessionTerminationServiceTests : BaseTests
+public sealed class EndedSessionTerminationServiceTests : BaseTests, IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 23, 12, 0, 30, TimeSpan.Zero);
 
@@ -78,10 +78,16 @@ public sealed class EndedSessionTerminationServiceTests : BaseTests
         if (disposing)
         {
             Service.Dispose();
-            RootServiceProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await RootServiceProvider.DisposeAsync();
     }
 
     private static PersistedGrant CreateGrant(string tenantId, string sessionId) =>

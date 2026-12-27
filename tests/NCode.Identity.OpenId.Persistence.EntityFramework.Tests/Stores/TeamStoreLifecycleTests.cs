@@ -12,7 +12,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class TeamStoreLifecycleTests : IDisposable
+public sealed class TeamStoreLifecycleTests : IAsyncLifetime
 {
     private const string TeamId = "team-1";
 
@@ -43,11 +43,13 @@ public sealed class TeamStoreLifecycleTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private static PersistedTeam CreateTeam(string teamId = TeamId) =>

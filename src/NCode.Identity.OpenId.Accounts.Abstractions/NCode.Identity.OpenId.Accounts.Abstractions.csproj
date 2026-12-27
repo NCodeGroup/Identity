@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts</RootNamespace>
+        <Description>The contracts of NCode.Identity's local accounts: the store seam (ILocalAccountStore, ILocalAccountTransferStore) and its named-store catalog, the persisted account and its claims, the password hasher (IPasswordHasher), the sign-in identifiers and their shadowing rules, the account length limits (AccountMaxLengths), and the LocalAccountLibrary marker that the opt-in local-account capabilities require.</Description>
     </PropertyGroup>
 
     <ItemGroup>

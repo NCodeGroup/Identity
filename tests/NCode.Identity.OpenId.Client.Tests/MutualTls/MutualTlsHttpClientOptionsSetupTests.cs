@@ -10,18 +10,15 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Client.Tests.MutualTls;
 
-public class MutualTlsHttpClientOptionsSetupTests : BaseTests
+public class MutualTlsHttpClientOptionsSetupTests : BaseTests, IAsyncLifetime
 {
     private Mock<ClientCertificateProvider> MockProvider { get; }
     private MutualTlsHttpClientOptionsSetup Setup { get; }
     private TestMetrics Metrics { get; } = new();
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            Metrics.Dispose();
-        base.Dispose(disposing);
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await Metrics.DisposeAsync();
 
     public MutualTlsHttpClientOptionsSetupTests()
     {

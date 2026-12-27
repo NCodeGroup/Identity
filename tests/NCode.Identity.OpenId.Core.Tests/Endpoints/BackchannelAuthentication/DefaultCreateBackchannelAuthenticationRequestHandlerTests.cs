@@ -103,7 +103,7 @@ public class DefaultCreateBackchannelAuthenticationRequestHandlerTests : BaseTes
                 {
                     TenantId = TenantId,
                     GrantType = OpenIdConstants.PersistedGrantTypes.Ciba,
-                    GrantKey = "auth-req-id-value",
+                    HashedKey = "auth-req-id-value",
                 }
             )
             .Verifiable();

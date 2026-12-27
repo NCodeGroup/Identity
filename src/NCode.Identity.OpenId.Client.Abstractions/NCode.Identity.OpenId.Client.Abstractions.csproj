@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.OpenId.Client</RootNamespace>
+        <Description>The contracts of NCode.Identity's OAuth 2.0 and OpenID Connect protocol client: the provider metadata and key set resolvers, the client registration and authenticator, the authorization request, token and token revocation clients with their requests (authorization code, client credentials, refresh token, token exchange), the DPoP proof factory, the ID-token, logout-token and issuer access-token validators, the key ring provider, and the OpenIdClientLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

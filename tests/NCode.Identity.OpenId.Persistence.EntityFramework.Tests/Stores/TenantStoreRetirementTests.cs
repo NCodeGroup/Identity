@@ -12,7 +12,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 /// <summary>
 /// Proves that the tenant store writes no retired identifier and no retired issuer: the global directory retires them.
 /// </summary>
-public sealed class TenantStoreRetirementTests : IDisposable
+public sealed class TenantStoreRetirementTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string Issuer = "https://op.example/tenant-1";
@@ -41,10 +41,12 @@ public sealed class TenantStoreRetirementTests : IDisposable
         DbContext.SeedTeam(Provider.GetRequiredService<ISurrogateKeyGenerator>(), "platform");
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
     }
 
     private static PersistedTenant CreateTenant(string? issuer) =>

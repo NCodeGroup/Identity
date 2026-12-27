@@ -12,9 +12,9 @@ It requires Kubernetes 1.30 or later.
 The chart takes no secret values. It references Secrets you create in the release's namespace:
 
 - `database.existingSecret` or `database.parts.existingSecret`: the Postgres database as the runtime role's connection,
-  the one the pods read, as a Secret holding the finished Npgsql connection string under the `connection-string` key,
-  or as the Secret your Postgres operator writes, with no Secret of your own to build; see
-  [Database and Valkey](#database-and-valkey).
+  the one the pods read, as a Secret holding the finished Npgsql connection string under the `connection-string` key, or
+  as the Secret your Postgres operator writes, with no Secret of your own to build; see
+  [Database and coordination](#database-and-coordination).
 - `migrations.database.existingSecret` or `migrations.database.parts.existingSecret`: the schema owner's connection,
   read only by the migration Job, in the same two forms. The role has the right to create and change the schema; the
   runtime role does not.
@@ -26,9 +26,10 @@ The chart takes no secret values. It references Secrets you create in the releas
 - `secretProtection.recovery.publicKeyConfigMap`: a ConfigMap holding the recovery public key under the
   `recovery-public.pem` key, so losing the root key does not lose every stored secret; see
   [Secret protection](#secret-protection).
-- `valkey.existingSecret` or `valkey.parts.existingSecret`, for more than one replica: the Valkey server, as a Secret
-  holding the finished connection string under the `connection-string` key, or as the Secret your Valkey operator
-  writes, with no Secret of your own to build; see [Database and Valkey](#database-and-valkey).
+- `coordination.existingSecret` or `coordination.parts.existingSecret`, for more than one replica: a Secret holding the
+  connection string of the coordination provider that `coordination.provider` names, `resp` for Valkey or `postgresql`,
+  under the `connection-string` key, or an operator's Secret holding its parts; see
+  [Database and coordination](#database-and-coordination).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pods' serving certificate; see
   [Transport security](#transport-security). The chart also creates the ingress `Certificate` `<release>-ingress`
@@ -55,13 +56,17 @@ kubectl create secret generic identity-database-owner \
   --from-literal=connection-string='Host=<host>;Database=<database>;Username=<owner>;Password=<password>'
 ```
 
-The Valkey connection string, as `valkey.existingSecret` reads it, for more than one replica. Use your server's
-StackExchange.Redis connection string:
+The coordination provider's connection string, as `coordination.existingSecret` reads it, for more than one replica. Use
+your Valkey server's StackExchange.Redis connection string for `resp`, or the Npgsql connection string of a role that
+can create the provider's schema for `postgresql`:
 
 ```bash
-kubectl create secret generic identity-valkey \
+kubectl create secret generic identity-coordination \
   --from-literal=connection-string='<host>:6379,password=<password>,ssl=true'
 ```
+
+A Valkey or PostgreSQL operator's own Secret needs no connection string: name it in `coordination.parts.existingSecret`
+instead; see [Coordination](#coordination).
 
 The setup token, as `setup.token.existingSecret` reads it, at least 32 characters:
 
@@ -152,13 +157,14 @@ helm install identity charts/ncode-identity-host \
 ```
 
 `pg-app` is a CloudNativePG cluster's Secret for the schema owner, and `pg-runtime` holds the runtime role's connection
-(see [Database and Valkey](#database-and-valkey)); a deployer without an operator names connection-string Secrets with
-`database.existingSecret` and `migrations.database.existingSecret` instead. The release is one cell, named and placed by
-`cell.name` and `cell.region` (see [The cell](#the-cell)).
+(see [Database and coordination](#database-and-coordination)); a deployer without an operator names connection-string
+Secrets with `database.existingSecret` and `migrations.database.existingSecret` instead. The release is one cell, named
+and placed by `cell.name` and `cell.region` (see [The cell](#the-cell)).
 
-`ci/high-availability-values.yaml` shows a rolling three-replica release with Valkey, an ingress, and a retired local
-root key. `ci/cell-values.yaml` shows a cell that is not the control plane, and `ci/directory-values.yaml` the
-control-plane cell that reaches the platform's directory as its own client.
+`ci/high-availability-values.yaml` shows a rolling three-replica release that keeps its coordination in Valkey, an
+ingress, and a retired local root key. `ci/coordination-values.yaml` keeps the server's coordination in PostgreSQL and
+the management console's own in Valkey. `ci/cell-values.yaml` shows a cell that is not the control plane, and
+`ci/directory-values.yaml` the control-plane cell that reaches the platform's directory as its own client.
 
 ## The cell
 
@@ -208,7 +214,9 @@ rendered as `KeyRings__<directory.keyRing>__…`:
 - `directory.keys.pemSecret`, a Secret holding the client's private key under the key `<directory.keyRing>.pem`, which
   the Deployment's pods mount at `/etc/ncode-identity/directory-key`; the key's id is the value of `directory.keyRing`;
 - `directory.keys.remoteKeys`, keys that a key management service holds, by key id, each with `provider`, `keyId`,
-  `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`, as for the console's key rings.
+  `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`, as for the console's key rings,
+  except that `provider` is `aws-kms`, `azure-key-vault` or `google-cloud-kms`: the Jobs, whose offline commands build
+  the directory client, request no device, so a directory key is never a key ring's.
 
 The key ring needs at least one key, and rendering fails when it has none, when a remote key's `keyId` does not fit its
 provider, or when two keys share an id, compared without case.
@@ -265,9 +273,9 @@ Rendering fails, before anything is applied, when:
   connection (`database` or `migrations.database`) sets both forms, a connection's `existingSecret` is set and the key
   of its connection string, `connectionStringKey`, is empty (a `migrations.database` key falls back to the one under
   `database`), or a parts Secret leaves `hostKey`, `databaseKey`, `usernameKey` or `passwordKey` empty;
-- a Valkey connection (`valkey` or `managementConsole.valkey`) sets both `existingSecret` and `parts.existingSecret`,
-  sets `existingSecret` and leaves `connectionStringKey` empty, or has a parts Secret that leaves `hostKey` empty. The
-  other `parts` keys may be empty, because an empty key leaves that part out;
+- a coordination provider (`coordination` or `managementConsole.coordination`) is `resp` or `postgresql` and its
+  `existingSecret` is empty, or is `in-process` and its `existingSecret` is set, because `in-process` connects to
+  nothing;
 - `setup.token.existingSecret` is set and `setup.token.key` is empty, or `setup.job.enabled` is `true` and
   `setup.job.existingSecret`, `setup.job.userNameKey` or `setup.job.passwordKey` is empty;
 - the `StaticSingle` strategy has no `https` issuer;
@@ -290,6 +298,12 @@ Rendering fails, before anything is applied, when:
 - a `secretProtection.remoteKeyProviders` location, `awsKms.region`, `azureKeyVault.vaultUri` or
   `googleCloudKms.keyRing`, is set and the provider's `enabled` is `false`, because a location registers nothing on its
   own;
+- a `secretProtection.remoteKeyProviders.keyRing` or `managementConsole.secretProtection.keyRing` value is malformed: a
+  store's name is not lowercase letters and digits in groups separated by single hyphens, a store has no `provider` or
+  no `keyUriTemplate`, a key URI template has not exactly one `{key}` or holds `pin-value`, or a store's
+  `maxConcurrency` is below 1;
+- `secretProtection.remoteKeyProviders.keyRing.deviceResources` is set and `keyRing.stores` is empty, because a device
+  registers nothing on its own;
 - `cell.name` or `cell.region` is empty or is not a cell name (1 to 31 characters of lowercase letters, digits and
   single hyphens, starting with a letter and ending with a letter or digit, with no two hyphens in a row), or
   `cell.isControlPlane` is `false` and `cell.controlPlaneIssuer` is empty, because the host's remote-key sweep reads the
@@ -316,8 +330,8 @@ Rendering fails, before anything is applied, when:
   names;
 - `secretProtection.recovery.publicKeyConfigMap` is empty, in any environment, and
   `secretProtection.recovery.disabled` is not `true`, because losing the root key would then lose every stored secret;
-- `replicaCount` is above 1 without `valkey.existingSecret` or `valkey.parts.existingSecret`, because replicas share
-  single-use state through Valkey;
+- `replicaCount` is above 1 on the `in-process` coordination provider, because replicas share their coordination state
+  through a networked one;
 - `managementConsole.enabled` is `true` and `managementConsole.host` is empty or contains `*`;
 - `managementConsole.enabled` is `true` and the console's authority is empty or does not start with `https://`;
 - `managementConsole.enabled` is `true` and `setup.managementConsole.clientId` is empty, because the setup wizard hints
@@ -326,10 +340,13 @@ Rendering fails, before anything is applied, when:
   neither `pemSecret` nor a remote key;
 - a console key ring holds two keys with the same id, compared without case, where a `pemSecret` key's id is
   `mgmt-client` or `mgmt-dpop`;
-- a console remote key's `keyId` is not the form its provider reads: an AWS KMS key or alias ARN, a Key Vault or
-  Managed HSM key version identifier, or a Cloud KMS crypto key version name;
-- `managementConsole.replicaCount` is above 1 without `managementConsole.valkey.existingSecret` or
-  `managementConsole.valkey.parts.existingSecret`, because replicas share their sessions through Valkey;
+- a console remote key's `keyId` is not the form its provider reads: an AWS KMS key or alias ARN, a Key Vault or Managed
+  HSM key version identifier, a Cloud KMS crypto key version name, or for `key-ring` `<store>/<key>` under a store that
+  `managementConsole.secretProtection.keyRing.stores` names;
+- `managementConsole.secretProtection.keyRing.deviceResources` is set and `keyRing.stores` is empty, because a device
+  registers nothing on its own;
+- `managementConsole.replicaCount` is above 1 on the console's `in-process` coordination provider, because replicas
+  share their sessions through a networked one;
 - `apiReference.pageEnabled` is `true` and `apiReference.documentEnabled` is not, because the page renders the OpenAPI
   document the host serves;
 - a value is unknown or has the wrong type.
@@ -351,9 +368,9 @@ To apply migrations another way, such as with a generated idempotent script, set
 
 ## Updates
 
-With Valkey, a new replica becomes ready before an old one stops. Without it, each replica keeps single-use state in its
-own process, so the chart never runs two at once: it uses the `Recreate` strategy, which starts the new replica only
-after the old one has terminated, so each update has a short outage.
+On a networked coordination provider, a new replica becomes ready before an old one stops. On `in-process`, each replica
+keeps its coordination state in its own process, so the chart never runs two at once: it uses the `Recreate` strategy,
+which starts the new replica only after the old one has terminated, so each update has a short outage.
 
 ## First use
 
@@ -835,6 +852,40 @@ secretProtection:
       enabled: true
 ```
 
+**Keys a TPM or an HSM holds.** `secretProtection.remoteKeyProviders.keyRing.stores` registers NCode.Secrets' key ring,
+which reaches the keys that a TPM or an HSM holds through an OpenSSL provider, such as `tpm2` or `pkcs11`, and binds
+them as an enabled provider without its location binds a key a KMS holds: the management API binds a key by its
+identifier, `<store>/<key>`, and the server reads, signs with and decrypts with it; the key ring creates, lists and
+destroys no key, so `tenant_key_provider` cannot name it and the sweep skips it. Each store is named as its keys'
+identifiers name it and has `provider`, the OpenSSL provider; `keyUriTemplate`, the provider's URI of a key, with one
+`{key}` that the key's name replaces, such as `handle:{key}`, and never a `pin-value`; the optional
+`publicKeyUriTemplate`, the URI of a key's public half for a provider whose private-key object doesn't export it; and
+the optional `maxConcurrency` (default 1), the calls the provider makes to the store at once. The chart renders each
+store as `SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__Provider` and `__KeyUriTemplate`, and
+`__PublicKeyUriTemplate` and `__MaxConcurrency` when set; an empty map renders nothing and registers no key ring.
+
+```yaml
+secretProtection:
+  remoteKeyProviders:
+    keyRing:
+      stores:
+        tpm:
+          provider: tpm2
+          keyUriTemplate: "handle:{key}"
+      deviceResources:
+        squat.ai/tpm: 1
+```
+
+**The device.** `secretProtection.remoteKeyProviders.keyRing.deviceResources` names the extended resources that a device
+plugin advertises for the TPM or the HSM, such as `squat.ai/tpm: 1`. The chart adds them to the limits of the
+Deployment's container, which Kubernetes also takes as its requests, so each pod runs on a node that has the device and
+the plugin gives the pod the device without a `hostPath` volume, which the restricted Pod Security Standard refuses. The
+Jobs carry the stores' settings and request no device, because only the Deployment's pods use a tenant's key. The node's
+container runtime gives the device to the pod's user, as containerd's `device_ownership_from_security_context` does. The
+image carries no OpenSSL provider module, so `extraVolumes` and `extraVolumeMounts` mount the provider's module and the
+libraries it needs, and `extraEnv` names their folders as `OPENSSL_MODULES` and `LD_LIBRARY_PATH`.
+`ci/key-ring-values.yaml` shows a release that binds keys a TPM holds.
+
 **Credentials.** An enabled provider reuses the credentials set up for it in the sections above, so a pod carries them:
 for AWS KMS the web identity (`aws.webIdentity.roleArn`), for Azure Key Vault the workload identity
 (`secretProtection.azureKeyVault.workloadIdentity.clientId` and `tenantId`), and for Google Cloud KMS the federation
@@ -964,9 +1015,10 @@ the form of `cell.name` and URLs are `https`. When `cell.managementUrl` is set a
 adds the release's own cell as `<cell.managementUrl>/api`. The chart refuses `cells` together with `cellConsole`.
 `ci/platform-console-values.yaml` is a whole release of a platform console that lists two cells.
 
-For more than one replica, set `managementConsole.valkey.existingSecret` to a Secret that holds the console's own
-Valkey connection string under the `connection-string` key, or `managementConsole.valkey.parts.existingSecret` to the
-Secret your Valkey operator writes for it; see [Valkey](#valkey). Never share the server's Valkey with the console.
+For more than one replica, set `managementConsole.coordination.provider` to `resp` or `postgresql` and
+`managementConsole.coordination.existingSecret` to a Secret that holds the console's own connection string under the
+`connection-string` key, or `managementConsole.coordination.parts.existingSecret` to an operator's Secret that holds its
+parts; see [Coordination](#coordination). Never name the server's Secret for the console.
 
 Pass console settings such as `ManagementConsole__Branding__DisplayName` through `managementConsole.extraEnv`.
 
@@ -989,21 +1041,21 @@ helm install identity charts/ncode-identity-host \
 
 Each console key ring, `managementConsole.keyRings.client` (`KeyRings:mgmt-client`) and
 `managementConsole.keyRings.dpop` (`KeyRings:mgmt-dpop`), holds a PEM key from a Secret, keys that a key management
-service holds, or both. A key a key management service holds signs every request the console makes, so the private key
-never reaches the pod
+service, a TPM or an HSM holds, or both. Such a key signs every request the console makes, so the private key never
+reaches the pod
 ([ADR-1479](../../docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md),
 [ADR-1485](../../docs/decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md)).
 A ring has these values:
 
 - `pemSecret`, the Secret holding `mgmt-client.pem` or `mgmt-dpop.pem`;
 - `remoteKeys`, a map from a key id (`kid`) to the key. The id is letters and digits separated by single `.`, `_` or
-  `-`, at most 64 characters, and a map cannot name one id twice. Each key has `provider` (`aws-kms`,
-  `azure-key-vault` or `google-cloud-kms`), `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic
-  curve key, `curve`.
+  `-`, at most 64 characters, and a map cannot name one id twice. Each key has `provider` (`aws-kms`, `azure-key-vault`,
+  `google-cloud-kms` or `key-ring`), `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic curve key,
+  `curve`.
 
 The `keyId` is the form the provider reads: an AWS KMS key or alias ARN, a Key Vault or Managed HSM key version
-identifier, or a Cloud KMS crypto key version name. A release whose client key is in AWS KMS and whose DPoP key is in a
-Secret:
+identifier, a Cloud KMS crypto key version name, or for `key-ring` `<store>/<key>`, such as `tpm/0x81000001`. A release
+whose client key is in AWS KMS and whose DPoP key is in a Secret:
 
 ```yaml
 managementConsole:
@@ -1026,10 +1078,49 @@ managementConsole:
 
 The chart renders each remote key as `KeyRings__<ring>__RemoteKeys__<kid>__Provider`, `__KeyId`, `__Algorithm`,
 `__SecretType`, `__KeySizeBits` and `__Curve`, where `<ring>` is `mgmt-client` or `mgmt-dpop`. The console image
-registers the AWS KMS, Azure Key Vault and Google Cloud KMS providers without a key-creation location, and the console
-reads every key where the key's own identifier names, so the chart renders no
-`SecretProtection__RemoteKeyProviders__…` setting for it
+registers a provider only when its section exists, so for each vendor a console remote key names the chart renders that
+provider's section without a key-creation location: `SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix`,
+`SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix` or
+`SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix`, each `ncode-identity`. The console reads every key
+where the key's own identifier names it and creates none
 ([ADR-1474](../../docs/decisions/1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md)).
+
+**Keys a TPM or an HSM holds.** A console remote key whose `provider` is `key-ring` names a key of the console's own key
+ring, `managementConsole.secretProtection.keyRing`, whose `stores` and `deviceResources` have the shape of the server's
+`secretProtection.remoteKeyProviders.keyRing` in
+[Tenant keys in a key management service](#tenant-keys-in-a-key-management-service), and its `keyId` is `<store>/<key>`
+under one of those stores. When a console remote key names `key-ring`, the chart renders each store as
+`SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__*`, which registers the console's key ring, and adds
+`deviceResources` to the limits of the console's container, so each console pod runs on a node that has the device;
+otherwise it renders neither. The server's pods never carry the console's stores or device, nor the console's pods the
+server's. `managementConsole.extraVolumes`, `extraVolumeMounts` and `extraEnv` supply the OpenSSL provider's module. A
+release whose client key is in a TPM:
+
+```yaml
+managementConsole:
+  keyRings:
+    client:
+      remoteKeys:
+        mgmt-client:
+          provider: key-ring
+          keyId: tpm/0x81000001
+          algorithm: ES256
+          secretType: ecc
+          keySizeBits: 256
+          curve: P-256
+    dpop:
+      pemSecret: identity-mgmt-dpop-key
+  secretProtection:
+    keyRing:
+      stores:
+        tpm:
+          provider: tpm2
+          keyUriTemplate: "handle:{key}"
+      deviceResources:
+        squat.ai/tpm: 1
+```
+
+`ci/management-console-key-ring-values.yaml` shows such a release.
 
 **Credentials.** The console has an identity of its own: `managementConsole.aws.webIdentity`, and under
 `managementConsole.secretProtection` `azureKeyVault.workloadIdentity` and `googleCloudKms.workloadIdentityFederation`,
@@ -1518,9 +1609,10 @@ spec:
 - `install.remediation` retries a failed install three times, uninstalling between attempts. `upgrade.remediation`
   retries a failed upgrade three times and rolls the last failure back to the previous revision, and
   `upgrade.cleanupOnFail` removes the resources the failed upgrade created.
-- `values` is the release's values, the same text as `ci/gitops-values.yaml`. The example runs one replica without
-  Valkey, so each update has a short outage ([Updates](#updates)). For a rolling update, set `replicaCount` above 1 and
-  name `valkey.existingSecret` or `valkey.parts.existingSecret`.
+- `values` is the release's values, the same text as `ci/gitops-values.yaml`. The example runs one replica on the
+  `in-process` coordination provider, so each update has a short outage ([Updates](#updates)). For a rolling update, set
+  `replicaCount` above 1, `coordination.provider` to `resp` or `postgresql` and `coordination.existingSecret` or
+  `coordination.parts.existingSecret`.
 
 ### Migrations and failed releases
 
@@ -1576,7 +1668,7 @@ To serve them on an internal host only, route `/openapi/` and `/scalar/` to the 
 ingress. The published `openapi/ncode-identity-host` artifact holds the same document, so a client generator reads it
 without a release enabling it.
 
-## Database and Valkey
+## Database and coordination
 
 The Postgres database takes two credentials. `database` is the runtime role's connection, which the pods read, and
 `migrations.database` is the schema owner's connection, which only the migration Job reads. `database` is always
@@ -1630,43 +1722,77 @@ the connection needs beyond the parts, such as a CA bundle, goes through `extraE
 [Other settings](#other-settings). The decision is recorded in
 [ADR-1509](../../docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md).
 
-### Valkey
+### Coordination
 
-The Valkey connection takes the same two forms, and a connection never takes both:
+The host keeps the state every replica sees, such as single-use records, counters and claims, with the coordination
+provider that `coordination.provider` names
+([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
 
-- `valkey.existingSecret` names a Secret that holds the finished StackExchange.Redis connection string under
-  `valkey.connectionStringKey` (`connection-string` by default). The pods receive it as `ConnectionStrings__valkey`.
-- `valkey.parts.existingSecret` names a Secret that holds the server's address and password, as a Valkey operator writes
-  it. The pods receive each part from a `secretKeyRef` as a `ValkeyConnection__*` environment variable, and the adapter
-  assembles the connection from them.
+- `in-process`, the default, keeps it in the pod, so the release runs one replica. The pods receive
+  `Coordination__Provider` alone.
+- `resp`, a Valkey server, and `postgresql`, a PostgreSQL database, share it between replicas. Both providers refuse a
+  connection without TLS to a server that isn't local, and `postgresql` creates its schema at start, so its role needs
+  the right to create one. The connection comes from a Secret in one of two forms:
+  - `coordination.existingSecret` names a Secret that holds the provider's connection string under
+    `coordination.connectionStringKey` (`connection-string` by default), and the pods receive it as
+    `ConnectionStrings__coordination`.
+  - `coordination.parts.existingSecret` names an operator's Secret that holds the connection's parts, and each part
+    whose key is set reaches the pods as a `CoordinationConnection__*` entry: `hostKey` (`host` by default), `portKey`,
+    `databaseKey`, `usernameKey` and `passwordKey` (`password` by default). The host assembles them into a connection
+    that uses TLS and verifies the server's certificate. `postgresql` needs `databaseKey`, `usernameKey` and
+    `passwordKey`, such as `dbname`, `user` and `password` for a CloudNativePG cluster's `<cluster>-app` Secret, and
+    `resp` takes no `databaseKey`.
+- `coordination.parts.caCertificates` names the authorities that sign the server's certificate when the pods don't trust
+  them already, such as an operator's own: `existingSecret` or `existingConfigMap`, never both, holds a PEM bundle of
+  one or more under `key` (`ca.crt` by default), such as the `ca.crt` of a CloudNativePG cluster's `<cluster>-ca`
+  Secret. The pods mount it at `/etc/ncode-identity/coordination-ca` and receive its path as
+  `CoordinationConnection__CaCertificatesPath`, and the host verifies the server against those authorities alone.
 
-The key that holds each part is a value, and the defaults name the keys `host`, `port` and `password`:
+A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
+`connection-string`:
 
-| Value                      | Default    | Environment variable         | Part                        |
-|----------------------------|------------|------------------------------|-----------------------------|
-| `valkey.parts.hostKey`     | `host`     | `ValkeyConnection__Host`     | the server's host name      |
-| `valkey.parts.portKey`     | `port`     | `ValkeyConnection__Port`     | the server's port, optional |
-| `valkey.parts.usernameKey` | empty      | `ValkeyConnection__Username` | the user, optional          |
-| `valkey.parts.passwordKey` | `password` | `ValkeyConnection__Password` | the password, optional      |
-| `valkey.parts.ssl`         | `false`    | `ValkeyConnection__Ssl`      | TLS when `true`, no key     |
-
-The host key must name a key. An empty `portKey` leaves the port at 6379, and an empty `usernameKey` or `passwordKey`
-leaves that part out.
-
-`managementConsole.valkey.parts` takes the same values for the console's own Valkey. Its keys default to empty and fall
-back to the ones under `valkey.parts`, so a Secret of the same shape needs only its name; its `ssl` is its own value and
-does not fall back. The console's Valkey is never the server's.
-
-For a Valkey operator whose Secret is named `valkey-app`:
-
-```shell
---set valkey.parts.existingSecret=valkey-app
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  existingSecret: identity-coordination
 ```
 
-The adapter builds the connection from the parts, so a password that holds `,` or `=` stays a password. The Secrets are
-read when a pod starts, so a rotated password reaches the pods at their next restart. A setting the connection needs
-beyond the parts goes through `extraEnv`. The decision is recorded in
-[ADR-1510](../../docs/decisions/1510-the-host-chart-passes-a-valkey-servers-address-and-password-as-parts-and-the-adapter-assembles-the-connection.md).
+The same release from a Valkey operator's Secret that holds `host` and `password`, with the authority that signs the
+server's certificate under `ca.crt` in the Secret `valkey-ca`:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
+The same release on PostgreSQL, from the `coordination-app` Secret of a CloudNativePG cluster named `coordination` and
+the `ca.crt` of its `coordination-ca` Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: postgresql
+  parts:
+    existingSecret: coordination-app
+    portKey: port
+    databaseKey: dbname
+    usernameKey: user
+    caCertificates:
+      existingSecret: coordination-ca
+```
+
+The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
+or name one it doesn't take, authorities in both a Secret and a ConfigMap or without the parts, and a Secret for
+`in-process`, which connects to nothing. `managementConsole.coordination` takes the same values for the console's own
+provider and never falls back to the server's. A Secret is read when a pod starts, so a rotated password reaches the
+pods at their next restart. The decision is recorded in
+[ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings
 

@@ -22,8 +22,8 @@ public readonly record struct PersistedGrantId
     public required string GrantType { get; init; }
 
     /// <summary>
-    /// Gets the unique identifier of the grant.
-    /// This value is never persisted to storage as-is, instead it's hash is used as the key.
+    /// Gets the Base64 SHA-256 hash of the tenant identifier and the grant's key, which keys the grant in storage. The
+    /// grant's key itself is never held here or stored.
     /// </summary>
-    public required string GrantKey { get; init; }
+    public required string HashedKey { get; init; }
 }

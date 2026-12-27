@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff.Blazor.Client</RootNamespace>
+        <Description>The opt-in Blazor WebAssembly client of NCode.Identity's backend for frontend: an AuthenticationStateProvider seeded from the user document the server persisted, or from a probe of the BFF's user endpoint, that follows the session.</Description>
     </PropertyGroup>
 
     <ItemGroup>

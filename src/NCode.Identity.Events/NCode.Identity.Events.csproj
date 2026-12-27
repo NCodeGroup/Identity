@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Events</RootNamespace>
+        <Description>The event publisher of NCode.Identity: it delivers each published event to its registered handlers, in their priority order, inline or on a background worker, and isolates a failing handler from the publisher and the other handlers.</Description>
     </PropertyGroup>
 
     <ItemGroup>

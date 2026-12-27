@@ -231,7 +231,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WithUnknownToken_ReturnsInactive()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var client = CreateHttpClient(factory);
 
         var root = await IntrospectJsonAsync(
@@ -248,7 +248,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WithoutToken_ReturnsInvalidRequest()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var client = CreateHttpClient(factory);
 
         using var content = new FormUrlEncodedContent(
@@ -269,7 +269,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WithoutClientAuthentication_IsRejected()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var client = CreateHttpClient(factory);
 
         using var content = new FormUrlEncodedContent(
@@ -287,7 +287,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_ByAClientActingForAnAudience_ReportsTheTokenNarrowedToIt()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -336,7 +336,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_ByTheClientTheTokenWasIssuedTo_ReportsItInactive()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -362,7 +362,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_ByAClientActingForAnotherResourceServer_ReportsItInactive()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -403,7 +403,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostToken_ByAClientActingForAResourceServer_IsRefused()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -441,7 +441,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_ByAPublicClientActingForAResourceServer_IsRefused()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -491,7 +491,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WhenTheResourceServerIsDisabled_RefusesTheClientActingForIt()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -546,7 +546,10 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task Server_WhenTheTenantEncryptsAccessTokens_ReadsThemAtTheManagementApiAndIntrospection()
     {
-        using var factory = await CreateFactoryAsync(EncryptionRequired, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(
+            EncryptionRequired,
+            CancellationToken.None
+        );
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -587,7 +590,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WhenTheResourceServerDecryptsItsOwnTokens_TheClientActingForItReadsThem()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -645,7 +648,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_AsJwt_ReturnsASignedTokenIntrospectionResponse()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -703,7 +706,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_AsJwt_WithAnUnknownToken_ReportsOnlyThatItIsInactive()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -751,7 +754,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_AsJwt_ByAnOrdinaryClient_IsNotAcceptable()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var client = CreateHttpClient(factory);
 
         using var response = await IntrospectAsync(
@@ -769,7 +772,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostIntrospect_WhenTheClientRegistersEncryptedResponses_EncryptsTheJwtToItsKey()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -896,7 +899,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostRegister_WithATokenScopedToAResourceServer_RegistersAClientThatIntrospectsForIt()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -962,7 +965,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostRegister_WithIntrospectionEncryption_EncryptsTheJwtToTheRegisteredKey()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -1050,7 +1053,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostRegister_WithATokenScopedToAResourceServer_RefusesAPublicClient()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -1088,7 +1091,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostRegister_WithAnInitialAccessTokenAlreadySpent_ReturnsUnauthorized()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -1135,7 +1138,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostRegister_WhenTheRegistrationIsRefused_LeavesTheInitialAccessTokenUnspent()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -1177,7 +1180,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PutRegistration_OfAClientBoundToAResourceServer_RefusesMakingItPublic()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         await factory.SeedResourceServerWithClientGrantAsync(
             IssuingClientId,
             OrdersResourceServerId,
@@ -1241,7 +1244,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostInitialAccessToken_WhenTheResourceServerDoesNotExist_ReturnsBadRequest()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1258,7 +1261,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostInitialAccessToken_WithoutALifetime_ExpiresAfterOneDay()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -1279,7 +1282,7 @@ public class TokenIntrospectionEndpointTests
     [Fact]
     public async Task PostInitialAccessToken_WhenTheLifetimeExceedsThirtyDays_ReturnsBadRequest()
     {
-        using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
+        await using var factory = await CreateFactoryAsync(NoSettings, CancellationToken.None);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

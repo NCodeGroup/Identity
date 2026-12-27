@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff</RootNamespace>
+        <Description>The names NCode.Identity's backend for frontend and its Blazor WebAssembly client share: the BFF's endpoint paths, its defaults, its claim types and the names of the user document.</Description>
     </PropertyGroup>
 
     <ItemGroup>

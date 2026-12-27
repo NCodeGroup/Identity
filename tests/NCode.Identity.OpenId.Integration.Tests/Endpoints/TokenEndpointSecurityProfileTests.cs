@@ -89,7 +89,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-baseline";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientCredentialsClientAsync(factory, clientId, [], CancellationToken.None);
 
         var client = CreateClient(factory);
@@ -104,7 +104,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-fapi2";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientCredentialsClientAsync(
             factory,
             clientId,
@@ -130,7 +130,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-fapi1-advanced";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedClientCredentialsClientAsync(
             factory,
             clientId,
@@ -156,7 +156,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-unknown";
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         // The store is written directly, past every entry point that would reject the misspelled profile name.
         await SeedClientCredentialsClientAsync(
             factory,
@@ -178,7 +178,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-permissive";
 
-        using var factory = new ProfiledHostApplicationFactory(PermissiveProfile.Name);
+        await using var factory = new ProfiledHostApplicationFactory(PermissiveProfile.Name);
         await SeedClientCredentialsClientAsync(factory, clientId, [], CancellationToken.None);
 
         var client = CreateClient(factory);
@@ -193,7 +193,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-platform-mandated";
 
-        using var factory = new ProfiledHostApplicationFactory(RefusingProfile.Name);
+        await using var factory = new ProfiledHostApplicationFactory(RefusingProfile.Name);
         await SeedClientCredentialsClientAsync(factory, clientId, [], CancellationToken.None);
 
         var client = CreateClient(factory);
@@ -209,7 +209,7 @@ public class TokenEndpointSecurityProfileTests
     {
         const string clientId = "it-profile-platform-and-client";
 
-        using var factory = new ProfiledHostApplicationFactory(RefusingProfile.Name);
+        await using var factory = new ProfiledHostApplicationFactory(RefusingProfile.Name);
         await SeedClientCredentialsClientAsync(
             factory,
             clientId,
@@ -228,7 +228,7 @@ public class TokenEndpointSecurityProfileTests
     [Fact]
     public async Task GetDiscovery_WhenThePlatformSelectsFapi2_AdvertisesItsCeilings()
     {
-        using var factory = new ProfiledHostApplicationFactory(
+        await using var factory = new ProfiledHostApplicationFactory(
             OpenIdConstants.SecurityProfiles.Fapi2
         );
 
@@ -252,7 +252,7 @@ public class TokenEndpointSecurityProfileTests
     [Fact]
     public async Task GetDiscovery_WhenThePlatformSelectsFapi1Advanced_AdvertisesItsCeilings()
     {
-        using var factory = new ProfiledHostApplicationFactory(
+        await using var factory = new ProfiledHostApplicationFactory(
             OpenIdConstants.SecurityProfiles.Fapi1Advanced
         );
 
@@ -287,7 +287,7 @@ public class TokenEndpointSecurityProfileTests
     [Fact]
     public async Task GetDiscovery_WhenThePersistedPlatformSelectsFapi2_AdvertisesItsCeilings()
     {
-        using var factory = new HostApplicationFactory
+        await using var factory = new HostApplicationFactory
         {
             PersistedPlatformSettings = new Dictionary<string, object>
             {

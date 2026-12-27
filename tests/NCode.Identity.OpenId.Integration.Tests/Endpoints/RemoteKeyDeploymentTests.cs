@@ -31,7 +31,10 @@ public class RemoteKeyDeploymentTests
     public async Task ListKeysAsync_AfterProvisioning_ListsEveryCreatedKeyOfTheDeployment()
     {
         using var provider = new TestRemoteKeyProvider();
-        using var factory = new RemoteKeyApplicationFactory(provider, CreateStaticConfiguration());
+        await using var factory = new RemoteKeyApplicationFactory(
+            provider,
+            CreateStaticConfiguration()
+        );
         using var client = factory.CreateClient();
 
         // The first request serves the tenant, which provisions its keys.

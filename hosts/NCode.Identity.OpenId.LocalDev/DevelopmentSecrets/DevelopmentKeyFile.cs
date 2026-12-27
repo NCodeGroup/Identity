@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using NCode.Buffers;
+using NCode.Jose.Algorithms;
+using NCode.Jwk;
+using NCode.Secrets;
+using NCode.Secrets.KeyTypes;
 
 namespace NCode.Identity.OpenId.LocalDev.DevelopmentSecrets;
 
@@ -63,7 +67,7 @@ internal static class DevelopmentKeyFile
                 out Span<byte> bytes
             );
 
-            using (var key = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+            using (var key = ECDsa.Create(EccCurveSpecification.P256.Curve))
             {
                 if (!key.TryExportPkcs8PrivateKeyPem(chars, out var charsWritten))
                     throw new InvalidOperationException(
@@ -140,33 +144,27 @@ internal static class DevelopmentKeyFile
         key.ImportFromPem(chars);
         var parameters = key.ExportParameters(includePrivateParameters: false);
 
-        using var writer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
-        using (var json = new Utf8JsonWriter(writer))
+        var xCoordinate = BinaryTextEncoding.EncodeToString(
+            parameters.Q.X,
+            BinaryTextFormat.Base64UrlStrict
+        );
+        var yCoordinate = BinaryTextEncoding.EncodeToString(
+            parameters.Q.Y,
+            BinaryTextFormat.Base64UrlStrict
+        );
+        var keyId = Path.GetFileNameWithoutExtension(path);
+        var members = new JsonObject
         {
-            json.WriteStartObject();
-            json.WriteStartArray("keys");
-            json.WriteStartObject();
-            json.WriteString("kty", "EC");
-            json.WriteString("crv", "P-256");
-            var xCoordinate = BinaryTextEncoding.EncodeToString(
-                parameters.Q.X,
-                BinaryTextFormat.Base64UrlStrict
-            );
-            json.WriteString("x", xCoordinate);
-            var yCoordinate = BinaryTextEncoding.EncodeToString(
-                parameters.Q.Y,
-                BinaryTextFormat.Base64UrlStrict
-            );
-            json.WriteString("y", yCoordinate);
-            var keyId = Path.GetFileNameWithoutExtension(path);
-            json.WriteString("kid", keyId);
-            json.WriteString("use", "sig");
-            json.WriteString("alg", "ES256");
-            json.WriteEndObject();
-            json.WriteEndArray();
-            json.WriteEndObject();
-        }
-
-        return SecureEncoding.UTF8.GetString(writer.WrittenSpan);
+            [JsonWebKeyParameterNames.KeyType] = JsonWebKeyTypes.Ec,
+            [JsonWebKeyParameterNames.Curve] = EccCurveSpecification.P256.CurveName,
+            [JsonWebKeyParameterNames.X] = xCoordinate,
+            [JsonWebKeyParameterNames.Y] = yCoordinate,
+            [JsonWebKeyParameterNames.KeyId] = keyId,
+            [JsonWebKeyParameterNames.PublicKeyUse] = SecretKeyUses.Signature,
+            [JsonWebKeyParameterNames.Algorithm] = AlgorithmNames.DigitalSignature.EcdsaSha256,
+        };
+        var publicKey = new JsonWebKey(members);
+        var keySet = new JsonWebKeySet([publicKey]);
+        return keySet.ToJsonString();
     }
 }

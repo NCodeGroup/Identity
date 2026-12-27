@@ -84,7 +84,7 @@ public class SurrogateKeyOrderingTests
     #region OrderBy Tests
 
     [Fact]
-    public void OrderBy_InMemory_OrdersByBigEndianBytes()
+    public async Task OrderBy_InMemory_OrdersByBigEndianBytes()
     {
         var keys = CreateShuffledKeys();
         var expected = CreateExpectedOrder(keys);
@@ -93,7 +93,7 @@ public class SurrogateKeyOrderingTests
         var options = new DbContextOptionsBuilder<KeyDbContext>()
             .UseInMemoryDatabase(databaseName)
             .Options;
-        using var context = new KeyDbContext(options);
+        await using var context = new KeyDbContext(options);
         Insert(context, keys);
 
         var actual = context.Rows.OrderBy(row => row.Id).Select(row => row.Id).ToList();
@@ -102,15 +102,15 @@ public class SurrogateKeyOrderingTests
     }
 
     [Fact]
-    public void OrderBy_Sqlite_OrdersByBigEndianBytes()
+    public async Task OrderBy_Sqlite_OrdersByBigEndianBytes()
     {
         var keys = CreateShuffledKeys();
         var expected = CreateExpectedOrder(keys);
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        await using var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();
         var options = new DbContextOptionsBuilder<KeyDbContext>().UseSqlite(connection).Options;
-        using var context = new KeyDbContext(options);
+        await using var context = new KeyDbContext(options);
         context.Database.EnsureCreated();
         Insert(context, keys);
 
@@ -124,17 +124,17 @@ public class SurrogateKeyOrderingTests
     #region Where Tests
 
     [Fact]
-    public void Where_GreaterThanOnSqlite_ReturnsTheKeysAfterThePivot()
+    public async Task Where_GreaterThanOnSqlite_ReturnsTheKeysAfterThePivot()
     {
         var keys = CreateShuffledKeys();
         var expected = CreateExpectedOrder(keys);
         var pivot = expected[PivotIndex];
         var after = expected.Skip(PivotIndex + 1).ToList();
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        await using var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();
         var options = new DbContextOptionsBuilder<KeyDbContext>().UseSqlite(connection).Options;
-        using var context = new KeyDbContext(options);
+        await using var context = new KeyDbContext(options);
         context.Database.EnsureCreated();
         Insert(context, keys);
 

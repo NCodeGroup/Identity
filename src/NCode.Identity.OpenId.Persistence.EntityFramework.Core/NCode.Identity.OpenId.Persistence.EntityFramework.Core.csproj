@@ -3,6 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <Description>The core OpenID schema slice of NCode.Identity's Entity Framework persistence: the entities of platforms, teams, tenants, clients, resource servers, scopes, grants, consents, role assignments, secrets and master keys, audit records and streams, and directory checkpoints, with the stores that read and write them.</Description>
     </PropertyGroup>
 
     <ItemGroup>

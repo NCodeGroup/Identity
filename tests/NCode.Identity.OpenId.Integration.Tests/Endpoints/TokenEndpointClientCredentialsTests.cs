@@ -22,7 +22,7 @@ public class TokenEndpointClientCredentialsTests
     [Fact]
     public async Task PostToken_WithClientCredentials_ReturnsAccessToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -79,7 +79,7 @@ public class TokenEndpointClientCredentialsTests
     [Fact]
     public async Task PostToken_WithClientCredentials_NamesTheClientsPrincipalAsTheSubject()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -120,7 +120,7 @@ public class TokenEndpointClientCredentialsTests
     [Fact]
     public async Task PostToken_WithWrongClientSecret_DoesNotReturnAccessToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -154,7 +154,7 @@ public class TokenEndpointClientCredentialsTests
     [Fact]
     public async Task PostToken_ClientAuthenticationResult_IsScopedPerRequest()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,

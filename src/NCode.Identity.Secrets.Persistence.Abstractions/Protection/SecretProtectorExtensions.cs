@@ -40,20 +40,11 @@ public static class SecretProtectorExtensions
 
             var protectedLength = protector.GetProtectedLength(plaintext.Length);
             var protectState = new ProtectToStringState(protector, plaintext, context);
-            return string.Create(
+            return BufferFactory.CreateString(
                 protectedLength,
                 protectState,
-                static (chars, state) =>
-                {
-                    var writer = chars.GetFixedBufferWriter();
-                    state.Protector.Protect(state.Plaintext, state.Context, ref writer);
-                    if (writer.WrittenCount != chars.Length)
-                    {
-                        throw new InvalidOperationException(
-                            $"The protector wrote {writer.WrittenCount} characters instead of the {chars.Length} that GetProtectedLength reported."
-                        );
-                    }
-                }
+                static (ref writer, state) =>
+                    state.Protector.Protect(state.Plaintext, state.Context, ref writer)
             );
         }
 
@@ -78,20 +69,11 @@ public static class SecretProtectorExtensions
             ArgumentNullException.ThrowIfNull(protector);
 
             var rewrapState = new RewrapToStringState(protector, protectedValue, context);
-            return string.Create(
+            return BufferFactory.CreateString(
                 protectedValue.Length,
                 rewrapState,
-                static (chars, state) =>
-                {
-                    var writer = chars.GetFixedBufferWriter();
-                    state.Protector.Rewrap(state.ProtectedValue, state.Context, ref writer);
-                    if (writer.WrittenCount != chars.Length)
-                    {
-                        throw new InvalidOperationException(
-                            $"The protector wrote {writer.WrittenCount} characters instead of the {chars.Length} of the protected value."
-                        );
-                    }
-                }
+                static (ref writer, state) =>
+                    state.Protector.Rewrap(state.ProtectedValue, state.Context, ref writer)
             );
         }
     }

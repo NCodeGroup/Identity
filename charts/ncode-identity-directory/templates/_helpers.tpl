@@ -45,7 +45,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-The labels that select the directory's pods. The component keeps the migration Job's pod out of the Service.
+The labels that select the directory's pods. The component keeps the pods of the migration Job and the CA publisher
+out of the Service and the PodDisruptionBudget.
 */}}
 {{- define "identity-directory.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "identity-directory.name" . }}
@@ -556,12 +557,140 @@ migration Job sets its own environment and never receives that connection.
 {{- end }}
 {{ include "identity-directory.backendTls.env" . | trim }}
 {{ include "identity-directory.databaseEnv" (dict "scope" .Values.database "defaults" .Values.database "connectionStringName" "directory" "sectionName" "DirectoryDatabase") | trim }}
+{{ include "identity-directory.coordinationEnv" .Values.coordination | trim }}
 {{ include "identity-directory.kmsCredentials.awsEnv" $credentials | trim }}
 {{ include "identity-directory.kmsCredentials.azureEnv" $credentials | trim }}
 {{ include "identity-directory.kmsCredentials.googleEnv" $credentials | trim }}
 {{ include "identity-directory.telemetryEnv" . | trim }}
 {{- with .Values.extraEnv }}
 {{- toYaml . | nindent 0 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Whether a coordination scope shares its state between replicas: a provider other than in-process (ADR-1554). Takes the
+scope, such as .Values.coordination.
+Its twin, identity-host.coordinationShared in the host chart, changes with it.
+*/}}
+{{- define "identity-directory.coordinationShared" -}}
+{{- if ne .provider "in-process" }}true{{ end }}
+{{- end }}
+
+{{/*
+The coordination environment entries of the directory container: the provider Coordination:Provider names and, for a
+networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
+as a CoordinationConnection entry from the key its *Key value names, with the path of the authorities that
+coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope.
+Its twin, identity-host.coordinationEnv in the host chart, changes with it.
+*/}}
+{{- define "identity-directory.coordinationEnv" -}}
+- name: Coordination__Provider
+  value: {{ .provider | quote }}
+{{- if .existingSecret }}
+- name: ConnectionStrings__coordination
+  valueFrom:
+    secretKeyRef:
+      name: {{ .existingSecret }}
+      key: {{ .connectionStringKey | quote }}
+{{- else if .parts.existingSecret }}
+{{- $parts := .parts }}
+{{- range $part := list (list "Host" "hostKey") (list "Port" "portKey") (list "Name" "databaseKey") (list "Username" "usernameKey") (list "Password" "passwordKey") }}
+{{- with index $parts (last $part) }}
+- name: CoordinationConnection__{{ first $part }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $parts.existingSecret }}
+      key: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- if or $parts.caCertificates.existingSecret $parts.caCertificates.existingConfigMap }}
+- name: CoordinationConnection__CaCertificatesPath
+  value: "/etc/ncode-identity/coordination-ca/ca.crt"
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+The volume mount of the authorities that sign a coordination server's certificate, which the scope's
+parts.caCertificates names, at /etc/ncode-identity/coordination-ca (ADR-1510). Takes the scope.
+Its twin, identity-host.coordinationVolumeMounts in the host chart, changes with it.
+*/}}
+{{- define "identity-directory.coordinationVolumeMounts" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret (or $ca.existingSecret $ca.existingConfigMap) }}
+- name: coordination-ca
+  mountPath: /etc/ncode-identity/coordination-ca
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+The volume of the authorities that sign a coordination server's certificate: the key of the Secret or the ConfigMap that
+the scope's parts.caCertificates names, as ca.crt (ADR-1510). Takes the scope.
+Its twin, identity-host.coordinationVolumes in the host chart, changes with it.
+*/}}
+{{- define "identity-directory.coordinationVolumes" -}}
+{{- $ca := .parts.caCertificates }}
+{{- if and .parts.existingSecret $ca.existingSecret }}
+- name: coordination-ca
+  secret:
+    secretName: {{ $ca.existingSecret }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0440
+{{- else if and .parts.existingSecret $ca.existingConfigMap }}
+- name: coordination-ca
+  configMap:
+    name: {{ $ca.existingConfigMap }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.crt
+    defaultMode: 0444
+{{- end }}
+{{- end }}
+
+{{/*
+Refuses a coordination scope whose provider and Secrets disagree: a networked provider without the Secret that holds its
+connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; parts
+the provider can't connect with; or authorities of the server's certificate without parts, or in both a Secret and a
+ConfigMap. Takes a dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
+Its twin, identity-host.coordinationValidate in the host chart, changes with it.
+*/}}
+{{- define "identity-directory.coordinationValidate" -}}
+{{- $scope := .scope }}
+{{- $parts := $scope.parts }}
+{{- $shared := include "identity-directory.coordinationShared" $scope }}
+{{- if and $scope.existingSecret $parts.existingSecret }}
+{{- fail (printf "%s.existingSecret and %s.parts.existingSecret are both set: name the Secret that holds the connection string or the Secret that holds its parts, not both." .path .path) }}
+{{- end }}
+{{- if and $shared (not $scope.existingSecret) (not $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret must name the Secret that holds the connection string of the %s provider, or %s.parts.existingSecret the Secret that holds its parts." .path $scope.provider .path) }}
+{{- end }}
+{{- if and (not $shared) (or $scope.existingSecret $parts.existingSecret) }}
+{{- fail (printf "%s.existingSecret or %s.parts.existingSecret is set, but %s.provider is in-process, which connects to nothing: set the provider to resp or postgresql." .path .path .path) }}
+{{- end }}
+{{- $ca := $parts.caCertificates }}
+{{- if and $ca.existingSecret $ca.existingConfigMap }}
+{{- fail (printf "%s.parts.caCertificates.existingSecret and %s.parts.caCertificates.existingConfigMap are both set: name the Secret or the ConfigMap that holds the authorities of the server's certificate, not both." .path .path) }}
+{{- end }}
+{{- if and (or $ca.existingSecret $ca.existingConfigMap) (not $parts.existingSecret) }}
+{{- fail (printf "%s.parts.caCertificates is set, but %s.parts.existingSecret is empty: the authorities verify the server the parts connect to, so set the parts or clear %s.parts.caCertificates." .path .path .path) }}
+{{- end }}
+{{- if $parts.existingSecret }}
+{{- if not $parts.hostKey }}
+{{- fail (printf "%s.parts.hostKey must name the key that holds the host in the Secret." .path) }}
+{{- end }}
+{{- if eq $scope.provider "postgresql" }}
+{{- range $part := list (list "database" "databaseKey") (list "user" "usernameKey") (list "password" "passwordKey") }}
+{{- if not (index $parts (last $part)) }}
+{{- fail (printf "%s.parts.%s must name the key that holds the %s in the Secret: the postgresql provider needs it." $.path (last $part) (first $part)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (eq $scope.provider "resp") $parts.databaseKey }}
+{{- fail (printf "%s.parts.databaseKey is set, but the resp provider takes no database." .path) }}
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -600,6 +729,10 @@ Refuses a directory the host would refuse, before anything is applied. Rendered 
 {{- end }}
 {{- if or (lt $lifetimeSeconds 60) (gt $lifetimeSeconds 3600) (and (eq $lifetimeSeconds 3600) (regexMatch "[1-9]" $fraction)) }}
 {{- fail (printf "tokenLifetime must be between 00:01:00 and 01:00:00: %s is outside the range the directory accepts." .Values.tokenLifetime) }}
+{{- end }}
+{{- include "identity-directory.coordinationValidate" (dict "path" "coordination" "scope" .Values.coordination) }}
+{{- if and (gt (int .Values.replicaCount) 1) (not (include "identity-directory.coordinationShared" .Values.coordination)) }}
+{{- fail "replicaCount above 1 requires coordination.provider resp or postgresql: replicas share their coordination state through it." }}
 {{- end }}
 {{- $keys := .Values.keys }}
 {{- if and (not $keys.pemSecret) (not $keys.remoteKeys) }}

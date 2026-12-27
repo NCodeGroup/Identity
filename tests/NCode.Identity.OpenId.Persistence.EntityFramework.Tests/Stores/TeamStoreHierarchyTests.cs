@@ -10,7 +10,7 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class TeamStoreHierarchyTests : IDisposable
+public sealed class TeamStoreHierarchyTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
@@ -38,11 +38,13 @@ public sealed class TeamStoreHierarchyTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private static PersistedTeam CreateTeam(string teamId, string? parentTeamId = null) =>

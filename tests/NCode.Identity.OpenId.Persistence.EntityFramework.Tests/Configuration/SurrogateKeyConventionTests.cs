@@ -72,13 +72,13 @@ public class SurrogateKeyConventionTests : IDisposable
     #region ProcessPropertyAdded Tests
 
     [Fact]
-    public void Add_TeamWithoutKey_MintsTheKeyFromTheRegisteredGenerator()
+    public async Task Add_TeamWithoutKey_MintsTheKeyFromTheRegisteredGenerator()
     {
         var fixedKey = Guid.CreateVersion7();
         var mockGenerator = Mocks.Create<ISurrogateKeyGenerator>();
         mockGenerator.Setup(x => x.CreateKey()).Returns(fixedKey).Verifiable();
 
-        using var serviceProvider = CreateServiceProvider(serviceCollection =>
+        await using var serviceProvider = CreateServiceProvider(serviceCollection =>
             serviceCollection.Replace(ServiceDescriptor.Singleton(mockGenerator.Object))
         );
         using var scope = serviceProvider.CreateScope();
@@ -92,7 +92,7 @@ public class SurrogateKeyConventionTests : IDisposable
     }
 
     [Fact]
-    public void Add_TwoProvidersWithDifferentGenerators_MintsEachKeyFromItsOwnProvider()
+    public async Task Add_TwoProvidersWithDifferentGenerators_MintsEachKeyFromItsOwnProvider()
     {
         var firstKey = Guid.CreateVersion7();
         var secondKey = Guid.CreateVersion7();
@@ -103,10 +103,10 @@ public class SurrogateKeyConventionTests : IDisposable
         var mockSecondGenerator = Mocks.Create<ISurrogateKeyGenerator>();
         mockSecondGenerator.Setup(x => x.CreateKey()).Returns(secondKey).Verifiable();
 
-        using var firstServiceProvider = CreateServiceProvider(serviceCollection =>
+        await using var firstServiceProvider = CreateServiceProvider(serviceCollection =>
             serviceCollection.Replace(ServiceDescriptor.Singleton(mockFirstGenerator.Object))
         );
-        using var secondServiceProvider = CreateServiceProvider(serviceCollection =>
+        await using var secondServiceProvider = CreateServiceProvider(serviceCollection =>
             serviceCollection.Replace(ServiceDescriptor.Singleton(mockSecondGenerator.Object))
         );
         using var firstScope = firstServiceProvider.CreateScope();
@@ -125,9 +125,9 @@ public class SurrogateKeyConventionTests : IDisposable
     }
 
     [Fact]
-    public void Model_SurrogateKey_IsNeverGeneratedByTheStore()
+    public async Task Model_SurrogateKey_IsNeverGeneratedByTheStore()
     {
-        using var serviceProvider = CreateServiceProvider();
+        await using var serviceProvider = CreateServiceProvider();
         using var scope = serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
 
@@ -143,12 +143,12 @@ public class SurrogateKeyConventionTests : IDisposable
     }
 
     [Fact]
-    public void Model_SurrogateKeyOnANonGuidProperty_Throws()
+    public async Task Model_SurrogateKeyOnANonGuidProperty_Throws()
     {
         var options = new DbContextOptionsBuilder<NonGuidDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
-        using var context = new NonGuidDbContext(options);
+        await using var context = new NonGuidDbContext(options);
 
         var exception = Assert.Throws<InvalidOperationException>(() => context.Model);
 

@@ -50,7 +50,7 @@ public class PlatformTopologyTests : BaseTests
     }
 
     [Fact]
-    public void AddOpenIdDirectoryClient_Url_ReplacesTheLocalTopology()
+    public async Task AddOpenIdDirectoryClient_Url_ReplacesTheLocalTopology()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IPlatformTopology, StubTopology>();
@@ -59,7 +59,7 @@ public class PlatformTopologyTests : BaseTests
         var configuration = CreateConfiguration(("Directory:Url", "https://directory.example"));
         serviceCollection.NewBuilder<OpenIdClientLibrary>().AddOpenIdDirectoryClient(configuration);
 
-        using var provider = serviceCollection.BuildServiceProvider();
+        await using var provider = serviceCollection.BuildServiceProvider();
         var topology = provider.GetRequiredService<IPlatformTopology>();
 
         Assert.IsType<DirectoryPlatformTopology>(topology);

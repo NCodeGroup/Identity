@@ -21,7 +21,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Passwords;
 
-public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
+public sealed class DefaultPasswordAttemptLimiterTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -55,12 +55,11 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests
         Limiter = new DefaultPasswordAttemptLimiter(MockCounterService.Object, Keyspaces, Logger);
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            CoordinationServices.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
 
-        base.Dispose(disposing);
+    public async Task DisposeAsync()
+    {
+        await CoordinationServices.DisposeAsync();
     }
 
     private DefaultPasswordAttemptLimiter CreateNode() =>

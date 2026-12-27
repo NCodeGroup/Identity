@@ -19,17 +19,18 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Tests.RemoteApis;
 
-public sealed class BffRemoteApiEndpointsTests : BaseTests
+public sealed class BffRemoteApiEndpointsTests : BaseTests, IAsyncLifetime
 {
     private const string Destination = "https://api.example.com/v1";
 
     private WebApplication? App { get; set; }
 
-    protected override void Dispose(bool disposing)
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        if (disposing && App is not null)
-            ((IDisposable)App).Dispose();
-        base.Dispose(disposing);
+        if (App is not null)
+            await App.DisposeAsync();
     }
 
     private IEndpointRouteBuilder CreateEndpoints(

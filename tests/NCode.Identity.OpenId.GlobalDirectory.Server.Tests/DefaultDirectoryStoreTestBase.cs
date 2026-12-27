@@ -19,7 +19,7 @@ namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 /// Provides a <see cref="DefaultDirectoryStore"/> over an in-memory Sqlite database, and the helpers that the store's
 /// tests share.
 /// </summary>
-public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposable
+public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime
 {
     protected const string CellName = "cell-a";
     protected const string CellRegion = "region-a";
@@ -71,11 +71,6 @@ public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposabl
         Provider = serviceCollection.BuildServiceProvider();
         DbContextFactory = Provider.GetRequiredService<IDbContextFactory<DirectoryDbContext>>();
 
-        using (var dbContext = DbContextFactory.CreateDbContext())
-        {
-            dbContext.Database.EnsureCreated();
-        }
-
         Store = new DefaultDirectoryStore(
             DbContextFactory,
             CreateOptions(),
@@ -86,11 +81,16 @@ public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposabl
     }
 
     /// <summary>
-    /// Writes the platform's trust anchor, the control-plane cell and its root tenant, as the directory does when it
-    /// starts, before each test runs.
+    /// Creates the directory's schema and writes the platform's trust anchor, the control-plane cell and its root
+    /// tenant, as the directory does when it starts, before each test runs.
     /// </summary>
     public virtual async Task InitializeAsync()
     {
+        await using (var dbContext = await DbContextFactory.CreateDbContextAsync())
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+        }
+
         var initializer = new DirectoryAnchorInitializer(
             DbContextFactory,
             CreateOptions(),
@@ -102,7 +102,12 @@ public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposabl
     }
 
     /// <inheritdoc />
-    public async Task DisposeAsync() => await DisposeAsyncCore();
+    public async Task DisposeAsync()
+    {
+        await DisposeAsyncCore();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
+    }
 
     /// <summary>
     /// Releases what a derived test class holds that needs an asynchronous disposal.
@@ -202,20 +207,6 @@ public abstract class DefaultDirectoryStoreTestBase : IAsyncLifetime, IDisposabl
     protected IPlatformDirectory Platform => Store;
 
     protected IReplicatedDocumentDirectory Replicated => Store;
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (!disposing)
-            return;
-        Provider.Dispose();
-        Connection.Dispose();
-    }
 
     protected static string SettingsWithLimit(int? maxTenants) =>
         maxTenants is { } limit

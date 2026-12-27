@@ -46,7 +46,7 @@ public class MutualTlsClientEndToEndTests
         const string clientId = "e2e-mtls-client";
         using var certificate = CreateCertificate(clientId);
 
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedSelfSignedTlsClientAsync(
             clientId,
             certificate,

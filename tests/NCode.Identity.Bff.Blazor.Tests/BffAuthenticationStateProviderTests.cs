@@ -79,7 +79,7 @@ public sealed class BffAuthenticationStateProviderTests : BaseTests
     )
     {
         var store = new TestPersistentComponentStateStore();
-        using var renderer = new TestRenderer();
+        await using var renderer = new TestRenderer();
         await Manager.PersistStateAsync(store, renderer);
 
         return store.Persisted;

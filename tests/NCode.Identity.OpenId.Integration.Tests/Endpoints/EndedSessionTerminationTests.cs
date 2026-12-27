@@ -158,10 +158,10 @@ public class EndedSessionTerminationTests
     public async Task HostedService_WhenASessionEndsUnused_TerminatesItAndRevokesItsRefreshToken()
     {
         const string clientId = "it-ended-session";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
-        using var host = factory.WithWebHostBuilder(builder =>
+        await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(serviceCollection =>
                 serviceCollection.Configure<EndedSessionTerminationOptions>(options =>
                     options.Interval = TimeSpan.FromMilliseconds(50)

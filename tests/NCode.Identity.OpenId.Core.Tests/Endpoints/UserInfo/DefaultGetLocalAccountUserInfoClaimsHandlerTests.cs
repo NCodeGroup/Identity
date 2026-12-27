@@ -218,7 +218,7 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.UserInfoClaims,
-            GrantKey = jti,
+            HashedKey = jti,
         };
         MockPersistedGrantService
             .Setup(x =>

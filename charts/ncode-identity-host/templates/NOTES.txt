@@ -20,10 +20,11 @@ The {{ include "identity-host.setupJobName" . }} Job creates the root administra
 {{ .Values.setup.job.existingSecret }} Secret without a browser and exits 0 on an instance that is already initialized.
 {{- end }}
 Delete the setup Secrets once the instance is initialized.
-{{- if not (include "identity-host.valkeyEnabled" .) }}
+{{- if not (include "identity-host.coordinationShared" .Values.coordination) }}
 
-Without Valkey the release runs one replica and replaces it with downtime on every update. Set valkey.existingSecret or
-valkey.parts.existingSecret and raise replicaCount for a rolling, highly available release.
+On the in-process coordination provider the release runs one replica and replaces it with downtime on every update.
+Set coordination.provider to resp or postgresql, name its Secret in coordination.existingSecret and raise replicaCount
+for a rolling, highly available release.
 {{- end }}
 {{- if .Values.managementConsole.enabled }}
 
@@ -32,9 +33,9 @@ The management console answers to {{ .Values.managementConsole.host }} through t
 the server with the jwks_uri https://{{ .Values.managementConsole.host }}/bff/jwks.
 The setup wizard's console step proposes https://{{ .Values.managementConsole.host }} and reads its public key set from
 the console.
-{{- if not (include "identity-host.managementConsole.valkeyEnabled" .) }}
+{{- if not (include "identity-host.coordinationShared" .Values.managementConsole.coordination) }}
 
-Without managementConsole.valkey.existingSecret or managementConsole.valkey.parts.existingSecret the console runs one
-replica whose sessions end on every update.
+On the in-process coordination provider the console runs one replica whose sessions end on every update. Set
+managementConsole.coordination.provider and managementConsole.coordination.existingSecret for a rolling console.
 {{- end }}
 {{- end }}

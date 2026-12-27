@@ -25,7 +25,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task GetTenantEffectiveSettings_WhenTheTenantDocumentCannotBeHonored_ReturnsConflictNamingTheTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -43,7 +43,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task ListIncoherentClients_WhenTheTenantDocumentCannotBeHonored_ReturnsConflictNamingTheTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -61,7 +61,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task PatchTenantSettings_WhenTheTenantDocumentCannotBeHonored_RepairsIt()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -83,7 +83,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task PatchTenantSettings_WhenAStoredClientDocumentCannotBeHonored_ReturnsNoContent()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await SeedUnreadableClientAsync(factory, CancellationToken.None);
 
         // access_token_lifetime is a Min setting a client can register, so the change walks the clients.
@@ -105,7 +105,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task PatchPlatformSettings_WhenAStoredClientDocumentCannotBeHonored_ReturnsNoContent()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await SeedUnreadableClientAsync(factory, CancellationToken.None);
 
         // access_token_lifetime is a Min setting a client can register, so the change walks the clients.
@@ -127,7 +127,7 @@ public class UnreadableSettingsDocumentTests
     [Fact]
     public async Task ResetLocalAccountPassword_WhenTheTenantDocumentCannotBeHonored_ReturnsConflictNamingTheTenant()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             "it-unreadable-user",
             "unreadable-settings-password",

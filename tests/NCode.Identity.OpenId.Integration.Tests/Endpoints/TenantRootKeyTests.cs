@@ -33,7 +33,7 @@ public class TenantRootKeyTests
     {
         var wrapper = new TestReferencedKeyWrapper();
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new TenantRootKeyHostApplicationFactory(wrapper, recorder);
+        await using var factory = new TenantRootKeyHostApplicationFactory(wrapper, recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             ControlPlaneTokenPath,
             CancellationToken.None
@@ -208,7 +208,7 @@ public class TenantRootKeyTests
         var wrapper = new TestReferencedKeyWrapper();
         wrapper.DenyDeploymentIdentity(KeyReference);
         wrapper.Grant(KeyReference, accessIdentity);
-        using var factory = new TenantRootKeyHostApplicationFactory(
+        await using var factory = new TenantRootKeyHostApplicationFactory(
             wrapper,
             new RecordingAuditEventHandler()
         );
@@ -269,7 +269,7 @@ public class TenantRootKeyTests
     [Fact]
     public async Task PutRootKey_WithAnAccessIdentityTheWrapperRefuses_ReturnsBadRequestAndSetsNoKey()
     {
-        using var factory = new TenantRootKeyHostApplicationFactory(
+        await using var factory = new TenantRootKeyHostApplicationFactory(
             new TestReferencedKeyWrapper(),
             new RecordingAuditEventHandler()
         );
@@ -299,7 +299,7 @@ public class TenantRootKeyTests
     [Fact]
     public async Task PutRootKey_WithAProviderThatIsNotListed_ReturnsBadRequestAndSetsNoKey()
     {
-        using var factory = new TenantRootKeyHostApplicationFactory(
+        await using var factory = new TenantRootKeyHostApplicationFactory(
             new TestReferencedKeyWrapper(),
             new RecordingAuditEventHandler()
         );
@@ -327,7 +327,7 @@ public class TenantRootKeyTests
     [Fact]
     public async Task PutRootKey_WithAnAwsKmsKeyOutsideTheCellsCloudRegions_ReturnsBadRequestAndSetsNoKey()
     {
-        using var factory = new CellRegionHostApplicationFactory();
+        await using var factory = new CellRegionHostApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             ControlPlaneTokenPath,
             CancellationToken.None
@@ -356,7 +356,7 @@ public class TenantRootKeyTests
     [Fact]
     public async Task PutRootKey_WithinTwiceTheRefreshIntervalOfARekey_ReturnsConflictAndSetsNoKey()
     {
-        using var factory = new TenantRootKeyHostApplicationFactory(
+        await using var factory = new TenantRootKeyHostApplicationFactory(
             new TestReferencedKeyWrapper(),
             new RecordingAuditEventHandler()
         );
@@ -397,7 +397,7 @@ public class TenantRootKeyTests
     [Fact]
     public async Task PutRootKey_OnTheControlPlaneTenant_ReturnsBadRequestAndReportsNoProviders()
     {
-        using var factory = new TenantRootKeyHostApplicationFactory(
+        await using var factory = new TenantRootKeyHostApplicationFactory(
             new TestReferencedKeyWrapper(),
             new RecordingAuditEventHandler()
         );

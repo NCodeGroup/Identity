@@ -28,7 +28,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task GetEndSession_WhenSignedInWithoutAnIdTokenHint_RedirectsToTheConfirmationAndKeepsTheSession()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -60,7 +60,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task ConfirmEndSession_WhenTheEndUserConfirms_ClearsTheSessionCookieAndRendersLoggedOut()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -91,7 +91,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task ConfirmEndSession_WhenTheEndUserCancels_KeepsTheSession()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -127,7 +127,7 @@ public class EndSessionEndpointTests
         string action
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -183,7 +183,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task ContinueEndSession_WhenAnotherSessionIsSignedIn_RefusesTheLogout()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
 
@@ -225,7 +225,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task GetEndSession_WhenThePostLogoutRedirectUriIsNotAscii_RedirectsToItPercentEncoded()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientWithSettingsAsync(
             "rp-escape",
             new Dictionary<string, object>
@@ -262,7 +262,7 @@ public class EndSessionEndpointTests
     [Fact]
     public async Task GetEndSession_WhenThePostLogoutRedirectUriIsOfNoKind_RendersLoggedOut()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientWithSettingsAsync(
             "rp-no-kind",
             new Dictionary<string, object>

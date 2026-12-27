@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff.Server</RootNamespace>
+        <Description>The turnkey composition root of NCode.Identity's backend for frontend: one call that composes events, secrets, JOSE, JWT, the OpenID protocol client and the BFF, configured from the host's configuration, and loads the key rings the configuration names when the host starts.</Description>
     </PropertyGroup>
 
     <ItemGroup>

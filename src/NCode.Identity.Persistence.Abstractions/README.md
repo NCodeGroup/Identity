@@ -2,7 +2,8 @@
 
 The persistence contracts of NCode.Identity: stores (`IStore`), the store manager and its factory and provider, paging
 with protected cursors, concurrency tokens and the store-neutral `StoreConcurrencyException`, post-commit work, the
-database role-name rule, the Postgres identifier quoting, the migration-history check, the Postgres connection's two
+database role-name rule, the Postgres identifier quoting, the migration-history check, the `[ExpandMigration]` and
+`[ContractMigration]` markers that classify a migration's data change or contract step, the Postgres connection's two
 forms and the runtime role's grant statements, and the surrogate key generator with its UUIDv7 default.
 
 ## Registration

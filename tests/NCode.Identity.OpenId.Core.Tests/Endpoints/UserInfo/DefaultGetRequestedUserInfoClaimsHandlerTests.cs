@@ -71,7 +71,7 @@ public class DefaultGetRequestedUserInfoClaimsHandlerTests : BaseTests
         {
             TenantId = TenantId,
             GrantType = OpenIdConstants.PersistedGrantTypes.UserInfoClaims,
-            GrantKey = Jti,
+            HashedKey = Jti,
         };
         mockGrantService
             .Setup(x =>

@@ -30,7 +30,7 @@ public class BffFrontendReloadEndToEndTests
     [Fact]
     public async Task Login_FrontendAddedAndRemovedAtRunTime_FollowsTheConfiguration()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             BffTestHost.ClientId,

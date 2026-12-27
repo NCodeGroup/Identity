@@ -13,14 +13,14 @@ public sealed class ServerHeaderRegistrationTests : BaseTests
     #region AddServerHeaderSuppression Tests
 
     [Fact]
-    public void AddServerHeaderSuppression_Valid_TurnsOffTheServerHeader()
+    public async Task AddServerHeaderSuppression_Valid_TurnsOffTheServerHeader()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddOptions();
 
         serviceCollection.AddServerHeaderSuppression();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         var options = serviceProvider.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
         Assert.False(options.AddServerHeader);
     }

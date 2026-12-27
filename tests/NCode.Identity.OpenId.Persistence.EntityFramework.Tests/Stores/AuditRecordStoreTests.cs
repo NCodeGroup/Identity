@@ -18,7 +18,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 // Adds through SQLite, because the EF InMemory provider does not enforce the unique event identifier or the foreign key
 // that ties a resource to its record, and removes through the InMemory provider, because EF's SQLite provider cannot
 // compare a DateTimeOffset in a query; the host's Npgsql provider does both (ADR-1303).
-public sealed class AuditRecordStoreTests : IDisposable
+public sealed class AuditRecordStoreTests : IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 10, 29, 12, 0, 0, TimeSpan.Zero);
 
@@ -39,10 +39,12 @@ public sealed class AuditRecordStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private AuditRecordStore CreateStore(OpenIdDbContext context) =>

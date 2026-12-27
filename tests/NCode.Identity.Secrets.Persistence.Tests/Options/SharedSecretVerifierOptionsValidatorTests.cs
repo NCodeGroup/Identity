@@ -88,20 +88,23 @@ public class SharedSecretVerifierOptionsValidatorTests : BaseTests
     }
 
     // Builds the services and validates the options as a host does when it starts.
-    private static void ValidateOnStart(Action<IServiceCollection> configure)
+    private static async ValueTask ValidateOnStartAsync(
+        Action<IServiceCollection> configure,
+        CancellationToken cancellationToken = default
+    )
     {
         var serviceCollection = new ServiceCollection();
         new ServiceBuilder<SecretsLibrary>(serviceCollection).AddPersistenceLibrary();
         configure(serviceCollection);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
     }
 
     [Fact]
-    public void AddPersistenceLibrary_WhenASchemeIsNotRegistered_FailsAsTheHostStarts()
+    public async Task AddPersistenceLibrary_WhenASchemeIsNotRegistered_FailsAsTheHostStarts()
     {
-        var exception = Assert.Throws<OptionsValidationException>(() =>
-            ValidateOnStart(serviceCollection =>
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ValidateOnStartAsync(serviceCollection =>
                 serviceCollection.Configure<SharedSecretVerifierOptions>(options =>
                     options.SuppliedSecretScheme = "unregistered"
                 )
@@ -117,10 +120,10 @@ public class SharedSecretVerifierOptionsValidatorTests : BaseTests
     }
 
     [Fact]
-    public void AddPersistenceLibrary_WhenThePbkdf2IterationsAreBelowOne_FailsAsTheHostStarts()
+    public async Task AddPersistenceLibrary_WhenThePbkdf2IterationsAreBelowOne_FailsAsTheHostStarts()
     {
-        var exception = Assert.Throws<OptionsValidationException>(() =>
-            ValidateOnStart(serviceCollection =>
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ValidateOnStartAsync(serviceCollection =>
                 serviceCollection.Configure<Pbkdf2SecretVerifierOptions>(options =>
                     options.Iterations = 0
                 )
@@ -135,10 +138,10 @@ public class SharedSecretVerifierOptionsValidatorTests : BaseTests
     }
 
     [Fact]
-    public void AddPersistenceLibrary_WhenTheGateOptionsAreOutOfRange_FailsAsTheHostStarts()
+    public async Task AddPersistenceLibrary_WhenTheGateOptionsAreOutOfRange_FailsAsTheHostStarts()
     {
-        var exception = Assert.Throws<OptionsValidationException>(() =>
-            ValidateOnStart(serviceCollection =>
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await ValidateOnStartAsync(serviceCollection =>
                 serviceCollection.Configure<SecretVerificationGateOptions>(options =>
                     options.MaxConcurrency = 0
                 )
@@ -153,9 +156,9 @@ public class SharedSecretVerifierOptionsValidatorTests : BaseTests
     }
 
     [Fact]
-    public void AddPersistenceLibrary_WhenTheOptionsAreTheDefaults_StartsCleanly()
+    public async Task AddPersistenceLibrary_WhenTheOptionsAreTheDefaults_StartsCleanly()
     {
-        ValidateOnStart(_ => { });
+        await ValidateOnStartAsync(_ => { });
     }
 
     #endregion

@@ -11,7 +11,7 @@ using NCode.Secrets;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-public sealed class RemoteKeyReferenceStoreTests : IDisposable
+public sealed class RemoteKeyReferenceStoreTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string Provider = "aws-kms";
@@ -52,10 +52,12 @@ public sealed class RemoteKeyReferenceStoreTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        ServiceProvider.Dispose();
+        await DbContext.DisposeAsync();
+        await ServiceProvider.DisposeAsync();
     }
 
     private static PersistedSecret CreateSecret(

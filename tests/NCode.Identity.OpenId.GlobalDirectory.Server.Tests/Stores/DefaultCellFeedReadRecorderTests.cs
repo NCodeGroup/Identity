@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
 
-public sealed class DefaultCellFeedReadRecorderTests : IDisposable
+public sealed class DefaultCellFeedReadRecorderTests : IDisposable, IAsyncLifetime
 {
     private const string CellName = "cell-a";
 
@@ -55,9 +55,15 @@ public sealed class DefaultCellFeedReadRecorderTests : IDisposable
 
     public void Dispose()
     {
-        Provider.Dispose();
-        Connection.Dispose();
         Mocks.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     private async ValueTask CreateSchemaAndCellAsync(CancellationToken cancellationToken = default)

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Logging;
+using NCode.Secrets.KeyMaterial;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
@@ -29,6 +30,7 @@ internal sealed class DefaultMasterKeyRewrapper(
     ISecretOwnerParentResolver parentResolver,
     IStoreManagerFactory storeManagerFactory,
     IRecoveryKeyWrapper recovery,
+    ISecretKeyFactory secretKeyFactory,
     ILogger<DefaultMasterKeyRewrapper> logger
 ) : IMasterKeyRewrapper
 {
@@ -45,6 +47,8 @@ internal sealed class DefaultMasterKeyRewrapper(
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
 
     private IRecoveryKeyWrapper Recovery { get; } = recovery;
+
+    private ISecretKeyFactory SecretKeyFactory { get; } = secretKeyFactory;
 
     private ILogger<DefaultMasterKeyRewrapper> Logger { get; } = logger;
 
@@ -63,9 +67,9 @@ internal sealed class DefaultMasterKeyRewrapper(
             );
         }
 
-        using var unwrapper = request.RecoveryPrivateKeyPem.IsEmpty
+        var unwrapper = request.RecoveryPrivateKeyPem.IsEmpty
             ? null
-            : RecoveryKeyUnwrapper.FromPem(request.RecoveryPrivateKeyPem.Span);
+            : RecoveryKeyUnwrapper.FromPem(SecretKeyFactory, request.RecoveryPrivateKeyPem.Span);
 
         var total = new MasterKeyRewrapResult(0, 0, 0, 0);
         var rootKeys = new Dictionary<SecretOwner, PersistedOwnerRootKey?>(

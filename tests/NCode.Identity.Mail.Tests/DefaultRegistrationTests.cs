@@ -53,7 +53,7 @@ public class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddMailServices_WhenATransportIsRegisteredFirst_KeepsIt()
+    public async Task AddMailServices_WhenATransportIsRegisteredFirst_KeepsIt()
     {
         var transport = CreateStrictMock<IMailTransport>().Object;
         var serviceCollection = new ServiceCollection();
@@ -61,7 +61,7 @@ public class DefaultRegistrationTests : BaseTests
 
         serviceCollection.AddMailServices();
 
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
         Assert.Same(transport, serviceProvider.GetRequiredService<IMailTransport>());
     }
 

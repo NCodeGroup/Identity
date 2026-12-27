@@ -218,5 +218,40 @@ public class ManagementConsoleHostTests
         Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.GoogleCloudKms, out _));
     }
 
+    [Fact]
+    public async Task Services_WhenTheKeyRingSectionIsConfigured_StartsWithTheKeyRingRegistered()
+    {
+        await using var factory = new ManagementConsoleApplicationFactory();
+        await using var derived = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting(
+                "SecretProtection:RemoteKeyProviders:KeyRing:Stores:tpm:Provider",
+                "tpm2"
+            );
+            builder.UseSetting(
+                "SecretProtection:RemoteKeyProviders:KeyRing:Stores:tpm:KeyUriTemplate",
+                "handle:{key}"
+            );
+        });
+
+        var catalog = derived.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+
+        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.KeyRing, out _));
+        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
+    }
+
+    [Fact]
+    public async Task Services_WhenNoRemoteKeyProviderSectionIsConfigured_StartsWithNoProviderRegistered()
+    {
+        await using var factory = new ManagementConsoleApplicationFactory();
+
+        var catalog = factory.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+
+        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
+        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AzureKeyVault, out _));
+        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.GoogleCloudKms, out _));
+        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.KeyRing, out _));
+    }
+
     #endregion
 }

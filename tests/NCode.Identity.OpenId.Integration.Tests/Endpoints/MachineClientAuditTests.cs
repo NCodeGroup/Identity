@@ -28,7 +28,7 @@ public class MachineClientAuditTests
     public async Task DeleteClient_WhenAMachineClientDeletesItself_RecordsTheClientActor()
     {
         var recorder = new RecordingAuditEventHandler();
-        using var factory = new MachineClientAuditHostApplicationFactory(recorder);
+        await using var factory = new MachineClientAuditHostApplicationFactory(recorder);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

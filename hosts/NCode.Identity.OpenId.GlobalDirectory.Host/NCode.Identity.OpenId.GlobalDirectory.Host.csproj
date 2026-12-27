@@ -19,10 +19,8 @@
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory.Server\NCode.Identity.OpenId.GlobalDirectory.Server.csproj" />
         <PackageReference Include="NCode.Secrets" />
-        <PackageReference Include="NCode.Secrets.AwsKms" />
-        <PackageReference Include="NCode.Secrets.AzureKeyVault" />
-        <PackageReference Include="NCode.Secrets.GoogleCloudKms" />
         <ProjectReference Include="..\..\src\NCode.Identity.Secrets.Persistence\NCode.Identity.Secrets.Persistence.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.Secrets.RemoteKeys\NCode.Identity.Secrets.RemoteKeys.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Setup</RootNamespace>
+        <Description>The one-time setup of an NCode.Identity instance: the /setup wizard and the setup command, which create the root global administrator through a one-time setup token, and the recovery of administrator access and sign-in.</Description>
     </PropertyGroup>
 
     <ItemGroup>

@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Uses SQLite because the EF InMemory provider does not enforce unique indexes or concurrency tokens, which keep two
 // replicas from storing two root keys for one owner (ADR-1414).
-public sealed class OwnerRootKeyStoreTests : IDisposable
+public sealed class OwnerRootKeyStoreTests : IAsyncLifetime
 {
     private static DateTimeOffset Now { get; } = new(2026, 11, 5, 12, 0, 0, TimeSpan.Zero);
 
@@ -33,10 +33,12 @@ public sealed class OwnerRootKeyStoreTests : IDisposable
         scope.ServiceProvider.GetRequiredService<OpenIdDbContext>().Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        Provider.Dispose();
-        Connection.Dispose();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

@@ -1,7 +1,6 @@
 {{- include "identity-directory.validate" . }}
 {{- $probeHost := first .Values.allowedHosts }}
-# The directory keeps its single-use state in process, so two replicas must never run at once, not even during an update.
-# Recreate waits until the old pod has terminated.
+{{- $shared := include "identity-directory.coordinationShared" .Values.coordination }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,10 +8,20 @@ metadata:
   labels:
     {{- include "identity-directory.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount }}
   revisionHistoryLimit: 5
   strategy:
+    {{- if $shared }}
+    # A new replica is ready before an old one stops, so the release never drops below its replica count.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- else }}
+    # On the in-process coordination provider each replica holds its coordination state in process, so two replicas
+    # must never run at once, not even during an update. Recreate waits until the old pod has terminated.
     type: Recreate
+    {{- end }}
   selector:
     matchLabels:
       {{- include "identity-directory.selectorLabels" . | nindent 6 }}
@@ -113,6 +122,9 @@ spec:
             {{- with include "identity-directory.kmsCredentials.volumeMounts" (include "identity-directory.kmsCredentials.server" . | fromYaml) }}
             {{- . | trim | nindent 12 }}
             {{- end }}
+            {{- with include "identity-directory.coordinationVolumeMounts" .Values.coordination }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -128,6 +140,9 @@ spec:
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with include "identity-directory.kmsCredentials.volumes" (include "identity-directory.kmsCredentials.server" . | fromYaml) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- with include "identity-directory.coordinationVolumes" .Values.coordination }}
         {{- . | trim | nindent 8 }}
         {{- end }}
         {{- with .Values.extraVolumes }}

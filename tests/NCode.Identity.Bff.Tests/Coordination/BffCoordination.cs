@@ -20,7 +20,7 @@ internal static class BffCoordination
     public const string Cluster = "bff-test";
 
     /// <summary>
-    /// The keyspace that the session store keeps its records and sets in.
+    /// The keyspace that the session store keeps its records in.
     /// </summary>
     public static Keyspace Keyspace { get; } = new(Cluster, ["bff"]);
 
@@ -54,17 +54,18 @@ internal static class BffCoordination
     }
 
     /// <summary>
-    /// Creates a session store over the provider's records and sets. Two stores over one provider act as two nodes.
+    /// Creates a session store over the provider's records and transactions. Two stores over one provider act as two
+    /// nodes.
     /// </summary>
     /// <param name="provider">The service provider that holds the in-process provider.</param>
     /// <returns>The session store.</returns>
     public static DefaultBffSessionStore CreateStore(IServiceProvider provider)
     {
         var records = provider.GetRequiredService<IRecordService>();
-        var sets = provider.GetRequiredService<ISetService>();
+        var transactions = provider.GetRequiredService<ITransactionService>();
         var hostOptions = provider.GetRequiredService<IOptions<CoordinationHostOptions>>();
         var timeProvider = provider.GetRequiredService<TimeProvider>();
-        return new DefaultBffSessionStore(records, sets, hostOptions, timeProvider);
+        return new DefaultBffSessionStore(records, transactions, hostOptions, timeProvider);
     }
 
     /// <summary>

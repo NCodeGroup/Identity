@@ -93,10 +93,13 @@ The statements are not migrations, so `InitialCreateTests` and the expand-only r
 
 ### The expand-only rule
 
-`ExpandOnlyRule.Check(Migration)` judges every `[Migration]` of the cell's two contexts with no registration step;
-`ExpandOnlyRuleTests.HostMigration_WhenChecked_KeepsThePreviousReleaseWorking` runs it over all of them, and
-`DirectoryInitialCreateTests` runs the same rule over the directory's `InitialCreate`. It reads EF Core
-`MigrationOperation` objects, so it does not scan text:
+`ExpandOnlyRule.Check(Migration)` lives in the test-support project `tests/NCode.Identity.Persistence.TestSupport`,
+which both hosts' migration tests reference, so neither host's tests depend on the other host's projects; its own
+`ExpandOnlyRuleTests`, in `NCode.Identity.Persistence.TestSupport.Tests`, exercise it with synthetic migrations. It
+judges every `[Migration]` of the three contexts with no registration step:
+`HostMigrationExpandOnlyTests.HostMigration_WhenChecked_KeepsThePreviousReleaseWorking` runs it over the cell's two
+contexts, and `DirectoryInitialCreateTests.DirectoryMigration_WhenChecked_KeepsThePreviousReleaseWorking` over the
+directory's. It reads EF Core `MigrationOperation` objects, so it does not scan text:
 
 - `FindContractingOperations` reports each operation that ADR-0143 item 5 lists as contracting, naming the table and the
   column.
@@ -109,6 +112,9 @@ The statements are not migrations, so `InitialCreateTests` and the expand-only r
 - `[ExpandMigration("why")]` marks a data change that the previous release reads without failing.
 - `[ContractMigration("why")]` marks a contracting operation, or a data change that the previous release fails on or
   loses.
+
+Both markers are attributes of `NCode.Identity.Persistence.Abstractions`, beside `MigrationHistoryRules`, which every
+host's migrations reference, so a migration of either host carries them without a reference to the rule.
 
 A marker needs a non-blank reason, no migration carries both, and a marker must be earned: a marker on a migration that
 needs none fails the test. `Check` returns one sentence per violation: an unmarked migration holds no contracting
@@ -173,6 +179,10 @@ states the rule for every migration author.
 - **Dropping the gate, or `EnsureCreated`, until the release.** Rejected: the gate runs from the first commit and the
   chart's Job needs migrations.
 - **A separate migration image.** Rejected: it could fall out of step with the host image.
+- **The rule and the markers in the cell's database project.** Rejected: the directory host's tests would reference the
+  cell's host database project only to reach them.
+- **The rule in `NCode.Identity.Persistence.Abstractions`.** Rejected: the rule reads EF Core's migration operations,
+  which would carry EF Core into the dependency-free contracts package; only the markers, plain attributes, live there.
 - **One initial migration per context, checked by tests, run by a hook Job before the rollout.** Chosen.
 
 ## Consequences
@@ -184,19 +194,21 @@ states the rule for every migration author.
 - A developer whose local database is ahead of the assembly runs `build/dev-db-reset.ps1`; the worker never guesses.
 - A table the model adds to a tenant-bound entity is covered by row-level security and the runtime role's grants on the
   next run of the worker.
-- `InitialCreateTests`, `ExpandOnlyRuleTests` and `MigrationRunnerTests` fail a stray migration, a data change, an
-  unearned marker and a history the assembly lacks.
+- `InitialCreateTests`, `DirectoryInitialCreateTests`, `HostMigrationExpandOnlyTests`, `ExpandOnlyRuleTests` and
+  `MigrationRunnerTests` fail a stray migration, a data change, an unearned marker and a history the assembly lacks.
 
 ## References
 
-- `hosts/NCode.Identity.OpenId.Host.Database/ExpandOnlyRule.cs`, `ExpandMigrationAttribute.cs`,
-  `ContractMigrationAttribute.cs`, `MigrationRunner.cs`, `Migrations/OpenId/` and
+- `hosts/NCode.Identity.OpenId.Host.Database/MigrationRunner.cs`, `Migrations/OpenId/` and
   `Migrations/DeveloperDataProtection/`
+- `tests/NCode.Identity.Persistence.TestSupport/ExpandOnlyRule.cs` and
+  `tests/NCode.Identity.Persistence.TestSupport.Tests/ExpandOnlyRuleTests.cs`
+- `src/NCode.Identity.Persistence.Abstractions/ExpandMigrationAttribute.cs` and `ContractMigrationAttribute.cs`
 - `hosts/NCode.Identity.OpenId.GlobalDirectory.Host/DirectoryDatabase.cs`, `DirectoryMigrateCommand.cs` and
   `Migrations/Directory/`
 - `src/NCode.Identity.Persistence.Abstractions/MigrationHistoryRules.cs`
-- `tests/NCode.Identity.OpenId.Host.Database.Tests/InitialCreateTests.cs`, `ExpandOnlyRuleTests.cs` and
-  `MigrationRunnerTests.cs`
+- `tests/NCode.Identity.OpenId.Host.Database.Tests/InitialCreateTests.cs`, `HostMigrationExpandOnlyTests.cs` and
+  `MigrationRunnerTests.cs`, and `tests/NCode.Identity.OpenId.GlobalDirectory.Host.Tests/DirectoryInitialCreateTests.cs`
 - `build/dev-db-reset.ps1`
 - [project-template ADR-0143](project-template/0143-migrations-run-before-the-rollout-and-only-expand.md)
 - [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md),
@@ -205,4 +217,4 @@ states the rule for every migration author.
   [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md),
   [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)
-- [#535](https://github.com/NCodeGroup/Identity/issues/535)
+- [#535](https://github.com/NCodeGroup/Identity/issues/535), [#858](https://github.com/NCodeGroup/Identity/issues/858)

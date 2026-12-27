@@ -3,6 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <Description>The reusable Entity Framework Core persistence framework of NCode.Identity: the shared OpenIdDbContext, the model contributors (IOpenIdModelContributor) and save-changes interceptors that schema slices plug in, the tenant scoping of tenant-bound entities, the surrogate key generator, the page cursor protector and the store manager's unit of work.</Description>
     </PropertyGroup>
 
     <ItemGroup>

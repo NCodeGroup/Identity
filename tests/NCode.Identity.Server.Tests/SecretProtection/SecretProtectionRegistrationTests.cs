@@ -164,7 +164,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_BindsRootKeyProviderAndRecovery()
+    public async Task AddSecretProtection_BindsRootKeyProviderAndRecovery()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -174,7 +174,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:Recovery:Disabled"] = "false",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value;
 
@@ -184,7 +184,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_BindsMasterKeys()
+    public async Task AddSecretProtection_BindsMasterKeys()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -197,7 +197,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:MasterKeys:DestroyRetired"] = "false",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var keys = serviceProvider
             .GetRequiredService<IOptions<SecretProtectionOptions>>()
@@ -211,7 +211,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_BindsOwnerRootKeys()
+    public async Task AddSecretProtection_BindsOwnerRootKeys()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -223,7 +223,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:OwnerRootKeys:RetryInterval"] = "00:00:30",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var rootKeys = serviceProvider
             .GetRequiredService<IOptions<SecretProtectionOptions>>()
@@ -235,12 +235,12 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_NoOwnerRootKeys_AllowsNoProviderAndDefaultsTheIntervals()
+    public async Task AddSecretProtection_NoOwnerRootKeys_AllowsNoProviderAndDefaultsTheIntervals()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?> { ["SecretProtection:RootKeyProvider"] = "ephemeral" }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var rootKeys = serviceProvider
             .GetRequiredService<IOptions<SecretProtectionOptions>>()
@@ -252,7 +252,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_UnknownOwnerRootKeysChild_FailsStrictBinding()
+    public async Task AddSecretProtection_UnknownOwnerRootKeysChild_FailsStrictBinding()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -261,7 +261,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:OwnerRootKeys:Provider"] = "aws-kms",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         Assert.ThrowsAny<Exception>(() =>
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
@@ -269,7 +269,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_UnknownMasterKeysChild_FailsStrictBinding()
+    public async Task AddSecretProtection_UnknownMasterKeysChild_FailsStrictBinding()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -278,7 +278,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:MasterKeys:Rotation"] = "1.00:00:00",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         Assert.ThrowsAny<Exception>(() =>
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
@@ -286,7 +286,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_RemoteKeysSection_BindsIt()
+    public async Task AddSecretProtection_RemoteKeysSection_BindsIt()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -296,7 +296,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:RemoteKeys:SweepInterval"] = "12:00:00",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var keys = serviceProvider
             .GetRequiredService<IOptions<SecretProtectionOptions>>()
@@ -307,7 +307,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_UnknownRemoteKeysMember_Throws()
+    public async Task AddSecretProtection_UnknownRemoteKeysMember_Throws()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -316,7 +316,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:RemoteKeys:Deploy"] = "prod-eu",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         Assert.ThrowsAny<Exception>(() =>
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
@@ -327,7 +327,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void AddSecretProtection_WhenRootKeyProviderIsBlank_FailsValidation(
+    public async Task AddSecretProtection_WhenRootKeyProviderIsBlank_FailsValidation(
         string? rootKeyProvider
     )
     {
@@ -337,7 +337,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:RootKeyProvider"] = rootKeyProvider,
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<OptionsValidationException>(() =>
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
@@ -351,12 +351,12 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_WhenRootKeyProviderIsEphemeral_BindsIt()
+    public async Task AddSecretProtection_WhenRootKeyProviderIsEphemeral_BindsIt()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?> { ["SecretProtection:RootKeyProvider"] = "ephemeral" }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value;
 
@@ -364,12 +364,12 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_WhenRecoveryHasUnknownKey_Throws()
+    public async Task AddSecretProtection_WhenRecoveryHasUnknownKey_Throws()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?> { ["SecretProtection:Recovery:Path"] = "/recovery" }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<SecretProtectionOptions>>().Value
@@ -383,7 +383,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_BindsLocalOptions()
+    public async Task AddSecretProtection_BindsLocalOptions()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -394,7 +394,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:RootKeyProviders:Local:PreviousKeyPaths:1"] = "/root-key/old-2",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<LocalKeyWrapperOptions>>().Value;
 
@@ -404,7 +404,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_WhenLocalHasUnknownKey_Throws()
+    public async Task AddSecretProtection_WhenLocalHasUnknownKey_Throws()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -412,7 +412,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["SecretProtection:RootKeyProviders:Local:Path"] = "/root-key/key",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<LocalKeyWrapperOptions>>().Value
@@ -426,7 +426,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_BindsTheRevokedKeyRingKeyIds()
+    public async Task AddSecretProtection_BindsTheRevokedKeyRingKeyIds()
     {
         var firstKeyId = Guid.Parse("6d1f7c0e-0c62-4d6e-9a71-1d6a2f3d9b11");
         var secondKeyId = Guid.Parse("0b9c2b5e-3f4d-4f6a-8c7e-5a1d2e3f4a5b");
@@ -437,7 +437,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["DataProtectionKeyRing:RevokedKeyIds:1"] = secondKeyId.ToString(),
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider
             .GetRequiredService<IOptions<DataProtectionKeyRingOptions>>()
@@ -447,7 +447,7 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_WhenTheKeyRingSectionHasAnUnknownKey_Throws()
+    public async Task AddSecretProtection_WhenTheKeyRingSectionHasAnUnknownKey_Throws()
     {
         var serviceCollection = AddSecretProtection(
             new Dictionary<string, string?>
@@ -455,7 +455,7 @@ public class SecretProtectionRegistrationTests : BaseTests
                 ["DataProtectionKeyRing:RevokedKeys:0"] = "6d1f7c0e-0c62-4d6e-9a71-1d6a2f3d9b11",
             }
         );
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             serviceProvider.GetRequiredService<IOptions<DataProtectionKeyRingOptions>>().Value
@@ -517,10 +517,10 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_SetsXmlEncryptor()
+    public async Task AddSecretProtection_SetsXmlEncryptor()
     {
         var serviceCollection = AddSecretProtection([]);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var options = serviceProvider.GetRequiredService<IOptions<KeyManagementOptions>>().Value;
 
@@ -528,10 +528,10 @@ public class SecretProtectionRegistrationTests : BaseTests
     }
 
     [Fact]
-    public void AddSecretProtection_WithNoLocalDevelopmentMode_RegistersOneThatIsOff()
+    public async Task AddSecretProtection_WithNoLocalDevelopmentMode_RegistersOneThatIsOff()
     {
         var serviceCollection = AddSecretProtection([]);
-        using var serviceProvider = serviceCollection.BuildServiceProvider();
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var mode = serviceProvider.GetRequiredService<LocalDevelopmentMode>();
 

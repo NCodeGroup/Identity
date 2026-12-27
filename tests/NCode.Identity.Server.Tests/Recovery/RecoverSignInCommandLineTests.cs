@@ -67,7 +67,7 @@ public class RecoverSignInCommandLineTests : BaseTests
     public async Task RunAsync_InvalidArguments_ReturnsTwoWithoutRepairing()
     {
         var service = CreateStrictMock<ISignInRecoveryService>();
-        using var services = CreateServices(service.Object, true, false);
+        await using var services = CreateServices(service.Object, true, false);
 
         var exitCode = await Parse("recover-sign-in", "extra")
             .RunAsync(services, CancellationToken.None);
@@ -79,7 +79,7 @@ public class RecoverSignInCommandLineTests : BaseTests
     public async Task RunAsync_AWorkloadCellWithoutAManagementTenant_ReturnsTwoWithoutRepairing()
     {
         var service = CreateStrictMock<ISignInRecoveryService>();
-        using var services = CreateServices(service.Object, false, false);
+        await using var services = CreateServices(service.Object, false, false);
 
         var exitCode = await Parse("recover-sign-in").RunAsync(services, CancellationToken.None);
 
@@ -112,7 +112,11 @@ public class RecoverSignInCommandLineTests : BaseTests
                 }
             )
             .Verifiable(Times.Once());
-        using var services = CreateServices(service.Object, isControlPlane, hasManagementTenant);
+        await using var services = CreateServices(
+            service.Object,
+            isControlPlane,
+            hasManagementTenant
+        );
 
         var exitCode = await Parse("recover-sign-in").RunAsync(services, CancellationToken.None);
 
@@ -127,7 +131,7 @@ public class RecoverSignInCommandLineTests : BaseTests
             .Setup(x => x.RepairAsync(It.IsAny<CancellationToken>()))
             .Throws(new InvalidOperationException("The database is down."))
             .Verifiable(Times.Once());
-        using var services = CreateServices(service.Object, true, false);
+        await using var services = CreateServices(service.Object, true, false);
 
         var exitCode = await Parse("recover-sign-in").RunAsync(services, CancellationToken.None);
 

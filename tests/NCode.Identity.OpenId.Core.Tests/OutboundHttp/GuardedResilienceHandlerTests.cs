@@ -12,7 +12,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.OutboundHttp;
 
-public sealed class GuardedResilienceHandlerTests : IDisposable
+public sealed class GuardedResilienceHandlerTests : IDisposable, IAsyncLifetime
 {
     private static DateTimeOffset Start { get; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -72,7 +72,13 @@ public sealed class GuardedResilienceHandlerTests : IDisposable
     {
         RetryCollector.Dispose();
         TimeoutCollector.Dispose();
-        MetricsProvider.Dispose();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private GuardedResilienceHandler CreateHandler(

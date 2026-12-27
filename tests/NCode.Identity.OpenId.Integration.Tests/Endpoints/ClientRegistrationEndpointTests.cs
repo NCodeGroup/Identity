@@ -26,7 +26,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithInformationalMetadata_RegistersAClientTheServerCanLoad()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -94,7 +94,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenAnOrdinaryClientRegistersIntrospectionMetadata_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -123,7 +123,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenAnonymousRegistrationIsAllowed_StillRejectsAnInvalidInitialAccessToken()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -151,8 +151,8 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenTheTenantIsProduction_RefusesAnonymousRegistrationEvenWhenThePlatformAllowsIt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
-        using var productionFactory = factory.WithWebHostBuilder(builder =>
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var productionFactory = factory.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration(configurationBuilder =>
                 configurationBuilder.AddInMemoryCollection(
                     new Dictionary<string, string?>
@@ -204,7 +204,7 @@ public class ClientRegistrationEndpointTests
         string settingName
     )
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -229,7 +229,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenJwksUriIsNotHttps_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -254,7 +254,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenRedirectUriIsRelative_ReturnsInvalidRedirectUri()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -281,7 +281,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithAHybridResponseType_RegistersAClientTheAuthorizationEndpointHonors()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             CreatePlatformConfiguration(
                 [OpenIdProtocol.ResponseTypes.Code, OpenIdProtocol.ResponseTypes.CodeIdToken],
                 [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.Implicit]
@@ -345,7 +345,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenThePlatformDoesNotSupportAResponseType_ReturnsInvalidClientMetadata()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             CreatePlatformConfiguration(
                 [OpenIdProtocol.ResponseTypes.Code],
                 [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.Implicit]
@@ -376,7 +376,7 @@ public class ClientRegistrationEndpointTests
     public async Task PostRegister_WhenThePlatformDoesNotPermitTheAuthMethod_ReturnsInvalidClientMetadata()
     {
         // A client whose registered method the platform's ceiling excludes could never authenticate.
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:registration_endpoint_allow_anonymous"] = "true",
@@ -410,7 +410,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenAResponseTypeUsesAnUnregisteredGrantType_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -544,7 +544,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenJwksCarriesPrivateKeyMaterial_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -566,7 +566,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenAJwksKeyHasNoKid_ReportsItByItsThumbprint()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -589,7 +589,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithJwks_ReportsTheRegisteredKeysByTheirKid()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -625,7 +625,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenTwoClientsRegisterTheSameKid_RegistersBoth()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -650,7 +650,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_WhenJwksUriReplacesJwks_RemovesTheRegisteredKeys()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -701,7 +701,7 @@ public class ClientRegistrationEndpointTests
     {
         // A client registered for client_secret_jwt keys an HMAC from its secret, so it is issued one the server can
         // read back; every other client's secret is stored as a one-way verifier. See ADR-1391.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -729,7 +729,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithClientSecretPost_StoresOnlyAVerifierOfTheIssuedSecret()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -762,7 +762,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_WhenSwitchedToClientSecretJwt_IssuesANewSecretThatKeysTheClientAssertion()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -812,7 +812,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_WhenSwitchedAwayFromClientSecretJwt_KeepsTheSecretAsAVerifier()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -851,7 +851,7 @@ public class ClientRegistrationEndpointTests
     {
         // A client that held no shared secret is issued one when it moves to a method that verifies one; its
         // registered public keys stay. See ADR-1391.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -900,7 +900,7 @@ public class ClientRegistrationEndpointTests
         // client's tenant, so the update keeps the limit its replaced document carries. See ADR-1418.
         // The factory allows anonymous registration and configures the bootstrap administrator, which holds authority
         // over a client's limits through the management API.
-        using var factory = new BootstrapAdminApplicationFactory(
+        await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:registration_endpoint_allow_anonymous"] = "true",
@@ -958,7 +958,7 @@ public class ClientRegistrationEndpointTests
     public async Task PutRegistration_WhenTheClientsOnlySecretHasExpired_IssuesANewSecret()
     {
         // An expired secret authenticates nothing, so an update that keeps a method that verifies a secret issues one.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1001,7 +1001,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_WhenTheClientKeepsAnUnexpiredVerifier_IssuesNoNewSecret()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1034,7 +1034,7 @@ public class ClientRegistrationEndpointTests
     public async Task PostRegister_WhenAComparedSecretWouldSignRequestObjects_ReturnsInvalidClientMetadata()
     {
         // A secret stored as a one-way verifier keys no HS256 request object. See ADR-1391.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1062,7 +1062,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenAKeyedSecretWouldSignRequestObjects_RegistersTheClient()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1090,7 +1090,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task DeleteRegistration_RemovesTheClientWithItsKeysAndRegistrationAccessToken()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1168,7 +1168,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithPrivateKeyJwt_RegistersAClientThatAuthenticatesWithItsKey()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1222,7 +1222,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithPrivateKeyJwtWithoutKeys_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1249,7 +1249,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithTlsClientAuth_StoresAndReportsTheCertificateIdentity()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1292,7 +1292,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithTlsClientAuthWithoutIdentity_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1323,7 +1323,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithTokenEndpointAndCibaMetadata_StoresAndReportsThem()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1402,7 +1402,7 @@ public class ClientRegistrationEndpointTests
         string expectedQuotedName
     )
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1435,7 +1435,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithCertificateBoundTokens_WhenThePlatformDoesNotSupportThem_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1463,7 +1463,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithCertificateBoundTokens_WhenThePlatformSupportsThem_StoresAndReportsThem()
     {
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:registration_endpoint_allow_anonymous"] = "true",
@@ -1515,7 +1515,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithDPoPBoundTokens_StoresTheRequirementAndTheTokenEndpointEnforcesIt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1580,7 +1580,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithBackChannelLogoutMetadata_StoresAndReportsIt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1634,7 +1634,7 @@ public class ClientRegistrationEndpointTests
         string logoutUri
     )
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1659,7 +1659,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WithPostLogoutRedirectUris_StoresAndReportsThem()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1703,7 +1703,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_WhenTheTenantDoesNotSupportFrontChannelLogout_ReturnsInvalidClientMetadata()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1783,7 +1783,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PostRegister_Always_MarksTheResponseNoStore()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1801,7 +1801,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task GetRegistration_Always_MarksTheResponseNoStore()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1821,7 +1821,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_Always_MarksTheResponseNoStore()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1844,7 +1844,7 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task DeleteRegistration_Always_MarksTheResponseNoStore()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );

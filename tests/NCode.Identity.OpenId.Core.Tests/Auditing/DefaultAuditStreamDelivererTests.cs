@@ -27,7 +27,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Auditing;
 
-public sealed class DefaultAuditStreamDelivererTests : BaseTests
+public sealed class DefaultAuditStreamDelivererTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string StreamId = "stream-1";
@@ -112,11 +112,17 @@ public sealed class DefaultAuditStreamDelivererTests : BaseTests
         {
             DeliveryCollector.Dispose();
             RecordCollector.Dispose();
-            MetricsProvider.Dispose();
             Handler.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private sealed class StubHttpMessageHandler : HttpMessageHandler

@@ -25,11 +25,14 @@ public class DurationSecondsParserTests : BaseTests
         );
     }
 
-    private string Write(TimeSpan? value)
+    private async ValueTask<string> WriteAsync(
+        TimeSpan? value,
+        CancellationToken cancellationToken = default
+    )
     {
         var parameter = Parser.Create(Environment, Descriptor, Parser, value);
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        await using var stream = new MemoryStream();
+        await using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
             Parser.Write(
@@ -61,15 +64,15 @@ public class DurationSecondsParserTests : BaseTests
     #region Write Tests
 
     [Fact]
-    public void Write_WhenValue_EmitsJsonNumberOfSeconds()
+    public async Task Write_WhenValue_EmitsJsonNumberOfSeconds()
     {
-        Assert.Equal("{\"expires_in\":3600}", Write(TimeSpan.FromHours(1)));
+        Assert.Equal("{\"expires_in\":3600}", await WriteAsync(TimeSpan.FromHours(1)));
     }
 
     [Fact]
-    public void Write_WhenNull_EmitsJsonNull()
+    public async Task Write_WhenNull_EmitsJsonNull()
     {
-        Assert.Equal("{\"expires_in\":null}", Write(null));
+        Assert.Equal("{\"expires_in\":null}", await WriteAsync(null));
     }
 
     #endregion

@@ -4,8 +4,8 @@
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Carries the inputs of <c>RewrapToString</c> into the <c>string.Create</c> callback so that the protected value stays
-/// a span.
+/// Carries the inputs of <c>RewrapToString</c> into the <c>BufferFactory.CreateString</c> action so that the protected
+/// value stays a span.
 /// </summary>
 /// <param name="protector">The protector that rewraps the value.</param>
 /// <param name="protectedValue">The protected value to rewrap.</param>

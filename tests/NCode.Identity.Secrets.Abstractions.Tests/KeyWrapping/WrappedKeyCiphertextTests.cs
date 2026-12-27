@@ -178,4 +178,39 @@ public class WrappedKeyCiphertextTests
     }
 
     #endregion
+
+    #region Rent Tests
+
+    [Fact]
+    public void Rent_ValidText_HoldsTheDecodedBytes()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        var text = BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
+
+        using var lease = WrappedKeyCiphertext.Rent(text, out var decoded);
+
+        Assert.Equal(bytes, decoded.ToArray());
+    }
+
+    [Fact]
+    public void Rent_Empty_ThrowsCryptographicException()
+    {
+        var exception = Assert.Throws<CryptographicException>(() =>
+            WrappedKeyCiphertext.Rent(string.Empty, out _)
+        );
+
+        Assert.Equal(EmptyMessage, exception.Message);
+    }
+
+    [Fact]
+    public void Rent_IllegalCharacter_ThrowsCryptographicException()
+    {
+        var exception = Assert.Throws<CryptographicException>(() =>
+            WrappedKeyCiphertext.Rent("AA*A", out _)
+        );
+
+        Assert.Equal(NotBase64UrlMessage, exception.Message);
+    }
+
+    #endregion
 }

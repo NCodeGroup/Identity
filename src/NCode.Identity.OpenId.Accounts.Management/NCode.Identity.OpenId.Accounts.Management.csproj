@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts.Management</RootNamespace>
+        <Description>The local-account endpoints of NCode.Identity's management API: each connection's accounts under /api/tenants/{tenantId}/connections/{connectionId}/local-accounts, the platform's accounts under /api/platform/local-accounts on the control-plane cell, and the default account validator.</Description>
     </PropertyGroup>
 
     <ItemGroup>

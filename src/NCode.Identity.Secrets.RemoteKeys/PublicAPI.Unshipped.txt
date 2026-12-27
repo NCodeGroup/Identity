@@ -1,0 +1,4 @@
+#nullable enable
+NCode.Identity.Secrets.RemoteKeys.DefaultRegistration
+NCode.Identity.Secrets.RemoteKeys.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Secrets.SecretsLibrary>!)
+NCode.Identity.Secrets.RemoteKeys.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Secrets.SecretsLibrary>!).AddRemoteKeyProvidersIfConfigured(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> NCode.Registration.IServiceBuilder<NCode.Secrets.SecretsLibrary>!

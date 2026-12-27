@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 // Validates that a relational provider runs a query that includes several collections as split queries. The shared test
 // setup makes the warning EF raises for such a query as a single query throw, so a single-query read fails the test.
-public sealed class ResourceServerStoreQuerySplittingTests : IDisposable
+public sealed class ResourceServerStoreQuerySplittingTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ResourceServerId = "rs-1";
@@ -53,11 +53,13 @@ public sealed class ResourceServerStoreQuerySplittingTests : IDisposable
         );
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        DbContext.Dispose();
-        Provider.Dispose();
-        Connection.Dispose();
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
     }
 
     #region Helpers

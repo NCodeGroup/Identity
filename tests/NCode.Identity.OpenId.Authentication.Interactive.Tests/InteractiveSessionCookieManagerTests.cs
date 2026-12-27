@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
-public sealed class InteractiveSessionCookieManagerTests : IDisposable
+public sealed class InteractiveSessionCookieManagerTests : IDisposable, IAsyncLifetime
 {
     private const string CookieName = "session";
 
@@ -36,8 +36,14 @@ public sealed class InteractiveSessionCookieManagerTests : IDisposable
 
     public void Dispose()
     {
-        ServiceProvider.Dispose();
         MockRepository.Verify();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private void SetupTenantRoute(string tenantRoute) =>

@@ -54,16 +54,21 @@ the provider configuration names, requires each of NCode.Identity's needs' guara
 session for the host's lifetime; each host calls it once, and every state that every replica must see is a
 NCode.Coordination primitive.**
 
-1. **One package, no pair.** `NCode.Identity.Coordination` references `NCode.Coordination`,
-   `NCode.Coordination.Hosting`, `NCode.Coordination.Resp` and `NCode.Coordination.PostgreSql` at one release. Its
-   contracts are `NCode.Coordination.Abstractions`, so it has no `.Abstractions` package of its own
-   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
-   Only the hosts reference it. A library takes the primitives' services from `NCode.Coordination.Abstractions` and
-   registers none of them, and no library registers an `IDistributedCache`.
+1. **One composition package and the libraries' helpers.** `NCode.Identity.Coordination` references
+   `NCode.Coordination`, `NCode.Coordination.Hosting`, `NCode.Coordination.Resp` and `NCode.Coordination.PostgreSql` at
+   one release, and only the hosts reference it. `NCode.Identity.Coordination.Abstractions`, its abstractions half
+   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
+   holds the helpers the libraries share over `NCode.Coordination.Abstractions` and its hosting options:
+   `CoordinationKeys`, which builds a key from a purpose and the digest of its components, and `PeriodicPassClaims`,
+   which claims a periodic pass's window. A library takes the primitives' services from
+   `NCode.Coordination.Abstractions` and registers none of them, and no library registers an `IDistributedCache`.
 2. **The provider is configuration.** `Coordination:Provider` names the one provider every primitive is bound to:
    `in-process`, the default, which keeps its promises only while one node runs and so declares a single node; `resp`;
-   or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, and registration fails when
-   it is missing. Any other name is bound as given, for a provider the host registers itself through `AddCoordination`
+   or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, or with its parts under
+   `CoordinationConnection`, which the package assembles into a connection that uses TLS
+   ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)), and
+   registration fails when neither form is configured or both are, and when `in-process` has either. Any other name is
+   bound as given, for a provider the host registers itself through `AddCoordination`
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 3. **Each need is a requirement.** `IdentityCoordinationNeeds` lists one `FeatureRequirement` per kind of use, named
    `identity.<use>`, with the primitive it uses and the guarantees it relies on: linearizable until failover on the
@@ -75,7 +80,8 @@ NCode.Coordination primitive.**
      that creates an audit stream once, a team's settings reconciliation lease, and the replay records of directory
      assertions, management proofs and logout tokens; a record is taken once, or replaced by compare-and-swap on the
      revision the caller read;
-   - a set indexes the BFF's sessions by `sid`, `sub` and client;
+   - records index the BFF's sessions by `sid`, `sub` and client, listed page by page, and a transaction that is atomic
+     across partitions writes a session's record with its index entries and removes them together;
    - a lease lets one request refresh a BFF session's tokens, released by its holder
      ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md));
    - a counter counts rate limits and attempt limits
@@ -111,7 +117,10 @@ NCode.Coordination primitive.**
   NCode.Coordination already states and checks.
 - **Each host composes NCode.Coordination in its `Program.cs`.** Rejected: three hosts would repeat the provider switch
   and the requirements, branching a host file does not hold.
-- **An `.Abstractions` and implementation pair.** Rejected: the needs are NCode.Coordination's own type.
+- **A copy of the key and claim helpers in each library.** Rejected: five libraries would each carry the digest and the
+  window claim, and a change to one copy would split the keys the others build.
+- **The needs' contracts in the abstractions package.** Rejected: the needs are NCode.Coordination's own type, so the
+  abstractions package holds only the helpers.
 - **Declare each need when its feature uses it.** Rejected: a deployment would learn a release later that its provider
   cannot keep a guarantee.
 - **Refusing the in-process provider in a deployment.** Rejected: a single-replica production deployment is legitimate,

@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.ManagementConsole</RootNamespace>
+        <Description>The composition of NCode.Identity's management console host: the confidential-client BFF that serves only the console, with a forwarder to the management API and one per configured cell, the console's bootstrap document, and the console's bundle.</Description>
     </PropertyGroup>
 
     <ItemGroup>

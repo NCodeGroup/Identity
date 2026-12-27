@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Management.ControlPlane;
 using NCode.Jwt;
 
@@ -29,13 +30,13 @@ internal sealed class CellManagementTokenValidator(
     private static string? PeekIssuer(HttpContext httpContext)
     {
         if (
-            !ManagementAuthorizationHeader.TryReadToken(
-                httpContext,
+            !AuthorizationHeader.TryReadToken(
+                httpContext.Request,
                 OpenIdProtocol.TokenTypes.DPoP,
                 out var token
             )
-            && !ManagementAuthorizationHeader.TryReadToken(
-                httpContext,
+            && !AuthorizationHeader.TryReadToken(
+                httpContext.Request,
                 OpenIdProtocol.TokenTypes.Bearer,
                 out token
             )

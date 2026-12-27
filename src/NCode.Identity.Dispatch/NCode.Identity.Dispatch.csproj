@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Dispatch</RootNamespace>
+        <Description>Background jobs for NCode.Identity: the dispatch services and the built-in in-process, self-scheduling job dispatcher, an in-memory queue drained by hosted workers that run several jobs at once and retry a failed job with exponential back-off.</Description>
     </PropertyGroup>
 
     <ItemGroup>

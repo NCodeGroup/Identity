@@ -5,6 +5,8 @@ using System.Buffers;
 using System.Security.Cryptography;
 using NCode.Buffers;
 using NCode.Identity.Secrets.KeyWrapping;
+using NCode.Secrets.KeyMaterial;
+using NCode.Secrets.Keys;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
@@ -15,23 +17,23 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// </summary>
 /// <remarks>
 /// The private key must be an RSA key in the <c>PRIVATE KEY</c> (PKCS #8) PEM format whose modulus is at least 3072
-/// bits. A master key is recovered with RSA-OAEP and SHA-256, the padding that <see cref="RecoveryKeyWrapper"/>
-/// wraps with.
+/// bits, and <see cref="ISecretKeyFactory"/> holds it as an <see cref="RsaSecretKey"/>. A master key is recovered with
+/// RSA-OAEP and SHA-256, the padding that <see cref="RecoveryKeyWrapper"/> wraps with.
 /// </remarks>
 // See ADR-1408.
-internal sealed class RecoveryKeyUnwrapper : IDisposable
+internal sealed class RecoveryKeyUnwrapper
 {
     private const string PrivateKeyLabel = "PRIVATE KEY";
 
     private const int MinimumModulusBits = 3072;
 
-    private RecoveryKeyUnwrapper(RSA privateKey)
+    private RecoveryKeyUnwrapper(RsaSecretKey privateKey)
     {
         PrivateKey = privateKey;
         RecoveryKeyId = RecoveryKeyWrapper.ComputeRecoveryKeyId(privateKey);
     }
 
-    private RSA PrivateKey { get; }
+    private RsaSecretKey PrivateKey { get; }
 
     /// <summary>
     /// Gets the identifier of the recovery key, computed from its public half the way
@@ -42,12 +44,16 @@ internal sealed class RecoveryKeyUnwrapper : IDisposable
     /// <summary>
     /// Creates an unwrapper over the RSA private key in PEM text.
     /// </summary>
+    /// <param name="secretKeyFactory">The factory that holds the recovery private key.</param>
     /// <param name="pem">The PEM text of an RSA private key with the <c>PRIVATE KEY</c> label.</param>
-    /// <returns>The new unwrapper, which the caller disposes.</returns>
+    /// <returns>The new unwrapper.</returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the text is not an RSA private key of at least 3072 bits. The message never contains key material.
     /// </exception>
-    public static RecoveryKeyUnwrapper FromPem(ReadOnlySpan<char> pem)
+    public static RecoveryKeyUnwrapper FromPem(
+        ISecretKeyFactory secretKeyFactory,
+        ReadOnlySpan<char> pem
+    )
     {
         if (
             !PemEncoding.TryFind(pem, out var fields)
@@ -59,39 +65,28 @@ internal sealed class RecoveryKeyUnwrapper : IDisposable
             );
         }
 
-        var rsa = RSA.Create();
-        var succeeded = false;
+        RsaSecretKey privateKey;
         try
         {
-            try
-            {
-                // The platform decodes the Base64 data and clears its own buffer.
-                rsa.ImportFromPem(pem[fields.Location]);
-            }
-            catch (CryptographicException exception)
-            {
-                throw new InvalidOperationException(
-                    "The recovery private key is not a valid RSA private key.",
-                    exception
-                );
-            }
-
-            if (rsa.KeySize < MinimumModulusBits)
-            {
-                throw new InvalidOperationException(
-                    $"The recovery key must be at least {MinimumModulusBits} bits but it is {rsa.KeySize} bits."
-                );
-            }
-
-            var unwrapper = new RecoveryKeyUnwrapper(rsa);
-            succeeded = true;
-            return unwrapper;
+            // The platform decodes the Base64 data and clears its own buffer.
+            privateKey = secretKeyFactory.CreateRsaPem(default, pem[fields.Location]);
         }
-        finally
+        catch (CryptographicException exception)
         {
-            if (!succeeded)
-                rsa.Dispose();
+            throw new InvalidOperationException(
+                "The recovery private key is not a valid RSA private key.",
+                exception
+            );
         }
+
+        if (privateKey.KeySizeBits < MinimumModulusBits)
+        {
+            throw new InvalidOperationException(
+                $"The recovery key must be at least {MinimumModulusBits} bits but it is {privateKey.KeySizeBits} bits."
+            );
+        }
+
+        return new RecoveryKeyUnwrapper(privateKey);
     }
 
     /// <summary>
@@ -106,29 +101,16 @@ internal sealed class RecoveryKeyUnwrapper : IDisposable
     {
         ArgumentNullException.ThrowIfNull(destination);
 
-        var wrappedSize = WrappedKeyCiphertext.GetByteCount(ciphertext);
-        using var wrappedLease = BufferFactory.Rent(
-            wrappedSize,
-            isSensitive: false,
-            out Span<byte> wrapped
-        );
-        WrappedKeyCiphertext.Decode(ciphertext, wrapped);
+        using var wrappedLease = WrappedKeyCiphertext.Rent(ciphertext, out var wrapped);
 
         using var plaintextLease = BufferFactory.Rent(
-            PrivateKey.KeySize / 8,
+            PrivateKey.KeySizeBytes,
             isSensitive: true,
             out Span<byte> plaintext
         );
-        var bytesWritten = PrivateKey.Decrypt(wrapped, plaintext, RSAEncryptionPadding.OaepSHA256);
+        using var rsa = PrivateKey.ExportRSA();
+        var bytesWritten = rsa.Decrypt(wrapped.Span, plaintext, RSAEncryptionPadding.OaepSHA256);
 
         destination.Write(plaintext[..bytesWritten]);
-    }
-
-    /// <summary>
-    /// Disposes the recovery private key.
-    /// </summary>
-    public void Dispose()
-    {
-        PrivateKey.Dispose();
     }
 }

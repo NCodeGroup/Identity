@@ -73,3 +73,9 @@ NCode.Identity.Persistence.Stores.StoreConcurrencyException
 NCode.Identity.Persistence.Stores.StoreConcurrencyException.StoreConcurrencyException() -> void
 NCode.Identity.Persistence.Stores.StoreConcurrencyException.StoreConcurrencyException(string! message) -> void
 NCode.Identity.Persistence.Stores.StoreConcurrencyException.StoreConcurrencyException(string! message, System.Exception! inner) -> void
+NCode.Identity.Persistence.ContractMigrationAttribute
+NCode.Identity.Persistence.ContractMigrationAttribute.ContractMigrationAttribute(string! reason) -> void
+NCode.Identity.Persistence.ContractMigrationAttribute.Reason.get -> string!
+NCode.Identity.Persistence.ExpandMigrationAttribute
+NCode.Identity.Persistence.ExpandMigrationAttribute.ExpandMigrationAttribute(string! reason) -> void
+NCode.Identity.Persistence.ExpandMigrationAttribute.Reason.get -> string!

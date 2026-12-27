@@ -68,7 +68,7 @@ public class ManagementOpenApiDocumentTests
     [Fact]
     public async Task ManagementOperations_Always_DescribeEveryProblemResponse()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var document = await GetDocumentAsync(factory, CancellationToken.None);
 
@@ -129,7 +129,7 @@ public class ManagementOpenApiDocumentTests
     public async Task ManagementOperations_Always_DescribeTheSharedAnswers()
     {
         const string path = "/api/tenants/{tenantId}/grants";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var document = await GetDocumentAsync(factory, CancellationToken.None);
 
@@ -151,7 +151,7 @@ public class ManagementOpenApiDocumentTests
     [Fact]
     public async Task ManagementOperations_Always_LeadWithTheRoutesOwnAnswer()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var document = await GetDocumentAsync(factory, CancellationToken.None);
 
@@ -197,7 +197,7 @@ public class ManagementOpenApiDocumentTests
         string method
     )
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var document = await GetDocumentAsync(factory, CancellationToken.None);
 

@@ -51,20 +51,26 @@ the deployment provides:
   `Bff__Frontends__mgmt__Authority`, such as `https://id.example.com/api`: the OP
   accepts the console's DPoP proofs only for that URL.
 - `Coordination__Provider` and `ConnectionStrings__coordination`: the coordination provider that holds the sessions,
-  `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`. A networked
-  provider is required for more than one replica, and naming one without its connection string stops the host at start
+  `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`, or its parts
+  as `CoordinationConnection__*` entries, which the host assembles into a connection that uses TLS and verifies the
+  server's certificate, against only the authorities in the PEM file that `CoordinationConnection__CaCertificatesPath`
+  names when it is set. A networked provider is required for more than one replica, and naming one with neither form or
+  with both stops the host at start
   ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 
 A key ring can come from a key management service instead of a PEM file, or beside one. Each key is an entry
 `KeyRings__<ring>__RemoteKeys__<kid>__Provider` with `__KeyId`, `__Algorithm`, `__SecretType`, `__KeySizeBits` and
-`__Curve`. The console registers the AWS KMS, Azure Key Vault and Google Cloud KMS providers without a
-key-creation location and reads each key where the key's identifier names, so it needs no
-`SecretProtection__RemoteKeyProviders__…` setting. The provider's row for the algorithm decides whether the key signs or
-decrypts. The console reads each key's public half and proves the key when it starts, so a key that its identity cannot
-read or use stops the host. The deployment's workload identity needs, for each key, `kms:GetPublicKey` plus `kms:Sign`
-or `kms:Decrypt` on AWS, `Key Vault Crypto User` on the key on Azure, or `cloudkms.cryptoKeyVersions.viewPublicKey`
-plus `.useToSign` or `.useToDecrypt` on Google Cloud. The key belongs to the operator, and the console never creates,
-tags or destroys it.
+`__Curve`. The console registers a provider only when its section exists, so each provider a key names needs its section
+without a key-creation location: `SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix`,
+`SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix` or
+`SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix`, such as `ncode-identity`, or the key ring's
+`SecretProtection__RemoteKeyProviders__KeyRing__Stores__<store>__Provider` and `__KeyUriTemplate` for a key a TPM or an
+HSM holds. The console reads each key where the key's identifier names it and creates none. The provider's row for the
+algorithm decides whether the key signs or decrypts. The console reads each key's public half and proves the key when it
+starts, so a key that its identity cannot read or use stops the host. The deployment's workload identity needs, for each
+key, `kms:GetPublicKey` plus `kms:Sign` or `kms:Decrypt` on AWS, `Key Vault Crypto User` on the key on Azure, or
+`cloudkms.cryptoKeyVersions.viewPublicKey` plus `.useToSign` or `.useToDecrypt` on Google Cloud. The key belongs to the
+operator, and the console never creates, tags or destroys it.
 
 The Helm chart in [`charts/ncode-identity-host`](../../charts/ncode-identity-host/README.md#management-console) deploys
 the image as its `managementConsole` component with these settings. It holds each key ring's keys in a Secret

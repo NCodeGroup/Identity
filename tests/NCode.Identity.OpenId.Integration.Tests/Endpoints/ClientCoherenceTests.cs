@@ -24,7 +24,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PatchTenantSettings_WhenTheKindsNoLongerPermitAClientsRedirectUri_ReturnsValidationProblem()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -45,7 +45,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PatchTenantSettings_WhenTheKindsStillPermitEveryRedirectUri_ReturnsNoContent()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -69,7 +69,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PatchTenantSettings_WhenTheTenantSelectsFapi1Advanced_ReportsTheClientsRedirectUri()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -90,7 +90,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PatchTenantSettings_WhenItLowersAClientsAccessTokenLifetime_ReturnsValidationProblem()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -120,7 +120,7 @@ public class ClientCoherenceTests
     public async Task PatchTenantSettings_WhenItRaisesTheCeilingOfAnAlreadyLoweredClientValue_ReturnsNoContent()
     {
         const string LoweredClientId = "it-lowered-client";
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -161,7 +161,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PostClient_WhenItListsAGrantTypeItsTenantExcludes_ReturnsValidationProblem()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -180,7 +180,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PostClient_WhenItsAccessTokenLifetimeExceedsItsTenants_ReturnsValidationProblem()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -202,7 +202,7 @@ public class ClientCoherenceTests
     [Fact]
     public async Task PostClient_WhenItListsOnlyPermittedGrantTypes_ReturnsCreated()
     {
-        using var factory = CreateFactory();
+        await using var factory = CreateFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

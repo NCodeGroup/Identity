@@ -16,14 +16,16 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tenants;
 
-public sealed class DynamicByPathTenantStrategyTests : IDisposable
+public sealed class DynamicByPathTenantStrategyTests : IAsyncLifetime
 {
     private ServiceProvider ServiceProvider { get; } =
         new ServiceCollection().AddRouting().BuildServiceProvider();
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        ServiceProvider.Dispose();
+        await ServiceProvider.DisposeAsync();
     }
 
     private DynamicByPathTenantStrategy CreateStrategy(

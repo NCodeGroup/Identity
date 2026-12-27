@@ -109,7 +109,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenAConfidentialClientPresentsOnlyItsClientId_ReturnsInvalidClient()
     {
         // A client registered as confidential never authenticates as public, whatever grant it requests.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             ClientId,
             ClientSecret,
@@ -134,7 +134,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_WhenAClientSecretBasicClientPostsItsSecret_ReturnsInvalidClient()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             ClientId,
             ClientSecret,
@@ -153,7 +153,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_WhenAClientSecretPostClientUsesBasicAuth_Returns401WithChallenge()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,
@@ -177,7 +177,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenAPublicClientPresentsASecret_ReturnsInvalidClient()
     {
         // A public client has no secret (RFC 7591 §2 'none'), so one it presents authenticates nothing.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientAsync(
             ClientId,
             ["https://client.example/callback"],
@@ -195,7 +195,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenTheClientRegistersNoMethod_AuthenticatesOnlyWithClientSecretBasic()
     {
         // RFC 7591 §2: a client that registers no token_endpoint_auth_method uses client_secret_basic.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientWithoutAuthenticationMethodAsync(
             ClientId,
             ClientSecret,
@@ -226,7 +226,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenThePlatformDoesNotPermitTheRegisteredMethod_ReturnsInvalidClient()
     {
         // token_endpoint_auth_methods_supported is a ceiling: a client registered outside it cannot authenticate.
-        using var factory = new ConfiguredHostApplicationFactory(
+        await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
                 ["OpenId:Platform:Settings:token_endpoint_auth_methods_supported:0"] =
@@ -258,7 +258,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenTheBasicSecretNeedsFormEncoding_ReturnsAccessToken()
     {
         // RFC 6749 section 2.3.1: a secret with a space, colon, plus and percent is form-urlencoded in the header.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             ClientId,
             EncodedClientSecret,
@@ -294,7 +294,7 @@ public class TokenEndpointClientAuthenticationTests
     public async Task PostToken_WhenTheBasicClientIdNeedsFormEncoding_ReturnsAccessToken()
     {
         // RFC 6749 section 2.3.1: a client id with a space, colon, plus and percent is form-urlencoded in the header.
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             EncodedClientId,
             ClientSecret,
@@ -332,7 +332,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_BasicAuthWithWrongSecret_Returns401WithChallenge()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             ClientId,
             ClientSecret,
@@ -367,7 +367,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_BasicAuthWithUnknownClient_Returns401WithChallenge()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         // Warm up the tenant so the request reaches client authentication.
         using var warmup = CreateClient(factory);
         using var warmupResponse = await warmup.GetAsync("/oauth2/jwks");
@@ -389,7 +389,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_BasicAuthWithCorrectSecret_ReturnsAccessToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedClientSecretBasicClientAsync(
             ClientId,
             ClientSecret,
@@ -424,7 +424,7 @@ public class TokenEndpointClientAuthenticationTests
     [Fact]
     public async Task PostToken_PostAuthWithWrongSecret_Returns400WithoutChallenge()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedConfidentialClientAsync(
             ClientId,
             ClientSecret,

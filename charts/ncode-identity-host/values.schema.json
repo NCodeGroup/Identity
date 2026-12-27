@@ -4,6 +4,67 @@
   "type": "object",
   "additionalProperties": false,
   "definitions": {
+    "coordination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "in-process",
+            "resp",
+            "postgresql"
+          ]
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "connectionStringKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "hostKey": {
+              "type": "string"
+            },
+            "portKey": {
+              "type": "string"
+            },
+            "databaseKey": {
+              "type": "string"
+            },
+            "usernameKey": {
+              "type": "string"
+            },
+            "passwordKey": {
+              "type": "string"
+            },
+            "caCertificates": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "type": "string"
+                },
+                "existingConfigMap": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "awsWebIdentity": {
       "type": "object",
       "additionalProperties": false,
@@ -73,7 +134,8 @@
           "enum": [
             "aws-kms",
             "azure-key-vault",
-            "google-cloud-kms"
+            "google-cloud-kms",
+            "key-ring"
           ]
         },
         "keyId": {
@@ -112,6 +174,59 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/remoteKey"
+          }
+        }
+      }
+    },
+    "keyRingProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stores": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "keyUriTemplate"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1
+              },
+              "keyUriTemplate": {
+                "type": "string",
+                "pattern": "^[^{}]*\\{key\\}[^{}]*$",
+                "not": {
+                  "pattern": "pin-value"
+                }
+              },
+              "publicKeyUriTemplate": {
+                "type": "string",
+                "pattern": "^([^{}]*\\{key\\}[^{}]*)?$",
+                "not": {
+                  "pattern": "pin-value"
+                }
+              },
+              "maxConcurrency": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "deviceResources": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "integer",
+              "string"
+            ]
           }
         }
       }
@@ -350,7 +465,26 @@
           }
         },
         "keys": {
-          "$ref": "#/definitions/keyRing"
+          "allOf": [
+            {
+              "$ref": "#/definitions/keyRing"
+            },
+            {
+              "properties": {
+                "remoteKeys": {
+                  "additionalProperties": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "key-ring"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -652,42 +786,8 @@
         }
       }
     },
-    "valkey": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "existingSecret": {
-          "type": "string"
-        },
-        "connectionStringKey": {
-          "type": "string",
-          "minLength": 1
-        },
-        "parts": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "hostKey": {
-              "type": "string"
-            },
-            "portKey": {
-              "type": "string"
-            },
-            "usernameKey": {
-              "type": "string"
-            },
-            "passwordKey": {
-              "type": "string"
-            },
-            "ssl": {
-              "type": "boolean"
-            }
-          }
-        }
-      }
+    "coordination": {
+      "$ref": "#/definitions/coordination"
     },
     "aws": {
       "type": "object",
@@ -836,6 +936,9 @@
                   "type": "boolean"
                 }
               }
+            },
+            "keyRing": {
+              "$ref": "#/definitions/keyRingProvider"
             }
           }
         },
@@ -1592,45 +1695,14 @@
                   "$ref": "#/definitions/googleWorkloadIdentityFederation"
                 }
               }
+            },
+            "keyRing": {
+              "$ref": "#/definitions/keyRingProvider"
             }
           }
         },
-        "valkey": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "connectionStringKey": {
-              "type": "string",
-              "minLength": 1
-            },
-            "parts": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "existingSecret": {
-                  "type": "string"
-                },
-                "hostKey": {
-                  "type": "string"
-                },
-                "portKey": {
-                  "type": "string"
-                },
-                "usernameKey": {
-                  "type": "string"
-                },
-                "passwordKey": {
-                  "type": "string"
-                },
-                "ssl": {
-                  "type": "boolean"
-                }
-              }
-            }
-          }
+        "coordination": {
+          "$ref": "#/definitions/coordination"
         },
         "backendTls": {
           "type": "object",

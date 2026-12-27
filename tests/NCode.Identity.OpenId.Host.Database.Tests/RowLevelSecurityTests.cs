@@ -16,9 +16,11 @@ public sealed class RowLevelSecurityTests
         "current_setting('app.unscoped', true) = 'on' "
         + "OR \"NormalizedTenantId\" = current_setting('app.tenant_id', true)";
 
-    private static IModel CreateHostModel()
+    private static async ValueTask<IModel> CreateHostModelAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var context = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
+        await using var context = new OpenIdDbContextDesignTimeFactory().CreateDbContext([]);
         return context.Model;
     }
 
@@ -33,9 +35,9 @@ public sealed class RowLevelSecurityTests
     #region CreateStatements Tests
 
     [Fact]
-    public void CreateStatements_WhenModelHasTenantTables_CoversEveryTenantTable()
+    public async Task CreateStatements_WhenModelHasTenantTables_CoversEveryTenantTable()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
         var tenantTables = model
             .GetEntityTypes()
             .Where(entityType => typeof(ISupportTenantEntity).IsAssignableFrom(entityType.ClrType))
@@ -72,9 +74,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateStatements_WhenTableHasNoTenant_EmitsOnlyTheGrant()
+    public async Task CreateStatements_WhenTableHasNoTenant_EmitsOnlyTheGrant()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
         var tenantEntity = Assert.Single(
             model.GetEntityTypes(),
             entityType => entityType.GetTableName() == "Tenants"
@@ -89,9 +91,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateStatements_WhenCalledTwice_ReturnsTheSameStatementsOrderedByTable()
+    public async Task CreateStatements_WhenCalledTwice_ReturnsTheSameStatementsOrderedByTable()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var first = RowLevelSecurity.CreateStatements(model, Role);
         var second = RowLevelSecurity.CreateStatements(model, Role);
@@ -177,9 +179,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateStatements_WhenModelHasNoSequence_EmitsNoSequenceGrant()
+    public async Task CreateStatements_WhenModelHasNoSequence_EmitsNoSequenceGrant()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
         Assert.Empty(model.GetSequences());
 
         var statements = RowLevelSecurity.CreateStatements(model, Role);
@@ -195,9 +197,9 @@ public sealed class RowLevelSecurityTests
     [InlineData("run time")]
     [InlineData("runtime\"; DROP TABLE x; --")]
     [InlineData("runtime\n")]
-    public void CreateStatements_WhenRoleIsInvalid_Throws(string role)
+    public async Task CreateStatements_WhenRoleIsInvalid_Throws(string role)
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var exception = Assert.Throws<ArgumentException>(() =>
             RowLevelSecurity.CreateStatements(model, role)
@@ -210,9 +212,9 @@ public sealed class RowLevelSecurityTests
     [InlineData("_")]
     [InlineData("runtime")]
     [InlineData("_run_time_2")]
-    public void CreateStatements_WhenRoleIsValid_QuotesTheRole(string role)
+    public async Task CreateStatements_WhenRoleIsValid_QuotesTheRole(string role)
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var statements = RowLevelSecurity.CreateStatements(model, role);
 
@@ -229,9 +231,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateStatements_WhenRoleIsNull_Throws()
+    public async Task CreateStatements_WhenRoleIsNull_Throws()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         Assert.Throws<ArgumentNullException>(() => RowLevelSecurity.CreateStatements(model, null!));
     }
@@ -284,9 +286,9 @@ public sealed class RowLevelSecurityTests
     #region CreateGrantStatements Tests
 
     [Fact]
-    public void CreateGrantStatements_WhenModelHasTenantTables_EmitsNoRowLevelSecurityStatement()
+    public async Task CreateGrantStatements_WhenModelHasTenantTables_EmitsNoRowLevelSecurityStatement()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var statements = RowLevelSecurity.CreateGrantStatements(model, Role);
 
@@ -331,9 +333,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateStatements_WhenModelIsValid_EndsWithTheGrantStatements()
+    public async Task CreateStatements_WhenModelIsValid_EndsWithTheGrantStatements()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var statements = RowLevelSecurity.CreateStatements(model, Role);
         var grants = RowLevelSecurity.CreateGrantStatements(model, Role);
@@ -345,9 +347,9 @@ public sealed class RowLevelSecurityTests
     [InlineData("")]
     [InlineData("Runtime")]
     [InlineData("runtime\"; DROP TABLE x; --")]
-    public void CreateGrantStatements_WhenRoleIsInvalid_Throws(string role)
+    public async Task CreateGrantStatements_WhenRoleIsInvalid_Throws(string role)
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         var exception = Assert.Throws<ArgumentException>(() =>
             RowLevelSecurity.CreateGrantStatements(model, role)
@@ -365,9 +367,9 @@ public sealed class RowLevelSecurityTests
     }
 
     [Fact]
-    public void CreateGrantStatements_WhenRoleIsNull_Throws()
+    public async Task CreateGrantStatements_WhenRoleIsNull_Throws()
     {
-        var model = CreateHostModel();
+        var model = await CreateHostModelAsync();
 
         Assert.Throws<ArgumentNullException>(() =>
             RowLevelSecurity.CreateGrantStatements(model, null!)

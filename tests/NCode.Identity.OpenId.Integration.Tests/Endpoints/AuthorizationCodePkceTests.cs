@@ -170,7 +170,7 @@ public class AuthorizationCodePkceTests
     public async Task CodeExchange_WithTheMatchingVerifier_IssuesTokens()
     {
         const string clientId = "it-pkce-public";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -209,7 +209,7 @@ public class AuthorizationCodePkceTests
     {
         const string clientId = "it-pkce-public-mismatch";
         const string otherVerifier = "OTHERJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
@@ -247,7 +247,7 @@ public class AuthorizationCodePkceTests
     public async Task Authorize_WhenAConfidentialClientUsesOnlyTheNonce_IsRefusedByDefault()
     {
         // require_pkce is in force by default, so the nonce does not stand in for PKCE.
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var (clientId, _) = await RegisterConfidentialClientAsync(client, CancellationToken.None);
@@ -276,7 +276,7 @@ public class AuthorizationCodePkceTests
     [Fact]
     public async Task CodeExchange_UnderTheNonceExemption_IssuesTokensToTheAuthenticatedClient()
     {
-        using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
+        await using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var (clientId, clientSecret) = await RegisterConfidentialClientAsync(
@@ -313,7 +313,7 @@ public class AuthorizationCodePkceTests
     [Fact]
     public async Task CodeExchange_UnderTheNonceExemption_RefusesARedemptionWithoutClientAuthentication()
     {
-        using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
+        await using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var (clientId, _) = await RegisterConfidentialClientAsync(client, CancellationToken.None);
@@ -350,7 +350,7 @@ public class AuthorizationCodePkceTests
     public async Task Authorize_UnderTheNonceExemption_RefusesARequestWithoutANonce()
     {
         // A request that uses neither PKCE nor the nonce leaves the code unprotected (OAuth 2.1 §7.5.1.1).
-        using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
+        await using var factory = new ConfiguredHostApplicationFactory(NonceExemptionConfiguration);
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var (clientId, _) = await RegisterConfidentialClientAsync(client, CancellationToken.None);

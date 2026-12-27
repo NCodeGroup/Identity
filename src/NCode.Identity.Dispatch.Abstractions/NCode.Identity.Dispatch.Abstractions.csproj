@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Dispatch</RootNamespace>
+        <Description>The contracts of NCode.Identity's background jobs: the job dispatcher port (IJobDispatcher), the job (IDispatchJob) and its handler, the dispatch context and options, and the DispatchLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

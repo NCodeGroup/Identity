@@ -31,8 +31,8 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
     internal const string ClientIdClaimType = JoseClaimNames.Payload.ClientId;
 
     private const string ScopeClaimType = JoseClaimNames.Payload.Scope;
-    private const string BearerPrefix = "Bearer ";
     private const string AuthenticationType = "DirectoryBearer";
+    private const string BearerScheme = "Bearer";
 
     /// <summary>
     /// Builds the <c>401 Unauthorized</c> problem document of a request that lacks a valid access token with the
@@ -43,34 +43,12 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
     /// <returns>The <see cref="ProblemHttpResult"/> that writes the problem document.</returns>
     private static ProblemHttpResult Unauthorized(HttpContext httpContext)
     {
-        httpContext.Response.Headers.WWWAuthenticate = "Bearer";
+        httpContext.Response.Headers.WWWAuthenticate = BearerScheme;
         return TypedResults.Problem(
             title: "Unauthorized",
             detail: "A valid access token with the directory scope is required.",
             statusCode: StatusCodes.Status401Unauthorized
         );
-    }
-
-    /// <summary>
-    /// Reads the bearer access token from the <c>Authorization</c> request header. The <c>Bearer</c> scheme name is
-    /// matched without regard to case.
-    /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> whose request carries the header.</param>
-    /// <param name="token">The trimmed access token when the method returns <c>true</c>; otherwise empty.</param>
-    /// <returns>
-    /// <c>true</c> when the header uses the <c>Bearer</c> scheme and holds a non-empty token; otherwise <c>false</c>.
-    /// </returns>
-    private static bool TryGetBearerToken(HttpContext httpContext, out string token)
-    {
-        var authorization = httpContext.Request.Headers.Authorization.ToString();
-        if (authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            token = authorization[BearerPrefix.Length..].Trim();
-            return token.Length > 0;
-        }
-
-        token = string.Empty;
-        return false;
     }
 
     /// <summary>
@@ -163,7 +141,7 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
         CancellationToken cancellationToken
     )
     {
-        if (!TryGetBearerToken(httpContext, out var token))
+        if (!AuthorizationHeader.TryReadToken(httpContext.Request, BearerScheme, out var token))
             return Unauthorized(httpContext);
 
         var result = await TokenIssuer.ValidateAsync(token, cancellationToken);

@@ -277,7 +277,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenRequestObjectSignedWithTheRegisteredAlgorithm_IssuesCode()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -313,7 +313,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenRequestObjectRequestsTheJwtResponseMode_ReturnsTheResponseAsAJwt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -357,7 +357,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenAParameterIsSentOnlyOutsideTheRequestObject_IgnoresIt()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -401,7 +401,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
         string? requestObjectRedirectUri
     )
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -438,7 +438,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenVerifiedRequestObjectIsRefused_DeliversTheErrorWithItsStateAndResponseMode()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -481,7 +481,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenVerifiedRequestObjectRequestsJwtAndIsRefused_ReturnsTheErrorAsAJwtWithItsState()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -533,7 +533,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     {
         // The client registered RS256, so a request object signed with PS256 — even by its own key — is refused
         // before its signature is verified (OpenID Connect Dynamic Client Registration 1.0 §2).
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -577,7 +577,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     {
         // A request object is addressed to the authorization server, so one without the issuer in its 'aud' is
         // refused (RFC 9101 §4, ADR-1187).
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -620,7 +620,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     {
         // The default request_object_max_lifetime is 60 minutes, so a request object valid for longer is refused
         // (ADR-1187).
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -670,7 +670,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Continue_WhenTheRequestCarriesARequestObject_AfterTheUserSignsIn_IssuesTheCode()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var clientId = await RegisterClientAsync(client, CancellationToken.None);
@@ -729,7 +729,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenPushedBodyIsOnlyTheRequestObject_IssuesCodeToTheObjectsRedirectUri()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var (clientId, clientSecret) = await RegisterClientWithSecretAsync(
@@ -784,7 +784,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task PushedAuthorization_WhenRequestObjectRedirectUriIsNotRegistered_ReturnsUnauthorizedClient()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateClient(factory);
         var (clientId, clientSecret) = await RegisterClientWithSecretAsync(
             client,
@@ -820,7 +820,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task PushedAuthorization_WhenOuterRedirectUriDiffersFromTheRequestObject_ReturnsInvalidRequestObject()
     {
-        using var factory = new AnonymousRegistrationApplicationFactory();
+        await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateClient(factory);
         var (clientId, clientSecret) = await RegisterClientWithSecretAsync(
             client,

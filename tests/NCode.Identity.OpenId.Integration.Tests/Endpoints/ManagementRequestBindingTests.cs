@@ -39,7 +39,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task CreateScope_WithABodyThatIsNotJson_IsABadRequestProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -56,7 +56,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task CreateScope_WithAnEmptyBody_IsABadRequestProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -77,7 +77,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task CreateScope_WithAContentTypeThatIsNotJson_IsAnUnsupportedMediaTypeProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -98,7 +98,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task ListGrants_WithALimitThatIsNotANumber_IsABadRequestProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -111,7 +111,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task ListGrants_WithALimitThatIsNotANumberAndNoToken_IsAnUnauthorizedProblem()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync($"{TenantApiPath}/grants?limit=abc");
@@ -122,8 +122,8 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task ListGrants_WithALimitThatIsNotANumberWhenBindingDoesNotThrow_IsABadRequestProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
-        using var host = factory.WithWebHostBuilder(builder =>
+        await using var factory = new BootstrapAdminApplicationFactory();
+        await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(serviceCollection =>
                 serviceCollection.PostConfigure<RouteHandlerOptions>(options =>
                     options.ThrowOnBadRequest = false
@@ -143,7 +143,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task ImportTenant_WithoutATokenAndABodyThatIsNotJson_IsAnUnauthorizedProblem()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         using var client = factory.CreateClient();
         using var content = new StringContent("{", SecureEncoding.UTF8, "application/json");
 
@@ -159,7 +159,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task ReplaceGrants_WithAMethodNoRouteAllows_IsAMethodNotAllowedProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -174,7 +174,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task GetUnknownRoute_UnderTheManagementPrefix_IsANotFoundProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );
@@ -187,7 +187,7 @@ public class ManagementRequestBindingTests
     [Fact]
     public async Task GetUnknownRoute_OutsideTheManagementPrefix_IsNotAProblem()
     {
-        using var factory = new BootstrapAdminApplicationFactory();
+        await using var factory = new BootstrapAdminApplicationFactory();
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

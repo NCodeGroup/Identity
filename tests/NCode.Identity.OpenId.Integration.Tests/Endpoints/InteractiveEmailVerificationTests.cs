@@ -152,7 +152,7 @@ public class InteractiveEmailVerificationTests
     [Fact]
     public async Task GetEmailStatus_WhenVerificationIsDisabled_ReturnsNotFound()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -181,7 +181,7 @@ public class InteractiveEmailVerificationTests
     [Fact]
     public async Task GetEmailStatus_ForAnUnverifiedAddress_ReportsIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -218,7 +218,7 @@ public class InteractiveEmailVerificationTests
     public async Task PostEmailVerify_WithTheMailedCode_MarksTheAddressVerified()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
@@ -227,7 +227,7 @@ public class InteractiveEmailVerificationTests
             emailVerified: false,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var sessionCookie = await InteractiveLogin.SignInAsync(
             client,
@@ -262,7 +262,7 @@ public class InteractiveEmailVerificationTests
     public async Task PostEmailVerify_WithoutTheAntiforgeryToken_IsRefusedAndVerifiesNothing()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
@@ -271,7 +271,7 @@ public class InteractiveEmailVerificationTests
             emailVerified: false,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var sessionCookie = await InteractiveLogin.SignInAsync(
             client,
@@ -306,7 +306,7 @@ public class InteractiveEmailVerificationTests
     public async Task PostEmailSend_ForAVerifiedAddress_RedirectsWithAlreadyVerified()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -315,7 +315,7 @@ public class InteractiveEmailVerificationTests
             emailVerified: true,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var sessionCookie = await InteractiveLogin.SignInAsync(
             client,
@@ -342,7 +342,7 @@ public class InteractiveEmailVerificationTests
     public async Task PostEmailSend_WithoutTheAntiforgeryToken_IsRefused()
     {
         var transport = new CapturingMailTransport();
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,
@@ -351,7 +351,7 @@ public class InteractiveEmailVerificationTests
             emailVerified: false,
             CancellationToken.None
         );
-        using var host = factory.WithWebHostBuilder(UseTransport(transport));
+        await using var host = factory.WithWebHostBuilder(UseTransport(transport));
         var client = CreateClient(host);
         var sessionCookie = await InteractiveLogin.SignInAsync(
             client,
@@ -376,7 +376,7 @@ public class InteractiveEmailVerificationTests
     [Fact]
     public async Task GetMe_WhenVerificationIsEnabled_ReportsIt()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await SeedVerificationEnabledAsync(factory, CancellationToken.None);
         await factory.SeedLocalAccountAsync(
             UserName,

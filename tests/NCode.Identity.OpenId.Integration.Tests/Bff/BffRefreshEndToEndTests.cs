@@ -28,7 +28,7 @@ public class BffRefreshEndToEndTests
     [Fact]
     public async Task ConcurrentRefreshes_AcrossTwoReplicas_NeverReuseARefreshToken()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedSharedSecretClientWithSettingsAsync(
             BffTestHost.ClientId,

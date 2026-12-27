@@ -34,7 +34,7 @@ public class BackgroundEventDeliveryTests
         var background = new BackgroundRecordingEventHandler<SampleEvent>("background", order);
         var queue = new FakeBackgroundEventQueue();
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
         {
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(inline);
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(background);
@@ -56,7 +56,7 @@ public class BackgroundEventDeliveryTests
         var order = new List<string>();
         var background = new BackgroundRecordingEventHandler<SampleEvent>("background", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(background)
         );
         var publisher = provider.GetRequiredService<IEventPublisher>();
@@ -78,7 +78,7 @@ public class BackgroundEventDeliveryTests
         var inline = new RecordingEventHandler<SampleEvent>("inline", order);
         var background = new BackgroundRecordingEventHandler<SampleEvent>("background", order);
 
-        using var provider = BuildProvider(serviceCollection =>
+        await using var provider = BuildProvider(serviceCollection =>
         {
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(inline);
             serviceCollection.AddSingleton<IEventHandler<SampleEvent>>(background);

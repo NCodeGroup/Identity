@@ -20,7 +20,7 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Endpoints;
 
-public sealed class BffJwksHandlerTests : BaseTests
+public sealed class BffJwksHandlerTests : BaseTests, IAsyncLifetime
 {
     private const string KeyRingName = "client-keys";
 
@@ -56,10 +56,16 @@ public sealed class BffJwksHandlerTests : BaseTests
         {
             Ec.Dispose();
             Rsa.Dispose();
-            ServiceProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await ServiceProvider.DisposeAsync();
     }
 
     private Mock<IClientKeyRingProvider> CreateKeyRingProvider(params SecretKey[] keys)

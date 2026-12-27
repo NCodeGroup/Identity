@@ -133,7 +133,7 @@ public class InstanceSetupCommandLineTests : BaseTests
     public async Task RunAsync_InvalidArguments_ReturnsTwoWithoutTouchingTheInstance()
     {
         var setupService = CreateStrictMock<IInstanceSetupService>();
-        using var services = CreateServices(setupService.Object, CreateRoot());
+        await using var services = CreateServices(setupService.Object, CreateRoot());
         var command = InstanceSetupCommandLine.Parse(["setup", "extra"]);
         Assert.NotNull(command);
 
@@ -147,7 +147,7 @@ public class InstanceSetupCommandLineTests : BaseTests
     {
         var loggerProvider = new CapturingLoggerProvider();
         var setupService = CreateStrictMock<IInstanceSetupService>();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             loggerProvider,
@@ -177,7 +177,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             isControlPlane: false,
@@ -212,7 +212,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Callback(() => order.Add("setup"))
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             isControlPlane: false,
@@ -237,7 +237,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Returns(() => ValueTask.FromException(failure))
             .Verifiable(Times.Once);
         var setupService = CreateStrictMock<IInstanceSetupService>();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             loggerProvider,
@@ -270,7 +270,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             isControlPlane: true
@@ -289,7 +289,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Setup(x => x.IsInitializedAsync(It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<bool>(true))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot());
+        await using var services = CreateServices(setupService.Object, CreateRoot());
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -304,7 +304,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Setup(x => x.IsInitializedAsync(It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<bool>(true))
             .Verifiable();
-        using var services = CreateServices(setupService.Object);
+        await using var services = CreateServices(setupService.Object);
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -337,7 +337,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             Email = Email,
             Password = password,
         };
-        using var services = CreateServices(setupService.Object, root, loggerProvider);
+        await using var services = CreateServices(setupService.Object, root, loggerProvider);
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -378,7 +378,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
         var root = new SetupRootOptions { UserName = UserName, Password = Password };
-        using var services = CreateServices(setupService.Object, root);
+        await using var services = CreateServices(setupService.Object, root);
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -413,7 +413,11 @@ public class InstanceSetupCommandLineTests : BaseTests
                 )
             )
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -444,7 +448,11 @@ public class InstanceSetupCommandLineTests : BaseTests
             )
             .Returns(() => ValueTask.FromException<InstanceSetupResult>(failure))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -466,7 +474,11 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Setup(x => x.IsInitializedAsync(It.IsAny<CancellationToken>()))
             .Returns(() => ValueTask.FromException<bool>(failure))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -492,7 +504,11 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Setup(x => x.IsInitializedAsync(cancellationToken))
             .Returns(() => ValueTask.FromException<bool>(cancellation))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         var thrown = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await Parse("setup").RunAsync(services, cancellationToken)
@@ -516,7 +532,11 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Setup(x => x.IsInitializedAsync(cancellationToken))
             .Returns(() => ValueTask.FromException<bool>(failure))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         var exitCode = await Parse("setup").RunAsync(services, cancellationToken);
 
@@ -544,7 +564,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Callback<InstanceSetupRequest, CancellationToken>((r, _) => captured = r)
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot());
+        await using var services = CreateServices(setupService.Object, CreateRoot());
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -579,7 +599,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Callback<InstanceSetupRequest, CancellationToken>((r, _) => captured = r)
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess("mgmt-console")))
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             loggerProvider,
@@ -627,7 +647,7 @@ public class InstanceSetupCommandLineTests : BaseTests
                 )
             )
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             loggerProvider,
@@ -661,7 +681,7 @@ public class InstanceSetupCommandLineTests : BaseTests
             .Callback<InstanceSetupRequest, CancellationToken>((r, _) => captured = r)
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot());
+        await using var services = CreateServices(setupService.Object, CreateRoot());
 
         var exitCode = await Parse("setup").RunAsync(services, CancellationToken.None);
 
@@ -697,7 +717,7 @@ public class InstanceSetupCommandLineTests : BaseTests
                 )
             )
             .Verifiable();
-        using var services = CreateServices(
+        await using var services = CreateServices(
             setupService.Object,
             CreateRoot(),
             loggerProvider,
@@ -732,7 +752,11 @@ public class InstanceSetupCommandLineTests : BaseTests
             )
             .Returns(new ValueTask<InstanceSetupResult>(CreateSuccess()))
             .Verifiable();
-        using var services = CreateServices(setupService.Object, CreateRoot(), loggerProvider);
+        await using var services = CreateServices(
+            setupService.Object,
+            CreateRoot(),
+            loggerProvider
+        );
 
         await Parse("setup").RunAsync(services, CancellationToken.None);
 

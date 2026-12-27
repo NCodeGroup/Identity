@@ -14,7 +14,8 @@ namespace NCode.Identity.Bff;
 public interface IBffSessionStore
 {
     /// <summary>
-    /// Adds the record at version one, together with its <c>sid</c> and <c>sub</c> index members.
+    /// Adds the record at version one, together with its <c>sid</c>, <c>sub</c> and client index entries, all of them
+    /// or none.
     /// </summary>
     /// <param name="record">The record to add.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -43,14 +44,14 @@ public interface IBffSessionStore
     );
 
     /// <summary>
-    /// Removes the record and its index members.
+    /// Removes the record and its index entries.
     /// </summary>
     /// <remarks>
-    /// The removal is an atomic take, so of two callers that remove one session at once exactly one gets
-    /// <see langword="true"/>. The index members are removed either way.
+    /// The removal is atomic, so of two callers that remove one session at once exactly one gets
+    /// <see langword="true"/>. The index entries are removed either way.
     /// </remarks>
     /// <param name="storeKey">The key of the record.</param>
-    /// <param name="metadata">The metadata of the record, which names its index members.</param>
+    /// <param name="metadata">The metadata of the record, which names its index entries.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns><see langword="true"/> when this call removed the session; <see langword="false"/> when it was already gone.</returns>
     ValueTask<bool> RemoveAsync(
@@ -87,8 +88,8 @@ public interface IBffSessionStore
 
     /// <summary>
     /// Finds the distinct clients that stored sessions were issued to, other than the given clients, which the store
-    /// leaves out. The store reads one value per member of the client list and no session, so a client whose sessions
-    /// all ended may still be listed.
+    /// leaves out. The store reads the entries of the client list and no session, so a client whose sessions all ended
+    /// may still be listed.
     /// </summary>
     /// <param name="except">The clients to leave out.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

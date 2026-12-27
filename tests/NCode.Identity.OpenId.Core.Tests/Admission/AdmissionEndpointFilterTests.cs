@@ -20,7 +20,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Admission;
 
-public sealed class AdmissionEndpointFilterTests : BaseTests
+public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
 {
     private Mock<IRequestAdmissionGate> MockGate { get; }
 
@@ -62,10 +62,16 @@ public sealed class AdmissionEndpointFilterTests : BaseTests
         if (disposing)
         {
             Collector.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     #region Scaffolding

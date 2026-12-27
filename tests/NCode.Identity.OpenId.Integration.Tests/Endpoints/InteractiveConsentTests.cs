@@ -21,7 +21,7 @@ public class InteractiveConsentTests
     public async Task PostConsent_WhenTheEndUserDenies_AnswersTheClientWithAccessDenied()
     {
         const string clientId = "it-consent-deny";
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientWithSettingsAsync(
             clientId,

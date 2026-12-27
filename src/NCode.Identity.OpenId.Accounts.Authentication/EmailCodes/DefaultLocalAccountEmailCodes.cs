@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.DataContracts;
@@ -109,45 +108,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
         Keyspace keyspace,
         string purpose,
         string flowId
-    ) => CreateKey(keyspace, FlowKeyPurpose, purpose, flowId);
-
-    /// <summary>
-    /// Creates a key whose segments are a purpose and the base64url SHA-256 digest of its components, each written as
-    /// its big-endian 32-bit UTF-8 byte count and its UTF-8 bytes, so a value a client supplies neither fills nor
-    /// splits a segment.
-    /// </summary>
-    /// <param name="keyspace">The keyspace of the key.</param>
-    /// <param name="purpose">The first segment, which names what the key holds.</param>
-    /// <param name="components">The values the digest covers.</param>
-    /// <returns>The key.</returns>
-    // The digest of CoordinationKeys in NCode.Identity.OpenId.Authentication, which this assembly does not reference.
-    internal static CoordinationKey CreateKey(
-        Keyspace keyspace,
-        string purpose,
-        params ReadOnlySpan<string> components
-    )
-    {
-        using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
-
-        foreach (var component in components)
-        {
-            var length = SecureEncoding.UTF8.GetByteCount(component);
-            var lengthSpan = buffer.GetSpan(sizeof(int));
-            BinaryPrimitives.WriteInt32BigEndian(lengthSpan, length);
-            buffer.Advance(sizeof(int));
-            SecureEncoding.UTF8.GetBytes(component, buffer);
-        }
-
-        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(buffer.WrittenSpan, digest);
-
-        var encodedDigest = BinaryTextEncoding.EncodeToString(
-            digest,
-            BinaryTextFormat.Base64UrlStrict
-        );
-
-        return keyspace.CreateKey(purpose, encodedDigest);
-    }
+    ) => CoordinationKeys.Create(keyspace, FlowKeyPurpose, purpose, flowId);
 
     /// <summary>
     /// Creates the lifetime of a record that expires at an instant after now.
@@ -324,7 +285,12 @@ internal sealed class DefaultLocalAccountEmailCodes(
 
         var sendsPerHour = settings.GetValue(OpenIdSettingKeys.EmailCodeSendsPerHour);
         var keyspace = ForTenant(tenant.TenantId);
-        var sendsKey = CreateKey(keyspace, SendsKeyPurpose, purpose, account.LocalAccountId);
+        var sendsKey = CoordinationKeys.Create(
+            keyspace,
+            SendsKeyPurpose,
+            purpose,
+            account.LocalAccountId
+        );
         var sends = await CounterService.IncrementAsync(
             sendsKey,
             amount: 1,
@@ -398,7 +364,12 @@ internal sealed class DefaultLocalAccountEmailCodes(
         // and it counts under a key of its own, so it never touches a real account's counter. See ADR-1533.
         var identifierHash = HashIdentifier(identifier);
         var keyspace = ForTenant(tenant.TenantId);
-        var sendsKey = CreateKey(keyspace, DecoySendsKeyPurpose, purpose, identifierHash);
+        var sendsKey = CoordinationKeys.Create(
+            keyspace,
+            DecoySendsKeyPurpose,
+            purpose,
+            identifierHash
+        );
         await CounterService.IncrementAsync(
             sendsKey,
             amount: 1,

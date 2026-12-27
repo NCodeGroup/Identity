@@ -13,7 +13,7 @@ using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Sessions;
 
-public sealed class BffInstrumentedSessionStoreTests : BaseTests
+public sealed class BffInstrumentedSessionStoreTests : BaseTests, IAsyncLifetime
 {
     private Mock<IBffSessionStore> MockStore { get; }
     private ServiceProvider MetricsProvider { get; }
@@ -63,10 +63,16 @@ public sealed class BffInstrumentedSessionStoreTests : BaseTests
             Listener.Dispose();
             Parent.Dispose();
             DurationCollector.Dispose();
-            MetricsProvider.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     private void AssertOperationRecorded(string operation, string? errorType)

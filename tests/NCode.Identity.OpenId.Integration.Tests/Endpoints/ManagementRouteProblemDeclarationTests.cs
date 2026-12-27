@@ -73,9 +73,9 @@ public class ManagementRouteProblemDeclarationTests
     #region Route Tests
 
     [Fact]
-    public void ManagementRoutes_Always_DeclareTheRouteGroupProblems()
+    public async Task ManagementRoutes_Always_DeclareTheRouteGroupProblems()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var endpoints = GetManagementEndpoints(factory);
 
@@ -92,9 +92,9 @@ public class ManagementRouteProblemDeclarationTests
     }
 
     [Fact]
-    public void ManagementRoutes_WhenTheyAuthorizeTheCaller_DeclareUnauthorizedAndForbidden()
+    public async Task ManagementRoutes_WhenTheyAuthorizeTheCaller_DeclareUnauthorizedAndForbidden()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var endpoints = GetManagementEndpoints(factory);
 
@@ -124,9 +124,9 @@ public class ManagementRouteProblemDeclarationTests
     }
 
     [Fact]
-    public void ManagementRoutes_WhenTheyOnlyAuthenticateTheCaller_DeclareUnauthorizedButNotForbidden()
+    public async Task ManagementRoutes_WhenTheyOnlyAuthenticateTheCaller_DeclareUnauthorizedButNotForbidden()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var endpoints = GetManagementEndpoints(factory);
 
@@ -144,9 +144,9 @@ public class ManagementRouteProblemDeclarationTests
     }
 
     [Fact]
-    public void ManagementRoutes_WhenTheyBindABody_DeclareBadRequestAndUnsupportedMediaType()
+    public async Task ManagementRoutes_WhenTheyBindABody_DeclareBadRequestAndUnsupportedMediaType()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var matched = 0;
         foreach (var endpoint in GetManagementEndpoints(factory))
@@ -170,9 +170,9 @@ public class ManagementRouteProblemDeclarationTests
     }
 
     [Fact]
-    public void ManagementRoutes_WhenAParameterCanFailToBind_DeclareBadRequest()
+    public async Task ManagementRoutes_WhenAParameterCanFailToBind_DeclareBadRequest()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
 
         var matched = 0;
         foreach (var endpoint in GetManagementEndpoints(factory))

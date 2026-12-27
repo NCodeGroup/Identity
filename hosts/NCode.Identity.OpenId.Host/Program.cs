@@ -16,11 +16,9 @@ using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.Registration.AspNetCore;
+using NCode.Identity.Secrets.RemoteKeys;
 using NCode.Identity.Server;
 using NCode.Identity.Server.Recovery;
-using NCode.Secrets.AwsKms;
-using NCode.Secrets.AzureKeyVault;
-using NCode.Secrets.GoogleCloudKms;
 
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or
 // developer-only startup logic does NOT belong here — put it in the owning package as an extension
@@ -45,11 +43,7 @@ if (DirectoryClientJwksCommandLine.Parse(args) is not null)
         args,
         Console.Out,
         (secrets, hostConfiguration) =>
-        {
-            secrets.AddAwsKmsRemoteKeyProviderIfConfigured(hostConfiguration);
-            secrets.AddAzureKeyVaultRemoteKeyProviderIfConfigured(hostConfiguration);
-            secrets.AddGoogleCloudKmsRemoteKeyProviderIfConfigured(hostConfiguration);
-        },
+            secrets.AddRemoteKeyProvidersIfConfigured(hostConfiguration),
         CancellationToken.None
     );
 }
@@ -122,7 +116,10 @@ var openIdOptionsSectionName = Environment.GetEnvironmentVariable("OpenId_Option
 var identityServer = serviceCollection.AddIdentityServer();
 identityServer.AddConfiguration(configuration, openIdOptionsSectionName);
 
-// AddConfiguration registers the AWS KMS, Azure Key Vault and Google Cloud KMS key wrappers, each inert until 'SecretProtection:RootKeyProvider' or an owner selects it, and each remote key provider whose 'SecretProtection:RemoteKeyProviders:<Vendor>' section exists.
+// AddConfiguration registers the AWS KMS, Azure Key Vault and Google Cloud KMS key wrappers, each inert until
+// 'SecretProtection:RootKeyProvider' or an owner selects it, and each remote key provider whose
+// 'SecretProtection:RemoteKeyProviders:<Provider>' section exists: AWS KMS, Azure Key Vault, Google Cloud KMS and the
+// key ring of the operating system's key stores, which reaches a TPM or an HSM.
 
 // Bind the frontend runtime bootstrap document (ADR-1064) from the 'Frontend' configuration section so the host can
 // publish this deployment's coordinates (API base, issuer, client id, feature flags, branding) to the tier-agnostic

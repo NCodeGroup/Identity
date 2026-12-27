@@ -110,7 +110,7 @@ public class AuthorizationContinuationTests
     [Fact]
     public async Task Continue_AfterTheUserSignsIn_DeliversTheCodeAndStateInTheRequestedResponseMode()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await ContinueAsync(
@@ -131,7 +131,7 @@ public class AuthorizationContinuationTests
     [Fact]
     public async Task Continue_AfterTheUserSignsIn_DeliversAJwtSecuredResponse()
     {
-        using var factory = new HostApplicationFactory();
+        await using var factory = new HostApplicationFactory();
         var (client, sessionCookie) = await SignInAsync(factory, CancellationToken.None);
 
         using var response = await ContinueAsync(

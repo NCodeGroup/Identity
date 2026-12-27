@@ -11,7 +11,7 @@ using NCode.Secrets.KeyTypes;
 
 namespace NCode.Identity.Secrets.Persistence;
 
-public class DefaultSecretImporterTests : IDisposable
+public class DefaultSecretImporterTests : IAsyncLifetime
 {
     private ServiceProvider Services { get; }
     private DefaultSecretImporter Importer { get; }
@@ -23,7 +23,9 @@ public class DefaultSecretImporterTests : IDisposable
         Importer = new DefaultSecretImporter(catalog);
     }
 
-    public void Dispose() => Services.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await Services.DisposeAsync();
 
     private static SecretKeyImportRequest CreateRequest(
         string secretType,

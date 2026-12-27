@@ -3,7 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.GoogleCloudKms.Facades;
@@ -49,14 +48,10 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<GoogleCloudKmsKeyWrapperOptions>()
-                .Configure(options =>
-                    configuration
-                        .GetSection(GoogleCloudKmsKeyWrapperOptions.DefaultSectionName)
-                        .BindStrictly(options)
-                )
-                .ValidateOnStart();
+            var section = configuration.GetSection(
+                GoogleCloudKmsKeyWrapperOptions.DefaultSectionName
+            );
+            serviceCollection.AddStrictOptions<GoogleCloudKmsKeyWrapperOptions>(section);
 
             // A key that a caller names stays in the cloud locations the composition names for the deployment's keys.
             serviceCollection.TryAddEnumerableSingleton<

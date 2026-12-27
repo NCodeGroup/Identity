@@ -3,7 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.AwsKms.Facades;
@@ -48,14 +47,8 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<AwsKmsKeyWrapperOptions>()
-                .Configure(options =>
-                    configuration
-                        .GetSection(AwsKmsKeyWrapperOptions.DefaultSectionName)
-                        .BindStrictly(options)
-                )
-                .ValidateOnStart();
+            var section = configuration.GetSection(AwsKmsKeyWrapperOptions.DefaultSectionName);
+            serviceCollection.AddStrictOptions<AwsKmsKeyWrapperOptions>(section);
 
             // A key that a caller names stays in the cloud regions the composition names for the deployment's keys.
             serviceCollection.TryAddEnumerableSingleton<

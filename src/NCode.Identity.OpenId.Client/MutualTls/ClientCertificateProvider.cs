@@ -248,7 +248,8 @@ internal class ClientCertificateProvider(
         if (!OperatingSystem.IsWindows())
             return withKey;
 
-        // SChannel cannot use an ephemeral private key for TLS, so re-import the key as a persisted-style key set.
+        // SChannel refuses an ephemeral private key for TLS, so on Windows the caller chooses the key store: the
+        // certificate is exported to PKCS#12 and loaded into the default key set (NCodeGroup/Secrets ADR-1711).
         using (withKey)
         {
             var password = CreatePfxPassword();

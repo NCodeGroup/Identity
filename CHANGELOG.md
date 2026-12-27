@@ -1481,7 +1481,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 
 - **JWT-bearer client authentication (`private_key_jwt` / `client_secret_jwt`)** (issue
-  [#54](https://github.com/NCodeGroup/Identity/issues/54),
+  [#54](https://github.com/NCodeGroup/Identity/issues/54), [#1206](https://github.com/NCodeGroup/Identity/issues/1206),
   [ADR-1102](docs/decisions/1102-a-client-authenticates-with-a-single-use-jwt-assertion-signed-by-its-key-or-its-secret.md)).
   Confidential clients authenticate with a signed `client_assertion`
   (`client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`,
@@ -1490,8 +1490,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   each assertion is handled once and each method is advertised independently in `token_endpoint_auth_methods_supported`.
   The client is identified from the assertion (`iss == sub == client_id`), the signature is verified against the
   client's registered keys, the `aud` must be the tenant issuer or the receiving endpoint's URL, `exp` is required, and
-  `jti` is single-use through the `NCode.Identity.OpenId.Authentication.Clients.IClientAssertionReplayCache` seam, which
-  records an assertion with one atomic add-if-absent.
+  `jti` is single-use through NCode.Jose's `IReplayCache` in the tenant's partition, which records an assertion with one
+  atomic add-if-absent.
 
 - **`client_secret_basic` accepts a secret that contains `%` or `+`.** The handler form-urlencoding-decodes the client
   id and secret to exactly what the client sent, as RFC 6749 §2.3.1 defines (issue
@@ -1715,8 +1715,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#256](https://github.com/NCodeGroup/Identity/issues/256)). The settings `dpop_nonce_required` and
   `dpop_proof_lifetime` tune DPoP, and a tenant's mTLS endpoint alias (`OpenIdTenant.MtlsEndpointAliasAuthority`)
   advertises the RFC 8705 §5 mTLS endpoint aliases. The errors `invalid_dpop_proof` and `use_dpop_nonce` (with a
-  `DPoP-Nonce` response header) report a rejected proof, and the DPoP replay cache (`IDPoPProofReplayCache`) and nonce
-  service (`IDPoPNonceService`) are replaceable seams.
+  `DPoP-Nonce` response header) report a rejected proof, and the DPoP replay cache and nonce service are NCode.Jose's
+  replaceable `IReplayCache` and `IDPoPNonceService` seams, partitioned by tenant.
 
 - **An OAuth 2.0 token introspection endpoint** (`POST /oauth2/introspect`, [RFC
   7662](https://datatracker.ietf.org/doc/html/rfc7662), advertised as `introspection_endpoint` in discovery). An
@@ -6388,11 +6388,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   They are recorded in the tenant's keyspace, under the host's `Coordination:Host` keyspace, with keys that digest the
   request-supplied values, so tenants sharing a provider never collide and a crafted `jti` cannot make a key ambiguous
   or unbounded; if the provider cannot answer, these checks fail closed. A nonce is a record that expires after five
-  minutes and is read to validate it, so a nonce the server never issued is never stored.
-  `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the request's
-  `OpenIdContext` as their first parameter. A host that calls `AddIdentityServer()` composes the coordination primitives
-  with `AddIdentityCoordination()`. The server registers no `IDistributedCache`, so a host that resolves one registers
-  its own
+  minutes and is read to validate it, so a nonce the server never issued is never stored. NCode.Jose's `IReplayCache`
+  and `IDPoPNonceService` take the tenant's identifier as their partition. A host that calls `AddIdentityServer()`
+  composes the coordination primitives with `AddIdentityCoordination()`. The server registers no `IDistributedCache`, so
+  a host that resolves one registers its own
   ([ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md),
   [#1196](https://github.com/NCodeGroup/Identity/issues/1196)).
 

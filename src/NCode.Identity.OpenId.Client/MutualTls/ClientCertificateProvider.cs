@@ -230,8 +230,8 @@ internal class ClientCertificateProvider(
     )
     {
         // NCode.Secrets binds the certificate to the private half in memory, as an ephemeral key that no file holds,
-        // and refuses a certificate whose public key is not the key's. See NCodeGroup/Secrets ADR-1711:
-        // https://github.com/NCodeGroup/Secrets/blob/v1.15.0/docs/decisions/1711-a-keys-certificate-is-bound-to-its-private-half-as-an-ephemeral-key-in-memory-and-a-caller-on-windows-chooses-the-key-store-schannel-needs.md
+        // and refuses a certificate whose public key is not the key's.
+        // See NCodeGroup/Secrets ADR-1711: https://github.com/NCodeGroup/Secrets/blob/v1.15.0/docs/decisions/1711-a-keys-certificate-is-bound-to-its-private-half-as-an-ephemeral-key-in-memory-and-a-caller-on-windows-chooses-the-key-store-schannel-needs.md
         X509Certificate2 withKey;
         try
         {
@@ -249,7 +249,8 @@ internal class ClientCertificateProvider(
             return withKey;
 
         // SChannel refuses an ephemeral private key for TLS, so on Windows the caller chooses the key store: the
-        // certificate is exported to PKCS#12 and loaded into the default key set (NCodeGroup/Secrets ADR-1711).
+        // certificate is exported to PKCS#12 and loaded into the default key set, as the record that Materialize cites
+        // decides.
         using (withKey)
         {
             var password = CreatePfxPassword();

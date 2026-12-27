@@ -85,7 +85,7 @@ public class SettingsFingerprintTests
     }
 
     [Fact]
-    public void Compute_HashesTheLengthPrefixedNamesAndValuesInNameOrder()
+    public void Compute_WhenTheSettingsAreUnordered_HashesTheLengthPrefixedNamesAndValues()
     {
         var fingerprint = SettingsFingerprint.Compute(
             [CreateList("b", "a"), CreateFlag(true)],

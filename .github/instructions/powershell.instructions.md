@@ -29,6 +29,11 @@ The build scripts under `build/` are PowerShell 7 and run under `Set-StrictMode 
   a literal string, so `pwsh -File build/doc-comment-fill.ps1 -Path a, b` binds `a,` to `-Path` and `b` to the next
   positional parameter, `-Root`. A plan's Done-when, or any caller that passes several paths, runs the script in its own
   process with an array: `& ./build/doc-comment-fill.ps1 -Path 'a', 'b'`.
+- **`build/doc-comment-fill.ps1` exits 0 whether or not it lists a paragraph to refill.** A plan's Done-when, or any
+  script that judges its result, counts the lines it prints,
+  `@(& ./build/doc-comment-fill.ps1 -Path 'a.md').Count -eq 0`, and never reads its exit code, as `build/dod.ps1`'s doc
+  comment fill stage counts them. A run that fails, such as one given a `-Base` with no merge base, throws, and a
+  `pwsh -File` run of it exits 1.
 - **A script checks its prerequisites after it knows it has work.** A run that selects nothing, such as
   `./build/e2e.ps1 -Affected` with no suite affected, reports its verdict without requiring Docker or a build.
 - **A prerequisite check tells a missing tool from a broken one.** `Get-Command` alone decides that a tool is not on

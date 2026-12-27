@@ -77,7 +77,12 @@ internal sealed class ReplicatedManagementTokenValidator(
             && confirmation.ValueKind == JsonValueKind.Object
         )
         {
-            return GetString(confirmation, OpenIdProtocol.ConfirmationMethods.JwkThumbprint);
+            return confirmation.TryGetNonEmptyString(
+                OpenIdProtocol.ConfirmationMethods.JwkThumbprint,
+                out var thumbprint
+            )
+                ? thumbprint
+                : null;
         }
 
         return null;
@@ -92,8 +97,8 @@ internal sealed class ReplicatedManagementTokenValidator(
     /// </returns>
     private static ClaimsPrincipal? CreatePrincipal(JsonElement payload)
     {
-        var subject = GetString(payload, JoseClaimNames.Payload.Sub);
-        var clientId = GetString(payload, JoseClaimNames.Payload.ClientId);
+        payload.TryGetNonEmptyString(JoseClaimNames.Payload.Sub, out var subject);
+        payload.TryGetNonEmptyString(JoseClaimNames.Payload.ClientId, out var clientId);
         if (subject is null && clientId is null)
             return null;
 
@@ -111,8 +116,7 @@ internal sealed class ReplicatedManagementTokenValidator(
             identity.AddClaim(clientIdClaim);
         }
 
-        var scope = GetString(payload, JoseClaimNames.Payload.Scope);
-        if (scope is not null)
+        if (payload.TryGetNonEmptyString(JoseClaimNames.Payload.Scope, out var scope))
         {
             var scopeClaim = new Claim(JoseClaimNames.Payload.Scope, scope);
             identity.AddClaim(scopeClaim);
@@ -126,15 +130,6 @@ internal sealed class ReplicatedManagementTokenValidator(
 
         return new ClaimsPrincipal(identity);
     }
-
-    /// <summary>
-    /// Gets a non-empty string property of a JSON object.
-    /// </summary>
-    /// <param name="element">The JSON object to read.</param>
-    /// <param name="name">The name of the property to read.</param>
-    /// <returns>The value, or <c>null</c> when the property is absent, is not a string or is empty.</returns>
-    private static string? GetString(JsonElement element, string name) =>
-        element.TryGetPropertyValue<string>(name, out var value) && value.Length > 0 ? value : null;
 
     private IIssuerAccessTokenValidator AccessTokenValidator { get; } = accessTokenValidator;
     private IControlPlaneReplica Replica { get; } = replica;

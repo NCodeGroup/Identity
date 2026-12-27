@@ -27,14 +27,14 @@ internal static class ProtocolErrorReader
         if (response.Json is not { ValueKind: JsonValueKind.Object } json)
             return false;
 
-        var errorCode = ReadString(json, OpenIdProtocol.Parameters.ErrorCode);
+        var errorCode = json.GetStringOrNull(OpenIdProtocol.Parameters.ErrorCode);
         if (string.IsNullOrEmpty(errorCode))
             return false;
 
         error = new ProtocolError(errorCode, response.StatusCode)
         {
-            ErrorDescription = ReadString(json, OpenIdProtocol.Parameters.ErrorDescription),
-            ErrorUri = ReadString(json, OpenIdProtocol.Parameters.ErrorUri),
+            ErrorDescription = json.GetStringOrNull(OpenIdProtocol.Parameters.ErrorDescription),
+            ErrorUri = json.GetStringOrNull(OpenIdProtocol.Parameters.ErrorUri),
         };
         return true;
     }
@@ -126,7 +126,4 @@ internal static class ProtocolErrorReader
 
         return null;
     }
-
-    private static string? ReadString(JsonElement json, string name) =>
-        json.TryGetPropertyValue<string>(name, out var value) ? value : null;
 }

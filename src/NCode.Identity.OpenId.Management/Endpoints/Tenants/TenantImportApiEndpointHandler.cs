@@ -767,10 +767,19 @@ internal class TenantImportApiEndpointHandler(
                 TenantTransferPackage.VersionMember,
                 out var versionValue
             )
-            || !TryReadString(root, TenantTransferPackage.RegionMember, out var regionValue)
-            || !TryReadString(root, TenantTransferPackage.TargetCellMember, out var targetCellValue)
-            || !TryReadString(root, TenantTransferPackage.TenantIdMember, out var tenantIdValue)
-            || !TryReadString(root, TenantTransferPackage.MasterKeysMember, out var masterKeysValue)
+            || !root.TryGetNonEmptyString(TenantTransferPackage.RegionMember, out var regionValue)
+            || !root.TryGetNonEmptyString(
+                TenantTransferPackage.TargetCellMember,
+                out var targetCellValue
+            )
+            || !root.TryGetNonEmptyString(
+                TenantTransferPackage.TenantIdMember,
+                out var tenantIdValue
+            )
+            || !root.TryGetNonEmptyString(
+                TenantTransferPackage.MasterKeysMember,
+                out var masterKeysValue
+            )
             || !root.TryGetProperty(TenantTransferPackage.SectionsMember, out var sectionsElement)
             || sectionsElement.ValueKind != JsonValueKind.Array
         )
@@ -783,8 +792,7 @@ internal class TenantImportApiEndpointHandler(
         {
             if (
                 sectionElement.ValueKind != JsonValueKind.Object
-                || !TryReadString(
-                    sectionElement,
+                || !sectionElement.TryGetNonEmptyString(
                     TenantTransferPackage.SectionNameMember,
                     out var name
                 )
@@ -807,12 +815,6 @@ internal class TenantImportApiEndpointHandler(
         sections = sectionsValue;
         return true;
     }
-
-    private static bool TryReadString(
-        JsonElement element,
-        string propertyName,
-        [NotNullWhen(true)] out string? value
-    ) => element.TryGetPropertyValue<string>(propertyName, out value) && value.Length > 0;
 
     private static ProblemHttpResult Unprocessable(string detail) =>
         TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status422UnprocessableEntity);

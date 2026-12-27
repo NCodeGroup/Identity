@@ -38,17 +38,15 @@ public static class DefaultRegistration
             serviceCollection.AddSingleton(factory);
             serviceCollection.TryAddSingleton<LocalAccountStoreCatalog>();
 
-            var descriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IConnectionStrategy,
                 LocalConnectionStrategy
             >();
-            serviceCollection.TryAddEnumerable(descriptor);
 
-            var warmup = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 LocalAccountStoreCatalogWarmup
             >();
-            serviceCollection.TryAddEnumerable(warmup);
 
             return serviceCollection.GetOrAddBuilder<LocalAccountLibrary>();
         }

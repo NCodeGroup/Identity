@@ -74,25 +74,22 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<ILocalAccountCreator, DefaultLocalAccountCreator>();
 
             // A local connection that holds accounts cannot be deleted (ADR-1535).
-            var dependentSourceDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IConnectionDependentSource,
                 LocalAccountConnectionDependentSource
             >();
-            serviceCollection.TryAddEnumerable(dependentSourceDescriptor);
 
             // Carries a tenant's local accounts between cells (ADR-1514).
-            var transferDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantTransferContributor,
                 LocalAccountTenantTransferContributor
             >();
-            serviceCollection.TryAddEnumerable(transferDescriptor);
 
             // Names the principals of local accounts in the control-plane tenant's role lists (ADR-1465).
-            var describerDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPrincipalDescriber,
                 LocalAccountPrincipalDescriber
             >();
-            serviceCollection.TryAddEnumerable(describerDescriptor);
 
             return builder;
         }

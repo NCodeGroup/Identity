@@ -3,6 +3,7 @@
 
 using System.Security.Claims;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
@@ -387,7 +388,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
             )
             .Verifiable();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(GeneratedId)
             .Verifiable();
 
@@ -469,7 +470,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
             .ReturnsAsync(new FederatedIdentityLinkDecision { JoinKey = null })
             .Verifiable();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(GeneratedId)
             .Verifiable();
 

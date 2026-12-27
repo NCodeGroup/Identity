@@ -6,6 +6,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication;
@@ -86,7 +87,7 @@ public class DefaultCreateBackchannelAuthenticationRequestHandlerTests : BaseTes
         mockRequest.SetupGet(x => x.BindingMessage).Returns((string?)null).Verifiable();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("auth-req-id-value")
             .Verifiable();
 

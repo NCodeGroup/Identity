@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Contexts;
 
@@ -37,7 +38,7 @@ internal class DefaultSessionStateService(ICryptoService cryptoService) : ISessi
         var digest = CryptoService.HashValue(
             $"{clientId} {origin} {browserState} {salt}",
             HashAlgorithmName.SHA256,
-            BinaryEncodings.Base64Url
+            BinaryTextFormat.Base64UrlStrict
         );
 
         return $"{digest}.{salt}";

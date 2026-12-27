@@ -843,7 +843,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupLookup(replaced);
         SetupSerialize();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("grant-2")
             .Verifiable();
         SetupUpdate(replaced, ValueTask.CompletedTask);
@@ -879,7 +879,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupLookupSequence(CreateEnvelope(), CreateEnvelope(revokedWhen: DateTimeOffset.UtcNow));
         SetupSerialize();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("grant-2")
             .Verifiable();
         MockGrantStore
@@ -919,7 +919,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupLookupSequence(first, second);
         SetupSerialize();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("grant-2")
             .Verifiable();
         MockGrantStore
@@ -985,7 +985,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupStoreManager();
         SetupSerialize();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("grant-2")
             .Verifiable();
         MockGrantStore
@@ -1052,7 +1052,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupStoreManager();
         SetupSerialize();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("grant-2")
             .Verifiable();
         MockGrantStore

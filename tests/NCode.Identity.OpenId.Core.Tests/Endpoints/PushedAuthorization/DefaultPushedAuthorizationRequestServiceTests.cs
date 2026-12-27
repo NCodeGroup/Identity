@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
@@ -73,7 +74,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
             .Verifiable();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(Reference)
             .Verifiable();
 

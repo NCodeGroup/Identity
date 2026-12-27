@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -94,7 +95,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
             .Verifiable();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("device-code-value")
             .Verifiable();
         MockUserCodeGenerator.Setup(x => x.Generate(8)).Returns("ABCD-1234").Verifiable();
@@ -259,7 +260,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
             .Verifiable();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("device-code-value")
             .Verifiable();
         MockUserCodeGenerator.Setup(x => x.Generate(8)).Returns("ABCD-1234").Verifiable();
@@ -378,7 +379,7 @@ public class DefaultCreateDeviceAuthorizationRequestHandlerTests : BaseTests
             .Verifiable();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("device-code-value")
             .Verifiable();
         MockUserCodeGenerator.Setup(x => x.Generate(8)).Returns("ABCD-1234").Verifiable();

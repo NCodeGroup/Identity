@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.Json;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -56,7 +57,7 @@ public sealed class ManagementResourceServerSeedHandlerTests : IDisposable
             .ReturnsAsync((PersistedResourceServer?)null)
             .Verifiable();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-rs-id")
             .Verifiable();
 

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
@@ -19,7 +20,7 @@ internal static class TestCryptoServices
         var mockCryptoService = new Mock<ICryptoService>(MockBehavior.Strict);
 
         mockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(() => Guid.NewGuid().ToString("N"))
             .Verifiable();
 

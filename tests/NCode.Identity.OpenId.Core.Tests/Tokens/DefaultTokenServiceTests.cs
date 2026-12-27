@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -260,7 +261,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         SetupRefreshTokenContext();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("successor")
             .Verifiable();
 
@@ -602,11 +603,11 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     {
         SetupRefreshTokenContext();
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns("fresh")
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("lineage-new")
             .Verifiable();
         var grantId = CreateRefreshTokenGrantId("fresh");

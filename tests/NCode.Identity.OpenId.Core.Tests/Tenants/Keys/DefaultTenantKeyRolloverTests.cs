@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Core.Tests;
@@ -540,7 +541,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     {
         var count = 0;
         MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<string>()))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<BinaryTextFormat>()))
             .Returns(() => $"generated-{++count}")
             .Verifiable();
 
@@ -584,7 +585,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     private List<GenerateRemoteSecretRequest> SetupRemoteGeneration()
     {
         MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<string>()))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<BinaryTextFormat>()))
             .Returns(() => $"remote-{Guid.NewGuid():N}")
             .Verifiable();
 

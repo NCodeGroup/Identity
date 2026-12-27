@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -13,63 +12,28 @@ namespace NCode.Identity.Cryptography;
 /// Provides a default implementation for the <see cref="ICryptoService"/> abstraction.
 /// </summary>
 /// <remarks>
-/// Encodings are the registered <see cref="IBinaryEncoder"/> strategies, resolved by name; hash algorithms are the
-/// framework's <see cref="HashAlgorithmName"/> names, computed by <see cref="CryptographicOperations"/>.
+/// Text formats are NCode.Buffers' <see cref="BinaryTextFormat"/> values, encoded by <see cref="BinaryTextEncoding"/>;
+/// hash algorithms are the framework's <see cref="HashAlgorithmName"/> names, computed by
+/// <see cref="CryptographicOperations"/>.
 /// </remarks>
-// See ADR-1150.
+// See ADR-1190.
 internal class DefaultCryptoService : ICryptoService
 {
     private const int MaxHashByteCount = 512 >> 3;
     private const int MaxStackAlloc = 512 >> 3;
 
-    private FrozenDictionary<string, IBinaryEncoder> BinaryEncoders { get; }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DefaultCryptoService"/> class.
-    /// </summary>
-    /// <param name="binaryEncoders">The registered encoders, each under a distinct name.</param>
-    /// <exception cref="InvalidOperationException">Two encoders are registered under the same name.</exception>
-    public DefaultCryptoService(IEnumerable<IBinaryEncoder> binaryEncoders)
-    {
-        var encoders = new Dictionary<string, IBinaryEncoder>(StringComparer.Ordinal);
-        foreach (var encoder in binaryEncoders)
-        {
-            if (!encoders.TryAdd(encoder.Name, encoder))
-            {
-                throw new InvalidOperationException(
-                    $"The binary encoding '{encoder.Name}' is registered more than once."
-                );
-            }
-        }
-
-        BinaryEncoders = encoders.ToFrozenDictionary(StringComparer.Ordinal);
-    }
-
-    private IBinaryEncoder GetBinaryEncoder(string binaryEncoding) =>
-        BinaryEncoders.TryGetValue(binaryEncoding, out var encoder)
-            ? encoder
-            : throw new ArgumentException(
-                $"The binary encoding '{binaryEncoding}' is not registered.",
-                nameof(binaryEncoding)
-            );
-
     /// <inheritdoc />
     public void GenerateBytes(Span<byte> destination) => RandomNumberGenerator.Fill(destination);
 
     /// <inheritdoc />
-    public string EncodeBinary(ReadOnlySpan<byte> data, string binaryEncoding) =>
-        GetBinaryEncoder(binaryEncoding).Encode(data);
-
-    /// <inheritdoc />
-    public string GenerateKey(int byteLength, string binaryEncoding)
+    public string GenerateKey(int byteLength, BinaryTextFormat format)
     {
-        var encoder = GetBinaryEncoder(binaryEncoding);
         using var lease = BufferFactory.RentRandom(
             byteLength,
             isSensitive: true,
             out Span<byte> bytes
         );
-        return encoder.Encode(bytes);
+        return BinaryTextEncoding.EncodeToString(bytes, format);
     }
 
     /// <inheritdoc />
@@ -112,11 +76,9 @@ internal class DefaultCryptoService : ICryptoService
     public string HashValue(
         ReadOnlySpan<byte> data,
         HashAlgorithmName hashAlgorithm,
-        string binaryEncoding
+        BinaryTextFormat format
     )
     {
-        var encoder = GetBinaryEncoder(binaryEncoding);
-
         // A buffer the size of a SHA-512 digest fits every framework hash; a longer digest falls back to the heap.
         Span<byte> hashBytes = stackalloc byte[MaxHashByteCount];
         if (
@@ -128,18 +90,18 @@ internal class DefaultCryptoService : ICryptoService
             )
         )
         {
-            return encoder.Encode(hashBytes[..bytesWritten]);
+            return BinaryTextEncoding.EncodeToString(hashBytes[..bytesWritten], format);
         }
 
         var heapHash = CryptographicOperations.HashData(hashAlgorithm, data);
-        return encoder.Encode(heapHash);
+        return BinaryTextEncoding.EncodeToString(heapHash, format);
     }
 
     /// <inheritdoc />
     public string HashValue(
         string data,
         HashAlgorithmName hashAlgorithm,
-        string binaryEncoding,
+        BinaryTextFormat format,
         Encoding? encoding = null
     )
     {
@@ -157,6 +119,6 @@ internal class DefaultCryptoService : ICryptoService
         var bytesWritten = effectiveEncoding.GetBytes(data, dataBytes);
         Debug.Assert(bytesWritten == dataByteLength);
 
-        return HashValue(dataBytes, hashAlgorithm, binaryEncoding);
+        return HashValue(dataBytes, hashAlgorithm, format);
     }
 }

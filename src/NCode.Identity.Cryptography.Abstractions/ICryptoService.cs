@@ -9,7 +9,8 @@ using NCode.Buffers;
 namespace NCode.Identity.Cryptography;
 
 /// <summary>
-/// Provides the ability to generate random bytes, encode binary data as a string, generate random keys, and hash values.
+/// Provides the ability to generate random bytes, generate random keys and hash values, each key and hash as text in an
+/// NCode.Buffers <see cref="BinaryTextFormat"/>.
 /// </summary>
 [PublicAPI]
 public interface ICryptoService
@@ -21,22 +22,12 @@ public interface ICryptoService
     void GenerateBytes(Span<byte> destination);
 
     /// <summary>
-    /// Encodes binary data as a string using the specified encoding.
-    /// </summary>
-    /// <param name="data">The binary data to encode.</param>
-    /// <param name="binaryEncoding">The name of the registered <see cref="IBinaryEncoder"/> that encodes the binary data
-    /// as a string, such as a <see cref="BinaryEncodings"/> name.</param>
-    /// <returns>The binary data encoded as a string.</returns>
-    string EncodeBinary(ReadOnlySpan<byte> data, string binaryEncoding);
-
-    /// <summary>
     /// Generates a random key of the specified length and returns an encoded string of the key.
     /// </summary>
     /// <param name="byteLength">Specifies the number of random bytes to generate.</param>
-    /// <param name="binaryEncoding">The name of the registered <see cref="IBinaryEncoder"/> that encodes the binary data
-    /// as a string, such as a <see cref="BinaryEncodings"/> name.</param>
+    /// <param name="format">The text format of the key.</param>
     /// <returns>The newly generated random bytes encoded as a string.</returns>
-    string GenerateKey(int byteLength, string binaryEncoding);
+    string GenerateKey(int byteLength, BinaryTextFormat format);
 
     /// <summary>
     /// Generates a random key of the specified length and writes its URL-safe Base64 text, without padding, straight
@@ -53,13 +44,12 @@ public interface ICryptoService
     /// </summary>
     /// <param name="data">The binary data to hash.</param>
     /// <param name="hashAlgorithm">The hash algorithm, such as <see cref="HashAlgorithmName.SHA256"/>.</param>
-    /// <param name="binaryEncoding">The name of the registered <see cref="IBinaryEncoder"/> that encodes the hash as a
-    /// string, such as a <see cref="BinaryEncodings"/> name.</param>
+    /// <param name="format">The text format of the hash.</param>
     /// <returns>The hash of the input value encoded as a string.</returns>
     string HashValue(
         ReadOnlySpan<byte> data,
         HashAlgorithmName hashAlgorithm,
-        string binaryEncoding
+        BinaryTextFormat format
     );
 
     /// <summary>
@@ -67,15 +57,14 @@ public interface ICryptoService
     /// </summary>
     /// <param name="data">The <see cref="string"/> to hash.</param>
     /// <param name="hashAlgorithm">The hash algorithm, such as <see cref="HashAlgorithmName.SHA256"/>.</param>
-    /// <param name="binaryEncoding">The name of the registered <see cref="IBinaryEncoder"/> that encodes the hash as a
-    /// string, such as a <see cref="BinaryEncodings"/> name.</param>
+    /// <param name="format">The text format of the hash.</param>
     /// <param name="encoding">Specifies the encoding to use when converting the string to bytes.
     /// If <c>null</c>, a secure implementation of UTF-8 will be used that throws when invalid bytes are encountered.</param>
     /// <returns>The hash of the input value encoded as a string.</returns>
     string HashValue(
         string data,
         HashAlgorithmName hashAlgorithm,
-        string binaryEncoding,
+        BinaryTextFormat format,
         Encoding? encoding = null
     );
 }

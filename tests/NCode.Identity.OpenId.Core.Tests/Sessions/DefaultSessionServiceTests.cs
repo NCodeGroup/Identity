@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Persistence;
@@ -138,7 +139,7 @@ public class DefaultSessionServiceTests : BaseTests
         var grantId = CreateGrantId();
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<string>()))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<BinaryTextFormat>()))
             .Returns(SessionId)
             .Verifiable();
         MockPersistedGrantService

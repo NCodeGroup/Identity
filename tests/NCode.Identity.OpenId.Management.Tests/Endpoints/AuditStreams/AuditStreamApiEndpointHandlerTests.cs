@@ -127,24 +127,21 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
 
         public void GenerateBytes(Span<byte> destination) => destination.Fill(SecretByte);
 
-        public string GenerateKey(int byteLength, string binaryEncoding) => ResourceIds.Dequeue();
+        public string GenerateKey(int byteLength, BinaryTextFormat format) => ResourceIds.Dequeue();
 
         public Secret<char> GenerateUrlSafeSecret(int byteLength) =>
-            throw new NotSupportedException();
-
-        public string EncodeBinary(ReadOnlySpan<byte> data, string binaryEncoding) =>
             throw new NotSupportedException();
 
         public string HashValue(
             ReadOnlySpan<byte> data,
             System.Security.Cryptography.HashAlgorithmName hashAlgorithm,
-            string binaryEncoding
+            BinaryTextFormat format
         ) => throw new NotSupportedException();
 
         public string HashValue(
             string data,
             System.Security.Cryptography.HashAlgorithmName hashAlgorithm,
-            string binaryEncoding,
+            BinaryTextFormat format,
             System.Text.Encoding? encoding = null
         ) => throw new NotSupportedException();
     }

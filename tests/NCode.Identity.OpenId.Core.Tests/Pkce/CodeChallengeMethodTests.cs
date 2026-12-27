@@ -40,7 +40,7 @@ public sealed class CodeChallengeMethodTests : IDisposable
                 x.HashValue(
                     "the-verifier",
                     HashAlgorithmName.SHA256,
-                    BinaryEncodings.Base64Url,
+                    BinaryTextFormat.Base64UrlStrict,
                     SecureEncoding.ASCII
                 )
             )

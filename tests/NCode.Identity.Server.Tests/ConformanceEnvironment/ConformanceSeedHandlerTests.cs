@@ -105,7 +105,7 @@ public class ConformanceSeedHandlerTests : SecretProtectionTestBase
         // the one secret that the seed path creates.
         var mockCryptoService = CreateStrictMock<ICryptoService>();
         mockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(GeneratedSecretId)
             .Verifiable();
 

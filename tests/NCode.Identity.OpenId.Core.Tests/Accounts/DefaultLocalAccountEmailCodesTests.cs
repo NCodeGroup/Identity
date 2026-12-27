@@ -290,7 +290,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var mockContext = CreateContext(mockSettings);
         SetupSends(count: 5);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
 
@@ -365,7 +365,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         );
         SetupIncrement(sendsKey, SendsWindow, count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
         var flowKey = DefaultLocalAccountEmailCodes.CreateFlowKey(TenantKeyspace, purpose, FlowId);
@@ -424,7 +424,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var mockContext = CreateContext(mockSettings);
         SetupSends(count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
         SetupCreate(FlowKey, Lifetime, written: false);
@@ -473,7 +473,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var decoyKey = DecoyKeyFor("user");
         SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
 
@@ -510,7 +510,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var decoyKey = DecoyKeyFor("user");
         SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
         SetupCreate(FlowKey, DecoyLifetime, written: true);
@@ -555,7 +555,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var decoyKey = DecoyKeyFor("user");
         SetupIncrement(decoyKey, oneMinute, count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
 
@@ -582,7 +582,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var decoyKey = DecoyKeyFor("user");
         SetupIncrement(decoyKey, DecoyLifetime, count: 1);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
         SetupCreate(FlowKey, DecoyLifetime, written: false);
@@ -606,7 +606,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
     {
         var mockContext = CreateContext(mockSettings: null);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
 
@@ -953,7 +953,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var mockSettings = CreateSendSettings(sendsPerHour: 5);
         var mockContext = CreateContext(mockSettings);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
 
@@ -1009,7 +1009,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         var mockSettings = CreateSendSettings(sendsPerHour: 1);
         var mockContext = CreateContext(mockSettings);
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(FlowId)
             .Verifiable();
         MockMailSender

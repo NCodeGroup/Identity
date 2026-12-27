@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Contexts;
@@ -38,7 +39,7 @@ public class DefaultSessionStateServiceTests : BaseTests
 
     private void SetupSalt() =>
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(Salt)
             .Verifiable();
 
@@ -48,7 +49,7 @@ public class DefaultSessionStateServiceTests : BaseTests
                 x.HashValue(
                     expectedInput,
                     HashAlgorithmName.SHA256,
-                    BinaryEncodings.Base64Url,
+                    BinaryTextFormat.Base64UrlStrict,
                     null
                 )
             )
@@ -65,7 +66,7 @@ public class DefaultSessionStateServiceTests : BaseTests
 
         const string browserState = "browser-state";
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(browserState)
             .Verifiable();
         SetupSalt();
@@ -96,7 +97,7 @@ public class DefaultSessionStateServiceTests : BaseTests
 
         const string browserState = "browser-state";
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(browserState)
             .Verifiable();
         SetupSalt();

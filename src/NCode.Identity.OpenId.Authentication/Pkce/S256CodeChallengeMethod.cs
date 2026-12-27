@@ -23,7 +23,7 @@ internal sealed class S256CodeChallengeMethod(ICryptoService cryptoService) : IC
         CryptoService.HashValue(
             codeVerifier,
             HashAlgorithmName.SHA256,
-            BinaryEncodings.Base64Url,
+            BinaryTextFormat.Base64UrlStrict,
             SecureEncoding.ASCII
         );
 }

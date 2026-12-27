@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -49,7 +50,7 @@ public sealed class LocalConnectionSeedHandlerTests
             .ReturnsAsync((PersistedConnection?)null)
             .Verifiable();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-connection-id")
             .Verifiable();
 

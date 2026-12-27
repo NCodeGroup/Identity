@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using Moq.Protected;
+using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -1348,7 +1349,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             .ReturnsAsync((ManagementError?)null)
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("id-1")
             .Verifiable();
         SetupPasswordAccepted();

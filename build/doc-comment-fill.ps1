@@ -47,6 +47,10 @@
       link, or it is the <param name="cancellationToken"> sentence or a <response> line;
     - a line, not the last of its paragraph, that leaves room for the next line's first word.
 
+    It exits 0 whether or not it outputs a problem, so a caller counts the strings it outputs and never reads its exit
+    code, as build/dod.ps1's doc comment fill stage does. A run that fails, such as one given a -Base with no merge
+    base, throws, and a pwsh -File run of it exits 1.
+
     -Fix reflows each touched paragraph that has a problem, then outputs the problems that remain. A reflow takes the
     paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag, a Markdown link and a backtick
     code span whole, and fills each line with as many tokens as fit within 120 columns. The first line keeps its own

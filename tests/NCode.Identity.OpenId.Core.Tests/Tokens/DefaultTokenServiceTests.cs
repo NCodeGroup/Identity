@@ -1,7 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NCode.Buffers;
@@ -11,6 +13,7 @@ using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Authentication.ResourceServers;
+using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
@@ -76,10 +79,11 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockPersistedGrantService = CreateStrictMock<IPersistedGrantService>();
         MockRefreshTokenSettings = CreateLooseMock<IReadOnlySettingCollection>();
+        MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
 
         Service = new DefaultTokenService(
             MockCryptoService.Object,
-            CreateStrictMock<IClientJwtCredentialSelector>().Object,
+            MockClientJwtCredentialSelector.Object,
             MockPolicyService.Object,
             MockJwtIssuer.Object,
             MockPersistedGrantService.Object,
@@ -100,6 +104,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IPersistedGrantService> MockPersistedGrantService { get; }
     private Mock<IReadOnlySettingCollection> MockRefreshTokenSettings { get; }
+    private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
     private DefaultTokenService Service { get; }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -338,6 +343,137 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
             )
             .Returns(new ValueTask<string?>(grantKey))
             .Verifiable();
+
+    // The left half of the SHA-256 of a value's ASCII bytes, base64url encoded, as OpenID Connect Core 1.0 §3.3.2.11
+    // hashes a value for an ID token signed with PS256.
+    private static string HashForIdToken(string value)
+    {
+        var bytes = SecureEncoding.ASCII.GetBytes(value);
+        var hash = SHA256.HashData(bytes);
+        return BinaryTextEncoding.EncodeToString(
+            hash.AsSpan(0, hash.Length / 2),
+            BinaryTextFormat.Base64UrlStrict
+        );
+    }
+
+    #endregion
+
+    #region CreateIdTokenAsync Tests
+
+    [Fact]
+    public async Task CreateIdTokenAsync_WithNonceCodeAccessTokenStateAndSession_IssuesTheirClaims()
+    {
+        SetupContext();
+        // The client's settings are a value-provider stub: the token service reads them, it does not combine them.
+        var settings = CreateLooseMock<IReadOnlySettingCollection>();
+        settings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.IdTokenLifetime))
+            .Returns(TimeSpan.FromMinutes(5));
+        MockClient.SetupGet(x => x.Settings).Returns(settings.Object).Verifiable();
+        MockClient.SetupGet(x => x.ClientId).Returns("client-1").Verifiable();
+        MockClientJwtCredentialSelector
+            .Setup(x =>
+                x.SelectCredentialsAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    ClientJwtProtectionSettings.IdToken,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new ClientJwtCredentials(SigningCredentials, null))
+            .Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<GetIdTokenSubjectClaimsCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (GetIdTokenSubjectClaimsCommand command, CancellationToken _) =>
+                    command.SubjectClaims.Add(new Claim(JoseClaimNames.Payload.Sub, "user-1"))
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        // The payload claims handler adds s_hash, which the builder does not write.
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<GetIdTokenPayloadClaimsCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (GetIdTokenPayloadClaimsCommand command, CancellationToken _) =>
+                    command.PayloadClaims["s_hash"] = "state-hash"
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        JwtIssuanceParameters? issued = null;
+        MockJwtIssuer
+            .Setup(x =>
+                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+            )
+            .Callback(
+                (JwtIssuanceParameters parameters, CancellationToken _) => issued = parameters
+            )
+            .ReturnsAsync("id-token")
+            .Verifiable();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordTokenIssuedAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    "user-1",
+                    It.IsAny<SecurityToken>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var subject = new ClaimsPrincipal(
+            new ClaimsIdentity([
+                new Claim(JoseClaimNames.Payload.Sub, "user-1"),
+                new Claim(JoseClaimNames.Payload.Sid, "session-1"),
+            ])
+        );
+        var tokenRequest = new CreateSecurityTokenRequest
+        {
+            CreatedWhen = CreatedWhen,
+            GrantType = OpenIdProtocol.GrantTypes.AuthorizationCode,
+            OriginalScopes = ["openid"],
+            EffectiveScopes = ["openid"],
+            Nonce = "nonce-1",
+            State = "state-1",
+            AuthorizationCode = "code-1",
+            AccessToken = "access-token-1",
+            SubjectAuthentication = new SubjectAuthentication(
+                "scheme",
+                new AuthenticationProperties(),
+                subject,
+                "user-1"
+            ),
+        };
+
+        await Service.CreateIdTokenAsync(
+            MockContext.Object,
+            MockClient.Object,
+            tokenRequest,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(issued);
+        Assert.Equal(Issuer, issued.Issuer);
+        Assert.Equal(["client-1"], issued.Audiences);
+        var claims = issued.ExtraPayloadClaims;
+        Assert.NotNull(claims);
+        Assert.Equal("client-1", claims["azp"]);
+        Assert.Equal("nonce-1", claims["nonce"]);
+        Assert.Equal(HashForIdToken("code-1"), claims["c_hash"]);
+        Assert.Equal(HashForIdToken("access-token-1"), claims["at_hash"]);
+        Assert.Equal("state-hash", claims["s_hash"]);
+        Assert.Equal("session-1", claims["sid"]);
+    }
 
     #endregion
 

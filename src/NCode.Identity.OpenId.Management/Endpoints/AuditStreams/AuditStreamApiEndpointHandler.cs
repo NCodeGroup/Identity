@@ -980,25 +980,14 @@ internal class AuditStreamApiEndpointHandler(
 
         var context = SecretProtectionContext.ForAuditStreamSigningSecret(secretId);
         var protectedValue = protector.ProtectToString(secretBytes, context);
-        var signingSecretValue = string.Create(
+        var signingSecretValue = BufferFactory.CreateString(
             SigningSecretPrefix.Length + SigningSecretTextLength,
             (ReadOnlySpan<byte>)secretBytes,
-            static (chars, bytes) =>
+            static (ref writer, bytes) =>
             {
-                SigningSecretPrefix.CopyTo(chars);
-                var text = chars[SigningSecretPrefix.Length..];
-                if (
-                    !BinaryTextEncoding.TryEncode(
-                        bytes,
-                        BinaryTextFormat.Base64,
-                        text,
-                        out var written
-                    )
-                    || written != text.Length
-                )
-                    throw new InvalidOperationException(
-                        "The signing secret does not fit its buffer."
-                    );
+                ReadOnlySpan<char> prefix = SigningSecretPrefix;
+                BufferWriter.Write(ref writer, prefix);
+                BinaryTextEncoding.WriteEncoded(bytes, BinaryTextFormat.Base64, ref writer);
             }
         );
 

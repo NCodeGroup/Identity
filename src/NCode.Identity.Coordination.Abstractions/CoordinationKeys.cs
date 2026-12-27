@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using JetBrains.Annotations;
@@ -57,11 +56,7 @@ public static class CoordinationKeys
 
         foreach (var component in components)
         {
-            var length = SecureEncoding.UTF8.GetByteCount(component);
-            var lengthSpan = buffer.GetSpan(sizeof(int));
-            BinaryPrimitives.WriteInt32BigEndian(lengthSpan, length);
-            buffer.Advance(sizeof(int));
-            SecureEncoding.UTF8.GetBytes(component, buffer);
+            LengthPrefixed.Write(component, buffer);
         }
 
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];

@@ -49,9 +49,10 @@ client; and a background pass on one replica ends every stored session whose fro
    the key of an ended session stays listed until a pass forgets it.
 4. **A pass reconciles the store with the set.** `BffSessionRetirementService` runs `BffSessionRetirement` when the host
    starts and after every change of the set. For each stored client whose frontend is gone, or is configured as another
-   client, the pass takes the store lease `retire:<frontend>` for `Bff:SessionRetirement:LeaseDuration` (five minutes by
-   default), an NCode.Coordination record that only its owner deletes, and ends each matching session as
-   `frontend_removed` (`BffSessionEndReasons.FrontendRemoved`) or `client_changed`, recording the session-ended audit
+   client, the pass takes the NCode.Coordination lease `retirement-lease/<frontend>`, in the host's keyspace under the
+   segment `bff` (the `identity.session-retirement-lease` need), for `Bff:SessionRetirement:LeaseDuration` (five minutes
+   by default), which it releases by its grant's owner token once the frontend is done, and ends each matching session
+   as `frontend_removed` (`BffSessionEndReasons.FrontendRemoved`) or `client_changed`, recording the session-ended audit
    event and logging event 19013. A key of the client's index whose record is already gone is forgotten through
    `ForgetEndedSessionAsync`, so no later pass reads it again. The pass names the clients that its frontends are
    configured as to the store, which skips their digests without reading their values, so a pass over a set that matches

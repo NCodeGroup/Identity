@@ -467,8 +467,9 @@ state uses three primitives:
 - **Transactions** (`ITransactionService`), which write a session's record with its index entries, only while the record
   is absent, and delete them together. An index is the records under one key, each entry naming one session by its last
   key segment, listed page by page, so an index holds any number of sessions.
-- **Leases** (`ILeaseService`), the refresh lease. It is a lease rather than a record so that its winner releases it by
-  owner token when the provider does not rotate the refresh token.
+- **Leases** (`ILeaseService`), the refresh lease and the lease of each removed frontend's retirement pass. Each is a
+  lease rather than a record so that its holder releases it by its grant's owner token, and a lease that passed to
+  another replica stays in place.
 
 The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records, in the
 host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that shares

@@ -209,51 +209,6 @@ public sealed class BffInstrumentedSessionStoreTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReleaseRefreshLeaseAsync_WhenTheStoreCompletes_RecordsTheOperation()
-    {
-        var lease = new BffRefreshLease("lease-key", "owner-1");
-        MockStore
-            .Setup(x => x.ReleaseRefreshLeaseAsync(lease, It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await Store.ReleaseRefreshLeaseAsync(lease, CancellationToken.None);
-
-        AssertOperationRecorded(BffMetrics.ReleaseRefreshLeaseOperation, errorType: null);
-    }
-
-    [Fact]
-    public async Task TryAcquireRefreshLeaseAsync_WhenTheStoreThrows_RecordsTheErrorAndRethrows()
-    {
-        var expiresWhen = new DateTimeOffset(2026, 1, 2, 5, 0, 0, TimeSpan.Zero);
-        var failure = new InvalidOperationException("The store is down.");
-        MockStore
-            .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(
-                    "lease-key",
-                    expiresWhen,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ThrowsAsync(failure)
-            .Verifiable();
-
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await Store.TryAcquireRefreshLeaseAsync(
-                "lease-key",
-                expiresWhen,
-                CancellationToken.None
-            )
-        );
-
-        Assert.Same(failure, exception);
-        AssertOperationRecorded(
-            BffMetrics.AcquireRefreshLeaseOperation,
-            typeof(InvalidOperationException).FullName
-        );
-    }
-
-    [Fact]
     public async Task RemoveAsync_WhenTheStoreThrows_RecordsTheErrorAndRethrows()
     {
         var metadata = new BffSessionMetadata

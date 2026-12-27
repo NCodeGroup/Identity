@@ -152,40 +152,6 @@ internal sealed class BffInstrumentedSessionStore(IBffSessionStore inner, BffMet
             cancellationToken
         );
 
-    /// <inheritdoc />
-    public ValueTask<BffRefreshLease?> TryAcquireRefreshLeaseAsync(
-        string leaseKey,
-        DateTimeOffset expiresWhen,
-        CancellationToken cancellationToken
-    ) =>
-        MeasureAsync(
-            BffMetrics.AcquireRefreshLeaseOperation,
-            token => Inner.TryAcquireRefreshLeaseAsync(leaseKey, expiresWhen, token),
-            cancellationToken
-        );
-
-    /// <inheritdoc />
-    public ValueTask<bool> IsRefreshLeaseHeldAsync(
-        string leaseKey,
-        CancellationToken cancellationToken
-    ) =>
-        MeasureAsync(
-            BffMetrics.IsRefreshLeaseHeldOperation,
-            token => Inner.IsRefreshLeaseHeldAsync(leaseKey, token),
-            cancellationToken
-        );
-
-    /// <inheritdoc />
-    public ValueTask ReleaseRefreshLeaseAsync(
-        BffRefreshLease lease,
-        CancellationToken cancellationToken
-    ) =>
-        MeasureAsync(
-            BffMetrics.ReleaseRefreshLeaseOperation,
-            token => Inner.ReleaseRefreshLeaseAsync(lease, token),
-            cancellationToken
-        );
-
     private async ValueTask<TResult> MeasureAsync<TResult>(
         string operation,
         Func<CancellationToken, ValueTask<TResult>> action,

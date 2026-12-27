@@ -53,9 +53,6 @@ internal sealed class BffMetrics
     internal const string ForgetEndedSessionOperation = "forget_ended_session";
     internal const string AddTransactionOperation = "add_transaction";
     internal const string TakeTransactionOperation = "take_transaction";
-    internal const string AcquireRefreshLeaseOperation = "acquire_refresh_lease";
-    internal const string IsRefreshLeaseHeldOperation = "is_refresh_lease_held";
-    internal const string ReleaseRefreshLeaseOperation = "release_refresh_lease";
 
     // A refresh is a token endpoint round trip, or a wait of up to the refresh lease (40 s by default) for another
     // replica's, so the buckets run from milliseconds to the lease.

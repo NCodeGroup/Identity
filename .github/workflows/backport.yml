@@ -20,10 +20,9 @@ on:
     types: [closed, labeled]
     branches: [main]
 
-# The job pushes a branch and opens pull requests; nothing else.
-permissions:
-  contents: write
-  pull-requests: write
+# The top-level token is empty; the one job grants itself what it needs, so no other job a later change adds inherits a
+# write (project-template ADR-0020's Token-Permissions row).
+permissions: {}
 
 # One backport run per pull request at a time, so a label added while the merge's run is still going cannot race it.
 concurrency:
@@ -35,6 +34,11 @@ jobs:
     name: Backport
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # contents: write pushes the backport branch and pull-requests: write opens its pull request or comments on the
+    # original, when no GitHub App token stands in for the workflow's own; nothing else.
+    permissions:
+      contents: write
+      pull-requests: write
     if: >-
       github.event.pull_request.merged == true
       && (

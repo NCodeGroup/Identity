@@ -334,7 +334,25 @@ public class BffAccessTokenHandlerTests : BaseTests
     }
 
     [Fact]
-    public async Task SendAsync_ResponseWithNonce_RecordsNonce()
+    public async Task SendAsync_DPoPResponseWithNonce_RecordsNonceForTheClient()
+    {
+        SetupDPoPToken();
+        SetupProofs(Proof);
+        var challenge = new HttpResponseMessage(HttpStatusCode.OK);
+        challenge.Headers.Add(OpenIdProtocol.DPoP.NonceHeaderName, Nonce);
+        var inner = StubHttpMessageHandler.Sequence(challenge);
+        using var client = CreateClient(inner);
+
+        using var response = await client.PostAsync(
+            RequestUri,
+            new StringContent("body", SecureEncoding.UTF8)
+        );
+
+        Assert.Single(inner.Requests);
+    }
+
+    [Fact]
+    public async Task SendAsync_BearerResponseWithNonce_RecordsNoNonce()
     {
         SetupResult(
             new DefaultHttpContext(),
@@ -342,13 +360,12 @@ public class BffAccessTokenHandlerTests : BaseTests
                 new BffAccessToken("at", OpenIdProtocol.TokenTypes.Bearer, DateTimeOffset.MaxValue)
             )
         );
-        Proofs.Setup(x => x.RecordNonce(RequestUri, Nonce)).Verifiable();
-        var challenge = new HttpResponseMessage(HttpStatusCode.OK);
-        challenge.Headers.Add(OpenIdProtocol.DPoP.NonceHeaderName, Nonce);
-        var inner = StubHttpMessageHandler.Sequence(challenge);
+        var response = new HttpResponseMessage(HttpStatusCode.OK);
+        response.Headers.Add(OpenIdProtocol.DPoP.NonceHeaderName, Nonce);
+        var inner = StubHttpMessageHandler.Sequence(response);
         using var client = CreateClient(inner);
 
-        using var response = await client.GetAsync(RequestUri);
+        using var answer = await client.GetAsync(RequestUri);
 
         Assert.Single(inner.Requests);
     }
@@ -393,7 +410,7 @@ public class BffAccessTokenHandlerTests : BaseTests
             )
             .Returns(() => new ValueTask<string>(queue.Dequeue()))
             .Verifiable();
-        Proofs.Setup(x => x.RecordNonce(RequestUri, Nonce)).Verifiable();
+        Proofs.Setup(x => x.RecordNonce(Registration, RequestUri, Nonce)).Verifiable();
     }
 
     [Fact]
@@ -449,7 +466,6 @@ public class BffAccessTokenHandlerTests : BaseTests
                 new BffAccessToken("at", OpenIdProtocol.TokenTypes.Bearer, DateTimeOffset.MaxValue)
             )
         );
-        Proofs.Setup(x => x.RecordNonce(RequestUri, Nonce)).Verifiable();
         var inner = StubHttpMessageHandler.Sequence(CreateChallenge("Bearer"));
         using var client = CreateClient(inner);
 

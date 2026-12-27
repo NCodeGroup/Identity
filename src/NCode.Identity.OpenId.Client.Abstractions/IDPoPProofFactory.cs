@@ -40,13 +40,15 @@ public interface IDPoPProofFactory
     );
 
     /// <summary>
-    /// Stores the <c>DPoP-Nonce</c> that a resource server returned, for the next proof to its origin. The caller retries a
-    /// <c>use_dpop_nonce</c> challenge once.
+    /// Stores the <c>DPoP-Nonce</c> that a resource server returned to a client, for the client's next proof to its
+    /// origin. The caller retries a <c>use_dpop_nonce</c> challenge once.
     /// </summary>
+    /// <param name="registration">The client the server answered.</param>
     /// <param name="requestUri">The absolute <c>http</c> or <c>https</c> URI of the request that the server answered.</param>
     /// <param name="nonce">The nonce from the <c>DPoP-Nonce</c> response header.</param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="nonce"/> is empty, or <paramref name="requestUri"/> is not an absolute <c>http</c> or <c>https</c> URI.
+    /// <paramref name="nonce"/> is empty or holds a character a nonce may not hold, or <paramref name="requestUri"/> is
+    /// not an absolute <c>http</c> or <c>https</c> URI.
     /// </exception>
-    void RecordNonce(Uri requestUri, string nonce);
+    void RecordNonce(ClientRegistration registration, Uri requestUri, string nonce);
 }

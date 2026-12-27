@@ -66,13 +66,14 @@ internal class BffAccessTokenHandler(
             OpenIdProtocol.TokenTypes.DPoP,
             StringComparison.OrdinalIgnoreCase
         );
+        // A nonce goes into a DPoP proof, so a bearer request records none (RFC 9449 §9).
         if (!isDPoP)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue(
                 OpenIdProtocol.TokenTypes.Bearer,
                 token.Value
             );
-            return await SendRecordingNonceAsync(request, cancellationToken);
+            return await base.SendAsync(request, cancellationToken);
         }
 
         var jkt =
@@ -109,7 +110,7 @@ internal class BffAccessTokenHandler(
         );
         request.Headers.Add(OpenIdProtocol.DPoP.HeaderName, proof);
 
-        var response = await SendRecordingNonceAsync(request, cancellationToken);
+        var response = await SendRecordingNonceAsync(request, registration, cancellationToken);
         if (!IsNonceChallenge(response))
             return response;
 
@@ -126,7 +127,7 @@ internal class BffAccessTokenHandler(
         request.Headers.Remove(OpenIdProtocol.DPoP.HeaderName);
         request.Headers.Add(OpenIdProtocol.DPoP.HeaderName, retryProof);
 
-        return await SendRecordingNonceAsync(request, cancellationToken);
+        return await SendRecordingNonceAsync(request, registration, cancellationToken);
     }
 
     private async ValueTask<BffTokenResult> ResolveTokenAsync(
@@ -161,6 +162,7 @@ internal class BffAccessTokenHandler(
 
     private async ValueTask<HttpResponseMessage> SendRecordingNonceAsync(
         HttpRequestMessage request,
+        ClientRegistration registration,
         CancellationToken cancellationToken
     )
     {
@@ -172,7 +174,7 @@ internal class BffAccessTokenHandler(
             && nonces.FirstOrDefault() is { Length: > 0 } nonce
         )
         {
-            proofs.RecordNonce(responseUri, nonce);
+            proofs.RecordNonce(registration, responseUri, nonce);
         }
 
         return response;

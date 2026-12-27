@@ -77,7 +77,7 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
     public async Task CreateResourceProofAsync_AfterRecordNonce_CarriesNonce()
     {
         var factory = CreateFactory(CreateMetadataMock());
-        factory.RecordNonce(new Uri("https://api.example.test/x"), "server-nonce");
+        factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), "server-nonce");
         const string uri = "https://api.example.test/orders";
 
         var proof = await factory.CreateResourceProofAsync(
@@ -136,7 +136,7 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
         var factory = CreateFactory(CreateStrictMock<IProviderMetadataResolver>());
 
         Assert.Throws<ArgumentException>(() =>
-            factory.RecordNonce(new Uri("https://api.example.test/x"), "")
+            factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), "")
         );
     }
 

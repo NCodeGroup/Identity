@@ -47,8 +47,9 @@ internal class DefaultDPoPProofFactory(
     }
 
     /// <inheritdoc />
-    public void RecordNonce(Uri requestUri, string nonce)
+    public void RecordNonce(ClientRegistration registration, Uri requestUri, string nonce)
     {
+        ArgumentNullException.ThrowIfNull(registration);
         ValidateRequestUri(requestUri);
         ArgumentException.ThrowIfNullOrEmpty(nonce);
 

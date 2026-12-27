@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// The replaceable store of BFF sessions, login transactions and refresh leases. It holds only opaque ciphertext, so a
-/// replacement never sees a token and cannot skip the encryption. Every member throws
-/// <see cref="BffStoreUnavailableException"/> when the underlying store fails.
+/// The replaceable store of BFF sessions and login transactions. It holds only opaque ciphertext, so a replacement
+/// never sees a token and cannot skip the encryption. Every member throws <see cref="BffStoreUnavailableException"/>
+/// when the underlying store fails.
 /// </summary>
 [PublicAPI]
 public interface IBffSessionStore

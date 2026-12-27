@@ -13,7 +13,7 @@ returns, takes the `IServiceBuilder<EventsLibrary>` that `AddEventServices()` re
 `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)` on it binds the `Bff` section. The host also
 registers NCode.Coordination through `AddIdentityCoordination(configuration, cluster)`, whose records hold the sessions,
 login transactions and indexes, whose transactions write a session and its index entries together, and whose leases
-fence the refresh of a session's tokens.
+fence the refresh of a session's tokens and guard the retirement of a removed frontend's sessions.
 
 - `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`.
 - `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and `MapBffRemoteApi(…)` forwards a remote API;

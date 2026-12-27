@@ -2,18 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
-using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.GlobalDirectory.ControlPlane;
 using NCode.Jose.DPoP;
+using NCode.Jose.Replay;
 using NCode.Jwk;
 using NCode.Secrets.Collections;
 using NCode.Secrets.Keys;
@@ -35,11 +33,8 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
 
     private static DateTimeOffset IssuedAt { get; } = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static TimeSpan Lifetime { get; } = TimeSpan.FromSeconds(60);
-    private static TimeToLive ProofTimeToLive { get; } = new(Lifetime);
-    private static Revision Revision { get; } = new(1);
-    private static CoordinationHostOptions HostOptionsValue { get; } = new() { Cluster = "test" };
 
-    // The proofs are made now, so the replay record lives for the whole lifetime.
+    // The proofs are made now, so the replay cache keeps a proof for its whole lifetime.
     private FakeTimeProvider Time { get; } = new(IssuedAt);
 
     private Mock<IIssuerAccessTokenValidator> AccessTokenValidatorMock { get; }
@@ -47,10 +42,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
     private Mock<ISecretKeyCollectionFactory> KeyCollectionFactoryMock { get; }
     private Mock<ISecretKeyCollection> SigningKeysMock { get; }
     private Mock<IDPoPProofService> ProofServiceMock { get; }
-    private Mock<IRecordService> ReplayKeysMock { get; }
-
-    // How often a test calls the replica, the access-token validator and the proof service.
-    private Func<Times> ExpectedCalls { get; set; } = Times.Once;
+    private Mock<IReplayCache> ReplayCacheMock { get; }
 
     public ReplicatedManagementTokenValidatorTests()
     {
@@ -59,15 +51,14 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         KeyCollectionFactoryMock = CreateStrictMock<ISecretKeyCollectionFactory>();
         SigningKeysMock = CreateStrictMock<ISecretKeyCollection>();
         ProofServiceMock = CreateStrictMock<IDPoPProofService>();
-        ReplayKeysMock = CreateStrictMock<IRecordService>();
+        ReplayCacheMock = CreateStrictMock<IReplayCache>();
     }
 
     #region Scaffolding
 
     private ReplicatedManagementTokenValidator CreateValidator(
         string issuer = Issuer,
-        string managementUrl = ManagementUrl,
-        IRecordService? recordService = null
+        string managementUrl = ManagementUrl
     )
     {
         var cellOptionsValue = new CellOptions
@@ -76,7 +67,6 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
             ManagementUrl = managementUrl,
             ControlPlane = new ControlPlaneOptions { Issuer = issuer },
         };
-        var hostOptions = Options.Create(HostOptionsValue);
         var cellOptions = Options.Create(cellOptionsValue);
 
         return new ReplicatedManagementTokenValidator(
@@ -84,43 +74,19 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
             ReplicaMock.Object,
             KeyCollectionFactoryMock.Object,
             ProofServiceMock.Object,
-            recordService ?? ReplayKeysMock.Object,
-            hostOptions,
+            ReplayCacheMock.Object,
             cellOptions,
             Time
         );
     }
 
-    private ServiceProvider CreateCoordination()
-    {
-        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
-        var serviceCollection = new ServiceCollection();
-        serviceCollection.AddSingleton<TimeProvider>(Time);
-        serviceCollection.AddLogging();
-        serviceCollection.AddMetrics();
-        serviceCollection.AddCoordination(builder =>
-            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
-        );
-        return serviceCollection.BuildServiceProvider();
-    }
-
     // The key is written out here rather than taken from the validator, so a change to it fails the test.
-    private static CoordinationKey ReplayKeyFor(string jti)
+    private static string ReplayKeyFor(string jti)
     {
-        var material = $"{Thumbprint.Length}:{Thumbprint}{jti}";
-        var materialBytes = SecureEncoding.UTF8.GetBytes(material);
-        var digest = SHA256.HashData(materialBytes);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(
-            digest,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        var keyspace = new Keyspace("test", "control-plane");
-        var key = keyspace.CreateKey("management_dpop_jti", CellName, encodedDigest);
+        var proofKey = ReplayKey.Create("dpop", Thumbprint, jti);
+        var key = ReplayKey.Create("management_dpop_jti", CellName, proofKey);
         if (jti == Jti)
-            Assert.Equal(
-                "test/control-plane:management_dpop_jti/cell-a/VRSfsc_BnN8E1xl4fA2ja6bdEAsMeCEmSB2JcLBToOw",
-                key.ToString()
-            );
+            Assert.Equal("management_dpop_jti:iId266AvEvTKItmIIdfSRWOzsvkE8GonJXKNv7IZfko", key);
         return key;
     }
 
@@ -171,7 +137,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         ReplicaMock
             .Setup(x => x.GetManagementKeysAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(keys)
-            .Verifiable(ExpectedCalls);
+            .Verifiable(Times.Once);
     }
 
     private void SetupAccessTokenValidator(string token, IssuerAccessTokenResult result)
@@ -179,7 +145,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         KeyCollectionFactoryMock
             .Setup(x => x.Create(It.IsAny<IEnumerable<SecretKey>>()))
             .Returns(SigningKeysMock.Object)
-            .Verifiable(ExpectedCalls);
+            .Verifiable(Times.Once);
 
         AccessTokenValidatorMock
             .Setup(x =>
@@ -194,7 +160,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
                 )
             )
             .ReturnsAsync(result)
-            .Verifiable(ExpectedCalls);
+            .Verifiable(Times.Once);
     }
 
     private void SetupAccessTokenValidator(IssuerAccessTokenResult result) =>
@@ -233,24 +199,22 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
                     )
                     : DPoPProofValidationResult.Success(proof)
             )
-            .Verifiable(ExpectedCalls);
+            .Verifiable(Times.Once);
 
-    private void SetupReplayKeys(bool added, string jti = Jti)
+    private void SetupReplayCache(bool added, string jti = Jti)
     {
         var expectedKey = ReplayKeyFor(jti);
-        var result = added ? RecordWriteResult.Written(Revision) : RecordWriteResult.Conflict;
 
-        ReplayKeysMock
+        ReplayCacheMock
             .Setup(x =>
-                x.CreateAsync(
+                x.TryAddAsync(
+                    "control-plane",
                     expectedKey,
-                    It.Is<ReadOnlyMemory<byte>>(value => value.IsEmpty),
-                    It.Is<RecordLifetime>(lifetime => lifetime.TimeToLive == ProofTimeToLive),
-                    null,
+                    IssuedAt + Lifetime,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(result)
+            .ReturnsAsync(added)
             .Verifiable(Times.Once);
     }
 
@@ -329,7 +293,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
             CreateValid($$$"""{"client_id":"client-1","cnf":{"jkt":"{{{Thumbprint}}}"}}""")
         );
         SetupProofService(CreateProof());
-        SetupReplayKeys(added: true);
+        SetupReplayCache(added: true);
 
         var validation = await CreateValidator()
             .ValidateAsync(
@@ -351,7 +315,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
             CreateValid($$$"""{"scope":"a","cnf":{"jkt":"{{{Thumbprint}}}"}}""")
         );
         SetupProofService(CreateProof());
-        SetupReplayKeys(added: true);
+        SetupReplayCache(added: true);
 
         var validation = await CreateValidator()
             .ValidateAsync(
@@ -501,7 +465,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         SetupReplica();
         SetupAccessTokenValidator(CreateValid(CreateBoundPayload()));
         SetupProofService(CreateProof());
-        SetupReplayKeys(added: false);
+        SetupReplayCache(added: false);
 
         var validation = await CreateValidator()
             .ValidateAsync(
@@ -513,7 +477,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
     }
 
     [Fact]
-    public async Task ValidateAsync_WhenTheProofsWindowHasPassed_ReturnsUnauthenticatedWithoutARecord()
+    public async Task ValidateAsync_WhenTheProofsWindowHasPassed_ReturnsUnauthenticatedWithoutAddingIt()
     {
         var payload = CreateBoundPayload();
         var accessToken = CreateValid(payload);
@@ -524,36 +488,11 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         Time.Advance(Lifetime);
         var httpContext = CreateHttpContext($"DPoP {AccessToken}", ProofJwt);
 
-        // A strict mock without a record setup, so a record would fail the test.
+        // A strict mock without a setup, so adding the proof would fail the test.
         var validation = await CreateValidator().ValidateAsync(httpContext, CancellationToken.None);
 
         Assert.False(validation.IsAuthenticated);
-        Assert.Empty(ReplayKeysMock.Invocations);
-    }
-
-    [Fact]
-    public async Task ValidateAsync_WhenAnotherNodeAcceptedTheProof_ReturnsUnauthenticated()
-    {
-        // Each node calls the replica, the access-token validator and the proof service once.
-        ExpectedCalls = () => Times.Exactly(2);
-        SetupReplica();
-        var payload = CreateBoundPayload();
-        var validToken = CreateValid(payload);
-        SetupAccessTokenValidator(validToken);
-        var proof = CreateProof();
-        SetupProofService(proof);
-        await using var coordination = CreateCoordination();
-        var recordService = coordination.GetRequiredService<IRecordService>();
-        var nodeA = CreateValidator(recordService: recordService);
-        var nodeB = CreateValidator(recordService: recordService);
-
-        var contextA = CreateHttpContext($"DPoP {AccessToken}", ProofJwt);
-        var first = await nodeA.ValidateAsync(contextA, CancellationToken.None);
-        var contextB = CreateHttpContext($"DPoP {AccessToken}", ProofJwt);
-        var second = await nodeB.ValidateAsync(contextB, CancellationToken.None);
-
-        Assert.True(first.IsAuthenticated);
-        Assert.False(second.IsAuthenticated);
+        Assert.Empty(ReplayCacheMock.Invocations);
     }
 
     [Fact]
@@ -562,7 +501,7 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
         SetupReplica();
         SetupAccessTokenValidator(CreateValid(CreateBoundPayload()));
         SetupProofService(CreateProof());
-        SetupReplayKeys(added: true);
+        SetupReplayCache(added: true);
 
         var validation = await CreateValidator()
             .ValidateAsync(
@@ -578,14 +517,14 @@ public class ReplicatedManagementTokenValidatorTests : BaseTests
     }
 
     [Fact]
-    public async Task ValidateAsync_WhenTheProofsJtiIsLong_RecordsAKeyOfBoundedLength()
+    public async Task ValidateAsync_WhenTheProofsJtiIsLong_AddsAKeyOfBoundedLength()
     {
         SetupReplica();
         SetupAccessTokenValidator(CreateValid(CreateBoundPayload()));
         var longJti = new string('j', 4_000);
         var proof = CreateProof(jti: longJti);
         SetupProofService(proof);
-        SetupReplayKeys(added: true, longJti);
+        SetupReplayCache(added: true, longJti);
 
         var validation = await CreateValidator()
             .ValidateAsync(

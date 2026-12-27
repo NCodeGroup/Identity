@@ -9,13 +9,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using NCode.Buffers;
-using NCode.Coordination;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
+using NCode.Jose.Replay;
 using NCode.Jwt;
 using NCode.Jwt.Issuance;
 using NCode.Secrets;
@@ -81,15 +80,14 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         Validator = CreateValidator();
     }
 
-    // Each validator stands for a node of the directory; all of them share the provider's records, as a cluster's nodes
-    // share its store.
+    // Each validator stands for a node of the directory; all of them share the provider's replay cache, as a cluster's
+    // nodes share its store.
     private DirectoryClientAssertionValidator CreateValidator(
-        IRecordService? recordService = null,
+        IReplayCache? replayCache = null,
         ILogger<DirectoryClientAssertionValidator>? logger = null
     )
     {
-        recordService ??= ServiceProvider.GetRequiredService<IRecordService>();
-        var hostOptions = ServiceProvider.GetRequiredService<IOptions<CoordinationHostOptions>>();
+        replayCache ??= ServiceProvider.GetRequiredService<IReplayCache>();
         var algorithmCollectionProvider =
             ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>();
         var jwtValidator = ServiceProvider.GetRequiredService<NCode.Jwt.Validation.IJwtValidator>();
@@ -99,8 +97,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             JwksReader,
             algorithmCollectionProvider,
             jwtValidator,
-            recordService,
-            hostOptions,
+            replayCache,
             ServerOptions,
             logger ?? NullLogger<DirectoryClientAssertionValidator>.Instance
         );
@@ -320,30 +317,38 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     }
 
     [Fact]
-    public async Task ValidateAssertionAsync_WhenTheAssertionIsGood_RecordsItsJtiUnderTheCellsDigestKey()
+    public async Task ValidateAssertionAsync_WhenTheAssertionIsGood_AddsItsJtiToTheDirectoryPartition()
     {
         await RegisterCellAsync();
         var assertion = await CreateAssertionAsync(jti: "j-1");
         // The key is written out here rather than taken from the validator, so a change to it fails the test.
-        var jtiBytes = SecureEncoding.UTF8.GetBytes("j-1");
-        var digest = SHA256.HashData(jtiBytes);
-        var encodedDigest = BinaryTextEncoding.EncodeToString(
-            digest,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        var keyspace = new Keyspace(DirectoryServerTestOptions.Cluster, "directory");
-        var expectedKey = keyspace.CreateKey("directory_assertion_jti", "cell-a", encodedDigest);
-        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
+        var expectedKey = ReplayKey.Create("directory_assertion_jti", "cell-a", "j-1");
         Assert.Equal(
-            "test/directory:directory_assertion_jti/cell-a/tGFBNCCecq--n7UUc5KkknZoGAun0HLs6_1RBYyqwrQ",
-            expectedKey.ToString()
+            "directory_assertion_jti:W-HhwLgy_DpPEfW9cxqt5BhFZFWslJmQqROVub0yXTk",
+            expectedKey
         );
+        var replayCache = new Mock<IReplayCache>(MockBehavior.Strict);
+        replayCache
+            .Setup(x =>
+                x.TryAddAsync(
+                    "directory",
+                    expectedKey,
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(true)
+            .Verifiable(Times.Once);
+        var validator = CreateValidator(replayCache.Object);
 
-        var result = await ValidateAsync(assertion);
+        var result = await validator.ValidateAsync(
+            assertion,
+            TokenEndpoint,
+            CancellationToken.None
+        );
 
         Assert.True(result.IsValid, result.FailureReason);
-        var recorded = await recordService.ReadAsync(expectedKey, null, CancellationToken.None);
-        Assert.NotNull(recorded);
+        replayCache.Verify();
     }
 
     [Fact]
@@ -368,44 +373,29 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     }
 
     [Fact]
-    public async Task ValidateAssertionAsync_WhenTheAssertionIsGood_KeepsItsRecordUntilExpiryAndClockSkew()
+    public async Task ValidateAssertionAsync_WhenTheAssertionIsGood_KeepsItsJtiUntilExpiryAndClockSkew()
     {
         await RegisterCellAsync();
         var expiresIn = TimeSpan.FromMinutes(1);
         var assertion = await CreateAssertionAsync(expiresIn: expiresIn);
-        var recordService = ServiceProvider.GetRequiredService<IRecordService>();
-        TimeSpan? captured = null;
-        var capturing = new Mock<IRecordService>();
-        capturing
+        DateTimeOffset? captured = null;
+        var replayCache = new Mock<IReplayCache>(MockBehavior.Strict);
+        replayCache
             .Setup(x =>
-                x.CreateAsync(
-                    It.IsAny<CoordinationKey>(),
-                    It.IsAny<ReadOnlyMemory<byte>>(),
-                    It.IsAny<RecordLifetime>(),
-                    It.IsAny<OperationOptions?>(),
+                x.TryAddAsync(
+                    "directory",
+                    It.IsAny<string>(),
+                    It.IsAny<DateTimeOffset>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(
-                (
-                    CoordinationKey key,
-                    ReadOnlyMemory<byte> value,
-                    RecordLifetime lifetime,
-                    OperationOptions? options,
-                    CancellationToken cancellationToken
-                ) =>
-                {
-                    captured = lifetime.TimeToLive?.Duration;
-                    return recordService.CreateAsync(
-                        key,
-                        value,
-                        lifetime,
-                        options,
-                        cancellationToken
-                    );
-                }
-            );
-        var validator = CreateValidator(capturing.Object);
+            .Callback(
+                (string _, string _, DateTimeOffset expiresAt, CancellationToken _) =>
+                    captured = expiresAt
+            )
+            .ReturnsAsync(true);
+        var validator = CreateValidator(replayCache.Object);
+        var now = DateTimeOffset.UtcNow;
 
         var result = await validator.ValidateAsync(
             assertion,
@@ -415,9 +405,8 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
         Assert.True(result.IsValid, result.FailureReason);
         Assert.NotNull(captured);
-        var expected = expiresIn + DirectoryClientAssertionValidator.ClockSkew;
-        var actual = captured.Value;
-        Assert.InRange(actual, expected - TimeSpan.FromSeconds(10), expected);
+        var expected = now + expiresIn + DirectoryClientAssertionValidator.ClockSkew;
+        Assert.InRange(captured.Value, expected - TimeSpan.FromSeconds(10), expected);
     }
 
     [Theory]

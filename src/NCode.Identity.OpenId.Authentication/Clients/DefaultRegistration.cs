@@ -49,11 +49,6 @@ internal static class DefaultRegistration
                 DefaultClientAuthenticationService
             >();
 
-            serviceCollection.TryAddSingleton<
-                IClientAssertionReplayCache,
-                DefaultClientAssertionReplayCache
-            >();
-
             // Failed client authentications are limited per remote address before any credential is verified, in the
             // shared counter set the composition root registers (ADR-1399).
             serviceCollection.TryAddSingleton(TimeProvider.System);

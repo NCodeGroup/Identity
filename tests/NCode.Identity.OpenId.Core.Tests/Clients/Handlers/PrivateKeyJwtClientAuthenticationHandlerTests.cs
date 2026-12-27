@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Clients.Handlers;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Replay;
 using NCode.Jwt.Validation;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -48,7 +49,7 @@ public class PrivateKeyJwtClientAuthenticationHandlerTests : ClientAuthenticatio
             CreateLogger<PrivateKeyJwtClientAuthenticationHandler>(),
             CreateStrictMock<IJwtValidator>().Object,
             MockAlgorithmProvider.Object,
-            CreateStrictMock<IClientAssertionReplayCache>().Object,
+            CreateStrictMock<IReplayCache>().Object,
             CreateStrictMock<IClientKeyResolver>().Object,
             CreateStrictMock<ISecurityProfileCatalog>().Object
         );

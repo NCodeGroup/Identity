@@ -13,6 +13,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Json;
+using NCode.Jose.Replay;
 using NCode.Jwt;
 using NCode.Jwt.Validation;
 
@@ -37,7 +38,7 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
     ILogger logger,
     IJwtValidator jwtValidator,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
-    IClientAssertionReplayCache replayCache,
+    IReplayCache replayCache,
     IClientKeyResolver clientKeyResolver,
     ISecurityProfileCatalog securityProfileCatalog
 )
@@ -52,7 +53,7 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
     private IJwtValidator JwtValidator { get; } = jwtValidator;
     private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
         algorithmCollectionProvider;
-    private IClientAssertionReplayCache ReplayCache { get; } = replayCache;
+    private IReplayCache ReplayCache { get; } = replayCache;
     private IClientKeyResolver ClientKeyResolver { get; } = clientKeyResolver;
     private ISecurityProfileCatalog SecurityProfileCatalog { get; } = securityProfileCatalog;
 
@@ -281,10 +282,10 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
                 ? DateTimeOffset.MaxValue
                 : expiresAt + retentionMargin;
 
-        var recorded = await ReplayCache.TryRecordAsync(
-            openIdContext,
-            clientId,
-            jti,
+        var replayKey = ReplayKey.Create("client-assertion-jti", clientId, jti);
+        var recorded = await ReplayCache.TryAddAsync(
+            openIdContext.Tenant.TenantId,
+            replayKey,
             expiresWhen,
             cancellationToken
         );

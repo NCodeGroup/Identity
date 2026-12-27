@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Replay;
 using NCode.Jwt.Validation;
 
 namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
@@ -23,7 +24,7 @@ internal sealed class PrivateKeyJwtClientAuthenticationHandler(
     ILogger<PrivateKeyJwtClientAuthenticationHandler> logger,
     IJwtValidator jwtValidator,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
-    IClientAssertionReplayCache replayCache,
+    IReplayCache replayCache,
     IClientKeyResolver clientKeyResolver,
     ISecurityProfileCatalog securityProfileCatalog
 )

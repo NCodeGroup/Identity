@@ -214,7 +214,6 @@ public sealed class DefaultRegistrationTests : BaseTests
 
         Assert.Equal(coordinationAssembly, nonceServiceAssembly);
         Assert.Equal(coordinationAssembly, replayCacheAssembly);
-        Assert.NotNull(host.Services.GetRequiredService<IClientAssertionReplayCache>());
     }
 
     [Fact]

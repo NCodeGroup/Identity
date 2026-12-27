@@ -312,8 +312,6 @@ NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation.SettingNam
 NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation.SettingName.init -> void
 NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation.Value.get -> string!
 NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation.Value.init -> void
-NCode.Identity.OpenId.Authentication.Clients.IClientAssertionReplayCache
-NCode.Identity.OpenId.Authentication.Clients.IClientAssertionReplayCache.TryRecordAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! clientId, string! jti, System.DateTimeOffset expiresWhen, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Clients.IClientAuthenticationHandler
 NCode.Identity.OpenId.Authentication.Clients.IClientAuthenticationHandler.AuthenticateClientAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Clients.ClientAuthenticationResult>
 NCode.Identity.OpenId.Authentication.Clients.IClientAuthenticationHandler.AuthenticationMethod.get -> string!

@@ -22,6 +22,7 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.OpenId.Client.Options;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.GlobalDirectory.Host;
 using NCode.Identity.OpenId.GlobalDirectory.Server;
@@ -1357,6 +1358,14 @@ public sealed class PlatformHarness : IAsyncDisposable
         serviceCollection
             .AddHttpClient(OpenIdClientDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => router);
+
+        // A host that starts on a machine busy with other test assemblies answers its first requests slowly, so the
+        // client waits as long as the platform's start-up budget rather than the library's defaults.
+        serviceCollection.Configure<OpenIdClientOptions>(options =>
+        {
+            options.AttemptTimeout = Timeout;
+            options.TotalTimeout = Timeout;
+        });
 
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             SecretKeyRing,

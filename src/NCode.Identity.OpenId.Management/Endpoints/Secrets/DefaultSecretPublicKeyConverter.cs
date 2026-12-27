@@ -41,7 +41,6 @@ internal class DefaultSecretPublicKeyConverter(
             !SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
             || !descriptor.SupportsPublicKeyExport
             || !secret.HasPublicKey()
-            || !JsonWebKeyProjectionCatalog.TryGet(secret.SecretType, out var projection)
         )
         {
             return null;
@@ -49,7 +48,7 @@ internal class DefaultSecretPublicKeyConverter(
 
         var secretKey = SecretSerializer.DeserializePublicSecret(secret);
         var exported = descriptor.ExportPublicKey(secretKey);
-        var jwk = projection.ExportPublicKey(secretKey);
+        JsonWebKeyProjectionCatalog.TryExportPublicKey(secretKey, out var jwk);
         return BuildResource(secret, exported, jwk);
     }
 

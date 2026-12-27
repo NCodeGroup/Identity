@@ -26,50 +26,14 @@ internal class DefaultCryptoService : ICryptoService
     public void GenerateBytes(Span<byte> destination) => RandomNumberGenerator.Fill(destination);
 
     /// <inheritdoc />
-    public string GenerateKey(int byteLength, BinaryTextFormat format)
-    {
-        using var lease = BufferFactory.RentRandom(
-            byteLength,
-            isSensitive: true,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, format);
-    }
+    public string GenerateKey(int byteLength, BinaryTextFormat format) =>
+        BinaryTextEncoding.CreateRandomString(byteLength, format);
 
     /// <inheritdoc />
     public Secret<char> GenerateUrlSafeSecret(int byteLength)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(byteLength);
-
-        using var lease = BufferFactory.RentRandom(
-            byteLength,
-            isSensitive: true,
-            out Span<byte> bytes
-        );
-
-        var encodedLength = BinaryTextEncoding.GetEncodedLength(
-            byteLength,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        return Secret.Create<char, ReadOnlySpan<byte>>(
-            encodedLength,
-            bytes,
-            static (chars, data) =>
-            {
-                var success = BinaryTextEncoding.TryEncode(
-                    data,
-                    BinaryTextFormat.Base64UrlStrict,
-                    chars,
-                    out _
-                );
-                if (!success)
-                {
-                    throw new InvalidOperationException(
-                        "The generated key does not fit its encoded length."
-                    );
-                }
-            }
-        );
+        return BinaryTextEncoding.CreateRandomSecret(byteLength, BinaryTextFormat.Base64UrlStrict);
     }
 
     /// <inheritdoc />

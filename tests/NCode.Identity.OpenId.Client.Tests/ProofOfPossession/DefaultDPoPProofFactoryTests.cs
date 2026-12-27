@@ -31,7 +31,7 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
     }
 
     private DefaultDPoPProofFactory CreateFactory(Mock<IProviderMetadataResolver> mock) =>
-        new(mock.Object, DPoPContext.CreateResolver(DPoPContext.EcKey), DPoPContext.NonceCache);
+        new(mock.Object, DPoPContext.CreateResolver(DPoPContext.EcKey), DPoPContext.NonceStore);
 
     private DPoPProof Validate(string proof, string uri)
     {

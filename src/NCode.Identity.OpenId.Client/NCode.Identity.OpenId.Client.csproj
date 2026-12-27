@@ -15,6 +15,7 @@
         <PackageReference Include="NCode.Jose.Json" />
         <ProjectReference Include="..\NCode.Identity.Registration\NCode.Identity.Registration.csproj" />
         <PackageReference Include="NCode.Jose.Abstractions" />
+        <PackageReference Include="NCode.Jose.DPoP.Http" />
         <PackageReference Include="NCode.Secrets.Abstractions" />
         <PackageReference Include="NCode.Secrets" />
     </ItemGroup>

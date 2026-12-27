@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Jose.DPoP.Http.Nonces;
+
 namespace NCode.Identity.OpenId.Client.ProofOfPossession;
 
 /// <summary>
@@ -9,12 +11,12 @@ namespace NCode.Identity.OpenId.Client.ProofOfPossession;
 internal class DefaultDPoPProofFactory(
     IProviderMetadataResolver metadataResolver,
     DPoPKeyResolver keyResolver,
-    DPoPNonceCache nonceCache
+    DPoPNonceStore nonceStore
 ) : IDPoPProofFactory
 {
     private IProviderMetadataResolver MetadataResolver { get; } = metadataResolver;
     private DPoPKeyResolver KeyResolver { get; } = keyResolver;
-    private DPoPNonceCache NonceCache { get; } = nonceCache;
+    private DPoPNonceStore NonceStore { get; } = nonceStore;
 
     /// <inheritdoc />
     public async ValueTask<string> CreateResourceProofAsync(
@@ -53,7 +55,8 @@ internal class DefaultDPoPProofFactory(
         ValidateRequestUri(requestUri);
         ArgumentException.ThrowIfNullOrEmpty(nonce);
 
-        NonceCache.Set(requestUri, nonce);
+        var nonceKey = DPoPNonceKey.Create(registration.ClientId, requestUri);
+        NonceStore.SetNonce(nonceKey, nonce);
     }
 
     private static void ValidateRequestUri(Uri requestUri)

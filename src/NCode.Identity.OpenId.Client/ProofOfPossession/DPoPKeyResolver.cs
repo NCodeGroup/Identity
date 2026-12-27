@@ -4,6 +4,7 @@
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jose.DPoP;
+using NCode.Jose.DPoP.Http.Nonces;
 using NCode.Jose.JsonWebKeys;
 using NCode.Secrets.Keys;
 
@@ -21,7 +22,7 @@ internal class DPoPKeyResolver(
     ICredentialSelector credentialSelector,
     IJsonWebKeyProjectionCatalog jsonWebKeyProjectionCatalog,
     IDPoPProofService proofService,
-    DPoPNonceCache nonceCache
+    DPoPNonceStore nonceStore
 )
 {
     private static string[] DefaultPreferredAlgorithms { get; } =
@@ -41,7 +42,7 @@ internal class DPoPKeyResolver(
     private IJsonWebKeyProjectionCatalog JsonWebKeyProjectionCatalog { get; } =
         jsonWebKeyProjectionCatalog;
     private IDPoPProofService ProofService { get; } = proofService;
-    private DPoPNonceCache NonceCache { get; } = nonceCache;
+    private DPoPNonceStore NonceStore { get; } = nonceStore;
 
     /// <summary>
     /// Resolves the DPoP key for the client, or <see langword="null"/> when DPoP is neither required nor available.
@@ -129,7 +130,13 @@ internal class DPoPKeyResolver(
                 $"The public key of the DPoP key '{credentials.SecretKey.KeyId}' cannot be exported as a JSON Web Key."
             );
 
-        return new DPoPProofKey(ProofService, NonceCache, credentials, thumbprint);
+        return new DPoPProofKey(
+            ProofService,
+            NonceStore,
+            registration.ClientId,
+            credentials,
+            thumbprint
+        );
     }
 
     private string? ComputeThumbprint(SecretKey key) =>

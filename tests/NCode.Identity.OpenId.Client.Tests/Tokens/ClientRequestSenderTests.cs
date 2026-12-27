@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Client.MutualTls;
 using NCode.Identity.OpenId.Client.Options;
 using NCode.Identity.OpenId.Client.Tests.ProofOfPossession;
 using NCode.Identity.OpenId.Client.Tokens;
+using NCode.Jose.DPoP.Http.Nonces;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Client.Tests.Tokens;
@@ -344,7 +345,8 @@ public class ClientRequestSenderTests : BaseTests, IAsyncLifetime
 
         await PostWithDPoPAsync(sender, withKey: true, CancellationToken.None);
 
-        Assert.Equal("n-2", DPoPContext.NonceCache.Get(new Uri(Endpoint.Url)));
+        var nonceKey = DPoPNonceKey.Create(DPoPTestContext.ClientId, new Uri(Endpoint.Url));
+        Assert.Equal("n-2", DPoPContext.NonceStore.GetNonce(nonceKey));
     }
 
     [Fact]

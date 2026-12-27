@@ -10,6 +10,7 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
 using NCode.Jose.DPoP;
+using NCode.Jose.DPoP.Http.Nonces;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwt;
 using NCode.Secrets;
@@ -24,7 +25,7 @@ internal sealed class DPoPTestContext : IAsyncDisposable
     public const string KeyRingName = "dpop";
 
     private const string Authority = "https://op.example.test";
-    private const string ClientId = "client-1";
+    public const string ClientId = "client-1";
 
     private ServiceProvider ServiceProvider { get; }
     private ECDsa Ec { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -32,7 +33,7 @@ internal sealed class DPoPTestContext : IAsyncDisposable
 
     public SecretKey EcKey { get; }
     public SecretKey RsaKey { get; }
-    public DPoPNonceCache NonceCache { get; } = new();
+    public DPoPNonceStore NonceStore { get; } = new();
     public IDPoPProofService ProofService { get; }
 
     public DPoPTestContext()
@@ -57,7 +58,7 @@ internal sealed class DPoPTestContext : IAsyncDisposable
             ServiceProvider.GetRequiredService<ICredentialSelector>(),
             ServiceProvider.GetRequiredService<IJsonWebKeyProjectionCatalog>(),
             ProofService,
-            NonceCache
+            NonceStore
         );
 
     public DPoPProofKey CreateProofKey(SecretKey key) =>

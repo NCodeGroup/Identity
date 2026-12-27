@@ -4,12 +4,13 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Logging;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tests.Diagnostics;
 using NCode.Identity.Bff.Tests.Frontends;
 using Xunit;
@@ -27,23 +28,39 @@ public class BffSessionRetirementTests : BaseTests
 
     private Mock<IBffSessionStore> Store { get; }
     private Mock<IBffSessionManager> Manager { get; }
-    private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private Mock<ILeaseService> Leases { get; }
 
     public BffSessionRetirementTests()
     {
         Store = CreateStrictMock<IBffSessionStore>();
         Manager = CreateStrictMock<IBffSessionManager>();
+        Leases = CreateStrictMock<ILeaseService>();
     }
 
     private BffSessionRetirement CreateRetirement(ILogger<BffSessionRetirement>? logger = null) =>
         new(
             BffTestTelemetry.Instrument(Store.Object),
             Manager.Object,
-            TimeProvider,
+            Leases.Object,
+            BffCoordination.CreateHostOptions(),
             logger ?? NullLogger<BffSessionRetirement>.Instance
         );
 
     private static TimeSpan LeaseDuration { get; } = TimeSpan.FromMinutes(7);
+
+    private static LeaseTerms LeaseTerms { get; } =
+        LeaseTerms.ForTimeToLive(new TimeToLive(LeaseDuration));
+
+    private static bool IsLeaseTerms(LeaseTerms terms) =>
+        !terms.IsBoundToSession
+        && terms.TimeToLive is { } timeToLive
+        && timeToLive.Duration == LeaseDuration;
+
+    private static CoordinationKey LeaseKey(string frontend) =>
+        BffCoordination.Keyspace.CreateKey("retirement-lease", frontend);
+
+    private static LeaseGrant CreateGrant(string frontend) =>
+        new(LeaseKey(frontend), new FencingToken(1), new OwnerToken("owner"), LeaseTerms);
 
     private static BffFrontendSet CreateSet(Action<BffFrontendOptions>? configure = null) =>
         BffFrontendSet.Create(
@@ -101,22 +118,25 @@ public class BffSessionRetirementTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Once);
 
-    private void SetupAcquire(string frontend, BffRefreshLease? lease) =>
-        Store
+    private void SetupAcquire(string frontend, LeaseGrant? grant) =>
+        Leases
             .Setup(x =>
-                x.TryAcquireRefreshLeaseAsync(
-                    "retire:" + frontend,
-                    Now + LeaseDuration,
+                x.TryAcquireAsync(
+                    LeaseKey(frontend),
+                    It.Is<LeaseTerms>(terms => IsLeaseTerms(terms)),
+                    null,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(lease)
+            .ReturnsAsync(
+                grant is null ? LeaseAcquireResult.Held : LeaseAcquireResult.Acquired(grant)
+            )
             .Verifiable();
 
-    private void SetupRelease(BffRefreshLease lease) =>
-        Store
-            .Setup(x => x.ReleaseRefreshLeaseAsync(lease, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
+    private void SetupRelease(LeaseGrant grant) =>
+        Leases
+            .Setup(x => x.ReleaseAsync(grant, null, CancellationToken.None))
+            .ReturnsAsync(true)
             .Verifiable();
 
     private void SetupEnd(
@@ -166,7 +186,7 @@ public class BffSessionRetirementTests : BaseTests
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var first = CreateMetadata(client);
         var second = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         SetupFindByClient(client, "key-1", "key-2");
@@ -184,7 +204,7 @@ public class BffSessionRetirementTests : BaseTests
     public async Task RetireAsync_ChangedClientId_EndsItsSessionsAsClientChanged()
     {
         var metadata = CreateMetadata(CurrentClient);
-        var lease = new BffRefreshLease("retire:" + BffTestFrontends.Name, "owner");
+        var lease = CreateGrant(BffTestFrontends.Name);
         SetupFindClients(CurrentClient);
         SetupAcquire(BffTestFrontends.Name, lease);
         SetupFindByClient(CurrentClient, "key-1");
@@ -205,7 +225,7 @@ public class BffSessionRetirementTests : BaseTests
     public async Task RetireAsync_ChangedAuthority_EndsItsSessionsAsClientChanged()
     {
         var metadata = CreateMetadata(CurrentClient);
-        var lease = new BffRefreshLease("retire:" + BffTestFrontends.Name, "owner");
+        var lease = CreateGrant(BffTestFrontends.Name);
         SetupFindClients(CurrentClient);
         SetupAcquire(BffTestFrontends.Name, lease);
         SetupFindByClient(CurrentClient, "key-1");
@@ -234,11 +254,41 @@ public class BffSessionRetirementTests : BaseTests
     }
 
     [Fact]
+    public async Task RetireAsync_LeaseUnavailable_ThrowsStoreUnavailable()
+    {
+        var client = CurrentClient with { Frontend = RemovedFrontend };
+        var failure = new CoordinationException(
+            CoordinationErrorCodes.Unavailable,
+            false,
+            "Unavailable."
+        );
+        SetupFindClients(client);
+        Leases
+            .Setup(x =>
+                x.TryAcquireAsync(
+                    LeaseKey(RemovedFrontend),
+                    It.Is<LeaseTerms>(terms => IsLeaseTerms(terms)),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() => ValueTask.FromException<LeaseAcquireResult>(failure))
+            .Verifiable();
+        var retirement = CreateRetirement();
+
+        var exception = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await retirement.RetireAsync(CreateSet(), CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception.InnerException);
+    }
+
+    [Fact]
     public async Task RetireAsync_RecordAlreadyGone_ForgetsItsKeyAndEndsTheRest()
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var remaining = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         SetupFindByClient(client, "key-1", "key-2");
@@ -269,7 +319,7 @@ public class BffSessionRetirementTests : BaseTests
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var metadata = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         SetupFindByClient(client, "key-1");
@@ -297,7 +347,7 @@ public class BffSessionRetirementTests : BaseTests
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var first = CreateMetadata(client);
         var second = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         SetupFindByClient(client, "key-1", "key-2");
@@ -317,7 +367,7 @@ public class BffSessionRetirementTests : BaseTests
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var first = CreateMetadata(client);
         var second = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         var logger = new FakeLogger<BffSessionRetirement>();
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
@@ -358,7 +408,7 @@ public class BffSessionRetirementTests : BaseTests
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var second = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         var logger = new FakeLogger<BffSessionRetirement>();
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
@@ -388,7 +438,7 @@ public class BffSessionRetirementTests : BaseTests
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
         var second = CreateMetadata(client);
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         var logger = new FakeLogger<BffSessionRetirement>();
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
@@ -418,7 +468,7 @@ public class BffSessionRetirementTests : BaseTests
     public async Task RetireAsync_ReadingASessionIsUnavailable_Throws()
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         SetupFindByClient(client, "key-1", "key-2");
@@ -438,7 +488,7 @@ public class BffSessionRetirementTests : BaseTests
     public async Task RetireAsync_Always_ReleasesTheLease()
     {
         var client = CurrentClient with { Frontend = RemovedFrontend };
-        var lease = new BffRefreshLease("retire:" + RemovedFrontend, "owner");
+        var lease = CreateGrant(RemovedFrontend);
         SetupFindClients(client);
         SetupAcquire(RemovedFrontend, lease);
         Store

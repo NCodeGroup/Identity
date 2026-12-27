@@ -6,10 +6,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Coordination;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Hosting;
 using NCode.Identity.Bff.Logging;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tests.Diagnostics;
 using NCode.Identity.Bff.Tests.Frontends;
 using Xunit;
@@ -39,7 +41,8 @@ public sealed class BffSessionRetirementServiceTests : BaseTests
         Retirement = CreateStrictMock<BffSessionRetirement>(
             BffTestTelemetry.Instrument(CreateStrictMock<IBffSessionStore>().Object),
             CreateStrictMock<IBffSessionManager>().Object,
-            TimeProvider.System,
+            CreateStrictMock<ILeaseService>().Object,
+            BffCoordination.CreateHostOptions(),
             NullLogger<BffSessionRetirement>.Instance
         );
     }

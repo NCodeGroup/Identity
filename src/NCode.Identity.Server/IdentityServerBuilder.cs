@@ -4,7 +4,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Claims;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Dispatch;
@@ -117,11 +116,10 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
         // it.
         serviceCollection.TryAddSingleton<SeededLocalAccountValidator>();
 
-        var apiReferenceOptionsValidator = ServiceDescriptor.Singleton<
-            IValidateOptions<IdentityServerApiReferenceOptions>,
+        serviceCollection.AddOptionsValidator<
+            IdentityServerApiReferenceOptions,
             IdentityServerApiReferenceOptionsValidator
         >();
-        serviceCollection.TryAddEnumerable(apiReferenceOptionsValidator);
 
         // The OpenAPI document describes this server's own endpoints, so the composition root owns its
         // registration and grouping rather than leaving each host to re-wire it.

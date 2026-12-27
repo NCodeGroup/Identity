@@ -5,14 +5,13 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Server.DeploymentSafety;
 using NCode.Identity.Server.DevelopmentEnvironment;
+using NCode.Registration;
 
 namespace NCode.Identity.Server;
 
@@ -241,19 +240,17 @@ public static class DeploymentSafetyRegistration
 
             // A supplied client secret's verifier keeps at least the recommended work factor (ADR-1391). The options
             // are configured in code, so they are checked as the host starts.
-            var pbkdf2Validator = ServiceDescriptor.Singleton<
-                IValidateOptions<Pbkdf2SecretVerifierOptions>,
+            serviceCollection.AddOptionsValidator<
+                Pbkdf2SecretVerifierOptions,
                 DeploymentPbkdf2IterationsValidator
             >();
-            serviceCollection.TryAddEnumerable(pbkdf2Validator);
             serviceCollection.AddOptions<Pbkdf2SecretVerifierOptions>().ValidateOnStart();
 
             // The platform-wide environment type needs the registered types, so it is checked as the host starts too.
-            var environmentTypeValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OpenIdOptions>,
+            serviceCollection.AddOptionsValidator<
+                OpenIdOptions,
                 DeploymentEnvironmentTypeValidator
             >();
-            serviceCollection.TryAddEnumerable(environmentTypeValidator);
             serviceCollection.AddOptions<OpenIdOptions>().ValidateOnStart();
 
             var violations = DeploymentSafetyRegistration.FindViolations(configuration);

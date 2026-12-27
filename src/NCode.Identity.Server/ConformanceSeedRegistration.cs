@@ -4,7 +4,6 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Server.ConformanceEnvironment;
 using NCode.Mediator;
@@ -53,11 +52,10 @@ public static class ConformanceSeedRegistration
             }
 
             serviceCollection.AddSingleton(options);
-            var seedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 ConformanceSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(seedHandler);
 
             return builder;
         }

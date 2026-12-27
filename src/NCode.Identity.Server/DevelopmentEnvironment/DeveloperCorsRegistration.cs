@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Registration;
@@ -60,15 +59,11 @@ public static class DeveloperCorsRegistration
 
             // ValidateOnStart materializes the options as the host starts, so an origin that can never match stops the
             // host before it accepts traffic (ADR-1137).
-            serviceCollection
-                .AddOptions<DeveloperCorsOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var developerCorsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<DeveloperCorsOptions>,
+            serviceCollection.AddStrictOptions<DeveloperCorsOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                DeveloperCorsOptions,
                 DeveloperCorsOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(developerCorsValidator);
 
             serviceCollection.AddCors();
             serviceCollection

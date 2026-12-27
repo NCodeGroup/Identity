@@ -3,9 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Management.Clients;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Server.DevelopmentEnvironment;
@@ -53,35 +50,29 @@ public static class DevelopmentEnvironmentRegistration
 
             // The bootstrap administrator client's secret and authority come from host configuration, so the management
             // API refuses every change to it (ADR-1417).
-            var hostManagedClientPolicy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostManagedClientPolicy,
                 BootstrapAdminHostManagedClientPolicy
             >();
-            serviceCollection.TryAddEnumerable(hostManagedClientPolicy);
 
             // The bootstrap administrator client is seeded into the one tenant its options name, on the same tenant
             // seed fan-out that seeds the system resource servers (ADR-1166); inert unless a bootstrap client is
             // configured, and that configuration must name the tenant.
-            var bootstrapAdminSeedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 BootstrapAdminSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(bootstrapAdminSeedHandler);
 
             // The bootstrap administrator credential is sourced from its own top-level section so it can be supplied
             // out of band (for example, environment variables); absent it, the client stays inert (ADR-1044).
             var bootstrapAdminSection = configuration.GetSection(
                 BootstrapAdminOptions.DefaultSectionName
             );
-            serviceCollection
-                .AddOptions<BootstrapAdminOptions>()
-                .Configure(options => bootstrapAdminSection.BindStrictly(options))
-                .ValidateOnStart();
-            var bootstrapAdminOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<BootstrapAdminOptions>,
+            serviceCollection.AddStrictOptions<BootstrapAdminOptions>(bootstrapAdminSection);
+            serviceCollection.AddOptionsValidator<
+                BootstrapAdminOptions,
                 BootstrapAdminOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(bootstrapAdminOptionsValidator);
 
             // Seeds the public SPA clients and the development administrator its section declares, so the frontend
             // surfaces can sign in. Inert unless its section is configured (the reference host's Development overlay

@@ -4,7 +4,6 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Server.DevelopmentEnvironment;
@@ -62,19 +61,17 @@ public static class DeveloperInteractiveSeedRegistration
             }
 
             serviceCollection.AddSingleton(options);
-            var seedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 DeveloperInteractiveSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(seedHandler);
 
             // Project the interactively-authenticated subject's role claim into the access token so the seeded
             // administrator can exercise the role-gated management API during local development.
-            var subjectClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetAccessTokenSubjectClaimsCommand>,
                 DeveloperInteractiveSubjectClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(subjectClaimsHandler);
 
             return builder;
         }

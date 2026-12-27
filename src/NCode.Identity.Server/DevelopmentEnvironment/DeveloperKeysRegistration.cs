@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.OpenId.Tenants;
@@ -45,21 +44,19 @@ public static class DeveloperKeysRegistration
 
             // The pruner runs on the tenant seed path ahead of key provisioning, which then replaces what it removed
             // (ADR-1370, ADR-1166, ADR-1169).
-            var pruningSeedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 DeveloperSecretPruningSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(pruningSeedHandler);
 
             serviceCollection.TryAddSingleton<DeveloperMasterKeyReset>();
 
             // The platform heal runs through StartingAsync, so it starts before every hosted service's StartAsync,
             // including the platform secret protector warmup, whatever the registration order.
-            var platformMasterKeyPruning = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 DeveloperPlatformMasterKeyPruning
             >();
-            serviceCollection.TryAddEnumerable(platformMasterKeyPruning);
 
             return builder;
         }

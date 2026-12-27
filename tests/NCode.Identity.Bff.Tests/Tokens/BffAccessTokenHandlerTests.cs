@@ -424,7 +424,8 @@ public class BffAccessTokenHandlerTests : BaseTests
             .Setup(x => x.IsNonceChallenge(It.IsAny<HttpResponseMessage>()))
             .Returns(
                 (HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Unauthorized
-            );
+            )
+            .Verifiable();
     }
 
     [Fact]

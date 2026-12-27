@@ -32,6 +32,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
     private const string RingName = "directory";
     private const string ClientId = "cell-cell-a";
 
+    private MockRepository Mocks { get; } = new(MockBehavior.Strict);
     private ServiceProvider ServiceProvider { get; }
     private RSA DirectoryRsa { get; } = RSA.Create(2048);
     private RSA CellRsa { get; } = RSA.Create(2048);
@@ -141,6 +142,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
 
     protected override async ValueTask DisposeAsyncCore()
     {
+        Mocks.Verify();
         await ServiceProvider.DisposeAsync();
         DirectoryRsa.Dispose();
         CellRsa.Dispose();
@@ -327,7 +329,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
             "directory_assertion_jti:W-HhwLgy_DpPEfW9cxqt5BhFZFWslJmQqROVub0yXTk",
             expectedKey
         );
-        var replayCache = new Mock<IReplayCache>(MockBehavior.Strict);
+        var replayCache = Mocks.Create<IReplayCache>();
         replayCache
             .Setup(x =>
                 x.TryAddAsync(
@@ -348,7 +350,6 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         );
 
         Assert.True(result.IsValid, result.FailureReason);
-        replayCache.Verify();
     }
 
     [Fact]
@@ -379,7 +380,7 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
         var expiresIn = TimeSpan.FromMinutes(1);
         var assertion = await CreateAssertionAsync(expiresIn: expiresIn);
         DateTimeOffset? captured = null;
-        var replayCache = new Mock<IReplayCache>(MockBehavior.Strict);
+        var replayCache = Mocks.Create<IReplayCache>();
         replayCache
             .Setup(x =>
                 x.TryAddAsync(
@@ -393,7 +394,8 @@ public sealed class DirectoryTokenIssuerTests : DefaultDirectoryStoreTestBase
                 (string _, string _, DateTimeOffset expiresAt, CancellationToken _) =>
                     captured = expiresAt
             )
-            .ReturnsAsync(true);
+            .ReturnsAsync(true)
+            .Verifiable(Times.Once);
         var validator = CreateValidator(replayCache.Object);
         var now = DateTimeOffset.UtcNow;
 

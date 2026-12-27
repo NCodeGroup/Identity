@@ -236,7 +236,8 @@ public sealed class BffRemoteApiForwardingTests : BaseTests, IAsyncLifetime
             .Setup(x => x.IsNonceChallenge(It.IsAny<HttpResponseMessage>()))
             .Returns(
                 (HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Unauthorized
-            );
+            )
+            .Verifiable();
 
         var challenge = new HttpResponseMessage(HttpStatusCode.Unauthorized);
         challenge.Headers.TryAddWithoutValidation(

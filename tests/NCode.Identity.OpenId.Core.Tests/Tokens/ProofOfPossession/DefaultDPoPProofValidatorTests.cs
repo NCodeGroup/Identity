@@ -55,7 +55,6 @@ public class DefaultDPoPProofValidatorTests : BaseTests
         var mockError = CreateLooseMock<IOpenIdError>();
         MockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(mockError.Object);
         MockContext.SetupGet(x => x.ErrorFactory).Returns(MockErrorFactory.Object).Verifiable();
-        MockContext.SetupGet(x => x.Http).Returns(HttpContext);
         MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
         MockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
         MockClient.SetupGet(x => x.Settings).Returns(MockSettings.Object).Verifiable();
@@ -107,6 +106,9 @@ public class DefaultDPoPProofValidatorTests : BaseTests
             .ReturnsAsync(result)
             .Verifiable();
 
+    // Only a result that carries a nonce writes the response's nonce header.
+    private void SetupHttp() => MockContext.SetupGet(x => x.Http).Returns(HttpContext).Verifiable();
+
     private ValueTask<string> InvokeValidateAsync(CancellationToken cancellationToken) =>
         Validator.ValidateAsync(
             MockContext.Object,
@@ -144,6 +146,7 @@ public class DefaultDPoPProofValidatorTests : BaseTests
         MockSettings.Setup(x => x.GetValue(OpenIdSettingKeys.DPoPNonceRequired)).Returns(true);
         var result = DPoPRequestValidationResult.Success(CreateProof(), ServerNonce);
         SetupRequestValidator(result, requireNonce: true);
+        SetupHttp();
 
         var thumbprint = await InvokeValidateAsync(CancellationToken.None);
 
@@ -204,6 +207,7 @@ public class DefaultDPoPProofValidatorTests : BaseTests
             ServerNonce
         );
         SetupRequestValidator(result, requireNonce: true);
+        SetupHttp();
 
         await Assert.ThrowsAsync<OpenIdException>(() =>
             InvokeValidateAsync(CancellationToken.None).AsTask()

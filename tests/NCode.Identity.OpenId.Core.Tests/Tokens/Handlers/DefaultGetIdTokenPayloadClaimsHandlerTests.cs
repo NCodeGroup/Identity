@@ -49,9 +49,14 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
         var mockClient = CreateStrictMock<OpenIdClient>();
         var mockSigAlg = CreateStrictMock<SignatureAlgorithm>();
 
-        mockSigAlg
-            .Setup(x => x.GetTokenHashFunction(It.IsAny<SecretKey>(), out tokenHashSizeBytes))
-            .Returns(tokenHashFunction ?? sha256);
+        // The handler reads the hash function only to write the state's s_hash.
+        if (tokenRequest.State is not null)
+        {
+            mockSigAlg
+                .Setup(x => x.GetTokenHashFunction(It.IsAny<SecretKey>(), out tokenHashSizeBytes))
+                .Returns(tokenHashFunction ?? sha256)
+                .Verifiable();
+        }
 
         var signingCredentials = new JoseSigningCredentials(SecretKey: null!, mockSigAlg.Object);
         var tokenContext = new SecurityTokenContext(

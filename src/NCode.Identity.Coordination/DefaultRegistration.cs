@@ -111,6 +111,11 @@ public static class DefaultRegistration
         /// provider is named with either; the <c>CoordinationConnection</c> section holds a key that is not one of the
         /// parts; or the <c>Coordination</c> section holds a key other than <c>Provider</c> and
         /// <c>Host</c>.</exception>
+        /// <remarks>
+        /// NCode.Jose's <see cref="IReplayCache"/> and <see cref="IDPoPNonceService"/> resolve to the
+        /// coordination-backed, partitioned implementations: this call replaces any registration of either made before
+        /// it, so a host that replaces either registers its own after this call.
+        /// </remarks>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
             IConfiguration configuration,

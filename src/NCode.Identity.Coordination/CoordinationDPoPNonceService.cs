@@ -14,8 +14,10 @@ namespace NCode.Identity.Coordination;
 /// a record that expires with it, and validating one reads that record, so a nonce the server never issued is never
 /// stored and a nonce stays valid for every proof during its lifetime. A nonce is recorded in its partition's keyspace,
 /// so a nonce issued in one partition, such as a tenant's, is not accepted by another. A nonce belongs to a partition,
-/// so the overloads without one are not supported.
+/// so the two overloads without one throw <see cref="NotSupportedException"/>, as a partitioned service may; identity's
+/// only caller, the DPoP proof validator, names the tenant's partition on every request.
 /// </summary>
+// See NCodeGroup/Jose ADR-1716: https://github.com/NCodeGroup/Jose/blob/v1.6.3/docs/decisions/1716-a-replay-cache-and-a-dpop-nonce-service-keep-a-separate-state-for-each-partition-a-caller-names.md
 internal sealed class CoordinationDPoPNonceService(
     IRecordService records,
     IOptions<CoordinationHostOptions> hostOptions

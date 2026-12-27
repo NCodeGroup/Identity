@@ -12,7 +12,8 @@ namespace NCode.Identity.Coordination;
 /// presented twice is detected by every node that shares the provider. The occurrence tells exactly one of any number
 /// of concurrent presentations of a value that it was recorded, and it fails closed: when the provider cannot answer,
 /// it throws and the value is refused. A partition is the last segment of the keyspace, so a value recorded in one
-/// partition, such as a tenant's, is not seen by another.
+/// partition, such as a tenant's, is not seen by another. The overload without a partition records in the host's
+/// keyspace itself.
 /// </summary>
 internal sealed class CoordinationReplayCache(
     IOccurrenceService occurrences,

@@ -27,9 +27,10 @@ configuration. No package of the client references an ASP.NET Core shared framew
 
 1. **Packages.** `.Client.Abstractions` references `Jose.Abstractions`, `Jwt.Abstractions`, `Protocol.Abstractions`,
    `NCode.Secrets.Abstractions`, `NCode.Jose.Json` and `NCode.Registration`. `NCode.Identity.OpenId.Client` references
-   `.Client.Abstractions`, `Jose.Abstractions`, `Jwt.Abstractions`, `NCode.Secrets.Abstractions`,
-   `NCode.Coordination.Abstractions`, `NCode.Coordination.Hosting`, `NCode.Jose.Json`, `NCode.Registration` and
-   `NCode.Identity.Registration`
+   `.Client.Abstractions`, `Jose.Abstractions`, `Jwt.Abstractions`, `NCode.Secrets.Abstractions`, `NCode.Secrets`, whose
+   `ExportCertificateWithPrivateKey` binds a TLS client certificate to its key, `NCode.Jose.DPoP.Http`, whose nonce
+   store and challenge reader its DPoP proofs use, `NCode.Coordination.Abstractions`, `NCode.Coordination.Hosting`,
+   `NCode.Jose.Json`, `NCode.Registration` and `NCode.Identity.Registration`
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
    plus seven `Microsoft.Extensions.*` packages (`DependencyInjection.Abstractions`, `Diagnostics`,
    `Hosting.Abstractions`, `Http`, `Logging.Abstractions`, `Options` and `Primitives`), `Polly.Core`, `NCode.Buffers`

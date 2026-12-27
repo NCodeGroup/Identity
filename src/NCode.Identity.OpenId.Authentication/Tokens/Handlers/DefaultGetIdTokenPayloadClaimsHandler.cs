@@ -71,8 +71,8 @@ internal class DefaultGetIdTokenPayloadClaimsHandler(ISessionService sessionServ
 
         Span<byte> hashBuffer = stackalloc byte[hashSizeBytes];
 
-        // The hash is the base64url encoding of the left-most half of the hash of the ASCII octets of the state, with the
-        // hash algorithm of the ID token's 'alg' header parameter, as OIDC Core defines for 'c_hash'.
+        // The hash is the base64url encoding of the left-most half of the hash of the ASCII octets of the state, with
+        // the hash algorithm of the ID token's 'alg' header parameter, as OIDC Core defines for 'c_hash'.
         payloadClaims[JoseClaimNames.Payload.SHash] = TokenHash.Compute(
             hashFunction,
             state,

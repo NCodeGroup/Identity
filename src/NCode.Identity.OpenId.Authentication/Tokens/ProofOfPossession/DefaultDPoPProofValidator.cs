@@ -10,9 +10,9 @@ using NCode.Jose.DPoP;
 namespace NCode.Identity.OpenId.Authentication.Tokens.ProofOfPossession;
 
 /// <summary>
-/// Provides the default implementation of the <see cref="IDPoPProofValidator"/> abstraction (RFC 9449 §4.3). The
-/// checks — structure, signature, HTTP binding, freshness, access-token hash, server nonce, key binding and replay —
-/// are the JOSE <see cref="IDPoPRequestValidator"/> building block's, partitioned by tenant; this validator supplies the
+/// Provides the default implementation of the <see cref="IDPoPProofValidator"/> abstraction (RFC 9449 §4.3). The checks
+/// — structure, signature, HTTP binding, freshness, access-token hash, server nonce, key binding and replay — are the
+/// JOSE <see cref="IDPoPRequestValidator"/> building block's, partitioned by tenant; this validator supplies the
 /// client's DPoP settings and maps a rejection to <c>invalid_dpop_proof</c> or the <c>use_dpop_nonce</c> challenge
 /// before returning the RFC 7638 JWK thumbprint of the proof key.
 /// </summary>
@@ -41,8 +41,8 @@ internal class DefaultDPoPProofValidator(IDPoPRequestValidator requestValidator)
             AccessToken = request.AccessToken,
         };
 
-        // When the server requires a nonce, the proof must carry a valid one; otherwise the client is challenged with
-        // a fresh nonce (RFC 9449 §8).
+        // When the server requires a nonce, the proof must carry a valid one; otherwise the client is challenged with a
+        // fresh nonce (RFC 9449 §8).
         var parameters = new DPoPRequestValidationParameters
         {
             Proof = proofParameters,

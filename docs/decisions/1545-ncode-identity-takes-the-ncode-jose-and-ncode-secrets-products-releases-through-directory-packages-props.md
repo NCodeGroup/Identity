@@ -60,3 +60,4 @@ package of that product at that release in `Directory.Packages.props`.**
 - [#1143](https://github.com/NCodeGroup/Identity/issues/1143) (takes NCode.Jose 1.0.0)
 - [#1147](https://github.com/NCodeGroup/Identity/issues/1147) (pins every NCode.Jose package)
 - [#1160](https://github.com/NCodeGroup/Identity/issues/1160) (takes NCode.Jose 1.2.0)
+- [#1145](https://github.com/NCodeGroup/Identity/issues/1145) (takes NCode.Jose 1.6.3 and NCode.Secrets 1.15.0)

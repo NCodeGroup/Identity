@@ -955,11 +955,12 @@ every registered rule, and `IsMatch` reads only the request. Two rules are built
   [ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).
 - **Removal.** A removed frontend serves no request, so its cookie is never read. A session records its frontend's
   `Authority` and `ClientId`: a request or a connection ends a session whose frontend is configured with another
-  (`client_changed`), and a background pass on one replica, at start and after each change, ends every stored session
-  of a removed or re-registered frontend (`frontend_removed`, `client_changed`) through the store's client index
-  ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)).
-  The pass holds each frontend's lease for `Bff:SessionRetirement:LeaseDuration` (5 minutes by default) and runs again
-  after `Bff:SessionRetirement:RetryDelay` (1 minute by default) when it fails or leaves a frontend to another replica.
+  (`client_changed`), and a background pass on one replica, at start and after each change, ends every stored session of
+  a removed or re-registered frontend (`frontend_removed`, `client_changed`) through the store's client index
+  ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)). The
+  pass holds each frontend's lease for `Bff:SessionRetirement:LeaseDuration` (5 minutes by default) and runs again after
+  `Bff:SessionRetirement:RetryDelay` (1 minute by default) when it fails or leaves a frontend to another replica. A
+  release of the lease that fails is logged and changes nothing: the lease expires on its own.
 
 **Isolation.** Each frontend has its own session cookie, `__Host-Http-bff.<name>`, and login cookie,
 `__Host-Http-bff-login.<name>`, so two surfaces on one origin never share a session cookie. Naming the cookie per

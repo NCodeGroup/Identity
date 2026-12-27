@@ -102,7 +102,7 @@ internal class BffSessionRetirement(
             }
             finally
             {
-                await ReleaseLeaseAsync(lease, CancellationToken.None);
+                await ReleaseLeaseAsync(frontend, lease, CancellationToken.None);
             }
         }
 
@@ -139,13 +139,19 @@ internal class BffSessionRetirement(
     }
 
     /// <summary>
-    /// Releases a grant by its owner token, which leaves a lease that passed to another replica in place.
+    /// Releases a grant by its owner token, which leaves a lease that passed to another replica in place. A release
+    /// that fails is logged and changes nothing: the lease expires on its own, so the result or the failure of the pass
+    /// stands.
     /// </summary>
+    /// <param name="frontend">The name of the frontend whose retirement the lease guards.</param>
     /// <param name="grant">The grant to release.</param>
     /// <param name="cancellationToken">The token to cancel the release.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    /// <exception cref="BffStoreUnavailableException">The lease could not be released.</exception>
-    private async ValueTask ReleaseLeaseAsync(LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask ReleaseLeaseAsync(
+        string frontend,
+        LeaseGrant grant,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -153,10 +159,7 @@ internal class BffSessionRetirement(
         }
         catch (CoordinationException exception)
         {
-            throw new BffStoreUnavailableException(
-                "The BFF session retirement lease is unavailable.",
-                exception
-            );
+            logger.RetirementLeaseReleaseFailed(exception, frontend);
         }
     }
 

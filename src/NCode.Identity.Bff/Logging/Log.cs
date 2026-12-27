@@ -153,4 +153,15 @@ internal static partial class Log
         string frontend,
         string reason
     );
+
+    [LoggerMessage(
+        EventId = EventIds.RetirementLeaseReleaseFailed,
+        Level = LogLevel.Warning,
+        Message = "The BFF could not release the retirement lease of the frontend {Frontend}; the lease expires on its own"
+    )]
+    internal static partial void RetirementLeaseReleaseFailed(
+        this ILogger logger,
+        Exception exception,
+        string frontend
+    );
 }

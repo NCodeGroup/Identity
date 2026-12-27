@@ -139,6 +139,15 @@ public class BffSessionRetirementTests : BaseTests
             .ReturnsAsync(true)
             .Verifiable();
 
+    private void SetupReleaseFailure(LeaseGrant grant, CoordinationException failure) =>
+        Leases
+            .Setup(x => x.ReleaseAsync(grant, null, CancellationToken.None))
+            .Returns(() => ValueTask.FromException<bool>(failure))
+            .Verifiable();
+
+    private static CoordinationException CreateUnavailable() =>
+        new(CoordinationErrorCodes.Unavailable, false, "Unavailable.");
+
     private void SetupEnd(
         string key,
         BffSessionMetadata metadata,
@@ -501,6 +510,80 @@ public class BffSessionRetirementTests : BaseTests
         await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
             await retirement.RetireAsync(CreateSet(), CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task RetireAsync_ReleaseFails_KeepsTheResultAndRetiresTheNextFrontend()
+    {
+        const string nextFrontend = "removed-next";
+        var client = CurrentClient with { Frontend = RemovedFrontend };
+        var nextClient = CurrentClient with { Frontend = nextFrontend };
+        var metadata = CreateMetadata(client);
+        var nextMetadata = CreateMetadata(nextClient);
+        var lease = CreateGrant(RemovedFrontend);
+        var nextLease = CreateGrant(nextFrontend);
+        SetupFindClients(client, nextClient);
+        SetupAcquire(RemovedFrontend, lease);
+        SetupFindByClient(client, "key-1");
+        SetupGet("key-1", CreateRecord("key-1", metadata));
+        SetupEnd("key-1", metadata, BffSessionEndReasons.FrontendRemoved);
+        SetupReleaseFailure(lease, CreateUnavailable());
+        SetupAcquire(nextFrontend, nextLease);
+        SetupFindByClient(nextClient, "key-2");
+        SetupGet("key-2", CreateRecord("key-2", nextMetadata));
+        SetupEnd("key-2", nextMetadata, BffSessionEndReasons.FrontendRemoved);
+        SetupRelease(nextLease);
+        var retirement = CreateRetirement();
+
+        Assert.True(await retirement.RetireAsync(CreateSet(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RetireAsync_ReleaseFails_LogsTheFailure()
+    {
+        var client = CurrentClient with { Frontend = RemovedFrontend };
+        var metadata = CreateMetadata(client);
+        var lease = CreateGrant(RemovedFrontend);
+        var failure = CreateUnavailable();
+        var logger = new FakeLogger<BffSessionRetirement>();
+        SetupFindClients(client);
+        SetupAcquire(RemovedFrontend, lease);
+        SetupFindByClient(client, "key-1");
+        SetupGet("key-1", CreateRecord("key-1", metadata));
+        SetupEnd("key-1", metadata, BffSessionEndReasons.FrontendRemoved);
+        SetupReleaseFailure(lease, failure);
+        var retirement = CreateRetirement(logger);
+
+        await retirement.RetireAsync(CreateSet(), CancellationToken.None);
+
+        Assert.Contains(
+            logger.Collector.GetSnapshot(),
+            record =>
+                record.Id.Id == EventIds.RetirementLeaseReleaseFailed
+                && ReferenceEquals(record.Exception, failure)
+        );
+    }
+
+    [Fact]
+    public async Task RetireAsync_WorkAndReleaseFail_ThrowsTheFailureOfTheWork()
+    {
+        var client = CurrentClient with { Frontend = RemovedFrontend };
+        var lease = CreateGrant(RemovedFrontend);
+        var failure = new BffStoreUnavailableException("The store is unavailable.");
+        SetupFindClients(client);
+        SetupAcquire(RemovedFrontend, lease);
+        Store
+            .Setup(x => x.FindByClientAsync(client, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(failure)
+            .Verifiable();
+        SetupReleaseFailure(lease, CreateUnavailable());
+        var retirement = CreateRetirement();
+
+        var exception = await Assert.ThrowsAsync<BffStoreUnavailableException>(async () =>
+            await retirement.RetireAsync(CreateSet(), CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
     }
 
     #endregion

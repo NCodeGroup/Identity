@@ -64,7 +64,8 @@ client; and a background pass on one replica ends every stored session whose fro
    any other failure of a pass is logged the same way so the service keeps running, and a session whose record cannot be
    read, whose key cannot be forgotten or that cannot be ended, for any reason but a store failure, is logged as event
    19015 while the pass goes on with the client's other sessions. In each case the pass runs again after the delay or at
-   the next change.
+   the next change. A lease that cannot be released is logged as event 19016 and changes nothing: it expires on its own,
+   the frontend's result or failure stands, and the pass goes on with the next frontend.
 7. **Restarts and interruptions converge.** The pass reads the store, not a remembered set, so a frontend removed by
    restarting the replicas is reconciled at their next start, and a pass that a crash interrupted runs again at the
    next start or change.

@@ -32,12 +32,14 @@ internal static class ClientDecryptionPolicy
         if (profile.KeyManagementAlgorithms is not { Count: > 0 } registered)
             return [];
 
+        var asymmetricAlgorithms = algorithms.GetAsymmetricKeyManagementAlgorithms();
         var result = new List<string>();
         foreach (var code in registered)
         {
             if (
-                !algorithms.TryGetKeyManagementAlgorithm(code, out var algorithm)
-                || !algorithm.AcceptsOnly<AsymmetricSecretKey>()
+                !asymmetricAlgorithms.Any(algorithm =>
+                    string.Equals(algorithm.Name, code, StringComparison.Ordinal)
+                )
             )
                 continue;
 

@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Client.Tokens;
 internal static class ProviderSignaturePolicy
 {
     /// <summary>
-    /// Gets the registered asymmetric signature algorithms that the client permits and the provider advertises,
-    /// excluding <c>none</c>. An empty or <see langword="null"/> list adds no restriction from its side.
+    /// Gets the registered asymmetric signature algorithms that the client permits and the provider advertises. An
+    /// empty or <see langword="null"/> list adds no restriction from its side.
     /// </summary>
     /// <param name="algorithms">The registered algorithms.</param>
     /// <param name="configured">The algorithms the client registered for the token.</param>
@@ -32,19 +32,8 @@ internal static class ProviderSignaturePolicy
     )
     {
         var result = new List<string>();
-        foreach (var algorithm in algorithms)
+        foreach (var signatureAlgorithm in algorithms.GetAsymmetricSignatureAlgorithms())
         {
-            if (
-                algorithm is not SignatureAlgorithm signatureAlgorithm
-                || !signatureAlgorithm.AcceptsOnly<AsymmetricSecretKey>()
-                || string.Equals(
-                    signatureAlgorithm.Name,
-                    AlgorithmNames.DigitalSignature.None,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-                continue;
-
             var code = signatureAlgorithm.Name;
             if (configured is { Count: > 0 } && !configured.Contains(code, StringComparer.Ordinal))
                 continue;

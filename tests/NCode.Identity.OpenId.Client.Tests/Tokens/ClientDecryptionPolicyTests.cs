@@ -139,28 +139,25 @@ public class ClientDecryptionPolicyTests : BaseTests, IAsyncLifetime
     public void GetPermittedKeyManagementAlgorithms_WhenRsa15IsRegistered_ExcludesIt()
     {
         var mockRsa15 = CreateStrictMock<KeyManagementAlgorithm>();
+        mockRsa15.Setup(x => x.Name).Returns("RSA1_5").Verifiable();
         mockRsa15
             .Setup(x => x.KeyTypes)
             .Returns([new AlgorithmKeyType(typeof(RsaSecretKey), [])])
             .Verifiable();
 
         var mockRsaOaep256 = CreateStrictMock<KeyManagementAlgorithm>();
+        mockRsaOaep256.Setup(x => x.Name).Returns("RSA-OAEP-256").Verifiable();
         mockRsaOaep256
             .Setup(x => x.KeyTypes)
             .Returns([new AlgorithmKeyType(typeof(RsaSecretKey), [])])
             .Verifiable();
 
-        var rsa15 = mockRsa15.Object;
-        var rsaOaep256 = mockRsaOaep256.Object;
+        List<Algorithm> registered = [mockRsa15.Object, mockRsaOaep256.Object];
 
         var mockAlgorithms = CreateStrictMock<IAlgorithmCollection>();
         mockAlgorithms
-            .Setup(x => x.TryGetKeyManagementAlgorithm("RSA1_5", out rsa15))
-            .Returns(true)
-            .Verifiable();
-        mockAlgorithms
-            .Setup(x => x.TryGetKeyManagementAlgorithm("RSA-OAEP-256", out rsaOaep256))
-            .Returns(true)
+            .Setup(x => x.GetEnumerator())
+            .Returns(() => registered.GetEnumerator())
             .Verifiable();
 
         var profile = CreateProfile(keyManagement: ["RSA1_5", "RSA-OAEP-256"]);

@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Http;
 using NCode.Identity.OpenId;
@@ -66,13 +65,14 @@ internal class BffAccessTokenHandler(
             OpenIdProtocol.TokenTypes.DPoP,
             StringComparison.OrdinalIgnoreCase
         );
+        // A nonce goes into a DPoP proof, so a bearer request records none (RFC 9449 §9).
         if (!isDPoP)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue(
                 OpenIdProtocol.TokenTypes.Bearer,
                 token.Value
             );
-            return await SendRecordingNonceAsync(request, cancellationToken);
+            return await base.SendAsync(request, cancellationToken);
         }
 
         var jkt =
@@ -109,8 +109,8 @@ internal class BffAccessTokenHandler(
         );
         request.Headers.Add(OpenIdProtocol.DPoP.HeaderName, proof);
 
-        var response = await SendRecordingNonceAsync(request, cancellationToken);
-        if (!IsNonceChallenge(response))
+        var response = await SendRecordingNonceAsync(request, registration, cancellationToken);
+        if (!proofs.IsNonceChallenge(response))
             return response;
 
         response.Dispose();
@@ -126,7 +126,7 @@ internal class BffAccessTokenHandler(
         request.Headers.Remove(OpenIdProtocol.DPoP.HeaderName);
         request.Headers.Add(OpenIdProtocol.DPoP.HeaderName, retryProof);
 
-        return await SendRecordingNonceAsync(request, cancellationToken);
+        return await SendRecordingNonceAsync(request, registration, cancellationToken);
     }
 
     private async ValueTask<BffTokenResult> ResolveTokenAsync(
@@ -161,48 +161,15 @@ internal class BffAccessTokenHandler(
 
     private async ValueTask<HttpResponseMessage> SendRecordingNonceAsync(
         HttpRequestMessage request,
+        ClientRegistration registration,
         CancellationToken cancellationToken
     )
     {
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (
-            request.RequestUri is { } responseUri
-            && response.Headers.TryGetValues(OpenIdProtocol.DPoP.NonceHeaderName, out var nonces)
-            && nonces.FirstOrDefault() is { Length: > 0 } nonce
-        )
-        {
-            proofs.RecordNonce(responseUri, nonce);
-        }
+        if (request.RequestUri is { } requestUri)
+            proofs.RecordNonce(registration, requestUri, response);
 
         return response;
-    }
-
-    private static bool IsNonceChallenge(HttpResponseMessage response)
-    {
-        if (response.StatusCode != HttpStatusCode.Unauthorized)
-            return false;
-
-        if (!response.Headers.Contains(OpenIdProtocol.DPoP.NonceHeaderName))
-            return false;
-
-        const string expected = $"error=\"{OpenIdProtocol.ErrorCodes.UseDPoPNonce}\"";
-        foreach (var challenge in response.Headers.WwwAuthenticate)
-        {
-            if (
-                string.Equals(
-                    challenge.Scheme,
-                    OpenIdProtocol.TokenTypes.DPoP,
-                    StringComparison.OrdinalIgnoreCase
-                )
-                && challenge.Parameter is { } parameter
-                && parameter.Contains(expected, StringComparison.Ordinal)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

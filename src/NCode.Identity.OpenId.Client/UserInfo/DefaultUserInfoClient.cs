@@ -96,7 +96,7 @@ internal class DefaultUserInfoClient(
             dpopKey.RecordNonce(target.Uri, response.DPoPNonce);
 
             // RFC 9449 §9: a resource that requires a nonce answers use_dpop_nonce with one; retry exactly once.
-            if (IsUseDPoPNonce(response))
+            if (response.IsNonceChallenge)
             {
                 response = await SendOnceAsync(
                     target,
@@ -113,14 +113,6 @@ internal class DefaultUserInfoClient(
 
         return await ReadResultAsync(response, request, metadata, profile, cancellationToken);
     }
-
-    private static bool IsUseDPoPNonce(ProviderHttpResponse response) =>
-        ProtocolErrorReader.TryReadChallenge(response, out var error)
-        && string.Equals(
-            error.Error,
-            OpenIdProtocol.ErrorCodes.UseDPoPNonce,
-            StringComparison.Ordinal
-        );
 
     private async ValueTask<ProviderHttpResponse> SendOnceAsync(
         ProviderTarget target,

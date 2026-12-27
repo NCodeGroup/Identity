@@ -68,14 +68,15 @@ reports that it handled the token. An invalid token is returned as data.**
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 6. **`ValidateAsync` only looks the key up.** The replay check reads the record. A present record fails validation with
    the code `token_replayed` and the reason `"The logout token has already been handled."`. Validation never adds the
-   key, so a token whose delivery failed validates again on the OP's retry.
+   key, so a token whose delivery failed validates again on the OP's retry. The record is NCode.Coordination's, not
+   NCode.Jose's `IReplayCache`, whose one operation adds a key and so cannot look a key up without recording it.
 7. **`TryRecordHandledAsync` records the key.**
    `ValueTask<bool> TryRecordHandledAsync(ClientRegistration registration, LogoutTokenValidationResult result, CancellationToken cancellationToken)`
    on the validator creates the record, which expires at `ExpiresAt` plus the 5-minute skew, the last instant the token
    could validate, held to the store's longest time to live. It returns `true` when it created the record and `false`
    when the record was already present (a concurrent delivery recorded it) or the expiry has passed. It throws
    `ArgumentNullException` for null arguments and `ArgumentException` for a result whose `IsValid` is `false`. The `Try`
-   prefix follows `IDPoPProofReplayCache.TryRecordAsync`. The method lives on the validator, not on the result or a new
+   prefix follows NCode.Jose's `IReplayCache.TryAddAsync`. The method lives on the validator, not on the result or a new
    service, so the result stays plain data that consumers and test doubles construct, and the key scheme and the skew
    stay in the one class that both looks them up and records them.
 8. **The caller's order is fixed.** Validate, end the sessions, `TryRecordHandledAsync`, then answer `200`. When ending

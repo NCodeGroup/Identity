@@ -96,9 +96,10 @@ internal class DefaultAuthenticateAccessTokenHandler(
 
             return new TokenConfirmation
             {
-                JwkThumbprint = GetString(root, OpenIdProtocol.ConfirmationMethods.JwkThumbprint),
-                X509CertificateSha256Thumbprint = GetString(
-                    root,
+                JwkThumbprint = root.GetStringOrNull(
+                    OpenIdProtocol.ConfirmationMethods.JwkThumbprint
+                ),
+                X509CertificateSha256Thumbprint = root.GetStringOrNull(
                     OpenIdProtocol.ConfirmationMethods.X509CertificateSha256Thumbprint
                 ),
             };
@@ -108,7 +109,4 @@ internal class DefaultAuthenticateAccessTokenHandler(
             return TokenConfirmation.None;
         }
     }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetPropertyValue<string>(propertyName, out var value) ? value : null;
 }

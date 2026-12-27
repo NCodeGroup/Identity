@@ -33,7 +33,7 @@ using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
 using NCode.Jose.JsonWebKeys;
-using NCode.Jwk;
+using NCode.Secrets.Keys;
 using NCode.Secrets.KeyTypes;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Registration;
@@ -1339,16 +1339,18 @@ internal class DefaultClientRegistrationEndpointHandler(
     private static bool TryParseWithoutFragment(string value, [NotNullWhen(true)] out Uri? uri) =>
         AbsoluteUri.TryParse(value, out uri) && !value.Contains('#', StringComparison.Ordinal);
 
-    private static bool HasCertificate(JsonElement jwks) =>
-        jwks.TryGetProperty(JsonWebKeySetParameterNames.Keys, out var keys)
-        && keys.ValueKind == JsonValueKind.Array
-        && keys.EnumerateArray()
-            .Any(key =>
-                key.ValueKind == JsonValueKind.Object
-                && key.TryGetProperty(JsonWebKeyParameterNames.X509CertificateChain, out var x5c)
-                && x5c.ValueKind == JsonValueKind.Array
-                && x5c.GetArrayLength() > 0
-            );
+    /// <summary>
+    /// Determines whether a registered key set carries a certificate: whether any of its keys has an <c>x5c</c> chain.
+    /// </summary>
+    /// <param name="jwks">The <c>jwks</c> client metadata, a JSON object.</param>
+    /// <returns><see langword="true"/> when the set reads as a JSON Web Key Set and a key in it has a non-empty
+    /// <c>x5c</c> chain; otherwise <see langword="false"/>.</returns>
+    private bool HasCertificate(JsonElement jwks) =>
+        JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
+            jwks,
+            JsonWebKeySetReadMode.Lenient,
+            out var keySet
+        ) && keySet.Keys.Any(key => key.X509CertificateChain is { Count: > 0 });
 
     private static IOpenIdError InvalidClientMetadata(
         IOpenIdErrorFactory errorFactory,
@@ -1947,29 +1949,24 @@ internal class DefaultClientRegistrationEndpointHandler(
     // See ADR-1161 and ADR-1268.
     private JsonElement? ExportPublicKeys(IEnumerable<PersistedSecret> secrets)
     {
-        var keys = new List<JsonWebKey>();
+        var secretKeys = new List<SecretKey>();
         foreach (var secret in secrets)
         {
             if (
-                !SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
-                || !descriptor.SupportsPublicKeyExport
-                || !secret.HasPublicKey()
-                || !JsonWebKeyProjectionCatalog.TryGet(secret.SecretType, out var projection)
+                SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
+                && descriptor.SupportsPublicKeyExport
+                && secret.HasPublicKey()
             )
             {
-                continue;
+                var secretKey = SecretSerializer.DeserializePublicSecret(secret);
+                secretKeys.Add(secretKey);
             }
-
-            var secretKey = SecretSerializer.DeserializePublicSecret(secret);
-            var jwk = projection.ExportPublicKey(secretKey);
-            if (jwk is not null)
-                keys.Add(jwk);
         }
 
-        if (keys.Count == 0)
+        var keySet = JsonWebKeyProjectionCatalog.ExportPublicKeySet(secretKeys);
+        if (keySet.Keys.Length == 0)
             return null;
 
-        var keySet = new JsonWebKeySet(keys);
         return JsonSerializer.SerializeToElement(keySet);
     }
 

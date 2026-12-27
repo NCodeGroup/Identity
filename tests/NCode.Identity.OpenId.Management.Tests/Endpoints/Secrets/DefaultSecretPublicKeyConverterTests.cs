@@ -156,8 +156,10 @@ public sealed class DefaultSecretPublicKeyConverterTests : IAsyncLifetime
 
     // See ADR-1268.
     [Fact]
-    public void Convert_KeyTypeWithoutJsonWebKeyProjection_ReturnsNullWithoutDeserializing()
+    public void Convert_KeyTypeWithoutJsonWebKeyProjection_ReturnsNull()
     {
+        using var rsa = RSA.Create(2048);
+        var secretKey = SecretKeyFactory.CreateRsa(CreateMetadata(), rsa);
         IJsonWebKeyProjection? projection = null;
         var mockProjectionCatalog = MockRepository.Create<IJsonWebKeyProjectionCatalog>();
         mockProjectionCatalog
@@ -175,6 +177,11 @@ public sealed class DefaultSecretPublicKeyConverterTests : IAsyncLifetime
             2048,
             publicKey: "spki"
         );
+
+        MockSecretSerializer
+            .Setup(x => x.DeserializePublicSecret(secret))
+            .Returns(secretKey)
+            .Verifiable();
 
         var resource = converter.Convert(secret);
 

@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Client.Options;
 using NCode.Identity.OpenId.Client.ProofOfPossession;
 using NCode.Identity.OpenId.Client.Tokens;
 using NCode.Identity.OpenId.Client.UserInfo;
+using NCode.Jose.DPoP.Http.Nonces;
 using NCode.Jwt;
 using NCode.Registration;
 
@@ -87,7 +88,7 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<ProviderHttpClient>();
             serviceCollection.TryAddSingleton<ProviderKeySetImporter>();
             serviceCollection.TryAddSingleton<ClientRequestSender>();
-            serviceCollection.TryAddSingleton<DPoPNonceCache>();
+            serviceCollection.TryAddSingleton<DPoPNonceStore>();
             serviceCollection.TryAddSingleton<DPoPKeyResolver>();
 
             serviceCollection.TryAddSingleton<

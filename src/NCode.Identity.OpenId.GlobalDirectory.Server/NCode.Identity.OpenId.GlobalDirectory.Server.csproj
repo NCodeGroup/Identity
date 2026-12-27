@@ -21,6 +21,7 @@
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.AspNetCore\NCode.Identity.AspNetCore.csproj" />
         <ProjectReference Include="..\NCode.Identity.Json\NCode.Identity.Json.csproj" />
+        <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Jwt.Abstractions" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Abstractions\NCode.Identity.OpenId.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Client.Abstractions\NCode.Identity.OpenId.Client.Abstractions.csproj" />

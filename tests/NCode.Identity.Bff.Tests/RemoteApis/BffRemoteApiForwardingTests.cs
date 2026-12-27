@@ -223,7 +223,21 @@ public sealed class BffRemoteApiForwardingTests : BaseTests, IAsyncLifetime
             )
             .Returns(() => new ValueTask<string>(proofs.Dequeue()))
             .Verifiable();
-        MockProofs.Setup(x => x.RecordNonce(RemoteUri, "nonce-1")).Verifiable();
+        MockProofs
+            .Setup(x =>
+                x.RecordNonce(
+                    BffTestFrontends.Get(Frontends).Registration,
+                    RemoteUri,
+                    It.IsAny<HttpResponseMessage>()
+                )
+            )
+            .Verifiable();
+        MockProofs
+            .Setup(x => x.IsNonceChallenge(It.IsAny<HttpResponseMessage>()))
+            .Returns(
+                (HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Unauthorized
+            )
+            .Verifiable();
 
         var challenge = new HttpResponseMessage(HttpStatusCode.Unauthorized);
         challenge.Headers.TryAddWithoutValidation(

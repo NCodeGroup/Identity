@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client.Options;
+using NCode.Jose.DPoP.Http.Protocol;
 
 namespace NCode.Identity.OpenId.Client.Http;
 
@@ -60,12 +61,9 @@ internal class ProviderHttpClient(
 
             var content = body.WrittenMemory;
 
-            var dpopNonce = response.Headers.TryGetValues(
-                OpenIdProtocol.DPoP.NonceHeaderName,
-                out var values
-            )
-                ? values.FirstOrDefault()
-                : null;
+            // A DPoP-Nonce header that holds no nonce, or more than one, is ignored.
+            DPoPNonceHeader.TryRead(response, out var dpopNonce);
+            var isNonceChallenge = UseNonceChallenge.IsInChallenge(response);
 
             var wwwAuthenticate =
                 response.Headers.WwwAuthenticate.Count > 0
@@ -77,6 +75,7 @@ internal class ProviderHttpClient(
                 return new ProviderHttpResponse((int)response.StatusCode, null)
                 {
                     DPoPNonce = dpopNonce,
+                    IsNonceChallenge = isNonceChallenge,
                     MediaType = mediaType,
                     WwwAuthenticate = wwwAuthenticate,
                 };
@@ -91,6 +90,7 @@ internal class ProviderHttpClient(
                 return new ProviderHttpResponse((int)response.StatusCode, null)
                 {
                     DPoPNonce = dpopNonce,
+                    IsNonceChallenge = isNonceChallenge,
                     MediaType = mediaType,
                     WwwAuthenticate = wwwAuthenticate,
                     Jwt = SecureEncoding.UTF8.GetString(content.Span).Trim(),
@@ -111,6 +111,7 @@ internal class ProviderHttpClient(
                 return new ProviderHttpResponse((int)response.StatusCode, null)
                 {
                     DPoPNonce = dpopNonce,
+                    IsNonceChallenge = isNonceChallenge,
                     MediaType = mediaType,
                     WwwAuthenticate = wwwAuthenticate,
                 };
@@ -119,6 +120,7 @@ internal class ProviderHttpClient(
             return new ProviderHttpResponse((int)response.StatusCode, jsonElement)
             {
                 DPoPNonce = dpopNonce,
+                IsNonceChallenge = isNonceChallenge,
                 MediaType = mediaType,
                 WwwAuthenticate = wwwAuthenticate,
             };

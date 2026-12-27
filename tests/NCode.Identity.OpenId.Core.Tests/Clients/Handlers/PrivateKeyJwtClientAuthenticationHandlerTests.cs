@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Clients.Handlers;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Replay;
 using NCode.Jwt.Validation;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -48,7 +49,7 @@ public class PrivateKeyJwtClientAuthenticationHandlerTests : ClientAuthenticatio
             CreateLogger<PrivateKeyJwtClientAuthenticationHandler>(),
             CreateStrictMock<IJwtValidator>().Object,
             MockAlgorithmProvider.Object,
-            CreateStrictMock<IClientAssertionReplayCache>().Object,
+            CreateStrictMock<IReplayCache>().Object,
             CreateStrictMock<IClientKeyResolver>().Object,
             CreateStrictMock<ISecurityProfileCatalog>().Object
         );
@@ -57,14 +58,15 @@ public class PrivateKeyJwtClientAuthenticationHandlerTests : ClientAuthenticatio
     private void SetupAsymmetricAlgorithm()
     {
         var mockAlgorithm = CreateStrictMock<SignatureAlgorithm>();
+        mockAlgorithm.SetupGet(x => x.Name).Returns(Algorithm).Verifiable();
         mockAlgorithm
             .SetupGet(x => x.KeyTypes)
             .Returns([new AlgorithmKeyType(typeof(RsaSecretKey), [])])
             .Verifiable();
-        var algorithm = mockAlgorithm.Object;
+        Algorithm algorithm = mockAlgorithm.Object;
         MockAlgorithms
-            .Setup(x => x.TryGetSignatureAlgorithm(Algorithm, out algorithm))
-            .Returns(true)
+            .Setup(x => x.GetEnumerator())
+            .Returns(() => new List<Algorithm> { algorithm }.GetEnumerator())
             .Verifiable();
         MockAlgorithmProvider
             .SetupGet(x => x.Collection)

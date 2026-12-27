@@ -4,8 +4,11 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Coordination;
 using NCode.Identity.Registration;
+using NCode.Jose.DPoP;
+using NCode.Jose.Replay;
 using NCode.Registration;
 
 namespace NCode.Identity.Coordination;
@@ -108,6 +111,11 @@ public static class DefaultRegistration
         /// provider is named with either; the <c>CoordinationConnection</c> section holds a key that is not one of the
         /// parts; or the <c>Coordination</c> section holds a key other than <c>Provider</c> and
         /// <c>Host</c>.</exception>
+        /// <remarks>
+        /// NCode.Jose's <see cref="IReplayCache"/> and <see cref="IDPoPNonceService"/> resolve to the
+        /// coordination-backed, partitioned implementations: this call replaces any registration of either made before
+        /// it, so a host that replaces either registers its own after this call.
+        /// </remarks>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
             IConfiguration configuration,
@@ -140,6 +148,16 @@ public static class DefaultRegistration
                 })
                 // The host section binds strictly, which only fails once the options materialize.
                 .ValidateOnStart();
+
+            // These replace the in-memory defaults of NCode.Jose, whichever registers first.
+            var replayCache = ServiceDescriptor.Singleton<IReplayCache, CoordinationReplayCache>();
+            serviceCollection.Replace(replayCache);
+
+            var nonceService = ServiceDescriptor.Singleton<
+                IDPoPNonceService,
+                CoordinationDPoPNonceService
+            >();
+            serviceCollection.Replace(nonceService);
 
             var hostSection = configuration.GetSection(CoordinationHostOptions.SectionName);
             serviceCollection.AddCoordinationHosting(hostSection);

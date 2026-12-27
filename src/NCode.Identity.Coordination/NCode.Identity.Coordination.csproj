@@ -13,6 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Registration\NCode.Identity.Registration.csproj" />
     </ItemGroup>
 
@@ -21,6 +22,7 @@
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
         <PackageReference Include="NCode.Coordination" />
+        <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Registration" />
         <PackageReference Include="NCode.Coordination.Hosting" />
         <PackageReference Include="NCode.Coordination.PostgreSql" />

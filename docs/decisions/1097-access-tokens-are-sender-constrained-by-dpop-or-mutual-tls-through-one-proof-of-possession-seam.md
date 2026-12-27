@@ -59,20 +59,21 @@ ambient state, so every grant binds alike.
 - The signature verifies with the embedded public JWK, which carries no private material.
 - `htm` and `htu` match the request.
 - `iat` is within `dpop_proof_lifetime`.
-- `jti` is not a replay, checked through `IDPoPProofReplayCache`.
+- `jti` is not a replay, checked through NCode.Jose's `IReplayCache`.
 
 `jkt` is the RFC 7638 thumbprint of the embedded key. The stateless checks are the JOSE `IDPoPProofService` building
 block
 ([NCodeGroup/Jose ADR-1580](https://github.com/NCodeGroup/Jose/blob/v0.5.4/docs/decisions/1580-dpop-proofs-are-created-and-validated-by-one-jose-service-and-their-stateful-checks-stay-with-the-caller.md)).
 
-Server nonces ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) §8) use `IDPoPNonceService`. `dpop_nonce_required`
-defaults to off. When it is on and the nonce is missing or invalid, the server answers `use_dpop_nonce` with a
-`DPoP-Nonce` response header. The replay cache records each proof as an NCode.Coordination occurrence, and the nonce
-service each nonce as a record that expires with it, in the tenant's keyspace
+Server nonces ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) §8) come from NCode.Jose's `IDPoPNonceService`.
+`dpop_nonce_required` defaults to off. When it is on and the nonce is missing or invalid, the server answers
+`use_dpop_nonce` with a `DPoP-Nonce` response header. NCode.Jose's `IDPoPRequestValidator` validates each proof, whose
+`jti` is recorded in NCode.Jose's `IReplayCache`, and both seams keep their state under a partition: the tenant's
+identifier for a tenant's request, and `directory` or `control-plane` for the others, the last segment of the
+coordination keyspace. The hosts' coordination package implements both over coordination records
+(`CoordinationReplayCache`, `CoordinationDPoPNonceService`), so every replica shares them
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
-so every node sees them. A nonce is a record because validating it reads it: an occurrence cannot be read without being
-recorded, which would store a nonce the server never issued, and a client may echo one nonce in every proof during its
-lifetime.
+([NCodeGroup/Jose ADR-1716](https://github.com/NCodeGroup/Jose/blob/v1.6.3/docs/decisions/1716-a-replay-cache-and-a-dpop-nonce-service-keep-a-separate-state-for-each-partition-a-caller-names.md)).
 
 ### Client certificates
 
@@ -147,11 +148,10 @@ codes are `invalid_dpop_proof` and `use_dpop_nonce`.
 - Access tokens are DPoP- or certificate-bound end to end, from issuance through the refresh grant's persistence to
   resource-server validation, which satisfies a core FAPI ([#54](https://github.com/NCodeGroup/Identity/issues/54))
   prerequisite.
-- The public surface is the `IProofOfPossessionService`, `IClientCertificateResolver`, `IDPoPProofReplayCache` and
-  `IDPoPNonceService` seams, the `TokenConfirmation` and `ProofOfPossessionBinding` models, the
-  `CreateSecurityTokenRequest.Confirmation` input, the `ProofOfPossessionBinding` parameter of
-  `ITokenGrantHandler.HandleAsync`, `RefreshTokenGrant.Confirmation`, `MutualTlsForwardingOptions` and the DPoP and
-  mutual-TLS settings.
+- The public surface is the `IProofOfPossessionService` and `IClientCertificateResolver` seams, the `TokenConfirmation`
+  and `ProofOfPossessionBinding` models, the `CreateSecurityTokenRequest.Confirmation` input, the
+  `ProofOfPossessionBinding` parameter of `ITokenGrantHandler.HandleAsync`, `RefreshTokenGrant.Confirmation`,
+  `MutualTlsForwardingOptions` and the DPoP and mutual-TLS settings.
 - A host behind a proxy must ensure that only the trusted proxy sets the certificate header. A misconfigured host that
   lets clients set it can be made to bind a token to a certificate the client does not hold.
 - Tests cover proof validation, nonces and replay, both binding mechanisms at every grant, resource-server validation,

@@ -2500,8 +2500,9 @@ internal class DefaultSettingDescriptorDataSource(
         SettingRules.Must<string>(
             "a registered asymmetric signature algorithm such as 'ES256'",
             code =>
-                TryGetSelectableAlgorithm(AlgorithmType.DigitalSignature, code, out var algorithm)
-                && SettingAlgorithms.IsAsymmetricSignature(algorithm)
+                SettingAlgorithms
+                    .GetAsymmetricSignatureAlgorithms(AlgorithmCollectionProvider.Collection)
+                    .Contains(code, StringComparer.Ordinal)
         );
 
     /// <summary>
@@ -2535,8 +2536,9 @@ internal class DefaultSettingDescriptorDataSource(
         SettingRules.Must<string>(
             "a registered asymmetric key management algorithm such as 'RSA-OAEP-256'",
             code =>
-                TryGetSelectableAlgorithm(AlgorithmType.KeyManagement, code, out var algorithm)
-                && SettingAlgorithms.IsAsymmetricKeyManagement(algorithm)
+                SettingAlgorithms
+                    .GetAsymmetricKeyManagementAlgorithms(AlgorithmCollectionProvider.Collection)
+                    .Contains(code, StringComparer.Ordinal)
         );
 
     /// <summary>

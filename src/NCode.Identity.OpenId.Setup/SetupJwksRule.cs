@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.Json;
+using NCode.Jwk;
 
 namespace NCode.Identity.OpenId.Setup;
 
@@ -22,7 +23,7 @@ internal static class SetupJwksRule
         {
             var root = JsonElement.Parse(value);
             return root.ValueKind == JsonValueKind.Object
-                && root.TryGetProperty("keys", out var keys)
+                && root.TryGetProperty(JsonWebKeySetParameterNames.Keys, out var keys)
                 && keys.ValueKind == JsonValueKind.Array
                 && keys.GetArrayLength() > 0;
         }

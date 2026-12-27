@@ -17,6 +17,11 @@ internal readonly record struct ProviderHttpResponse(int StatusCode, JsonElement
     public string? DPoPNonce { get; init; }
 
     /// <summary>
+    /// Whether the response is a <c>401</c> whose DPoP challenge holds the <c>use_dpop_nonce</c> error (RFC 9449 §9).
+    /// </summary>
+    public bool IsNonceChallenge { get; init; }
+
+    /// <summary>
     /// The media type of the response body, if any, such as <c>application/json</c> or <c>application/jwt</c>.
     /// </summary>
     public string? MediaType { get; init; }

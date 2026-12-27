@@ -74,12 +74,12 @@ NCode.Coordination primitive.**
    `identity.<use>`, with the primitive it uses and the guarantees it relies on: linearizable until failover on the
    server's clock, or, for change notifications, at-most-once delivery with gap detection. A host whose provider cannot
    keep one fails to start, the requirement named. The needs and their primitives:
-   - an occurrence records a DPoP proof's and a client assertion's `jti`, so of any number of concurrent presentations
-     exactly one is accepted;
+   - an occurrence records each key NCode.Jose's `IReplayCache` adds: a DPoP proof's, a client assertion's, a directory
+     assertion's and a management proof's, so of any number of concurrent presentations exactly one is accepted;
    - a record holds a DPoP nonce, a login transaction, an email code, a tenant transfer key, a BFF session, the guard
-     that creates an audit stream once, a team's settings reconciliation lease, and the replay records of directory
-     assertions, management proofs and logout tokens; a record is taken once, or replaced by compare-and-swap on the
-     revision the caller read;
+     that creates an audit stream once, a team's settings reconciliation lease, and the replay record of a handled
+     logout token, which is looked up at validation and created only once the client has handled the token; a record is
+     taken once, or replaced by compare-and-swap on the revision the caller read;
    - records index the BFF's sessions by `sid`, `sub` and client, listed page by page, and a transaction that is atomic
      across partitions writes a session's record with its index entries and removes them together;
    - a lease lets one request refresh a BFF session's tokens, and one replica retire the sessions of a removed or
@@ -97,11 +97,11 @@ NCode.Coordination primitive.**
    health check, tagged `ready`, reports the host not ready while it holds none.
 5. **Keys are tenant-scoped, unambiguous and bounded.** A tenant's records live in the tenant's keyspace, the host's
    cluster with the tenant's identifier as the last segment, and the BFF's in the segment `bff`. A key is the record's
-   purpose, such as `dpop-jti`, `client-assertion-jti` or `dpop-nonce`, and the base64url SHA-256 of its length-prefixed
-   UTF-8 components: the nonce; the proof's key thumbprint and `jti`; the client identifier and `jti`.
-   `IDPoPProofReplayCache.TryRecordAsync` and `IClientAssertionReplayCache.TryRecordAsync` take the request's
-   `OpenIdContext`, as `IDPoPNonceService` does, to scope the record by tenant. A value is opaque bytes: the caller
-   serializes it and encrypts what must not be readable in the provider.
+   purpose, `replay` or `dpop-nonce`, and the base64url SHA-256 of its length-prefixed UTF-8 components: the nonce, or
+   the one key that NCode.Jose's `IReplayCache` is given, which its caller composes of the values that name the entry,
+   such as a proof's key thumbprint and `jti` or a client's identifier and `jti`. NCode.Jose's `IReplayCache` and
+   `IDPoPNonceService` take a partition, the tenant's identifier for a tenant's request, to scope the record by tenant.
+   A value is opaque bytes: the caller serializes it and encrypts what must not be readable in the provider.
 6. **A failure fails closed.** A primitive whose provider cannot answer throws, so a single-use check refuses the proof
    or assertion, the BFF answers `503`, and a session that cannot be read is not treated as absent. A record whose
    expiry is not in the future is not recorded, so the check that depends on it fails closed.

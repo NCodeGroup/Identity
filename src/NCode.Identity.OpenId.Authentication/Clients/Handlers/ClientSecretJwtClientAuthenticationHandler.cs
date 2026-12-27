@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Algorithms;
+using NCode.Jose.Replay;
 using NCode.Jwt.Validation;
-using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
 
@@ -28,7 +28,7 @@ internal sealed class ClientSecretJwtClientAuthenticationHandler(
     ILogger<ClientSecretJwtClientAuthenticationHandler> logger,
     IJwtValidator jwtValidator,
     IAlgorithmCollectionProvider algorithmCollectionProvider,
-    IClientAssertionReplayCache replayCache,
+    IReplayCache replayCache,
     IClientKeyResolver clientKeyResolver,
     ISecurityProfileCatalog securityProfileCatalog
 )
@@ -50,6 +50,7 @@ internal sealed class ClientSecretJwtClientAuthenticationHandler(
         OpenIdProtocol.ClientAuthenticationMethods.ClientSecretJwt;
 
     /// <inheritdoc />
-    protected override bool OwnsAlgorithm(SignatureAlgorithm algorithm) =>
-        algorithm.AcceptsOnly<SymmetricSecretKey>();
+    protected override IReadOnlyList<SignatureAlgorithm> GetOwnedAlgorithms(
+        IAlgorithmCollection algorithms
+    ) => algorithms.GetSymmetricSignatureAlgorithms();
 }

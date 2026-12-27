@@ -19,6 +19,7 @@ using NCode.Identity.Settings;
 using NCode.Identity.Time;
 using NCode.Jose;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Authentication.Tokens;
 
@@ -433,23 +434,59 @@ internal class DefaultTokenService(
                 ? EnsureAuthTime(openIdContext, ticket.Value, tokenRequest, filteredClaims)
                 : filteredClaims;
 
-        var issuedSubjectClaims = AsCollection(effectiveClaims);
+        var subjectClaimsWithSubject = AsCollection(effectiveClaims);
+        var subject =
+            subjectClaimsWithSubject
+                .FirstOrDefault(claim => claim.Type == JoseClaimNames.Payload.Sub)
+                ?.Value
+            ?? throw new InvalidOperationException("An ID token has a subject.");
+        var issuedSubjectClaims = subjectClaimsWithSubject
+            .Where(claim => claim.Type != JoseClaimNames.Payload.Sub)
+            .ToList();
+
+        var builder = new IdTokenBuilder(
+            signingCredentials,
+            openIdTenant.Issuer,
+            openIdClient.ClientId,
+            subject,
+            createdWhen,
+            expiresWhen
+        )
+        {
+            EncryptionCredentials = encryptionCredentials,
+            Nonce = tokenRequest.Nonce,
+            AccessToken = tokenRequest.AccessToken,
+            AuthorizationCode = tokenRequest.AuthorizationCode,
+            SessionId = tokenRequest.SubjectAuthentication?.SessionId,
+            AuthorizedParty = openIdClient.ClientId,
+            ExtraPayloadClaims = payloadClaims,
+            ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
+        };
+        var built = builder.Build();
+
+        // JwtIssuanceParameters is a sealed class of init-only members, so the built parameters are copied member by
+        // member, with the subject claims and the encryption header claims that the builder takes no input for; the
+        // evaluation-only StatusListReference (NCJEXP0002) stays unset, as the builder leaves it.
         var parameters = new JwtIssuanceParameters
         {
-            SigningCredentials = signingCredentials,
-            EncryptionCredentials = encryptionCredentials,
+            TokenType = built.TokenType,
+            EnsureTokenLifetime = built.EnsureTokenLifetime,
+            AddKeyIdHeader = built.AddKeyIdHeader,
+            IncludeCertificateChain = built.IncludeCertificateChain,
+            SigningCredentials = built.SigningCredentials,
+            EncryptionCredentials = built.EncryptionCredentials,
 
-            Issuer = openIdTenant.Issuer,
-            Audiences = [openIdClient.ClientId],
+            Issuer = built.Issuer,
+            Audiences = built.Audiences,
 
-            IssuedAt = createdWhen,
-            NotBefore = createdWhen,
-            Expires = expiresWhen,
+            IssuedAt = built.IssuedAt,
+            NotBefore = built.NotBefore,
+            Expires = built.Expires,
 
             SubjectClaims = issuedSubjectClaims,
-            ExtraPayloadClaims = payloadClaims,
+            ExtraPayloadClaims = built.ExtraPayloadClaims,
 
-            ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
+            ExtraSignatureHeaderClaims = built.ExtraSignatureHeaderClaims,
             ExtraEncryptionHeaderClaims = tokenRequest.ExtraEncryptionHeaderClaims,
         };
 

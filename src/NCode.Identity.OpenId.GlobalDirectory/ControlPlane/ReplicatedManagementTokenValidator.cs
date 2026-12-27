@@ -5,7 +5,6 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
-using NCode.Coordination;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management.ControlPlane;
@@ -13,7 +12,9 @@ using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.DPoP;
 using NCode.Jose.Json;
+using NCode.Jose.Replay;
 using NCode.Jwt;
+using NCode.Jwt.Claims;
 using NCode.Secrets.Collections;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.ControlPlane;
@@ -24,16 +25,16 @@ namespace NCode.Identity.OpenId.GlobalDirectory.ControlPlane;
 /// calling the control plane. The token is verified with the replicated keys, never through a discovery document or key
 /// set. A token must be sent under the DPoP scheme, must be bound to a key by <c>cnf.jkt</c> and must come with one
 /// DPoP proof for the request, made with that key, whose <c>jti</c> has not been used before (RFC 9449): the first use
-/// creates a record in the <see cref="IRecordService"/> that lives as long as the proof is accepted. The principal is
-/// built from the token's claims. A replica that holds no key answers unavailable, and nothing else does.
+/// adds it to the <see cref="IReplayCache"/>, in the control plane's partition, for as long as the proof is accepted.
+/// The principal is built from the token's claims. A replica that holds no key answers unavailable, and nothing else
+/// does.
 /// </summary>
 internal sealed class ReplicatedManagementTokenValidator(
     IIssuerAccessTokenValidator accessTokenValidator,
     IControlPlaneReplica replica,
     ISecretKeyCollectionFactory keyCollectionFactory,
     IDPoPProofService proofService,
-    IRecordService recordService,
-    IOptions<CoordinationHostOptions> hostOptions,
+    IReplayCache replayCache,
     IOptions<CellOptions> cellOptions,
     TimeProvider timeProvider
 ) : IManagementTokenValidator
@@ -41,12 +42,17 @@ internal sealed class ReplicatedManagementTokenValidator(
     private const string AuthenticationType = "ControlPlaneDPoP";
 
     /// <summary>
-    /// The kind of record that the management DPoP replay keys hold.
+    /// The purpose of the replay key under which a cell records a management DPoP proof.
     /// </summary>
     private const string ReplayPurpose = "management_dpop_jti";
 
     /// <summary>
-    /// The segment after the host's keyspace that holds the control plane's records.
+    /// The purpose of the key that names one DPoP proof by its key's thumbprint and its <c>jti</c>.
+    /// </summary>
+    private const string ProofPurpose = "dpop";
+
+    /// <summary>
+    /// The partition of the <see cref="IReplayCache"/> that holds the control plane's proofs.
     /// </summary>
     internal const string KeyspaceSegment = "control-plane";
 
@@ -66,24 +72,6 @@ internal sealed class ReplicatedManagementTokenValidator(
     ];
 
     /// <summary>
-    /// Gets the thumbprint of the key that an access token confirms.
-    /// </summary>
-    /// <param name="payload">The payload of the access token.</param>
-    /// <returns>The confirmation key thumbprint, or <c>null</c> when the token carries no key binding.</returns>
-    private static string? GetConfirmationThumbprint(JsonElement payload)
-    {
-        if (
-            payload.TryGetProperty(JoseClaimNames.Payload.Cnf, out var confirmation)
-            && confirmation.ValueKind == JsonValueKind.Object
-        )
-        {
-            return GetString(confirmation, OpenIdProtocol.ConfirmationMethods.JwkThumbprint);
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Creates the principal of a validated access token from its subject, client identifier and scope claims.
     /// </summary>
     /// <param name="payload">The payload of the access token.</param>
@@ -92,8 +80,8 @@ internal sealed class ReplicatedManagementTokenValidator(
     /// </returns>
     private static ClaimsPrincipal? CreatePrincipal(JsonElement payload)
     {
-        var subject = GetString(payload, JoseClaimNames.Payload.Sub);
-        var clientId = GetString(payload, JoseClaimNames.Payload.ClientId);
+        payload.TryGetNonEmptyString(JoseClaimNames.Payload.Sub, out var subject);
+        payload.TryGetNonEmptyString(JoseClaimNames.Payload.ClientId, out var clientId);
         if (subject is null && clientId is null)
             return null;
 
@@ -111,9 +99,10 @@ internal sealed class ReplicatedManagementTokenValidator(
             identity.AddClaim(clientIdClaim);
         }
 
-        var scope = GetString(payload, JoseClaimNames.Payload.Scope);
-        if (scope is not null)
+        var scopes = payload.GetScopes();
+        if (scopes.Count > 0)
         {
+            var scope = string.Join(' ', scopes);
             var scopeClaim = new Claim(JoseClaimNames.Payload.Scope, scope);
             identity.AddClaim(scopeClaim);
         }
@@ -127,21 +116,11 @@ internal sealed class ReplicatedManagementTokenValidator(
         return new ClaimsPrincipal(identity);
     }
 
-    /// <summary>
-    /// Gets a non-empty string property of a JSON object.
-    /// </summary>
-    /// <param name="element">The JSON object to read.</param>
-    /// <param name="name">The name of the property to read.</param>
-    /// <returns>The value, or <c>null</c> when the property is absent, is not a string or is empty.</returns>
-    private static string? GetString(JsonElement element, string name) =>
-        element.TryGetPropertyValue<string>(name, out var value) && value.Length > 0 ? value : null;
-
     private IIssuerAccessTokenValidator AccessTokenValidator { get; } = accessTokenValidator;
     private IControlPlaneReplica Replica { get; } = replica;
     private ISecretKeyCollectionFactory KeyCollectionFactory { get; } = keyCollectionFactory;
     private IDPoPProofService ProofService { get; } = proofService;
-    private IRecordService RecordService { get; } = recordService;
-    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+    private IReplayCache ReplayCache { get; } = replayCache;
     private CellOptions CellOptions { get; } = cellOptions.Value;
     private TimeProvider TimeProvider { get; } = timeProvider;
 
@@ -194,7 +173,7 @@ internal sealed class ReplicatedManagementTokenValidator(
 
         // A token without a key binding is a bearer token, which a management request never carries.
         var payload = result.Payload;
-        var thumbprint = GetConfirmationThumbprint(payload);
+        var thumbprint = payload.GetConfirmationJwkThumbprint();
         if (
             thumbprint is null
             || !await IsProofValidAsync(httpContext, token, thumbprint, cancellationToken)
@@ -262,23 +241,17 @@ internal sealed class ReplicatedManagementTokenValidator(
         // lifetime.
         var now = TimeProvider.GetUtcNow();
         var windowEnd = proof.IssuedAt + ProofLifetime;
-        if (!TimeToLive.TryCreateUntil(windowEnd, now, TimeSpan.Zero, out var timeToLive))
+        if (windowEnd <= now)
             return false;
 
-        var digest = ReplayDigest.Encode(proof.JwkThumbprint, proof.Jti);
-        var keyspace = new Keyspace(
-            HostOptions.Value.Cluster,
-            [.. HostOptions.Value.KeyspaceSegments, KeyspaceSegment]
-        );
-        var key = keyspace.CreateKey(ReplayPurpose, CellOptions.Name, digest);
-        var lifetime = RecordLifetime.ForTimeToLive(timeToLive);
-        var created = await RecordService.CreateAsync(
-            key,
-            ReadOnlyMemory<byte>.Empty,
-            lifetime,
-            options: null,
+        // The proof is named by its key and its jti, and recorded under the cell's name.
+        var proofKey = ReplayKey.Create(ProofPurpose, proof.JwkThumbprint, proof.Jti);
+        var replayKey = ReplayKey.Create(ReplayPurpose, CellOptions.Name, proofKey);
+        return await ReplayCache.TryAddAsync(
+            KeyspaceSegment,
+            replayKey,
+            windowEnd,
             cancellationToken
         );
-        return created.IsWritten;
     }
 }

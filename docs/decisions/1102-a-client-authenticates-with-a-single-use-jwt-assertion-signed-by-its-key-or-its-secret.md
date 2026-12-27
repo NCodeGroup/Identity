@@ -53,11 +53,11 @@ assertion's signing-key family, verified against the client's keys, and accepted
   the lifetime at `client_assertion_max_lifetime`
   ([ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md)) and
   refuses a key's `x5c` certificate outside its validity.
-- **An assertion is single-use.** `jti` is required and recorded for tenant, `client_id` and `jti` through
-  `IClientAssertionReplayCache`. Its default, `DefaultClientAssertionReplayCache`, records the entry as an
-  NCode.Coordination occurrence in the tenant's keyspace
-  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
-  until `exp` plus the clock skew, so every node detects replay.
+- **An assertion is single-use.** `jti` is required and recorded in NCode.Jose's `IReplayCache`, under the tenant's
+  partition, until `exp` plus the clock skew. The hosts' coordination package implements it over coordination records
+  (`CoordinationReplayCache`), so every replica detects replay
+  ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md),
+  [NCodeGroup/Jose ADR-1716](https://github.com/NCodeGroup/Jose/blob/v1.6.3/docs/decisions/1716-a-replay-cache-and-a-dpop-nonce-service-keep-a-separate-state-for-each-partition-a-caller-names.md)).
 - **Every refusal is conclusive.** Each is an `invalid_client` counted by the failed-authentication limiter
   ([ADR-1399](1399-failed-client-authentications-are-limited-per-remote-address-by-default.md)). Success yields a
   confidential client whose credential is the verifying key.
@@ -89,8 +89,7 @@ assertion's signing-key family, verified against the client's keys, and accepted
 - [RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523); OpenID Connect Core §9; FAPI 2.0 §5.3.2.1; issue
   [#54](https://github.com/NCodeGroup/Identity/issues/54).
 - `ClientAssertionClientAuthenticationHandler`, `PrivateKeyJwtClientAuthenticationHandler`,
-  `ClientSecretJwtClientAuthenticationHandler`, `IClientAssertionReplayCache`, `DefaultClientAssertionReplayCache`,
-  `IssuerOnlyAssertionAudienceRequirement`.
+  `ClientSecretJwtClientAuthenticationHandler`, `CoordinationReplayCache`, `IssuerOnlyAssertionAudienceRequirement`.
 - [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md),
   [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
   [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md),

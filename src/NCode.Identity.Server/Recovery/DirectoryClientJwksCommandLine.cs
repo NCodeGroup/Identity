@@ -15,7 +15,6 @@ using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Server.Logging;
 using NCode.Jose;
 using NCode.Jose.JsonWebKeys;
-using NCode.Jwk;
 using NCode.Jwt;
 using NCode.Registration;
 using NCode.Secrets;
@@ -242,22 +241,14 @@ public sealed class DirectoryClientJwksCommandLine
         // Each key type's JSON Web Key projection exports its public JWK; a key with no public part, such as a shared
         // secret, is omitted.
         var catalog = services.GetRequiredService<IJsonWebKeyProjectionCatalog>();
-        var keys = new List<JsonWebKey>();
-        foreach (var secretKey in keyRingProvider.GetKeyRing(keyRingName))
-        {
-            if (
-                catalog.TryGet(secretKey.KeyType, out var projection)
-                && projection.ExportPublicKey(secretKey) is { } jwk
-            )
-                keys.Add(jwk);
-        }
-
-        var json = new JsonWebKeySet(keys).ToJsonString();
+        var secretKeys = keyRingProvider.GetKeyRing(keyRingName);
+        var keySet = catalog.ExportPublicKeySet(secretKeys);
+        var json = keySet.ToJsonString();
         var memory = json.AsMemory();
         await output.WriteLineAsync(memory, cancellationToken);
         await output.FlushAsync(cancellationToken);
 
-        logger.DirectoryClientJwksCommandWritten(keyRingName, keys.Count);
+        logger.DirectoryClientJwksCommandWritten(keyRingName, keySet.Keys.Length);
         return 0;
     }
 }

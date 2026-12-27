@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -14,6 +13,7 @@ using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Jose;
 using NCode.Jose.Json;
+using NCode.Jwt.Claims;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Handlers;
@@ -205,28 +205,10 @@ internal class DefaultResolveEndSessionSubjectHandler(
         }
 
         var payload = result.DecodedJwt.Payload;
-        var sid = GetString(payload, JoseClaimNames.Payload.Sid);
-        var clientId = GetString(payload, JoseClaimNames.Payload.Azp);
-        clientId ??= GetString(payload, JoseClaimNames.Payload.ClientId);
-        clientId ??= GetAudience(payload);
+        var sid = payload.GetStringOrNull(JoseClaimNames.Payload.Sid);
+        var clientId = payload.GetStringOrNull(JoseClaimNames.Payload.Azp);
+        clientId ??= payload.GetStringOrNull(JoseClaimNames.Payload.ClientId);
+        clientId ??= payload.GetAudiences() is [var audience, ..] ? audience : null;
         return new HintClaims(sid, clientId);
-    }
-
-    private static string? GetString(JsonElement payload, string name) =>
-        payload.TryGetPropertyValue<string>(name, out var value) ? value : null;
-
-    private static string? GetAudience(JsonElement payload)
-    {
-        if (!payload.TryGetProperty(JoseClaimNames.Payload.Aud, out var audience))
-        {
-            return null;
-        }
-
-        return audience.ValueKind switch
-        {
-            JsonValueKind.String => audience.GetString(),
-            JsonValueKind.Array when audience.GetArrayLength() > 0 => audience[0].GetString(),
-            _ => null,
-        };
     }
 }

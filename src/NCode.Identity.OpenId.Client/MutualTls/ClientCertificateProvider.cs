@@ -86,7 +86,7 @@ internal class ClientCertificateProvider(
                 if (!AllowsClientAuthentication(publicCertificate) || !key.HasPrivateKey)
                     continue;
 
-                var certificate = Materialize(key, publicCertificate, clientId, keyRing);
+                var certificate = Materialize(key, clientId, keyRing);
                 X509Certificate2Collection? issuers = null;
                 try
                 {
@@ -225,33 +225,19 @@ internal class ClientCertificateProvider(
 
     private static X509Certificate2 Materialize(
         AsymmetricSecretKey key,
-        X509Certificate2 publicCertificate,
         string clientId,
         string keyRing
     )
     {
+        // NCode.Secrets binds the certificate to the private half in memory, as an ephemeral key that no file holds,
+        // and refuses a certificate whose public key is not the key's.
+        // See NCodeGroup/Secrets ADR-1711: https://github.com/NCodeGroup/Secrets/blob/v1.15.0/docs/decisions/1711-a-keys-certificate-is-bound-to-its-private-half-as-an-ephemeral-key-in-memory-and-a-caller-on-windows-chooses-the-key-store-schannel-needs.md
         X509Certificate2 withKey;
         try
         {
-            switch (key)
-            {
-                case RsaSecretKey rsaKey:
-                    using (var rsa = rsaKey.ExportRSA())
-                        withKey = publicCertificate.CopyWithPrivateKey(rsa);
-                    break;
-
-                case EccSecretKey eccKey:
-                    using (var ecdsa = eccKey.ExportECDsa())
-                        withKey = publicCertificate.CopyWithPrivateKey(ecdsa);
-                    break;
-
-                default:
-                    throw new InvalidOperationException(
-                        $"The key '{key.Metadata.KeyId}' is not an RSA or EC key."
-                    );
-            }
+            withKey = key.ExportCertificateWithPrivateKey();
         }
-        catch (ArgumentException exception)
+        catch (InvalidOperationException exception)
         {
             throw new InvalidOperationException(
                 $"The certificate of the key '{key.Metadata.KeyId}' in the key ring '{keyRing}' of the client '{clientId}' does not match its private key.",
@@ -262,7 +248,9 @@ internal class ClientCertificateProvider(
         if (!OperatingSystem.IsWindows())
             return withKey;
 
-        // SChannel cannot use an ephemeral private key for TLS, so re-import the key as a persisted-style key set.
+        // SChannel refuses an ephemeral private key for TLS, so on Windows the caller chooses the key store: the
+        // certificate is exported to PKCS#12 and loaded into the default key set, as the record that Materialize cites
+        // decides.
         using (withKey)
         {
             var password = CreatePfxPassword();

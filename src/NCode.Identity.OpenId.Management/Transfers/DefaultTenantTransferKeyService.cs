@@ -137,10 +137,7 @@ internal sealed class DefaultTenantTransferKeyService(
             var metadata = CreateMetadata(keyId);
             var secretKey = SecretKeyFactory.CreateEccPkcs8(metadata, pkcs8);
 
-            if (
-                !JsonWebKeyProjectionCatalog.TryGet(secretKey.KeyType, out var projection)
-                || projection.ExportPublicKey(secretKey) is not { } jwk
-            )
+            if (!JsonWebKeyProjectionCatalog.TryExportPublicKey(secretKey, out var jwk))
             {
                 throw new InvalidOperationException(
                     "The transfer key's type cannot export a public key."

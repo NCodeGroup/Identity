@@ -1,6 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Jose.DPoP.Http.Nonces;
+using NCode.Jose.DPoP.Http.Protocol;
+
 namespace NCode.Identity.OpenId.Client.ProofOfPossession;
 
 /// <summary>
@@ -9,12 +12,12 @@ namespace NCode.Identity.OpenId.Client.ProofOfPossession;
 internal class DefaultDPoPProofFactory(
     IProviderMetadataResolver metadataResolver,
     DPoPKeyResolver keyResolver,
-    DPoPNonceCache nonceCache
+    DPoPNonceStore nonceStore
 ) : IDPoPProofFactory
 {
     private IProviderMetadataResolver MetadataResolver { get; } = metadataResolver;
     private DPoPKeyResolver KeyResolver { get; } = keyResolver;
-    private DPoPNonceCache NonceCache { get; } = nonceCache;
+    private DPoPNonceStore NonceStore { get; } = nonceStore;
 
     /// <inheritdoc />
     public async ValueTask<string> CreateResourceProofAsync(
@@ -47,12 +50,30 @@ internal class DefaultDPoPProofFactory(
     }
 
     /// <inheritdoc />
-    public void RecordNonce(Uri requestUri, string nonce)
+    public void RecordNonce(
+        ClientRegistration registration,
+        Uri requestUri,
+        HttpResponseMessage response
+    )
     {
+        ArgumentNullException.ThrowIfNull(registration);
         ValidateRequestUri(requestUri);
-        ArgumentException.ThrowIfNullOrEmpty(nonce);
+        ArgumentNullException.ThrowIfNull(response);
 
-        NonceCache.Set(requestUri, nonce);
+        if (!DPoPNonceHeader.TryRead(response, out var nonce))
+            return;
+
+        var nonceKey = DPoPNonceKey.Create(registration.ClientId, requestUri);
+        NonceStore.SetNonce(nonceKey, nonce);
+    }
+
+    /// <inheritdoc />
+    public bool IsNonceChallenge(HttpResponseMessage response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        return UseNonceChallenge.IsInChallenge(response)
+            && DPoPNonceHeader.TryRead(response, out _);
     }
 
     private static void ValidateRequestUri(Uri requestUri)

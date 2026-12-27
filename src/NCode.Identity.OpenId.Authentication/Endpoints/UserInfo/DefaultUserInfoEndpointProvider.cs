@@ -19,6 +19,7 @@ using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 using NCode.Jose.Time;
 using NCode.Jwt.Issuance;
+using NCode.Jwt.Profiles;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.UserInfo;
 
@@ -222,20 +223,50 @@ internal class DefaultUserInfoEndpointProvider(
         var issuedAt = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var lifetime = openIdClient.Settings.GetValue(OpenIdSettingKeys.IdTokenLifetime);
 
-        var parameters = new JwtIssuanceParameters
+        var signingCredentials = credentials.SigningCredentials;
+        if (signingCredentials is null)
         {
-            SigningCredentials = credentials.SigningCredentials,
+            var encryptedOnlyParameters = new JwtIssuanceParameters
+            {
+                EncryptionCredentials = credentials.EncryptionCredentials,
+
+                Issuer = openIdContext.Tenant.Issuer,
+                Audiences = [openIdClient.ClientId],
+
+                IssuedAt = issuedAt,
+                NotBefore = issuedAt,
+                Expires = issuedAt + lifetime,
+
+                ExtraPayloadClaims = result.Claims,
+            };
+
+            return await JwtIssuer.IssueAsync(encryptedOnlyParameters, cancellationToken);
+        }
+
+        if (
+            !result.Claims.TryGetValue(JoseClaimNames.Payload.Sub, out var subjectValue)
+            || subjectValue is not string subject
+        )
+        {
+            throw new InvalidOperationException("A UserInfo response has a subject.");
+        }
+
+        var extraClaims = new Dictionary<string, object>(result.Claims, StringComparer.Ordinal);
+        extraClaims.Remove(JoseClaimNames.Payload.Sub);
+
+        var builder = new UserInfoResponseBuilder(
+            signingCredentials,
+            openIdContext.Tenant.Issuer,
+            openIdClient.ClientId,
+            subject,
+            issuedAt,
+            issuedAt + lifetime
+        )
+        {
             EncryptionCredentials = credentials.EncryptionCredentials,
-
-            Issuer = openIdContext.Tenant.Issuer,
-            Audiences = [openIdClient.ClientId],
-
-            IssuedAt = issuedAt,
-            NotBefore = issuedAt,
-            Expires = issuedAt + lifetime,
-
-            ExtraPayloadClaims = result.Claims,
+            ExtraPayloadClaims = extraClaims,
         };
+        var parameters = builder.Build();
 
         return await JwtIssuer.IssueAsync(parameters, cancellationToken);
     }

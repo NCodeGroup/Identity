@@ -9,6 +9,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Jose;
 using NCode.Jose.Json;
+using NCode.Jwt.Claims;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 
@@ -63,74 +64,8 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
     /// </returns>
     private static bool HasScope(JsonElement payload)
     {
-        if (!payload.TryGetProperty(ScopeClaimType, out var scope))
-            return false;
-
-        switch (scope.ValueKind)
-        {
-            case JsonValueKind.String:
-                var text = scope.GetString() ?? string.Empty;
-                foreach (var candidate in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    if (
-                        string.Equals(
-                            candidate,
-                            GlobalDirectoryProtocol.DirectoryScope,
-                            StringComparison.Ordinal
-                        )
-                    )
-                        return true;
-                }
-
-                return false;
-
-            case JsonValueKind.Array:
-                foreach (var element in scope.EnumerateArray())
-                {
-                    if (element.ValueKind != JsonValueKind.String)
-                        continue;
-
-                    var candidate = element.GetString();
-                    if (
-                        string.Equals(
-                            candidate,
-                            GlobalDirectoryProtocol.DirectoryScope,
-                            StringComparison.Ordinal
-                        )
-                    )
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>
-    /// Reads the <c>client_id</c> claim, which names the machine client that the access token was issued to.
-    /// </summary>
-    /// <param name="payload">The claims of the validated access token.</param>
-    /// <param name="clientId">The client identifier when the method returns <c>true</c>; otherwise empty.</param>
-    /// <returns>
-    /// <c>true</c> when the claim is a non-empty string; otherwise <c>false</c>, including when the claim is missing.
-    /// </returns>
-    private static bool TryGetClientId(JsonElement payload, out string clientId)
-    {
-        if (
-            payload.TryGetPropertyValue<string>(ClientIdClaimType, out var value)
-            && value.Length > 0
-        )
-        {
-            clientId = value;
-            return true;
-        }
-
-        clientId = string.Empty;
-        return false;
+        var scopes = payload.GetScopes();
+        return scopes.Contains(GlobalDirectoryProtocol.DirectoryScope, StringComparer.Ordinal);
     }
 
     private DirectoryTokenIssuer TokenIssuer { get; } = tokenIssuer;
@@ -153,7 +88,7 @@ internal sealed class DirectoryAuthenticationGate(DirectoryTokenIssuer tokenIssu
         if (
             payload.ValueKind != JsonValueKind.Object
             || !HasScope(payload)
-            || !TryGetClientId(payload, out var clientId)
+            || !payload.TryGetNonEmptyString(ClientIdClaimType, out var clientId)
         )
         {
             return Unauthorized(httpContext);

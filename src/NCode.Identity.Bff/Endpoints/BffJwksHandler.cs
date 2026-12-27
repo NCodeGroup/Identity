@@ -7,7 +7,6 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.OpenId.Client;
 using NCode.Jose.JsonWebKeys;
-using NCode.Jwk;
 
 namespace NCode.Identity.Bff.Endpoints;
 
@@ -52,17 +51,9 @@ internal class BffJwksHandler(
 
         // Each key type's JSON Web Key projection exports its public JWK; a key with no public part, such as a shared
         // secret, is omitted.
-        var keys = new List<JsonWebKey>();
-        foreach (var secretKey in KeyRingProvider.GetKeyRing(keyRing))
-        {
-            if (
-                JsonWebKeyProjectionCatalog.TryGet(secretKey.KeyType, out var projection)
-                && projection.ExportPublicKey(secretKey) is { } jwk
-            )
-                keys.Add(jwk);
-        }
-
-        var json = new JsonWebKeySet(keys).ToJsonString();
+        var secretKeys = KeyRingProvider.GetKeyRing(keyRing);
+        var keySet = JsonWebKeyProjectionCatalog.ExportPublicKeySet(secretKeys);
+        var json = keySet.ToJsonString();
 
         // No cache may hold a key set that a rotation has replaced.
         var response = httpContext.Response;

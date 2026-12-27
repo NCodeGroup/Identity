@@ -69,27 +69,10 @@ internal class DefaultJwksEndpointHandler(
         // could still accept (ADR-1403).
         // See NCodeGroup/Jose ADR-1592: https://github.com/NCodeGroup/Jose/blob/v0.9.0/docs/decisions/1592-the-key-model-is-the-product-ncode-secrets-in-a-repository-of-its-own-and-a-keys-json-web-key-form-is-ncode-joses.md
         var now = TimeProvider.GetUtcNow();
-        var keys = new List<JsonWebKey>();
-        foreach (var secretKey in secretKeys)
-        {
-            if (secretKey.Metadata.IsExpired(now))
-            {
-                continue;
-            }
-
-            if (!JsonWebKeyProjectionCatalog.TryGet(secretKey.KeyType, out var projection))
-            {
-                continue;
-            }
-
-            var jwk = projection.ExportPublicKey(secretKey);
-            if (jwk is not null)
-            {
-                keys.Add(jwk);
-            }
-        }
-
-        var result = new JsonWebKeySet(keys);
+        var result = JsonWebKeyProjectionCatalog.ExportPublicKeySet(
+            secretKeys,
+            secretKey => !secretKey.Metadata.IsExpired(now)
+        );
 
         return TypedResults.Json(result, openIdEnvironment.JsonSerializerOptions);
     }

@@ -196,7 +196,7 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Time and Concurrency](csharp-tests.instructions.md#time-and-concurrency). A test project that reads time references
   `Microsoft.Extensions.TimeProvider.Testing` in its own `.csproj`, as it references `Moq`. Start the clock at a fixed
   instant and move it with `Advance`, or with `SetUtcNow` to an exact later instant; it never moves back, so a test that
-  needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `DefaultDPoPProofReplayCacheTests` show it.
+  needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `CoordinationReplayCacheTests` show it.
   Never write a `TimeProvider` subclass or mock `GetUtcNow`. A strict `TimeProvider` mock stays only where a test drives
   a timer loop through the captured `CreateTimer` callback, below, whose setup pins the period. A test that moves the
   clock under a running service moves it from a collaborator call that the service's loop makes, never from the test

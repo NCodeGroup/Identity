@@ -320,7 +320,7 @@ public sealed class PlatformHarness : IAsyncDisposable
     {
         var dpopKey =
             DPoPKey ?? throw new InvalidOperationException("The platform is not started.");
-        var services = CreateClientServices(dpopKey, clientSecret);
+        var services = CreateClientServices(Router, dpopKey, clientSecret);
         lock (ClientServices)
             ClientServices.Add(services);
 
@@ -742,7 +742,7 @@ public sealed class PlatformHarness : IAsyncDisposable
             );
         }
 
-        var services = CreateClientServices(dpopKey, client.ClientSecret);
+        var services = CreateClientServices(Router, dpopKey, client.ClientSecret);
         lock (ClientServices)
             ClientServices.Add(services);
 
@@ -1333,7 +1333,19 @@ public sealed class PlatformHarness : IAsyncDisposable
         return settings;
     }
 
-    private ServiceProvider CreateClientServices(ECDsa dpopKey, string clientSecret)
+    /// <summary>
+    /// Creates the services of a client of the platform, whose requests go through the router and which signs its DPoP
+    /// proofs with one key.
+    /// </summary>
+    /// <param name="router">The handler that the client sends its requests through.</param>
+    /// <param name="dpopKey">The key of the client's DPoP proofs.</param>
+    /// <param name="clientSecret">The client's shared secret.</param>
+    /// <returns>The services, which the caller disposes.</returns>
+    internal static ServiceProvider CreateClientServices(
+        PlatformRoutingHandler router,
+        ECDsa dpopKey,
+        string clientSecret
+    )
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
@@ -1344,7 +1356,7 @@ public sealed class PlatformHarness : IAsyncDisposable
             .AddOpenIdClientLibrary();
         serviceCollection
             .AddHttpClient(OpenIdClientDefaults.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => Router);
+            .ConfigurePrimaryHttpMessageHandler(() => router);
 
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             SecretKeyRing,

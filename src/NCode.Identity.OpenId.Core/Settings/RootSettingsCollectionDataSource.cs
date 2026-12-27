@@ -195,15 +195,23 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
 
     private void LoadSupportedAlgorithms(ISettingCollection settings)
     {
+        var algorithms = AlgorithmCollectionProvider.Collection;
         var signingAlgValuesSupported = new List<string>();
-        var asymmetricSigningAlgValuesSupported = new List<string>();
         var encryptionAlgValuesSupported = new List<string>();
-        var asymmetricEncryptionAlgValuesSupported = new List<string>();
         var encryptionEncValuesSupported = new List<string>();
+
+        // Secure-by-default: tokens that cross a trust boundary (id_token, userinfo, access_token) advertise only
+        // asymmetric signing algorithms — never symmetric HS* (RFC 9700 posture). A response addressed to a client is
+        // encrypted to the client's public key, and a request object addressed to the server to the server's, so only
+        // asymmetric key management applies to them.
+        var asymmetricSigningAlgValuesSupported =
+            SettingAlgorithms.GetAsymmetricSignatureAlgorithms(algorithms);
+        var asymmetricEncryptionAlgValuesSupported =
+            SettingAlgorithms.GetAsymmetricKeyManagementAlgorithms(algorithms);
 
         // Compression algorithms are never offered: the server compresses nothing it encrypts and accepts no compressed
         // JWT (RFC 8725 §3.6), so no setting names one.
-        foreach (var algorithm in AlgorithmCollectionProvider.Collection)
+        foreach (var algorithm in algorithms)
         {
             if (!SettingAlgorithms.IsSelectable(algorithm))
                 continue;
@@ -212,22 +220,10 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
             {
                 case AlgorithmType.DigitalSignature:
                     signingAlgValuesSupported.Add(algorithm.Name);
-                    // Secure-by-default: tokens that cross a trust boundary (id_token, userinfo, access_token)
-                    // advertise only asymmetric signing algorithms — never symmetric HS* (RFC 9700 posture).
-                    if (SettingAlgorithms.IsAsymmetricSignature(algorithm))
-                    {
-                        asymmetricSigningAlgValuesSupported.Add(algorithm.Name);
-                    }
                     break;
 
                 case AlgorithmType.KeyManagement:
                     encryptionAlgValuesSupported.Add(algorithm.Name);
-                    // A response addressed to a client is encrypted to the client's public key, and a request object
-                    // addressed to the server to the server's, so only asymmetric key management applies to them.
-                    if (SettingAlgorithms.IsAsymmetricKeyManagement(algorithm))
-                    {
-                        asymmetricEncryptionAlgValuesSupported.Add(algorithm.Name);
-                    }
                     break;
 
                 case AlgorithmType.AuthenticatedEncryption:

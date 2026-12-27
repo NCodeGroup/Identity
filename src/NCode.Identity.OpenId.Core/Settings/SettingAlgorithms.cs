@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using NCode.Jose.Algorithms;
-using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Settings;
 
@@ -43,30 +42,37 @@ internal static class SettingAlgorithms
         );
 
     /// <summary>
-    /// Determines whether an algorithm is a digital-signature algorithm keyed by an asymmetric key — the only kind a
-    /// token that crosses a trust boundary (an ID token, a UserInfo response, an access token, a DPoP proof) is signed
-    /// with.
+    /// Gets the selectable digital-signature algorithms keyed by an asymmetric key, in the order of the registered
+    /// algorithms — the only kind a token that crosses a trust boundary (an ID token, a UserInfo response, an access
+    /// token, a DPoP proof) is signed with.
     /// </summary>
-    /// <param name="algorithm">The registered algorithm.</param>
-    /// <returns><see langword="true"/> when the algorithm is an asymmetric signature algorithm; otherwise,
-    /// <see langword="false"/>.</returns>
-    public static bool IsAsymmetricSignature(Algorithm algorithm) =>
-        algorithm.Type == AlgorithmType.DigitalSignature && IsKeyedByAsymmetricKey(algorithm);
+    /// <param name="algorithms">The registered algorithms.</param>
+    /// <returns>The names of the asymmetric signature algorithms that can be offered.</returns>
+    public static IReadOnlyList<string> GetAsymmetricSignatureAlgorithms(
+        IAlgorithmCollection algorithms
+    )
+    {
+        var asymmetricAlgorithms = algorithms.GetAsymmetricSignatureAlgorithms();
+        return GetSelectableNames(asymmetricAlgorithms);
+    }
 
     /// <summary>
-    /// Determines whether an algorithm is a key-management algorithm keyed by an asymmetric key (RSA-OAEP or ECDH-ES)
-    /// — the only kind that encrypts to a party by its published public key. A response addressed to a client (an ID
-    /// token or a UserInfo response) is encrypted to the client's public key, and a request object addressed to the
-    /// server is encrypted to the server's; the shared-key alternatives would need a key both parties hold, which a
-    /// client's registration does not establish.
+    /// Gets the selectable key-management algorithms keyed by an asymmetric key (RSA-OAEP or ECDH-ES), in the order of
+    /// the registered algorithms — the only kind that encrypts to a party by its published public key. A response
+    /// addressed to a client (an ID token or a UserInfo response) is encrypted to the client's public key, and a
+    /// request object addressed to the server is encrypted to the server's; the shared-key alternatives would need a
+    /// key both parties hold, which a client's registration does not establish.
     /// </summary>
-    /// <param name="algorithm">The registered algorithm.</param>
-    /// <returns><see langword="true"/> when the algorithm is an asymmetric key-management algorithm; otherwise,
-    /// <see langword="false"/>.</returns>
-    public static bool IsAsymmetricKeyManagement(Algorithm algorithm) =>
-        algorithm.Type == AlgorithmType.KeyManagement && IsKeyedByAsymmetricKey(algorithm);
+    /// <param name="algorithms">The registered algorithms.</param>
+    /// <returns>The names of the asymmetric key-management algorithms that can be offered.</returns>
+    public static IReadOnlyList<string> GetAsymmetricKeyManagementAlgorithms(
+        IAlgorithmCollection algorithms
+    )
+    {
+        var asymmetricAlgorithms = algorithms.GetAsymmetricKeyManagementAlgorithms();
+        return GetSelectableNames(asymmetricAlgorithms);
+    }
 
-    private static bool IsKeyedByAsymmetricKey(Algorithm algorithm) =>
-        algorithm is KeyedAlgorithm keyedAlgorithm
-        && keyedAlgorithm.AcceptsOnly<AsymmetricSecretKey>();
+    private static List<string> GetSelectableNames(IEnumerable<Algorithm> algorithms) =>
+        [.. algorithms.Where(IsSelectable).Select(algorithm => algorithm.Name)];
 }

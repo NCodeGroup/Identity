@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using NCode.Buffers;
 
 namespace NCode.Identity.OpenId.LocalDev.DevelopmentSecrets;
@@ -41,8 +40,8 @@ internal static class DevelopmentSecretFile
     /// Every OP instance that shares the dev database must unwrap the same master keys, and the secret stays out of the
     /// repository: the first AppHost run on a machine writes a random 32-byte secret, base64url encoded, to
     /// <paramref name="directory"/> and every later run reuses it. The secret is written to a temporary file and moved
-    /// into place, so a crash never leaves a partial secret under the final name; an empty file left by an older run
-    /// is replaced. While it is generated, the secret exists only as bytes on the stack, zeroed once written.
+    /// into place, so a crash never leaves a partial secret under the final name; an empty file left by an older run is
+    /// replaced. While it is generated, the secret's text exists only as bytes on the stack, zeroed once written.
     /// </remarks>
     /// <param name="directory">The directory that holds the file, created when missing.</param>
     /// <param name="fileName">The name of the file within <paramref name="directory"/>.</param>
@@ -64,17 +63,13 @@ internal static class DevelopmentSecretFile
         var temporaryId = Guid.NewGuid();
         var temporaryPath = Path.Combine(directory, $"{fileName}.{temporaryId:N}.tmp");
 
-        Span<byte> key = stackalloc byte[32];
-        using var keyLifetime = key.GetSecureLifetime();
         Span<byte> text = stackalloc byte[43];
         using var textLifetime = text.GetSecureLifetime();
         try
         {
-            RandomNumberGenerator.Fill(key);
-
             if (
-                !BinaryTextEncoding.TryEncodeUtf8(
-                    key,
+                !BinaryTextEncoding.TryCreateRandomUtf8(
+                    32,
                     BinaryTextFormat.Base64UrlStrict,
                     text,
                     out var written

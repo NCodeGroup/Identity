@@ -128,6 +128,12 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
             exception.Message
         );
 
+    /// <summary>
+    /// Loads the platform's settings: the descriptor defaults, the computed supported values and the default-settings
+    /// providers as the baseline, the configured settings over it, and the security profiles they select.
+    /// </summary>
+    /// <returns>The platform's settings.</returns>
+    /// <exception cref="InvalidOperationException">The configured settings cannot be honored.</exception>
     private IEnumerable<Setting> LoadCollection()
     {
         ThrowIfConfigurationCannotBeLoaded();
@@ -330,6 +336,13 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
         );
     }
 
+    /// <summary>
+    /// Validates the configured settings against the platform scope, so a load that cannot honor them fails before it
+    /// reads any of them and the source keeps the settings it holds.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The configured settings cannot be honored; the message joins the reader's errors.
+    /// </exception>
     private void ThrowIfConfigurationCannotBeLoaded()
     {
         if (ConfigurationSection is not { } configurationSection)

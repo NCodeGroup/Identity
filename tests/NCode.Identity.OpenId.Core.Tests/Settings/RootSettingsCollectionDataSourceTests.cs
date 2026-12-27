@@ -437,7 +437,6 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
         _ = dataSource.Collection;
         var callbacks = 0;
         Task? disposal = null;
-        Exception? readAfterDisposal = null;
         using var registration = dataSource
             .GetChangeToken()
             .RegisterChangeCallback(
@@ -445,7 +444,6 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
                 {
                     callbacks++;
                     disposal = dataSource.DisposeAsync().AsTask();
-                    readAfterDisposal = Record.Exception(() => dataSource.Collection);
                 },
                 state: null
             );
@@ -458,8 +456,37 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
         Assert.NotNull(disposal);
         await disposal;
         Assert.Equal(1, callbacks);
-        Assert.IsType<ObjectDisposedException>(readAfterDisposal);
         Assert.Equal(4, CreatedCollectionCount);
+    }
+
+    [Fact]
+    public async Task Collection_WhenAChangeCallbackDisposesTheSource_ThrowsObjectDisposed()
+    {
+        var configuration = CreateConfiguration();
+        var dataSource = CreateDataSource(
+            configuration,
+            CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object
+        );
+        _ = dataSource.Collection;
+        Task? disposal = null;
+        Exception? readAfterDisposal = null;
+        using var registration = dataSource
+            .GetChangeToken()
+            .RegisterChangeCallback(
+                _ =>
+                {
+                    disposal = dataSource.DisposeAsync().AsTask();
+                    readAfterDisposal = Record.Exception(() => dataSource.Collection);
+                },
+                state: null
+            );
+
+        configuration[$"{SectionPath}:flag"] = "false";
+        configuration.Reload();
+
+        Assert.NotNull(disposal);
+        await disposal;
+        Assert.IsType<ObjectDisposedException>(readAfterDisposal);
     }
 
     #endregion

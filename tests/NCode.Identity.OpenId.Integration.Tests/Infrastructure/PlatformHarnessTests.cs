@@ -78,10 +78,7 @@ public class PlatformHarnessTests
 
         var options = services.GetRequiredService<IOptions<OpenIdClientOptions>>().Value;
 
-        Assert.True(
-            options.AttemptTimeout == PlatformHarness.Timeout
-                && options.TotalTimeout == PlatformHarness.Timeout,
-            "The harness's client gives up before the platform's start-up budget."
-        );
+        Assert.Equal(PlatformHarness.Timeout, options.AttemptTimeout);
+        Assert.Equal(PlatformHarness.Timeout, options.TotalTimeout);
     }
 }

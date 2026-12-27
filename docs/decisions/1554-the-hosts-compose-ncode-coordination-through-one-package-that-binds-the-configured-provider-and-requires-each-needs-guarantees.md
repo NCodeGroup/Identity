@@ -97,11 +97,11 @@ NCode.Coordination primitive.**
    health check, tagged `ready`, reports the host not ready while it holds none.
 5. **Keys are tenant-scoped, unambiguous and bounded.** A tenant's records live in the tenant's keyspace, the host's
    cluster with the tenant's identifier as the last segment, and the BFF's in the segment `bff`. A key is the record's
-   purpose, such as `dpop-jti`, `client-assertion-jti` or `dpop-nonce`, and the base64url SHA-256 of its length-prefixed
-   UTF-8 components: the nonce; the proof's key thumbprint and `jti`; the client identifier and `jti`. NCode.Jose's
-   `IReplayCache` and `IDPoPNonceService` take a partition, the tenant's identifier for a tenant's request, to scope the
-   record by tenant. A value is opaque bytes: the caller serializes it and encrypts what must not be readable in the
-   provider.
+   purpose, `replay` or `dpop-nonce`, and the base64url SHA-256 of its length-prefixed UTF-8 components: the nonce, or
+   the one key that NCode.Jose's `IReplayCache` is given, which its caller composes of the values that name the entry,
+   such as a proof's key thumbprint and `jti` or a client's identifier and `jti`. NCode.Jose's `IReplayCache` and
+   `IDPoPNonceService` take a partition, the tenant's identifier for a tenant's request, to scope the record by tenant.
+   A value is opaque bytes: the caller serializes it and encrypts what must not be readable in the provider.
 6. **A failure fails closed.** A primitive whose provider cannot answer throws, so a single-use check refuses the proof
    or assertion, the BFF answers `503`, and a session that cannot be read is not treated as absent. A record whose
    expiry is not in the future is not recorded, so the check that depends on it fails closed.

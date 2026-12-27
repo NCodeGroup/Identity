@@ -82,8 +82,10 @@ NCode.Coordination primitive.**
      revision the caller read;
    - records index the BFF's sessions by `sid`, `sub` and client, listed page by page, and a transaction that is atomic
      across partitions writes a session's record with its index entries and removes them together;
-   - a lease lets one request refresh a BFF session's tokens, released by its holder
-     ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md));
+   - a lease lets one request refresh a BFF session's tokens, and one replica retire the sessions of a removed or
+     re-registered frontend, each released by its holder
+     ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
+     [ADR-1443](1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md));
    - a counter counts rate limits and attempt limits
      ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md));
    - a claim lets one replica run each interval's periodic pass

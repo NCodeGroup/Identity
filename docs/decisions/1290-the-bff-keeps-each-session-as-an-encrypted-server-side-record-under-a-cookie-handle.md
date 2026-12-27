@@ -55,21 +55,25 @@ without the cookie.**
    ([ADR-1443](1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)) need it without
    the handle.
 6. **The store seam.** `IBffSessionStore` is a public, replaceable service. It holds opaque records, the `sid`, `sub`
-   and client membership indexes, the plaintext client of each entry of `bff:clients`, login transactions and refresh
-   leases, so a replacement only ever sees a payload as ciphertext and cannot skip the encryption. The default store
-   keeps the sessions, their index entries, the clients index and the login transactions in NCode.Coordination records,
-   in the host's keyspace under the segment `bff`; a session's record holds its version as a big-endian 64-bit integer
-   before the envelope. One transaction writes a session's record, its index entries and its client's entry in
+   and client membership indexes, the plaintext client of each entry of `bff:clients` and login transactions, so a
+   replacement only ever sees a payload as ciphertext and cannot skip the encryption. It holds no lease: the refresh of
+   a session's tokens and the retirement of a removed frontend's sessions each take an NCode.Coordination lease of their
+   own
+   ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
+   [ADR-1443](1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)). The default
+   store keeps the sessions, their index entries, the clients index and the login transactions in NCode.Coordination
+   records, in the host's keyspace under the segment `bff`; a session's record holds its version as a big-endian 64-bit
+   integer before the envelope. One transaction writes a session's record, its index entries and its client's entry in
    `bff:clients`, only while the record is absent, and another deletes the record and its entries, so a session is
    stored with all of its entries or none of them, and of two callers that remove one session only one finds it. An
    index is the records under one key, each entry that key followed by a store key as its last segment, and a lookup
-   lists them page by page, so an index holds any number of sessions. The store prefixes its keys `bff:session:`,
-   `bff:txn:` and `bff:lease:`. Index keys are `bff:sid:` or `bff:sub:` plus base64url(SHA-256) of the length-prefixed
-   issuer and value, and `bff:client:` plus the same digest of the frontend and the digest of the authority and the
-   client id; each entry of `bff:clients` has the UTC day of a session's absolute expiry and the client digest as its
-   last segment and the client in plaintext as its value, so the key space names no client and a value an attacker
-   supplies cannot make a key ambiguous or unbounded. Any adapter exception surfaces as `BffStoreUnavailableException`,
-   which is answered with `503`, never `401`
+   lists them page by page, so an index holds any number of sessions. The store prefixes its keys `bff:session:` and
+   `bff:txn:`. Index keys are `bff:sid:` or `bff:sub:` plus base64url(SHA-256) of the length-prefixed issuer and value,
+   and `bff:client:` plus the same digest of the frontend and the digest of the authority and the client id; each entry
+   of `bff:clients` has the UTC day of a session's absolute expiry and the client digest as its last segment and the
+   client in plaintext as its value, so the key space names no client and a value an attacker supplies cannot make a key
+   ambiguous or unbounded. Any adapter exception surfaces as `BffStoreUnavailableException`, which is answered with
+   `503`, never `401`
    ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 7. **The login transaction** (issuer, redirect URI, PKCE verifier, nonce, return URL, the DPoP `jkt`, `max_age` and the
    frontend) is stored under base64url(HKDF(state, `ncode.bff.login.id`)) and encrypted under HKDF(initiator secret,

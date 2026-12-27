@@ -323,6 +323,36 @@ try {
     $testCount++
     Write-Host 'PASS: a missing merge base fails with a fetch hint'
 
+    # A child process too, so $LASTEXITCODE is the code a pwsh -File caller reads.
+    $repository = New-Repository 'exit-problem' @{ 'src/A/Widget.cs' = New-CSharp }
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') $underFilledCSharp
+    $output = @(& pwsh -NoProfile -NonInteractive -File $checker -Root $repository -Base 'HEAD' 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Test 'a listed problem exits 0' expected exit code 0, got $LASTEXITCODE."
+    }
+    $expected = "src/A/Widget.cs(4): $underFilled"
+    if ($output.Count -ne 1 -or -not "$($output[0])".Contains($expected, [StringComparison]::Ordinal)) {
+        throw "Test 'a listed problem exits 0' expected one line with '$expected', got: $($output -join ' | ')"
+    }
+    $testCount++
+    Write-Host 'PASS: a listed problem is printed and the run exits 0'
+
+    $repository = New-Repository 'exit-clean' @{ 'src/A/Widget.cs' = New-CSharp }
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-CSharp @(
+            '/// <summary>',
+            "/// $(New-Prose 116)",
+            '/// A closing sentence.',
+            '/// </summary>'))
+    $output = @(& pwsh -NoProfile -NonInteractive -File $checker -Root $repository -Base 'HEAD' 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Test 'a clean run exits 0' expected exit code 0, got $LASTEXITCODE."
+    }
+    if ($output.Count -ne 0) {
+        throw "Test 'a clean run exits 0' expected no output, got: $($output -join ' | ')"
+    }
+    $testCount++
+    Write-Host 'PASS: a clean run prints nothing and exits 0'
+
     # -Fix: the tests assert the exact text afterwards. Each word is eight letters, so the line widths are plain sums.
     $repository = New-Repository 'fix-summary' @{ 'src/A/Widget.cs' = New-CSharp }
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-CSharp @(

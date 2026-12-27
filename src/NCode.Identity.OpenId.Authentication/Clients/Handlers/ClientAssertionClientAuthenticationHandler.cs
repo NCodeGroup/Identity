@@ -312,6 +312,13 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
         return new ClientAuthenticationResult(confidentialClient);
     }
 
+    /// <summary>
+    /// Determines whether this handler owns an assertion signed with an algorithm: whether the algorithm is one of the
+    /// key family's algorithms that the handler accepts.
+    /// </summary>
+    /// <param name="alg">The <c>alg</c> header of the assertion.</param>
+    /// <returns><see langword="true"/> when the algorithm is one this handler accepts; otherwise
+    /// <see langword="false"/>, and a sibling handler or none owns the assertion.</returns>
     private bool OwnsAlgorithm(string alg)
     {
         var ownedAlgorithms = GetOwnedAlgorithms(AlgorithmCollectionProvider.Collection);

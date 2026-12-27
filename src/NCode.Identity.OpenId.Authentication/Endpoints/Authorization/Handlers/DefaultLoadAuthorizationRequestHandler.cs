@@ -253,8 +253,14 @@ internal class DefaultLoadAuthorizationRequestHandler(
         }
     }
 
-    // A request object whose header names the 'alg' 'none' is unsigned. A malformed token is not the unsigned case: the
-    // normal validation path reports its decode failure as 'invalid_request_object'.
+    /// <summary>
+    /// Determines whether a request object is unsigned: its header names the <c>alg</c> <c>none</c>. A malformed token
+    /// is not the unsigned case: the normal validation path reports its decode failure as
+    /// <c>invalid_request_object</c>.
+    /// </summary>
+    /// <param name="requestJwt">The request object.</param>
+    /// <returns><see langword="true"/> when the request object's header names the <c>alg</c> <c>none</c>; otherwise
+    /// <see langword="false"/>, a malformed token included.</returns>
     private static bool IsUnsignedRequestObject(string requestJwt) =>
         UnverifiedJwt.TryReadAlgorithm(requestJwt, out var alg)
         && string.Equals(

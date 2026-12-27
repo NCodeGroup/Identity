@@ -50,6 +50,11 @@ internal sealed class CoordinationDPoPNonceService(
 
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
 
+    /// <summary>
+    /// Creates the keyspace of a partition's nonces: the host's cluster and keyspace segments, then the partition.
+    /// </summary>
+    /// <param name="partition">The partition, such as a tenant's identifier.</param>
+    /// <returns>The keyspace.</returns>
     private Keyspace CreateKeyspace(string partition)
     {
         var options = HostOptions.Value;

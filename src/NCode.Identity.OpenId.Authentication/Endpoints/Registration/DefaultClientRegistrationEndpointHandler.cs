@@ -1339,6 +1339,12 @@ internal class DefaultClientRegistrationEndpointHandler(
     private static bool TryParseWithoutFragment(string value, [NotNullWhen(true)] out Uri? uri) =>
         AbsoluteUri.TryParse(value, out uri) && !value.Contains('#', StringComparison.Ordinal);
 
+    /// <summary>
+    /// Determines whether a registered key set carries a certificate: whether any of its keys has an <c>x5c</c> chain.
+    /// </summary>
+    /// <param name="jwks">The <c>jwks</c> client metadata, a JSON object.</param>
+    /// <returns><see langword="true"/> when the set reads as a JSON Web Key Set and a key in it has a non-empty
+    /// <c>x5c</c> chain; otherwise <see langword="false"/>.</returns>
     private bool HasCertificate(JsonElement jwks) =>
         JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
             jwks,

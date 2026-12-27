@@ -53,14 +53,15 @@ public class ClientSecretJwtClientAuthenticationHandlerTests : ClientAuthenticat
     private void SetupSymmetricAlgorithm()
     {
         var mockAlgorithm = CreateStrictMock<SignatureAlgorithm>();
+        mockAlgorithm.SetupGet(x => x.Name).Returns(Algorithm).Verifiable();
         mockAlgorithm
             .SetupGet(x => x.KeyTypes)
             .Returns([new AlgorithmKeyType(typeof(SymmetricSecretKey), [])])
             .Verifiable();
-        var algorithm = mockAlgorithm.Object;
+        Algorithm algorithm = mockAlgorithm.Object;
         MockAlgorithms
-            .Setup(x => x.TryGetSignatureAlgorithm(Algorithm, out algorithm))
-            .Returns(true)
+            .Setup(x => x.GetEnumerator())
+            .Returns(() => new List<Algorithm> { algorithm }.GetEnumerator())
             .Verifiable();
         MockAlgorithmProvider
             .SetupGet(x => x.Collection)

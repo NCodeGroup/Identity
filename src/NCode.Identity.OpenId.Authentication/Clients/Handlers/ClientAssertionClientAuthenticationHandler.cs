@@ -57,11 +57,13 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
     private ISecurityProfileCatalog SecurityProfileCatalog { get; } = securityProfileCatalog;
 
     /// <summary>
-    /// When the assertion's signing <paramref name="algorithm"/> belongs to this handler's key family, returns
-    /// <see langword="true"/> so this handler owns the assertion; otherwise <see langword="false"/> to defer to the
-    /// sibling handler.
+    /// Gets the signature algorithms of this handler's key family: this handler owns an assertion signed with one of
+    /// them and defers any other to the sibling handler.
     /// </summary>
-    protected abstract bool OwnsAlgorithm(SignatureAlgorithm algorithm);
+    /// <param name="algorithms">The registered algorithms.</param>
+    protected abstract IReadOnlyList<SignatureAlgorithm> GetOwnedAlgorithms(
+        IAlgorithmCollection algorithms
+    );
 
     /// <inheritdoc />
     public override async ValueTask<ClientAuthenticationResult> AuthenticateClientAsync(
@@ -108,16 +110,8 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
             return ClientAuthenticationResult.Undefined;
         }
 
-        // The 'alg' header selects which handler owns the assertion and is never 'none' (RFC 7518 §3.6).
-        if (
-            !UnverifiedJwt.TryReadAlgorithm(assertion, out var alg)
-            || string.Equals(alg, AlgorithmNames.DigitalSignature.None, StringComparison.Ordinal)
-            || !AlgorithmCollectionProvider.Collection.TryGetSignatureAlgorithm(
-                alg,
-                out var signatureAlgorithm
-            )
-            || !OwnsAlgorithm(signatureAlgorithm)
-        )
+        // The 'alg' header selects which handler owns the assertion; no key family's list holds 'none' (RFC 7518 §3.6).
+        if (!UnverifiedJwt.TryReadAlgorithm(assertion, out var alg) || !OwnsAlgorithm(alg))
         {
             // Unknown, 'none', or a different key family; let the sibling handler (or none) own it.
             return ClientAuthenticationResult.Undefined;
@@ -315,6 +309,14 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
         );
 
         return new ClientAuthenticationResult(confidentialClient);
+    }
+
+    private bool OwnsAlgorithm(string alg)
+    {
+        var ownedAlgorithms = GetOwnedAlgorithms(AlgorithmCollectionProvider.Collection);
+        return ownedAlgorithms.Any(algorithm =>
+            string.Equals(algorithm.Name, alg, StringComparison.Ordinal)
+        );
     }
 
     private static IReadOnlyCollection<string> GetValidAudiences(OpenIdContext openIdContext)

@@ -6,7 +6,6 @@ using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose.Algorithms;
 using NCode.Jwt.Validation;
-using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
 
@@ -46,6 +45,7 @@ internal sealed class PrivateKeyJwtClientAuthenticationHandler(
         OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt;
 
     /// <inheritdoc />
-    protected override bool OwnsAlgorithm(SignatureAlgorithm algorithm) =>
-        algorithm.AcceptsOnly<AsymmetricSecretKey>();
+    protected override IReadOnlyList<SignatureAlgorithm> GetOwnedAlgorithms(
+        IAlgorithmCollection algorithms
+    ) => algorithms.GetAsymmetricSignatureAlgorithms();
 }

@@ -1,12 +1,11 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.Discovery.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Discovery.Handlers;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Discovery;
 
@@ -26,23 +25,20 @@ internal static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            var metadataHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverMetadataCommand>,
                 DefaultDiscoverMetadataHandler
             >();
-            serviceCollection.TryAddEnumerable(metadataHandler);
 
-            var scopesHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverMetadataCommand>,
                 DefaultDiscoverScopesHandler
             >();
-            serviceCollection.TryAddEnumerable(scopesHandler);
 
-            var sessionManagementHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverMetadataCommand>,
                 DefaultDiscoverSessionManagementHandler
             >();
-            serviceCollection.TryAddEnumerable(sessionManagementHandler);
         }
     }
 }

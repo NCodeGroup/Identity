@@ -1,12 +1,11 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Handlers;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.UserInfo;
 
@@ -24,23 +23,20 @@ internal static class DefaultRegistration
         {
             builder.AddEndpoint<DefaultUserInfoEndpointProvider>();
 
-            var claimsHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetUserInfoClaimsCommand>,
                 DefaultGetUserInfoClaimsHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(claimsHandler);
 
-            var requestedClaimsHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetUserInfoClaimsCommand>,
                 DefaultGetRequestedUserInfoClaimsHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(requestedClaimsHandler);
 
-            var metadataClaimsHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetUserInfoClaimsCommand>,
                 DefaultGetUserInfoMetadataClaimsHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(metadataClaimsHandler);
         }
     }
 }

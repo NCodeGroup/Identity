@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
@@ -11,6 +10,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession;
 
@@ -34,11 +34,10 @@ internal static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            var continueProvider = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IContinueProvider,
                 DefaultEndSessionContinueProvider
             >();
-            serviceCollection.TryAddEnumerable(continueProvider);
 
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<LoadEndSessionRequestCommand, IEndSessionRequest>,

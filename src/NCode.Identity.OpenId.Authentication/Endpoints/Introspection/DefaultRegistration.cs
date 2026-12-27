@@ -1,14 +1,13 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.Introspection.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Introspection.Handlers;
 using NCode.Identity.OpenId.Authentication.Endpoints.Introspection.Messages;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Introspection;
 
@@ -28,11 +27,10 @@ internal static class DefaultRegistration
 
             builder.AddMessageFactory<TokenIntrospectionRequest>();
 
-            var introspectHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<IntrospectTokenCommand>,
                 DefaultIntrospectTokenHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(introspectHandler);
         }
     }
 }

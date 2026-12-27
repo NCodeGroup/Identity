@@ -490,8 +490,8 @@ internal static class SecretProtectionFormat
     // number of bytes written.
     private static int WriteLengthPrefixed(Span<byte> destination, ReadOnlySpan<char> value)
     {
-        var byteCount = LengthPrefixed.GetByteCount(value);
-        EnsureCapacity(destination, byteCount);
+        var framedLength = LengthPrefixed.GetByteCount(value);
+        EnsureCapacity(destination, framedLength);
 
         var writer = destination.GetFixedBufferWriter();
         return LengthPrefixed.Write(value, ref writer);

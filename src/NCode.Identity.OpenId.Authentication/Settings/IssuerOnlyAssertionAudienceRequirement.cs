@@ -1,10 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using NCode.Identity.OpenId.Errors;
-using NCode.Jose;
-using NCode.Jose.Json;
+using NCode.Jwt.Claims;
 
 namespace NCode.Identity.OpenId.Settings;
 
@@ -22,7 +20,7 @@ internal sealed class IssuerOnlyAssertionAudienceRequirement
     )
     {
         var issuer = context.OpenIdContext.Tenant.Issuer;
-        var audiences = GetAudiences(context.AssertionPayload);
+        var audiences = context.AssertionPayload.GetAudiences();
 
         if (
             audiences.Count == 0
@@ -38,30 +36,5 @@ internal sealed class IssuerOnlyAssertionAudienceRequirement
         }
 
         return ValueTask.CompletedTask;
-    }
-
-    private static List<string> GetAudiences(JsonElement payload)
-    {
-        if (!payload.TryGetProperty(JoseClaimNames.Payload.Aud, out var aud))
-            return [];
-
-        switch (aud.ValueKind)
-        {
-            case JsonValueKind.String:
-                return aud.GetString() is { Length: > 0 } single ? [single] : [];
-
-            case JsonValueKind.Array:
-                var arrayLength = aud.GetArrayLength();
-                var list = new List<string>(arrayLength);
-                foreach (var item in aud.EnumerateArray())
-                {
-                    if (item.TryGetValue<string>(out var value) && value is { Length: > 0 })
-                        list.Add(value);
-                }
-                return list;
-
-            default:
-                return [];
-        }
     }
 }

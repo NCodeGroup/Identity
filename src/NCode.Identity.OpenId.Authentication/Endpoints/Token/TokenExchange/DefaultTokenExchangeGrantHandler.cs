@@ -21,6 +21,7 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Jose;
 using NCode.Jose.Json;
 using NCode.Jose.Time;
+using NCode.Jwt.Claims;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 
@@ -492,8 +493,8 @@ internal class DefaultTokenExchangeGrantHandler(
 
         // Otherwise default to the subject token's scopes, intersected with what this client is allowed, so an exchange
         // can never widen the requester's authority beyond its own grants (secure downscoping default).
-        var subjectScopes = GetScopeClaim(subjectPayload);
-        if (subjectScopes.Length == 0)
+        var subjectScopes = subjectPayload.GetScopes();
+        if (subjectScopes.Count == 0)
         {
             return [];
         }
@@ -636,7 +637,8 @@ internal class DefaultTokenExchangeGrantHandler(
             return true;
         }
 
-        return GetAudiences(payload).Contains(openIdClient.ClientId, StringComparer.Ordinal);
+        var audiences = payload.GetAudiences();
+        return audiences.Contains(openIdClient.ClientId, StringComparer.Ordinal);
     }
 
     private static bool IsSupportedRequestedTokenType(string requestedTokenType) =>
@@ -660,41 +662,4 @@ internal class DefaultTokenExchangeGrantHandler(
         payload.TryGetPropertyNumericDate(JoseClaimNames.Payload.AuthTime, out var authTime)
             ? authTime
             : null;
-
-    private static List<string> GetAudiences(JsonElement payload)
-    {
-        var audiences = new List<string>();
-        if (!payload.TryGetProperty(JoseClaimNames.Payload.Aud, out var aud))
-        {
-            return audiences;
-        }
-
-        if (aud.TryGetValue<string>(out var single))
-        {
-            audiences.Add(single);
-        }
-        else if (aud.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var element in aud.EnumerateArray())
-            {
-                if (element.TryGetValue<string>(out var value))
-                {
-                    audiences.Add(value);
-                }
-            }
-        }
-
-        return audiences;
-    }
-
-    private static string[] GetScopeClaim(JsonElement payload)
-    {
-        var scope = payload.GetStringOrNull(JoseClaimNames.Payload.Scope);
-        return string.IsNullOrEmpty(scope)
-            ? []
-            : scope.Split(
-                OpenIdProtocol.ParameterSeparatorChar,
-                StringSplitOptions.RemoveEmptyEntries
-            );
-    }
 }

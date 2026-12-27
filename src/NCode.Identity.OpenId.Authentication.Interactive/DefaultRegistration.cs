@@ -243,23 +243,20 @@ public static class DefaultRegistration
 
             // ValidateOnStart materializes the options as the host starts, so a strict-binding failure stops the host
             // before it accepts traffic (ADR-1137).
-            var optionsBuilder = serviceCollection
-                .AddOptions<InteractiveAuthenticationOptions>()
-                .Configure(options => section.BindStrictly(options));
+            var optionsBuilder =
+                serviceCollection.AddStrictOptions<InteractiveAuthenticationOptions>(section);
 
             if (configureOptions is not null)
             {
                 optionsBuilder.Configure(configureOptions);
             }
 
-            optionsBuilder
-                .PostConfigure(options =>
-                    options.BundleRootPath = ResolveBundleRootPath(
-                        options.BundleRootPath,
-                        hostEnvironment.ContentRootPath
-                    )
+            optionsBuilder.PostConfigure(options =>
+                options.BundleRootPath = ResolveBundleRootPath(
+                    options.BundleRootPath,
+                    hostEnvironment.ContentRootPath
                 )
-                .ValidateOnStart();
+            );
 
             serviceCollection.TryAddSingleton(static serviceProvider =>
             {
@@ -290,11 +287,10 @@ public static class DefaultRegistration
 
             OrderUiLocales(serviceCollection);
 
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<InteractiveAuthenticationOptions>,
+            serviceCollection.AddOptionsValidator<
+                InteractiveAuthenticationOptions,
                 InteractiveAuthenticationOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
 
             serviceCollection.TryAddSingleton<InteractiveLocaleSelector>();
 
@@ -324,19 +320,17 @@ public static class DefaultRegistration
             >();
 
             // The branding settings join the descriptor catalog only where the surface that shows them is registered.
-            var settingDescriptorDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 InteractiveSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(settingDescriptorDataSource);
 
             // The content-negotiation seam in OpenIdResult selects this formatter when an interactive browser
             // explicitly requests text/html, rendering a non-redirectable authorization error as a styled HTML page.
-            var errorResponseFormatter = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdResponseFormatter,
                 InteractiveOpenIdErrorResponseFormatter
             >();
-            serviceCollection.TryAddEnumerable(errorResponseFormatter);
 
             // The surface's endpoints flow through the same MapEndpointGroups discovery as every other endpoint.
             builder.AddEndpointGroup<InteractiveAuthenticationEndpointGroup>();

@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Usage;
@@ -17,11 +16,10 @@ internal static class DefaultRegistration
             var serviceCollection = builder.ServiceCollection;
 
             serviceCollection.AddOptions<TenantUsageOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<TenantUsageOptions>,
+            serviceCollection.AddOptionsValidator<
+                TenantUsageOptions,
                 TenantUsageOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<DefaultTenantUsageRecorder>();
             serviceCollection.TryAddSingleton<ITenantUsageRecorder>(serviceProvider =>

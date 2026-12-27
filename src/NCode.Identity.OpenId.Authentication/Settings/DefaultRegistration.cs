@@ -1,8 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -27,24 +25,18 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var clientSettingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultClientSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(clientSettingDataSource);
 
             // The FAPI 2.0 and FAPI 1.0 Advanced security profiles; the catalog (Core) resolves them from this strategy
             // collection.
-            var fapi2Profile = ServiceDescriptor.Singleton<
-                ISecurityProfile,
-                Fapi2SecurityProfile
-            >();
-            serviceCollection.TryAddEnumerable(fapi2Profile);
-            var fapi1Profile = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<ISecurityProfile, Fapi2SecurityProfile>();
+            serviceCollection.TryAddEnumerableSingleton<
                 ISecurityProfile,
                 Fapi1AdvancedSecurityProfile
             >();
-            serviceCollection.TryAddEnumerable(fapi1Profile);
 
             return builder;
         }

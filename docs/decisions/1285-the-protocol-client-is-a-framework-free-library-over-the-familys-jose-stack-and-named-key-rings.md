@@ -130,6 +130,17 @@ configuration. No package of the client references an ASP.NET Core shared framew
   casts.
 - **Typing `ProviderHttpResponse.StatusCode` as `HttpStatusCode`.** Rejected: the public `ProtocolError.StatusCode` is an
   `int`, so the value would cast straight back.
+- **NCode.Jose.Discovery's provider metadata and key set sources for discovery, the key set and their caching.** Not
+  chosen while two gaps stand. The package creates a source only for a name the host registers when it starts, and its
+  source factory is internal, while this client takes its authority from each call's `ClientRegistration` (decision 3),
+  so the issuers it serves are named at run time ([NCodeGroup/Jose#568](https://github.com/NCodeGroup/Jose/issues/568)).
+  The package fetches only `https`
+  ([NCodeGroup/Jose ADR-1615](https://github.com/NCodeGroup/Jose/blob/v1.2.0/docs/decisions/1615-a-discovery-fetch-is-https-only-follows-no-redirect-reaches-only-vetted-addresses-and-is-bounded-by-polly-core.md)
+  decision 1), while this client reaches the in-process OP over loopback `http` in tests (decision 5)
+  ([NCodeGroup/Jose#569](https://github.com/NCodeGroup/Jose/issues/569)). The client keeps its own
+  `DefaultProviderMetadataResolver`, `DefaultProviderKeySetResolver`, `ProviderKeySetImporter` and `RefreshingCache`
+  (decisions 6 to 8) until the package closes both gaps, and the replacement is then a story of its own
+  ([#1134](https://github.com/NCodeGroup/Identity/issues/1134)).
 - **The chosen option:** a framework-free library on the family's JOSE stack, with credentials from named key rings.
 
 ## Consequences
@@ -161,6 +172,10 @@ configuration. No package of the client references an ASP.NET Core shared framew
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): open vocabularies
 - [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md):
   JWT validation policy
+- [NCodeGroup/Jose ADR-1614](https://github.com/NCodeGroup/Jose/blob/v1.2.0/docs/decisions/1614-remote-key-sets-and-provider-metadata-are-the-package-pair-ncode-jose-discovery-which-fetches-through-ihttpclientfactory.md)
+  and
+  [NCodeGroup/Jose ADR-1615](https://github.com/NCodeGroup/Jose/blob/v1.2.0/docs/decisions/1615-a-discovery-fetch-is-https-only-follows-no-redirect-reaches-only-vetted-addresses-and-is-bounded-by-polly-core.md):
+  NCode.Jose.Discovery's sources and its fetch rules
 - [ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md): metrics
 - [ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md): ID-token
   validation

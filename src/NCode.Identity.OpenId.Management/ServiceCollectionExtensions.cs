@@ -5,7 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Management;
 
@@ -27,8 +27,7 @@ public static class ServiceCollectionExtensions
         >()
             where THandler : class, IAuthorizationHandler
         {
-            var handlerDescriptor = ServiceDescriptor.Singleton<IAuthorizationHandler, THandler>();
-            serviceCollection.TryAddEnumerable(handlerDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IAuthorizationHandler, THandler>();
             return serviceCollection;
         }
     }

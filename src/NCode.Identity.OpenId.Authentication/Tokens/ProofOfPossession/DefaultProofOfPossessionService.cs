@@ -153,6 +153,7 @@ internal class DefaultProofOfPossessionService(
                     HttpUri = httpUri,
                     Settings = openIdContext.Tenant.SettingsProvider.Collection,
                     AccessToken = accessToken,
+                    ExpectedJwkThumbprint = confirmation.JwkThumbprint,
                 };
                 proofJwkThumbprint = await DPoPProofValidator.ValidateAsync(
                     openIdContext,

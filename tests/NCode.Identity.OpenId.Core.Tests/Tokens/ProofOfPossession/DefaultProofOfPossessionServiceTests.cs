@@ -420,7 +420,9 @@ public class DefaultProofOfPossessionServiceTests : BaseTests
                 x.ValidateAsync(
                     MockContext.Object,
                     It.Is<DPoPProofValidationRequest>(r =>
-                        r.ProofJwt == "proof-jwt" && r.AccessToken == "access-token"
+                        r.ProofJwt == "proof-jwt"
+                        && r.AccessToken == "access-token"
+                        && r.ExpectedJwkThumbprint == "jkt-1"
                     ),
                     It.IsAny<CancellationToken>()
                 )

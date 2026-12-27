@@ -38,15 +38,14 @@ internal static class DefaultRegistration
                 DefaultAuthorizationCodeService
             >();
 
-            // Sender-constrained tokens (DPoP — RFC 9449, mutual-TLS — RFC 8705). The nonce and replay stores record
-            // through the coordination primitives, which the composition root registers (AddIdentityCoordination).
+            // Sender-constrained tokens (DPoP — RFC 9449, mutual-TLS — RFC 8705). The proof's nonce and replay state
+            // lives in NCode.Jose's partitioned seams, which the composition root implements over the coordination
+            // primitives (AddIdentityCoordination).
             serviceCollection.TryAddSingleton<
                 IProofOfPossessionService,
                 DefaultProofOfPossessionService
             >();
             serviceCollection.TryAddSingleton<IDPoPProofValidator, DefaultDPoPProofValidator>();
-            serviceCollection.TryAddSingleton<IDPoPProofReplayCache, DefaultDPoPProofReplayCache>();
-            serviceCollection.TryAddSingleton<IDPoPNonceService, DefaultDPoPNonceService>();
 
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<

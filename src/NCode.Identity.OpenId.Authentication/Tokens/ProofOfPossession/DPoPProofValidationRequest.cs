@@ -37,4 +37,10 @@ internal readonly record struct DPoPProofValidationRequest
     /// resource, or <see langword="null"/> at the token endpoint (where no <c>ath</c> is expected).
     /// </summary>
     public string? AccessToken { get; init; }
+
+    /// <summary>
+    /// Gets the RFC 7638 JWK thumbprint the request is bound to, such as the <c>cnf.jkt</c> of the access token
+    /// presented at a protected resource, or <see langword="null"/> when the request is bound to no key.
+    /// </summary>
+    public string? ExpectedJwkThumbprint { get; init; }
 }

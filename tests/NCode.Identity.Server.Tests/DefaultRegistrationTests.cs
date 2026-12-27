@@ -24,6 +24,8 @@ using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Settings;
+using NCode.Jose.DPoP;
+using NCode.Jose.Replay;
 using NCode.LiveCollections;
 using NCode.Mediator;
 using NCode.Secrets.RemoteKeys;
@@ -201,11 +203,17 @@ public sealed class DefaultRegistrationTests : BaseTests
     [Fact]
     public void AddIdentityServer_ResolvesTheSingleUseStoresOverTheHostCoordination()
     {
-        // The DPoP and client-assertion stores record through the coordination primitives the host composes.
+        // The DPoP nonce service and the replay cache record through the coordination primitives the host composes.
         using var host = BuildHost([]);
 
-        Assert.NotNull(host.Services.GetRequiredService<IDPoPNonceService>());
-        Assert.NotNull(host.Services.GetRequiredService<IDPoPProofReplayCache>());
+        const string coordinationAssembly = "NCode.Identity.Coordination";
+        var nonceService = host.Services.GetRequiredService<IDPoPNonceService>();
+        var nonceServiceAssembly = nonceService.GetType().Assembly.GetName().Name;
+        var replayCache = host.Services.GetRequiredService<IReplayCache>();
+        var replayCacheAssembly = replayCache.GetType().Assembly.GetName().Name;
+
+        Assert.Equal(coordinationAssembly, nonceServiceAssembly);
+        Assert.Equal(coordinationAssembly, replayCacheAssembly);
         Assert.NotNull(host.Services.GetRequiredService<IClientAssertionReplayCache>());
     }
 

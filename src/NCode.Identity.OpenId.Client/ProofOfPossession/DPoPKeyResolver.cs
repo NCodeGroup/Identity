@@ -133,8 +133,7 @@ internal class DPoPKeyResolver(
     }
 
     private string? ComputeThumbprint(SecretKey key) =>
-        JsonWebKeyProjectionCatalog.TryGet(key.KeyType, out var projection)
-        && projection.ExportPublicKey(key) is { } jwk
+        JsonWebKeyProjectionCatalog.TryExportPublicKey(key, out var jwk)
             ? jwk.ComputeThumbprint()
             : null;
 

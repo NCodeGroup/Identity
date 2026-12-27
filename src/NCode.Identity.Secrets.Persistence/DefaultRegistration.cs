@@ -4,7 +4,6 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
@@ -60,35 +59,30 @@ public static class DefaultRegistration
                 ISecretVerifierSchemeCatalog,
                 DefaultSecretVerifierSchemeCatalog
             >();
-            var sha256SecretVerifierScheme = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ISecretVerifierScheme,
                 Sha256SecretVerifierScheme
             >();
-            serviceCollection.TryAddEnumerable(sha256SecretVerifierScheme);
-            var pbkdf2SecretVerifierScheme = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ISecretVerifierScheme,
                 Pbkdf2SecretVerifierScheme
             >();
-            serviceCollection.TryAddEnumerable(pbkdf2SecretVerifierScheme);
             serviceCollection.TryAddSingleton<
                 ISecretVerificationGate,
                 DefaultSecretVerificationGate
             >();
-            var sharedSecretVerifierOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SharedSecretVerifierOptions>,
+            serviceCollection.AddOptionsValidator<
+                SharedSecretVerifierOptions,
                 SharedSecretVerifierOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(sharedSecretVerifierOptionsValidator);
-            var pbkdf2SecretVerifierOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<Pbkdf2SecretVerifierOptions>,
+            serviceCollection.AddOptionsValidator<
+                Pbkdf2SecretVerifierOptions,
                 Pbkdf2SecretVerifierOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(pbkdf2SecretVerifierOptionsValidator);
-            var secretVerificationGateOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SecretVerificationGateOptions>,
+            serviceCollection.AddOptionsValidator<
+                SecretVerificationGateOptions,
                 SecretVerificationGateOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(secretVerificationGateOptionsValidator);
             serviceCollection.AddOptions<SharedSecretVerifierOptions>().ValidateOnStart();
             serviceCollection.AddOptions<Pbkdf2SecretVerifierOptions>().ValidateOnStart();
             serviceCollection.AddOptions<SecretVerificationGateOptions>().ValidateOnStart();
@@ -171,13 +165,8 @@ public static class DefaultRegistration
 
             // Secret protection
             serviceCollection.TryAddSingleton(TimeProvider.System);
-            var ephemeralKeyWrapper = ServiceDescriptor.Singleton<
-                IKeyWrapper,
-                EphemeralKeyWrapper
-            >();
-            serviceCollection.TryAddEnumerable(ephemeralKeyWrapper);
-            var localKeyWrapper = ServiceDescriptor.Singleton<IKeyWrapper, LocalKeyWrapper>();
-            serviceCollection.TryAddEnumerable(localKeyWrapper);
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, EphemeralKeyWrapper>();
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, LocalKeyWrapper>();
             serviceCollection.TryAddSingleton<IKeyWrapperCatalog, DefaultKeyWrapperCatalog>();
             serviceCollection.TryAddSingleton<IRecoveryKeyWrapper, RecoveryKeyWrapper>();
             serviceCollection.TryAddSingleton<MasterKeyFactory>();
@@ -194,26 +183,22 @@ public static class DefaultRegistration
                 INearestOwnerRootKeyResolver,
                 DefaultNearestOwnerRootKeyResolver
             >();
-            var platformOwnerRootKeyPolicy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOwnerRootKeyPolicy,
                 PlatformOwnerRootKeyPolicy
             >();
-            serviceCollection.TryAddEnumerable(platformOwnerRootKeyPolicy);
-            var masterKeyOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SecretProtectionOptions>,
+            serviceCollection.AddOptionsValidator<
+                SecretProtectionOptions,
                 MasterKeyOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(masterKeyOptionsValidator);
-            var remoteKeyOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SecretProtectionOptions>,
+            serviceCollection.AddOptionsValidator<
+                SecretProtectionOptions,
                 RemoteKeyOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(remoteKeyOptionsValidator);
-            var ownerRootKeyOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SecretProtectionOptions>,
+            serviceCollection.AddOptionsValidator<
+                SecretProtectionOptions,
                 OwnerRootKeyOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(ownerRootKeyOptionsValidator);
             serviceCollection.AddOptions<SecretProtectionOptions>();
             serviceCollection.AddOptions<LocalKeyWrapperOptions>();
 

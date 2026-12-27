@@ -80,11 +80,7 @@ public static class DefaultRegistration
                 DefaultAzureKeyVaultKeyAccessClientFactory
             >();
 
-            var keyWrapperDescriptor = ServiceDescriptor.Singleton<
-                IKeyWrapper,
-                AzureKeyVaultKeyWrapper
-            >();
-            serviceCollection.TryAddEnumerable(keyWrapperDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, AzureKeyVaultKeyWrapper>();
 
             return builder;
         }

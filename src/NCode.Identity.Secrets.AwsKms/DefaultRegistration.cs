@@ -58,18 +58,16 @@ public static class DefaultRegistration
                 .ValidateOnStart();
 
             // A key that a caller names stays in the cloud regions the composition names for the deployment's keys.
-            var residencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<AwsKmsKeyWrapperOptions>,
                 AwsKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(residencyDescriptor);
 
             // The provider creates keys only in the cloud regions the composition names for the deployment's keys.
-            var providerResidencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<AwsKmsRemoteKeyProviderOptions>,
                 AwsKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(providerResidencyDescriptor);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<IAwsKmsClientFactory, DefaultAwsKmsClientFactory>();
@@ -78,8 +76,7 @@ public static class DefaultRegistration
                 DefaultAwsKmsKeyAccessClientFactory
             >();
 
-            var keyWrapperDescriptor = ServiceDescriptor.Singleton<IKeyWrapper, AwsKmsKeyWrapper>();
-            serviceCollection.TryAddEnumerable(keyWrapperDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, AwsKmsKeyWrapper>();
 
             return builder;
         }

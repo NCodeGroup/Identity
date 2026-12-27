@@ -78,15 +78,11 @@ internal sealed class DefaultSetupTokenService(
     /// </summary>
     /// <returns>The base64url text, without padding, of <see cref="GeneratedTokenByteLength"/> random bytes, which are
     /// rented as sensitive and zeroed.</returns>
-    private static string GenerateToken()
-    {
-        using var owner = BufferFactory.RentRandom(
+    private static string GenerateToken() =>
+        BinaryTextEncoding.CreateRandomString(
             GeneratedTokenByteLength,
-            isSensitive: true,
-            out Span<byte> bytes
+            BinaryTextFormat.Base64UrlStrict
         );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
 
     /// <inheritdoc />
     public async ValueTask EnsureTokenAsync(CancellationToken cancellationToken)

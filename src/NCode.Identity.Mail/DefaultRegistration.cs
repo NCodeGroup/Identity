@@ -38,11 +38,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<IMailTransport, UnconfiguredMailTransport>();
 
             // Mail delivery runs as a retryable dispatch job; the handler hands the message to the transport.
-            var deliveryJobHandler = ServiceDescriptor.Scoped<
+            serviceCollection.TryAddEnumerableScoped<
                 IDispatchJobHandler<MailDeliveryJob>,
                 MailDeliveryJobHandler
             >();
-            serviceCollection.TryAddEnumerable(deliveryJobHandler);
 
             return serviceCollection.NewBuilder<MailLibrary>();
         }

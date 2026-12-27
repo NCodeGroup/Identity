@@ -4,7 +4,6 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch.InProcess;
 using NCode.Identity.Dispatch.Options;
 using NCode.Registration;
@@ -46,11 +45,10 @@ public static class DispatchLibraryRegistration
             if (configureOptions is not null)
                 optionsBuilder.Configure(configureOptions);
 
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<InProcessJobDispatcherOptions>,
+            serviceCollection.AddOptionsValidator<
+                InProcessJobDispatcherOptions,
                 InProcessJobDispatcherOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection.TryAddSingleton<InProcessJobQueue>();
             serviceCollection.TryAddSingleton<IJobDispatcher, DefaultInProcessJobDispatcher>();
@@ -71,8 +69,7 @@ public static class DispatchLibraryRegistration
             where TJob : class, IDispatchJob
             where THandler : class, IDispatchJobHandler<TJob>
         {
-            var handlerDescriptor = ServiceDescriptor.Scoped<IDispatchJobHandler<TJob>, THandler>();
-            builder.ServiceCollection.TryAddEnumerable(handlerDescriptor);
+            builder.ServiceCollection.TryAddEnumerableScoped<IDispatchJobHandler<TJob>, THandler>();
 
             return builder;
         }

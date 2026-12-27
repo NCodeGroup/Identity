@@ -29,8 +29,7 @@ public static class EventLibraryRegistration
             where TEvent : IEvent
             where THandler : class, IEventHandler<TEvent>
         {
-            var handlerDescriptor = ServiceDescriptor.Scoped<IEventHandler<TEvent>, THandler>();
-            builder.ServiceCollection.TryAddEnumerable(handlerDescriptor);
+            builder.ServiceCollection.TryAddEnumerableScoped<IEventHandler<TEvent>, THandler>();
 
             return builder;
         }

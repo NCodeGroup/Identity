@@ -41,29 +41,25 @@ public static class DefaultRegistration
                 serviceProvider.GetRequiredService<DefaultEventPublisher>()
             );
 
-            var loggingDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IEventHandler<IEvent>,
                 DefaultEventLoggingHandler
             >();
-            serviceCollection.TryAddEnumerable(loggingDescriptor);
 
-            var metricsDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IEventHandler<IEvent>,
                 DefaultEventMetricsHandler
             >();
-            serviceCollection.TryAddEnumerable(metricsDescriptor);
 
-            var tracingDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IEventHandler<IEvent>,
                 DefaultEventTracingHandler
             >();
-            serviceCollection.TryAddEnumerable(tracingDescriptor);
 
-            var auditLoggingDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IEventHandler<IAuditEvent>,
                 DefaultAuditLoggingHandler
             >();
-            serviceCollection.TryAddEnumerable(auditLoggingDescriptor);
 
             return newBuilder;
         }

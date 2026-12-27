@@ -20,8 +20,6 @@ namespace NCode.Identity.OpenId.Core.Tests.Tokens.Handlers;
 
 public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
 {
-    private const string ClientId = "client-1";
-
     private static DateTimeOffset CreatedWhen { get; } =
         DateTimeOffset.Parse("2025-01-01T00:00:00Z", CultureInfo.InvariantCulture);
 
@@ -51,11 +49,9 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
         var mockClient = CreateStrictMock<OpenIdClient>();
         var mockSigAlg = CreateStrictMock<SignatureAlgorithm>();
 
-        mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
         mockSigAlg
             .Setup(x => x.GetTokenHashFunction(It.IsAny<SecretKey>(), out tokenHashSizeBytes))
-            .Returns(tokenHashFunction ?? sha256)
-            .Verifiable();
+            .Returns(tokenHashFunction ?? sha256);
 
         var signingCredentials = new JoseSigningCredentials(SecretKey: null!, mockSigAlg.Object);
         var tokenContext = new SecurityTokenContext(
@@ -102,51 +98,51 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
     #region HandleAsync Tests
 
     [Fact]
-    public async Task HandleAsync_Always_PopulatesAzpButNotTidOrClientId()
-    {
-        var (command, payloadClaims) = CreateCommand(CreateTokenRequest());
-
-        await Handler.HandleAsync(command, CancellationToken.None);
-
-        // 'tid' and 'client_id' are access-token claims (RFC 9068), not ID-token claims; only 'azp' identifies the
-        // client in the ID token (OIDC Core §2).
-        Assert.Equal(ClientId, payloadClaims[JoseClaimNames.Payload.Azp]);
-        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Tid));
-        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.ClientId));
-        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Nonce));
-        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.CHash));
-    }
-
-    [Fact]
-    public async Task HandleAsync_WhenNoncePresent_SetsNonce()
-    {
-        var (command, payloadClaims) = CreateCommand(CreateTokenRequest(nonce: "nonce-value"));
-
-        await Handler.HandleAsync(command, CancellationToken.None);
-
-        Assert.Equal("nonce-value", payloadClaims[JoseClaimNames.Payload.Nonce]);
-    }
-
-    [Fact]
-    public async Task HandleAsync_WhenCodeTokenState_SetsParameterHashes()
+    public async Task HandleAsync_Always_WritesNoClaimTheBuilderWrites()
     {
         var (command, payloadClaims) = CreateCommand(
             CreateTokenRequest(
+                nonce: "nonce-value",
                 authorizationCode: "auth-code",
-                accessToken: "access-token",
-                state: "state-value"
+                accessToken: "access-token"
             )
         );
 
         await Handler.HandleAsync(command, CancellationToken.None);
 
-        Assert.True(payloadClaims.ContainsKey(JoseClaimNames.Payload.CHash));
-        Assert.True(payloadClaims.ContainsKey(JoseClaimNames.Payload.AtHash));
+        // 'tid' and 'client_id' are access-token claims (RFC 9068), not ID-token claims; the builder writes 'azp',
+        // 'nonce', 'c_hash', 'at_hash' and 'sid'.
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Azp));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Tid));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.ClientId));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Nonce));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.CHash));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.AtHash));
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.Sid));
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenState_SetsStateHash()
+    {
+        var (command, payloadClaims) = CreateCommand(CreateTokenRequest(state: "state-value"));
+
+        await Handler.HandleAsync(command, CancellationToken.None);
+
         Assert.True(payloadClaims.ContainsKey(JoseClaimNames.Payload.SHash));
     }
 
     [Fact]
-    public async Task HandleAsync_WhenAccessToken_UsesAlgorithmTokenHashFunction()
+    public async Task HandleAsync_WhenNoState_SetsNoStateHash()
+    {
+        var (command, payloadClaims) = CreateCommand(CreateTokenRequest());
+
+        await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.False(payloadClaims.ContainsKey(JoseClaimNames.Payload.SHash));
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenState_UsesAlgorithmTokenHashFunction()
     {
         HashFunction fake = (
             ReadOnlySpan<byte> source,
@@ -160,14 +156,14 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
         };
 
         var (command, payloadClaims) = CreateCommand(
-            CreateTokenRequest(accessToken: "access-token"),
+            CreateTokenRequest(state: "state-value"),
             fake,
             tokenHashSizeBytes: 4
         );
 
         await Handler.HandleAsync(command, CancellationToken.None);
 
-        Assert.Equal("AQE", payloadClaims[JoseClaimNames.Payload.AtHash]);
+        Assert.Equal("AQE", payloadClaims[JoseClaimNames.Payload.SHash]);
     }
 
     #endregion

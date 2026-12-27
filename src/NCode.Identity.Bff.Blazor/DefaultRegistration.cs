@@ -51,11 +51,7 @@ public static class DefaultRegistration
                 BffAuthenticationStateProvider
             >();
 
-            var circuitHandlerDescriptor = ServiceDescriptor.Scoped<
-                CircuitHandler,
-                BffCircuitHandler
-            >();
-            serviceCollection.TryAddEnumerable(circuitHandlerDescriptor);
+            serviceCollection.TryAddEnumerableScoped<CircuitHandler, BffCircuitHandler>();
 
             return newBuilder;
         }

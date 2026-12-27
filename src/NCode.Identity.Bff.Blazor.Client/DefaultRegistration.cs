@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Bff.Blazor.Client.Options;
 using NCode.Registration;
 
@@ -45,11 +44,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton(TimeProvider.System);
 
             serviceCollection.AddOptions<BffBlazorClientOptions>();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<BffBlazorClientOptions>,
+            serviceCollection.AddOptionsValidator<
+                BffBlazorClientOptions,
                 BffBlazorClientOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection.AddAuthorizationCore();
             serviceCollection.AddCascadingAuthenticationState();

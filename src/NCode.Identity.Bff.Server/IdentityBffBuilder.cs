@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Events;
@@ -77,11 +76,7 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
 
         // Only the composition root knows both the BFF and the protocol client, so it checks the lease against the
         // client's request timeout (ADR-1291).
-        var startupCheckDescriptor = ServiceDescriptor.Singleton<
-            IHostedService,
-            BffRefreshLeaseStartupCheck
-        >();
-        serviceCollection.TryAddEnumerable(startupCheckDescriptor);
+        serviceCollection.TryAddEnumerableSingleton<IHostedService, BffRefreshLeaseStartupCheck>();
     }
 
     /// <inheritdoc />

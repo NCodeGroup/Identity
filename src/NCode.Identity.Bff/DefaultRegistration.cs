@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Auditing;
 using NCode.Identity.Bff.Authentication;
@@ -71,11 +70,7 @@ public static class DefaultRegistration
             var localDevelopmentMode = new LocalDevelopmentMode(false);
             serviceCollection.TryAddSingleton(localDevelopmentMode);
             serviceCollection.AddOptions<BffOptions>().ValidateOnStart();
-            var bffOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<BffOptions>,
-                BffOptionsValidator
-            >();
-            serviceCollection.TryAddEnumerable(bffOptionsValidator);
+            serviceCollection.AddOptionsValidator<BffOptions, BffOptionsValidator>();
 
             serviceCollection.AddAntiforgery(options =>
             {
@@ -86,43 +81,34 @@ public static class DefaultRegistration
                 options.Cookie.HttpOnly = true;
             });
             serviceCollection.AddOptions<AntiforgeryOptions>().ValidateOnStart();
-            var antiforgeryCookieValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<AntiforgeryOptions>,
+            serviceCollection.AddOptionsValidator<
+                AntiforgeryOptions,
                 BffAntiforgeryCookieValidator
             >();
-            serviceCollection.TryAddEnumerable(antiforgeryCookieValidator);
 
             // The BFF's instruments are created through the IMeterFactory (ADR-1197).
             serviceCollection.AddMetrics();
             serviceCollection.TryAddSingleton<BffMetrics>();
 
             serviceCollection.AddRouting();
-            var hostFrontendSelector = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffFrontendSelector,
                 HostBffFrontendSelector
             >();
-            serviceCollection.TryAddEnumerable(hostFrontendSelector);
-            var pathFrontendSelector = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffFrontendSelector,
                 PathBffFrontendSelector
             >();
-            serviceCollection.TryAddEnumerable(pathFrontendSelector);
             serviceCollection.TryAddSingleton<BffFrontendCatalog>();
             serviceCollection.TryAddSingleton<IBffOptionsAccessor>(serviceProvider =>
                 serviceProvider.GetRequiredService<BffFrontendCatalog>()
             );
-            var clientAuthenticationCheck = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffFrontendSetCheck,
                 BffClientAuthenticationCheck
             >();
-            serviceCollection.TryAddEnumerable(clientAuthenticationCheck);
-            var keyRingCheck = ServiceDescriptor.Singleton<IBffFrontendSetCheck, BffKeyRingCheck>();
-            serviceCollection.TryAddEnumerable(keyRingCheck);
-            var frontendMatcherPolicy = ServiceDescriptor.Singleton<
-                MatcherPolicy,
-                BffFrontendMatcherPolicy
-            >();
-            serviceCollection.TryAddEnumerable(frontendMatcherPolicy);
+            serviceCollection.TryAddEnumerableSingleton<IBffFrontendSetCheck, BffKeyRingCheck>();
+            serviceCollection.TryAddEnumerableSingleton<MatcherPolicy, BffFrontendMatcherPolicy>();
 
             serviceCollection.TryAddSingleton<IBffSessionStore, DefaultBffSessionStore>();
             serviceCollection.TryAddSingleton<BffInstrumentedSessionStore>();
@@ -169,31 +155,26 @@ public static class DefaultRegistration
                 IBffExchangeTokenService,
                 DefaultBffExchangeTokenService
             >();
-            var userTokenRequirement = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffTokenRequirement,
                 BffUserTokenRequirement
             >();
-            serviceCollection.TryAddEnumerable(userTokenRequirement);
-            var clientTokenRequirement = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffTokenRequirement,
                 BffClientTokenRequirement
             >();
-            serviceCollection.TryAddEnumerable(clientTokenRequirement);
-            var userOrClientTokenRequirement = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffTokenRequirement,
                 BffUserOrClientTokenRequirement
             >();
-            serviceCollection.TryAddEnumerable(userOrClientTokenRequirement);
-            var exchangeTokenRequirement = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffTokenRequirement,
                 BffExchangeTokenRequirement
             >();
-            serviceCollection.TryAddEnumerable(exchangeTokenRequirement);
-            var noneTokenRequirement = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IBffTokenRequirement,
                 BffNoneTokenRequirement
             >();
-            serviceCollection.TryAddEnumerable(noneTokenRequirement);
             serviceCollection.TryAddSingleton<IBffTokenAccessor, DefaultBffTokenAccessor>();
 
             serviceCollection.AddHttpForwarder();

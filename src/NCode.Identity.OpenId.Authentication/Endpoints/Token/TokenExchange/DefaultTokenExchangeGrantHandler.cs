@@ -335,8 +335,8 @@ internal class DefaultTokenExchangeGrantHandler(
             return new DelegationResult(notIssuedToClientError, null, null);
         }
 
-        var subjectSub = GetStringClaim(subjectPayload, JoseClaimNames.Payload.Sub);
-        var actorSub = GetStringClaim(actorResult.Payload, JoseClaimNames.Payload.Sub);
+        var subjectSub = subjectPayload.GetStringOrNull(JoseClaimNames.Payload.Sub);
+        var actorSub = actorResult.Payload.GetStringOrNull(JoseClaimNames.Payload.Sub);
         if (string.IsNullOrEmpty(actorSub))
         {
             var noActorSubjectError = errorFactory
@@ -394,7 +394,7 @@ internal class DefaultTokenExchangeGrantHandler(
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
-        var mayActSub = GetStringClaim(mayAct, JoseClaimNames.Payload.Sub);
+        var mayActSub = mayAct.GetStringOrNull(JoseClaimNames.Payload.Sub);
         if (!string.Equals(mayActSub, actorSub, StringComparison.Ordinal))
         {
             return errorFactory
@@ -403,10 +403,10 @@ internal class DefaultTokenExchangeGrantHandler(
         }
 
         // When may_act pins a client_id, the actor_token must have been issued to that client.
-        var mayActClientId = GetStringClaim(mayAct, JoseClaimNames.Payload.ClientId);
+        var mayActClientId = mayAct.GetStringOrNull(JoseClaimNames.Payload.ClientId);
         if (!string.IsNullOrEmpty(mayActClientId))
         {
-            var actorClientId = GetStringClaim(actorPayload, JoseClaimNames.Payload.ClientId);
+            var actorClientId = actorPayload.GetStringOrNull(JoseClaimNames.Payload.ClientId);
             if (!string.Equals(mayActClientId, actorClientId, StringComparison.Ordinal))
             {
                 return errorFactory
@@ -416,7 +416,7 @@ internal class DefaultTokenExchangeGrantHandler(
         }
 
         // When may_act pins an issuer, it must match this tenant (self-issued tokens only in this implementation).
-        var mayActIssuer = GetStringClaim(mayAct, JoseClaimNames.Payload.Iss);
+        var mayActIssuer = mayAct.GetStringOrNull(JoseClaimNames.Payload.Iss);
         if (
             !string.IsNullOrEmpty(mayActIssuer)
             && !string.Equals(mayActIssuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal)
@@ -441,7 +441,7 @@ internal class DefaultTokenExchangeGrantHandler(
             [JoseClaimNames.Payload.Sub] = actorSub,
         };
 
-        var actorClientId = GetStringClaim(actorPayload, JoseClaimNames.Payload.ClientId);
+        var actorClientId = actorPayload.GetStringOrNull(JoseClaimNames.Payload.ClientId);
         if (!string.IsNullOrEmpty(actorClientId))
         {
             act[JoseClaimNames.Payload.ClientId] = actorClientId;
@@ -630,7 +630,7 @@ internal class DefaultTokenExchangeGrantHandler(
     {
         // The requester must be the client the presented token was issued to, or be named in the token's audience, so a
         // client cannot exchange a token that was never intended for it (RFC 8693; aligns with Keycloak).
-        var tokenClientId = GetStringClaim(payload, JoseClaimNames.Payload.ClientId);
+        var tokenClientId = payload.GetStringOrNull(JoseClaimNames.Payload.ClientId);
         if (string.Equals(tokenClientId, openIdClient.ClientId, StringComparison.Ordinal))
         {
             return true;
@@ -661,9 +661,6 @@ internal class DefaultTokenExchangeGrantHandler(
             ? authTime
             : null;
 
-    private static string? GetStringClaim(JsonElement element, string name) =>
-        element.TryGetPropertyValue<string>(name, out var value) ? value : null;
-
     private static List<string> GetAudiences(JsonElement payload)
     {
         var audiences = new List<string>();
@@ -692,7 +689,7 @@ internal class DefaultTokenExchangeGrantHandler(
 
     private static string[] GetScopeClaim(JsonElement payload)
     {
-        var scope = GetStringClaim(payload, JoseClaimNames.Payload.Scope);
+        var scope = payload.GetStringOrNull(JoseClaimNames.Payload.Scope);
         return string.IsNullOrEmpty(scope)
             ? []
             : scope.Split(

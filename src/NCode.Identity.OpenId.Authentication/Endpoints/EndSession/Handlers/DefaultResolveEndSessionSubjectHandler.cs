@@ -205,15 +205,12 @@ internal class DefaultResolveEndSessionSubjectHandler(
         }
 
         var payload = result.DecodedJwt.Payload;
-        var sid = GetString(payload, JoseClaimNames.Payload.Sid);
-        var clientId = GetString(payload, JoseClaimNames.Payload.Azp);
-        clientId ??= GetString(payload, JoseClaimNames.Payload.ClientId);
+        var sid = payload.GetStringOrNull(JoseClaimNames.Payload.Sid);
+        var clientId = payload.GetStringOrNull(JoseClaimNames.Payload.Azp);
+        clientId ??= payload.GetStringOrNull(JoseClaimNames.Payload.ClientId);
         clientId ??= GetAudience(payload);
         return new HintClaims(sid, clientId);
     }
-
-    private static string? GetString(JsonElement payload, string name) =>
-        payload.TryGetPropertyValue<string>(name, out var value) ? value : null;
 
     private static string? GetAudience(JsonElement payload)
     {

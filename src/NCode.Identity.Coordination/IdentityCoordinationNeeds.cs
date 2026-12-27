@@ -61,8 +61,7 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.tenant-transfer-key", Primitives.Record);
 
     /// <summary>
-    /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry, and that the lease that
-    /// retires the sessions of a removed frontend is created once and deleted only by its owner.
+    /// Gets the need that a session is updated by compare-and-swap, with a sliding expiry.
     /// </summary>
     public static FeatureRequirement Session { get; } =
         Linearizable("identity.session", Primitives.Record);
@@ -92,6 +91,13 @@ public static class IdentityCoordinationNeeds
     /// </summary>
     public static FeatureRequirement RefreshTokenLease { get; } =
         Linearizable("identity.refresh-token-lease", Primitives.Lease);
+
+    /// <summary>
+    /// Gets the need that one node at a time retires the sessions of a removed frontend, under a lease that expires on
+    /// its own and that only its holder releases.
+    /// </summary>
+    public static FeatureRequirement SessionRetirementLease { get; } =
+        Linearizable("identity.session-retirement-lease", Primitives.Lease);
 
     /// <summary>
     /// Gets the need that rate limits, daily quotas, the email codes sent and failed password and client authentication
@@ -163,6 +169,7 @@ public static class IdentityCoordinationNeeds
         SessionIndex,
         SessionWrite,
         RefreshTokenLease,
+        SessionRetirementLease,
         RateLimit,
         PeriodicPass,
         AuditStreamCreateGuard,

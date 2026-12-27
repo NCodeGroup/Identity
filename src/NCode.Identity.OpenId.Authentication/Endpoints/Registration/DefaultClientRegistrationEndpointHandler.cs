@@ -33,7 +33,6 @@ using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
 using NCode.Jose.JsonWebKeys;
-using NCode.Jwk;
 using NCode.Secrets.Keys;
 using NCode.Secrets.KeyTypes;
 
@@ -1340,16 +1339,12 @@ internal class DefaultClientRegistrationEndpointHandler(
     private static bool TryParseWithoutFragment(string value, [NotNullWhen(true)] out Uri? uri) =>
         AbsoluteUri.TryParse(value, out uri) && !value.Contains('#', StringComparison.Ordinal);
 
-    private static bool HasCertificate(JsonElement jwks) =>
-        jwks.TryGetProperty(JsonWebKeySetParameterNames.Keys, out var keys)
-        && keys.ValueKind == JsonValueKind.Array
-        && keys.EnumerateArray()
-            .Any(key =>
-                key.ValueKind == JsonValueKind.Object
-                && key.TryGetProperty(JsonWebKeyParameterNames.X509CertificateChain, out var x5c)
-                && x5c.ValueKind == JsonValueKind.Array
-                && x5c.GetArrayLength() > 0
-            );
+    private bool HasCertificate(JsonElement jwks) =>
+        JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
+            jwks,
+            JsonWebKeySetReadMode.Lenient,
+            out var keySet
+        ) && keySet.Keys.Any(key => key.X509CertificateChain is { Count: > 0 });
 
     private static IOpenIdError InvalidClientMetadata(
         IOpenIdErrorFactory errorFactory,

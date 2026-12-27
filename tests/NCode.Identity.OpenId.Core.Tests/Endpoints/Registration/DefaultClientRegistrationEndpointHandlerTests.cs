@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
@@ -26,6 +27,7 @@ using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Settings;
+using NCode.Jose;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwk;
 using NCode.Secrets;
@@ -491,6 +493,15 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
     private static JsonElement ParseKeySet(string json) =>
         JsonSerializer.Deserialize<JsonElement>(json);
 
+    // The JSON Web Key projections the JOSE library registers, which read a JWK Set for the handler.
+    private static ServiceProvider CreateJoseServices()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddLogging();
+        serviceCollection.AddSecretsLibrary().AddJoseLibrary();
+        return serviceCollection.BuildServiceProvider();
+    }
+
     [Fact]
     public void ValidateAuthenticationMetadata_PrivateKeyJwtWithJwksUri_ReturnsNull()
     {
@@ -542,9 +553,15 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
     }
 
     [Fact]
-    public void ValidateAuthenticationMetadata_SelfSignedWithJwksWithoutCertificate_ReturnsInvalidClientMetadata()
+    public async Task ValidateAuthenticationMetadata_SelfSignedWithJwksWithoutCertificate_ReturnsInvalidClientMetadata()
     {
-        var handler = CreateHandler();
+        await using var services = CreateJoseServices();
+        var handler = CreateHandler(
+            CreateStrictMock<IClientScopeService>().Object,
+            CreateStrictMock<ISecretSerializer>().Object,
+            CreateStrictMock<ISecretKeyTypeCatalog>().Object,
+            jsonWebKeyProjectionCatalog: services.GetRequiredService<IJsonWebKeyProjectionCatalog>()
+        );
         var (factory, capturedCode) = CreateErrorFactory();
         var request = new RegisterClientRequest { Jwks = ParseKeySet(KeySetWithoutCertificate) };
 
@@ -559,9 +576,15 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
     }
 
     [Fact]
-    public void ValidateAuthenticationMetadata_SelfSignedWithJwksCertificate_ReturnsNull()
+    public async Task ValidateAuthenticationMetadata_SelfSignedWithJwksCertificate_ReturnsNull()
     {
-        var handler = CreateHandler();
+        await using var services = CreateJoseServices();
+        var handler = CreateHandler(
+            CreateStrictMock<IClientScopeService>().Object,
+            CreateStrictMock<ISecretSerializer>().Object,
+            CreateStrictMock<ISecretKeyTypeCatalog>().Object,
+            jsonWebKeyProjectionCatalog: services.GetRequiredService<IJsonWebKeyProjectionCatalog>()
+        );
         var (factory, _) = CreateErrorFactory();
         var request = new RegisterClientRequest { Jwks = ParseKeySet(KeySetWithCertificate) };
 

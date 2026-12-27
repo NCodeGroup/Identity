@@ -87,6 +87,8 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
         JsonWebKey exportedJwk
     )
     {
+        // The catalog finds the projection by the key's type.
+        Mock.Get(secretKey).Setup(x => x.KeyType).Returns(secretType);
         var mockProjection = CreateStrictMock<IJsonWebKeyProjection>();
         mockProjection.Setup(x => x.ExportPublicKey(secretKey)).Returns(exportedJwk).Verifiable();
         IJsonWebKeyProjection? projection = mockProjection.Object;

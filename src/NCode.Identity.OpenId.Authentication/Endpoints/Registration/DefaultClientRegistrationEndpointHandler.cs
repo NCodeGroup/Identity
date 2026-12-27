@@ -34,6 +34,7 @@ using NCode.Identity.Settings;
 using NCode.Jose.Json;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwk;
+using NCode.Secrets.Keys;
 using NCode.Secrets.KeyTypes;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Registration;
@@ -1947,29 +1948,24 @@ internal class DefaultClientRegistrationEndpointHandler(
     // See ADR-1161 and ADR-1268.
     private JsonElement? ExportPublicKeys(IEnumerable<PersistedSecret> secrets)
     {
-        var keys = new List<JsonWebKey>();
+        var secretKeys = new List<SecretKey>();
         foreach (var secret in secrets)
         {
             if (
-                !SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
-                || !descriptor.SupportsPublicKeyExport
-                || !secret.HasPublicKey()
-                || !JsonWebKeyProjectionCatalog.TryGet(secret.SecretType, out var projection)
+                SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
+                && descriptor.SupportsPublicKeyExport
+                && secret.HasPublicKey()
             )
             {
-                continue;
+                var secretKey = SecretSerializer.DeserializePublicSecret(secret);
+                secretKeys.Add(secretKey);
             }
-
-            var secretKey = SecretSerializer.DeserializePublicSecret(secret);
-            var jwk = projection.ExportPublicKey(secretKey);
-            if (jwk is not null)
-                keys.Add(jwk);
         }
 
-        if (keys.Count == 0)
+        var keySet = JsonWebKeyProjectionCatalog.ExportPublicKeySet(secretKeys);
+        if (keySet.Keys.Length == 0)
             return null;
 
-        var keySet = new JsonWebKeySet(keys);
         return JsonSerializer.SerializeToElement(keySet);
     }
 

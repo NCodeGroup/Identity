@@ -464,6 +464,9 @@ internal class DefaultTokenService(
         };
         var built = builder.Build();
 
+        // JwtIssuanceParameters is a sealed class of init-only members, so the built parameters are copied member by
+        // member, with the subject claims and the encryption header claims that the builder takes no input for; the
+        // evaluation-only StatusListReference (NCJEXP0002) stays unset, as the builder leaves it.
         var parameters = new JwtIssuanceParameters
         {
             TokenType = built.TokenType,

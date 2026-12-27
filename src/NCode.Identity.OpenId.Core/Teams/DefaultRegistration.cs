@@ -38,24 +38,21 @@ internal static class DefaultRegistration
             >();
 
             // The settings that govern a team are contributed as descriptors.
-            var teamSettingDescriptorDataSource = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 TeamSettingDescriptorDataSource
             >();
-            builder.ServiceCollection.TryAddEnumerable(teamSettingDescriptorDataSource);
 
             // A team change evicts the team and its tenants from this replica's caches and announces the change, and the
             // announcement evicts them from every other replica's (ADR-1411).
-            var teamChangedHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<TeamChangedCommand>,
                 TeamChangedHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(teamChangedHandler);
-            var teamChangeNotificationHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 IChangeNotificationHandler,
                 TeamChangeNotificationHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(teamChangeNotificationHandler);
 
             // One replica reconciles each change to a team's effective settings in the background (ADR-1412).
             builder.ServiceCollection.TryAddSingleton<TeamSettingsReconciliationQueue>();

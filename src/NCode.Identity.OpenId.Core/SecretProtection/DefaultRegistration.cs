@@ -34,61 +34,51 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var persistedSecretSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IProtectedValueSource,
                 PersistedSecretValueSource
             >();
-            serviceCollection.TryAddEnumerable(persistedSecretSource);
-            var grantPayloadSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IProtectedValueSource,
                 GrantPayloadValueSource
             >();
-            serviceCollection.TryAddEnumerable(grantPayloadSource);
-            var auditStreamSigningSecretSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IProtectedValueSource,
                 AuditStreamSigningSecretValueSource
             >();
-            serviceCollection.TryAddEnumerable(auditStreamSigningSecretSource);
 
-            var masterKeyChangeObserver = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IMasterKeyChangeObserver,
                 MasterKeyChangeAnnouncer
             >();
-            serviceCollection.TryAddEnumerable(masterKeyChangeObserver);
-            var masterKeyChangeNotificationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IChangeNotificationHandler,
                 MasterKeyChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(masterKeyChangeNotificationHandler);
-            var masterKeyRewrapJobHandler = ServiceDescriptor.Scoped<
+            serviceCollection.TryAddEnumerableScoped<
                 IDispatchJobHandler<MasterKeyRewrapJob>,
                 MasterKeyRewrapJobHandler
             >();
-            serviceCollection.TryAddEnumerable(masterKeyRewrapJobHandler);
 
-            var ownerRootKeyChangeObserver = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOwnerRootKeyChangeObserver,
                 OwnerRootKeyChangeAnnouncer
             >();
-            serviceCollection.TryAddEnumerable(ownerRootKeyChangeObserver);
 
-            var ownerRootKeyPolicy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOwnerRootKeyPolicy,
                 ControlPlaneTenantRootKeyPolicy
             >();
-            serviceCollection.TryAddEnumerable(ownerRootKeyPolicy);
 
-            var exceptionTranslator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdExceptionTranslator,
                 OwnerRootKeyUnavailableExceptionTranslator
             >();
-            serviceCollection.TryAddEnumerable(exceptionTranslator);
 
-            var remoteKeySweepJobHandler = ServiceDescriptor.Scoped<
+            serviceCollection.TryAddEnumerableScoped<
                 IDispatchJobHandler<RemoteKeySweepJob>,
                 RemoteKeySweepJobHandler
             >();
-            serviceCollection.TryAddEnumerable(remoteKeySweepJobHandler);
 
             // The secret persistence library registers its default resolver with TryAdd, so Replace makes the team
             // chain win whichever registration runs first; TryAdd here would keep the library default, which

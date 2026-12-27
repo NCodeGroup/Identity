@@ -43,11 +43,10 @@ internal static class DefaultRegistration
             // A tenant-resolution configuration that cannot work stops the host when it starts (ADR-1137). The shared
             // validator checks the strategy-independent members; each strategy's validator is registered beside it.
             serviceCollection.AddOptions<TenantResolutionOptions>().ValidateOnStart();
-            var tenantResolutionOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<TenantResolutionOptions>,
+            serviceCollection.AddOptionsValidator<
+                TenantResolutionOptions,
                 TenantResolutionOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(tenantResolutionOptionsValidator);
 
             // The materialized tenant (settings + secrets, merged platform->team->tenant) and its cache (ADR-1036).
             serviceCollection.AddMemoryCache();
@@ -64,17 +63,15 @@ internal static class DefaultRegistration
             serviceCollection.TryAddScoped<ITenantProvisioner, DefaultTenantProvisioner>();
             serviceCollection.TryAddSingleton<ITenantPlacer, DefaultTenantPlacer>();
 
-            var seedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 OpenIdIdentityResourceServerSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(seedHandler);
 
-            var localConnectionSeedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 LocalConnectionSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(localConnectionSeedHandler);
 
             // Every tenant is provisioned with a persisted key for each configured algorithm it holds no usable key for,
             // on the same seed path, and the configured keys are validated when the host starts (ADR-1169). The keys
@@ -91,11 +88,10 @@ internal static class DefaultRegistration
                 ITenantKeyCustodyGuard,
                 DefaultTenantKeyCustodyGuard
             >();
-            var keySeedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 TenantKeySeedHandler
             >();
-            serviceCollection.TryAddEnumerable(keySeedHandler);
             serviceCollection.AddHostedService<TenantKeyRolloverService>();
             serviceCollection.AddHostedService<TenantKeyCustodyReconciler>();
 
@@ -103,80 +99,68 @@ internal static class DefaultRegistration
 
             // A committed change to a tenant evicts it from this replica's cache and seeds it again, so a key its new
             // settings require is provisioned at once rather than when the tenant is next materialized (ADR-1169).
-            var tenantChangedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<TenantChangedCommand>,
                 TenantChangedHandler
             >();
-            serviceCollection.TryAddEnumerable(tenantChangedHandler);
 
             // A tenant change announced on its change notification topic evicts the tenant from this replica's cache,
             // so every replica serves the change rather than only the one that made it (ADR-1205).
-            var tenantChangeNotificationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IChangeNotificationHandler,
                 TenantChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(tenantChangeNotificationHandler);
 
             // A change to a team's effective settings seeds every tenant of the team that lacks a key its settings use
             // (ADR-1412).
-            var reconcileTeamSettingsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ReconcileTeamSettingsCommand>,
                 TenantKeyReconciliationHandler
             >();
-            serviceCollection.TryAddEnumerable(reconcileTeamSettingsHandler);
 
             serviceCollection.AddOptions<OpenIdOptions>().ValidateOnStart();
 
             // The token lifetime settings are a bound collection, so they start empty and take their defaults only
             // when configuration names none; the validators run after this, so they check the names in force.
-            var rolloverOptionsDefaults = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<OpenIdOptions>,
                 TenantKeyRolloverOptionsDefaults
             >();
-            serviceCollection.TryAddEnumerable(rolloverOptionsDefaults);
-            var provisioningOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OpenIdOptions>,
+            serviceCollection.AddOptionsValidator<
+                OpenIdOptions,
                 TenantKeyProvisioningOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(provisioningOptionsValidator);
-            var rolloverOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OpenIdOptions>,
+            serviceCollection.AddOptionsValidator<
+                OpenIdOptions,
                 TenantKeyRolloverOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(rolloverOptionsValidator);
 
-            var staticSingleTenantStrategy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantStrategy,
                 StaticSingleTenantStrategy
             >();
-            serviceCollection.TryAddEnumerable(staticSingleTenantStrategy);
-            var staticSingleTenantOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<TenantResolutionOptions>,
+            serviceCollection.AddOptionsValidator<
+                TenantResolutionOptions,
                 StaticSingleTenantOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(staticSingleTenantOptionsValidator);
 
-            var dynamicByHostTenantStrategy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantStrategy,
                 DynamicByHostTenantStrategy
             >();
-            serviceCollection.TryAddEnumerable(dynamicByHostTenantStrategy);
-            var dynamicByHostTenantOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<TenantResolutionOptions>,
+            serviceCollection.AddOptionsValidator<
+                TenantResolutionOptions,
                 DynamicByHostTenantOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(dynamicByHostTenantOptionsValidator);
 
-            var dynamicByPathTenantStrategy = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantStrategy,
                 DynamicByPathTenantStrategy
             >();
-            serviceCollection.TryAddEnumerable(dynamicByPathTenantStrategy);
-            var dynamicByPathTenantOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<TenantResolutionOptions>,
+            serviceCollection.AddOptionsValidator<
+                TenantResolutionOptions,
                 DynamicByPathTenantOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(dynamicByPathTenantOptionsValidator);
 
             return builder;
         }

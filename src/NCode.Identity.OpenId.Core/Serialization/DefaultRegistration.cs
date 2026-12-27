@@ -1,8 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Serialization;
@@ -23,11 +21,10 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var jsonConverterProvider = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdJsonConverterProvider,
                 DefaultOpenIdJsonConverterProvider
             >();
-            serviceCollection.TryAddEnumerable(jsonConverterProvider);
 
             return builder;
         }

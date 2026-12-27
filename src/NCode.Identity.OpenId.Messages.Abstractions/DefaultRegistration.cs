@@ -3,8 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Messages;
@@ -29,11 +27,10 @@ public static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var descriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdMessageFactory,
                 DefaultOpenIdMessageFactory<TMessage>
             >();
-            serviceCollection.TryAddEnumerable(descriptor);
         }
     }
 }

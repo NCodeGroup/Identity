@@ -40,15 +40,25 @@ public interface IDPoPProofFactory
     );
 
     /// <summary>
-    /// Stores the <c>DPoP-Nonce</c> that a resource server returned to a client, for the client's next proof to its
-    /// origin. The caller retries a <c>use_dpop_nonce</c> challenge once.
+    /// Keeps the <c>DPoP-Nonce</c> that a resource server's response carries, for the client's next proof to the origin
+    /// of the request it answers (RFC 9449 §9). A response with no nonce, with more than one, or with a value that is
+    /// not a nonce keeps nothing.
     /// </summary>
     /// <param name="registration">The client the server answered.</param>
     /// <param name="requestUri">The absolute <c>http</c> or <c>https</c> URI of the request that the server answered.</param>
-    /// <param name="nonce">The nonce from the <c>DPoP-Nonce</c> response header.</param>
+    /// <param name="response">The server's response.</param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="nonce"/> is empty or holds a character a nonce may not hold, or <paramref name="requestUri"/> is
-    /// not an absolute <c>http</c> or <c>https</c> URI.
+    /// <paramref name="requestUri"/> is not an absolute <c>http</c> or <c>https</c> URI.
     /// </exception>
-    void RecordNonce(ClientRegistration registration, Uri requestUri, string nonce);
+    void RecordNonce(ClientRegistration registration, Uri requestUri, HttpResponseMessage response);
+
+    /// <summary>
+    /// Determines whether a resource server's response asks for a new nonce: a <c>401</c> whose DPoP challenge holds
+    /// the <c>use_dpop_nonce</c> error and that carries the nonce (RFC 9449 §9). The caller retries such a request
+    /// once.
+    /// </summary>
+    /// <param name="response">The server's response.</param>
+    /// <returns><see langword="true"/> when the response asks for a new nonce; otherwise
+    /// <see langword="false"/>.</returns>
+    bool IsNonceChallenge(HttpResponseMessage response);
 }

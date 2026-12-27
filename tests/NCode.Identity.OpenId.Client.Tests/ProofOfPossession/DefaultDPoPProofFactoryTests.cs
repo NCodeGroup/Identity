@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Net;
 using Moq;
 using NCode.Identity.OpenId.Client.ProofOfPossession;
 using NCode.Jose.DPoP;
@@ -28,6 +29,13 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
             .ReturnsAsync(new OpenIdProviderMetadata { DPoPSigningAlgValuesSupported = ["ES256"] })
             .Verifiable();
         return mock;
+    }
+
+    private static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string nonce)
+    {
+        var response = new HttpResponseMessage(statusCode);
+        response.Headers.TryAddWithoutValidation("DPoP-Nonce", nonce);
+        return response;
     }
 
     private DefaultDPoPProofFactory CreateFactory(Mock<IProviderMetadataResolver> mock) =>
@@ -77,7 +85,8 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
     public async Task CreateResourceProofAsync_AfterRecordNonce_CarriesNonce()
     {
         var factory = CreateFactory(CreateMetadataMock());
-        factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), "server-nonce");
+        using var answer = CreateResponse(HttpStatusCode.OK, "server-nonce");
+        factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), answer);
         const string uri = "https://api.example.test/orders";
 
         var proof = await factory.CreateResourceProofAsync(
@@ -131,13 +140,61 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
     #region RecordNonce Tests
 
     [Fact]
-    public void RecordNonce_WithEmptyNonce_Throws()
+    public void RecordNonce_WithRelativeUri_Throws()
     {
         var factory = CreateFactory(CreateStrictMock<IProviderMetadataResolver>());
+        using var answer = CreateResponse(HttpStatusCode.OK, "server-nonce");
 
         Assert.Throws<ArgumentException>(() =>
-            factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), "")
+            factory.RecordNonce(Registration, new Uri("/x", UriKind.Relative), answer)
         );
+    }
+
+    [Fact]
+    public async Task RecordNonce_WithValueThatIsNotANonce_KeepsNone()
+    {
+        var factory = CreateFactory(CreateMetadataMock());
+        using var answer = CreateResponse(HttpStatusCode.OK, "not a nonce");
+        factory.RecordNonce(Registration, new Uri("https://api.example.test/x"), answer);
+        const string uri = "https://api.example.test/orders";
+
+        var proof = await factory.CreateResourceProofAsync(
+            Registration,
+            DPoPContext.Thumbprint(DPoPContext.EcKey),
+            HttpMethod.Get,
+            new Uri(uri),
+            "at",
+            CancellationToken.None
+        );
+
+        Assert.Null(Validate(proof, uri).Nonce);
+    }
+
+    #endregion
+
+    #region IsNonceChallenge Tests
+
+    [Fact]
+    public void IsNonceChallenge_WithDPoPChallengeAndNonce_ReturnsTrue()
+    {
+        var factory = CreateFactory(CreateStrictMock<IProviderMetadataResolver>());
+        using var answer = CreateResponse(HttpStatusCode.Unauthorized, "server-nonce");
+        answer.Headers.TryAddWithoutValidation("WWW-Authenticate", "DPoP error=\"use_dpop_nonce\"");
+
+        Assert.True(factory.IsNonceChallenge(answer));
+    }
+
+    [Fact]
+    public void IsNonceChallenge_WithBearerChallenge_ReturnsFalse()
+    {
+        var factory = CreateFactory(CreateStrictMock<IProviderMetadataResolver>());
+        using var answer = CreateResponse(HttpStatusCode.Unauthorized, "server-nonce");
+        answer.Headers.TryAddWithoutValidation(
+            "WWW-Authenticate",
+            "Bearer error=\"use_dpop_nonce\""
+        );
+
+        Assert.False(factory.IsNonceChallenge(answer));
     }
 
     #endregion

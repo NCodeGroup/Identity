@@ -273,6 +273,7 @@ public class BffAccessTokenHandlerTests : BaseTests
             )
             .Returns(new ValueTask<string>(Proof))
             .Verifiable();
+        SetupNonces();
         var inner = StubHttpMessageHandler.Respond(HttpStatusCode.OK);
         using var client = CreateClient(inner);
 
@@ -410,7 +411,20 @@ public class BffAccessTokenHandlerTests : BaseTests
             )
             .Returns(() => new ValueTask<string>(queue.Dequeue()))
             .Verifiable();
-        Proofs.Setup(x => x.RecordNonce(Registration, RequestUri, Nonce)).Verifiable();
+        SetupNonces();
+    }
+
+    // The factory keeps each response's nonce and reads a 401 as the nonce challenge, as a test's stub answers.
+    private void SetupNonces()
+    {
+        Proofs
+            .Setup(x => x.RecordNonce(Registration, RequestUri, It.IsAny<HttpResponseMessage>()))
+            .Verifiable();
+        Proofs
+            .Setup(x => x.IsNonceChallenge(It.IsAny<HttpResponseMessage>()))
+            .Returns(
+                (HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Unauthorized
+            );
     }
 
     [Fact]

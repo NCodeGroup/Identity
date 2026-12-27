@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Http;
 using NCode.Identity.OpenId;
@@ -111,7 +110,7 @@ internal class BffAccessTokenHandler(
         request.Headers.Add(OpenIdProtocol.DPoP.HeaderName, proof);
 
         var response = await SendRecordingNonceAsync(request, registration, cancellationToken);
-        if (!IsNonceChallenge(response))
+        if (!proofs.IsNonceChallenge(response))
             return response;
 
         response.Dispose();
@@ -168,43 +167,9 @@ internal class BffAccessTokenHandler(
     {
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (
-            request.RequestUri is { } responseUri
-            && response.Headers.TryGetValues(OpenIdProtocol.DPoP.NonceHeaderName, out var nonces)
-            && nonces.FirstOrDefault() is { Length: > 0 } nonce
-        )
-        {
-            proofs.RecordNonce(registration, responseUri, nonce);
-        }
+        if (request.RequestUri is { } requestUri)
+            proofs.RecordNonce(registration, requestUri, response);
 
         return response;
-    }
-
-    private static bool IsNonceChallenge(HttpResponseMessage response)
-    {
-        if (response.StatusCode != HttpStatusCode.Unauthorized)
-            return false;
-
-        if (!response.Headers.Contains(OpenIdProtocol.DPoP.NonceHeaderName))
-            return false;
-
-        const string expected = $"error=\"{OpenIdProtocol.ErrorCodes.UseDPoPNonce}\"";
-        foreach (var challenge in response.Headers.WwwAuthenticate)
-        {
-            if (
-                string.Equals(
-                    challenge.Scheme,
-                    OpenIdProtocol.TokenTypes.DPoP,
-                    StringComparison.OrdinalIgnoreCase
-                )
-                && challenge.Parameter is { } parameter
-                && parameter.Contains(expected, StringComparison.Ordinal)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

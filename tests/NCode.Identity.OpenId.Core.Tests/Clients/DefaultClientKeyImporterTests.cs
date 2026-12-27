@@ -28,6 +28,8 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
 {
     // RFC 8037 Appendix A.2's Ed25519 public key and Appendix A.6's X25519 public key: both are 256-bit OKP keys, so
     // only the curve tells them apart.
+    private const string KeySetError =
+        "The JSON Web Key Set must be a JSON object with a non-empty 'keys' array of JSON objects, each with a 'kty' member and no private or symmetric key material.";
     private const string Ed25519PublicKey = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo";
     private const string X25519PublicKey = "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08";
 
@@ -228,7 +230,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         var imported = TryImportRegistered(JsonElement.Parse(json), out _, out var error);
 
         Assert.False(imported);
-        Assert.Contains("'keys' array", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -251,7 +253,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         var imported = TryImportRegistered(keySet, out _, out var error);
 
         Assert.False(imported);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -262,7 +264,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         var imported = TryImportRegistered(keySet, out _, out var error);
 
         Assert.False(imported);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -695,7 +697,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
 
         Assert.False(imported);
         Assert.Null(secrets);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -729,7 +731,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(imported);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -740,7 +742,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         var imported = TryImportPublished(keySet, out _, out var error);
 
         Assert.False(imported);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -775,7 +777,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         );
 
         Assert.False(imported);
-        Assert.Contains("private or symmetric", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     [Fact]
@@ -813,7 +815,7 @@ public sealed class DefaultClientKeyImporterTests : BaseTests, IAsyncLifetime
         var imported = TryImportPublished(JsonElement.Parse("[]"), out _, out var error);
 
         Assert.False(imported);
-        Assert.Contains("'keys' array", error, StringComparison.Ordinal);
+        Assert.Equal(KeySetError, error);
     }
 
     #endregion

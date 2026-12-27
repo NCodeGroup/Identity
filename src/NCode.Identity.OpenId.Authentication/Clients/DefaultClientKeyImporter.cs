@@ -38,8 +38,8 @@ internal class DefaultClientKeyImporter(
     IAlgorithmCollectionProvider algorithmCollectionProvider
 ) : IClientKeyImporter
 {
-    private const string KeyTypeMemberError =
-        "Every key in the JSON Web Key Set must be a JSON object with a 'kty' member.";
+    private const string KeySetError =
+        "The JSON Web Key Set must be a JSON object with a non-empty 'keys' array of JSON objects, each with a 'kty' member and no private or symmetric key material.";
 
     // RFC 7517 §4.3: the key operations that belong to each public key use. An operation outside both is not judged.
     private static FrozenSet<string> SignatureOperations { get; } =
@@ -77,21 +77,23 @@ internal class DefaultClientKeyImporter(
     )
     {
         secrets = null;
-        if (!TryGetKeys(keySet, out var keys, out error))
+        if (
+            !JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
+                keySet,
+                JsonWebKeySetReadMode.Strict,
+                out var jsonWebKeySet
+            )
+        )
+        {
+            error = KeySetError;
             return false;
+        }
 
         var imported = new List<PersistedSecret>();
         var keyIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var element in keys.EnumerateArray())
+        foreach (var key in jsonWebKeySet.Keys)
         {
-            if (TryFindPrivateKeyMaterial(element, out error))
-                return false;
-
-            if (!TryGetKey(element, out var key, out var projection))
-            {
-                error = KeyTypeMemberError;
-                return false;
-            }
+            JsonWebKeyProjectionCatalog.TryGetByJwkKeyType(key.KeyType, out var projection);
 
             if (!TryNameKey(key, out var named, out error))
                 return false;
@@ -109,6 +111,7 @@ internal class DefaultClientKeyImporter(
         }
 
         secrets = imported;
+        error = null;
         return true;
     }
 
@@ -121,20 +124,24 @@ internal class DefaultClientKeyImporter(
     )
     {
         secrets = null;
-        if (!TryGetKeys(keySet, out var keys, out error))
+        if (
+            !JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
+                keySet,
+                JsonWebKeySetReadMode.Lenient,
+                out var jsonWebKeySet
+            )
+        )
+        {
+            error = KeySetError;
             return false;
+        }
 
         var imported = new List<PersistedSecret>();
         var keyIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var element in keys.EnumerateArray())
+        foreach (var key in jsonWebKeySet.Keys)
         {
-            // A published private key is compromised, and a set that publishes one is not used at all.
-            if (TryFindPrivateKeyMaterial(element, out error))
-                return false;
-
-            // RFC 7517 §5: a member that is not a key is ignored.
-            if (!TryGetKey(element, out var key, out var projection))
-                continue;
+            // A published private key is compromised, and the reader refuses a set that publishes one.
+            JsonWebKeyProjectionCatalog.TryGetByJwkKeyType(key.KeyType, out var projection);
 
             if (!TryImportSetKey(key, projection, createdWhen, out var secret, out var keyError))
             {
@@ -152,6 +159,7 @@ internal class DefaultClientKeyImporter(
         }
 
         secrets = imported;
+        error = null;
         return true;
     }
 
@@ -249,28 +257,6 @@ internal class DefaultClientKeyImporter(
         };
 
         return TryImport(merged, descriptor, projection, operationsUse, out secret, out error);
-    }
-
-    private static bool TryGetKeys(
-        JsonElement keySet,
-        out JsonElement keys,
-        [NotNullWhen(false)] out string? error
-    )
-    {
-        // RFC 7517 §5: a JSON Web Key Set is an object whose 'keys' member is an array of keys.
-        if (
-            keySet.ValueKind == JsonValueKind.Object
-            && keySet.TryGetProperty(JsonWebKeySetParameterNames.Keys, out keys)
-            && keys.ValueKind == JsonValueKind.Array
-        )
-        {
-            error = null;
-            return true;
-        }
-
-        keys = default;
-        error = "The JSON Web Key Set must be a JSON object with a 'keys' array.";
-        return false;
     }
 
     /// <summary>

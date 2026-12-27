@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// The replaceable store of BFF sessions, login transactions and refresh leases. It holds only opaque ciphertext, so a
-/// replacement never sees a token and cannot skip the encryption. Every member throws
-/// <see cref="BffStoreUnavailableException"/> when the underlying store fails.
+/// The replaceable store of BFF sessions and login transactions. It holds only opaque ciphertext, so a replacement
+/// never sees a token and cannot skip the encryption. Every member throws <see cref="BffStoreUnavailableException"/>
+/// when the underlying store fails.
 /// </summary>
 [PublicAPI]
 public interface IBffSessionStore
@@ -149,34 +149,4 @@ public interface IBffSessionStore
         string transactionKey,
         CancellationToken cancellationToken
     );
-
-    /// <summary>
-    /// Acquires a refresh lease under a new owner token when none is held under the key.
-    /// </summary>
-    /// <param name="leaseKey">The key of the lease.</param>
-    /// <param name="expiresWhen">The instant after which the lease is gone.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The acquired lease, which names its owner; or <see langword="null"/> if the lease is held.</returns>
-    ValueTask<BffRefreshLease?> TryAcquireRefreshLeaseAsync(
-        string leaseKey,
-        DateTimeOffset expiresWhen,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
-    /// Determines whether a refresh lease is held.
-    /// </summary>
-    /// <param name="leaseKey">The key of the lease.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><see langword="true"/> if an unexpired lease is held; otherwise, <see langword="false"/>.</returns>
-    ValueTask<bool> IsRefreshLeaseHeldAsync(string leaseKey, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Releases a refresh lease only while the owner that acquired it still holds it. Releasing a lease that expired,
-    /// that another owner holds, or that is not held does nothing.
-    /// </summary>
-    /// <param name="lease">The lease that <see cref="TryAcquireRefreshLeaseAsync"/> returned.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that completes when the lease is released.</returns>
-    ValueTask ReleaseRefreshLeaseAsync(BffRefreshLease lease, CancellationToken cancellationToken);
 }

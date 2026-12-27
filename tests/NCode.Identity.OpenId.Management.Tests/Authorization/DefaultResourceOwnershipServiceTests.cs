@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -123,7 +124,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         var authority = CreateAuthority("subject-1");
 
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("assign-1")
             .Verifiable();
         storeManager
@@ -179,7 +180,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         var authority = CreateAuthority("principal-99", "raw-upstream-subject");
 
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("assign-1")
             .Verifiable();
         storeManager
@@ -229,7 +230,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         var authority = CreateAuthority("principal-1");
 
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("assign-1")
             .Verifiable();
         storeManager
@@ -311,7 +312,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         var authority = CreateAuthority("principal-1");
 
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("assign-1")
             .Verifiable();
         storeManager
@@ -573,7 +574,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
             .ReturnsAsync([])
             .Verifiable();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("new-assign")
             .Verifiable();
         PersistedRoleAssignment? captured = null;
@@ -915,7 +916,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         var (storeManager, store) = CreateStore();
         var crypto = MockRepository.Create<ICryptoService>();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("new-assign")
             .Verifiable();
         PersistedRoleAssignment? captured = null;
@@ -1015,7 +1016,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         );
         var crypto = MockRepository.Create<ICryptoService>();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("new-assign")
             .Verifiable();
         store
@@ -1086,7 +1087,7 @@ public class DefaultResourceOwnershipServiceTests : IDisposable
         SetupClientByPrincipal(storeManager, "p1", machineClient);
         var crypto = MockRepository.Create<ICryptoService>();
         crypto
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("new-assign")
             .Verifiable();
         store

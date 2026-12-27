@@ -1302,10 +1302,12 @@ says for a pre-release project.
 - 👁 **Use the rental helper for the source.** `BufferFactory.RentRandom`, `RentBytes`/`RentChars` on `SecureEncoding`,
   `BinaryTextEncoding.RentDecoded`/`RentEncoded`, `CreatePooledStream` and `PooledTextBuilder` replace a rental followed
   by a fill, encode, decode or copy; a secret kept in a field is a `Secret<T>`, and random bytes are never drawn with
-  `RandomNumberGenerator.GetBytes(int)`. A scratch span whose length is known only at run time comes from
-  `BufferFactory.RentOrStack`, on the stack within a limit and rented past it; a value framed by its four-byte
-  big-endian length is written or hashed through `LengthPrefixed`; and a `TryExport…` style call retried with a larger
-  destination until it fits goes through `BufferWriter.WriteWithGrowth`. See
+  `RandomNumberGenerator.GetBytes(int)`. Random bytes wanted as text come from `BinaryTextEncoding.CreateRandomString`
+  for a public value, `CreateRandomSecret` for a secret and `TryCreateRandom`/`TryCreateRandomUtf8` for the caller's
+  span, never from a rental that is filled and encoded by hand. A scratch span whose length is known only at run time
+  comes from `BufferFactory.RentOrStack`, on the stack within a limit and rented past it; a value framed by its
+  four-byte big-endian length is written or hashed through `LengthPrefixed`; and a `TryExport…` style call retried with
+  a larger destination until it fits goes through `BufferWriter.WriteWithGrowth`. See
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - 👁 **Zero a secret `stackalloc` with `GetSecureLifetime()`, and compare secret text with `FixedTimeEquals<T>`.** Write
   `using var keyLifetime = key.GetSecureLifetime();` (`NCode.Buffers`) right after the `stackalloc`, never a `try` and

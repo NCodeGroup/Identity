@@ -25,6 +25,10 @@ The build scripts under `build/` are PowerShell 7 and run under `Set-StrictMode 
   `-match '^\d+$'` accepts a value that ends in a line break or is written in Arabic-Indic digits. Write
   `-cmatch '^[0-9]+\z'`, and `-imatch` where the format itself ignores case, such as a Dockerfile instruction
   (`build/node-image-pins.ps1`).
+- **A script given several values for one parameter gets them in its own process.** `pwsh -File` passes each argument as
+  a literal string, so `pwsh -File build/doc-comment-fill.ps1 -Path a, b` binds `a,` to `-Path` and `b` to the next
+  positional parameter, `-Root`. A plan's Done-when, or any caller that passes several paths, runs the script in its own
+  process with an array: `& ./build/doc-comment-fill.ps1 -Path 'a', 'b'`.
 - **A script checks its prerequisites after it knows it has work.** A run that selects nothing, such as
   `./build/e2e.ps1 -Affected` with no suite affected, reports its verdict without requiring Docker or a build.
 - **A prerequisite check tells a missing tool from a broken one.** `Get-Command` alone decides that a tool is not on

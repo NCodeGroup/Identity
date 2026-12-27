@@ -377,11 +377,7 @@ public class BffRefreshLeasesTests : BaseTests, IAsyncLifetime
     private async ValueTask CreateFenceAsync(long fencingToken, CancellationToken cancellationToken)
     {
         var records = Provider.GetRequiredService<IRecordService>();
-        var hostOptions = BffCoordination.CreateHostOptions();
-        var keyspace = new Keyspace(
-            hostOptions.Value.Cluster,
-            [.. hostOptions.Value.KeyspaceSegments, "bff"]
-        );
+        var keyspace = BffCoordination.Keyspace;
         var key = keyspace.CreateKey(
             "refresh-fence",
             "store-key",

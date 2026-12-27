@@ -1,12 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
-using NCode.Disposables;
 using NCode.Identity.OpenId.Logging;
 using NCode.Identity.Settings;
 using NCode.Jose.Algorithms;
@@ -44,15 +42,14 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
     private ISecurityProfileCatalog SecurityProfileCatalog { get; }
     private ILogger<RootSettingsCollectionDataSource> Logger { get; }
 
-    private Lock SyncObj { get; } = new();
-    private bool IsDisposed { get; set; }
-
-    private List<IDisposable>? ChangeTokenRegistrations { get; set; }
-    private CancellationTokenSource? ChangeTokenSource { get; set; }
-    private IChangeToken? ConsumerChangeToken { get; set; }
+    /// <summary>
+    /// Gets the source that loads the settings on the first read and again whenever the algorithms, the setting
+    /// descriptors or the configured settings change.
+    /// </summary>
+    private IDisposableCollectionDataSource<Setting> Source { get; }
 
     /// <inheritdoc />
-    public IEnumerable<Setting> Collection { get; private set; }
+    public IEnumerable<Setting> Collection => Source.Collection;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RootSettingsCollectionDataSource"/> class.
@@ -65,6 +62,7 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
         IEnumerable<IDefaultSettingsProvider> defaultSettingsProviders,
         ISettingConfigurationReader settingConfigurationReader,
         ISecurityProfileCatalog securityProfileCatalog,
+        ICollectionDataSourceFactory collectionDataSourceFactory,
         ILogger<RootSettingsCollectionDataSource> logger
     )
     {
@@ -77,149 +75,69 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
         SecurityProfileCatalog = securityProfileCatalog;
         Logger = logger;
 
-        Collection = LoadCollection();
+        Source = collectionDataSourceFactory.CreateChangeToken(
+            CreateSourceChangeToken,
+            LoadCollection,
+            HandleReloadFailure
+        );
 
-        List<IDisposable> changeTokenRegistrations =
-        [
-            ChangeToken.OnChange(AlgorithmCollectionProvider.GetChangeToken, HandleChange),
-            ChangeToken.OnChange(SettingDescriptorCollectionProvider.GetChangeToken, HandleChange),
-        ];
-
-        if (ConfigurationSection is { } configurationSection)
-        {
-            var reloadRegistration = ChangeToken.OnChange(
-                configurationSection.GetReloadToken,
-                HandleChange
-            );
-            changeTokenRegistrations.Add(reloadRegistration);
-        }
-
-        ChangeTokenRegistrations = changeTokenRegistrations;
+        // The first read loads the settings, so the platform holds them from the moment it is created.
+        _ = Source.Collection;
     }
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(IsDisposed, this);
+    /// <inheritdoc />
+    public IChangeToken GetChangeToken() => Source.GetChangeToken();
 
     /// <inheritdoc />
     public void Dispose()
     {
-        Dispose(true);
+        Source.Dispose();
         GC.SuppressFinalize(this);
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        Dispose();
-        return ValueTask.CompletedTask;
+        await Source.DisposeAsync();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
-    /// Performs application-defined tasks associated with freeing, releasing, or resetting managed resources.
+    /// Creates the token that signals when the algorithms, the setting descriptors or the configured settings change.
     /// </summary>
-    protected virtual void Dispose(bool disposing)
+    /// <returns>The token, which the source asks for again after each signal.</returns>
+    private IChangeToken CreateSourceChangeToken()
     {
-        if (IsDisposed || !disposing)
-            return;
-
-        List<IDisposable>? disposables;
-
-        lock (SyncObj)
-        {
-            if (IsDisposed)
-                return;
-            IsDisposed = true;
-
-            disposables = [];
-
-            if (ChangeTokenRegistrations is { Count: > 0 })
-            {
-                disposables.AddRange(ChangeTokenRegistrations);
-            }
-
-            if (ChangeTokenSource is not null)
-            {
-                disposables.Add(ChangeTokenSource);
-            }
-
-            Collection = [];
-            ChangeTokenRegistrations = null;
-
-            ChangeTokenSource = null;
-            ConsumerChangeToken = null;
-        }
-
-        disposables.DisposeAll();
+        var algorithmToken = AlgorithmCollectionProvider.GetChangeToken();
+        var descriptorToken = SettingDescriptorCollectionProvider.GetChangeToken();
+        IChangeToken[] tokens = ConfigurationSection is { } configurationSection
+            ? [algorithmToken, descriptorToken, configurationSection.GetReloadToken()]
+            : [algorithmToken, descriptorToken];
+        return new CompositeChangeToken(tokens);
     }
 
-    /// <inheritdoc />
-    public IChangeToken GetChangeToken()
-    {
-        EnsureChangeTokenInitialized();
-        return ConsumerChangeToken;
-    }
+    /// <summary>
+    /// Logs a reload that cannot be honored. The source keeps the last valid settings in force rather than loading part
+    /// of them, and the error log is the signal.
+    /// </summary>
+    /// <param name="exception">The failure of the reload.</param>
+    // See ADR-1139.
+    private void HandleReloadFailure(Exception exception) =>
+        Logger.PlatformSettingsReloadRejected(
+            ConfigurationSection?.Path ?? string.Empty,
+            exception.Message
+        );
 
-    [MemberNotNull(nameof(ConsumerChangeToken))]
-    private void EnsureChangeTokenInitialized()
-    {
-        if (ConsumerChangeToken is not null)
-            return;
-        lock (SyncObj)
-        {
-            if (ConsumerChangeToken is not null)
-                return;
-
-            ThrowIfDisposed();
-            RefreshConsumerChangeToken();
-        }
-    }
-
-    [MemberNotNull(nameof(ConsumerChangeToken))]
-    private void RefreshConsumerChangeToken()
-    {
-        ChangeTokenSource = new CancellationTokenSource();
-        ConsumerChangeToken = new CancellationChangeToken(ChangeTokenSource.Token);
-    }
-
-    private void HandleChange()
-    {
-        CancellationTokenSource? oldTokenSource;
-
-        if (IsDisposed)
-            return;
-        lock (SyncObj)
-        {
-            if (IsDisposed)
-                return;
-
-            // A reload that cannot be honored leaves the last valid settings in force rather than loading part of it
-            // or faulting the reload callback; the error log is the signal (ADR-1139).
-            if (!CanLoadConfiguration())
-                return;
-
-            oldTokenSource = ChangeTokenSource;
-
-            ChangeTokenSource = null;
-            ConsumerChangeToken = null;
-
-            // refresh the cached change token
-            if (oldTokenSource is not null)
-            {
-                RefreshConsumerChangeToken();
-            }
-
-            // refresh the cached collection
-            Collection = LoadCollection();
-        }
-
-        // this will trigger the consumer change token
-        // and most importantly after the collection has been refreshed
-        oldTokenSource?.Cancel();
-
-        oldTokenSource?.Dispose();
-    }
-
+    /// <summary>
+    /// Loads the platform's settings: the descriptor defaults, the computed supported values and the default-settings
+    /// providers as the baseline, the configured settings over it, and the security profiles they select.
+    /// </summary>
+    /// <returns>The platform's settings.</returns>
+    /// <exception cref="InvalidOperationException">The configured settings cannot be honored.</exception>
     private IEnumerable<Setting> LoadCollection()
     {
+        ThrowIfConfigurationCannotBeLoaded();
+
         // The descriptor defaults, the computed supported values and the default-settings providers are the baseline
         // beneath the platform's configuration, so a selected security profile's default replaces them but never a
         // configured value (ADR-1148).
@@ -418,21 +336,27 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
         );
     }
 
-    private bool CanLoadConfiguration()
+    /// <summary>
+    /// Validates the configured settings against the platform scope, so a load that cannot honor them fails before it
+    /// reads any of them and the source keeps the settings it holds.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The configured settings cannot be honored; the message joins the reader's errors.
+    /// </exception>
+    private void ThrowIfConfigurationCannotBeLoaded()
     {
         if (ConfigurationSection is not { } configurationSection)
-            return true;
+            return;
 
         var errors = SettingConfigurationReader.Validate(
             configurationSection,
             OpenIdSettingScopes.Platform
         );
         if (errors.Count == 0)
-            return true;
+            return;
 
         var details = string.Join(" ", errors);
-        Logger.PlatformSettingsReloadRejected(configurationSection.Path, details);
-        return false;
+        throw new InvalidOperationException(details);
     }
 
     private void LoadFromConfiguration(ISettingCollection settings)

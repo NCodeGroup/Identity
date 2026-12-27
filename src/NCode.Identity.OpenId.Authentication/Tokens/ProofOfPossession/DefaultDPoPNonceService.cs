@@ -36,15 +36,8 @@ internal sealed class DefaultDPoPNonceService(IRecordService records, TenantKeys
     /// </summary>
     /// <returns>The lowercase hexadecimal text of <see cref="NonceByteLength"/> random bytes, which are not sensitive
     /// because the server hands the nonce to the client.</returns>
-    private static string CreateNonce()
-    {
-        using var owner = BufferFactory.RentRandom(
-            NonceByteLength,
-            isSensitive: false,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.HexLower);
-    }
+    private static string CreateNonce() =>
+        BinaryTextEncoding.CreateRandomString(NonceByteLength, BinaryTextFormat.HexLower);
 
     private IRecordService Records { get; } = records;
 

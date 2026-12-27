@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using NCode.Identity.OpenId.Client.Options;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -63,5 +67,18 @@ public class PlatformHarnessTests
             timeout.Token
         );
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateClientServices_Always_GivesTheClientThePlatformsStartUpBudget()
+    {
+        using var router = new PlatformRoutingHandler();
+        using var dpopKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await using var services = PlatformHarness.CreateClientServices(router, dpopKey, "secret");
+
+        var options = services.GetRequiredService<IOptions<OpenIdClientOptions>>().Value;
+
+        Assert.Equal(PlatformHarness.Timeout, options.AttemptTimeout);
+        Assert.Equal(PlatformHarness.Timeout, options.TotalTimeout);
     }
 }

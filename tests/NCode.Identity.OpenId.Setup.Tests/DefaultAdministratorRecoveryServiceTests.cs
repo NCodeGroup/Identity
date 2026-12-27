@@ -294,7 +294,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             .ReturnsAsync(existing)
             .Verifiable(Times.Once());
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(AssignmentId);
         MockRoleAssignmentStore
             .Setup(x =>

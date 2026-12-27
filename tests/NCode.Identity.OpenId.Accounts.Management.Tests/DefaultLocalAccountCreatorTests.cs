@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
@@ -120,7 +121,7 @@ public sealed class DefaultLocalAccountCreatorTests : IDisposable
     private void SetupResourceIds(params string[] ids)
     {
         var sequence = MockCryptoService.SetupSequence(x =>
-            x.GenerateKey(16, BinaryEncodings.Base64Url)
+            x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict)
         );
         foreach (var id in ids)
         {

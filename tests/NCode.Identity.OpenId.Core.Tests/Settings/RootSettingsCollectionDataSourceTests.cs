@@ -11,6 +11,7 @@ using Moq;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.Jose.Algorithms;
+using NCode.LiveCollections;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Settings;
@@ -117,6 +118,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
                 mockScopeProvider.Object
             ),
             securityProfileCatalog,
+            new DefaultCollectionDataSourceFactory(),
             logger
         );
     }
@@ -133,7 +135,12 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
     [Fact]
     public async Task Collection_IsThePlatformSettingsExpandedWithTheProfilesTheySelect()
     {
-        IReadOnlyCollection<Setting> expanded = [];
+        var profileSetting = new SettingDescriptor<bool>
+        {
+            Name = "profile_flag",
+            AppliesTo = ["client"],
+        }.Create(true);
+        IReadOnlyCollection<Setting> expanded = [profileSetting];
         IReadOnlyCollection<Setting>? capturedScope = null;
         IReadOnlyCollection<Setting>? capturedBaseline = null;
         var mockCatalog = CreateStrictMock<ISecurityProfileCatalog>();
@@ -165,7 +172,7 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
             mockCatalog.Object
         );
 
-        Assert.Same(expanded, dataSource.Collection);
+        Assert.Same(profileSetting, Assert.Single(dataSource.Collection));
         Assert.NotNull(capturedScope);
         Assert.NotNull(capturedBaseline);
         Assert.NotSame(capturedBaseline, capturedScope);
@@ -417,6 +424,69 @@ public class RootSettingsCollectionDataSourceTests : BaseTests
         Assert.Same(initialCollection, dataSource.Collection);
         Assert.Equal(2, CreatedCollectionCount);
         Assert.False(changeToken.HasChanged);
+    }
+
+    [Fact]
+    public async Task Reload_WhenAChangeCallbackDisposesTheSource_EndsTheSubscription()
+    {
+        var configuration = CreateConfiguration();
+        var dataSource = CreateDataSource(
+            configuration,
+            CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object
+        );
+        _ = dataSource.Collection;
+        var callbacks = 0;
+        Task? disposal = null;
+        using var registration = dataSource
+            .GetChangeToken()
+            .RegisterChangeCallback(
+                _ =>
+                {
+                    callbacks++;
+                    disposal = dataSource.DisposeAsync().AsTask();
+                },
+                state: null
+            );
+
+        configuration[$"{SectionPath}:flag"] = "false";
+        configuration.Reload();
+        configuration[$"{SectionPath}:flag"] = "true";
+        configuration.Reload();
+
+        Assert.NotNull(disposal);
+        await disposal;
+        Assert.Equal(1, callbacks);
+        Assert.Equal(4, CreatedCollectionCount);
+    }
+
+    [Fact]
+    public async Task Collection_WhenAChangeCallbackDisposesTheSource_ThrowsObjectDisposed()
+    {
+        var configuration = CreateConfiguration();
+        var dataSource = CreateDataSource(
+            configuration,
+            CreateLooseMock<ILogger<RootSettingsCollectionDataSource>>().Object
+        );
+        _ = dataSource.Collection;
+        Task? disposal = null;
+        Exception? readAfterDisposal = null;
+        using var registration = dataSource
+            .GetChangeToken()
+            .RegisterChangeCallback(
+                _ =>
+                {
+                    disposal = dataSource.DisposeAsync().AsTask();
+                    readAfterDisposal = Record.Exception(() => dataSource.Collection);
+                },
+                state: null
+            );
+
+        configuration[$"{SectionPath}:flag"] = "false";
+        configuration.Reload();
+
+        Assert.NotNull(disposal);
+        await disposal;
+        Assert.IsType<ObjectDisposedException>(readAfterDisposal);
     }
 
     #endregion

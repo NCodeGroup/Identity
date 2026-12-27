@@ -9,22 +9,7 @@ namespace NCode.Identity.Cryptography;
 
 public class DefaultCryptoServiceTests
 {
-    private DefaultCryptoService Service { get; } =
-        new([new Base64UrlBinaryEncoder(), new Base64BinaryEncoder(), new HexBinaryEncoder()]);
-
-    #region Constructor Tests
-
-    [Fact]
-    public void Constructor_WhenAnEncodingIsRegisteredTwice_Throws()
-    {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            new DefaultCryptoService([new HexBinaryEncoder(), new HexBinaryEncoder()])
-        );
-
-        Assert.Contains("'hex'", exception.Message, StringComparison.Ordinal);
-    }
-
-    #endregion
+    private DefaultCryptoService Service { get; } = new();
 
     #region GenerateBytes Tests
 
@@ -41,57 +26,6 @@ public class DefaultCryptoServiceTests
 
     #endregion
 
-    #region EncodeBinary Tests
-
-    [Fact]
-    public void EncodeBinary_WhenBase64_ReturnsBase64()
-    {
-        byte[] data = [1, 2, 3, 4];
-
-        var result = Service.EncodeBinary(data, BinaryEncodings.Base64);
-
-        Assert.Equal(BinaryTextEncoding.EncodeToString(data, BinaryTextFormat.Base64), result);
-    }
-
-    [Fact]
-    public void EncodeBinary_WhenHex_ReturnsHex()
-    {
-        byte[] data = [0xAB, 0xCD, 0xEF];
-
-        var result = Service.EncodeBinary(data, BinaryEncodings.Hex);
-
-        Assert.Equal("ABCDEF", result);
-    }
-
-    [Fact]
-    public void EncodeBinary_WhenBase64Url_ReturnsUrlSafe()
-    {
-        byte[] data = [0xFB, 0xFF, 0xFE];
-
-        var result = Service.EncodeBinary(data, BinaryEncodings.Base64Url);
-
-        Assert.DoesNotContain('+', result);
-        Assert.DoesNotContain('/', result);
-        Assert.DoesNotContain('=', result);
-    }
-
-    [Theory]
-    [InlineData("base32")]
-    [InlineData("HEX")]
-    [InlineData("")]
-    public void EncodeBinary_WhenTheEncodingIsNotRegistered_Throws(string binaryEncoding)
-    {
-        byte[] data = [1, 2, 3];
-
-        var exception = Assert.Throws<ArgumentException>(() =>
-            Service.EncodeBinary(data, binaryEncoding)
-        );
-
-        Assert.Contains($"'{binaryEncoding}'", exception.Message, StringComparison.Ordinal);
-    }
-
-    #endregion
-
     #region GenerateKey Tests
 
     [Theory]
@@ -100,7 +34,7 @@ public class DefaultCryptoServiceTests
     [InlineData(128)]
     public void GenerateKey_ReturnsEncodedKeyOfExpectedLength(int byteLength)
     {
-        var result = Service.GenerateKey(byteLength, BinaryEncodings.Hex);
+        var result = Service.GenerateKey(byteLength, BinaryTextFormat.HexUpper);
 
         Assert.Equal(byteLength * 2, result.Length);
     }
@@ -108,8 +42,8 @@ public class DefaultCryptoServiceTests
     [Fact]
     public void GenerateKey_ProducesDifferentKeys()
     {
-        var first = Service.GenerateKey(32, BinaryEncodings.Base64Url);
-        var second = Service.GenerateKey(32, BinaryEncodings.Base64Url);
+        var first = Service.GenerateKey(32, BinaryTextFormat.Base64UrlStrict);
+        var second = Service.GenerateKey(32, BinaryTextFormat.Base64UrlStrict);
 
         Assert.NotEqual(first, second);
     }
@@ -177,7 +111,7 @@ public class DefaultCryptoServiceTests
         var result = Service.HashValue(
             data,
             new HashAlgorithmName(hashAlgorithm),
-            BinaryEncodings.Hex
+            BinaryTextFormat.HexUpper
         );
 
         byte[] expected = hashAlgorithm switch
@@ -202,8 +136,22 @@ public class DefaultCryptoServiceTests
         byte[] data = [1, 2, 3];
 
         Assert.ThrowsAny<CryptographicException>(() =>
-            Service.HashValue(data, new HashAlgorithmName("unknown"), BinaryEncodings.Hex)
+            Service.HashValue(data, new HashAlgorithmName("unknown"), BinaryTextFormat.HexUpper)
         );
+    }
+
+    [Theory]
+    [InlineData(BinaryTextFormat.Base64)]
+    [InlineData(BinaryTextFormat.Base64UrlStrict)]
+    [InlineData(BinaryTextFormat.HexUpper)]
+    public void HashValue_Bytes_WritesTheHashInTheFormat(BinaryTextFormat format)
+    {
+        byte[] data = [0xFB, 0xFF, 0xFE];
+
+        var result = Service.HashValue(data, HashAlgorithmName.SHA256, format);
+
+        var expected = BinaryTextEncoding.EncodeToString(SHA256.HashData(data), format);
+        Assert.Equal(expected, result);
     }
 
     #endregion
@@ -215,7 +163,7 @@ public class DefaultCryptoServiceTests
     {
         const string data = "hello world";
 
-        var result = Service.HashValue(data, HashAlgorithmName.SHA256, BinaryEncodings.Hex);
+        var result = Service.HashValue(data, HashAlgorithmName.SHA256, BinaryTextFormat.HexUpper);
 
         var expected = BinaryTextEncoding.EncodeToString(
             SHA256.HashData(SecureEncoding.UTF8.GetBytes(data)),
@@ -229,7 +177,7 @@ public class DefaultCryptoServiceTests
     {
         var data = new string('x', 500);
 
-        var result = Service.HashValue(data, HashAlgorithmName.SHA256, BinaryEncodings.Hex);
+        var result = Service.HashValue(data, HashAlgorithmName.SHA256, BinaryTextFormat.HexUpper);
 
         var expected = BinaryTextEncoding.EncodeToString(
             SHA256.HashData(SecureEncoding.UTF8.GetBytes(data)),
@@ -248,7 +196,12 @@ public class DefaultCryptoServiceTests
             throwOnInvalidBytes: true
         );
 
-        var result = Service.HashValue(data, HashAlgorithmName.SHA256, BinaryEncodings.Hex, utf16);
+        var result = Service.HashValue(
+            data,
+            HashAlgorithmName.SHA256,
+            BinaryTextFormat.HexUpper,
+            utf16
+        );
 
         var expected = BinaryTextEncoding.EncodeToString(
             SHA256.HashData(utf16.GetBytes(data)),

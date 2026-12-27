@@ -38,11 +38,6 @@ internal static class BffStoreKeys
     public static string Transaction(string transactionKey) => "bff:txn:" + transactionKey;
 
     /// <summary>
-    /// Gets the key of a refresh lease.
-    /// </summary>
-    public static string Lease(string leaseKey) => "bff:lease:" + leaseKey;
-
-    /// <summary>
     /// Gets the key of the index of the sessions of an OP session identifier.
     /// </summary>
     public static string SessionIdIndex(string issuer, string sessionId) =>

@@ -525,34 +525,9 @@ internal class DefaultSecretGenerator(
         }
 
         var entropyByteLength = request.EntropyBits >> 3;
-        using var entropyLease = BufferFactory.RentRandom(
+        return BinaryTextEncoding.CreateRandomSecret(
             entropyByteLength,
-            isSensitive: true,
-            out Span<byte> entropy
-        );
-
-        var encodedLength = BinaryTextEncoding.GetEncodedLength(
-            entropy.Length,
             BinaryTextFormat.Base64UrlStrict
-        );
-        return Secret.Create<char, ReadOnlySpan<byte>>(
-            encodedLength,
-            entropy,
-            static (chars, bytes) =>
-            {
-                var success = BinaryTextEncoding.TryEncode(
-                    bytes,
-                    BinaryTextFormat.Base64UrlStrict,
-                    chars,
-                    out _
-                );
-                if (!success)
-                {
-                    throw new InvalidOperationException(
-                        "The generated shared secret does not fit its encoded length."
-                    );
-                }
-            }
         );
     }
 

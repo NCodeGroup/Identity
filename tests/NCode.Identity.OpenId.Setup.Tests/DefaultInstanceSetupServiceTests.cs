@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management;
@@ -427,7 +428,7 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     private void SetupAssignment(Action<PersistedRoleAssignment> onAdded, int assignments = 1)
     {
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns(AssignmentId)
             .Verifiable(Times.Exactly(assignments));
         MockStoreManager

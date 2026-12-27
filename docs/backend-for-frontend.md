@@ -467,18 +467,19 @@ state uses three primitives:
 - **Transactions** (`ITransactionService`), which write a session's record with its index entries, only while the record
   is absent, and delete them together. An index is the records under one key, each entry naming one session by its last
   key segment, listed page by page, so an index holds any number of sessions.
-- **Leases** (`ILeaseService`), the refresh lease. It is a lease rather than a record so that its winner releases it by
-  owner token when the provider does not rotate the refresh token.
+- **Leases** (`ILeaseService`), the refresh lease and the lease of each removed frontend's retirement pass. Each is a
+  lease rather than a record so that its holder releases it by its grant's owner token, and a lease that passed to
+  another replica stays in place.
 
 The default session store keeps its sessions, login transactions and indexes in NCode.Coordination's records, in the
 host's keyspace under the segment `bff`, through the provider `Coordination:Provider` names, so every node that shares
 the provider sees the same sessions and redeems a login transaction once
 ([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
-The host composes them with `AddIdentityCoordination(configuration, cluster)`. The refresh lease and its fence are held
-there too, under the same keyspace.
+The host composes them with `AddIdentityCoordination(configuration, cluster)`. The refresh lease and its fence, and the
+lease of each retirement pass, are held there too, under the same keyspace.
 
 The in-process coordination provider is the default. As decided for the OP, it is correct for a single replica,
-including a single-replica production deployment. Several replicas share sessions, the refresh lease and its fence by
+including a single-replica production deployment. Several replicas share sessions, the leases and the refresh fence by
 setting `Coordination:Provider` to a networked provider, `resp` or `postgresql`
 ([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 If the store fails, the BFF **fails closed with `503`**. It never treats the request as signed out, because a `401`
@@ -954,11 +955,12 @@ every registered rule, and `IsMatch` reads only the request. Two rules are built
   [ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).
 - **Removal.** A removed frontend serves no request, so its cookie is never read. A session records its frontend's
   `Authority` and `ClientId`: a request or a connection ends a session whose frontend is configured with another
-  (`client_changed`), and a background pass on one replica, at start and after each change, ends every stored session
-  of a removed or re-registered frontend (`frontend_removed`, `client_changed`) through the store's client index
-  ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)).
-  The pass holds each frontend's lease for `Bff:SessionRetirement:LeaseDuration` (5 minutes by default) and runs again
-  after `Bff:SessionRetirement:RetryDelay` (1 minute by default) when it fails or leaves a frontend to another replica.
+  (`client_changed`), and a background pass on one replica, at start and after each change, ends every stored session of
+  a removed or re-registered frontend (`frontend_removed`, `client_changed`) through the store's client index
+  ([ADR-1443](decisions/1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)). The
+  pass holds each frontend's lease for `Bff:SessionRetirement:LeaseDuration` (5 minutes by default) and runs again after
+  `Bff:SessionRetirement:RetryDelay` (1 minute by default) when it fails or leaves a frontend to another replica. A
+  release of the lease that fails is logged and changes nothing: the lease expires on its own.
 
 **Isolation.** Each frontend has its own session cookie, `__Host-Http-bff.<name>`, and login cookie,
 `__Host-Http-bff-login.<name>`, so two surfaces on one origin never share a session cookie. Naming the cookie per

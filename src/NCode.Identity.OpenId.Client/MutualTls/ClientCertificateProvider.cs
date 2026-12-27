@@ -34,15 +34,8 @@ internal class ClientCertificateProvider(
     /// </summary>
     /// <returns>The uppercase hexadecimal text of <see cref="PfxPasswordByteCount"/> random bytes, which are rented as
     /// sensitive and zeroed.</returns>
-    private static string CreatePfxPassword()
-    {
-        using var owner = BufferFactory.RentRandom(
-            PfxPasswordByteCount,
-            isSensitive: true,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.HexUpper);
-    }
+    private static string CreatePfxPassword() =>
+        BinaryTextEncoding.CreateRandomString(PfxPasswordByteCount, BinaryTextFormat.HexUpper);
 
     private IClientKeyRingProvider KeyRingProvider { get; } = keyRingProvider;
     private TimeProvider TimeProvider { get; } = timeProvider;

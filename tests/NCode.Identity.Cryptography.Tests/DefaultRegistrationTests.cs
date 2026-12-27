@@ -40,24 +40,6 @@ public class DefaultRegistrationTests
         );
         Assert.Equal(ServiceLifetime.Singleton, service.Lifetime);
         Assert.Equal(typeof(DefaultCryptoService), service.ImplementationType);
-
-        var encoders = serviceCollection
-            .Where(x => x.ServiceType == typeof(IBinaryEncoder))
-            .ToList();
-        Assert.Equal(3, encoders.Count);
-        Assert.All(encoders, x => Assert.Equal(ServiceLifetime.Singleton, x.Lifetime));
-        Assert.Equal(
-            [typeof(Base64UrlBinaryEncoder), typeof(Base64BinaryEncoder), typeof(HexBinaryEncoder)],
-            encoders.Select(x => x.ImplementationType)
-        );
-        Assert.Equal(
-            [BinaryEncodings.Base64Url, BinaryEncodings.Base64, BinaryEncodings.Hex],
-            [
-                new Base64UrlBinaryEncoder().Name,
-                new Base64BinaryEncoder().Name,
-                new HexBinaryEncoder().Name,
-            ]
-        );
     }
 
     [Fact]
@@ -69,7 +51,6 @@ public class DefaultRegistrationTests
         Assert.Throws<InvalidOperationException>(() => serviceCollection.AddCryptographyLibrary());
 
         Assert.Single(serviceCollection, x => x.ServiceType == typeof(ICryptoService));
-        Assert.Equal(3, serviceCollection.Count(x => x.ServiceType == typeof(IBinaryEncoder)));
     }
 
     #endregion

@@ -60,12 +60,8 @@ public static class ContentSecurityPolicySources
     /// Creates a fresh, unguessable nonce for one response.
     /// </summary>
     /// <returns>The nonce as 22 unpadded Base64Url characters, which encode 16 random bytes.</returns>
-    public static string CreateNonce()
-    {
-        Span<byte> bytes = stackalloc byte[NonceByteCount];
-        RandomNumberGenerator.Fill(bytes);
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
+    public static string CreateNonce() =>
+        BinaryTextEncoding.CreateRandomString(NonceByteCount, BinaryTextFormat.Base64UrlStrict);
 
     /// <summary>
     /// Creates the source that allows the origin of an absolute URI.

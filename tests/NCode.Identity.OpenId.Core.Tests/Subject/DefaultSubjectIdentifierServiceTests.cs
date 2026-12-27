@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Subject;
@@ -40,11 +41,11 @@ public class DefaultSubjectIdentifierServiceTests : BaseTests
                 x.HashValue(
                     It.IsAny<string>(),
                     HashAlgorithmName.SHA256,
-                    BinaryEncodings.Base64Url,
+                    BinaryTextFormat.Base64UrlStrict,
                     It.IsAny<Encoding?>()
                 )
             )
-            .Returns((string data, HashAlgorithmName _, string _, Encoding? _) => data)
+            .Returns((string data, HashAlgorithmName _, BinaryTextFormat _, Encoding? _) => data)
             .Verifiable();
 
     private Mock<OpenIdContext> CreateContext(string tenantId = TenantId)

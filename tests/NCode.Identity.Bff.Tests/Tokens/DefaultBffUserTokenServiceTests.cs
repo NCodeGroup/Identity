@@ -895,11 +895,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
             .ReturnsAsync(state)
             .Verifiable(Times.AtLeastOnce);
-        var hostOptions = BffCoordination.CreateHostOptions();
-        var keyspace = new Keyspace(
-            hostOptions.Value.Cluster,
-            [.. hostOptions.Value.KeyspaceSegments, "bff"]
-        );
+        var keyspace = BffCoordination.Keyspace;
         var fenceKey = keyspace.CreateKey(
             "refresh-fence",
             "store-key",

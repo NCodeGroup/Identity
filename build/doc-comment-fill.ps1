@@ -64,7 +64,9 @@
     The commit-ish whose merge base with HEAD the changes are measured from. Defaults to origin/main.
 
 .PARAMETER Path
-    Repository-relative files (with / or \ separators) to keep. Every other file is skipped.
+    Repository-relative files (with / or \ separators) to keep. Every other file is skipped. Pass several files as an
+    array in the caller's own process, & ./build/doc-comment-fill.ps1 -Path 'a', 'b': pwsh -File passes a, b as two
+    literal strings and binds the second to -Root.
 
 .PARAMETER All
     Judges every paragraph of every file in scope, instead of the paragraphs the change touches.

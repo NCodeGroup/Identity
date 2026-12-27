@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
@@ -28,9 +27,10 @@ internal sealed class DefaultInteractivePasswordResetter : IInteractivePasswordR
         CancellationToken cancellationToken
     )
     {
-        Span<byte> bytes = stackalloc byte[HandleByteCount];
-        RandomNumberGenerator.Fill(bytes);
-        var handle = BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
+        var handle = BinaryTextEncoding.CreateRandomString(
+            HandleByteCount,
+            BinaryTextFormat.Base64UrlStrict
+        );
         return ValueTask.FromResult(handle);
     }
 

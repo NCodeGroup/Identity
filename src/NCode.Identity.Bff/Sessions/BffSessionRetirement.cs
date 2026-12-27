@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NCode.Coordination;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Logging;
 
@@ -9,7 +11,7 @@ namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
 /// Ends every stored session whose frontend the set does not configure or configures as another client; one replica
-/// works on a frontend at a time under a store lease.
+/// works on a frontend at a time under an NCode.Coordination lease.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,10 +28,24 @@ namespace NCode.Identity.Bff.Sessions;
 internal class BffSessionRetirement(
     BffInstrumentedSessionStore store,
     IBffSessionManager sessions,
-    TimeProvider timeProvider,
+    ILeaseService leases,
+    IOptions<CoordinationHostOptions> hostOptions,
     ILogger<BffSessionRetirement> logger
 )
 {
+    /// <summary>
+    /// Gets the host's keyspace under the segment <c>bff</c>, in which the lease of each frontend's retirement lies.
+    /// </summary>
+    private Keyspace Keyspace { get; } = BffKeyspace.Create(hostOptions.Value);
+
+    /// <summary>
+    /// Gets the key of the lease that guards the retirement of a frontend's sessions.
+    /// </summary>
+    /// <param name="frontend">The name of the frontend.</param>
+    /// <returns>The key.</returns>
+    private CoordinationKey LeaseKey(string frontend) =>
+        Keyspace.CreateKey("retirement-lease", frontend);
+
     /// <summary>
     /// Ends the stored sessions of the frontends that the set removed or configured as another client, and forgets the
     /// key of a session whose record is already gone, so a later pass does not read it again.
@@ -66,13 +82,9 @@ internal class BffSessionRetirement(
             if (stale.Count == 0)
                 continue;
 
-            var leaseExpiresWhen =
-                timeProvider.GetUtcNow() + frontends.Options.SessionRetirement.LeaseDuration;
-            var lease = await store.TryAcquireRefreshLeaseAsync(
-                "retire:" + frontend,
-                leaseExpiresWhen,
-                cancellationToken
-            );
+            var leaseTimeToLive = new TimeToLive(frontends.Options.SessionRetirement.LeaseDuration);
+            var leaseTerms = LeaseTerms.ForTimeToLive(leaseTimeToLive);
+            var lease = await TryAcquireLeaseAsync(frontend, leaseTerms, cancellationToken);
             if (lease is null)
             {
                 complete = false;
@@ -89,11 +101,65 @@ internal class BffSessionRetirement(
             }
             finally
             {
-                await store.ReleaseRefreshLeaseAsync(lease.Value, CancellationToken.None);
+                await ReleaseLeaseAsync(frontend, lease, CancellationToken.None);
             }
         }
 
         return complete;
+    }
+
+    /// <summary>
+    /// Tries to take the lease on the retirement of a frontend's sessions.
+    /// </summary>
+    /// <param name="frontend">The name of the frontend.</param>
+    /// <param name="terms">How long the lease lasts.</param>
+    /// <param name="cancellationToken">The token to cancel the pass.</param>
+    /// <returns>The grant, or <see langword="null"/> when another replica holds the lease.</returns>
+    /// <exception cref="BffStoreUnavailableException">The lease could not be read or written.</exception>
+    private async ValueTask<LeaseGrant?> TryAcquireLeaseAsync(
+        string frontend,
+        LeaseTerms terms,
+        CancellationToken cancellationToken
+    )
+    {
+        var key = LeaseKey(frontend);
+        try
+        {
+            var result = await leases.TryAcquireAsync(key, terms, null, cancellationToken);
+            return result.IsAcquired ? result.Grant : null;
+        }
+        catch (CoordinationException exception)
+        {
+            throw new BffStoreUnavailableException(
+                "The BFF session retirement lease is unavailable.",
+                exception
+            );
+        }
+    }
+
+    /// <summary>
+    /// Releases a grant by its owner token, which leaves a lease that passed to another replica in place. A release
+    /// that fails is logged and changes nothing: the lease expires on its own, so the result or the failure of the pass
+    /// stands.
+    /// </summary>
+    /// <param name="frontend">The name of the frontend whose retirement the lease guards.</param>
+    /// <param name="grant">The grant to release.</param>
+    /// <param name="cancellationToken">The token to cancel the release.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask ReleaseLeaseAsync(
+        string frontend,
+        LeaseGrant grant,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await leases.ReleaseAsync(grant, null, cancellationToken);
+        }
+        catch (CoordinationException exception)
+        {
+            logger.RetirementLeaseReleaseFailed(exception, frontend);
+        }
     }
 
     private async ValueTask<bool> RetireClientAsync(

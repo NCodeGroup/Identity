@@ -162,6 +162,11 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques).
 - 👁 **Moq cannot match a `ReadOnlySpan<T>` / `Span<T>` argument** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`ISecretGenerator.ImportSharedSecretVerifier`).
+- 👁 **A contract its callers' tests mock takes a `string` or a `Secret<char>`, not a span.** Moq cannot set up an
+  interface member whose parameter is a `ReadOnlySpan<T>`, so a caller of a span-taking member is testable only against
+  the real implementation. Plan the overload with the contract: `IPersistedGrantService.CreateGrantId` takes the grant
+  key as a `string` for a key a caller presented and as a `Secret<char>` for one the server generated, and hashes it
+  inside the implementation.
 - 👁 **Compute a setup's expected value outside the Moq expression** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`CS8640`, `CS9226`):
   `var expectedKey = CoordinationKeys.Create(…);`.

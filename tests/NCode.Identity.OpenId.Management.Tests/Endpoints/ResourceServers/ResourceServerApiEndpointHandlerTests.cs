@@ -433,7 +433,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
         SetupResourceServerChangedAudit();
         SetupValidSettings();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-rs-id")
             .Verifiable();
         SetupStore();
@@ -513,7 +513,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
     {
         SetupValidSettings();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-rs-id")
             .Verifiable();
         SetupStore();
@@ -559,7 +559,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
     {
         SetupInvalidSettings();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-rs-id")
             .Verifiable();
         SetupStore();
@@ -602,7 +602,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
         SetupResourceServerChangedAudit();
         SetupValidSettings();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("generated-rs-id")
             .Verifiable();
         SetupStore();
@@ -1988,7 +1988,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
             )
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-1")
             .Verifiable();
 
@@ -2082,7 +2082,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
             )
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-1")
             .Verifiable();
         var protector = MockRepository.Create<ISecretProtector>().Object;
@@ -2157,7 +2157,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
             .Returns((ManagementError?)null)
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-2")
             .Verifiable();
         var imported = CreatePersistedSecret();
@@ -2423,7 +2423,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
             )
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-1")
             .Verifiable();
 
@@ -2466,7 +2466,7 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
             .Returns((ManagementError?)null)
             .Verifiable();
         MockCryptoService
-            .Setup(x => x.GenerateKey(16, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-1")
             .Verifiable();
 

@@ -228,9 +228,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   an `.Abstractions` package and its default implementation beside it, so a consumer implements, decorates or replaces
   any part: `NCode.Identity.Settings(.Abstractions)` (setting descriptors, scopes, collections and the serializer,
   `AddSettingsLibrary()`), `NCode.Identity.Claims(.Abstractions)` (the claims serializer and claims service,
-  `AddClaimsLibrary()`) and `NCode.Identity.Cryptography(.Abstractions)` (random keys, hashing and the registered binary
-  encoders, `AddCryptographyLibrary()`). Foundation packages hold the family's building blocks on one technology for the
-  family and its consumers alike: `NCode.Jose.Json`, `NCode.Jose.Time`, `NCode.Identity.Json` (the persisted-payload
+  `AddClaimsLibrary()`) and `NCode.Identity.Cryptography(.Abstractions)` (random keys and hashing,
+  `AddCryptographyLibrary()`). Foundation packages hold the family's building blocks on one technology for the family
+  and its consumers alike: `NCode.Jose.Json`, `NCode.Jose.Time`, `NCode.Identity.Json` (the persisted-payload
   serializer), `NCode.Identity.Time` (`TimerPeriod` and `TimePeriod`) and `NCode.Identity.AspNetCore`, whose contracts
   `NCode.Identity.AspNetCore.Abstractions` holds (the HTTP result contracts, `HttpResultException`, `UriDescriptor` and
   the front-channel endpoint metadata). `NCode.Identity.Persistence.Abstractions` holds every persistence contract, and
@@ -1151,14 +1151,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md),
   [#69](https://github.com/NCodeGroup/Identity/issues/69), [#163](https://github.com/NCodeGroup/Identity/issues/163)).
 
-- **Hash algorithms and binary encodings are open vocabularies.** `ICryptoService.HashValue` takes the framework's
-  `HashAlgorithmName` and computes the digest with `CryptographicOperations`, so SHA-384 and SHA-3 are available.
-  Encodings are named: `BinaryEncodings` holds `base64url`, `base64` and `hex`, each the name of a registered
-  `IBinaryEncoder`, and `EncodeBinary`, `GenerateKey` and `HashValue` take the name as a `string`. `AddCryptographyLibrary`
-  registers the three built-in encoders, a package adds one, such as Base32, by registering another, and an unregistered
-  or duplicate encoding name is rejected
-  ([ADR-1190](docs/decisions/1190-hashing-names-the-framework-algorithm-and-binary-encodings-are-registered-strategies.md),
-  [ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
+- **Hash algorithms are an open vocabulary, and keys and hashes are written in an NCode.Buffers text format.**
+  `ICryptoService.HashValue` takes the framework's `HashAlgorithmName` and computes the digest with
+  `CryptographicOperations`, so SHA-384 and SHA-3 are available. `GenerateKey` and `HashValue` take the NCode.Buffers
+  `BinaryTextFormat` they write their text in, and `AddCryptographyLibrary` registers `ICryptoService`
+  ([ADR-1190](docs/decisions/1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md),
+  [ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md),
+  [#1175](https://github.com/NCodeGroup/Identity/issues/1175)).
 
 - **The OAuth and OpenID Connect wire vocabulary lives in a dependency-free package.**
   `NCode.Identity.OpenId.Protocol.Abstractions` holds `OpenIdProtocol`, shared by the OP and the protocol client, with
@@ -2778,16 +2777,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
 
 - **The BFF releases a refresh lease only by the owner token its winner holds.** The refresh lease is an
-  NCode.Coordination lease. `IBffSessionStore.TryAcquireRefreshLeaseAsync` returns a `BffRefreshLease` naming the owner
-  token of its grant, or `null` when the lease is held, and `ReleaseRefreshLeaseAsync` takes that lease and releases it
-  only while its owner still holds it; a custom `IBffSessionStore` implements these members. The winner of a refresh
-  releases its own lease as soon as it finishes and never removes a lease another replica took after its own expired.
-  When the session store cannot be reached as the winner releases its lease, the refresh whose tokens are written
-  succeeds, the release failure is logged (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own;
-  a failure of the refresh itself is reported as that failure
-  ([#422](https://github.com/NCodeGroup/Identity/issues/422), [#462](https://github.com/NCodeGroup/Identity/issues/462),
+  NCode.Coordination lease. The winner of a refresh releases it by its grant's owner token as soon as it finishes, so it
+  never removes a lease another replica took after its own expired. When the lease cannot be reached as the winner
+  releases it, the refresh whose tokens are written succeeds, the release failure is logged
+  (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own; a failure of the refresh itself is
+  reported as that failure ([#422](https://github.com/NCodeGroup/Identity/issues/422),
+  [#462](https://github.com/NCodeGroup/Identity/issues/462),
   [ADR-1291](docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
-  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232),
+  [#1222](https://github.com/NCodeGroup/Identity/issues/1222)).
 
 - **BFF session claim and `/bff/user` contributors.** `IBffSessionClaimContributor` strategies shape a session's claims
   once, at login, after the ID token validates and before the login gates, which judge the shaped claims;

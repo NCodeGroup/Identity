@@ -1554,7 +1554,7 @@ public class DefaultClientRegistrationEndpointHandlerTests : BaseTests
             .Verifiable();
         var mockCryptoService = CreateStrictMock<ICryptoService>();
         mockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), BinaryTextFormat.Base64UrlStrict))
             .Returns("secret-1")
             .Verifiable();
         var clientScopeService = CreateStrictMock<IClientScopeService>().Object;

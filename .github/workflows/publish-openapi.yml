@@ -102,6 +102,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The one job that holds a write, each the least its step needs: packages: write pushes the document and its
+    # attestation to GHCR, id-token: write gets the OIDC token that cosign's keyless signature and the provenance
+    # attestation are issued under, and attestations: write stores the attestation, as the template's publish-image.yml
+    # grants them for an image (project-template ADR-0020's Token-Permissions row).
     permissions:
       contents: read
       packages: write

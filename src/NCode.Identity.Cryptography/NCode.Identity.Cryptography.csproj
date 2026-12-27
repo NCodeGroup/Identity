@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Cryptography</RootNamespace>
-        <Description>The default implementation of NCode.Identity's cryptography service and its Base64Url, Base64 and hexadecimal binary encoders.</Description>
+        <Description>The default implementation of NCode.Identity's cryptography service: random keys and hashing, each key and hash written as text in an NCode.Buffers binary text format.</Description>
     </PropertyGroup>
 
     <ItemGroup>

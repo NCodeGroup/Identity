@@ -137,7 +137,7 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
 
     private void SetupHandle() =>
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(HandleOfNoFlow)
             .Verifiable();
 
@@ -680,7 +680,7 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
         SetupLookupByUserName(Account());
         SetupFederatedIdentity();
         MockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryEncodings.Base64Url))
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
             .Returns(DecoyFlowId)
             .Verifiable();
         var tenantKeyspace = new Keyspace(SingleNodeCoordination.Cluster, TenantId);

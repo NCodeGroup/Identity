@@ -29,4 +29,10 @@ internal static class EventIds
     public const int FrontendSessionsEnded = Base + 13;
     public const int FrontendRetirementFailed = Base + 14;
     public const int FrontendSessionRetirementFailed = Base + 15;
+
+    /// <summary>
+    /// Identifies the warning that the session retirement pass could not release the lease of a frontend, which expires
+    /// on its own.
+    /// </summary>
+    public const int RetirementLeaseReleaseFailed = Base + 16;
 }

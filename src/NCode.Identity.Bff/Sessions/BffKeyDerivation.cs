@@ -43,14 +43,8 @@ internal static class BffKeyDerivation
     /// <summary>
     /// Creates a new random 256-bit secret as a base64url string.
     /// </summary>
-    public static string CreateSecret()
-    {
-        Span<byte> bytes = stackalloc byte[SecretByteCount];
-        using var bytesLifetime = bytes.GetSecureLifetime();
-
-        RandomNumberGenerator.Fill(bytes);
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
+    public static string CreateSecret() =>
+        BinaryTextEncoding.CreateRandomString(SecretByteCount, BinaryTextFormat.Base64UrlStrict);
 
     /// <summary>
     /// Decodes a secret into 32 bytes.

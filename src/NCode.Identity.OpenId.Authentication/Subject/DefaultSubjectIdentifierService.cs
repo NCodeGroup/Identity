@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Contexts;
@@ -69,7 +70,7 @@ internal class DefaultSubjectIdentifierService(ICryptoService cryptoService)
         return CryptoService.HashValue(
             composed,
             HashAlgorithmName.SHA256,
-            BinaryEncodings.Base64Url
+            BinaryTextFormat.Base64UrlStrict
         );
     }
 

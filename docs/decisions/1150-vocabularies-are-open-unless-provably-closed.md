@@ -59,8 +59,8 @@ These are open, and each stays open:
 - `SecretKeyImportFormats`: each key type declares the formats it parses, because a registered key type parses its own
   formats
   ([NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md)).
-- The framework's `HashAlgorithmName` and the `BinaryEncodings` names of registered encoders
-  ([ADR-1190](1190-hashing-names-the-framework-algorithm-and-binary-encodings-are-registered-strategies.md)).
+- The framework's `HashAlgorithmName`, the hash algorithms `ICryptoService` computes
+  ([ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md)).
 - Setting scopes: registered `SettingScopeDescriptor` data whose cascade a catalog derives
   ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), so the settings framework serves any entity an
   extension adds.
@@ -82,6 +82,9 @@ Each passes for one reason:
   tenant.
 - `ObjectJsonDateStringHandling`, `ObjectJsonIntegerHandling` and `ObjectJsonRealHandling` are options of the library's
   `ObjectJsonConverter`, and each member is a branch of that converter.
+- `BinaryTextFormat`, NCode.Buffers' text formats, which `ICryptoService` takes as they are: a format a family package
+  needs is added to NCode.Buffers, beside its decoder and validator, and every package shares it
+  ([ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md)).
 - `PersistedGrantStatus` is never stored. The grant service derives it on read from a grant's revocation and expiry
   instants; a grant type's own lifecycle, such as a pending device code, lives in its payload.
 
@@ -124,7 +127,7 @@ The outcome sets of one library-owned operation each also pass: `PasswordVerific
 - [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the setting scopes, the case that motivated this rule.
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
   [NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md)
-  and [ADR-1190](1190-hashing-names-the-framework-algorithm-and-binary-encodings-are-registered-strategies.md): the open
-  vocabularies they hold.
+  and [ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md): the
+  open vocabularies they hold.
 - RFC 7515, RFC 7516, RFC 7518, RFC 9052 and RFC 9101: the specifications behind the enums that pass.
 - Convention: [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md) §2.

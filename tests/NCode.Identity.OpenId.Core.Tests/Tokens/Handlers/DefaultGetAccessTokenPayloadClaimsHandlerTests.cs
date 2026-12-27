@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Moq;
+using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Subject;
@@ -110,7 +111,7 @@ public class DefaultGetAccessTokenPayloadClaimsHandlerTests : BaseTests
         );
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<string>()))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<BinaryTextFormat>()))
             .Returns("token-id")
             .Verifiable();
 
@@ -131,7 +132,7 @@ public class DefaultGetAccessTokenPayloadClaimsHandlerTests : BaseTests
         );
 
         MockCryptoService
-            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<string>()))
+            .Setup(x => x.GenerateKey(It.IsAny<int>(), It.IsAny<BinaryTextFormat>()))
             .Returns("token-id")
             .Verifiable();
 

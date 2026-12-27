@@ -87,7 +87,7 @@ public class DefaultClientSecretIssuerTests : BaseTests
     private void SetupResourceIds(params string[] resourceIds)
     {
         var sequence = MockCryptoService.SetupSequence(x =>
-            x.GenerateKey(It.IsAny<int>(), BinaryEncodings.Base64Url)
+            x.GenerateKey(It.IsAny<int>(), BinaryTextFormat.Base64UrlStrict)
         );
         foreach (var resourceId in resourceIds)
         {

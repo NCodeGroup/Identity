@@ -94,7 +94,7 @@ The records are grouped by area; within an area they are in number order.
 | [1143](./1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md) | CI presents test results and hand-written-code coverage through job summaries, annotations and Codecov | Accepted |
 | [1150](./1150-vocabularies-are-open-unless-provably-closed.md) | Vocabularies are open unless provably closed | Accepted |
 | [1170](./1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md) | Agent work is planned on Claude Opus and executed step by step on Claude Sonnet | Accepted |
-| [1190](./1190-hashing-names-the-framework-algorithm-and-binary-encodings-are-registered-strategies.md) | Hashing names the framework algorithm, and binary encodings are registered strategies | Accepted |
+| [1190](./1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md) | Hashing names the framework algorithm, and text is an NCode.Buffers binary text format | Accepted |
 | [1197](./1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md) | Telemetry has one owner per signal, bounded attributes, and spans that mirror their histograms | Accepted |
 | [1261](./1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md) | The main branch takes only reviewed pull requests, squash-merged by the merge queue past required checks | Accepted |
 | [1262](./1262-minimal-api-request-delegates-are-generated-at-compile-time.md) | Minimal-API request delegates are generated at compile time | Accepted |

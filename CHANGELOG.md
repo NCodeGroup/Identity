@@ -227,9 +227,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   an `.Abstractions` package and its default implementation beside it, so a consumer implements, decorates or replaces
   any part: `NCode.Identity.Settings(.Abstractions)` (setting descriptors, scopes, collections and the serializer,
   `AddSettingsLibrary()`), `NCode.Identity.Claims(.Abstractions)` (the claims serializer and claims service,
-  `AddClaimsLibrary()`) and `NCode.Identity.Cryptography(.Abstractions)` (random keys, hashing and the registered binary
-  encoders, `AddCryptographyLibrary()`). Foundation packages hold the family's building blocks on one technology for the
-  family and its consumers alike: `NCode.Jose.Json`, `NCode.Jose.Time`, `NCode.Identity.Json` (the persisted-payload
+  `AddClaimsLibrary()`) and `NCode.Identity.Cryptography(.Abstractions)` (random keys and hashing,
+  `AddCryptographyLibrary()`). Foundation packages hold the family's building blocks on one technology for the family
+  and its consumers alike: `NCode.Jose.Json`, `NCode.Jose.Time`, `NCode.Identity.Json` (the persisted-payload
   serializer), `NCode.Identity.Time` (`TimerPeriod` and `TimePeriod`) and `NCode.Identity.AspNetCore`, whose contracts
   `NCode.Identity.AspNetCore.Abstractions` holds (the HTTP result contracts, `HttpResultException`, `UriDescriptor` and
   the front-channel endpoint metadata). `NCode.Identity.Persistence.Abstractions` holds every persistence contract, and
@@ -1150,14 +1150,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md),
   [#69](https://github.com/NCodeGroup/Identity/issues/69), [#163](https://github.com/NCodeGroup/Identity/issues/163)).
 
-- **Hash algorithms and binary encodings are open vocabularies.** `ICryptoService.HashValue` takes the framework's
-  `HashAlgorithmName` and computes the digest with `CryptographicOperations`, so SHA-384 and SHA-3 are available.
-  Encodings are named: `BinaryEncodings` holds `base64url`, `base64` and `hex`, each the name of a registered
-  `IBinaryEncoder`, and `EncodeBinary`, `GenerateKey` and `HashValue` take the name as a `string`. `AddCryptographyLibrary`
-  registers the three built-in encoders, a package adds one, such as Base32, by registering another, and an unregistered
-  or duplicate encoding name is rejected
-  ([ADR-1190](docs/decisions/1190-hashing-names-the-framework-algorithm-and-binary-encodings-are-registered-strategies.md),
-  [ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
+- **Hash algorithms are an open vocabulary, and keys and hashes are written in an NCode.Buffers text format.**
+  `ICryptoService.HashValue` takes the framework's `HashAlgorithmName` and computes the digest with
+  `CryptographicOperations`, so SHA-384 and SHA-3 are available. `GenerateKey` and `HashValue` take the NCode.Buffers
+  `BinaryTextFormat` they write their text in, and `AddCryptographyLibrary` registers `ICryptoService`
+  ([ADR-1190](docs/decisions/1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md),
+  [ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md),
+  [#1175](https://github.com/NCodeGroup/Identity/issues/1175)).
 
 - **The OAuth and OpenID Connect wire vocabulary lives in a dependency-free package.**
   `NCode.Identity.OpenId.Protocol.Abstractions` holds `OpenIdProtocol`, shared by the OP and the protocol client, with

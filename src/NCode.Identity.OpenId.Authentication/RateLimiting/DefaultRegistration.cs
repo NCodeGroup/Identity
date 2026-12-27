@@ -37,16 +37,14 @@ internal static class DefaultRegistration
                 IRateLimitDescriptorCatalog,
                 DefaultRateLimitDescriptorCatalog
             >();
-            var settingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultRateLimitSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(settingDataSource);
-            var descriptorDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 DefaultRateLimitDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(descriptorDataSource);
 
             return builder;
         }

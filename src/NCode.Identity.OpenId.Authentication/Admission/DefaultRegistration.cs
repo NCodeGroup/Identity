@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -34,17 +33,12 @@ internal static class DefaultRegistration
             serviceCollection.AddMetrics();
             serviceCollection.TryAddSingleton<AuthenticationMetrics>();
             serviceCollection.TryAddSingleton<IRequestAdmissionGate, DefaultRequestAdmissionGate>();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<AdmissionOptions>,
-                AdmissionOptionsValidator
-            >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
+            serviceCollection.AddOptionsValidator<AdmissionOptions, AdmissionOptionsValidator>();
             serviceCollection.AddOptions<AdmissionOptions>().ValidateOnStart();
-            var settingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultAdmissionSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(settingDataSource);
 
             return builder;
         }

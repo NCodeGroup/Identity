@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Authentication.Auditing.Streams;
@@ -36,27 +35,24 @@ internal static class DefaultRegistration
 
             // See ADR-1303.
             serviceCollection.AddOptions<AuditRecordOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<AuditRecordOptions>,
+            serviceCollection.AddOptionsValidator<
+                AuditRecordOptions,
                 AuditRecordOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<AuditRecordQueue>();
-            var recordHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IEventHandler<IAuditEvent>,
                 AuditRecordHandler
             >();
-            serviceCollection.TryAddEnumerable(recordHandler);
             serviceCollection.AddHostedService<AuditRecordFlushService>();
             serviceCollection.AddHostedService<AuditRecordPruneService>();
 
             // See ADR-1534.
-            var streamSettingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultAuditStreamSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(streamSettingDataSource);
             serviceCollection.AddHttpClient();
             serviceCollection.TryAddSingleton<IAuditStreamDeliverer, DefaultAuditStreamDeliverer>();
             serviceCollection.AddHostedService<AuditStreamDeliveryService>();

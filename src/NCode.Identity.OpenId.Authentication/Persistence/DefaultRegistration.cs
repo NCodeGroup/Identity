@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Json;
 using NCode.Registration;
 
@@ -37,11 +36,10 @@ internal static class DefaultRegistration
             >();
 
             serviceCollection.AddOptions<GrantRetentionOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<GrantRetentionOptions>,
+            serviceCollection.AddOptionsValidator<
+                GrantRetentionOptions,
                 GrantRetentionOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.AddHostedService<GrantPruneService>();
 

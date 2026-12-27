@@ -72,6 +72,7 @@ internal static class DefaultRegistration
                 IClientCertificateRevocationSource,
                 OcspClientCertificateRevocationSource
             >();
+            // The enumerable helpers take no factory, so this descriptor hands out the CRL source registered as itself.
             var crlRevocationSource = ServiceDescriptor.Singleton<
                 IClientCertificateRevocationSource,
                 CrlClientCertificateRevocationSource

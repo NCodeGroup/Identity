@@ -1,12 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Security.Cryptography;
 using System.Text.Json;
-using NCode.Buffers;
-using NCode.Jose.Json;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwk;
 using NCode.Secrets.Keys;
@@ -39,44 +35,32 @@ internal class ProviderKeySetImporter(
     {
         keys = null;
 
+        // A set with a private member anywhere is refused as a whole; a key that is not a JSON object or breaks a rule
+        // of its key type is skipped.
+        // See NCodeGroup/Jose ADR-1715: https://github.com/NCodeGroup/Jose/blob/v1.6.3/docs/decisions/1715-the-projection-catalog-exports-and-imports-public-json-web-keys-and-sets-through-public-members.md
         if (
-            keySet.ValueKind != JsonValueKind.Object
-            || !keySet.TryGetProperty(JsonWebKeySetParameterNames.Keys, out var keysElement)
-            || keysElement.ValueKind != JsonValueKind.Array
+            !JsonWebKeyProjectionCatalog.TryReadJsonWebKeySet(
+                keySet,
+                JsonWebKeySetReadMode.Lenient,
+                out var jsonWebKeySet
+            )
         )
         {
-            error = "The JSON Web Key Set is not an object with a 'keys' array.";
+            error =
+                "The JSON Web Key Set is not an object with a 'keys' array, or it contains private key material.";
             return false;
         }
 
         var imported = new List<SecretKey>();
         var keyIds = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var element in keysElement.EnumerateArray())
+        foreach (var jwk in jsonWebKeySet.Keys)
         {
-            if (element.ValueKind != JsonValueKind.Object)
-                continue;
-
-            element.TryGetPropertyValue<string>(JsonWebKeyParameterNames.KeyType, out var kty);
-
-            // See NCodeGroup/Jose ADR-1592: https://github.com/NCodeGroup/Jose/blob/v0.9.0/docs/decisions/1592-the-key-model-is-the-product-ncode-secrets-in-a-repository-of-its-own-and-a-keys-json-web-key-form-is-ncode-joses.md
-            if (
-                JsonWebKeyProjectionCatalog.ContainsPrivateKeyMaterial(element)
-                || string.Equals(kty, JsonWebKeyTypes.Oct, StringComparison.Ordinal)
-            )
+            if (string.Equals(jwk.KeyType, JsonWebKeyTypes.Oct, StringComparison.Ordinal))
             {
                 error = "The JSON Web Key Set must not contain private or symmetric key material.";
                 return false;
             }
-
-            if (
-                !JsonWebKeyProjectionCatalog.TryCreateJsonWebKey(
-                    element,
-                    out var jwk,
-                    out var projection
-                )
-            )
-                continue;
 
             if (
                 jwk.PublicKeyUse is { } use
@@ -90,49 +74,10 @@ internal class ProviderKeySetImporter(
             )
                 continue;
 
-            if (
-                projection is null
-                || !SecretKeyTypeCatalog.TryGet(projection.KeyType, out var descriptor)
-                || !descriptor.IsAsymmetric
-            )
+            var element = jwk.AsElement();
+            var result = JsonWebKeyProjectionCatalog.ImportPublicKey(SecretKeyTypeCatalog, element);
+            if (result is not { IsValid: true, SecretKey: { } secretKey })
                 continue;
-
-            SecretKey secretKey;
-            try
-            {
-                var importParameters = projection.ReadPublicKey(element);
-                var keyMetadata = new KeyMetadata
-                {
-                    KeyId = jwk.KeyId,
-                    Use = jwk.PublicKeyUse,
-                    Algorithm = jwk.Algorithm,
-                };
-                // The import helper is in NCode.Secrets, which the client does not reference (ADR-1285).
-                using var keyMaterialBuffer = BufferFactory.CreateContiguousBufferWriter(
-                    isSensitive: false
-                );
-                IBufferWriter<byte> keyMaterialWriter = keyMaterialBuffer;
-                var importedMaterial = descriptor.ImportPublicKeyMaterial(
-                    importParameters,
-                    ref keyMaterialWriter
-                );
-                secretKey = descriptor.DeserializeKeyMaterial(
-                    keyMetadata,
-                    importedMaterial.SecretEncoding,
-                    keyMaterialBuffer.WrittenSpan
-                );
-            }
-            catch (Exception exception)
-                when (exception
-                        is ArgumentException
-                            or FormatException
-                            or JsonException
-                            or NotSupportedException
-                            or CryptographicException
-                )
-            {
-                continue;
-            }
 
             if (jwk.KeyId is { } keyId && !keyIds.Add(keyId))
             {

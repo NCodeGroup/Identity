@@ -36,8 +36,7 @@ internal class BffSessionRetirement(
     /// <summary>
     /// Gets the host's keyspace under the segment <c>bff</c>, in which the lease of each frontend's retirement lies.
     /// </summary>
-    private Keyspace Keyspace { get; } =
-        new(hostOptions.Value.Cluster, [.. hostOptions.Value.KeyspaceSegments, "bff"]);
+    private Keyspace Keyspace { get; } = BffKeyspace.Create(hostOptions.Value);
 
     /// <summary>
     /// Gets the key of the lease that guards the retirement of a frontend's sessions.

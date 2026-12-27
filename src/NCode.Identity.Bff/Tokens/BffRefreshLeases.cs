@@ -37,8 +37,7 @@ internal sealed class BffRefreshLeases(
     /// The host's keyspace under the segment <c>bff</c>, from which the lease and fence keys of a session's refresh
     /// token are built.
     /// </summary>
-    private Keyspace Keyspace { get; } =
-        new(hostOptions.Value.Cluster, [.. hostOptions.Value.KeyspaceSegments, "bff"]);
+    private Keyspace Keyspace { get; } = BffKeyspace.Create(hostOptions.Value);
 
     /// <summary>
     /// The most times a fence raise tries to create or swap the fence record before it gives up.

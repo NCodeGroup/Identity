@@ -26,15 +26,7 @@ internal class DefaultBffSessionStore(
     /// <summary>
     /// Gets the keyspace of the BFF under the host's cluster and keyspace segments.
     /// </summary>
-    private Keyspace Keyspace { get; } = CreateKeyspace(hostOptions.Value);
-
-    /// <summary>
-    /// Creates the keyspace of the BFF: the host's keyspace segments followed by <c>bff</c>.
-    /// </summary>
-    /// <param name="options">The host's coordination options.</param>
-    /// <returns>The keyspace.</returns>
-    private static Keyspace CreateKeyspace(CoordinationHostOptions options) =>
-        new(options.Cluster, [.. options.KeyspaceSegments, "bff"]);
+    private Keyspace Keyspace { get; } = BffKeyspace.Create(hostOptions.Value);
 
     private static DateTimeOffset GetExpiresWhen(BffSessionMetadata metadata) =>
         metadata.IdleExpiresAt < metadata.AbsoluteExpiresAt

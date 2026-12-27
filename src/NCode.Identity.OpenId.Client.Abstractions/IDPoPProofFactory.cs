@@ -12,8 +12,9 @@ namespace NCode.Identity.OpenId.Client;
 public interface IDPoPProofFactory
 {
     /// <summary>
-    /// Creates a proof that carries the <c>ath</c> claim of the access token, signed by the key of the client's DPoP key ring
-    /// with the specified JWK thumbprint, and carrying the last nonce recorded for the origin of the request URI.
+    /// Creates a proof that carries the <c>ath</c> claim of the access token, signed by the key of the client's DPoP
+    /// key ring with the specified JWK thumbprint, and carrying the last nonce recorded for the client and the origin
+    /// of the request URI.
     /// </summary>
     /// <param name="registration">The client that owns the DPoP key.</param>
     /// <param name="jwkThumbprint">The JWK thumbprint (<c>jkt</c>) of the key the access token is bound to.</param>

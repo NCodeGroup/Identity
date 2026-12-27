@@ -51,17 +51,21 @@ key says so, and it never accepts a downgrade.**
    and in the PAR body alike, after the `resource` values and before the additional parameters. `dpop_jkt` is a
    reserved name in `AuthorizationRequest.AdditionalParameters`. The PAR push carries no `DPoP` header: RFC 9449 §10.1
    allows either one, and `dpop_jkt` works on both channels.
-7. **Nonces** (RFC 9449 §8). A `DPoP-Nonce` header on any response to a request with a proof is recorded for that
-   request's origin (`Uri.GetLeftPart(UriPartial.Authority)`). The cache is in-process and holds at most 1024 origins;
-   when a new origin would exceed that, the cache is cleared first. It is not shared across replicas: a stale nonce
-   costs only one retry. A response carrying the `use_dpop_nonce` OAuth error together with a nonce is retried exactly
-   once, with a new proof. The retry rebuilds the form from a fresh copy of the caller's parameters and runs client
-   authentication again, so a `private_key_jwt` assertion is never replayed.
+7. **Nonces** (RFC 9449 §8). The `DPoP-Nonce` a server last sent is kept for each client and origin in
+   NCode.Jose.DPoP.Http's `DPoPNonceStore`, under `DPoPNonceKey.Create(<client_id>, <request URI>)`, whose origin is the
+   URI's scheme, host and port. `DPoPNonceHeader` reads the header: a response with no nonce, with more than one, or
+   with a value that is not a nonce keeps nothing. The store is in-process and holds at most `DPoPNonceStore.Capacity`
+   nonces; a new key past that empties it. It is not shared across replicas: a stale nonce costs only one retry. A
+   response that asks for a new nonce, the `use_dpop_nonce` OAuth error in a token endpoint's error body or in a `401`'s
+   DPoP challenge (`UseNonceChallenge`), together with a nonce, is retried exactly once, with a new proof. The retry
+   rebuilds the form from a fresh copy of the caller's parameters and runs client authentication again, so a
+   `private_key_jwt` assertion is never replayed.
 8. **Resource proofs** (RFC 9449 §7). The public `IDPoPProofFactory` serves the BFF's resource calls.
    `CreateResourceProofAsync(registration, jwkThumbprint, method, requestUri, accessToken, ct)` returns a proof with
-   `ath` and the cached nonce for the request's origin, with the key pinned and the algorithm chosen as above.
-   `RecordNonce(requestUri, nonce)` stores a resource server's `DPoP-Nonce`. The retry on `use_dpop_nonce` belongs to
-   the caller.
+   `ath` and the nonce kept for the client and the request's origin, with the key pinned and the algorithm chosen as
+   above. `RecordNonce(registration, requestUri, response)` keeps the `DPoP-Nonce` a resource server's response carries,
+   and `IsNonceChallenge(response)` tells a `401` whose DPoP challenge holds `use_dpop_nonce` and that carries a nonce.
+   The retry on `use_dpop_nonce` belongs to the caller.
 9. **No DPoP on revocation.** Neither RFC 7009 nor RFC 9449 defines a proof there.
 
 ## Options considered

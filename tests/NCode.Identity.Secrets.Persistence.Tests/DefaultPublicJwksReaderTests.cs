@@ -6,12 +6,10 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NCode.Buffers;
-using NCode.Identity.Secrets.Persistence.Verifiers;
 using NCode.Jose.JsonWebKeys;
 using NCode.Jwk;
 using NCode.Secrets.Keys;
 using NCode.Secrets.KeyTypes;
-using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence;
 
@@ -24,18 +22,10 @@ public class DefaultPublicJwksReaderTests : BaseTests, IAsyncLifetime
     {
         Services = KeyModelServices.Create();
         var catalog = Services.GetRequiredService<ISecretKeyTypeCatalog>();
-        var remoteKeyResolver = Services.GetRequiredService<IRemoteKeyResolver>();
-        var serializer = new DefaultSecretSerializer(
-            catalog,
-            TestSecretVerifierSchemes.CreateCatalog(),
-            remoteKeyResolver
-        );
 
         Reader = new DefaultPublicJwksReader(
             Services.GetRequiredService<IJsonWebKeyProjectionCatalog>(),
-            new DefaultSecretImporter(catalog),
-            serializer,
-            TimeProvider.System
+            catalog
         );
     }
 
@@ -48,13 +38,9 @@ public class DefaultPublicJwksReaderTests : BaseTests, IAsyncLifetime
 
     private DefaultPublicJwksReader CreateReader(IJsonWebKeyProjectionCatalog catalog)
     {
-        var mockImporter = CreateStrictMock<ISecretImporter>();
-        var mockSerializer = CreateStrictMock<ISecretSerializer>();
         return new DefaultPublicJwksReader(
             catalog,
-            mockImporter.Object,
-            mockSerializer.Object,
-            TimeProvider.System
+            Services.GetRequiredService<ISecretKeyTypeCatalog>()
         );
     }
 
@@ -232,6 +218,7 @@ public class DefaultPublicJwksReaderTests : BaseTests, IAsyncLifetime
         var keyType = new JsonWebKeyTypeDescriptor("XKP", ["pub"], ["sk"]);
         var mockProjection = CreateStrictMock<IJsonWebKeyProjection>();
         mockProjection.Setup(x => x.JwkKeyType).Returns(keyType).Verifiable();
+        mockProjection.Setup(x => x.KeyType).Returns(SecretTypes.Rsa).Verifiable();
         mockProjection
             .Setup(x => x.ReadPublicKey(It.IsAny<JsonElement>()))
             .Throws(exception)

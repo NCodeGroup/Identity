@@ -2776,16 +2776,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
 
 - **The BFF releases a refresh lease only by the owner token its winner holds.** The refresh lease is an
-  NCode.Coordination lease. `IBffSessionStore.TryAcquireRefreshLeaseAsync` returns a `BffRefreshLease` naming the owner
-  token of its grant, or `null` when the lease is held, and `ReleaseRefreshLeaseAsync` takes that lease and releases it
-  only while its owner still holds it; a custom `IBffSessionStore` implements these members. The winner of a refresh
-  releases its own lease as soon as it finishes and never removes a lease another replica took after its own expired.
-  When the session store cannot be reached as the winner releases its lease, the refresh whose tokens are written
-  succeeds, the release failure is logged (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own;
-  a failure of the refresh itself is reported as that failure
-  ([#422](https://github.com/NCodeGroup/Identity/issues/422), [#462](https://github.com/NCodeGroup/Identity/issues/462),
+  NCode.Coordination lease. The winner of a refresh releases it by its grant's owner token as soon as it finishes, so it
+  never removes a lease another replica took after its own expired. When the lease cannot be reached as the winner
+  releases it, the refresh whose tokens are written succeeds, the release failure is logged
+  (`RefreshLeaseReleaseFailed`, event 19004), and the lease expires on its own; a failure of the refresh itself is
+  reported as that failure ([#422](https://github.com/NCodeGroup/Identity/issues/422),
+  [#462](https://github.com/NCodeGroup/Identity/issues/462),
   [ADR-1291](docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
-  [#1232](https://github.com/NCodeGroup/Identity/issues/1232)).
+  [#1232](https://github.com/NCodeGroup/Identity/issues/1232),
+  [#1222](https://github.com/NCodeGroup/Identity/issues/1222)).
 
 - **BFF session claim and `/bff/user` contributors.** `IBffSessionClaimContributor` strategies shape a session's claims
   once, at login, after the ID token validates and before the login gates, which judge the shaped claims;

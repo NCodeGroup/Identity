@@ -4,8 +4,11 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Coordination;
 using NCode.Identity.Registration;
+using NCode.Jose.DPoP;
+using NCode.Jose.Replay;
 using NCode.Registration;
 
 namespace NCode.Identity.Coordination;
@@ -140,6 +143,16 @@ public static class DefaultRegistration
                 })
                 // The host section binds strictly, which only fails once the options materialize.
                 .ValidateOnStart();
+
+            // These replace the in-memory defaults of NCode.Jose, whichever registers first.
+            var replayCache = ServiceDescriptor.Singleton<IReplayCache, CoordinationReplayCache>();
+            serviceCollection.Replace(replayCache);
+
+            var nonceService = ServiceDescriptor.Singleton<
+                IDPoPNonceService,
+                CoordinationDPoPNonceService
+            >();
+            serviceCollection.Replace(nonceService);
 
             var hostSection = configuration.GetSection(CoordinationHostOptions.SectionName);
             serviceCollection.AddCoordinationHosting(hostSection);

@@ -115,15 +115,8 @@ internal sealed class DefaultTenantTransferKeyService(
     /// </summary>
     /// <returns>The base64url text, without padding, of <see cref="KeyIdSizeBytes"/> random bytes, which are not
     /// sensitive because the key's public JWK publishes them.</returns>
-    private static string CreateKeyId()
-    {
-        using var owner = BufferFactory.RentRandom(
-            KeyIdSizeBytes,
-            isSensitive: false,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
+    private static string CreateKeyId() =>
+        BinaryTextEncoding.CreateRandomString(KeyIdSizeBytes, BinaryTextFormat.Base64UrlStrict);
 
     private ISecretKeyFactory SecretKeyFactory { get; } = secretKeyFactory;
     private IJsonWebKeyProjectionCatalog JsonWebKeyProjectionCatalog { get; } =

@@ -52,15 +52,8 @@ internal sealed class DirectoryTokenIssuer(
     /// </summary>
     /// <returns>The base64url text, without padding, of <see cref="JtiByteCount"/> random bytes, which are not
     /// sensitive because the token publishes them.</returns>
-    private static string CreateJti()
-    {
-        using var owner = BufferFactory.RentRandom(
-            JtiByteCount,
-            isSensitive: false,
-            out Span<byte> bytes
-        );
-        return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
-    }
+    private static string CreateJti() =>
+        BinaryTextEncoding.CreateRandomString(JtiByteCount, BinaryTextFormat.Base64UrlStrict);
 
     /// <summary>
     /// Gets the client identifier of the cell with the specified name.

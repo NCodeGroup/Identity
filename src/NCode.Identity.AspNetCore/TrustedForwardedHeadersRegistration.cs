@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore.Options;
 using NCode.Registration;
@@ -86,15 +85,11 @@ public static class TrustedForwardedHeadersRegistration
 
             // ValidateOnStart materializes the options as the host starts, so an entry that cannot be honored stops
             // the host before it accepts traffic (ADR-1137).
-            serviceCollection
-                .AddOptions<TrustedForwardedHeadersOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<TrustedForwardedHeadersOptions>,
+            serviceCollection.AddStrictOptions<TrustedForwardedHeadersOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                TrustedForwardedHeadersOptions,
                 TrustedForwardedHeadersOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection
                 .AddOptions<ForwardedHeadersOptions>()

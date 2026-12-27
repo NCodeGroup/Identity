@@ -4,11 +4,10 @@
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using NCode.Identity.AspNetCore.Options;
+using NCode.Registration;
 
 namespace NCode.Identity.AspNetCore;
 
@@ -61,11 +60,10 @@ public static class GuardedHttpLoggingRegistration
                 options.ResponseHeaders.Remove(HeaderNames.Location);
             });
             serviceCollection.AddHttpLoggingInterceptor<GuardedHttpLoggingInterceptor>();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<HttpLoggingOptions>,
+            serviceCollection.AddOptionsValidator<
+                HttpLoggingOptions,
                 GuardedHttpLoggingOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
             serviceCollection.AddOptions<HttpLoggingOptions>().ValidateOnStart();
 
             // The hosting layer's request lines carry the query string, and HTTP logging's records take their place.

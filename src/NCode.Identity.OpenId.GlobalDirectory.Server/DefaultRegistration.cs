@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Client;
@@ -59,23 +58,18 @@ public static class DefaultRegistration
             serviceCollection.AddHostFilteringValidation(configuration);
 
             var section = configuration.GetSection(DirectoryServerOptions.SectionName);
-            serviceCollection
-                .AddOptions<DirectoryServerOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<DirectoryServerOptions>,
+            serviceCollection.AddStrictOptions<DirectoryServerOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                DirectoryServerOptions,
                 DirectoryServerOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<DirectoryAnchorState>();
-            var anchorInitializer = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 DirectoryAnchorInitializer
             >();
-            serviceCollection.TryAddEnumerable(anchorInitializer);
             serviceCollection
                 .AddHealthChecks()
                 .AddCheck<DirectoryAnchorHealthCheck>(
@@ -115,11 +109,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<ITenantMoveOfferPruner>(serviceProvider =>
                 serviceProvider.GetRequiredService<DefaultDirectoryStore>()
             );
-            var moveOfferPruneService = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 TenantMoveOfferPruneService
             >();
-            serviceCollection.TryAddEnumerable(moveOfferPruneService);
 
             return builder;
         }

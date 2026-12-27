@@ -3,10 +3,8 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.Registration.AspNetCore;
@@ -62,25 +60,19 @@ public static class DefaultRegistration
             // ValidateOnStart materializes the options as the host starts, so a strict-binding failure stops the host
             // before it accepts traffic (ADR-1137).
             serviceCollection
-                .AddOptions<SetupOptions>()
-                .Configure(options => section.BindStrictly(options))
+                .AddStrictOptions<SetupOptions>(section)
                 .PostConfigure(options =>
                     options.BundleRootPath = ResolveBundleRootPath(
                         options.BundleRootPath,
                         hostEnvironment.ContentRootPath
                     )
-                )
-                .ValidateOnStart();
+                );
 
             serviceCollection.AddLocalDevelopmentOptions(configuration);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
 
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<SetupOptions>,
-                SetupOptionsValidator
-            >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
+            serviceCollection.AddOptionsValidator<SetupOptions, SetupOptionsValidator>();
 
             serviceCollection.TryAddSingleton<SetupProcessClock>();
             serviceCollection.TryAddSingleton<ISetupTokenService, DefaultSetupTokenService>();
@@ -89,10 +81,7 @@ public static class DefaultRegistration
             // The 'recover-admin' command reads the administrator it restores from the 'Recovery' section, bound
             // strictly and checked as the host starts like the setup options.
             var recoverySection = configuration.GetSection(RecoveryOptions.SectionName);
-            serviceCollection
-                .AddOptions<RecoveryOptions>()
-                .Configure(options => recoverySection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<RecoveryOptions>(recoverySection);
             serviceCollection.TryAddSingleton<
                 IAdministratorRecoveryService,
                 DefaultAdministratorRecoveryService
@@ -102,11 +91,10 @@ public static class DefaultRegistration
                 DefaultSignInRecoveryService
             >();
 
-            var hostedServiceDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 InstanceSetupHostedService
             >();
-            serviceCollection.TryAddEnumerable(hostedServiceDescriptor);
 
             serviceCollection.TryAddSingleton<SetupRateLimiter>();
             serviceCollection.TryAddSingleton<ISetupSurfaceGate, DefaultSetupSurfaceGate>();

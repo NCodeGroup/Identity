@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Client;
@@ -29,11 +27,10 @@ public static class ClientAuthenticatorRegistration
         {
             ArgumentNullException.ThrowIfNull(builder);
 
-            var authenticatorDescriptor = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 TAuthenticator
             >();
-            builder.ServiceCollection.TryAddEnumerable(authenticatorDescriptor);
             return builder;
         }
     }

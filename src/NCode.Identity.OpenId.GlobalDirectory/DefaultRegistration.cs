@@ -94,15 +94,11 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<DirectoryClientOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<DirectoryClientOptions>,
+            serviceCollection.AddStrictOptions<DirectoryClientOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                DirectoryClientOptions,
                 DirectoryClientOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<ICellTokenSource, DefaultCellTokenSource>();
@@ -168,28 +164,18 @@ public static class DefaultRegistration
             >(ControlPlaneServiceKeys.Remote);
 
             // The start check refuses an unusable control-plane issuer before the cell registers with the directory.
-            var startupCheck = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 DirectoryClientStartupCheck
             >();
-            serviceCollection.TryAddEnumerable(startupCheck);
 
             // The cell announces itself to the directory when the host starts, then follows its change feed.
-            var registrationService = ServiceDescriptor.Singleton<
-                IHostedService,
-                CellRegistrationService
-            >();
-            serviceCollection.TryAddEnumerable(registrationService);
-            var changeFeedService = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<IHostedService, CellRegistrationService>();
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 DirectoryChangeFeedService
             >();
-            serviceCollection.TryAddEnumerable(changeFeedService);
-            var outboxPublisher = ServiceDescriptor.Singleton<
-                IHostedService,
-                DirectoryOutboxPublisher
-            >();
-            serviceCollection.TryAddEnumerable(outboxPublisher);
+            serviceCollection.TryAddEnumerableSingleton<IHostedService, DirectoryOutboxPublisher>();
 
             // The replica's age is a gauge and a readiness check that never fails, so an operator sees a stale replica
             // while the cell keeps serving its last known documents.

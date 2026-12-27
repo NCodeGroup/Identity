@@ -211,6 +211,25 @@ public class ClientCertificateProviderTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public void SelectHttpClientName_WithCertificateOfAnotherKey_Throws()
+    {
+        var (_, certificate) = CreateRsaCertificate();
+        var otherRsa = Track(RSA.Create(2048));
+        var key = KeyFactory.CreateRsa(new KeyMetadata { KeyId = "k1" }, otherRsa, certificate);
+        var provider = CreateProvider(key);
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            provider.SelectHttpClientName(CreateRegistration())
+        );
+
+        Assert.Contains(
+            "does not match its private key",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void SelectHttpClientName_WithEcdsaCertificate_ReturnsPrefixedThumbprint()
     {
         var ecdsa = Track(ECDsa.Create(ECCurve.NamedCurves.nistP256));

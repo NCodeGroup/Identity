@@ -20,7 +20,7 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
-using NCode.Jose.Json;
+using NCode.Jwt;
 using NCode.Jwt.Validation;
 using NCode.Mediator;
 
@@ -253,33 +253,15 @@ internal class DefaultLoadAuthorizationRequestHandler(
         }
     }
 
-    private bool IsUnsignedRequestObject(string requestJwt)
-    {
-        try
-        {
-            var joseToken = JoseSerializer.Parse(requestJwt);
-            if (joseToken.ProtectionType != JoseProtectionTypes.Jws)
-            {
-                return false;
-            }
-
-            return joseToken.Header.TryGetPropertyValue<string>(
-                    JoseClaimNames.Header.Alg,
-                    out var alg
-                )
-                && string.Equals(
-                    alg,
-                    AlgorithmNames.DigitalSignature.None,
-                    StringComparison.OrdinalIgnoreCase
-                );
-        }
-        catch (Exception)
-        {
-            // A malformed token is not the unsigned case; let the normal validation path report the decode failure as
-            // 'invalid_request_object'.
-            return false;
-        }
-    }
+    // A request object whose header names the 'alg' 'none' is unsigned. A malformed token is not the unsigned case: the
+    // normal validation path reports its decode failure as 'invalid_request_object'.
+    private static bool IsUnsignedRequestObject(string requestJwt) =>
+        UnverifiedJwt.TryReadAlgorithm(requestJwt, out var alg)
+        && string.Equals(
+            alg,
+            AlgorithmNames.DigitalSignature.None,
+            StringComparison.OrdinalIgnoreCase
+        );
 
     private async ValueTask<string> FetchRequestUriAsync(
         OpenIdEnvironment openIdEnvironment,

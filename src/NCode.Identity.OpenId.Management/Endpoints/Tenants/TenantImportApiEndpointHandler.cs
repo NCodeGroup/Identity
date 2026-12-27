@@ -696,23 +696,21 @@ internal class TenantImportApiEndpointHandler(
     // The export seals every package to a transfer key with ECDH-ES+A256KW and A256GCM, so a package whose protected
     // header names anything else is refused before the transfer key decrypts it: a key management algorithm that
     // does not fit the transfer key would only fail.
-    private static bool IsSealedToTransferKey(JoseToken token) =>
-        token.Header.ValueKind == JsonValueKind.Object
-        && HasHeaderValue(
-            token.Header,
-            JoseClaimNames.Header.Alg,
-            AlgorithmNames.KeyManagement.EcdhEsAes256
-        )
-        && HasHeaderValue(
-            token.Header,
-            JoseClaimNames.Header.Enc,
-            AlgorithmNames.AuthenticatedEncryption.Aes256Gcm
-        );
-
-    private static bool HasHeaderValue(JsonElement header, string name, string value) =>
-        header.TryGetProperty(name, out var property)
-        && property.ValueKind == JsonValueKind.String
-        && property.ValueEquals(value);
+    private static bool IsSealedToTransferKey(JoseToken token)
+    {
+        var alg = token.Header.GetStringOrNull(JoseClaimNames.Header.Alg);
+        var enc = token.Header.GetStringOrNull(JoseClaimNames.Header.Enc);
+        return string.Equals(
+                alg,
+                AlgorithmNames.KeyManagement.EcdhEsAes256,
+                StringComparison.Ordinal
+            )
+            && string.Equals(
+                enc,
+                AlgorithmNames.AuthenticatedEncryption.Aes256Gcm,
+                StringComparison.Ordinal
+            );
+    }
 
     // A package that is not a JOSE token, that the transfer key does not decrypt, or whose algorithm cannot use the
     // transfer key, which the serializer reports with an ArgumentException.

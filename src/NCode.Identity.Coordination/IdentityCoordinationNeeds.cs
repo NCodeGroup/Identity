@@ -129,13 +129,13 @@ public static class IdentityCoordinationNeeds
     /// Gets the need that a cell's client assertion at the directory is accepted once across every node.
     /// </summary>
     public static FeatureRequirement DirectoryAssertionReplay { get; } =
-        Linearizable("identity.directory-assertion-replay", Primitives.Record);
+        Linearizable("identity.directory-assertion-replay", Primitives.Occurrence);
 
     /// <summary>
     /// Gets the need that the DPoP proof of a replicated management token is accepted once across every node.
     /// </summary>
     public static FeatureRequirement ManagementProofReplay { get; } =
-        Linearizable("identity.management-proof-replay", Primitives.Record);
+        Linearizable("identity.management-proof-replay", Primitives.Occurrence);
 
     /// <summary>
     /// Gets the need that a logout token's <c>jti</c> is handled once across every node.

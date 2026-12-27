@@ -166,9 +166,8 @@ const HAZARD_BAR = 9;
 const BAR_GAP = 13;
 
 // The width of a bold line, a current tab's, a latched key's and a chosen radio's ring, in pixels: NCode Brand's
-// border-bold, which mui/instrument.json does not carry until NCode Brand exports it
-// (https://github.com/NCodeGroup/brand/issues/97).
-const BORDER_BOLD = 2;
+// border-bold.
+const BORDER_BOLD = instrument.border.bold;
 
 // The width of a check box's tick and bar, in pixels, as NCode Brand's base.css draws a checked box's tick.
 const TICK = 2;

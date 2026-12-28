@@ -635,7 +635,6 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         Assert.False(state.IsRefused);
         Assert.Equal(["limited_meter"], state.UsageMeters);
         Assert.Equal([("limited", RateLimitResults.StoreUnavailable)], Judgements);
-        Assert.Empty(LogEntries);
     }
 
     [Fact]

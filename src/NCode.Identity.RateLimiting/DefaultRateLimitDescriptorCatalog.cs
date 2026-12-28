@@ -16,9 +16,10 @@ namespace NCode.Identity.RateLimiting;
 /// The descriptors are static, so the constructor reads each data source once and does not watch its change token.
 /// </para>
 /// <para>
-/// The constructor throws an <see cref="InvalidOperationException"/> that names the descriptor when the registered
-/// descriptors are inconsistent: a name, a surface or a stage is empty or contains whitespace, two descriptors share a
-/// name, a descriptor names no surface, a window is not positive, a default limit is below 1, or a selector is missing.
+/// The constructor throws an <see cref="InvalidOperationException"/> when a data source contributes a null descriptor,
+/// and one that names the descriptor when the registered descriptors are inconsistent: a name, a surface or a stage is
+/// empty or contains whitespace, two descriptors share a name, a descriptor names no surface, a window is not positive,
+/// a default limit is below 1, or a selector is missing.
 /// </para>
 /// </remarks>
 // See ADR-1246.
@@ -44,6 +45,11 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
         {
             foreach (var descriptor in dataSource.Collection)
             {
+                if (descriptor is null)
+                    throw new InvalidOperationException(
+                        "A rate-limit descriptor data source contributed a null descriptor."
+                    );
+
                 Validate(descriptor, names);
 
                 foreach (var surface in descriptor.Surfaces.Distinct(StringComparer.Ordinal))

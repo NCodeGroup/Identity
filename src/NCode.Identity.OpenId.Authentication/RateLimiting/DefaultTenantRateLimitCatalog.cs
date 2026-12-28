@@ -19,11 +19,12 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// The tenant limits are static, so the constructor reads each data source once and does not watch its change token.
 /// </para>
 /// <para>
-/// The constructor throws an <see cref="InvalidOperationException"/> that names the tenant limit when the registered
-/// tenant limits are inconsistent: a name names no registered rate-limit descriptor, two tenant limits share a name, a
-/// limit or overage key does not name a registered <c>int</c> setting, a sliding window has an overage, an overage
-/// meter has no overage setting, or a usage meter is empty or longer than <see cref="OpenIdMaxLengths.UsageMeter"/>
-/// characters.
+/// The constructor throws an <see cref="InvalidOperationException"/> when a data source contributes a null tenant limit
+/// or rate-limit descriptor, or two rate-limit descriptors share a name, and one that names the tenant limit when the
+/// registered tenant limits are inconsistent: a name names no registered rate-limit descriptor, two tenant limits share
+/// a name, a limit or overage key does not name a registered <c>int</c> setting, a sliding window has an overage, an
+/// overage meter has no overage setting, or a usage meter is empty or longer than
+/// <see cref="OpenIdMaxLengths.UsageMeter"/> characters.
 /// </para>
 /// </remarks>
 // See ADR-1246.
@@ -43,19 +44,34 @@ internal sealed class DefaultTenantRateLimitCatalog : ITenantRateLimitCatalog
         ISettingDescriptorCollectionProvider settingDescriptorCollectionProvider
     )
     {
+        var settingDescriptors = settingDescriptorCollectionProvider.Collection;
         var descriptors = new Dictionary<string, RateLimitDescriptor>(StringComparer.Ordinal);
         foreach (var descriptorDataSource in descriptorDataSources)
         {
             foreach (var descriptor in descriptorDataSource.Collection)
-                descriptors.TryAdd(descriptor.Name, descriptor);
+            {
+                if (descriptor is null)
+                    throw new InvalidOperationException(
+                        "A rate-limit descriptor data source contributed a null descriptor."
+                    );
+
+                if (!descriptors.TryAdd(descriptor.Name, descriptor))
+                    throw new InvalidOperationException(
+                        $"More than one rate limit is named '{descriptor.Name}'."
+                    );
+            }
         }
 
-        var settingDescriptors = settingDescriptorCollectionProvider.Collection;
         var tenantRateLimits = new Dictionary<string, TenantRateLimit>(StringComparer.Ordinal);
         foreach (var dataSource in dataSources)
         {
             foreach (var tenantRateLimit in dataSource.Collection)
             {
+                if (tenantRateLimit is null)
+                    throw new InvalidOperationException(
+                        "A tenant limit data source contributed a null tenant limit."
+                    );
+
                 var name = tenantRateLimit.Name;
                 if (!descriptors.TryGetValue(name, out var descriptor))
                     throw new InvalidOperationException(

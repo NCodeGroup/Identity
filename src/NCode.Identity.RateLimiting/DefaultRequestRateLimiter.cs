@@ -226,8 +226,13 @@ internal class DefaultRequestRateLimiter(
         return Decide(scope, stage, judgements, RateLimitDecision.Admitted);
     }
 
-    // Only the failure of a store that was answering logs a warning; a retry that fails again extends the pause
-    // quietly, so an outage is logged once per replica rather than once per request.
+    /// <summary>
+    /// Opens the breaker for <see cref="StoreRetryInterval"/> from now. Only the failure of a store that was answering
+    /// logs a warning; a retry that fails again extends the pause quietly, so an outage is logged once per replica
+    /// rather than once per request.
+    /// </summary>
+    /// <param name="stage">The name of the stage whose store call failed.</param>
+    /// <param name="exception">The exception the store call failed with.</param>
     private void RecordStoreFailure(string stage, Exception exception)
     {
         var timestamp = TimeProvider.GetTimestamp();

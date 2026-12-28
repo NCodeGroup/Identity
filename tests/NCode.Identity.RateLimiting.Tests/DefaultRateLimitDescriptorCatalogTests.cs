@@ -93,6 +93,16 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
     #region Constructor Tests
 
     [Fact]
+    public void Constructor_WhenADescriptorIsNull_Throws()
+    {
+        RateLimitDescriptor[] descriptors = [null!];
+
+        var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog(descriptors));
+
+        Assert.Contains("null descriptor", exception.Message);
+    }
+
+    [Fact]
     public void Constructor_WhenTwoDescriptorsShareAName_Throws()
     {
         var first = CreateDescriptor("shared");

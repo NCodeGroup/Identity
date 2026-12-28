@@ -134,6 +134,41 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
     }
 
     [Fact]
+    public void Constructor_WhenTwoDescriptorsShareAName_Throws()
+    {
+        var first = CreateDescriptor("shared");
+        var second = CreateDescriptor("shared");
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateCatalog([first, second])
+        );
+
+        Assert.Contains("'shared'", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_WhenADescriptorIsNull_Throws()
+    {
+        RateLimitDescriptor[] descriptors = [null!];
+
+        var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog(descriptors));
+
+        Assert.Contains("null descriptor", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_WhenATenantLimitIsNull_Throws()
+    {
+        TenantRateLimit[] tenantRateLimits = [null!];
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateCatalog([], tenantRateLimits)
+        );
+
+        Assert.Contains("null tenant limit", exception.Message);
+    }
+
+    [Fact]
     public void Constructor_WhenTwoTenantLimitsShareAName_Throws()
     {
         var first = CreateTenantRateLimit("shared");

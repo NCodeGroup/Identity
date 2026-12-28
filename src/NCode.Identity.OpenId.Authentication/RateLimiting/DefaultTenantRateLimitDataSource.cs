@@ -14,7 +14,7 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// daily quotas meter the tenant's usage.
 /// </summary>
 // See ADR-1246, ADR-1198 and ADR-1199.
-internal class DefaultTenantRateLimitDataSource : ICollectionDataSource<TenantRateLimit>
+internal sealed class DefaultTenantRateLimitDataSource : ICollectionDataSource<TenantRateLimit>
 {
     /// <inheritdoc />
     public IChangeToken GetChangeToken() => NullChangeToken.Singleton;

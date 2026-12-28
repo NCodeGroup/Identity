@@ -715,7 +715,7 @@ export type SecretsResource = {
  * Mirror of `CreateSecretRequest`. The key material is generated server-side; the caller never supplies it.
  * `secretType` is one of the secret types the capabilities list (e.g. `symmetric`, `rsa`, `ecc`, `okp`); `curve` is the
  * JWK `crv` name for a secret type with curves and `null` for one without; `expiresWhen` is an ISO-8601 string.
- * `automaticRollover` opts an asymmetric key bound to an algorithm in to roll over as itself (ADR-1556).
+ * `automaticRollover` opts an asymmetric key bound to an algorithm and a use in to roll over as itself (ADR-1556).
  */
 export type CreateSecretRequest = {
   readonly secretType: string;

@@ -31,8 +31,10 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     private OpenIdOptions OpenIdOptions { get; } =
         new() { Team = { ReconciliationLeaseDuration = TimeSpan.FromMinutes(1) } };
 
-    // The service's clock: a lease passes only when a test advances it.
-    private LeaseClock Clock { get; } = new();
+    // The service's clock. It never moves in real time: a test that needs a lease to pass has each read the service
+    // takes move it by the lease, so the clock moves on the service's own loop and never from the test thread.
+    private FakeTimeProvider Clock { get; } =
+        new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
     private Mock<IMaterializedPlatformRegistry> MockRegistry { get; }
     private Mock<IOpenIdPlatformProvider> MockPlatformProvider { get; }
@@ -300,10 +302,11 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
             )
             .Verifiable();
 
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
+
         await Service.StartAsync(CancellationToken.None);
         await listed.Task.WaitAsync(Deadline);
         Trigger.Trigger(TeamId);
-        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await secondWalk.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -319,8 +322,9 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupReconciler(call => ValueTask.FromResult(call > 1));
         SetupDescendants();
 
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
+
         await Service.StartAsync(CancellationToken.None);
-        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await DescendantsRead.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -431,8 +435,9 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         );
         SetupDescendants();
 
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
+
         await Service.StartAsync(CancellationToken.None);
-        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await DescendantsRead.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -635,40 +640,6 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
 
     private static PersistedTeam CreateTeam(string teamId) =>
         new PersistedTeamBuilder { TeamId = teamId }.Build();
-
-    // Waits until the service waits out the lease of an unsettled reconciliation, then moves the clock to its end, so
-    // the retry needs no wait in real time.
-    private async ValueTask PassTheLeaseAsync(CancellationToken cancellationToken)
-    {
-        var dueTime = await Clock
-            .WaitForTimerAsync(cancellationToken)
-            .AsTask()
-            .WaitAsync(Deadline, cancellationToken);
-        Assert.Equal(OpenIdOptions.Team.ReconciliationLeaseDuration, dueTime);
-        Clock.Advance(dueTime);
-    }
-
-    // A fake clock that reports each timer the service creates, so a test moves it only once the service waits.
-    private sealed class LeaseClock()
-        : FakeTimeProvider(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero))
-    {
-        private Channel<TimeSpan> Timers { get; } = Channel.CreateUnbounded<TimeSpan>();
-
-        public override ITimer CreateTimer(
-            TimerCallback callback,
-            object? state,
-            TimeSpan dueTime,
-            TimeSpan period
-        )
-        {
-            var timer = base.CreateTimer(callback, state, dueTime, period);
-            Timers.Writer.TryWrite(dueTime);
-            return timer;
-        }
-
-        public ValueTask<TimeSpan> WaitForTimerAsync(CancellationToken cancellationToken) =>
-            Timers.Reader.ReadAsync(cancellationToken);
-    }
 
     #endregion
 }

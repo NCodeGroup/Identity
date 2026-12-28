@@ -956,6 +956,42 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     }
 
     [Fact]
+    public void Plan_WhenProvisioningIsDisabled_LeavesTheProvisionedKeys()
+    {
+        OpenIdOptions.Tenant.KeyProvisioning.Enabled = false;
+        SetupLifetimes();
+        var expiredManaged = CreateKey(
+            "expired-managed",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-10),
+            expiresWhen: Now.AddDays(-1)
+        );
+        var shortGrace = CreateKey(
+            "short-grace",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-2),
+            expiresWhen: Now.AddDays(1)
+        );
+        var expiredOptedIn = CreateKey(
+            "expired-opted-in",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-10),
+            expiresWhen: Now.AddDays(-1),
+            managedBy: SecretManagers.KeyRollover
+        );
+
+        var plan = Planner.Plan(
+            [],
+            [expiredManaged, shortGrace, expiredOptedIn],
+            MockSettings.Object,
+            Now
+        );
+
+        Assert.Same(expiredOptedIn, Assert.Single(plan.Removals));
+        Assert.Empty(plan.Extensions);
+    }
+
+    [Fact]
     public void Plan_WhenTheGraceIsRaised_ExtendsTheOptedInKey()
     {
         SetupLifetimes();

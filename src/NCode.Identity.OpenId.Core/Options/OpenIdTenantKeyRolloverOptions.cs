@@ -11,7 +11,8 @@ namespace NCode.Identity.OpenId;
 /// Contains the options of the rollover of the keys every tenant is provisioned with: how often the background pass
 /// runs, and which settings name the lifetimes of the tokens a tenant protects with its keys. The lifetimes of the keys
 /// themselves are tenant settings (<c>tenant_key_lifetime</c>, <c>tenant_key_activation_delay</c> and
-/// <c>tenant_key_retirement_grace</c>), and the pass runs only while key provisioning is enabled.
+/// <c>tenant_key_retirement_grace</c>), and the pass changes the provisioned keys only while key provisioning is
+/// enabled, while a key that opted in to roll over as itself rolls over either way (ADR-1556).
 /// </summary>
 // See ADR-1404.
 [PublicAPI]

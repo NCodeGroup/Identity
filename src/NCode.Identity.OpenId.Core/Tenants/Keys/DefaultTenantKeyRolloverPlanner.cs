@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// interval, so a verifier holds every successor for the whole delay before the first token it signs. A key the
 /// rollover provisioned for an algorithm the tenant's settings do not use retires now and expires at the end of the
 /// retirement grace; one whose retirement plus the grace, as it stands, reaches past its expiry expires at the end of
-/// the grace instead; and one that has expired is removed. A key the rollover did not provision keeps the lifecycle its
+/// the grace instead; and one that has expired is removed, all while key provisioning is enabled: with it disabled the
+/// rollover leaves the keys it provisioned as they are. A key the rollover did not provision keeps the lifecycle its
 /// creator gave it. When the tenant's settings choose another custody for a provisioned key, the key held by the new
 /// custody is generated to activate after the activation delay, and the key the rollover provisioned in the old custody
 /// retires then. A key that opted in to roll over as itself, managed by <see cref="SecretManagers.KeyRollover"/>, has a
@@ -182,9 +183,17 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
         PlanOptedInChains(plan, specifications, held, settings, lifetimes, horizon);
 
         var retiring = plan.Retirements.Select(retirement => retirement.Secret).ToHashSet();
+        var isProvisioningEnabled = options.KeyProvisioning.Enabled;
         foreach (var secret in held)
         {
             if (!IsRolledOver(secret))
+            {
+                continue;
+            }
+
+            // A deployment that turns provisioning off brings its own keys and manages their lifecycle, so the keys the
+            // rollover provisioned stay as they are; only a key that opted in to roll over as itself is changed.
+            if (!isProvisioningEnabled && IsManaged(secret))
             {
                 continue;
             }

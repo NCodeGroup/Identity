@@ -20,9 +20,10 @@
 | 3   | A retired key stays published, and verifies, for a grace that is never shorter than the longest token lifetime plus the clock skew, read at every pass, so no token outlives the key that verifies it. |
 | 4   | Exactly one key per algorithm signs at any instant, and the hand-over is the clock passing an instant on every replica, with no coordination and no gap.                                     |
 | 5   | A tenant is never left without a key that signs: the seed that runs whenever the tenant is served, and the background pass, both repair it.                                                  |
-| 6   | A key the rollover provisioned (`managedBy` is `tenant_key_rollover`) retires when the tenant stops using its algorithm and leaves the store once it has expired. A key an operator generated or imported through the management API is never retired, extended or removed. |
+| 6   | A key the rollover provisioned (`managedBy` is `tenant_key_rollover`) retires when the tenant stops using its algorithm and leaves the store once it has expired. A key an operator generated or imported through the management API keeps the lifecycle its creator gave it, unless the operator opted it in to roll over as itself (`managedBy` is `key_rollover`). |
 | 7   | Every change the server makes to a key is an audit event with the `system` actor, published once the change is committed, and never carries key material.                                   |
 | 8   | The management API and console show where every key stands: when it activates, retires and expires, its state, and whether the server manages it.                                            |
+| 9   | An operator rotates a tenant's key on demand, choosing the hand-over and the successor's retirement, and a generated tenant or resource server key rolls over as itself once its creator opts it in. |
 
 ## Why this matters
 
@@ -105,9 +106,11 @@ an entry names no registered setting a tenant's effective settings read as a dur
 `OpenId:Tenant:KeyRollover:Interval` (one hour) is how often the background pass runs. A key lifetime longer than the
 activation delay plus the interval keeps one upcoming key per algorithm; a shorter one keeps as many upcoming keys as
 fit in the delay plus the interval, each generated under the tenant's master key, so the successor is always published
-for the whole delay. Rollover runs only while key provisioning (`OpenId:Tenant:KeyProvisioning`) is enabled; a
-deployment that brings its own keys manages their lifecycle through the management API, which accepts `activatesWhen`
-and `retiresWhen` on every create, import and update, and keeps the stored instants when an update omits them.
+for the whole delay. The provisioned keys roll over only while key provisioning (`OpenId:Tenant:KeyProvisioning`) is
+enabled; a deployment that brings its own keys manages their lifecycle through the management API, which accepts
+`activatesWhen` and `retiresWhen` on every create, import and update, keeps the stored instants when an update omits
+them, rotates a key on demand and opts a generated key in to roll over as itself
+([Rotation on demand and opt-in rollover](#rotation-on-demand-and-opt-in-rollover)).
 
 A key's custody is part of what the tenant provisions. When `tenant_key_provider` names a service, every key the
 rollover provisions, signature and encryption alike, is held there, and a key held in another custody is superseded: its
@@ -145,20 +148,58 @@ other cell uses, and the guard never reads the global directory. A plan that cha
 > [ADR-1412](../decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
 > `DefaultTenantKeyRolloverPlanner`, `DefaultTenantKeyRollover`, `TenantKeyRolloverService`, `TenantKeySeedHandler`.
 
+## Rotation on demand and opt-in rollover
+
+An operator hands a tenant's key over to a successor whenever they choose, and a key the server generates for a tenant
+or a resource server can roll over on its own, as a provisioned key does.
+
+- **Rotating a key.** `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` takes a `RotateTenantKeyRequest` and
+  answers `201` with the successor's `SecretResource`. `activatesWhen` is the hand-over, now or later, and defaults to
+  now plus `tenant_key_activation_delay`; `retiresWhen` is the successor's retirement, after the hand-over, and defaults
+  to the hand-over plus `tenant_key_lifetime`; `automaticRollover` picks the successor's manager: omitted keeps the
+  rotated key's, `true` opts the successor in and `false` leaves it the operator's. The successor has the rotated key's
+  type, size, curve, algorithm, use and custody, and expires at its retirement plus the grace. The rotated key retires
+  at the hand-over and expires at the hand-over plus the grace, never later than its own expiry, and the published keys
+  like it that would activate later retire at once, so one key of its kind signs. Only an asymmetric key the server
+  generated, bound to an algorithm and not yet retired, rotates; any other answers `400`. The route needs `Create` and
+  `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and `412`
+  when another change wins the race. The rotation is recorded as the successor's `tenant.secret` creation and the
+  rotated key's update, with the `administrator` actor.
+- **Answering a compromise.** Rotate the key with `activatesWhen` now, so its successor signs at once, then delete it,
+  so it neither verifies nor decrypts.
+- **Opting a key in.** `automaticRollover: true` on `CreateSecretRequest`, for a tenant's or a resource server's key, or
+  on `CreateRemoteSecretRequest`, for a tenant's key in a key management service, stores the key with `managedBy`
+  `key_rollover`. Only an asymmetric key bound to an algorithm opts in, and a client's secret never does. A live key
+  opts in by a rotation with `automaticRollover` `true`, and opts out by one with `false`.
+- **A key that rolls over as itself.** The planner keeps a chain of keys like one another: while its last key retires
+  within the activation delay plus the pass interval, a successor like it is generated, published now and activating at
+  that retirement; its expiry moves with a raised grace, and it leaves the store once it has expired. It is never
+  retired for an algorithm the tenant's settings stop using or for a custody change. A chain whose keys satisfy a
+  provisioned key the tenant uses is carried on by the provisioned keys, so one chain serves an algorithm.
+- **A resource server's keys.** The background pass runs whether or not key provisioning is enabled, and after each
+  tenant's own keys it rolls over the opted-in keys of each of the tenant's resource servers, each in its own unit of
+  work, under the tenant's settings and key custody fence. A successor's material is never shown, so opt in a resource
+  server's key only when the server alone uses its private half, such as a key the server decrypts the resource server's
+  tokens with at introspection.
+
+> [!TIP]
+> [ADR-1556](../decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md),
+> `ITenantKeyRotator`, `DefaultTenantKeyRotator`, `RotateTenantKeyRequest`, `SecretManagers`.
+
 ## The audit trail
 
 Every change is a `tenant.key.generated`, `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended` or
 `tenant.key.removed` event in the `key` category with the `system` actor, the key's secret and its tenant as resources,
 and the reason, key identifier, type, algorithm, use and the three instants as details, published once the change is
-committed. See [audit records](../audit-records.md).
+committed. A resource server's key names the resource server's secret, the resource server and the tenant as resources.
+See [audit records](../audit-records.md).
 
 ## Limits and roadmap
 
-- **A compromised key is retired by deleting it.** The management API's `DELETE` retires a key at once; the next seed or
-  pass generates its replacement. There is no endpoint that rotates a tenant key on demand with a chosen hand-over.
-- **Only a tenant's provisioned keys roll over on their own.** A resource server's keys, and the keys an operator
-  generates or imports through the management API, keep the instants their creator gave them; the windows are honored,
-  the successors are not generated.
+- **The console offers neither rotation nor the opt-in.** The management API rotates a tenant's key and opts a key in;
+  the console shows the result, whether the server manages the key, and nothing more.
+- **A resource server's successor is the server's alone.** A resource server that decrypts its own tokens holds its
+  key's material, and the server never shows a successor's, so its keys stay the operator's to replace.
 - **A short lifetime means many published keys.** A tenant whose key lifetime is shorter than its activation delay plus
   the pass interval holds several upcoming keys per algorithm at once, so a verifier always has the successor for the
   whole delay; the settings permit it, and nothing bounds the count but the three durations.
@@ -166,6 +207,7 @@ committed. See [audit records](../audit-records.md).
 ## Further reading
 
 - Decisions:
+  [ADR-1556](../decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md),
   [ADR-1403](../decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
   [ADR-1404](../decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md),
   [ADR-1412](../decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),

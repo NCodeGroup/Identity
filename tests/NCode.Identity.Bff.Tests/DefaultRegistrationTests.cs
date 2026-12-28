@@ -304,6 +304,51 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public void AddBffConfiguration_WithUnknownKey_FailsStartupValidation()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Bff:Frontends:web:Authority"] = "https://op.example",
+                    ["Bff:Frontends:web:PublicOrigin"] = "https://orders.example",
+                    ["Bff:Frontends:web:ClientId"] = "orders-web",
+                    ["Bff:Frontends:web:ReturnUrls:0"] = "/",
+                    ["Bff:NoSuchKey"] = "x",
+                }
+            )
+            .Build();
+        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        var provider = BuildProvider();
+        var startupValidator = provider.GetRequiredService<IStartupValidator>();
+
+        var exception = Assert.Throws<InvalidOperationException>(startupValidator.Validate);
+
+        Assert.Contains("'Bff:NoSuchKey'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AddBffConfiguration_WithAValidSection_PassesStartupValidation()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Bff:Frontends:web:Authority"] = "https://op.example",
+                    ["Bff:Frontends:web:PublicOrigin"] = "https://orders.example",
+                    ["Bff:Frontends:web:ClientId"] = "orders-web",
+                    ["Bff:Frontends:web:ReturnUrls:0"] = "/",
+                }
+            )
+            .Build();
+        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        var provider = BuildProvider();
+        var startupValidator = provider.GetRequiredService<IStartupValidator>();
+
+        startupValidator.Validate();
+    }
+
+    [Fact]
     public void AddBffLibrary_WithoutConfiguration_TheSwitchIsOff()
     {
         ClientBuilder.AddBffLibrary(EventsBuilder);
@@ -371,8 +416,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public void AddBffConfiguration_ReloadWithUnknownKey_KeepsTheOptionsAndTheFrontends()
+    public void AddBffConfiguration_ReloadWithUnknownKey_KeepsTheOptionsAndTheFrontendsAndLogsAnError()
     {
+        Services.AddLogging(logging => logging.AddFakeLogging());
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
@@ -394,6 +440,13 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
         configuration["Bff:NoSuchKey"] = "x";
         configuration.Reload();
 
+        var records = provider
+            .GetFakeLogCollector()
+            .GetSnapshot()
+            .Where(record => record.Category == "NCode.Registration.StrictOptions");
+        var record = Assert.Single(records);
+        Assert.Equal(1001, record.Id.Id);
+        Assert.Equal(LogLevel.Error, record.Level);
         Assert.Same(options, monitor.CurrentValue);
         Assert.Equal(["web"], catalog.Frontends.Select(frontend => frontend.Name));
     }

@@ -28,6 +28,8 @@ public interface IEndpointGroupBuilder : IServiceBuilder
 
     /// <summary>
     /// Adds a child <see cref="IEndpointGroup"/> nested under the current group and recursively registers its contents.
+    /// A child group of each type is registered once under a group: a call for a type the group already holds registers
+    /// nothing.
     /// </summary>
     /// <typeparam name="T">The type of the child <see cref="IEndpointGroup"/> to add.</typeparam>
     void AddGroup<

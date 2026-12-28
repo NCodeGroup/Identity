@@ -20,7 +20,7 @@ This cover page incorporates the Common Paper
 | Special Category Data Restrictions or Safeguards | Not applicable. |
 | Frequency of Transfer | Continuous for the Subscription Period. |
 | Nature and Purpose of Processing | Authenticating the Customer's end users, issuing and validating tokens, and managing identities for the Customer's applications under the Agreement. |
-| Duration of Processing | The Subscription Period, then deletion of tenant data within 30 days, audit records expiring 90 days after they are written ([ADR-1527](../decisions/1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md)), and encrypted, immutable backups ageing out within 13 months. |
+| Duration of Processing | The Subscription Period, then deletion of tenant data within 30 days, audit records expiring 90 days after they are written ([ADR-1527](../decisions/1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md)), and encrypted, immutable backups ageing out within 14 days ([ADR-1557](../decisions/1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)). |
 | Approved Subprocessors | See Annex 2. |
 | Governing Member State | Ireland. |
 | Provider Security Contact | `security@ncodeid.com` |

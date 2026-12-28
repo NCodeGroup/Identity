@@ -288,11 +288,11 @@ newest release needs a higher band stays at its newest release on this band, hel
 
 [`.github/dependabot.yml`](.github/dependabot.yml) groups updates per ecosystem (NuGet minor/patch, NuGet majors,
 frontend dev toolchain, frontend production, GitHub Actions, the .NET SDK floor, base images). CI gates them like any
-other change, so a green Dependabot PR can be merged as-is. **Weekly version updates are paused** while the family is
-refactored ahead of its first release (issue [#36](https://github.com/NCodeGroup/Identity/issues/36)): every other
-ecosystem sets `open-pull-requests-limit: 0`. Security updates still arrive as pull requests (one group per ecosystem)
-whenever a published advisory affects a dependency. The docker and dotnet-sdk ecosystems keep their limit of 5 and run
-during the pause: a digest pin and the SDK floor in `global.json` follow their upstream releases
+other change, so a green Dependabot PR can be merged as-is. Version updates arrive weekly, with at most five pull
+requests open per entry, and security updates arrive as pull requests (one group per ecosystem) whenever a published
+advisory affects a dependency. An update that can't land yet is held back by an `ignore` rule whose comment names the
+issue or decision that tracks it. A digest pin and the SDK floor in `global.json` follow their upstream releases through
+the same weekly updates
 ([ADR-1248](docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md),
 [ADR-1493](docs/decisions/1493-global-json-requires-the-newest-net-sdk-release-past-the-cooldown.md)).
 

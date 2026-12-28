@@ -21,9 +21,8 @@ public sealed class RotateTenantKeyRequest
     public DateTimeOffset? ActivatesWhen { get; init; }
 
     /// <summary>
-    /// Gets the <see cref="DateTimeOffset"/> when the successor stops signing or encrypting, or
-    /// <see langword="null"/> to retire it after the tenant's key lifetime from the hand-over. Always after
-    /// <see cref="ActivatesWhen"/>.
+    /// Gets the <see cref="DateTimeOffset"/> when the successor stops signing or encrypting, or <see langword="null"/>
+    /// to retire it after the tenant's key lifetime from the hand-over. Always after <see cref="ActivatesWhen"/>.
     /// </summary>
     public DateTimeOffset? RetiresWhen { get; init; }
 

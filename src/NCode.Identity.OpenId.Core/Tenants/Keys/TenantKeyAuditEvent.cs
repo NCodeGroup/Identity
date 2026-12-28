@@ -8,9 +8,10 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
-/// Records a change the server made to one of a tenant's keys, or one of its resource servers' keys, on its own: it generated, activated, retired or removed
-/// the key, in a seed or in the background rollover pass. The event names the key and the instants of its lifecycle and
-/// never carries key material. A change to a resource server's key names the resource server.
+/// Records a change the server made to one of a tenant's keys, or one of its resource servers' keys, on its own: it
+/// generated, activated, retired or removed the key, in a seed or in the background rollover pass. The event names the
+/// key and the instants of its lifecycle and never carries key material. A change to a resource server's key names the
+/// resource server.
 /// </summary>
 // See ADR-1404.
 [PublicAPI]

@@ -25,11 +25,10 @@ public static class SecretManagers
     public const string TenantKeyRollover = "tenant_key_rollover";
 
     /// <summary>
-    /// The key rolls over as itself, because its creator opted it in: a successor of its type, size, curve,
-    /// algorithm, use and custody is generated ahead of its retirement and published for the activation delay, its
-    /// expiry moves later when the retirement grace is raised, and it is removed once it has expired. It is never
-    /// retired for an algorithm its owner's settings do not use or for a change of custody, because its creator chose
-    /// both.
+    /// The key rolls over as itself, because its creator opted it in: a successor of its type, size, curve, algorithm,
+    /// use and custody is generated ahead of its retirement and published for the activation delay, its expiry moves
+    /// later when the retirement grace is raised, and it is removed once it has expired. It is never retired for an
+    /// algorithm its owner's settings do not use or for a change of custody, because its creator chose both.
     /// </summary>
     public const string KeyRollover = "key_rollover";
 }

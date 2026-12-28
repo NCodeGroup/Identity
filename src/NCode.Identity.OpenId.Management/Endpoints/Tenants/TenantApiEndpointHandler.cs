@@ -2626,16 +2626,15 @@ internal class TenantApiEndpointHandler(
     /// </summary>
     /// <remarks>
     /// Only an asymmetric key the server generated and bound to an algorithm rotates. Rotation is authorized as the
-    /// create and the update it performs. The successor takes the rotated key's rollover choice unless the request
-    /// says otherwise.
+    /// create and the update it performs. The successor takes the rotated key's rollover choice unless the request says
+    /// otherwise.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="secretId">The identifier of the key to rotate.</param>
     /// <param name="request">The <see cref="RotateTenantKeyRequest"/> describing the successor.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the rotated key. It accepts
-    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
-    /// <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the rotated key. It accepts <c>*</c>,
+    /// a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="201">The successor key.</response>
     /// <response code="400">The key cannot be rotated or the hand-over instants are not coherent.</response>

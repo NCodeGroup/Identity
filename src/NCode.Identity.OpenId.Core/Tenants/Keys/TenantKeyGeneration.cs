@@ -39,9 +39,9 @@ internal readonly record struct TenantKeyGeneration
     public required string Reason { get; init; }
 
     /// <summary>
-    /// Gets the component that manages the generated key's lifecycle: one of the values in <see cref="SecretManagers"/>,
-    /// or <see langword="null"/> for a key with no manager, which keeps the lifecycle this generation gives it; written
-    /// to <see cref="PersistedSecret.ManagedBy"/>.
+    /// Gets the component that manages the generated key's lifecycle: one of the values in
+    /// <see cref="SecretManagers"/>, or <see langword="null"/> for a key with no manager, which keeps the lifecycle
+    /// this generation gives it; written to <see cref="PersistedSecret.ManagedBy"/>.
     /// </summary>
     public required string? ManagedBy { get; init; }
 }

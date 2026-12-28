@@ -1079,8 +1079,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Returns(MockTenantStore.Object)
             .Verifiable();
 
-        // A tenant holds no resource server unless a test pages some, and a pass that never reaches a tenant's
-        // resource servers, such as a fenced one, reads none.
+        // A tenant holds no resource server unless a test pages some, and a pass that never reaches a tenant's resource
+        // servers, such as a fenced one, reads none.
         MockStoreManager
             .Setup(x => x.GetStore<IResourceServerStore>())
             .Returns(MockResourceServerStore.Object)

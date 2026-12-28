@@ -30,18 +30,17 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// key that nears its retirement, activates a published key when no key signs, retires a key the tenant's settings do
 /// not use, and removes an expired key that the tenant's provisioning generated; a key that opted in to roll over as
 /// itself, whether the tenant's or one of its resource servers', is rolled over the same way even when provisioning is
-/// disabled. One replica runs each interval's pass,
-/// the one that claims the interval's window through <see cref="PeriodicPassClaims"/>, and each tenant is changed in
-/// its own unit of work under the tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses
-/// the race for that tenant and leaves it to the winner; the audit event of each change is published once the unit of
-/// work has committed, so a lost race records nothing. The pass runs team by team under the one platform-wide claim: it
-/// judges a team's tenants against that team's effective settings, skips a disabled team, and logs a team it cannot
-/// handle before it goes on to the next. A tenant that holds no key is left to its first materialization, which seeds
-/// it in full. A cell never changes the keys of a tenant whose key custody is fenced by a move to or from another cell,
-/// because removing one destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica
-/// evicts it and serves its keys as they are. The publishing and the announcement follow a committed change, so each
-/// runs on its own bounded token, never the host's stopping token, and the announcement follows whatever the publishing
-/// did.
+/// disabled. One replica runs each interval's pass, the one that claims the interval's window through
+/// <see cref="PeriodicPassClaims"/>, and each tenant is changed in its own unit of work under the tenant's optimistic
+/// concurrency, so a pass that overlaps a seed or another pass loses the race for that tenant and leaves it to the
+/// winner; the audit event of each change is published once the unit of work has committed, so a lost race records
+/// nothing. The pass runs team by team under the one platform-wide claim: it judges a team's tenants against that
+/// team's effective settings, skips a disabled team, and logs a team it cannot handle before it goes on to the next. A
+/// tenant that holds no key is left to its first materialization, which seeds it in full. A cell never changes the keys
+/// of a tenant whose key custody is fenced by a move to or from another cell, because removing one destroys a remote
+/// key that cell uses. A tenant the pass changed is announced, so every replica evicts it and serves its keys as they
+/// are. The publishing and the announcement follow a committed change, so each runs on its own bounded token, never the
+/// host's stopping token, and the announcement follows whatever the publishing did.
 /// </summary>
 // See ADR-1351 (an effect that follows a committed change runs on its own bounded token), ADR-1404 and ADR-1412.
 internal sealed class TenantKeyRolloverService(
@@ -305,8 +304,8 @@ internal sealed class TenantKeyRolloverService(
                 }
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
-                    // The tenant's own keys are done whatever became of its resource servers, and the next tenant
-                    // still needs its keys rolled over.
+                    // The tenant's own keys are done whatever became of its resource servers, and the next tenant still
+                    // needs its keys rolled over.
                     Logger.ResourceServerKeyRolloverFailed(tenantSettings.TenantId, exception);
                 }
             }
@@ -388,8 +387,8 @@ internal sealed class TenantKeyRolloverService(
         return false;
     }
 
-    // Changes one resource server's keys in its own unit of work and returns the committed result, or null when
-    // nothing was committed.
+    // Changes one resource server's keys in its own unit of work and returns the committed result, or null when nothing
+    // was committed.
     private async ValueTask<TenantKeyRolloverResult?> RollOverResourceServerAsync(
         string tenantId,
         string resourceServerId,
@@ -438,9 +437,9 @@ internal sealed class TenantKeyRolloverService(
         return result;
     }
 
-    // The change is committed, so its audit events are published on their own bounded token, and a key the pass
-    // removed is destroyed in its key management service last, in a finally of its own. A change to a resource server's
-    // key announces nothing, as a management change to one announces nothing. See ADR-1351 and ADR-1471.
+    // The change is committed, so its audit events are published on their own bounded token, and a key the pass removed
+    // is destroyed in its key management service last, in a finally of its own. A change to a resource server's key
+    // announces nothing, as a management change to one announces nothing. See ADR-1351 and ADR-1471.
     [SuppressMessage(
         "Design",
         "NCID0003",

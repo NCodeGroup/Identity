@@ -125,6 +125,10 @@ try {
     Add-FixtureFile $fixture '.claude/commands/plan.md' "Cite ADR-1007.`n"
     Assert-Problems 'a template-owned file may cite a sample number' $fixture @()
 
+    $fixture = New-Fixture 'cite-command-part' @('1001-a.md') @('1001|1001-a.md')
+    Add-FixtureFile $fixture '.claude/command-parts/plan/part-1.md' "Cite ADR-1007.`n"
+    Assert-Problems 'a command part may cite a sample number' $fixture @()
+
     $fixture = New-Fixture 'other-repository' @('1001-a.md') @('1001|1001-a.md')
     Add-FixtureFile $fixture 'notes.md' "See [NCodeGroup/brand ADR-1007](https://github.com/NCodeGroup/brand/blob/v1.0.0/docs/decisions/1007-x.md).`n"
     Assert-Problems "another repository's record is not checked" $fixture @()

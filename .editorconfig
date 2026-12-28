@@ -15,7 +15,7 @@ indent_size = 2
 [*.{htm,html,cshtml,css,scss,js,jsx,ts,tsx,mjs,cjs}]
 indent_size = 2
 
-[*.md]
+[*.{md,mdx}]
 trim_trailing_whitespace = false
 
 [*.{cmd,bat}]
@@ -86,7 +86,7 @@ csharp_wrap_multiple_type_parameter_constraints_style = chop_always
 indent_size = 2
 
 # Markdown Files
-[*.md]
+[*.{md,mdx}]
 trim_trailing_whitespace = false
 
 # Web Files

@@ -1,7 +1,7 @@
 # 1246. Rate limits are registered descriptors counted in shared coordination counters
 
 - **Status:** Accepted
-- **Date:** 2026-10-24
+- **Date:** 2026-12-28
 - **Deciders:** NCode Group
 - **Refines:** [project-template ADR-0144](project-template/0144-correctness-guards-fail-closed-capacity-guards-fail-open.md)
 
@@ -16,114 +16,186 @@ Customers run their dev, test and prod environments as separate tenants on one p
 so a load test against one tenant shares hardware with every other tenant's production traffic, and a tenant whose
 request rate is unlimited can exhaust the capacity the others depend on.
 
+The family serves more than the OpenID protocol endpoints: the interactive sign-in and consent pages, the management
+API, the one-time setup, the backend for frontend and the management console host built on it, and the global directory
+API. A deployment whose hosting gives it no rate limiting, with no API gateway, ingress or WAF limit in front, needs
+each of them to refuse a flood, and an endpoint that carries rate-limiting code of its own drifts from the others.
+
 A limit has to hold across replicas
 ([ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)): a limiter whose state
 lives in one process admits N times its limit on N replicas. The hosts compose NCode.Coordination
 ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
 whose counters every node bound to one provider shares.
 
-A limit is judged per tenant: the authority above a scope sets its ceiling and a narrower scope only tightens it, as the
-settings merge lattice says
+Some surfaces serve a tenant and some serve none. A tenant's limit is set by the authority above its scope and a
+narrower scope only tightens it, as the settings merge lattice says
 ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
-The limits are five: a per-minute limit per remote address, per tenant and per authenticated client, and a daily quota
-of requests and of token requests, each quota with a bounded overage and a usage meter
+The protocol endpoints have five limits: a per-minute limit per remote address, per tenant and per authenticated client,
+and a daily quota of requests and of token requests, each quota with a bounded overage and a usage meter
 ([ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),
-[ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)). A package must be
-able to add another limit, such as one per API key, by registering it, because a vocabulary is open unless provably
-closed ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+[ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)). The management API,
+the setup, the backend for frontend and the directory serve no tenant, and the setup runs before any tenant exists. A
+package must be able to add a limit or a surface by registering it, because a vocabulary is open unless provably closed
+([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)), and every package names one capability as an
+abstractions and implementation pair
+([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
+
+Minimal APIs bind a route's parameters, its body included, before any endpoint filter runs, and an endpoint filter runs
+only for a minimal API route handler, so it limits neither a route YARP forwards, a Blazor component nor a static asset.
+An `IEndpointGate` wraps the request delegate of any endpoint and runs before that binding
+([ADR-1520](1520-a-caller-is-authenticated-before-its-request-body-is-read.md)).
 
 Judged one by one, the limits would cost up to five sequential round trips to a networked provider before an endpoint
 runs.
 
 ## Decision
 
-**A rate limit or quota is a `RateLimitDescriptor` registered as data, a stage judges every descriptor registered for it
-in one batch of increments to the shared coordination counters, and a request over a limit is answered
-`429 Too Many Requests`. The counter store fails open at a bounded cost.**
+**A rate limit is a `RateLimitDescriptor` registered as data for the surfaces it counts, a stage judges every descriptor
+registered for it in one batch of increments to the shared coordination counters, one gate judges every endpoint that
+doesn't opt out, and a request over a limit is answered `429 Too Many Requests`. The counter store fails open at a
+bounded cost.**
 
-1. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class in
-   `NCode.Identity.OpenId.Authentication.Abstractions`, contributed through `ICollectionDataSource<RateLimitDescriptor>`
-   like the descriptors of
+1. **The capability is a surface-neutral package pair.** `NCode.Identity.RateLimiting.Abstractions` holds
+   `RateLimitDescriptor`, `IRateLimitSurface`, `RateLimitScope`, `RateLimitContext`, `RateLimitStages`,
+   `RateLimitDecision`, `RateLimitSelectors` and `IRequestRateLimiter`. `NCode.Identity.RateLimiting` holds the limiter
+   over `ICounterService`, the descriptor catalog, `RateLimitGate`, the host scope and the extensions
+   `WithRateLimiting(surface)` and `WithoutRateLimiting()`, and references no OpenID package. What is tenant- and
+   OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the tenant
+   scope, which reads the per-tenant limit settings and records tenant usage, the tenant, client and daily selectors,
+   the stages `client_authentication` and `token_request`, and the `openid` surface.
+   `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way.
+2. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class, contributed through
+   `ICollectionDataSource<RateLimitDescriptor>` like the descriptors of
    [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md). Its
    members:
-   - `Name`, the unique partition, part of the counter key and the metric's `ncode.identity.rate_limiting.partition`
-     attribute;
+   - `Name`, unique across every surface, part of the counter key and the metric's
+     `ncode.identity.rate_limiting.partition` attribute;
+   - `Surfaces`, the surfaces whose requests it counts; a descriptor of two surfaces counts both in one counter;
    - `Stage`, and `Order` within the stage;
    - `Window`, and `IsSliding`;
-   - `LimitKey`, the `SettingKey<int>` that holds the limit, where an unset limit is unlimited;
-   - `OverageKey`, the setting holding a fixed window's overage allowance;
-   - `IsMeteredOnly`, which applies it only to a request its endpoint meters;
-   - `UsageMeter` and `OverageUsageMeter`, the usage meters of an admitted request and of an overage;
+   - `DefaultLimit`, the limit that applies when the scope sets none, where none is unlimited;
    - `PartitionValueSelector`, a function of the `RateLimitContext`: null when the limit does not apply to the request,
      and an empty string when it counts every request in one partition.
 
-   Every partition lies within the request's tenant, because each counter key lies in the tenant's keyspace.
-2. **Stages are open names, and the limiter is public.** `RateLimitStages` names the three the server judges: `request`,
-   judged by `RateLimitEndpointFilter` before the endpoint of every request to the OpenID endpoint group, after
-   `OpenIdEnvironmentEndpointFilter` and before `OpenIdExceptionEndpointFilter`, so a refusal is not audited as a
-   protocol error and a flood does not reach the audit log; `client_authentication`, judged by the client authentication
-   service once per request after a confidential client authenticates, however often it authenticates, its refusal
-   replacing the authentication result, so every endpoint that authenticates clients refuses alike and the client limit
-   refuses before the token quota counts; and `token_request`, judged by the token endpoint for a confidential client.
-   `IRequestRateLimiter.AcquireAsync(stage, context, cancellationToken)` and `RateLimitDecision` are public, so a
-   package judges a stage of its own. Billing is the limiter's, not the endpoint's: once the endpoint has run, the
-   endpoint filter records the meters of the admitting stages through `ITenantUsageRecorder`, each at most once, unless
-   a stage refused the request.
-3. **The built-in limits are registered descriptors.** `DefaultRateLimitDescriptorDataSource` registers:
+   Every partition lies within its scope's keyspace, because each counter key does.
+3. **A surface owns its scope and its refusal's body.** A surface is an open name. `IRateLimitSurface` is a strategy
+   collection ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md))
+   selected by its `Name`: it gives the `RateLimitScope` of a request, or null for a request that has none, which is
+   admitted uncounted, and the `IResult` that writes a refusal's body. A `RateLimitScope` gives the keyspace, reads a
+   descriptor's limit and overage allowance, and observes each judgement. There are two scopes:
+   - **The tenant scope**, of the `openid` and `interactive-authentication` surfaces, counts in the tenant's keyspace.
+     The OpenID package registers each tenant limit as data: the descriptor's name, its `LimitKey` (the
+     `SettingKey<int>` that holds the limit), its `OverageKey` (the setting that holds a fixed window's overage
+     allowance), and its `UsageMeter` and `OverageUsageMeter`. A limit is read from the client's effective settings when
+     the stage names a client, and from the tenant's otherwise, and an unset limit is unlimited.
+   - **The host scope**, of every surface without a tenant, counts in the host's keyspace. A limit is read from
+     `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1, bound strictly and
+     validated at start,
+     [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)),
+     and otherwise is the descriptor's `DefaultLimit`. The host scope has no overage and records no usage, and no host
+     surface reads a tenant setting.
+4. **Stages are open names, and the limiter is public.** `RateLimitStages.Request` (`request`) is the stage
+   `RateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the stage a
+   surface's own authentication gate judges once it knows its caller, with the caller as the context's `Subject`. The
+   OpenID package names `client_authentication`, judged by the client authentication service once per request after a
+   confidential client authenticates, its refusal replacing the authentication result, so the client limit refuses
+   before the token quota counts; and `token_request`, judged by the token endpoint for a confidential client.
+   `IRequestRateLimiter.AcquireAsync(stage, context, scope, cancellationToken)` and `RateLimitDecision` are public, so a
+   package judges a stage of its own. `RateLimitContext` carries the request's `HttpContext`, its surface and the
+   stage's `Subject`, the caller it has authenticated, if any.
+5. **One gate judges every endpoint.** `RateLimitGate` is an `IEndpointGate` that judges the `request` stage of the
+   endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards, a
+   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first place it is
+   added. A refusal is answered before any endpoint work.
+6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` adds `WithRateLimiting(<the group's Name>)`
+   to each root endpoint group after the group's own conventions, so the group's own gates, such as one that resolves
+   the tenant its surface counts in, run first; its child groups and endpoints inherit it. A group that must judge
+   before one of its own gates calls `WithRateLimiting` there, as the management API does before `ManagementCallerGate`,
+   so a refused request spends no authentication. A host's map extension outside the group tree names its surface
+   itself: `MapDirectory()`, `MapBffEndpoints()`, `MapBffRemoteApi()`, `MapBffRemoteApis()`, `AsBffRemoteApis()`,
+   `AsBffComponents()` and `MapManagementConsole()`. `WithoutRateLimiting()` opts an endpoint or a group out, and the
+   later of the two in an endpoint's metadata wins. The opted-out endpoints are the health probes (`MapHealthProbes()`),
+   whose callers are the platform's own and which must answer during a flood; the OpenAPI document and the API reference
+   (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; and the interactive
+   bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates every
+   endpoint each host maps and fails on one that names neither a surface nor the opt-out, and the catalog throws an
+   `InvalidOperationException` naming a surface that an endpoint names and no `IRateLimitSurface` registers.
+7. **The surfaces.** Each surface's descriptors, in its scope, with each window's default limit:
 
-   | Name                   | Stage                   | Order | Window         | Limit setting                         |
-   |------------------------|-------------------------|-------|----------------|---------------------------------------|
-   | `address`              | `request`               | 100   | 1 min, sliding | `rate_limit_address_per_minute`       |
-   | `tenant`               | `request`               | 200   | 1 min, sliding | `rate_limit_tenant_per_minute`        |
-   | `daily_requests`       | `request`               | 300   | 1 day, fixed   | `quota_tenant_requests_per_day`       |
-   | `client`               | `client_authentication` | 100   | 1 min, sliding | `rate_limit_client_per_minute`        |
-   | `daily_token_requests` | `token_request`         | 100   | 1 day, fixed   | `quota_tenant_token_requests_per_day` |
+   | Surface                      | Endpoints                                                                                      | Scope  | `request` stage                                              | After authentication                                                                 |
+   |------------------------------|------------------------------------------------------------------------------------------------|--------|--------------------------------------------------------------|--------------------------------------------------------------------------------------|
+   | `openid`                     | the OpenID protocol group                                                                      | tenant | `address`, `tenant`, `daily_requests`                        | `client` (`client_authentication`), `daily_token_requests` (`token_request`)         |
+   | `interactive-authentication` | every route of the interactive sign-in and consent surface                                     | tenant | `address`, `tenant`                                          | none                                                                                 |
+   | `api`                        | the management API                                                                             | host   | `api_address`, 1,200 a minute                                | `api_principal` (`authenticated`, by `ManagementCallerGate`), 600 a minute           |
+   | `setup`                      | the one-time setup                                                                             | host   | `setup_attempts`, 10 a minute, fixed, its `POST` routes only | none                                                                                 |
+   | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute; `bff_user`, 600 a minute      | none                                                                                 |
+   | `directory`                  | the global directory API                                                                       | host   | `directory_address`, 600 a minute                            | `directory_client` (`authenticated`, by `DirectoryAuthenticationGate`), 600 a minute |
 
-   `daily_requests` is metered only, with the overage setting `quota_tenant_requests_overage_per_day` and the meters
-   `requests` and `requests_overage`. `daily_token_requests` has the overage setting
-   `quota_tenant_token_requests_overage_per_day` and the meters `token_requests` and `token_requests_overage`. The order
-   makes the address limit refuse before the tenant limit counts, and no per-minute refusal spends a quota.
-4. **Selectors.** The address selector counts an IPv6 address by its `/64`, the smallest block a host is usually
-   assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address. The client selector
-   counts only confidential clients, by client ID: a confidential client has proven its identity before the limit is
-   judged, and a public client's `client_id` is public (the address limit covers its callers). The tenant and daily
-   selectors count every request in one partition. Behind a proxy, a deployment must forward the client address for the
-   address limit to count callers, not the proxy.
-5. **The per-minute limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`) merged
-   with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others to
-   tenants. The authority that writes a limit is
-   [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md)'s. The
-   management API is not limited by tenant settings.
-6. **Windows start at multiples of `Window`.** The multiples are counted from the first tick of `DateTimeOffset`, so a
-   one-day window starts at midnight UTC. A sliding window keeps its counter for two windows and estimates
-   `previous × (1 − elapsed / W) + current`, reading the previous counter with that weight; a rejected request is still
-   counted, so a client that keeps retrying stays limited. A fixed window counts exactly, expires when it ends, and
-   alone may carry an overage, which compares the exact count with the limit and with the limit plus the allowance. A
-   limit is read from the client's effective settings when the context names a client, and from the tenant's otherwise.
-7. **The counters.** `ICounterService`, which the composition root registers (`AddIdentityCoordination`), counts every
-   limit:
-   - A stage's increments go to one `IncrementBatchAsync`, which applies them in order atomically and stops after the
-     first count over its limit; a stage with more than `CoordinationLimits.MaxBatchIncrements` (16) increments makes
-     one call per 16.
-   - A `CounterIncrement` has a key, an amount of 1, a limit and a `TimeToLive`, which the store applies when the
-     increment creates the counter.
-   - A fixed window increments its counter against the limit plus the overage, and the counter lasts until the window
-     ends.
-   - A sliding window first reads the previous window's counter with `ReadAsync`, then increments its own counter
-     against `floor(limit − previous × (1 − elapsed / W))`, at least 0, and the counter lasts one window past its own,
-     so the next window can read it. The read and the batch are two steps, so racing requests can overshoot a limit
-     slightly, which a capacity guard tolerates.
-   - The limiter judges each count admitted, overage or rejected.
-8. **Each tenant has a keyspace.** `TenantKeyspaces.ForTenant` builds the tenant's keyspace from `Coordination:Host` and
-   the tenant, and `CoordinationKeys.Create` builds a key from a purpose and the base64url SHA-256 of its
-   length-prefixed UTF-8 components, so no client ID or address appears in the store.
-9. **The response.** A refusal answers `429 Too Many Requests`
-   ([RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4)) with the `temporarily_unavailable` error code,
-   `Retry-After` in whole seconds (rounded up, at least 1) until the estimate would admit another request or the fixed
-   window ends, and `Cache-Control: no-store`; the internal `RateLimitErrors` builds it. The refusal is logged as
-   `RateLimitExceeded(tenantId, partition, limit, window)`, never with an address or a client ID, and the request is
-   never handled.
-10. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the
+   `address` and `tenant` count the `openid` and `interactive-authentication` surfaces together, so a tenant's
+   per-minute limits cap its protocol and its interactive requests as one. Every host window but the setup's is one
+   minute and sliding; `setup_attempts` counts a token check and a root creation together in a fixed minute, as
+   [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)
+   limits them.
+8. **The OpenID groups judge once their tenant is resolved.** The protocol group's work before its endpoint runs is
+   gates, in this order: the endpoint's metric tag, the `x-fapi-interaction-id` header, the request environment
+   (`OpenIdEnvironmentGate`, which creates and publishes the `OpenIdContext` and answers a tenant it cannot resolve),
+   admission, which sheds a request before any limit counts it, and `RateLimitGate`. The interactive group's gates are
+   the request environment and `RateLimitGate`. What stays a filter is the work that wraps the endpoint or follows it:
+   `OpenIdEnvironmentEndpointFilter` opens the ambient tenant scope of the context the gate published,
+   `OpenIdExceptionEndpointFilter` renders an exception as a protocol error, and `TenantUsageEndpointFilter` records the
+   usage meters of the admitting stages through `ITenantUsageRecorder`, each at most once, once the endpoint has run,
+   unless a stage refused the request. So a refused request is answered before any endpoint work, carries its
+   interaction id and its endpoint's metric tag, spends no count when admission sheds it, and is not audited as a
+   protocol error.
+9. **Selectors.** `RateLimitSelectors.RemoteAddress` counts an IPv6 address by its `/64`, the smallest block a host is
+   usually assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address. The client
+   selector counts only confidential clients, by client ID: a confidential client has proven its identity before the
+   limit is judged, and a public client's `client_id` is public (the address limit covers its callers). The tenant and
+   daily selectors count every request in one partition, and `daily_requests` counts only a request its endpoint meters.
+   `api_principal` counts the management caller by its subject, `directory_client` the directory's calling client by its
+   client ID, and `bff_user` the signed-in user by the session's issuer and subject once the backend for frontend has
+   resolved the request's session (`IBffSessionFeature`). Behind a proxy, a deployment must forward the client address
+   for an address limit to count callers, not the proxy.
+10. **The per-minute tenant limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`)
+    merged with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others
+    to tenants. The authority that writes a limit is
+    [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md)'s.
+11. **Windows start at multiples of `Window`.** The multiples are counted from the first tick of `DateTimeOffset`, so a
+    one-day window starts at midnight UTC. A sliding window keeps its counter for two windows and estimates
+    `previous × (1 − elapsed / W) + current`, reading the previous counter with that weight; a rejected request is still
+    counted, so a client that keeps retrying stays limited. A fixed window counts exactly, expires when it ends, and
+    alone may carry an overage, which compares the exact count with the limit and with the limit plus the allowance.
+12. **The counters.** `ICounterService`, which the composition root registers (`AddIdentityCoordination`), counts every
+    limit:
+    - A stage's increments go to one `IncrementBatchAsync`, which applies them in order atomically and stops after the
+      first count over its limit; a stage with more than `CoordinationLimits.MaxBatchIncrements` (16) increments makes
+      one call per 16.
+    - A `CounterIncrement` has a key, an amount of 1, a limit and a `TimeToLive`, which the store applies when the
+      increment creates the counter.
+    - A fixed window increments its counter against the limit plus the overage, and the counter lasts until the window
+      ends.
+    - A sliding window first reads the previous window's counter with `ReadAsync`, then increments its own counter
+      against `floor(limit − previous × (1 − elapsed / W))`, at least 0, and the counter lasts one window past its own,
+      so the next window can read it. The read and the batch are two steps, so racing requests can overshoot a limit
+      slightly, which a capacity guard tolerates.
+    - The limiter judges each count admitted, overage or rejected.
+13. **Each scope has a keyspace.** `TenantKeyspaces.ForTenant` builds a tenant's keyspace from `Coordination:Host` and
+    the tenant, and the host scope's keyspace is the one `Coordination:Host` names followed by the segment
+    `rate-limits`. `CoordinationKeys.Create` builds a key from a purpose and the base64url SHA-256 of its
+    length-prefixed UTF-8 components, so no client ID, address, subject or session appears in the store.
+14. **The response.** `RateLimitGate`, and a stage a package judges, answer a refusal `429 Too Many Requests`
+    ([RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4)) with `Retry-After` in whole seconds (rounded up,
+    at least 1) until the estimate would admit another request or the fixed window ends, and `Cache-Control: no-store`,
+    whatever the surface. The surface writes only the body: the `openid` surface the protocol error
+    `temporarily_unavailable`, which the internal `RateLimitErrors` builds; the `api`, `setup` and `directory` surfaces
+    a problem document whose `retryAfterSeconds` member repeats `Retry-After` (`RetryAfterProblem`,
+    [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); and the
+    `interactive-authentication` and `bff` surfaces a page under the surface's content security policy
+    ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
+    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and no body otherwise. The refusal is logged as
+    `RateLimitExceeded(surface, partition, limit, window)`, with the tenant's identifier where the scope has a tenant,
+    never with an address, a client ID, a subject or a session, and the request is never handled.
+15. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the
     capacity guard admits a request whose counter cannot be read, so an outage of the coordination store is not an
     authentication outage. Failing open is kept cheap, or the outage would cost every request the store client's own
     timeout once per stage:
@@ -135,51 +207,80 @@ in one batch of increments to the shared coordination counters, and a request ov
       monotonic clock, so a wall-clock step cannot hold it open.
     - The failure that opens the breaker logs one warning (`RateLimitStoreUnavailable`, naming the stage) and the
       closing answer one information message.
-    - A request admitted without the store counts as `store_unavailable` and still adds its usage meters.
+    - A request admitted without the store counts as `store_unavailable`, and the tenant scope still adds its usage
+      meters.
     - The coordination store is a readiness dependency
       ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
       the password and client-authentication attempt limiters count on the same coordination counters and fail closed
-      without it.
-11. **A catalog validates the descriptors.** The internal `IRateLimitDescriptorCatalog`, built on first use, throws an
-    `InvalidOperationException` naming a misregistered descriptor: a blank or duplicate name, a blank stage, a window
-    that is not positive, a missing selector, a key that names no registered `int` setting, a sliding window with an
-    overage, an overage meter without an overage setting, or a usage meter longer than `OpenIdMaxLengths.UsageMeter`.
-    Descriptors order by `Order`, then by ordinal `Name`.
-12. **NCode.Coordination measures the store.** It records the batch as the operation `counter.increment-batch`.
+      without it. The setup's limit fails open too, because the setup token it guards is at least 32 characters or 256
+      random bits
+      ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
+16. **Usage stays the tenant's.** A request is usage only when a descriptor with a usage meter admits it, and only the
+    tenant scope reads usage meters: the `openid` surface's `daily_requests` and `daily_token_requests` carry them, and
+    no other descriptor does, so the `interactive-authentication` surface and every surface without a tenant record no
+    usage.
+17. **A catalog validates the descriptors.** The internal `IRateLimitDescriptorCatalog`, built on first use, throws an
+    `InvalidOperationException` naming a misregistered descriptor: a blank or duplicate name, no surface, a blank stage,
+    a window that is not positive, a default limit below 1, or a missing selector. The OpenID package validates its
+    tenant limits the same way: a key that names no registered `int` setting, a sliding window with an overage, an
+    overage meter without an overage setting, or a usage meter longer than `OpenIdMaxLengths.UsageMeter`. Descriptors
+    order by `Order`, then by ordinal `Name`.
+18. **NCode.Coordination measures the store.** It records the batch as the operation `counter.increment-batch`.
     Judgements count in `ncode.identity.rate_limiting.requests` by partition and result (`admitted`, `rejected`,
     `overage`, `store_unavailable`).
 
 ## Options considered
 
-- **ASP.NET Core's built-in limiters.** Rejected: their state is per process, so a deployment's limit grows with its
-  replica count, and their partition key is computed before the endpoint knows its tenant.
+- **ASP.NET Core's built-in limiters and its rate-limiting middleware.** Rejected: their state is per process, so a
+  deployment's limit grows with its replica count, and their partition key is computed before the endpoint knows its
+  tenant.
+- **A limiter of each surface's own.** Rejected: each would repeat the counting, the windows, the breaker and the
+  refusal, and one in process, such as a fixed window per address, admits N times its limit on N replicas.
+- **An endpoint filter as the seam.** Rejected: a filter runs only for a minimal API route handler and only after
+  binding, so it limits no route YARP forwards, no Blazor component and no static asset, and the interactive form posts
+  would be read before they are refused.
+- **The OpenID groups keep judging in a filter.** Rejected: the interactive group binds its forms before any filter, and
+  the family would keep two ways to judge one stage.
+- **Rate limiting each group opts into.** Rejected: a new group would be unlimited by omission; an opt-out is explicit
+  and a test finds the endpoint that has neither.
+- **A tenant's settings for the surfaces without a tenant**, such as the control-plane tenant's. Rejected: the backend
+  for frontend and the directory have no tenant, the setup runs before any tenant exists, and a host operator, not a
+  tenant administrator, sizes a host.
+- **The address selector in the OpenID package.** Rejected: every host surface counts by address.
 - **The client limit applied per address.** Rejected: clients behind one address (a NAT gateway or a backend) would be
   throttled as one; the address limit is a setting of its own.
 - **A token bucket or GCRA algorithm.** Rejected: it needs a script per algorithm and an exact in-process twin; the
   two-window estimate suffices for capacity and needs only the counter primitive.
 - **Counting only admitted requests.** Rejected: a client that retries without backing off would be readmitted at every
   window start.
-- **Closed partitions, a pipeline of single increments, or increment-then-compensate.** Rejected: a closed set cannot
-  gain a limit from a package (ADR-1150); a pipeline cannot stop at the first refusal, so an address refusal would still
-  spend the tenant's allowance; compensation leaves an over-count that refuses other callers until it runs.
+- **Closed partitions or surfaces, a pipeline of single increments, or increment-then-compensate.** Rejected: a closed
+  set cannot gain a limit or a surface from a package (ADR-1150); a pipeline cannot stop at the first refusal, so an
+  address refusal would still spend the tenant's allowance; compensation leaves an over-count that refuses other callers
+  until it runs.
 - **An `enum` of window kinds.** Rejected: a window is data, a length and whether it slides.
-- **Chosen:** registered descriptors judged by stage in batches of atomic increments to the shared coordination
-  counters.
+- **Chosen:** registered descriptors of open surfaces, judged by stage in batches of atomic increments to the shared
+  coordination counters, by one gate on every endpoint that doesn't opt out.
 
 ## Consequences
 
 - A stage costs one batch per 16 limits plus the reads of its sliding limits, which are separate calls from the batch,
   started together, so on a networked provider a stage costs one round trip for the reads and one per batch; a package
   adds a limit by registering a descriptor, and a `request` limit adds an increment to the batch, not a round trip.
-- A package's stage judged inside an endpoint of the OpenID endpoint group is billed by the same filter; one judged
-  elsewhere records its own usage through `ITenantUsageRecorder`.
+- A package adds a surface by registering an `IRateLimitSurface` and its descriptors; a new endpoint group is limited by
+  its surface with no rate-limiting code of its own, and fails the enumeration test or its first request until its
+  surface is registered or it opts out.
+- A package's stage judged inside an endpoint of the OpenID endpoint group is billed by `TenantUsageEndpointFilter`; one
+  judged elsewhere records its own usage through `ITenantUsageRecorder`.
+- An operator tunes a host surface's limits in `RateLimiting:Limits` without a tenant setting, and a tenant
+  administrator never sees them.
 - A deployment of several replicas sets `Coordination:Provider` to a networked provider for its limits to hold across
   them; with the in-process provider each replica enforces the limit alone.
-- `AddIdentityServer` alone fails to resolve the limiter until the host calls `AddIdentityCoordination`.
+- A host that maps endpoints resolves the limiter, so it calls `AddIdentityCoordination`.
 - A brief outage of the coordination store lets traffic through unlimited for at least the breaker's 10 seconds, and
   costs at most one 100 ms wait per replica per 10 seconds. Brute-force protection for credentials is a separate
   control.
-- A misregistered descriptor fails the first protocol request, which builds the catalog, not the host's start.
+- A misregistered descriptor or an unregistered surface fails the first request that builds the catalog, not the host's
+  start.
 
 ## References
 
@@ -188,6 +289,11 @@ in one batch of increments to the shared coordination counters, and a request ov
   Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults — an
   unset limit is unlimited
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — vocabularies are open
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  — the package pair
+- [ADR-1520](1520-a-caller-is-authenticated-before-its-request-body-is-read.md) — `IEndpointGate`
+- [ADR-1523](1523-a-replica-sheds-a-tenants-protocol-requests-once-its-in-flight-requests-fill-the-tenants-share-of-its-capacity.md)
+  — admission before the rate limit
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md):
   The hosts compose NCode.Coordination through one package that binds the configured provider and requires each need's
   guarantees — the counters and the store's readiness
@@ -200,7 +306,7 @@ in one batch of increments to the shared coordination counters, and a request ov
   `ResetAsync` and the password limiter
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
-- Code: `NCode.Identity.OpenId.Authentication.RateLimiting.RateLimitDescriptor`, `IRequestRateLimiter`,
-  `DefaultRequestRateLimiter`, `DefaultRateLimitDescriptorCatalog`, `DefaultRateLimitDescriptorDataSource`,
-  `RateLimitEndpointFilter`, `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,
+- Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`, `RateLimitGate`,
+  `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,
+  `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,
   `NCode.Coordination.ICounterService`

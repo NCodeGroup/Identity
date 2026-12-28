@@ -2555,7 +2555,17 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
 
     #region RotateSecretAsync Tests
 
-    private static RotateTenantKeyRequest CreateRotateRequest() => new();
+    private static RotateTenantKeyRequest CreateRotateRequest(
+        DateTimeOffset? activatesWhen = null,
+        DateTimeOffset? retiresWhen = null,
+        bool? automaticRollover = null
+    ) =>
+        new()
+        {
+            ActivatesWhen = activatesWhen,
+            RetiresWhen = retiresWhen,
+            AutomaticRollover = automaticRollover,
+        };
 
     private static TenantKeyRotationResult CreateRotatedResult() =>
         new()
@@ -2653,6 +2663,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal("The resource does not exist.", problem.ProblemDetails.Detail);
     }
 
     [Fact]
@@ -2660,11 +2671,18 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     {
         SetupRotatableSecret();
         var rotator = MockRepository.Create<ITenantKeyRotator>();
+        var expectedError = ManagementEntityTags.GetIfMatchErrorOrDefault(
+            "stale",
+            "secret-ct",
+            "secret"
+        );
+        Assert.NotNull(expectedError);
 
         var result = await RotateAsync(rotator, "stale", CancellationToken.None);
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
+        Assert.Equal(expectedError.Detail, problem.ProblemDetails.Detail);
     }
 
     [Fact]
@@ -2681,6 +2699,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
+        Assert.Equal("The tenant's keys are fenced while it moves.", problem.ProblemDetails.Detail);
     }
 
     [Fact]
@@ -2718,6 +2737,92 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
+        Assert.Equal(
+            "Another request changed the tenant's keys after this request read them.",
+            problem.ProblemDetails.Detail
+        );
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheRequestNamesTheInstants_PassesThemToTheRotator()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupTenantSecretChangedAudit();
+        SetupRotatableSecret();
+        var activatesWhen = DateTimeOffset.UnixEpoch.AddDays(2);
+        var retiresWhen = DateTimeOffset.UnixEpoch.AddDays(92);
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        rotator
+            .Setup(x =>
+                x.RotateAsync(
+                    It.Is<TenantKeyRotationRequest>(r =>
+                        r.ActivatesWhen == activatesWhen
+                        && r.RetiresWhen == retiresWhen
+                        && r.AutomaticRollover == false
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(CreateRotatedResult())
+            .Verifiable();
+        var request = CreateRotateRequest(activatesWhen, retiresWhen, automaticRollover: false);
+
+        var result = await Handler.RotateSecretAsync(
+            CreateHttpContext(authenticated: true, rotator.Object),
+            TenantId,
+            "secret-1",
+            request,
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.IsType<Created<SecretResource>>(result);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheRotationRetiresAPendingKey_RecordsItsUpdate()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupTenantSecretChangedAudit();
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        var rotated = CreateRotatedResult();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult
+            {
+                Status = TenantKeyRotationStatus.Rotated,
+                Successor = rotated.Successor,
+                Rotated = rotated.Rotated,
+                Retired = [CreatePersistedSecret("secret-3", "pending-ct")],
+            }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        Assert.IsType<Created<SecretResource>>(result);
+        MockManagementAuditRecorder.Verify(
+            x =>
+                x.RecordTenantSecretChangedAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<JsonElement?>()
+                ),
+            Times.Exactly(3)
+        );
+        MockManagementAuditRecorder.Verify(
+            x =>
+                x.RecordTenantSecretChangedAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    "secret-3",
+                    ResourceChangeTypes.Updated,
+                    It.IsAny<JsonElement?>()
+                ),
+            Times.Once
+        );
     }
 
     #endregion

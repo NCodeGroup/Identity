@@ -2676,32 +2676,40 @@ internal class TenantApiEndpointHandler(
             return updateFailure;
         }
 
-        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-        var store = storeManager.GetStore<ITenantStore>();
-
-        var secret = await store.GetSecretOrDefaultAsync(tenantId, secretId, cancellationToken);
-        if (secret is null)
+        // The store manager is released before the rotator runs, so the request holds one at a time. The rotator reads
+        // the key again in its own unit of work, compares the token read here and saves under the tenant's optimistic
+        // concurrency, so the check and the commit agree.
+        string concurrencyToken;
+        await using (var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken))
         {
-            return ManagementProblems.ResourceNotFound();
-        }
+            var store = storeManager.GetStore<ITenantStore>();
 
-        if (
-            ManagementEntityTags.GetIfMatchErrorOrDefault(
-                ifMatch,
-                secret.ConcurrencyToken,
-                "secret"
-            ) is
-            { } preconditionError
-        )
-        {
-            return ToErrorResult(preconditionError);
+            var secret = await store.GetSecretOrDefaultAsync(tenantId, secretId, cancellationToken);
+            if (secret is null)
+            {
+                return ManagementProblems.ResourceNotFound();
+            }
+
+            if (
+                ManagementEntityTags.GetIfMatchErrorOrDefault(
+                    ifMatch,
+                    secret.ConcurrencyToken,
+                    "secret"
+                ) is
+                { } preconditionError
+            )
+            {
+                return ToErrorResult(preconditionError);
+            }
+
+            concurrencyToken = secret.ConcurrencyToken;
         }
 
         var rotationRequest = new TenantKeyRotationRequest
         {
             TenantId = tenantId,
             SecretId = secretId,
-            ConcurrencyToken = secret.ConcurrencyToken,
+            ConcurrencyToken = concurrencyToken,
             ActivatesWhen = request.ActivatesWhen,
             RetiresWhen = request.RetiresWhen,
             AutomaticRollover = request.AutomaticRollover,
@@ -2740,6 +2748,7 @@ internal class TenantApiEndpointHandler(
                     tenantId,
                     successor,
                     rotated,
+                    result.Retired,
                     cancellationToken
                 );
 
@@ -2748,11 +2757,22 @@ internal class TenantApiEndpointHandler(
         }
     }
 
+    /// <summary>
+    /// Records the audit changes of a completed rotation, announces the tenant's change and builds the response.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
+    /// <param name="successor">The key the rotation created, recorded as created.</param>
+    /// <param name="rotated">The key the rotation retired, recorded as updated.</param>
+    /// <param name="retired">The other keys the rotation retired, each recorded as updated after the rotated key.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <c>201 Created</c> result that carries the successor key.</returns>
     private async ValueTask<IResult> RecordRotationAsync(
         HttpContext httpContext,
         string tenantId,
         PersistedSecret successor,
         PersistedSecret rotated,
+        IReadOnlyList<PersistedSecret> retired,
         CancellationToken cancellationToken
     )
     {
@@ -2775,6 +2795,19 @@ internal class TenantApiEndpointHandler(
             ResourceChangeTypes.Updated,
             rotatedValues
         );
+
+        foreach (var retiredSecret in retired)
+        {
+            var retiredResource = ToSecretResource(retiredSecret);
+            var retiredValues = ToResourceValues(retiredResource);
+            await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
+                httpContext,
+                tenantId,
+                retiredSecret.SecretId,
+                ResourceChangeTypes.Updated,
+                retiredValues
+            );
+        }
 
         await NotifyTenantChangedAsync(
             httpContext,

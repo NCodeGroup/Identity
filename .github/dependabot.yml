@@ -6,10 +6,11 @@
 # gated by CI.
 #
 # Version updates run weekly for every ecosystem, with at most five pull requests open per entry, and a person merges
-# each once CI passes. An update that can't land yet is held back by an `ignore` rule whose comment names the issue or
-# decision that tracks it. Security updates run beside them: with the repository setting "Dependabot security updates"
-# on, Dependabot opens a pull request whenever a published advisory affects a dependency, and the limit does not
-# apply to those.
+# each once CI passes, except the NCode Review pin's bump, which `.github/workflows/code-review-auto-merge.yml` merges
+# by itself once the required checks pass. An update that can't land yet is held back by an `ignore` rule whose comment
+# names the issue or decision that tracks it. Security updates run beside them: with the repository setting "Dependabot
+# security updates" on, Dependabot opens a pull request whenever a published advisory affects a dependency, and the
+# limit does not apply to those.
 #
 # Updates are GROUPED per ecosystem. Ungrouped, a repository this size opens a pull request per package and buries the
 # trunk in noise; grouped, a week's updates arrive as one reviewable change that CI verifies as a unit. Security updates

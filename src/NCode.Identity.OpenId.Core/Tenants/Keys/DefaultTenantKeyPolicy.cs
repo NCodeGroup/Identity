@@ -384,6 +384,47 @@ internal class DefaultTenantKeyPolicy(
         return declarationError is null;
     }
 
+    /// <inheritdoc />
+    public TenantKeySpecification? Describe(PersistedSecret secret)
+    {
+        ArgumentNullException.ThrowIfNull(secret);
+
+        if (
+            secret.Algorithm is not { } algorithm
+            || secret.Use is not { } use
+            || SecretEncodings.IsPublic(secret.SecretEncoding)
+            || !string.Equals(secret.Origin, SecretOrigins.Generated, StringComparison.Ordinal)
+            || !SecretKeyTypeCatalog.TryGet(secret.SecretType, out var descriptor)
+            || !descriptor.IsAsymmetric
+            || secret.PublicKey is null
+            || !SecretSerializer.TryDeserializePublicSecret(secret, out var publicKey, out _)
+        )
+        {
+            return null;
+        }
+
+        string? remoteKeyProvider = null;
+        if (SecretEncodings.IsRemote(secret.SecretEncoding))
+        {
+            if (!RemoteKeyReference.TryParse(secret.EncodedValue, out var reference))
+            {
+                return null;
+            }
+
+            remoteKeyProvider = reference.Provider;
+        }
+
+        return new TenantKeySpecification
+        {
+            Algorithm = algorithm,
+            Use = use,
+            SecretType = secret.SecretType,
+            KeySizeBits = secret.KeySizeBits,
+            Curve = (publicKey as AsymmetricSecretKey)?.CurveName,
+            RemoteKeyProvider = remoteKeyProvider,
+        };
+    }
+
     // A tenant that opts into a provider has every provisioned key held there, so a provider without a row for one of
     // them, or whose row holds the key for another use, stops the host instead of leaving the tenant's seed or rollover
     // without that key (ADR-1471). A provider that creates no keys never holds a provisioned key, so it is not checked.

@@ -1,14 +1,13 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.Revocation.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Revocation.Handlers;
 using NCode.Identity.OpenId.Authentication.Endpoints.Revocation.Messages;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Revocation;
 
@@ -28,11 +27,10 @@ internal static class DefaultRegistration
 
             builder.AddMessageFactory<TokenRevocationRequest>();
 
-            var revokeHandler = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<RevokeTokenCommand>,
                 DefaultRevokeTokenHandler
             >();
-            builder.ServiceCollection.TryAddEnumerable(revokeHandler);
         }
     }
 }

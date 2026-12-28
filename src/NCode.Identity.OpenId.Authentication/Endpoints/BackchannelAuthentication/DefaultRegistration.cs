@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication.Commands;
@@ -13,6 +12,7 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication;
 
@@ -42,11 +42,10 @@ internal static class DefaultRegistration
                 DefaultLoadBackchannelAuthenticationRequestHandler
             >();
 
-            var validateHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateBackchannelAuthenticationRequestCommand>,
                 DefaultValidateBackchannelAuthenticationRequestHandler
             >();
-            serviceCollection.TryAddEnumerable(validateHandler);
 
             // The login hint cannot be resolved until a host registers a CIBA authentication capability, which replaces
             // this default handler; without it a backchannel request is rejected with unknown_user_id.
@@ -74,11 +73,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddSingleton<ICibaRequestService, DefaultCibaRequestService>();
 
             // Client ping/push delivery runs as a durable, retryable dispatch job; the handler performs the HTTP POST.
-            var deliveryJobHandler = ServiceDescriptor.Scoped<
+            serviceCollection.TryAddEnumerableScoped<
                 IDispatchJobHandler<CibaDeliveryJob>,
                 CibaDeliveryJobHandler
             >();
-            serviceCollection.TryAddEnumerable(deliveryJobHandler);
         }
     }
 }

@@ -3,9 +3,7 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Mail.AmazonSes.Facades;
 using NCode.Identity.Mail.AmazonSes.Options;
 using NCode.Identity.Mail.Mime;
@@ -49,16 +47,12 @@ public static class DefaultRegistration
                 AmazonSesMailTransportOptions.SectionName
             );
 
-            serviceCollection
-                .AddOptions<AmazonSesMailTransportOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<AmazonSesMailTransportOptions>(section);
 
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<AmazonSesMailTransportOptions>,
+            serviceCollection.AddOptionsValidator<
+                AmazonSesMailTransportOptions,
                 AmazonSesMailTransportOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection.TryAddSingleton<
                 IAmazonSesClientFactory,

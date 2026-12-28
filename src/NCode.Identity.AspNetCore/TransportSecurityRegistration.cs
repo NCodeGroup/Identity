@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.AspNetCore.TransportSecurity;
+using NCode.Registration;
 
 namespace NCode.Identity.AspNetCore;
 
@@ -49,11 +50,10 @@ public static class TransportSecurityRegistration
 
             serviceCollection.TryAddSingleton<TransportCertificateProbe>();
             serviceCollection.TryAddSingleton(TimeProvider.System);
-            var startupCheckDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 TransportSecurityStartupCheck
             >();
-            serviceCollection.TryAddEnumerable(startupCheckDescriptor);
 
             return serviceCollection;
         }

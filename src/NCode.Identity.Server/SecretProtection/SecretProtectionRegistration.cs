@@ -7,7 +7,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.Secrets.Persistence.Options;
@@ -97,35 +96,26 @@ internal static class SecretProtectionRegistration
             })
             .ValidateOnStart();
 
-        var optionsValidator = ServiceDescriptor.Singleton<
-            IValidateOptions<SecretProtectionOptions>,
+        serviceCollection.AddOptionsValidator<
+            SecretProtectionOptions,
             SecretProtectionOptionsValidator
         >();
-        serviceCollection.TryAddEnumerable(optionsValidator);
 
-        serviceCollection
-            .AddOptions<LocalKeyWrapperOptions>()
-            .Configure(options => localSection.BindStrictly(options))
-            .ValidateOnStart();
+        serviceCollection.AddStrictOptions<LocalKeyWrapperOptions>(localSection);
 
-        serviceCollection
-            .AddOptions<DataProtectionKeyRingOptions>()
-            .Configure(options => keyRingSection.BindStrictly(options))
-            .ValidateOnStart();
+        serviceCollection.AddStrictOptions<DataProtectionKeyRingOptions>(keyRingSection);
 
         serviceCollection.TryAddSingleton<PlatformSecretProtectorHolder>();
         serviceCollection.TryAddSingleton<DataProtectionKeyRingReader>();
         serviceCollection.TryAddSingleton<PlatformSecretProtectorLoader>();
-        var keyRingValueSource = ServiceDescriptor.Singleton<
+        serviceCollection.TryAddEnumerableSingleton<
             IProtectedValueSource,
             DataProtectionKeyRingValueSource
         >();
-        serviceCollection.TryAddEnumerable(keyRingValueSource);
-        var changeNotificationHandler = ServiceDescriptor.Singleton<
+        serviceCollection.TryAddEnumerableSingleton<
             IChangeNotificationHandler,
             PlatformMasterKeyChangeNotificationHandler
         >();
-        serviceCollection.TryAddEnumerable(changeNotificationHandler);
         serviceCollection.TryAddSingleton(TimeProvider.System);
 
         // The warmup and the key ring gate read the mode; a host that composes this without AddIdentityServer()

@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch;
 using NCode.Mediator;
 using NCode.Registration;
@@ -37,21 +36,18 @@ internal static class DefaultRegistration
             // OnSessionTerminatedCommand is the session-termination side-effect extension point: applications add
             // handlers (for example, front-channel logout or custom auditing) alongside these defaults, ordered by
             // mediator priority.
-            var revokeGrantsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<OnSessionTerminatedCommand>,
                 DefaultRevokeGrantsOnSessionTerminatedHandler
             >();
-            serviceCollection.TryAddEnumerable(revokeGrantsHandler);
-            var backChannelLogoutHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<OnSessionTerminatedCommand>,
                 DefaultBackChannelLogoutOnSessionTerminatedHandler
             >();
-            serviceCollection.TryAddEnumerable(backChannelLogoutHandler);
-            var auditHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<OnSessionTerminatedCommand>,
                 DefaultAuditSessionTerminatedHandler
             >();
-            serviceCollection.TryAddEnumerable(auditHandler);
 
             serviceCollection.TryAddSingleton<ISessionStateService, DefaultSessionStateService>();
             serviceCollection.TryAddSingleton<
@@ -64,19 +60,17 @@ internal static class DefaultRegistration
             >();
 
             // Back-channel logout delivery runs as a durable, retryable dispatch job; the handler performs the POST.
-            var deliveryJobHandler = ServiceDescriptor.Scoped<
+            serviceCollection.TryAddEnumerableScoped<
                 IDispatchJobHandler<BackChannelLogoutDeliveryJob>,
                 BackChannelLogoutDeliveryJobHandler
             >();
-            serviceCollection.TryAddEnumerable(deliveryJobHandler);
 
             // A session that ends while no request uses it is terminated in the background, once (ADR-1223).
             serviceCollection.AddOptions<EndedSessionTerminationOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<EndedSessionTerminationOptions>,
+            serviceCollection.AddOptionsValidator<
+                EndedSessionTerminationOptions,
                 EndedSessionTerminationOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.AddHostedService<EndedSessionTerminationService>();
 

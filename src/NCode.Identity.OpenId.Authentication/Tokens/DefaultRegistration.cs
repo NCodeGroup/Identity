@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Handlers;
@@ -55,41 +54,35 @@ internal static class DefaultRegistration
                 DefaultAuthenticateAccessTokenHandler
             >();
 
-            var idTokenSubjectClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetIdTokenSubjectClaimsCommand>,
                 DefaultGetIdTokenSubjectClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(idTokenSubjectClaimsHandler);
 
-            var idTokenPayloadClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetIdTokenPayloadClaimsCommand>,
                 DefaultGetIdTokenPayloadClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(idTokenPayloadClaimsHandler);
 
-            var accessTokenSubjectClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetAccessTokenSubjectClaimsCommand>,
                 DefaultGetAccessTokenSubjectClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(accessTokenSubjectClaimsHandler);
 
-            var accessTokenPayloadClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetAccessTokenPayloadClaimsCommand>,
                 DefaultGetAccessTokenPayloadClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(accessTokenPayloadClaimsHandler);
 
-            var idTokenMetadataClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetIdTokenSubjectClaimsCommand>,
                 DefaultGetIdTokenMetadataClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(idTokenMetadataClaimsHandler);
 
-            var accessTokenMetadataClaimsHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetAccessTokenSubjectClaimsCommand>,
                 DefaultGetAccessTokenMetadataClaimsHandler
             >();
-            serviceCollection.TryAddEnumerable(accessTokenMetadataClaimsHandler);
 
             return builder;
         }

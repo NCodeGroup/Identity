@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Messages.Commands;
 using NCode.Identity.OpenId.Authentication.Messages.Handlers;
@@ -29,11 +28,10 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var parameterDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<KnownParameter>,
                 DefaultAuthenticationParameterDataSource
             >();
-            serviceCollection.TryAddEnumerable(parameterDataSource);
 
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<LoadRequestValuesCommand, IRequestValues>,

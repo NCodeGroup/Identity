@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Client.Options;
 using NCode.Identity.Registration;
 using NCode.Registration;
@@ -79,11 +78,10 @@ public static class DefaultRegistration
                     options.RegisteredInCode.UnionWith(registeredInCode);
                 })
                 .ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<ClientKeyRingsOptions>,
+            serviceCollection.AddOptionsValidator<
+                ClientKeyRingsOptions,
                 ClientKeyRingsOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
 
             serviceCollection.TryAddSingleton<ClientKeyRings>();
             serviceCollection.TryAddSingleton<ClientRemoteKeyReader>();

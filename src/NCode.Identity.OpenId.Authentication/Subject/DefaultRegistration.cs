@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Mediator;
 using NCode.Registration;
@@ -41,18 +40,16 @@ internal static class DefaultRegistration
 
             // Every validation of a subject includes its standing; it is added after the default handler, which
             // TryAddSingleton registers only when no handler exists.
-            var standingHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateSubjectAuthenticationCommand>,
                 DefaultValidateStandingOnSubjectAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(standingHandler);
 
             // A blocked principal is refused wherever a subject's standing is validated.
-            var blockedSubjectHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateSubjectStandingCommand>,
                 DefaultValidateBlockedSubjectHandler
             >();
-            serviceCollection.TryAddEnumerable(blockedSubjectHandler);
 
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<AuthenticateSubjectCommand, AuthenticateSubjectDisposition>,

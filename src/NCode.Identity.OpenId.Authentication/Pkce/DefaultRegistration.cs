@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -28,20 +27,18 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var codeChallengeMethod = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICodeChallengeMethod,
                 S256CodeChallengeMethod
             >();
-            serviceCollection.TryAddEnumerable(codeChallengeMethod);
             serviceCollection.TryAddSingleton<
                 ICodeChallengeMethodCollectionProvider,
                 DefaultCodeChallengeMethodCollectionProvider
             >();
-            var settingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultPkceSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(settingDataSource);
 
             return builder;
         }

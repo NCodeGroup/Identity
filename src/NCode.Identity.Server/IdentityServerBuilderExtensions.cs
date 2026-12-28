@@ -207,96 +207,61 @@ public static class IdentityServerBuilderExtensions
                 })
                 .ValidateOnStart();
 
-            serviceCollection
-                .AddOptions<TenantResolutionOptions>()
-                .Configure(options => tenantResolutionSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<TenantResolutionOptions>(tenantResolutionSection);
 
-            serviceCollection
-                .AddOptions<MutualTlsForwardingOptions>()
-                .Configure(options => mutualTlsSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<MutualTlsForwardingOptions>(mutualTlsSection);
 
-            serviceCollection
-                .AddOptions<ClientCertificateRevocationOptions>()
-                .Configure(options => clientCertificateRevocationSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<ClientCertificateRevocationOptions>(
+                clientCertificateRevocationSection
+            );
 
-            serviceCollection
-                .AddOptions<OutboundHttpOptions>()
-                .Configure(options => outboundHttpSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<OutboundHttpOptions>(outboundHttpSection);
 
-            serviceCollection
-                .AddOptions<GrantRetentionOptions>()
-                .Configure(options => grantRetentionSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<GrantRetentionOptions>(grantRetentionSection);
 
-            serviceCollection
-                .AddOptions<TenantUsageOptions>()
-                .Configure(options => tenantUsageSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<TenantUsageOptions>(tenantUsageSection);
 
             // See ADR-1523.
-            serviceCollection
-                .AddOptions<AdmissionOptions>()
-                .Configure(options => admissionSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<AdmissionOptions>(admissionSection);
 
-            serviceCollection
-                .AddOptions<AuditRecordOptions>()
-                .Configure(options => auditRecordsSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<AuditRecordOptions>(auditRecordsSection);
 
-            serviceCollection
-                .AddOptions<EndedSessionTerminationOptions>()
-                .Configure(options => endedSessionTerminationSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<EndedSessionTerminationOptions>(
+                endedSessionTerminationSection
+            );
 
             // See ADR-1242.
-            serviceCollection
-                .AddOptions<InProcessJobDispatcherOptions>()
-                .Configure(options => inProcessJobDispatcherSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<InProcessJobDispatcherOptions>(
+                inProcessJobDispatcherSection
+            );
 
-            serviceCollection
-                .AddOptions<IdentityServerApiReferenceOptions>()
-                .Configure(options => apiReferenceSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<IdentityServerApiReferenceOptions>(
+                apiReferenceSection
+            );
 
             // The cell names itself, its region and its kind, and a cell that is not the control plane names the
             // control plane's issuer.
-            serviceCollection
-                .AddOptions<CellOptions>()
-                .Configure(options => cellSection.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<CellOptions>(cellSection);
 
-            var cellOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<CellOptions>,
-                CellOptionsValidator
-            >();
-            serviceCollection.TryAddEnumerable(cellOptionsValidator);
+            serviceCollection.AddOptionsValidator<CellOptions, CellOptionsValidator>();
 
             // The cell's name is the tag of the keys the server creates in a key management service, so the sweep of
             // one cell never destroys the keys of another (ADR-1478).
-            var remoteKeyPostConfigure = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<SecretProtectionOptions>,
                 CellRemoteKeyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(remoteKeyPostConfigure);
-            var remoteKeyValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<SecretProtectionOptions>,
+            serviceCollection.AddOptionsValidator<
+                SecretProtectionOptions,
                 CellRemoteKeyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(remoteKeyValidator);
 
             // The key management service adapters keep the cell's keys in its cloud regions; the adapters know no cell
             // (ADR-1235).
-            var keyResidencyPostConfigure = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<KeyResidencyOptions>,
                 CellScopeOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(keyResidencyPostConfigure);
 
             // Setup lists the API reference among the instance's addresses when the host serves it.
             serviceCollection
@@ -356,10 +321,7 @@ public static class IdentityServerBuilderExtensions
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<FrontendBootstrapOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<FrontendBootstrapOptions>(section);
 
             if (configureOptions is not null)
             {

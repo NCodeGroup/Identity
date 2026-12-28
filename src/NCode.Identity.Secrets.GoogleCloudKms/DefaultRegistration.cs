@@ -3,7 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.GoogleCloudKms.Facades;
@@ -49,28 +48,22 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<GoogleCloudKmsKeyWrapperOptions>()
-                .Configure(options =>
-                    configuration
-                        .GetSection(GoogleCloudKmsKeyWrapperOptions.DefaultSectionName)
-                        .BindStrictly(options)
-                )
-                .ValidateOnStart();
+            var section = configuration.GetSection(
+                GoogleCloudKmsKeyWrapperOptions.DefaultSectionName
+            );
+            serviceCollection.AddStrictOptions<GoogleCloudKmsKeyWrapperOptions>(section);
 
             // A key that a caller names stays in the cloud locations the composition names for the deployment's keys.
-            var residencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<GoogleCloudKmsKeyWrapperOptions>,
                 GoogleCloudKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(residencyDescriptor);
 
             // The provider creates keys only in the cloud locations the composition names for the deployment's keys.
-            var providerResidencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<GoogleCloudKmsRemoteKeyProviderOptions>,
                 GoogleCloudKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(providerResidencyDescriptor);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<
@@ -82,11 +75,7 @@ public static class DefaultRegistration
                 DefaultGoogleCloudKmsKeyAccessClientFactory
             >();
 
-            var keyWrapperDescriptor = ServiceDescriptor.Singleton<
-                IKeyWrapper,
-                GoogleCloudKmsKeyWrapper
-            >();
-            serviceCollection.TryAddEnumerable(keyWrapperDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, GoogleCloudKmsKeyWrapper>();
 
             return builder;
         }

@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.AspNetCore;
 using NCode.Registration;
@@ -31,11 +30,10 @@ internal static class DefaultRegistration
 
             // The default application/json representation is itself a formatter, so it participates in the same
             // content-negotiation pipeline as any alternate representation rather than being a special-cased fallback.
-            var jsonResponseFormatter = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdResponseFormatter,
                 DefaultJsonOpenIdResponseFormatter
             >();
-            serviceCollection.TryAddEnumerable(jsonResponseFormatter);
 
             serviceCollection.TryAddSingleton<
                 IResultExecutor<OpenIdRedirectResult>,

@@ -41,19 +41,17 @@ public static class DefaultRegistration
         {
             var newBuilder = serviceCollection.AddEntityFrameworkPersistenceServices<TDbContext>();
 
-            var modelContributor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdModelContributor,
                 CoreModelContributor
             >();
-            serviceCollection.TryAddEnumerable(modelContributor);
 
             // The outbox interceptor runs in every save of the context and does nothing unless the policy says the
             // cell publishes. TryAdd lets the directory client's policy and notifier win.
-            var outboxInterceptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdSaveChangesInterceptor,
                 ReplicatedDocumentOutboxInterceptor
             >();
-            serviceCollection.TryAddEnumerable(outboxInterceptor);
             serviceCollection.TryAddSingleton<IDirectoryOutboxPolicy, NoOpDirectoryOutboxPolicy>();
             serviceCollection.TryAddSingleton<
                 IDirectoryOutboxNotifier,

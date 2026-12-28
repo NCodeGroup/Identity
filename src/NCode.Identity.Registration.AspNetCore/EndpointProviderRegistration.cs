@@ -26,8 +26,7 @@ public static class EndpointProviderRegistration
         >()
             where T : class, IEndpointProvider
         {
-            var descriptor = ServiceDescriptor.Singleton<IEndpointProvider, T>();
-            builder.ServiceCollection.TryAddEnumerable(descriptor);
+            builder.ServiceCollection.TryAddEnumerableSingleton<IEndpointProvider, T>();
         }
 
         /// <summary>

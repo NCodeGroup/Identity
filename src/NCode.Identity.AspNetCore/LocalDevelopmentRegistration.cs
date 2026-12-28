@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore.Options;
+using NCode.Registration;
 
 namespace NCode.Identity.AspNetCore;
 
@@ -59,11 +60,10 @@ public static class LocalDevelopmentRegistration
                     LocalDevelopmentConfiguration.BindSection(configuration, options)
                 )
                 .ValidateOnStart();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<LocalDevelopmentOptions>,
+            serviceCollection.AddOptionsValidator<
+                LocalDevelopmentOptions,
                 LocalDevelopmentOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
             var modeDescriptor = ServiceDescriptor.Singleton(serviceProvider =>
             {
                 var options = serviceProvider.GetRequiredService<

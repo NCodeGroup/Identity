@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Coordination;
 using NCode.Mediator;
 using NCode.Registration;
@@ -48,28 +47,22 @@ internal static class DefaultRegistration
 
             // A committed platform settings change is applied on this replica before the write returns and then announced
             // to every replica (ADR-1412).
-            var settingsChangedHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<PlatformSettingsChangedCommand>,
                 PlatformSettingsChangedHandler
             >();
-            serviceCollection.TryAddEnumerable(settingsChangedHandler);
 
             // A platform settings change announced on its change notification topic makes every replica read the
             // committed settings again, so each serves the change rather than only the one that made it (ADR-1412).
-            var settingsChangeNotificationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IChangeNotificationHandler,
                 PlatformSettingsChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerable(settingsChangeNotificationHandler);
 
             // A platform or tenant interval that a timer refuses stops the host when it starts instead of failing the
             // first time a timer is created (ADR-1137).
             serviceCollection.AddOptions<OpenIdOptions>().ValidateOnStart();
-            var intervalsOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OpenIdOptions>,
-                OpenIdIntervalsOptionsValidator
-            >();
-            serviceCollection.TryAddEnumerable(intervalsOptionsValidator);
+            serviceCollection.AddOptionsValidator<OpenIdOptions, OpenIdIntervalsOptionsValidator>();
 
             return builder;
         }

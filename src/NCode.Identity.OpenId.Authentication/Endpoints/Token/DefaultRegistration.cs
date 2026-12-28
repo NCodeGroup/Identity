@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.AuthorizationCode;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Ciba;
@@ -18,6 +17,7 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token;
 
@@ -47,53 +47,46 @@ internal static class DefaultRegistration
                 DefaultSelectTokenGrantHandlerHandler
             >();
 
-            var validateTokenRequestHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenRequestCommand>,
                 DefaultValidateTokenRequestHandler
             >();
-            serviceCollection.TryAddEnumerable(validateTokenRequestHandler);
 
             // Authorization Code
 
-            var authorizationCodeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultAuthorizationCodeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(authorizationCodeGrantHandler);
 
-            var validateAuthorizationCodeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<AuthorizationGrant>>,
                 DefaultValidateAuthorizationCodeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateAuthorizationCodeGrantHandler);
 
             // Refresh Token
 
-            var refreshTokenGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultRefreshTokenGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(refreshTokenGrantHandler);
 
-            var validateRefreshTokenGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<RefreshTokenGrant>>,
                 DefaultValidateRefreshTokenGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateRefreshTokenGrantHandler);
 
             // Device Code
 
-            var deviceCodeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultDeviceCodeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(deviceCodeGrantHandler);
 
-            var validateDeviceCodeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<DeviceCodeGrant>>,
                 DefaultValidateDeviceCodeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateDeviceCodeGrantHandler);
 
             // CIBA (Client-Initiated Backchannel Authentication)
 
@@ -102,39 +95,34 @@ internal static class DefaultRegistration
                 DefaultCibaTokenResponseService
             >();
 
-            var cibaGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultCibaGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(cibaGrantHandler);
 
-            var validateCibaGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<CibaGrant>>,
                 DefaultValidateCibaGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateCibaGrantHandler);
 
             // Client Credentials
 
-            var clientCredentialsGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultClientCredentialsGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(clientCredentialsGrantHandler);
 
-            var validateClientCredentialsGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<ClientCredentialsGrant>>,
                 DefaultValidateClientCredentialsGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateClientCredentialsGrantHandler);
 
             // Password
 
-            var passwordGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultPasswordGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(passwordGrantHandler);
 
             // The password grant is unsupported until a host registers the local-account authentication capability
             // (the NCode.Identity.OpenId.Accounts.Authentication package), which replaces this default handler.
@@ -146,11 +134,10 @@ internal static class DefaultRegistration
                 DefaultUnsupportedPasswordGrantHandler
             >();
 
-            var validatePasswordGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<PasswordGrant>>,
                 DefaultValidatePasswordGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validatePasswordGrantHandler);
 
             // Token Exchange (RFC 8693)
 
@@ -159,17 +146,15 @@ internal static class DefaultRegistration
                 DefaultSubjectTokenValidator
             >();
 
-            var tokenExchangeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITokenGrantHandler,
                 DefaultTokenExchangeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(tokenExchangeGrantHandler);
 
-            var validateTokenExchangeGrantHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<TokenExchangeGrant>>,
                 DefaultValidateTokenExchangeGrantHandler
             >();
-            serviceCollection.TryAddEnumerable(validateTokenExchangeGrantHandler);
         }
     }
 }

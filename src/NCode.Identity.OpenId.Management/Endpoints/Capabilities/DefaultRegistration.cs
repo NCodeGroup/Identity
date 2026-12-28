@@ -1,10 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Capabilities;
 
@@ -23,31 +22,26 @@ internal static class DefaultRegistration
             builder.AddEndpoint<CapabilitiesApiEndpointHandler>();
 
             // Capability providers compose the discovery document (ADR-1067); applications can register more.
-            var secretTypeProvider = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 SecretTypeCapabilitiesProvider
             >();
-            builder.ServiceCollection.TryAddEnumerable(secretTypeProvider);
-            var eccCurveProvider = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 EccCurveCapabilitiesProvider
             >();
-            builder.ServiceCollection.TryAddEnumerable(eccCurveProvider);
-            var algorithmProvider = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 AlgorithmCapabilitiesProvider
             >();
-            builder.ServiceCollection.TryAddEnumerable(algorithmProvider);
-            var remoteKeyProvider = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 RemoteKeyProviderCapabilitiesProvider
             >();
-            builder.ServiceCollection.TryAddEnumerable(remoteKeyProvider);
-            var cellProvider = ServiceDescriptor.Singleton<
+            builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 CellCapabilitiesProvider
             >();
-            builder.ServiceCollection.TryAddEnumerable(cellProvider);
         }
     }
 }

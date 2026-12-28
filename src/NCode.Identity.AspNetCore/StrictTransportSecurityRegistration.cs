@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore.Options;
 using NCode.Registration;
@@ -80,15 +79,11 @@ public static class StrictTransportSecurityRegistration
 
             // ValidateOnStart materializes the options as the host starts, so a policy that cannot be honored stops
             // the host before it accepts traffic (ADR-1137).
-            serviceCollection
-                .AddOptions<StrictTransportSecurityOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<StrictTransportSecurityOptions>,
+            serviceCollection.AddStrictOptions<StrictTransportSecurityOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                StrictTransportSecurityOptions,
                 StrictTransportSecurityOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection
                 .AddOptions<HstsOptions>()

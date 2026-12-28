@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -33,26 +32,22 @@ internal static class DefaultRegistration
                 IPasswordAttemptLimiter,
                 DefaultPasswordAttemptLimiter
             >();
-            var commonBlocklist = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPasswordBlocklist,
                 CommonPasswordBlocklist
             >();
-            serviceCollection.TryAddEnumerable(commonBlocklist);
-            var accountNameBlocklist = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPasswordBlocklist,
                 AccountNamePasswordBlocklist
             >();
-            serviceCollection.TryAddEnumerable(accountNameBlocklist);
-            var settingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultPasswordSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(settingDataSource);
-            var emailCodeSettingDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 DefaultEmailCodeSettingDescriptorDataSource
             >();
-            serviceCollection.TryAddEnumerable(emailCodeSettingDataSource);
 
             return builder;
         }

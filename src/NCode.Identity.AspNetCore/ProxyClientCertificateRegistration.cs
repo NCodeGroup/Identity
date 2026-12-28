@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore.Options;
 using NCode.Identity.AspNetCore.ProxyClientCertificate;
 using NCode.Registration;
@@ -49,15 +48,11 @@ public static class ProxyClientCertificateRegistration
 
             // ValidateOnStart materializes the options as the host starts, so a requirement that cannot be honored
             // stops the host before it accepts traffic (ADR-1137).
-            serviceCollection
-                .AddOptions<ProxyClientCertificateOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<ProxyClientCertificateOptions>,
+            serviceCollection.AddStrictOptions<ProxyClientCertificateOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                ProxyClientCertificateOptions,
                 ProxyClientCertificateOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection.TryAddSingleton<ProxyClientCertificateVerifier>();
             serviceCollection.TryAddSingleton(TimeProvider.System);

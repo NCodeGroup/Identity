@@ -48,21 +48,13 @@ internal sealed class ManagementConsoleBuilder : IManagementConsoleBuilder
 
         // ValidateOnStart materializes the options as the host starts, so a strict-binding failure stops the host
         // before it accepts traffic (ADR-1137).
-        serviceCollection
-            .AddOptions<ManagementConsoleOptions>()
-            .Configure(options => section.BindStrictly(options))
-            .ValidateOnStart();
+        serviceCollection.AddStrictOptions<ManagementConsoleOptions>(section);
 
-        var validatorDescriptor = ServiceDescriptor.Singleton<
-            IValidateOptions<ManagementConsoleOptions>,
+        serviceCollection.AddOptionsValidator<
+            ManagementConsoleOptions,
             ManagementConsoleOptionsValidator
         >();
-        serviceCollection.TryAddEnumerable(validatorDescriptor);
-        var frontendValidatorDescriptor = ServiceDescriptor.Singleton<
-            IValidateOptions<BffOptions>,
-            ManagementConsoleFrontendValidator
-        >();
-        serviceCollection.TryAddEnumerable(frontendValidatorDescriptor);
+        serviceCollection.AddOptionsValidator<BffOptions, ManagementConsoleFrontendValidator>();
 
         serviceCollection.TryAddSingleton<SinglePageBundle<ManagementConsolePage>>(CreateBundle);
         serviceCollection.TryAddSingleton<ManagementConsoleBootstrapHandler>();

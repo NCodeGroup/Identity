@@ -4,7 +4,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using NCode.LiveCollections;
 using NCode.Registration;
 
@@ -31,18 +30,16 @@ internal static class DefaultRegistration
             var serviceCollection = builder.ServiceCollection;
 
             serviceCollection.AddOptions<MutualTlsForwardingOptions>();
-            var mutualTlsForwardingOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<MutualTlsForwardingOptions>,
+            serviceCollection.AddOptionsValidator<
+                MutualTlsForwardingOptions,
                 MutualTlsForwardingOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(mutualTlsForwardingOptionsValidator);
 
             serviceCollection.AddOptions<ClientCertificateRevocationOptions>().ValidateOnStart();
-            var revocationOptionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<ClientCertificateRevocationOptions>,
+            serviceCollection.AddOptionsValidator<
+                ClientCertificateRevocationOptions,
                 ClientCertificateRevocationOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(revocationOptionsValidator);
 
             serviceCollection.TryAddSingleton<
                 IClientCertificateResolver,
@@ -62,22 +59,20 @@ internal static class DefaultRegistration
 
             // Each source below has a descriptor of the same name, so the configured selection is validated without
             // constructing a source; by default the checker asks OCSP, then the CRLs. See ADR-1259 and ADR-1400.
-            var revocationSourceDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<ClientCertificateRevocationSourceDescriptor>,
                 DefaultClientCertificateRevocationSourceDataSource
             >();
-            serviceCollection.TryAddEnumerable(revocationSourceDataSource);
             serviceCollection.TryAddSingleton<
                 IClientCertificateRevocationSourceCatalog,
                 DefaultClientCertificateRevocationSourceCatalog
             >();
 
-            var ocspRevocationSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCertificateRevocationSource,
                 OcspClientCertificateRevocationSource
             >();
-
-            serviceCollection.TryAddEnumerable(ocspRevocationSource);
+            // The enumerable helpers take no factory, so this descriptor hands out the CRL source registered as itself.
             var crlRevocationSource = ServiceDescriptor.Singleton<
                 IClientCertificateRevocationSource,
                 CrlClientCertificateRevocationSource
@@ -93,39 +88,30 @@ internal static class DefaultRegistration
 
             // The host constructs the checker as it starts, so a source and descriptor that do not correspond stop the
             // host rather than the first mutual-TLS authentication. See ADR-1400.
-            var revocationCheckerWarmup = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 ClientCertificateRevocationCheckerWarmup
             >();
-            serviceCollection.TryAddEnumerable(revocationCheckerWarmup);
 
-            var base64DerHeaderDecoder = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCertificateHeaderDecoder,
                 Base64DerClientCertificateHeaderDecoder
             >();
 
-            serviceCollection.TryAddEnumerable(base64DerHeaderDecoder);
-
-            var pemHeaderDecoder = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCertificateHeaderDecoder,
                 PemClientCertificateHeaderDecoder
             >();
 
-            serviceCollection.TryAddEnumerable(pemHeaderDecoder);
-
-            var urlEncodedPemHeaderDecoder = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCertificateHeaderDecoder,
                 UrlEncodedPemClientCertificateHeaderDecoder
             >();
 
-            serviceCollection.TryAddEnumerable(urlEncodedPemHeaderDecoder);
-
-            var envoyXfccHeaderDecoder = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCertificateHeaderDecoder,
                 EnvoyXfccClientCertificateHeaderDecoder
             >();
-
-            serviceCollection.TryAddEnumerable(envoyXfccHeaderDecoder);
 
             return builder;
         }

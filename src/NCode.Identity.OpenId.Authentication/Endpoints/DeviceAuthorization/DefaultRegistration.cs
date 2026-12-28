@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization.Handlers;
@@ -10,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization.Results
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization;
 
@@ -34,11 +34,10 @@ internal static class DefaultRegistration
 
             serviceCollection.TryAddSingleton<IUserCodeGenerator, DefaultUserCodeGenerator>();
 
-            var validateHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateDeviceAuthorizationRequestCommand>,
                 DefaultValidateDeviceAuthorizationRequestHandler
             >();
-            serviceCollection.TryAddEnumerable(validateHandler);
 
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<

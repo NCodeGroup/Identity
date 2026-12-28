@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Messages.Parameters;
 using NCode.LiveCollections;
@@ -28,11 +27,10 @@ internal static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            var commonParameterDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<KnownParameter>,
                 DefaultCommonParameterDataSource
             >();
-            serviceCollection.TryAddEnumerable(commonParameterDataSource);
 
             serviceCollection.TryAddSingleton<
                 IKnownParameterCollectionProvider,

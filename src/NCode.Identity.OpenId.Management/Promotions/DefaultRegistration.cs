@@ -1,10 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Management.Endpoints.Clients;
 using NCode.Identity.Registration.AspNetCore;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Management.Promotions;
 
@@ -43,35 +43,30 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddSingleton<IClientJwksUriChecker, DefaultClientJwksUriChecker>();
 
-            var tenantSettingsDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 TenantSettingsPromotionContributor
             >();
-            serviceCollection.TryAddEnumerable(tenantSettingsDescriptor);
 
-            var connectionDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 ConnectionPromotionContributor
             >();
-            serviceCollection.TryAddEnumerable(connectionDescriptor);
 
-            var resourceServerDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 ResourceServerPromotionContributor
             >();
-            serviceCollection.TryAddEnumerable(resourceServerDescriptor);
 
-            var clientDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 ClientPromotionContributor
             >();
-            serviceCollection.TryAddEnumerable(clientDescriptor);
 
-            var clientGrantDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 ClientGrantPromotionContributor
             >();
-            serviceCollection.TryAddEnumerable(clientGrantDescriptor);
         }
     }
 }

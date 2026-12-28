@@ -56,11 +56,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton(TimeProvider.System);
 
             serviceCollection.AddOptions<OpenIdClientOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OpenIdClientOptions>,
+            serviceCollection.AddOptionsValidator<
+                OpenIdClientOptions,
                 OpenIdClientOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
 
             // The pipelines count their retries and timeouts on the package's meter (ADR-1197).
             serviceCollection.AddMetrics();
@@ -79,11 +78,10 @@ public static class DefaultRegistration
                 .AddHttpMessageHandler<ProviderResilienceHandler>();
 
             serviceCollection.TryAddSingleton<ClientCertificateProvider>();
-            var mutualTlsSetup = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IConfigureOptions<HttpClientFactoryOptions>,
                 MutualTlsHttpClientOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(mutualTlsSetup);
 
             serviceCollection.TryAddSingleton<ProviderHttpClient>();
             serviceCollection.TryAddSingleton<ProviderKeySetImporter>();
@@ -122,33 +120,26 @@ public static class DefaultRegistration
                 DefaultIssuerAccessTokenValidator
             >();
 
-            var clientSecretBasicAuthenticator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 ClientSecretBasicClientAuthenticator
             >();
-            var clientSecretPostAuthenticator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 ClientSecretPostClientAuthenticator
             >();
-            var privateKeyJwtAuthenticator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 PrivateKeyJwtClientAuthenticator
             >();
-            var tlsClientAuthAuthenticator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 TlsClientAuthClientAuthenticator
             >();
-            var selfSignedTlsClientAuthAuthenticator = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticator,
                 SelfSignedTlsClientAuthClientAuthenticator
             >();
-            serviceCollection.TryAddEnumerable([
-                clientSecretBasicAuthenticator,
-                clientSecretPostAuthenticator,
-                privateKeyJwtAuthenticator,
-                tlsClientAuthAuthenticator,
-                selfSignedTlsClientAuthAuthenticator,
-            ]);
 
             return newBuilder;
         }

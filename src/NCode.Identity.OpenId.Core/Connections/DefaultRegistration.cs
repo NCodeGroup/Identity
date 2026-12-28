@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Registration;
@@ -31,17 +30,15 @@ internal static class DefaultRegistration
                 IConnectionStrategyCatalog,
                 DefaultConnectionStrategyCatalog
             >();
-            var warmup = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 DefaultConnectionStrategyCatalogWarmup
             >();
-            serviceCollection.TryAddEnumerable(warmup);
             serviceCollection.TryAddSingleton<IConnectionResolver, DefaultConnectionResolver>();
-            var dependentSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IConnectionDependentSource,
                 FederatedIdentityConnectionDependentSource
             >();
-            serviceCollection.TryAddEnumerable(dependentSource);
 
             return builder;
         }

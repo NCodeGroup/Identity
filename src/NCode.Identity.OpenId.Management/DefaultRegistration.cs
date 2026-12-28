@@ -110,11 +110,10 @@ public static class DefaultRegistration
             );
 
             // Answers every bodyless error under the management prefix as a problem, in every host (ADR-1483).
-            var startupFilterDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IStartupFilter,
                 ManagementProblemResponseStartupFilter
             >();
-            serviceCollection.TryAddEnumerable(startupFilterDescriptor);
 
             serviceCollection.TryAddSingleton<
                 IResourceOwnershipService,
@@ -160,11 +159,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton<IControlPlanePrincipalDirectory>(serviceProvider =>
                 ResolveControlPlanePrincipalDirectory(serviceProvider)
             );
-            var principalDescriberDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPrincipalDescriber,
                 ClientPrincipalDescriber
             >();
-            serviceCollection.TryAddEnumerable(principalDescriberDescriptor);
 
             serviceCollection.TryAddSingleton<
                 IManagementTenantEnvironmentResolver,
@@ -200,25 +198,22 @@ public static class DefaultRegistration
             >();
 
             // Carries a tenant's core records between cells (ADR-1514).
-            var transferContributorDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ITenantTransferContributor,
                 CoreTenantTransferContributor
             >();
-            serviceCollection.TryAddEnumerable(transferContributorDescriptor);
 
-            var managementSeedDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 ManagementResourceServerSeedHandler
             >();
-            serviceCollection.TryAddEnumerable(managementSeedDescriptor);
 
             // Refuses a management URL whose origin is not the root tenant's issuer origin on a platform with a
             // directory.
-            var managementUrlCheckDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 ManagementUrlStartupCheck
             >();
-            serviceCollection.TryAddEnumerable(managementUrlCheckDescriptor);
 
             // The root group declares its own endpoints and child groups (ADR-1086); registering it wires the whole
             // /api tree.

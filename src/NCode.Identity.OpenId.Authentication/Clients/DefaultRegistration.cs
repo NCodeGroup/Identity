@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Clients.Coherence;
 using NCode.Identity.OpenId.Authentication.Clients.Handlers;
@@ -56,69 +55,57 @@ internal static class DefaultRegistration
                 IClientAuthenticationAttemptLimiter,
                 DefaultClientAuthenticationAttemptLimiter
             >();
-            var defaultClientAuthenticationAttemptSettingDescriptorDataSource =
-                ServiceDescriptor.Singleton<
-                    ICollectionDataSource<SettingDescriptor>,
-                    DefaultClientAuthenticationAttemptSettingDescriptorDataSource
-                >();
-            serviceCollection.TryAddEnumerable(
-                defaultClientAuthenticationAttemptSettingDescriptorDataSource
-            );
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<SettingDescriptor>,
+                DefaultClientAuthenticationAttemptSettingDescriptorDataSource
+            >();
 
             // Each client-authentication handler below has a descriptor of the same name, so the methods are named
             // without constructing a handler (ADR-1145).
-            var defaultClientAuthenticationMethodDataSource = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<ClientAuthenticationMethodDescriptor>,
                 DefaultClientAuthenticationMethodDataSource
             >();
-            serviceCollection.TryAddEnumerable(defaultClientAuthenticationMethodDataSource);
 
             serviceCollection.TryAddSingleton<
                 IClientAuthenticationMethodCatalog,
                 DefaultClientAuthenticationMethodCatalog
             >();
 
-            var clientSecretBasicClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 ClientSecretBasicClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(clientSecretBasicClientAuthenticationHandler);
 
-            var clientSecretPostClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 ClientSecretPostClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(clientSecretPostClientAuthenticationHandler);
 
-            var privateKeyJwtClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 PrivateKeyJwtClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(privateKeyJwtClientAuthenticationHandler);
 
-            var clientSecretJwtClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 ClientSecretJwtClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(clientSecretJwtClientAuthenticationHandler);
 
-            var tlsClientAuthClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 TlsClientAuthClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(tlsClientAuthClientAuthenticationHandler);
 
-            var selfSignedTlsClientAuthClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 SelfSignedTlsClientAuthClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(selfSignedTlsClientAuthClientAuthenticationHandler);
 
-            var noneClientAuthenticationHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientAuthenticationHandler,
                 NoneClientAuthenticationHandler
             >();
-            serviceCollection.TryAddEnumerable(noneClientAuthenticationHandler);
 
             serviceCollection.TryAddSingleton<
                 IClientCoherenceValidator,
@@ -132,78 +119,66 @@ internal static class DefaultRegistration
 
             // The validator runs every registered rule, so a package adds a coherence rule the same way: one
             // TryAddEnumerable registration of its IClientCoherenceRule (ADR-1206).
-            var responseAlgorithmCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 ResponseAlgorithmCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(responseAlgorithmCoherenceRule);
 
-            var redirectUriKindCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 RedirectUriKindCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(redirectUriKindCoherenceRule);
 
-            var tokenEndpointAuthMethodCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 TokenEndpointAuthMethodCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(tokenEndpointAuthMethodCoherenceRule);
 
-            var certificateBoundAccessTokenCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 CertificateBoundAccessTokenCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(certificateBoundAccessTokenCoherenceRule);
 
-            var dPoPBoundAccessTokenCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 DPoPBoundAccessTokenCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(dPoPBoundAccessTokenCoherenceRule);
 
-            var registeredValueCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 RegisteredValueCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(registeredValueCoherenceRule);
 
-            var clientSecretKeyCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 ClientSecretKeyCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(clientSecretKeyCoherenceRule);
 
-            var idTokenEncryptionCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 IdTokenEncryptionCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(idTokenEncryptionCoherenceRule);
 
-            var logoutChannelCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 LogoutChannelCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(logoutChannelCoherenceRule);
 
-            var backchannelTokenDeliveryCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 BackchannelTokenDeliveryCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(backchannelTokenDeliveryCoherenceRule);
 
-            var refreshTokenRotationRetryCoherenceRule = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IClientCoherenceRule,
                 RefreshTokenRotationRetryCoherenceRule
             >();
-            serviceCollection.TryAddEnumerable(refreshTokenRotationRetryCoherenceRule);
 
             // A change of a team's effective settings that is not a write is reported client by client (ADR-1412).
-            var clientCoherenceReportHandler = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ReconcileTeamSettingsCommand>,
                 ClientCoherenceReportHandler
             >();
-            serviceCollection.TryAddEnumerable(clientCoherenceReportHandler);
 
             return builder;
         }

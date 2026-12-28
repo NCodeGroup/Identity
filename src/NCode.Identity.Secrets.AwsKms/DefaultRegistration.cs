@@ -3,7 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.AwsKms.Facades;
@@ -48,28 +47,20 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection
-                .AddOptions<AwsKmsKeyWrapperOptions>()
-                .Configure(options =>
-                    configuration
-                        .GetSection(AwsKmsKeyWrapperOptions.DefaultSectionName)
-                        .BindStrictly(options)
-                )
-                .ValidateOnStart();
+            var section = configuration.GetSection(AwsKmsKeyWrapperOptions.DefaultSectionName);
+            serviceCollection.AddStrictOptions<AwsKmsKeyWrapperOptions>(section);
 
             // A key that a caller names stays in the cloud regions the composition names for the deployment's keys.
-            var residencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<AwsKmsKeyWrapperOptions>,
                 AwsKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(residencyDescriptor);
 
             // The provider creates keys only in the cloud regions the composition names for the deployment's keys.
-            var providerResidencyDescriptor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<AwsKmsRemoteKeyProviderOptions>,
                 AwsKmsKeyResidencyOptionsSetup
             >();
-            serviceCollection.TryAddEnumerable(providerResidencyDescriptor);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<IAwsKmsClientFactory, DefaultAwsKmsClientFactory>();
@@ -78,8 +69,7 @@ public static class DefaultRegistration
                 DefaultAwsKmsKeyAccessClientFactory
             >();
 
-            var keyWrapperDescriptor = ServiceDescriptor.Singleton<IKeyWrapper, AwsKmsKeyWrapper>();
-            serviceCollection.TryAddEnumerable(keyWrapperDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, AwsKmsKeyWrapper>();
 
             return builder;
         }

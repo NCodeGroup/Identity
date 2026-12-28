@@ -5,9 +5,8 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore.Options;
+using NCode.Registration;
 
 namespace NCode.Identity.AspNetCore;
 
@@ -41,11 +40,10 @@ public static class HostFilteringRegistration
 
             // ValidateOnStart materializes the options as the host starts, so a wildcard list stops the host before
             // it accepts traffic (ADR-1137).
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<HostFilteringOptions>,
+            serviceCollection.AddOptionsValidator<
+                HostFilteringOptions,
                 HostFilteringOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
             serviceCollection.AddOptions<HostFilteringOptions>().ValidateOnStart();
 
             return serviceCollection;

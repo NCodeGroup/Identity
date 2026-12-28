@@ -4,7 +4,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Authentication.OutboundHttp.Facades;
 using NCode.Registration;
@@ -43,11 +42,10 @@ internal static class DefaultRegistration
             >();
 
             serviceCollection.AddOptions<OutboundHttpOptions>().ValidateOnStart();
-            var optionsValidator = ServiceDescriptor.Singleton<
-                IValidateOptions<OutboundHttpOptions>,
+            serviceCollection.AddOptionsValidator<
+                OutboundHttpOptions,
                 OutboundHttpOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(optionsValidator);
             // The pipelines count their retries and timeouts on the package's meter (ADR-1197).
             serviceCollection.AddMetrics();
             serviceCollection.TryAddSingleton<AuthenticationMetrics>();

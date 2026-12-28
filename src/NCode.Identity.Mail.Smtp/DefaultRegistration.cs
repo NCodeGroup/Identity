@@ -3,9 +3,7 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Mail.Mime;
 using NCode.Identity.Mail.Smtp.Facades;
@@ -51,16 +49,12 @@ public static class DefaultRegistration
             // (ADR-1532, ADR-1370).
             serviceCollection.AddLocalDevelopmentOptions(configuration);
 
-            serviceCollection
-                .AddOptions<SmtpMailTransportOptions>()
-                .Configure(options => section.BindStrictly(options))
-                .ValidateOnStart();
+            serviceCollection.AddStrictOptions<SmtpMailTransportOptions>(section);
 
-            var validatorDescriptor = ServiceDescriptor.Singleton<
-                IValidateOptions<SmtpMailTransportOptions>,
+            serviceCollection.AddOptionsValidator<
+                SmtpMailTransportOptions,
                 SmtpMailTransportOptionsValidator
             >();
-            serviceCollection.TryAddEnumerable(validatorDescriptor);
 
             serviceCollection.TryAddSingleton<ISmtpClientFactory, DefaultSmtpClientFactory>();
 

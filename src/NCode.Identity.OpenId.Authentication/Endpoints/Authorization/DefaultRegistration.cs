@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
@@ -16,6 +15,7 @@ using NCode.Identity.OpenId.Serialization;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
 using NCode.Mediator.Middleware;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
 
@@ -59,50 +59,42 @@ internal static class DefaultRegistration
             >();
 
             // Response modes are an open vocabulary: a package adds one by registering its handler (ADR-1201).
-            var queryResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 QueryAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(queryResponseMode);
-            var fragmentResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 FragmentAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(fragmentResponseMode);
-            var formPostResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 FormPostAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(formPostResponseMode);
-            var queryJwtResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 QueryJwtAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(queryJwtResponseMode);
-            var fragmentJwtResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 FragmentJwtAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(fragmentJwtResponseMode);
-            var formPostJwtResponseMode = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IAuthorizationResponseModeHandler,
                 FormPostJwtAuthorizationResponseModeHandler
             >();
-            serviceCollection.TryAddEnumerable(formPostJwtResponseMode);
 
             // Continue Providers
-            var continueProvider = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IContinueProvider,
                 DefaultAuthorizationContinueProvider
             >();
-            serviceCollection.TryAddEnumerable(continueProvider);
 
             // Serialization
-            var jsonConverterProvider = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdJsonConverterProvider,
                 AuthorizationJsonConverterProvider
             >();
-            serviceCollection.TryAddEnumerable(jsonConverterProvider);
 
             // Mediator
             serviceCollection.TryAddSingleton<

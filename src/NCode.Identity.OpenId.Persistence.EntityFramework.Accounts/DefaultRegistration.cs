@@ -3,7 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Credentials;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -87,11 +86,10 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            var modelContributor = ServiceDescriptor.Singleton<
+            serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdModelContributor,
                 LocalAccountModelContributor
             >();
-            serviceCollection.TryAddEnumerable(modelContributor);
 
             return builder.AddLocalAccountStore(serviceProvider =>
                 CreateRegistration(serviceProvider, storeName)

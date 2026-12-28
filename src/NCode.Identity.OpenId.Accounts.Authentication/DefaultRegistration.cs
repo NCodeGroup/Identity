@@ -29,22 +29,20 @@ public static class DefaultRegistration
     // registering it from both entry points adds it exactly once.
     private static void AddLocalAccountUserInfoClaims(IServiceCollection serviceCollection)
     {
-        var descriptor = ServiceDescriptor.Singleton<
+        serviceCollection.TryAddEnumerableSingleton<
             ICommandHandler<GetUserInfoClaimsCommand>,
             DefaultGetLocalAccountUserInfoClaimsHandler
         >();
-        serviceCollection.TryAddEnumerable(descriptor);
     }
 
     // The subject-validation handler is grant-agnostic (it runs wherever an end user's standing is validated), so both
     // the password-grant and interactive registrations wire it; TryAddEnumerable adds it exactly once.
     private static void AddLocalAccountSubjectValidation(IServiceCollection serviceCollection)
     {
-        var descriptor = ServiceDescriptor.Singleton<
+        serviceCollection.TryAddEnumerableSingleton<
             ICommandHandler<ValidateSubjectStandingCommand>,
             DefaultValidateLocalAccountSubjectHandler
         >();
-        serviceCollection.TryAddEnumerable(descriptor);
     }
 
     // The subject factory is shared by the password grant and the interactive sign-in, so both registrations wire it;
@@ -137,11 +135,7 @@ public static class DefaultRegistration
             >();
 
             // The queued mail of a code is composed at each delivery attempt. See ADR-1533.
-            var mailComposerDescriptor = ServiceDescriptor.Singleton<
-                IMailComposer,
-                LocalAccountMailComposer
-            >();
-            serviceCollection.TryAddEnumerable(mailComposerDescriptor);
+            serviceCollection.TryAddEnumerableSingleton<IMailComposer, LocalAccountMailComposer>();
 
             // Replace (not TryAdd) so this capability wins over the surface's default changer, which reports that no
             // change is supported, whatever the order the two registrations run in.

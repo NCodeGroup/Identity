@@ -4,7 +4,6 @@
 using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.Registration.AspNetCore;
@@ -32,16 +31,20 @@ public static class EndpointProviderRegistration
         /// <summary>
         /// Registers a root <see cref="IEndpointGroup"/> and recursively registers the endpoints and child groups it
         /// declares via <see cref="IEndpointGroup.ConfigureServices"/>. The root is mapped onto the top-level endpoint
-        /// route builder; each child group nests under its parent and inherits the parent's conventions.
+        /// route builder; each child group nests under its parent and inherits the parent's conventions. A root group
+        /// of each type is registered once: a call for a type already registered as a root group registers nothing.
         /// </summary>
         public void AddEndpointGroup<
             [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T
         >()
             where T : class, IEndpointGroup, new()
         {
+            var serviceCollection = builder.ServiceCollection;
+            if (EndpointGroupRegistrations.IsRegistered<T>(serviceCollection, parentName: null))
+                return;
+
             var root = new T();
-            var descriptor = ServiceDescriptor.Singleton<IEndpointGroup>(root);
-            builder.ServiceCollection.TryAddEnumerable(descriptor);
+            serviceCollection.AddSingleton<IEndpointGroup>(root);
             var rootBuilder = new EndpointGroupBuilder(builder, root.Name);
             root.ConfigureServices(rootBuilder);
         }

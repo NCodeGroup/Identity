@@ -111,6 +111,8 @@ NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.RemoteKeyProvider.get -> 
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.RemoteKeyProvider.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.RetiresWhen.get -> System.DateTimeOffset
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.RetiresWhen.init -> void
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.ResourceServerId.get -> string?
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.ResourceServerId.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.SecretId.get -> string!
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.SecretId.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.SecretType.get -> string!

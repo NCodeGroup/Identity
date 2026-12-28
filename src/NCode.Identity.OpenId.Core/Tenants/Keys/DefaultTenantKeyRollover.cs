@@ -21,7 +21,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// key keeps its material and changes only the instants of its lifecycle, which stay in order or the change is
 /// refused; a removed key leaves the store and is reported in the result, and the rollover destroys nothing. Each
 /// change to a key is applied to the key as the changes before it left it, so a plan that activates and extends one
-/// key keeps both. Every change is described by a <see cref="TenantKeyAuditEvent"/> with the <c>system</c> actor,
+/// key keeps both. The keys of one of the tenant's resource servers are applied the same way through the resource
+/// server store, and are protected under the tenant's master key, as the management API protects them. Every change is described by a <see cref="TenantKeyAuditEvent"/> with the <c>system</c> actor,
 /// because the server made it on its own, which the caller publishes once its unit of work has committed; the audit
 /// event is the one record of the change, so nothing is logged for a change the commit may yet discard.
 /// </summary>
@@ -47,6 +48,58 @@ internal sealed class DefaultTenantKeyRollover(
     {
         ArgumentNullException.ThrowIfNull(tenantStore);
         ArgumentNullException.ThrowIfNull(tenantId);
+
+        return await ApplyCoreAsync(
+            tenantId,
+            null,
+            held,
+            plan,
+            (secret, token) => tenantStore.AddSecretAsync(tenantId, secret, token),
+            (secret, token) => tenantStore.UpdateSecretAsync(tenantId, secret, token),
+            (secretId, token) => tenantStore.RemoveSecretAsync(tenantId, secretId, token),
+            cancellationToken
+        );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<TenantKeyRolloverResult> ApplyToResourceServerAsync(
+        IResourceServerStore resourceServerStore,
+        string tenantId,
+        string resourceServerId,
+        IReadOnlyCollection<PersistedSecret> held,
+        TenantKeyRolloverPlan plan,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(resourceServerStore);
+        ArgumentNullException.ThrowIfNull(tenantId);
+        ArgumentNullException.ThrowIfNull(resourceServerId);
+
+        return await ApplyCoreAsync(
+            tenantId,
+            resourceServerId,
+            held,
+            plan,
+            (secret, token) => resourceServerStore.AddSecretAsync(resourceServerId, secret, token),
+            (secret, token) =>
+                resourceServerStore.UpdateSecretAsync(resourceServerId, secret, token),
+            (secretId, token) =>
+                resourceServerStore.RemoveSecretAsync(resourceServerId, secretId, token),
+            cancellationToken
+        );
+    }
+
+    private async ValueTask<TenantKeyRolloverResult> ApplyCoreAsync(
+        string tenantId,
+        string? resourceServerId,
+        IReadOnlyCollection<PersistedSecret> held,
+        TenantKeyRolloverPlan plan,
+        Func<PersistedSecret, CancellationToken, ValueTask> addSecretAsync,
+        Func<PersistedSecret, CancellationToken, ValueTask> updateSecretAsync,
+        Func<string, CancellationToken, ValueTask<bool>> removeSecretAsync,
+        CancellationToken cancellationToken
+    )
+    {
         ArgumentNullException.ThrowIfNull(held);
         ArgumentNullException.ThrowIfNull(plan);
 
@@ -64,11 +117,12 @@ internal sealed class DefaultTenantKeyRollover(
         foreach (var removal in plan.Removals)
         {
             var removed = secrets[removal.SecretId];
-            await tenantStore.RemoveSecretAsync(tenantId, removed.SecretId, cancellationToken);
+            await removeSecretAsync(removed.SecretId, cancellationToken);
             secrets.Remove(removed.SecretId);
             removedSecrets.Add(removed);
             var auditEvent = CreateAuditEvent(
                 tenantId,
+                resourceServerId,
                 removed,
                 TenantKeyChanges.Removed,
                 TenantKeyChangeReasons.Expired,
@@ -85,10 +139,11 @@ internal sealed class DefaultTenantKeyRollover(
                 retirement.RetiresWhen,
                 retirement.ExpiresWhen
             );
-            await tenantStore.UpdateSecretAsync(tenantId, retired, cancellationToken);
+            await updateSecretAsync(retired, cancellationToken);
             secrets[retired.SecretId] = retired;
             var auditEvent = CreateAuditEvent(
                 tenantId,
+                resourceServerId,
                 retired,
                 TenantKeyChanges.Retired,
                 retirement.Reason,
@@ -106,10 +161,11 @@ internal sealed class DefaultTenantKeyRollover(
                 current.RetiresWhen,
                 current.ExpiresWhen
             );
-            await tenantStore.UpdateSecretAsync(tenantId, activated, cancellationToken);
+            await updateSecretAsync(activated, cancellationToken);
             secrets[activated.SecretId] = activated;
             var auditEvent = CreateAuditEvent(
                 tenantId,
+                resourceServerId,
                 activated,
                 TenantKeyChanges.Activated,
                 TenantKeyChangeReasons.NoActiveKey,
@@ -127,10 +183,11 @@ internal sealed class DefaultTenantKeyRollover(
                 current.RetiresWhen,
                 extension.ExpiresWhen
             );
-            await tenantStore.UpdateSecretAsync(tenantId, extended, cancellationToken);
+            await updateSecretAsync(extended, cancellationToken);
             secrets[extended.SecretId] = extended;
             var auditEvent = CreateAuditEvent(
                 tenantId,
+                resourceServerId,
                 extended,
                 TenantKeyChanges.Extended,
                 TenantKeyChangeReasons.RetirementGraceRaised,
@@ -170,10 +227,11 @@ internal sealed class DefaultTenantKeyRollover(
                 generated = Generate(protector, generation, plan.Now);
             }
 
-            await tenantStore.AddSecretAsync(tenantId, generated, cancellationToken);
+            await addSecretAsync(generated, cancellationToken);
             secrets[generated.SecretId] = generated;
             var auditEvent = CreateAuditEvent(
                 tenantId,
+                resourceServerId,
                 generated,
                 TenantKeyChanges.Generated,
                 generation.Reason,
@@ -275,6 +333,7 @@ internal sealed class DefaultTenantKeyRollover(
 
     private static TenantKeyAuditEvent CreateAuditEvent(
         string tenantId,
+        string? resourceServerId,
         PersistedSecret secret,
         string change,
         string reason,
@@ -286,6 +345,7 @@ internal sealed class DefaultTenantKeyRollover(
             EventTime = now,
             EventSource = AuditEventSources.OpenId,
             TenantId = tenantId,
+            ResourceServerId = resourceServerId,
             Actor = AuditActor.System,
             Outcome = AuditOutcome.Success,
             Change = change,

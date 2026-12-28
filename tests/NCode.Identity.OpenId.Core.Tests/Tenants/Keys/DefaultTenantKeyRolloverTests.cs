@@ -19,6 +19,7 @@ namespace NCode.Identity.OpenId.Core.Tenants.Keys;
 public sealed class DefaultTenantKeyRolloverTests : BaseTests
 {
     private const string TenantId = "acme";
+    private const string ResourceServerId = "orders-api";
     private static DateTimeOffset Now { get; } = new(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
 
     private Mock<ISecretGenerator> MockSecretGenerator { get; }
@@ -26,6 +27,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     private Mock<ISecretProtector> MockSecretProtector { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
+    private Mock<IResourceServerStore> MockResourceServerStore { get; }
     private DefaultTenantKeyRollover Rollover { get; }
 
     public DefaultTenantKeyRolloverTests()
@@ -35,6 +37,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         MockSecretProtector = CreateStrictMock<ISecretProtector>();
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockTenantStore = CreateStrictMock<ITenantStore>();
+        MockResourceServerStore = CreateStrictMock<IResourceServerStore>();
 
         Rollover = new DefaultTenantKeyRollover(
             MockSecretGenerator.Object,
@@ -510,6 +513,82 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal([held], result.Secrets);
         Assert.Empty(result.AuditEvents);
         Assert.Empty(result.RemovedSecrets);
+    }
+
+    [Fact]
+    public async Task ApplyToResourceServerAsync_WhenTheKeyIsGenerated_AddsItToTheResourceServer()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateGeneration() with { ManagedBy = SecretManagers.KeyRollover });
+        var requests = SetupGeneration();
+        var added = new List<PersistedSecret>();
+        MockResourceServerStore
+            .Setup(x =>
+                x.AddSecretAsync(
+                    ResourceServerId,
+                    It.IsAny<PersistedSecret>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback((string _, PersistedSecret secret, CancellationToken _) => added.Add(secret))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Rollover.ApplyToResourceServerAsync(
+            MockResourceServerStore.Object,
+            TenantId,
+            ResourceServerId,
+            [],
+            plan,
+            CancellationToken.None
+        );
+
+        var request = Assert.Single(requests);
+        Assert.Equal(SecretManagers.KeyRollover, request.ManagedBy);
+        var generated = Assert.Single(added);
+        Assert.Equal([generated], result.Secrets);
+        var auditEvent = Assert.Single(result.AuditEvents);
+        Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
+        Assert.Equal(TenantId, auditEvent.TenantId);
+        Assert.Equal(ResourceServerId, auditEvent.ResourceServerId);
+        Assert.Equal(
+            [
+                new AuditResource(AuditResourceTypes.ResourceServerSecret, generated.SecretId),
+                new AuditResource(AuditResourceTypes.ResourceServer, ResourceServerId),
+                new AuditResource(AuditResourceTypes.Tenant, TenantId),
+            ],
+            auditEvent.Resources
+        );
+    }
+
+    [Fact]
+    public async Task ApplyToResourceServerAsync_WhenTheKeyHasExpired_RemovesItFromTheResourceServer()
+    {
+        var kept = CreateSecret("kept", Now.AddDays(-30), Now.AddDays(60));
+        var expired = CreateSecret("expired", Now.AddDays(-200), Now.AddDays(-110));
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Removals.Add(expired);
+        MockResourceServerStore
+            .Setup(x =>
+                x.RemoveSecretAsync(ResourceServerId, "expired", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+
+        var result = await Rollover.ApplyToResourceServerAsync(
+            MockResourceServerStore.Object,
+            TenantId,
+            ResourceServerId,
+            [kept, expired],
+            plan,
+            CancellationToken.None
+        );
+
+        Assert.Equal([kept], result.Secrets);
+        Assert.Equal([expired], result.RemovedSecrets);
+        var auditEvent = Assert.Single(result.AuditEvents);
+        Assert.Equal(TenantKeyChanges.Removed, auditEvent.Change);
+        Assert.Equal(ResourceServerId, auditEvent.ResourceServerId);
     }
 
     #endregion

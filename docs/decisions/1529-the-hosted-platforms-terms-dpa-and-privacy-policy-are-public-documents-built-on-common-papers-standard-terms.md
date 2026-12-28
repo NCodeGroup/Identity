@@ -49,7 +49,7 @@ policy of the platform's own; counsel reviews all three before they take effect.
      aware of it.
    - A subprocessor the platform adds is announced 30 days ahead, and the customer may object.
    - Tenant data is deleted within 30 days after the subscription ends, audit records expire 90 days after they are
-     written, and encrypted backups age out within 13 months.
+     written, and encrypted backups age out within 14 days.
    - Processing stays in the cell's region.
 4. **Variables chosen.** The provider is `NCode Group`; the law is Colorado's, with the state and federal courts in
    Denver, Colorado; the general cap is the fees of the 12 months before the claim, and $100 for the free plan; the

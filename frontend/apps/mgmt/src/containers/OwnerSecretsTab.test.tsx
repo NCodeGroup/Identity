@@ -143,6 +143,7 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
     fireEvent.click(screen.getByTestId('create-secret'));
     fireEvent.change(screen.getByTestId('secret-type'), { target: { value: 'rsa' } });
     fireEvent.change(screen.getByTestId('secret-algorithm'), { target: { value: 'RS256' } });
+    fireEvent.change(screen.getByTestId('secret-use'), { target: { value: 'sig' } });
 
     expect(screen.queryByTestId('secret-automatic-rollover') !== null).toBe(c.offersRollover);
   });
@@ -214,7 +215,7 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
       );
       const post = calls.find((call) => call.method === 'POST');
       expect(post?.url).toBe('https://api.test/api/tenants/acme/secrets/s-rsa/rotate');
-      expect(JSON.parse(post?.body ?? '{}')).toMatchObject({ activatesWhen: null });
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({});
     });
 
     it('binds a key through the tenant remote import path', async () => {

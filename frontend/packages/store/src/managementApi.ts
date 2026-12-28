@@ -35,6 +35,7 @@ import {
   type CreateScopeRequest,
   type CreateSecretRequest,
   type RotateSecretRequest,
+  type RotateTenantKeyRequest,
   type CreateTeamRequest,
   type CreateTenantRequest,
   type EffectiveSettingsResource,
@@ -1483,6 +1484,22 @@ export const managementApi = createApi({
         { type: 'Secret', id: ownerTagId({ kind: 'tenant', tenantId }) },
       ],
     }),
+    // Rotates a tenant's key on demand: the successor takes over and retires when the body says (ADR-1556).
+    rotateTenantKey: build.mutation<
+      SecretResource,
+      WithCell<{ tenantId: string; secretId: string; body: RotateTenantKeyRequest }>
+    >({
+      query: ({ tenantId, secretId, body, cell }) =>
+        inCell(cell, {
+          url: `${ownerApiPath({ kind: 'tenant', tenantId })}/secrets/${encodeURIComponent(secretId)}/rotate`,
+          method: 'POST',
+          body,
+        }),
+      invalidatesTags: (_result, _error, { tenantId, secretId }) => [
+        { type: 'Secret', id: ownerTagId({ kind: 'tenant', tenantId }) },
+        { type: 'Secret', id: scopeTagId(ownerScope({ kind: 'tenant', tenantId }), secretId) },
+      ],
+    }),
     importRemoteSecret: build.mutation<
       SecretResource,
       WithCell<{ tenantId: string; body: ImportRemoteSecretRequest }>
@@ -1770,6 +1787,7 @@ export const {
   useCreateSecretMutation,
   useDeleteSecretMutation,
   useRotateSecretMutation,
+  useRotateTenantKeyMutation,
   useCreateRemoteSecretMutation,
   useImportRemoteSecretMutation,
   useLazyGetSecretPublicKeyQuery,

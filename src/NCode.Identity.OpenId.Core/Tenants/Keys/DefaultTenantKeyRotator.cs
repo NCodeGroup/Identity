@@ -124,12 +124,35 @@ internal sealed class DefaultTenantKeyRotator(
             return Fail(TenantKeyRotationStatus.NotRotatable, RetiredProblem);
 
         var lifetimes = await ReadLifetimesAsync(tenant, cancellationToken);
-        var activatesWhen = request.ActivatesWhen ?? now + lifetimes.ActivationDelay;
-        var retiresWhen = request.RetiresWhen ?? activatesWhen + lifetimes.Lifetime;
-        if (activatesWhen < now)
+        if (request.HandOverNow && request.ActivatesWhen is not null)
         {
-            return Fail(TenantKeyRotationStatus.InvalidInstants, "activatesWhen is in the past.");
+            return Fail(
+                TenantKeyRotationStatus.InvalidInstants,
+                "Send activatesWhen or handOverNow, not both."
+            );
         }
+
+        // A caller's instant is always behind the server's by the request's latency, so an instant within the tenant's
+        // clock skew before now is taken as now, and one earlier than that is refused (ADR-1556).
+        var activatesWhen = now + lifetimes.ActivationDelay;
+        if (request.HandOverNow)
+        {
+            activatesWhen = now;
+        }
+        else if (request.ActivatesWhen is { } requested)
+        {
+            if (requested < now - lifetimes.ClockSkew)
+            {
+                return Fail(
+                    TenantKeyRotationStatus.InvalidInstants,
+                    "activatesWhen is in the past."
+                );
+            }
+
+            activatesWhen = requested < now ? now : requested;
+        }
+
+        var retiresWhen = request.RetiresWhen ?? activatesWhen + lifetimes.Lifetime;
 
         if (retiresWhen <= activatesWhen)
         {

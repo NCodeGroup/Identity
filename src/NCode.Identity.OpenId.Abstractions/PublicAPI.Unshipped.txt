@@ -1182,6 +1182,8 @@ NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.AutomaticRollover.ge
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.AutomaticRollover.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.ConcurrencyToken.get -> string?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.HandOverNow.get -> bool
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.HandOverNow.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.RetiresWhen.get -> System.DateTimeOffset?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.RetiresWhen.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.SecretId.get -> string!

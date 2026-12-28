@@ -31,6 +31,11 @@ internal readonly record struct TenantKeyLifetimes
     public required TimeSpan RetirementGrace { get; init; }
 
     /// <summary>
+    /// Gets the tenant's clock skew, the tolerance for an instant a caller computed from its own clock.
+    /// </summary>
+    public required TimeSpan ClockSkew { get; init; }
+
+    /// <summary>
     /// Reads the lifetimes from a tenant's effective settings.
     /// </summary>
     /// <param name="settings">The tenant's effective settings.</param>
@@ -67,6 +72,7 @@ internal readonly record struct TenantKeyLifetimes
             Lifetime = settings.GetValue(OpenIdSettingKeys.TenantKeyLifetime),
             ActivationDelay = settings.GetValue(OpenIdSettingKeys.TenantKeyActivationDelay),
             RetirementGrace = configuredGrace > floor ? configuredGrace : floor,
+            ClockSkew = clockSkew,
         };
     }
 }

@@ -170,7 +170,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
         SetupSettings();
 
         var result = await Rotator.RotateAsync(
-            CreateRequest(activatesWhen: Now.AddMinutes(-1)),
+            CreateRequest(activatesWhen: Now.AddMinutes(-10)),
             CancellationToken.None
         );
 
@@ -400,6 +400,65 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     }
 
     [Fact]
+    public async Task RotateAsync_WhenHandOverNowIsTrue_HandsOverAtTheServersInstant()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, CreateSecret("next"));
+        SetupSave();
+
+        var result = await Rotator.RotateAsync(
+            CreateRequest(handOverNow: true),
+            CancellationToken.None
+        );
+
+        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.NotNull(PlannedRotation);
+        Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenHandOverNowAndActivatesWhenAreBothSent_ReturnsInvalidInstants()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+
+        var result = await Rotator.RotateAsync(
+            CreateRequest(activatesWhen: Now.AddDays(1), handOverNow: true),
+            CancellationToken.None
+        );
+
+        Assert.Equal(TenantKeyRotationStatus.InvalidInstants, result.Status);
+        Assert.Equal("Send activatesWhen or handOverNow, not both.", result.Problem);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheHandOverIsWithinTheClockSkew_HandsOverNow()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, CreateSecret("next"));
+        SetupSave();
+
+        var result = await Rotator.RotateAsync(
+            CreateRequest(activatesWhen: Now.AddMinutes(-1)),
+            CancellationToken.None
+        );
+
+        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.NotNull(PlannedRotation);
+        Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
+    }
+
+    [Fact]
     public async Task RotateAsync_WhenTheTenantIsMissing_ReturnsNotFound()
     {
         MockTenantStore
@@ -555,7 +614,8 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
         string? token = null,
         DateTimeOffset? activatesWhen = null,
         DateTimeOffset? retiresWhen = null,
-        bool? automaticRollover = null
+        bool? automaticRollover = null,
+        bool handOverNow = false
     ) =>
         new()
         {
@@ -563,6 +623,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             SecretId = secretId,
             ConcurrencyToken = token,
             ActivatesWhen = activatesWhen,
+            HandOverNow = handOverNow,
             RetiresWhen = retiresWhen,
             AutomaticRollover = automaticRollover,
         };

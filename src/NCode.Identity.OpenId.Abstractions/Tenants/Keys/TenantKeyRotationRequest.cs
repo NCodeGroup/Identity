@@ -36,6 +36,13 @@ public sealed class TenantKeyRotationRequest
     public DateTimeOffset? ActivatesWhen { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the successor takes over at once, at the server's own instant, as a compromise
+    /// answer needs. It names no instant, so no client clock can make it late; it excludes
+    /// <see cref="ActivatesWhen"/>.
+    /// </summary>
+    public bool HandOverNow { get; init; }
+
+    /// <summary>
     /// Gets the instant the successor stops signing or encrypting, or <see langword="null"/> for the tenant's key
     /// lifetime after its activation.
     /// </summary>

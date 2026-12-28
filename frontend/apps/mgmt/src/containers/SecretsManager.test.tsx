@@ -449,6 +449,37 @@ describe('SecretsManager', () => {
     });
   });
 
+  describe('rotate key', () => {
+    it('offers the rotate-key action only for an asymmetric secret', async () => {
+      await renderManager({
+        onRotateKey: vi.fn<NonNullable<SecretsManagerProps['onRotateKey']>>(),
+      });
+
+      expect(screen.getByTestId('secret-rotate-s-rsa')).toBeInTheDocument();
+      expect(screen.queryByTestId('secret-rotate-s-sym')).not.toBeInTheDocument();
+    });
+
+    it('hands the key over now when the operator ticks the compromise option', async () => {
+      const onRotateKey = vi
+        .fn<NonNullable<SecretsManagerProps['onRotateKey']>>()
+        .mockResolvedValue(rsaSecret);
+      await renderManager({ onRotateKey });
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      expect(screen.getByRole('dialog', { name: 'Rotate key' })).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('rotate-key-now'));
+      fireEvent.click(screen.getByTestId('rotate-key-confirm'));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Rotate key' })).not.toBeInTheDocument(),
+      );
+      expect(onRotateKey).toHaveBeenCalledTimes(1);
+      const [secretId, body] = onRotateKey.mock.calls[0]!;
+      expect(secretId).toBe('s-rsa');
+      expect(Math.abs(Date.parse(body.activatesWhen ?? '') - Date.now())).toBeLessThan(60_000);
+    });
+  });
+
   describe('public-key export', () => {
     it('shows progress until the public key arrives, then both representations', async () => {
       const pending = deferred<PublicKeyResource>();

@@ -3,6 +3,7 @@ import type {
   ImportRemoteSecretRequest,
   SecretOwner,
   RotateSecretRequest,
+  RotateTenantKeyRequest,
 } from '@ncodegroup/identity-api';
 import {
   useCreateRemoteSecretMutation,
@@ -12,6 +13,7 @@ import {
   useLazyGetSecretPublicKeyQuery,
   useListSecretsQuery,
   useRotateSecretMutation,
+  useRotateTenantKeyMutation,
 } from '@ncodegroup/identity-store';
 import { useTenantCell } from '../tenantCell.js';
 import { SecretsManager } from './SecretsManager.js';
@@ -25,8 +27,9 @@ export type OwnerSecretsTabProps = {
 /**
  * Container: the secrets of any secret owner (a tenant, or a client or resource server in a scope; ADR-1257). The
  * platform and a team hold settings only, wiring the owner-generic secret endpoints to the shared
- * {@link SecretsManager}. Secrets honor the one-time reveal (ADR-1050). The rotate action is offered only for a client
- * owner, and creating and binding a KMS-held key only for a tenant owner.
+ * {@link SecretsManager}. Secrets honor the one-time reveal (ADR-1050). The rotate action rotates a client's shared
+ * secret and hands a tenant's key over to a successor (ADR-1556); creating and binding a KMS-held key is offered only
+ * for a tenant owner, and the opt-in to roll over as itself for a tenant or resource server owner.
  */
 export function OwnerSecretsTab({ owner, ownerLabel }: OwnerSecretsTabProps) {
   const cell = useTenantCell();
@@ -35,6 +38,7 @@ export function OwnerSecretsTab({ owner, ownerLabel }: OwnerSecretsTabProps) {
   const [deleteSecret, { isLoading: isDeleting }] = useDeleteSecretMutation();
   const [rotateSecret, { isLoading: isRotating }] = useRotateSecretMutation();
   const [createRemoteSecret, { isLoading: isCreatingRemote }] = useCreateRemoteSecretMutation();
+  const [rotateTenantKey, { isLoading: isRotatingKey }] = useRotateTenantKeyMutation();
   const [importRemoteSecret, { isLoading: isBinding }] = useImportRemoteSecretMutation();
   const [getPublicKey] = useLazyGetSecretPublicKeyQuery();
   // Only a client's shared secrets rotate in one call.
@@ -53,6 +57,7 @@ export function OwnerSecretsTab({ owner, ownerLabel }: OwnerSecretsTabProps) {
       onCreate={(body) => createSecret({ owner, body, cell }).unwrap()}
       onDelete={(secretId) => deleteSecret({ owner, secretId, cell }).unwrap()}
       onExportPublicKey={(secretId) => getPublicKey({ owner, secretId, cell }).unwrap()}
+      offersAutomaticRollover={owner.kind === 'tenant' || owner.kind === 'resource-server'}
       {...(clientOwner
         ? {
             onRotate: (secretId: string, body: RotateSecretRequest) =>
@@ -66,6 +71,9 @@ export function OwnerSecretsTab({ owner, ownerLabel }: OwnerSecretsTabProps) {
               createRemoteSecret({ tenantId: tenantOwner.tenantId, body, cell }).unwrap(),
             onImportRemote: (body: ImportRemoteSecretRequest) =>
               importRemoteSecret({ tenantId: tenantOwner.tenantId, body, cell }).unwrap(),
+            onRotateKey: (secretId: string, body: RotateTenantKeyRequest) =>
+              rotateTenantKey({ tenantId: tenantOwner.tenantId, secretId, body, cell }).unwrap(),
+            isRotating: isRotatingKey,
             isBinding,
           }
         : {})}

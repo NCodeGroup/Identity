@@ -8,9 +8,9 @@ using NCode.Identity.OpenId.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// Holds the audit records a replica has not yet written to the store, in a bounded queue. A record that arrives when the
-/// queue is full is dropped and counted, so a store that is unreachable costs memory up to the bound and never blocks the
-/// operation that was audited.
+/// Holds the audit records a replica has not yet written to the store, in a bounded queue. A record that arrives when
+/// the queue is full is dropped and counted, so a store that is unreachable costs memory up to the bound and never
+/// blocks the operation that was audited.
 /// </summary>
 // See ADR-1303.
 internal sealed class AuditRecordQueue(IOptions<AuditRecordOptions> options)
@@ -47,8 +47,8 @@ internal sealed class AuditRecordQueue(IOptions<AuditRecordOptions> options)
     }
 
     /// <summary>
-    /// Moves records from the queue to <paramref name="destination"/> until it holds <paramref name="limit"/> records or
-    /// the queue is empty.
+    /// Moves records from the queue to <paramref name="destination"/> until it holds <paramref name="limit"/> records
+    /// or the queue is empty.
     /// </summary>
     /// <param name="destination">The list to add the records to.</param>
     /// <param name="limit">The greatest number of records the list holds afterwards.</param>

@@ -23,8 +23,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Introspection.Handlers;
 /// whether the presented token is active for the caller and contributes the claims the caller may see. An access token
 /// is active only for a caller acting for a resource server the token names in its audience: it is validated through
 /// <see cref="IIssuedTokenValidator"/>, decrypted with the tenant's keys and that resource server's own, and its
-/// <c>aud</c> and <c>scope</c> are narrowed to that resource server. A refresh token (a persisted grant) is active
-/// only for the client it was issued to. Every other token is inactive. Additional handlers may enrich the response.
+/// <c>aud</c> and <c>scope</c> are narrowed to that resource server. A refresh token (a persisted grant) is active only
+/// for the client it was issued to. Every other token is inactive. Additional handlers may enrich the response.
 /// </summary>
 // See ADR-1168 (RFC 7662 §4, RFC 9701 §5).
 internal class DefaultIntrospectTokenHandler(
@@ -107,8 +107,8 @@ internal class DefaultIntrospectTokenHandler(
             cancellationToken
         );
 
-        // A token that cannot be decoded as an access token for the caller's resource server is not one; fall through to
-        // the refresh-token path.
+        // A token that cannot be decoded as an access token for the caller's resource server is not one; fall through
+        // to the refresh-token path.
         if (!validateResult.IsValid)
         {
             return false;

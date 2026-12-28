@@ -48,8 +48,7 @@ public static class BffUserDocumentNames
     public const string LogoutUrl = "logoutUrl";
 
     /// <summary>
-    /// The name of the property that holds the session identifier that the identity provider uses to sign the user
-    /// out.
+    /// The name of the property that holds the session identifier that the identity provider uses to sign the user out.
     /// </summary>
     public const string LogoutSid = "logoutSid";
 

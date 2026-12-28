@@ -83,8 +83,8 @@ internal class DefaultRefreshTokenGrantHandler(
         var isRetry = false;
         if (persistedGrant.Status != PersistedGrantStatus.Active)
         {
-            // A revoked grant presented again is a reuse/replay signal (likely rotated away or
-            // revoked on suspicion), distinct from a benign expiry.
+            // A revoked grant presented again is a reuse/replay signal (likely rotated away or revoked on suspicion),
+            // distinct from a benign expiry.
             if (persistedGrant.Status == PersistedGrantStatus.Revoked)
             {
                 if (!IsWithinReuseInterval(settings, persistedGrant, utcNow))
@@ -439,8 +439,8 @@ internal class DefaultRefreshTokenGrantHandler(
             && !string.IsNullOrEmpty(lineageId)
         )
         {
-            // Reuse detection: revoke the whole rotation family so a stolen token cannot be
-            // exchanged even if the attacker raced ahead of the legitimate client (RFC 9700).
+            // Reuse detection: revoke the whole rotation family so a stolen token cannot be exchanged even if the
+            // attacker raced ahead of the legitimate client (RFC 9700).
             await PersistedGrantService.RevokeByRefreshTokenLineageAsync(
                 openIdContext,
                 lineageId,

@@ -33,18 +33,17 @@ session ends unless it is used again, and a request that finds an ended session 
    `AuthenticationContextClassReference`, `ClientIds`, `LastActivityWhen`, and the required `IdleTimeout` and
    `AbsoluteExpiresWhen`. A stored session without them is malformed and fails closed
    ([ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)).
-2. **The `sid` is a claim.** It is emitted in the ID token and in every subject-bound access token (RFC 9068
-   section 2.2.1), and, while the tenant supports back-channel logout sessions, in the `logout_token`
+2. **The `sid` is a claim.** It is emitted in the ID token and in every subject-bound access token (RFC 9068 section
+   2.2.1), and, while the tenant supports back-channel logout sessions, in the `logout_token`
    ([ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)).
    A token issued with no session omits it.
-3. **Both bounds always apply.** `session_absolute_lifetime` is between one second and 365 days and defaults to 30
-   days. `session_idle_timeout` is between one second and 100 days and defaults to 3 days. Both apply to tenants and use
-   `SettingRules.Between`
-   ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)), so a zero is refused: no
-   setting may weaken a security control below its safe baseline. The merge is `Replace`, because a tenant owns its
-   users' session policy and the domain caps it. The defaults are Auth0's tenant defaults ("Require log in after" 30
-   days, inactivity 3 days), and the longest values are Auth0's enterprise maxima. NIST SP 800-63B requires
-   reauthentication at assurance level 1 at least once per 30 days.
+3. **Both bounds always apply.** `session_absolute_lifetime` is between one second and 365 days and defaults to 30 days.
+   `session_idle_timeout` is between one second and 100 days and defaults to 3 days. Both apply to tenants and use
+   `SettingRules.Between` ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)),
+   so a zero is refused: no setting may weaken a security control below its safe baseline. The merge is `Replace`,
+   because a tenant owns its users' session policy and the domain caps it. The defaults are Auth0's tenant defaults
+   ("Require log in after" 30 days, inactivity 3 days), and the longest values are Auth0's enterprise maxima. NIST SP
+   800-63B requires reauthentication at assurance level 1 at least once per 30 days.
 4. **The grant expires when the session ends unless it is used again.** `CreateSessionRequest.AbsoluteLifetime` and
    `CreateSessionRequest.IdleTimeout` are required, and `ISessionService.CreateAsync` throws
    `ArgumentOutOfRangeException` for a value that is not positive. It stamps `SessionGrant.AbsoluteExpiresWhen`, the
@@ -53,8 +52,8 @@ session ends unless it is used again, and a request that finds an ended session 
 5. **A request that resolves the session touches it.** `DefaultAuthenticateHandler` calls
    `ISessionService.ValidateAndTouchAsync`, which advances `LastActivityWhen` at most once a minute and slides the
    expiry with it. The touch is a read-modify-write
-   ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)), and a touch that loses every attempt is
-   dropped.
+   ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)), and a touch
+   that loses every attempt is dropped.
 6. **A request that finds an ended session terminates it.** A session ends at `AbsoluteExpiresWhen`, when its grant
    expires, or when its idle window lapses. `ValidateAndTouchAsync` terminates an ended session through the seam
    ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)) with
@@ -94,28 +93,30 @@ session ends unless it is used again, and a request that finds an ended session 
 - A listing of sessions never reports a null end, and a malformed stored session fails closed instead of being guessed.
 - A smell: a setting or request that accepts zero for a session bound, or a reader that computes an idle end of its own,
   has bypassed the grant's expiry.
-- Tests cover creation with non-positive lifetimes, the touch and its throttle, termination by each reason, the
-  listing and the setting domains.
+- Tests cover creation with non-positive lifetimes, the touch and its throttle, termination by each reason, the listing
+  and the setting domains.
 - This implements issue [#271](https://github.com/NCodeGroup/Identity/issues/271).
 
 ## References
 
-- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md) — end-user sessions, the `sid` claim and logout.
+- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md) —
+  end-user sessions, the `sid` claim and logout.
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the
   termination seam that an ended session dispatches.
 - [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) — setting values are
   validated against their domain.
 - [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — ended grants are removed
   after a retention period.
-- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md) — the read-modify-write of a grant's payload.
-- [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md) — the background termination of
-  a session that ends unused.
-- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md) — a
-  malformed stored record fails closed.
+- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md) — the
+  read-modify-write of a grant's payload.
+- [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md) — the background termination of a
+  session that ends unused.
+- [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)
+  — a malformed stored record fails closed.
 - Auth0, Configure Session Lifetime Settings — the defaults and the maxima:
   <https://auth0.com/docs/manage-users/sessions/configure-session-lifetime-settings>
-- [NIST SP 800-63B](https://pages.nist.gov/800-63-3/sp800-63b.html) section 4.1.3 — reauthentication at assurance
-  level 1.
+- [NIST SP 800-63B](https://pages.nist.gov/800-63-3/sp800-63b.html) section 4.1.3 — reauthentication at Authenticator
+  Assurance Level 1.
 - [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) — the logout
   notification that a termination sends.
 - Code: `NCode.Identity.OpenId.Authentication.Sessions.DefaultSessionService`,

@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// A parsed X.509 certificate revocation list (RFC 5280 §5.1) of the version 2 form: its issuer, validity, entries by
 /// serial number, issuing distribution point, CRL number, delta indicator, authority key identifier and freshest CRL
 /// locations, together with the bytes its signature covers. Parsing reads the list; it does not verify who signed it.
-/// <see cref="IsSignedBy"/> decides whether a signer signed the list, and computes the verdict for each signer once
-/// per list.
+/// <see cref="IsSignedBy"/> decides whether a signer signed the list, and computes the verdict for each signer once per
+/// list.
 /// </summary>
 internal sealed class CertificateRevocationList
 {
@@ -69,8 +69,8 @@ internal sealed class CertificateRevocationList
     public required DateTimeOffset? NextUpdate { get; init; }
 
     /// <summary>
-    /// Gets the entries of the list by serial number. A serial number has more than one entry when the list is
-    /// indirect and lists certificates of several issuers that share it.
+    /// Gets the entries of the list by serial number. A serial number has more than one entry when the list is indirect
+    /// and lists certificates of several issuers that share it.
     /// </summary>
     public required IReadOnlyDictionary<
         BigInteger,
@@ -78,14 +78,14 @@ internal sealed class CertificateRevocationList
     > EntriesBySerialNumber { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the list uses a feature that this reader does not support, so that the list
-    /// must not be relied on to say a certificate is not revoked.
+    /// Gets a value indicating whether the list uses a feature that this reader does not support, so that the list must
+    /// not be relied on to say a certificate is not revoked.
     /// </summary>
     public required bool HasUnsupportedFeatures { get; init; }
 
     /// <summary>
-    /// Gets the issuing distribution point of the list, which declares the scope of the list, or
-    /// <see langword="null"/> when the list declares none and so covers every certificate of its issuer.
+    /// Gets the issuing distribution point of the list, which declares the scope of the list, or <see langword="null"/>
+    /// when the list declares none and so covers every certificate of its issuer.
     /// </summary>
     public required CrlIssuingDistributionPoint? IssuingDistributionPoint { get; init; }
 
@@ -122,8 +122,8 @@ internal sealed class CertificateRevocationList
     public required string SignatureAlgorithm { get; init; }
 
     /// <summary>
-    /// Gets the encoded parameters of the algorithm that signed the list, or an empty value when the algorithm
-    /// carries none.
+    /// Gets the encoded parameters of the algorithm that signed the list, or an empty value when the algorithm carries
+    /// none.
     /// </summary>
     public required ReadOnlyMemory<byte> SignatureAlgorithmParameters { get; init; }
 
@@ -376,8 +376,8 @@ internal sealed class CertificateRevocationList
 
     /// <summary>
     /// Determines whether the specified delta list can be applied to this complete list (RFC 5280 §5.2.4). The two
-    /// lists must have the same issuer, the same scope and the same authority key, and the number of this list must
-    /// be at least the number of the complete list the delta is based on and less than the number of the delta.
+    /// lists must have the same issuer, the same scope and the same authority key, and the number of this list must be
+    /// at least the number of the complete list the delta is based on and less than the number of the delta.
     /// </summary>
     public bool CanApplyDelta(CertificateRevocationList delta) =>
         !IsDelta
@@ -394,10 +394,10 @@ internal sealed class CertificateRevocationList
 
     /// <summary>
     /// Determines whether the list is within the scope it declares for a certificate at the specified distribution
-    /// point (RFC 5280 §6.3.3 step b). A point that names a CRL issuer needs an indirect list issued by that
-    /// authority; a point that names none needs a list issued by the certificate's issuer. The issuing distribution
-    /// point of the list must then name one of the locations of the point, when it names any, and must allow the kind
-    /// of certificate.
+    /// point (RFC 5280 §6.3.3 step b). A point that names a CRL issuer needs an indirect list issued by that authority;
+    /// a point that names none needs a list issued by the certificate's issuer. The issuing distribution point of the
+    /// list must then name one of the locations of the point, when it names any, and must allow the kind of
+    /// certificate.
     /// </summary>
     public bool IsInScope(
         CrlDistributionPoint point,
@@ -446,9 +446,9 @@ internal sealed class CertificateRevocationList
         } & CrlReasons.All;
 
     /// <summary>
-    /// Determines whether the specified certificate issued and signed the list. The certificate must be allowed to
-    /// sign revocation lists, its subject must match the issuer named in the list, and the signature must verify
-    /// with the certificate's public key. The verdict for each signer is computed once per list.
+    /// Determines whether the specified certificate issued and signed the list. The certificate must be allowed to sign
+    /// revocation lists, its subject must match the issuer named in the list, and the signature must verify with the
+    /// certificate's public key. The verdict for each signer is computed once per list.
     /// </summary>
     public bool IsSignedBy(X509Certificate2 signer)
     {

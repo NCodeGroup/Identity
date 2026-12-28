@@ -17,9 +17,9 @@ namespace NCode.Identity.Bff.Frontends;
 /// <remarks>
 /// <para>
 /// The set of frontends is built on first use, so resolving a service that depends on the catalog never reads or
-/// validates the options. When the options change, the catalog builds a candidate set and replaces the current set
-/// only with a candidate that passes every registered check; an invalid candidate is logged and the current set stays.
-/// A request keeps the frontend it resolved.
+/// validates the options. When the options change, the catalog builds a candidate set and replaces the current set only
+/// with a candidate that passes every registered check; an invalid candidate is logged and the current set stays. A
+/// request keeps the frontend it resolved.
 /// </para>
 /// <para>
 /// A frontend that names a selection rule is selected by that rule. The frontend that names no rule serves every

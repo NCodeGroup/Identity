@@ -12,7 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Consent;
 /// (without consuming) from the continuation that the authorize endpoint parked when it redirected to the consent page.
 /// </summary>
 /// <param name="ClientId">The natural identifier of the client requesting access.</param>
-/// <param name="ClientName">The client's friendly display name, or <see langword="null"/> when none is configured.</param>
+/// <param name="ClientName">The client's friendly display name, or <see langword="null"/> when none is
+/// configured.</param>
 /// <param name="Scopes">The scopes the client is requesting, each with a friendly description (when available) and
 /// whether the subject has already granted it.</param>
 [PublicAPI]

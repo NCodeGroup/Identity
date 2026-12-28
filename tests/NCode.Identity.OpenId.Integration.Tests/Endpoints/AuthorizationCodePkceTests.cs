@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
 /// Exercises PKCE end to end — an interactive authorization, the code it issues, and the token request that redeems it:
-/// every code is bound to an <c>S256</c> challenge by default, and only a deployment that relaxes <c>require_pkce</c> and
-/// attests its clients with <c>pkce_nonce_exemption</c> lets a confidential OpenID Connect client rely on the nonce
+/// every code is bound to an <c>S256</c> challenge by default, and only a deployment that relaxes <c>require_pkce</c>
+/// and attests its clients with <c>pkce_nonce_exemption</c> lets a confidential OpenID Connect client rely on the nonce
 /// instead.
 /// </summary>
 public class AuthorizationCodePkceTests

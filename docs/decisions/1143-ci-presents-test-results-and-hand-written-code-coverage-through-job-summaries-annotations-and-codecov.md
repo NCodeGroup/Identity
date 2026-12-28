@@ -43,16 +43,16 @@ summary and in Codecov alike.**
 
 ### Presentation
 
-1. **One in-house JUnit reporter for both tiers.** [`build/test-report.ps1`](../../build/test-report.ps1) reads the JUnit
-   files both tiers write (.NET's `JunitXml.TestLogger`, referenced in `tests/Directory.Build.props`, and Vitest share
-   the Ant JUnit shape). It prints a console digest everywhere, and on GitHub it writes one combined table and the
+1. **One in-house JUnit reporter for both tiers.** [`build/test-report.ps1`](../../build/test-report.ps1) reads the
+   JUnit files both tiers write (.NET's `JunitXml.TestLogger`, referenced in `tests/Directory.Build.props`, and Vitest
+   share the Ant JUnit shape). It prints a console digest everywhere, and on GitHub it writes one combined table and the
    failed tests to the job summary and annotates each failure at its first in-repository stack frame. It never changes
    the verdict, which stays the runner's exit code.
 2. **One coverage presenter for both tiers.** [`build/coverage-report.ps1`](../../build/coverage-report.ps1) merges
    Cobertura with ReportGenerator, a pinned local tool, into a repository-relative `Cobertura.xml`, an HTML report, a
    text summary and a markdown summary. Vitest's per-package reports are first relabeled by workspace package, because
-   istanbul names every package `main`. The markdown is trimmed to its overall summary when it would exceed GitHub's
-   1 MiB step-summary limit.
+   istanbul names every package `main`. The markdown is trimmed to its overall summary when it would exceed GitHub's 1
+   MiB step-summary limit.
 3. **The gate reports its own stages.** `dod.ps1` runs each stage in a collapsible log group, annotates the stage that
    broke and puts a stage/duration table at the top of the job summary. The gate is identical everywhere; only this
    presentation adapts when `GITHUB_ACTIONS=true`.
@@ -81,10 +81,11 @@ summary and in Codecov alike.**
 
 ### Coverage scope
 
-8. **Generated code is excluded where coverage is collected.** [`build/coverage.runsettings`](../../build/coverage.runsettings)
-   makes coverlet skip files under `obj/` and `Migrations/` and members marked `[GeneratedCode]`; coverlet already
-   skips `[ExcludeFromCodeCoverage]`. `dod.ps1` passes the file whenever it collects coverage, so one setting scopes both
-   presenters, which read the reports it produces.
+8. **Generated code is excluded where coverage is collected.**
+   [`build/coverage.runsettings`](../../build/coverage.runsettings) makes coverlet skip files under `obj/` and
+   `Migrations/` and members marked `[GeneratedCode]`; coverlet already skips `[ExcludeFromCodeCoverage]`. `dod.ps1`
+   passes the file whenever it collects coverage, so one setting scopes both presenters, which read the reports it
+   produces.
 9. **`[CompilerGenerated]` stays in scope.** The compiler marks async state machines, lambdas and iterators with it, so
    excluding it would drop hand-written bodies.
 10. **Hand-written code stays in scope wherever it lives.** The reference host and the host database project ship in the
@@ -103,9 +104,9 @@ summary and in Codecov alike.**
   Rejected: it is a third-party test dependency that serves only the .NET tier, it produces one summary section per
   assembly rather than a single table, and its README attaches non-license terms to its use. The in-house reporter is
   one small script that both tiers share and that reads the JUnit files already uploaded and sent to Codecov.
-- **Check-run or pull-request-comment actions** need `checks: write` or `pull-requests: write`, which pull requests
-  from forks do not get without splitting the workflow into a privileged `workflow_run` follow-up. Rejected: job
-  summaries and annotations cover the same need with no write permission at all.
+- **Check-run or pull-request-comment actions** need `checks: write` or `pull-requests: write`, which pull requests from
+  forks do not get without splitting the workflow into a privileged `workflow_run` follow-up. Rejected: job summaries
+  and annotations cover the same need with no write permission at all.
 - **A token-authenticated Codecov upload inside the gate job.** Rejected: it stores a long-lived secret and exposes the
   token, or an OIDC-minting permission, to third-party build code. A separate workflow with OIDC has neither exposure.
 - **A Codecov job inside each CI workflow, called after its gate job.** Rejected: `ci.yml` would ask for
@@ -146,9 +147,10 @@ summary and in Codecov alike.**
   [`.github/workflows/frontend.yml`](../../.github/workflows/frontend.yml),
   [`.github/workflows/codecov-upload.yml`](../../.github/workflows/codecov-upload.yml) and
   [`codecov.yml`](../../codecov.yml)
-- [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md): the host ships in the image the hosted platform
-  runs.
-- GitHub: [job summaries and workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands),
+- [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md): the host ships in
+  the image the hosted platform runs.
+- GitHub:
+  [job summaries and workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands),
   [OpenID Connect in GitHub Actions](https://docs.github.com/en/actions/concepts/security/openid-connect)
 - Codecov: [codecov-action](https://github.com/codecov/codecov-action) (`use_oidc`, `report_type: test_results`)
 - coverlet's `ExcludeByFile` and `ExcludeByAttribute` collector settings

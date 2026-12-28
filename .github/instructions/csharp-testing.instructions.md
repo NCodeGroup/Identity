@@ -31,9 +31,9 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Test Style](csharp-tests.instructions.md#test-style).
 - ⏳ **Warnings are errors in test projects too** — template
   [Warnings and Analyzers](csharp-tests.instructions.md#warnings-and-analyzers) and
-  [ADR-1127](../../docs/decisions/1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md); relax a rule that is noise in tests in
-  the `[tests/**/*.cs]` block of [`.editorconfig`](../../.editorconfig) with a one-line justification, never with a
-  project-level `NoWarn`.
+  [ADR-1127](../../docs/decisions/1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md);
+  relax a rule that is noise in tests in the `[tests/**/*.cs]` block of [`.editorconfig`](../../.editorconfig) with a
+  one-line justification, never with a project-level `NoWarn`.
 - ✅ **Prefer a real fix over a suppression for nullable warnings** — template
   [Warnings and Analyzers](csharp-tests.instructions.md#warnings-and-analyzers); `build/ProjectTemplate.props`
   references `Nullable.Extended.Analyzer` only in projects whose name does not end in `.Tests`.
@@ -41,11 +41,11 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Regions](csharp-tests.instructions.md#regions).
 - 👁 **Build a persisted fixture with its builder.** `PersistedClientBuilder`, `PersistedTenantBuilder`,
   `PersistedTeamBuilder` and `PersistedResourceServerBuilder` live in `NCode.Identity.OpenId.Persistence.TestSupport`
-  and `PersistedSecretBuilder` in `NCode.Identity.Secrets.Persistence.TestSupport`, each in the namespace of the type
-  it builds. `Build()` copies the identifiers into the settings and secrets documents; their concurrency tokens come
-  from `SettingsConcurrencyToken` and `SecretsConcurrencyToken`. `BuildSettings()` and `BuildSecrets()` build one
-  document for a store that returns it alone, and a test that needs the document a built fixture carries reads it from
-  the fixture (`team.Settings` in `TeamApiEndpointHandlerTests`). Set only the members that differ from the builder's
+  and `PersistedSecretBuilder` in `NCode.Identity.Secrets.Persistence.TestSupport`, each in the namespace of the type it
+  builds. `Build()` copies the identifiers into the settings and secrets documents; their concurrency tokens come from
+  `SettingsConcurrencyToken` and `SecretsConcurrencyToken`. `BuildSettings()` and `BuildSecrets()` build one document
+  for a store that returns it alone, and a test that needs the document a built fixture carries reads it from the
+  fixture (`team.Settings` in `TeamApiEndpointHandlerTests`). Set only the members that differ from the builder's
   defaults, and keep a private factory in a test file only for the values its tests vary
   (`CreateClient(bool isDisabled)` in `DefaultPrincipalResolverTests`). A concurrency token or identifier a test reads
   stays.
@@ -80,12 +80,12 @@ calls of any C# file, and a call it names in test code needs no fix.
   server's key or not at all, give the tenant a key the policy permits, and pair the test with a control.
 - 👁 **Test a curve binding with a key whose size the algorithm accepts.** An algorithm checks a key's size before its
   curve, so a key on a curve of another size is refused by the size check, and the test passes with the curve rule
-  removed. Use a same-size named curve where one exists (`brainpoolP256r1` for `ES256`, `brainpoolP384r1` for
-  `ES384`, P-256 for `ES256K` and secp256k1 for `ES256`); otherwise use a stub key that declares the algorithm's size on another curve, because no other named
-  curve has 521 bits and Ed25519 and Ed448 differ in size (`StubEccSecretKey` in `EccSignatureAlgorithmTests`,
-  `StubOkpSecretKey` in `EdDsaSignatureAlgorithmTests`). An `OKP` key's use is tested the same way: an X25519 key
-  has an Ed25519 key's size, so it proves that the curve's use, not the size check, refuses it for `EdDSA` and an
-  Ed25519 key for `ECDH-ES`
+  removed. Use a same-size named curve where one exists (`brainpoolP256r1` for `ES256`, `brainpoolP384r1` for `ES384`,
+  P-256 for `ES256K` and secp256k1 for `ES256`); otherwise use a stub key that declares the algorithm's size on another
+  curve, because no other named curve has 521 bits and Ed25519 and Ed448 differ in size (`StubEccSecretKey` in
+  `EccSignatureAlgorithmTests`, `StubOkpSecretKey` in `EdDsaSignatureAlgorithmTests`). An `OKP` key's use is tested the
+  same way: an X25519 key has an Ed25519 key's size, so it proves that the curve's use, not the size check, refuses it
+  for `EdDSA` and an Ed25519 key for `ECDH-ES`
   ([NCodeGroup/Jose ADR-1390](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1390-the-opt-in-eddsa-package-implements-ed25519-ed448-x25519-and-x448-clean-room-over-okp-keys.md)).
 - 👁 **A test of a curve the platform may lack skips through a fact attribute, and Linux proves the gate.** .NET serves
   secp256k1 only where the platform's cryptography does (not on macOS), so a test that needs the curve is a
@@ -93,14 +93,14 @@ calls of any C# file, and a call it names in test code needs no fix.
   pass. One unconditional test asserts that the probe answers `true` on Linux, where CI runs, so a gate that wrongly
   answers `false` cannot skip every test silently (`Secp256k1CurveTests`)
   ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)).
-- 👁 **Test a contributed key type's private members with a member no standard key type uses.** A JWK counts a
-  member as private when it is a standard private name (`d`, `k`, `priv` and the RSA factors) or one of its key
-  type's `JsonWebKeyTypeDescriptor.PrivateMembers`, so a contributed type that keeps its private half in `d` is
-  refused by the standard names, and the test passes with the type's own rule removed. Give the type a private
-  member of its own (`sk` on a made-up `XKP` type), assert that the key read without its descriptor
-  (`new JsonWebKey(element)`) reports no private material, and assert the refusal's error text, because a later
-  check, the projection's JWK import (`IJsonWebKeyProjection.ReadPublicKey`), refuses the same key with another
-  message (`ContributedKeyTypeDPoPProofTests`).
+- 👁 **Test a contributed key type's private members with a member no standard key type uses.** A JWK counts a member as
+  private when it is a standard private name (`d`, `k`, `priv` and the RSA factors) or one of its key type's
+  `JsonWebKeyTypeDescriptor.PrivateMembers`, so a contributed type that keeps its private half in `d` is refused by the
+  standard names, and the test passes with the type's own rule removed. Give the type a private member of its own (`sk`
+  on a made-up `XKP` type), assert that the key read without its descriptor (`new JsonWebKey(element)`) reports no
+  private material, and assert the refusal's error text, because a later check, the projection's JWK import
+  (`IJsonWebKeyProjection.ReadPublicKey`), refuses the same key with another message
+  (`ContributedKeyTypeDPoPProofTests`).
 - 👁 **A fix that moves a refusal earlier is proven by a request the old code deferred** — template
   [What a Test Proves](csharp-tests.instructions.md#what-a-test-proves), such as an authorization request without
   `prompt=none`, which the old code answers with the login challenge (`302`).
@@ -114,9 +114,9 @@ calls of any C# file, and a call it names in test code needs no fix.
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - ✅ **Tests build binary text through `BinaryTextEncoding` too.** A test encodes and decodes its Base64, base64url and
   hexadecimal fixtures only through `BinaryTextEncoding` (`NCode.Buffers`), and base64url only in
-  `BinaryTextFormat.Base64UrlStrict`, so it never builds or accepts text the product refuses; the build enforces it
-  with `RS0030`. A test that checks that non-canonical text is refused, such as padding, whitespace or non-zero
-  trailing bits, writes that text as a literal. See
+  `BinaryTextFormat.Base64UrlStrict`, so it never builds or accepts text the product refuses; the build enforces it with
+  `RS0030`. A test that checks that non-canonical text is refused, such as padding, whitespace or non-zero trailing
+  bits, writes that text as a literal. See
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - ✅ **No decision-record citations in `///` doc comments in tests either.** Put the citation on a `//` line after the
   doc comment (`// See ADR-1201.`), as production code does
@@ -146,8 +146,8 @@ calls of any C# file, and a call it names in test code needs no fix.
   factory the test also builds the metrics type under test from, so both share one meter scope, never with a
   `MeterListener` that matches an instrument by name (`DirectoryMetricsTests`, `DirectoryOutboxPublisherTests`).
 - 👁 **Dispose a test's real service provider asynchronously** — template
-  [Real Collaborators](csharp-tests.instructions.md#real-collaborators): a test that resolves the real algorithms or
-  key types (`AddSecretsLibrary().AddJoseLibrary()`) implements `IAsyncLifetime` and awaits its `DisposeAsync()`.
+  [Real Collaborators](csharp-tests.instructions.md#real-collaborators): a test that resolves the real algorithms or key
+  types (`AddSecretsLibrary().AddJoseLibrary()`) implements `IAsyncLifetime` and awaits its `DisposeAsync()`.
 - 👁 **Keep test-only reach through `InternalsVisibleTo`** — template
   [InternalsVisibleTo](csharp-tests.instructions.md#internalsvisibleto).
 - 👁 **A strict `.Verifiable()` setup is consumed on every path that uses the shared scaffold** — template
@@ -174,8 +174,8 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques) (`DefaultTokenExchangeGrantHandlerTests`).
 - 👁 **Run a function argument through a strict setup.** When the unit passes a function that the collaborator calls
   midway (the `isRefusedAsync` of `ILocalAccountStore.VerifyCredentialAsync`, which receives the account key: the found
-  account's id, or the submitted identifier), set up
-  `.Returns((T1 _, T2 _, Func<…> callback, CancellationToken cancellationToken) => HelperAsync(callback, …,
+  account's id, or the submitted identifier), set up `.Returns((T1 _, T2 _, Func<…> callback, CancellationToken
+  cancellationToken) => HelperAsync(callback, …,
   cancellationToken))` with a static `async` helper rather than an `async` lambda, so the delegate returns the member's
   own `ValueTask<T>` (`LocalAccountStoreSetup.SetupVerification`).
 - 👁 **Match a `JsonElement` argument by content** — template
@@ -188,10 +188,10 @@ calls of any C# file, and a call it names in test code needs no fix.
   never gives passes unnoticed. Count the calls in a local, answer from the count, and end the setup with
   `.Verifiable(Times.Exactly(n))`:
   `.Returns(() => ++saves == 1 ? ValueTask.FromException(exception) : ValueTask.CompletedTask)`
-  (`StoreManagerMockExtensions.SetupSaveChangesFailingOnce`), or
-  `.ReturnsAsync(() => ++batches == 1 ? BatchSize : 5)` for a value. When the call that answers differently has
-  arguments of its own, give it its own setup, or the narrower setup above. `SetupSequence` stays only in the
-  read-and-retry case under [Persistence & integration tests](#persistence--integration-tests).
+  (`StoreManagerMockExtensions.SetupSaveChangesFailingOnce`), or `.ReturnsAsync(() => ++batches == 1 ? BatchSize : 5)`
+  for a value. When the call that answers differently has arguments of its own, give it its own setup, or the narrower
+  setup above. `SetupSequence` stays only in the read-and-retry case under
+  [Persistence & integration tests](#persistence--integration-tests).
 - ⏳ **Read time from a `FakeTimeProvider`** — template
   [Time and Concurrency](csharp-tests.instructions.md#time-and-concurrency). A test project that reads time references
   `Microsoft.Extensions.TimeProvider.Testing` in its own `.csproj`, as it references `Moq`. Start the clock at a fixed
@@ -254,14 +254,14 @@ calls of any C# file, and a call it names in test code needs no fix.
 - 👁 **A lost race through the store manager is `StoreConcurrencyException`;** only a test that calls
   `DbContext.SaveChangesAsync` directly sees EF's `DbUpdateConcurrencyException`. See
   [ADR-1012](../../docs/decisions/1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md).
-- 👁 **Build a stored grant's payload with `TestGrantPayloadProtector.Protect(...)`**
-  (which wraps the real serializer that `AddPersistedPayloadSerializer()` registers), never a bare `JsonSerializer`
-  call. The server stores a protected, versioned envelope, so a test that hands the code the bare payload passes while
-  the code fails on every stored row (`DefaultSessionServiceTests`).
+- 👁 **Build a stored grant's payload with `TestGrantPayloadProtector.Protect(...)`** (which wraps the real serializer
+  that `AddPersistedPayloadSerializer()` registers), never a bare `JsonSerializer` call. The server stores a protected,
+  versioned envelope, so a test that hands the code the bare payload passes while the code fails on every stored row
+  (`DefaultSessionServiceTests`).
 - 👁 **Seed a settings document the vocabulary cannot honor through the store, and prove it unreadable first.** The
-  management API refuses such a document, so `SeedPublicClientWithSettingsAsync` writes it with an unregistered
-  setting name; assert that the incoherent-client report lists it with a `documentError` before the behavior under
-  test, so the test cannot pass on a document the server reads (`UnreadableSettingsDocumentTests`).
+  management API refuses such a document, so `SeedPublicClientWithSettingsAsync` writes it with an unregistered setting
+  name; assert that the incoherent-client report lists it with a `documentError` before the behavior under test, so the
+  test cannot pass on a document the server reads (`UnreadableSettingsDocumentTests`).
 - 👁 **Make a served tenant's own settings document unreadable after the management client authenticates.**
   `HostApplicationFactory.ReplaceTenantSettingsAsync` writes the document through the store and leaves the materialized
   tenant cached, so the token still validates and the management request reads the document
@@ -279,8 +279,8 @@ calls of any C# file, and a call it names in test code needs no fix.
   disposal and awaits it (`DefaultOpenIdTeamCacheTests`).
 - 👁 **A global query filter is bypassed for change-tracked entities** — template
   [Entity Framework Core](csharp-tests.instructions.md#entity-framework-core); the tenant-scoping filter
-  ([ADR-1018](../../docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)) behaves this way, and EF
-  InMemory honors query filters, so it covers the case.
+  ([ADR-1018](../../docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md))
+  behaves this way, and EF InMemory honors query filters, so it covers the case.
 - 👁 **Data-protection integration tests are not hermetic under a shared host** — template
   [Integration Tests](csharp-tests.instructions.md#integration-tests): give each such test its own
   `using var factory = new HostApplicationFactory();`.
@@ -289,11 +289,10 @@ calls of any C# file, and a call it names in test code needs no fix.
   builds a separate host (its own service provider, caches, and hosted services) over that database and root key,
   because hosts that share a database must unwrap the same master keys. So data one host commits is visible to the
   others, but a tenant one host materialized, or usage it recorded and has not flushed, is not. Seed before the host
-  that must see the data serves its first request. A test that needs isolation creates its own
-  `HostApplicationFactory`. The factory also owns one Data Protection key ring, in its own in-memory
-  `DeveloperDataProtectionDbContext` database, so no test reads or writes the machine's key directory; a directly
-  built host that starts with `AddConfiguration` sets `KeyManagementOptions.XmlRepository` to an in-memory repository
-  (`IdentityServerBuilderExtensionsTests`).
+  that must see the data serves its first request. A test that needs isolation creates its own `HostApplicationFactory`.
+  The factory also owns one Data Protection key ring, in its own in-memory `DeveloperDataProtectionDbContext` database,
+  so no test reads or writes the machine's key directory; a directly built host that starts with `AddConfiguration` sets
+  `KeyManagementOptions.XmlRepository` to an in-memory repository (`IdentityServerBuilderExtensionsTests`).
 - 👁 **Never assert a startup failure through `WebApplicationFactory`** — template
   [Integration Tests](csharp-tests.instructions.md#integration-tests).
 - 👁 **The integration host is stopped by its own run loop, once** — template
@@ -312,9 +311,9 @@ calls of any C# file, and a call it names in test code needs no fix.
   [Real Collaborators](csharp-tests.instructions.md#real-collaborators)
   (`AddIdentityServer_ReadingTheOpenIdOptions_ConstructsNoClientAuthenticationHandler`).
 - 👁 **A test host pins an issuer for every tenant it serves.** A tenant is served only beneath its stored issuer
-  ([ADR-1165](../../docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)), so
-  `HostApplicationFactory` pins the static tenant to `HostApplicationFactory.TestServerIssuer` (`http://localhost`). A
-  test that changes the tenant path pins a matching `StaticSingle:Issuer`; a test that selects a dynamic strategy
+  ([ADR-1165](../../docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)),
+  so `HostApplicationFactory` pins the static tenant to `HostApplicationFactory.TestServerIssuer` (`http://localhost`).
+  A test that changes the tenant path pins a matching `StaticSingle:Issuer`; a test that selects a dynamic strategy
   configures its issuer template (or `Root:Issuer`, which the dynamic strategies require) and seeds tenants with an
   issuer; and a directly built host that starts configures `StaticSingle:Issuer`. A tenant seeded without an issuer
   fails closed when it is served.
@@ -323,24 +322,26 @@ calls of any C# file, and a call it names in test code needs no fix.
   `appsettings.Development.json`, never `launchSettings.json`, whose environment variables pin each launch profile's
   issuer and bootstrap administrator.
 - 👁 **The integration host seeds no developer clients unless a test opts in.** The developer clients are public and use
-  `http` redirect URIs, and the seeder checks them for coherence, so with them seeded a test that narrows the platform's, the team's
-  or the tenant's ceilings (a FAPI profile, `token_endpoint_auth_methods_supported`, `redirect_uri_kinds_supported`)
-  would stop the static tenant from being served. `HostApplicationFactory.SeedsDeveloperClients` is `false`, and a test
-  that exercises the developer clients uses `DeveloperSeedingHostApplicationFactory`, which returns `true`
-  (`DeveloperSpaClientSeedingTests`).
+  `http` redirect URIs, and the seeder checks them for coherence, so with them seeded a test that narrows the
+  platform's, the team's or the tenant's ceilings (a FAPI profile, `token_endpoint_auth_methods_supported`,
+  `redirect_uri_kinds_supported`) would stop the static tenant from being served.
+  `HostApplicationFactory.SeedsDeveloperClients` is `false`, and a test that exercises the developer clients uses
+  `DeveloperSeedingHostApplicationFactory`, which returns `true` (`DeveloperSpaClientSeedingTests`).
 - 👁 **Configuration the composition root reads while it registers services is a host setting in a test factory** —
-  template [Integration Tests](csharp-tests.instructions.md#integration-tests): supply `DeveloperKeys:PruneUnreadableKeys`,
-  which `AddDevelopmentEnvironment` reads, with `builder.UseSetting(key, value)`, and assert an effect only that
-  composition has, so a value that did not arrive fails the test.
+  template [Integration Tests](csharp-tests.instructions.md#integration-tests): supply
+  `DeveloperKeys:PruneUnreadableKeys`, which `AddDevelopmentEnvironment` reads, with `builder.UseSetting(key, value)`,
+  and assert an effect only that composition has, so a value that did not arrive fails the test.
 - 👁 **A test that needs a tenant encryption key has the host provision it.** The host provisions only the default
   signing keys, and a tenant reads its settings and keys once, when it is first served, so neither can be added after a
-  request reaches it. List a key-management
-  algorithm such as `RSA-OAEP-256` beside a signing algorithm in `OpenId:Tenant:KeyProvisioning:Keys`
-  ([ADR-1169](../../docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)), and persist the settings the
-  tenant needs with `HostApplicationFactory.SeedTenantSettingsAsync` before the first request. Assert that the token is
-  a JWE (five segments), so a key that was never provisioned fails the test (`TokenIntrospectionEndpointTests`).
+  request reaches it. List a key-management algorithm such as `RSA-OAEP-256` beside a signing algorithm in
+  `OpenId:Tenant:KeyProvisioning:Keys`
+  ([ADR-1169](../../docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)),
+  and persist the settings the tenant needs with `HostApplicationFactory.SeedTenantSettingsAsync` before the first
+  request. Assert that the token is a JWE (five segments), so a key that was never provisioned fails the test
+  (`TokenIntrospectionEndpointTests`).
 - 👁 **Drive the authorization endpoint the way a conforming client does.** Every authorization code is bound to an
-  `S256` PKCE challenge by default ([ADR-1144](../../docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)),
+  `S256` PKCE challenge by default
+  ([ADR-1144](../../docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)),
   so an integration test that requests a code sends `TestPkce.QueryParameters` (or `TestPkce.FormFields` at the pushed
   authorization request endpoint) and redeems it with `TestPkce.CodeVerifier`; a test without them exercises the
   refusal, not the flow. Sign a user in with `InteractiveLogin.SignInAsync` rather than another copy of the antiforgery
@@ -404,38 +405,38 @@ calls of any C# file, and a call it names in test code needs no fix.
   proven the same way (`SignIn_WhenTheLimitIsReached_VerifiesAgainstTheDummyHash`).
 - 👁 **Test the ASP.NET Core Identity adapter against a real `UserManager<TUser>` as well as a mocked one.** A mocked
   `UserManager` hides what its own methods do: `CreateAsync(user, password)` runs the password validators, and
-  `CheckPasswordAsync` rehashes and rotates the security stamp.
-  `AspNetIdentityLocalAccountStoreEntityFrameworkTests` composes
-  `AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<IdentityDbContext>()` over EF InMemory with the adapter's
-  own registration. Write a password that is not in NFC with escapes (`"cafe\u0301"`), never as a pasted character an
-  editor may normalize. The user manager's hasher is the adapter's `NormalizingPasswordHasher<TUser>`, so a hash of a
-  password as typed comes from a raw `PasswordHasher<TUser>` (`SetStoredPasswordHashAsync`), and a mocked
+  `CheckPasswordAsync` rehashes and rotates the security stamp. `AspNetIdentityLocalAccountStoreEntityFrameworkTests`
+  composes `AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<IdentityDbContext>()` over EF InMemory with the
+  adapter's own registration. Write a password that is not in NFC with escapes (`"cafe\u0301"`), never as a pasted
+  character an editor may normalize. The user manager's hasher is the adapter's `NormalizingPasswordHasher<TUser>`, so a
+  hash of a password as typed comes from a raw `PasswordHasher<TUser>` (`SetStoredPasswordHashAsync`), and a mocked
   `UserManager<TUser>` is built with a hasher wrapped in it.
 - 👁 **Assert a URI the server must deliver as written on `Headers.Location.OriginalString`** — template
   [Assertions](csharp-tests.instructions.md#assertions).
-- 👁 **A private-use redirect URI in a test is a reverse domain name** (`com.example.app:/callback`);
-  `myapp://callback` is of no registered kind and is refused
+- 👁 **A private-use redirect URI in a test is a reverse domain name** (`com.example.app:/callback`); `myapp://callback`
+  is of no registered kind and is refused
   ([ADR-1203](../../docs/decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)).
 - 👁 **Seed a client registered for the method the test authenticates with.** A client authenticates only with its
   registered `token_endpoint_auth_method`
-  ([ADR-1145](../../docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)), so each integration-test
-  seeder registers one: `SeedConfidentialClientAsync` (`client_secret_post`), `SeedClientSecretBasicClientAsync`,
-  `SeedClientSecretJwtClientAsync`, `SeedSharedSecretClientWithSettingsAsync` (either shared-secret method, with
-  redirect URIs and settings), the certificate and `jwks_uri` seeders (`private_key_jwt`), the mutual-TLS seeders, and
-  `SeedPublicClientAsync` (`none`). A negative test whose client is registered for another method is refused for the
-  wrong reason — `invalid_client` from the method mismatch — and passes without exercising the rule it names.
+  ([ADR-1145](../../docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)),
+  so each integration-test seeder registers one: `SeedConfidentialClientAsync` (`client_secret_post`),
+  `SeedClientSecretBasicClientAsync`, `SeedClientSecretJwtClientAsync`, `SeedSharedSecretClientWithSettingsAsync`
+  (either shared-secret method, with redirect URIs and settings), the certificate and `jwks_uri` seeders
+  (`private_key_jwt`), the mutual-TLS seeders, and `SeedPublicClientAsync` (`none`). A negative test whose client is
+  registered for another method is refused for the wrong reason — `invalid_client` from the method mismatch — and passes
+  without exercising the rule it names.
 - 👁 **Drive the protocol client against the host, and record what it sends.** Route
   `OpenIdClientDefaults.HttpClientName` to `factory.Server.CreateHandler()` with `ConfigurePrimaryHttpMessageHandler`,
   and add `RecordingHttpMessageHandler` with `AddHttpMessageHandler` over one `ConcurrentQueue<RecordedHttpExchange>`.
   Each exchange keeps the request's path, `Authorization` scheme, `DPoP` header and body with the response's status
   code, `DPoP-Nonce` header and body, so a test proves the wire — a `201` push that carries `client_id` once and no
   `request_uri` — as well as the client's result (`AuthorizationRequestClientEndToEndTests`).
-- 👁 **Run DPoP end to end with a nonce, and model a key rotation with a ring per state.** Set `dpop_nonce_required`
-  in the seeded client's settings so the first token request gets the `use_dpop_nonce` challenge; register static
+- 👁 **Run DPoP end to end with a nonce, and model a key rotation with a ring per state.** Set `dpop_nonce_required` in
+  the seeded client's settings so the first token request gets the `use_dpop_nonce` challenge; register static
   `DPoPKeyRing`s — the old key, a stranger key, and the rotated ring with both — and switch registrations of the same
-  client between them, because the client resolves the ring on every call; compare `cnf.jkt` with an RFC 7638
-  thumbprint computed in the test; and authorize again for each code a test expects to be refused, because the OP
-  consumes a code before it checks `dpop_jkt` (`TokenClientDPoPEndToEndTests`).
+  client between them, because the client resolves the ring on every call; compare `cnf.jkt` with an RFC 7638 thumbprint
+  computed in the test; and authorize again for each code a test expects to be refused, because the OP consumes a code
+  before it checks `dpop_jkt` (`TokenClientDPoPEndToEndTests`).
 - 👁 **Read the logout token the server delivers from the back-channel logout client.** Set
   `HostApplicationFactory.BackChannelLogoutExchanges` to a `ConcurrentQueue<RecordedHttpExchange>` before the first
   request, which replaces the primary handler of the one SSRF-guarded client (`GuardedHttpClient.Name`,
@@ -532,8 +533,8 @@ calls of any C# file, and a call it names in test code needs no fix.
   reference):** Chromium and Firefox on every OS, and WebKit except on Windows, because Playwright's Windows WebKit port
   does not use Safari's cookie stack and mishandles `SameSite` and `Secure`
   ([ADR-1430](../../docs/decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).
-- 👁 **Assert server-side counters as well as browser outcomes, and read an API response through `fetch` in the
-  page.** Firefox shows a JSON response in a viewer, so a navigation to it reads nothing
+- 👁 **Assert server-side counters as well as browser outcomes, and read an API response through `fetch` in the page.**
+  Firefox shows a JSON response in a viewer, so a navigation to it reads nothing
   ([ADR-1430](../../docs/decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).
 - 👁 **`localhost` and `127.0.0.1` are different sites;** a port never changes a site
   ([ADR-1430](../../docs/decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).

@@ -69,8 +69,8 @@ loads the full `PersistedResourceServer`.
 ### Evolving criteria
 
 - **Optional and growing: an init-only DTO.** A set of optional selection criteria is a `readonly record struct` with
-  init-only, non-`required` properties, built with object initializers or `with` and never a positional constructor, so a
-  criterion is added without changing the method signature. `GrantFilter { SubjectId, ClientId, SessionId,
+  init-only, non-`required` properties, built with object initializers or `with` and never a positional constructor, so
+  a criterion is added without changing the method signature. `GrantFilter { SubjectId, ClientId, SessionId,
   WithoutSession, GrantId, GrantType }` is the example.
 - **An `IsEmpty` guard where an empty filter is dangerous.** A criteria DTO carries one where an empty filter would act
   on everything, such as an unscoped bulk revoke.
@@ -105,8 +105,8 @@ loads the full `PersistedResourceServer`.
 ## Consequences
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
-- A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client scope
-  service and the scope description service all ignore disabled resource servers.
+- A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
+  scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the
   criteria shape leaves the method signature unchanged.
 - Contributors have one memorable rule: optional and growing is an init-only DTO, and a required key is positional.
@@ -119,10 +119,10 @@ loads the full `PersistedResourceServer`.
   for a filtered read.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the
   pre-release posture, and the public API surface that criteria DTOs keep stable.
-- [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md): the credential resolver's use of one audience's
-  keys.
+- [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md): the
+  credential resolver's use of one audience's keys.
 - `NCode.Identity.Persistence.Abstractions`: `IResourceServerStore`, `ResourceServerScopeProjection`, `IGrantStore`,
   `GrantFilter`, `PageRequest` and `PagedResult<T>`.
-- [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md): the convention for
-  day-to-day work.
+- [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md): the convention
+  for day-to-day work.
 - RFC 6749 and RFC 8707: the case-sensitive scope and resource identifier comparison.

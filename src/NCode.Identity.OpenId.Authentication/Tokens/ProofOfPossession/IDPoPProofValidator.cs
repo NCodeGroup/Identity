@@ -17,7 +17,8 @@ internal interface IDPoPProofValidator
     /// <c>use_dpop_nonce</c> error on any violation, and returns the base64url SHA-256 JWK thumbprint of the proof key.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-    /// <param name="request">The <see cref="DPoPProofValidationRequest"/> describing the proof and what it must bind to.</param>
+    /// <param name="request">The <see cref="DPoPProofValidationRequest"/> describing the proof and what it must bind
+    /// to.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The base64url-encoded SHA-256 JWK thumbprint (RFC 7638) of the proof's public key.</returns>
     ValueTask<string> ValidateAsync(

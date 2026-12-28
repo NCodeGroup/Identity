@@ -9,9 +9,9 @@ using Microsoft.Extensions.Hosting;
 namespace NCode.Identity.AspNetCore.TransportSecurity;
 
 /// <summary>
-/// Fails startup of a deployment unless every endpoint Kestrel bound is HTTPS and the certificate each
-/// one serves is usable: it completes a TLS handshake, is inside its validity period, has a strong key and signature
-/// algorithm and is not the ASP.NET Core development certificate.
+/// Fails startup of a deployment unless every endpoint Kestrel bound is HTTPS and the certificate each one serves is
+/// usable: it completes a TLS handshake, is inside its validity period, has a strong key and signature algorithm and is
+/// not the ASP.NET Core development certificate.
 /// </summary>
 /// <remarks>
 /// Endpoints from configuration, from <c>ASPNETCORE_URLS</c> and from code exist only once Kestrel has bound them, so
@@ -60,7 +60,8 @@ internal sealed class TransportSecurityStartupCheck(
     /// <inheritdoc />
     public async Task StartedAsync(CancellationToken cancellationToken)
     {
-        // Kestrel's server type is internal to the assembly that holds KestrelServer, so Kestrel is recognized by assembly.
+        // Kestrel's server type is internal to the assembly that holds KestrelServer, so Kestrel is recognized by
+        // assembly.
         if (server.GetType().Assembly != typeof(KestrelServer).Assembly)
         {
             throw new InvalidOperationException(NotKestrelMessage);

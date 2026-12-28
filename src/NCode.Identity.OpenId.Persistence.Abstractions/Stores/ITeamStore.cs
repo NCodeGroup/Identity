@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface ITeamStore : IStore<PersistedTeam>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedTeam"/> instances ordered by their identifier, using keyset
-    /// (cursor) pagination.
+    /// Gets a single page of <see cref="PersistedTeam"/> instances ordered by their identifier, using keyset (cursor)
+    /// pagination.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -72,14 +72,14 @@ public interface ITeamStore : IStore<PersistedTeam>
     /// </summary>
     /// <param name="teamId">The identifier of the team.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the number of
-    /// teams beneath the team; zero when the team does not exist.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the number of teams
+    /// beneath the team; zero when the team does not exist.</returns>
     // See ADR-1426.
     ValueTask<long> CountDescendantsAsync(string teamId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Gets the concurrency token of each listed team that exists, keyed by its identifier compared without regard
-    /// to case; a team that does not exist has no entry.
+    /// Gets the concurrency token of each listed team that exists, keyed by its identifier compared without regard to
+    /// case; a team that does not exist has no entry.
     /// </summary>
     /// <param name="teamIds">The identifiers of the teams whose concurrency tokens to read.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -108,7 +108,8 @@ public interface ITeamStore : IStore<PersistedTeam>
     /// </summary>
     /// <param name="teamId">The identifier of the OpenId Team.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="PersistedTeamSettings"/> for the specified identifier.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedTeamSettings"/> for the specified identifier.</returns>
     /// <exception cref="KeyNotFoundException">Thrown when no team has the specified identifier.</exception>
     ValueTask<PersistedTeamSettings> GetSettingsAsync(
         string teamId,
@@ -168,8 +169,8 @@ public interface ITeamStore : IStore<PersistedTeam>
     /// </summary>
     /// <param name="teamId">The identifier of the OpenId Team to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// if the team was removed; otherwise <c>false</c> when no matching team existed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if the
+    /// team was removed; otherwise <c>false</c> when no matching team existed.</returns>
     /// <exception cref="InvalidOperationException">Thrown when a tenant, team or machine client still belongs to the
     /// team, or when the ambient scope is not unscoped.</exception>
     ValueTask<bool> RemoveAsync(string teamId, CancellationToken cancellationToken);
@@ -180,8 +181,9 @@ public interface ITeamStore : IStore<PersistedTeam>
     /// </summary>
     /// <param name="teamId">The identifier of the OpenId Team.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// when any tenant, team or machine client belongs to the team; otherwise <c>false</c> (including when no such team exists).</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when any
+    /// tenant, team or machine client belongs to the team; otherwise <c>false</c> (including when no such team
+    /// exists).</returns>
     /// <exception cref="InvalidOperationException">Thrown when the ambient scope is not unscoped.</exception>
     ValueTask<bool> HasDependentsAsync(string teamId, CancellationToken cancellationToken);
 

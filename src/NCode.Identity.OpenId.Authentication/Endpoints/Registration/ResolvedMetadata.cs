@@ -4,8 +4,8 @@
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Registration;
 
 /// <summary>
-/// Contains the client metadata values resolved from a dynamic client registration request after applying the
-/// protocol defaults.
+/// Contains the client metadata values resolved from a dynamic client registration request after applying the protocol
+/// defaults.
 /// </summary>
 internal readonly record struct ResolvedMetadata
 {

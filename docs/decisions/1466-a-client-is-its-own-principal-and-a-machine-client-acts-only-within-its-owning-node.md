@@ -8,8 +8,8 @@
 
 Automation, such as a provisioner that manages teams and tenants, calls the management API with `client_credentials`
 tokens. Authority is a role assignment to a principal
-([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)),
-and only a subject resolves to one. Without a subject, a machine caller's only authority is the bootstrap `GlobalAdmin`
+([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)), and
+only a subject resolves to one. Without a subject, a machine caller's only authority is the bootstrap `GlobalAdmin`
 claim
 ([ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)),
 which names no node of the resource hierarchy, so automation that manages one team holds the authority of the whole
@@ -52,17 +52,17 @@ roles only at its owning node or beneath it.**
 3. **A subject names a client acting for itself when it equals the client's principal.** `IClientPrincipalResolver`
    decides whether a caller is a client acting for itself: its subject equals the `PrincipalId` of the client its
    `client_id` claim names in the issuing tenant. `DefaultPrincipalResolver` resolves such a subject to that principal
-   while the client is enabled and to none when it is disabled, so disabling a client withdraws its authority at once. It
-   never provisions a federated principal for it and never reads it as an upstream identity
+   while the client is enabled and to none when it is disabled, so disabling a client withdraws its authority at once.
+   It never provisions a federated principal for it and never reads it as an upstream identity
    ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
 4. **The resolver answers each caller once per request.** A caller is the context's tenant, its subject and its
-   `client_id`. The first answer, a client or none, holds for the rest of the request.
-   `DefaultClientPrincipalResolver` keeps it in `HttpContext.Items` (`ActingClientMemo`) and neither reads the store nor
-   opens a store manager for a caller it has answered.
-5. **The management API resolves the acting client when it authenticates the caller.**
-   `ManagementCallerGate` asks the resolver as soon as the bearer token authenticates, before the endpoint runs.
-   Authorization and the audit recorder reuse the answer, so a change a client makes for itself, deleting itself
-   included, is audited as `AuditActor.Client(clientId)`.
+   `client_id`. The first answer, a client or none, holds for the rest of the request. `DefaultClientPrincipalResolver`
+   keeps it in `HttpContext.Items` (`ActingClientMemo`) and neither reads the store nor opens a store manager for a
+   caller it has answered.
+5. **The management API resolves the acting client when it authenticates the caller.** `ManagementCallerGate` asks the
+   resolver as soon as the bearer token authenticates, before the endpoint runs. Authorization and the audit recorder
+   reuse the answer, so a change a client makes for itself, deleting itself included, is audited as
+   `AuditActor.Client(clientId)`.
 6. **Every refusal of a client acting for itself asks the resolver.** Token exchange answers `invalid_grant` for such a
    `subject_token`, and a client's own token is a valid `actor_token`. UserInfo answers `invalid_token`. No endpoint
    compares a subject with a client's principal itself.
@@ -81,8 +81,8 @@ roles only at its owning node or beneath it.**
    that names a resource server for it.
 10. **Its authority chain includes its owning node.** The chain of a machine client's node holds its owning node and
     every node above it, read from the client row as a tenant's team is read from the tenant row, so the owner's
-    administrators manage it. An unknown client has no owning node, and a caller without authority gets `403` whether
-    or not the client exists. The node above a machine client's settings is its owning node, where their limits are set
+    administrators manage it. An unknown client has no owning node, and a caller without authority gets `403` whether or
+    not the client exists. The node above a machine client's settings is its owning node, where their limits are set
     ([ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md)).
 11. **Only a machine client's principal holds roles, and only at its owning node or beneath it.** The ownership service
     refuses any other grant (`RoleAssignmentGrant.IsRefused`), every grant route then answers `409` and records no
@@ -96,8 +96,8 @@ roles only at its owning node or beneath it.**
     It does not depend on when a credential was set: every role a machine client can hold lies within its owning node,
     so whoever can set its credentials could grant every role it holds or will hold. A grant neither revokes nor
     re-establishes credentials.
-13. **A team that owns a machine client cannot be deleted** and answers `409`, as it does for a team that has tenants.
-    A promotion leaves machine clients alone.
+13. **A team that owns a machine client cannot be deleted** and answers `409`, as it does for a team that has tenants. A
+    promotion leaves machine clients alone.
 
 ## Options considered
 
@@ -128,8 +128,8 @@ roles only at its owning node or beneath it.**
 
 - Every access token has a subject, and a client-credentials token's subject is a principal that role assignments name.
   A resource server tells a client's own token by comparing `sub` with the client it knows.
-- A machine client can hold `TeamAdmin` at one team and manage that team's tenants without the bootstrap credential,
-  and a team provisions its own automation without platform authority.
+- A machine client can hold `TeamAdmin` at one team and manage that team's tenants without the bootstrap credential, and
+  a team provisions its own automation without platform authority.
 - The control-plane tenant's settings, quotas and usage govern machine clients. Its administrators can read a team's
   machine clients but cannot set their credentials unless they hold creation authority at the owner, while a team's
   administrators manage them.

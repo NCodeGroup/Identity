@@ -85,8 +85,8 @@ public static class DefaultRegistration
 
             serviceCollection.TryAddSingleton<ClientKeyRings>();
             serviceCollection.TryAddSingleton<ClientRemoteKeyReader>();
-            // One loader serves the host's start and the offline commands, which run every startup prerequisite
-            // before their work, so the key rings load once whichever asks first.
+            // One loader serves the host's start and the offline commands, which run every startup prerequisite before
+            // their work, so the key rings load once whichever asks first.
             serviceCollection.TryAddSingleton<ClientKeyRingLoader>();
             var keyRingLoader = ServiceDescriptor.Singleton<IHostedService, ClientKeyRingLoader>(
                 static serviceProvider => serviceProvider.GetRequiredService<ClientKeyRingLoader>()

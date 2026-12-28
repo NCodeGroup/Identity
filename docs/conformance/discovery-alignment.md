@@ -76,8 +76,8 @@ Each discoverable field, checked against actual support for the Basic/Config pro
 - Every field in the live discovery document is backed by a verified capability (no over-advertising).
 - `response_types_supported` and `grant_types_supported` contain only verified values (no `implicit`/hybrid for the
   Basic/Config profiles).
-- `id_token_signing_alg_values_supported` matches the key served at `jwks_uri`;
-  `token_endpoint_auth_methods_supported` covers both `client_secret_basic` and `client_secret_post`.
+- `id_token_signing_alg_values_supported` matches the key served at `jwks_uri`; `token_endpoint_auth_methods_supported`
+  covers both `client_secret_basic` and `client_secret_post`.
 - The Config OP plan passes with no "advertised-but-unsupported" failures.
 
 ## Dependencies & links

@@ -8,9 +8,10 @@
 
 Four paths set the password of a local account: the management API's create and reset
 ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), the
-self-service change ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)), and the
-developer and conformance seeders. A path that accepted any non-empty value would let an account hold a password that
-anyone guesses at the first attempt.
+self-service change
+([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)),
+and the developer and conformance seeders. A path that accepted any non-empty value would let an account hold a password
+that anyone guesses at the first attempt.
 
 NIST SP 800-63B-4 §3.1.1.2 sets what a verifier requires of a password:
 
@@ -38,12 +39,13 @@ lists.**
    ReadOnlyMemory<char> password, CancellationToken)` returns `ValueTask<PasswordPolicyResult>`. `IPasswordPolicy`,
    `IPasswordBlocklist`, `PasswordPolicyContext`, `PasswordPolicyResult` and `PasswordPolicyErrors` are in
    `NCode.Identity.OpenId.Authentication.Abstractions`, namespace `NCode.Identity.OpenId.Authentication.Passwords`,
-   because every caller references that package: accounts management, accounts authentication, the server's
-   seeders and a consumer's own verifier. `PasswordPolicyContext` carries the tenant's effective settings, the account's
-   user name and its email. The defaults are internal classes in `NCode.Identity.OpenId.Authentication`, in the folder
+   because every caller references that package: accounts management, accounts authentication, the server's seeders and
+   a consumer's own verifier. `PasswordPolicyContext` carries the tenant's effective settings, the account's user name
+   and its email. The defaults are internal classes in `NCode.Identity.OpenId.Authentication`, in the folder
    `Passwords/`, registered by `AddPasswordServices()`, which `AddOpenIdAuthenticationLibrary` calls, so the composition
-   root wires them ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)) and a host replaces any of
-   them.
+   root wires them
+   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md))
+   and a host replaces any of them.
 2. **Two tenant settings set the length.** Both apply to tenants and neither is discoverable
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
    - `password_min_length` is an `int` between 8 and 64 that defaults to 15, and merges with `Max`, so a narrower scope
@@ -53,8 +55,8 @@ lists.**
 3. **The length is counted in Unicode code points over the whole password.** `DefaultPasswordPolicy` counts the runes of
    the password (`ReadOnlySpan<char>.EnumerateRunes()`), so a surrogate pair is one character. It counts the code points
    of the password's Unicode Normalization Form C
-   ([ADR-1238](1238-a-password-is-hashed-and-verified-in-its-nfc-form-on-every-path.md)), does not truncate the password and
-   requires no character classes. A password with fewer characters than the minimum is `password_too_short`, and one
+   ([ADR-1238](1238-a-password-is-hashed-and-verified-in-its-nfc-form-on-every-path.md)), does not truncate the password
+   and requires no character classes. A password with fewer characters than the minimum is `password_too_short`, and one
    with more than the maximum is `password_too_long`.
 4. **The blocklists are a strategy collection.** `IPasswordBlocklist.ContainsAsync(PasswordPolicyContext,
    ReadOnlyMemory<char> password, CancellationToken)` says whether the whole password is on a list. The registrations
@@ -66,22 +68,23 @@ lists.**
      `1a7bb9127eca9e6ff2fc0301c597fe6e16a0cb56`). The bundled list keeps the entries of at least eight code points, as
      the minimum length is never lower and a shorter entry cannot matter, lower-cased and de-duplicated: 46,483 entries,
      about 450 KB. It is an embedded resource of the Authentication assembly, loaded once on first use into a frozen
-     set, and a password matches when it equals an entry as a whole, ignoring case.
-     `build/Update-CommonPasswords.ps1` reproduces the file from the pinned commit after it verifies the SHA-256 of the
-     source. `THIRD-PARTY-NOTICES.md` at the repository root records the attribution and the licenses of the source, and
-     the Authentication package contains it.
+     set, and a password matches when it equals an entry as a whole, ignoring case. `build/Update-CommonPasswords.ps1`
+     reproduces the file from the pinned commit after it verifies the SHA-256 of the source. `THIRD-PARTY-NOTICES.md` at
+     the repository root records the attribution and the licenses of the source, and the Authentication package contains
+     it.
    - `AccountNamePasswordBlocklist` lists the account's own names: a password that equals the user name, the email or
      the local part of the email, ignoring case.
-5. **No blocklist needs the network.** A breached-password service is not called by default. A deployment that wants
-   one registers another `IPasswordBlocklist` that queries it, for example with a k-anonymity range request, and the
-   policy asks it with the others.
+5. **No blocklist needs the network.** A breached-password service is not called by default. A deployment that wants one
+   registers another `IPasswordBlocklist` that queries it, for example with a k-anonymity range request, and the policy
+   asks it with the others.
 6. **The result names the requirement, and its vocabulary is open.** `PasswordPolicyResult` is a sealed class:
    `Accepted`, `Rejected(error, errorDescription)`, `Error`, `ErrorDescription` and `IsRejected`, which is
    `[MemberNotNullWhen(true, ...)]`. `PasswordPolicyErrors` names `password_too_short`, `password_too_long` and
    `password_blocklisted`, and a replacement policy may report other codes
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). The description names the requirement, such as
-   "The password must have at least 15 characters." The management API returns the description, and the change page
-   maps the code to a message of its own ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)).
+   "The password must have at least 15 characters." The management API returns the description, and the change page maps
+   the code to a message of its own
+   ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)).
 7. **Each entry point answers in its own form, and the policy runs before the store hashes the password.**
    - The management API's create and reset answer a refusal with a `400` problem that carries the description.
      `LocalAccountApiEndpointHandler` resolves the tenant's settings from the stored tenant document with
@@ -105,8 +108,8 @@ lists.**
 - **A store's own validators.** Rejected: each store differs, the defaults of ASP.NET Core Identity impose composition
   rules, and a custom store would skip them.
 - **A much larger list.** Rejected: the limit on failed attempts
-  ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md)) throttles guessing, so a larger list is of
-  little benefit, and the list is embedded in the package.
+  ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md))
+  throttles guessing, so a larger list is of little benefit, and the list is embedded in the package.
 - **Per-client settings.** Rejected: an account belongs to its tenant, not to a client.
 
 ## Consequences
@@ -123,11 +126,15 @@ lists.**
 
 - [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/) §3.1.1.2 — the length, the blocklist
   and the guidance for a password.
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — the composition root wires the defaults.
-- [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) — the domains of the length settings.
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  — the composition root wires the defaults.
+- [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) — the domains of the length
+  settings.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — the error codes are an open vocabulary.
-- [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) — the self-service change.
-- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) — the limit on failed attempts.
+- [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) —
+  the self-service change.
+- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) —
+  the limit on failed attempts.
 - Code: `NCode.Identity.OpenId.Authentication.Passwords.IPasswordPolicy`,
   `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordPolicy`,
   `NCode.Identity.OpenId.Authentication.Passwords.CommonPasswordBlocklist`,

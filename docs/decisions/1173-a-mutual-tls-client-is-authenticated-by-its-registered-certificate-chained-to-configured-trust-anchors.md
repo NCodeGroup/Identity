@@ -20,13 +20,14 @@ the two permitted mechanisms; mutual-TLS client authentication
 The server already resolves the presented certificate through the deployment-agnostic `IClientCertificateResolver`
 ([ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md)), which also
 surfaces the intermediate certificates the client presented, and it binds access tokens to that certificate as a
-separate concern ([ADR-1097](1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md)).
+separate concern
+([ADR-1097](1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md)).
 
 Matching only the subject of the certificate, and leaving chain validation to the TLS terminator, has three problems:
 
 - **Authentication bypass.** A proxy that only requests a certificate (`RequireAnyClientCert`) forwards a self-signed
-  certificate unvalidated. A self-signed certificate that carries a client's registered subject DN would authenticate
-  as that client.
+  certificate unvalidated. A self-signed certificate that carries a client's registered subject DN would authenticate as
+  that client.
 - **No per-tenant PKI.** The proxy picks its client-CA bundle during the TLS handshake by SNI, before any tenant is
   known, so tenants that share a hostname cannot trust different CAs.
 - **No shared host.** A proxy that validates chains rejects the certificates of `self_signed_tls_client_auth` clients,
@@ -40,8 +41,8 @@ subject, and trusts no certificate when none are configured. The proxy only requ
 
 1. **Two handlers over one base.** `tls_client_auth` and `self_signed_tls_client_auth` are two
    `IClientAuthenticationHandler` implementations over `MutualTlsClientAuthenticationHandler`. The handler reads
-   `client_id` from the token request body, resolves the client, and owns the request only when the client's
-   registered `token_endpoint_auth_method` equals the handler's method
+   `client_id` from the token request body, resolves the client, and owns the request only when the client's registered
+   `token_endpoint_auth_method` equals the handler's method
    ([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)). A
    certificate presented only for token binding is therefore no authentication attempt, and the two methods never
    collide. Once the handler owns the request, a missing or non-matching certificate is a conclusive `invalid_client`.
@@ -81,8 +82,8 @@ subject, and trusts no certificate when none are configured. The proxy only requ
    - Validity checked at the `TimeProvider`'s current time.
 
    The server then checks revocation under `tls_client_auth_revocation_mode`, through the revocation sources of
-   [ADR-1400](1400-client-certificate-revocation-is-checked-by-configured-sources-under-the-clients-revocation-mode.md) and
-   [ADR-1259](1259-the-built-in-revocation-sources-check-ocsp-and-every-crl-form-rfc-5280-defines.md).
+   [ADR-1400](1400-client-certificate-revocation-is-checked-by-configured-sources-under-the-clients-revocation-mode.md)
+   and [ADR-1259](1259-the-built-in-revocation-sources-check-ocsp-and-every-crl-form-rfc-5280-defines.md).
 7. **The subject distinguished name is matched by RFC 4517 `distinguishedNameMatch`.** The public class
    `DistinguishedName`, in the namespace `NCode.Identity.OpenId.ClientCertificates`, is the only parser and matcher of
    distinguished names. The `tls_client_auth_subject_dn` setting rule, the handler and the revocation issuer checks all
@@ -90,10 +91,10 @@ subject, and trusts no certificate when none are configured. The proxy only requ
    - Two names match when they have the same number of relative distinguished names in the same order, the attribute
      types (object identifiers) are equal, and the values are equal. A multi-valued relative distinguished name is a
      set.
-   - A character-string value is compared after the string preparation of RFC 4518: Unicode NFKC normalization,
-     deletion of the characters that are mapped to nothing, each run of whitespace collapsed to one space, leading and
-     trailing whitespace trimmed, and upper-casing with the invariant culture. A value that is not a character string
-     is compared by its exact encoding.
+   - A character-string value is compared after the string preparation of RFC 4518: Unicode NFKC normalization, deletion
+     of the characters that are mapped to nothing, each run of whitespace collapsed to one space, leading and trailing
+     whitespace trimmed, and upper-casing with the invariant culture. A value that is not a character string is compared
+     by its exact encoding.
    - Parsing follows RFC 4514 and accepts what operators paste. Whitespace around `=`, `,` and `+` is ignored, and
      quoted values (`CN="Doe, John"`), `\` escapes, `\XX` hexadecimal escapes and `#` hexadecimal BER values are
      accepted. An empty name, `;` separators and the `/C=US/O=Example` form are refused.
@@ -112,16 +113,16 @@ subject, and trusts no certificate when none are configured. The proxy only requ
 
 ## Options considered
 
-- **Rely on the proxy's chain validation.** Rejected: a self-signed certificate with a registered DN would
-  authenticate, and per-tenant trust and a shared host stay impossible.
+- **Rely on the proxy's chain validation.** Rejected: a self-signed certificate with a registered DN would authenticate,
+  and per-tenant trust and a shared host stay impossible.
 - **Fall back to the platform trust store when no anchors are configured.** Rejected: it would accept any certificate
   from any public CA that carries the registered subject.
 - **Validate with the platform's revocation engine, or with `offline` revocation.** Rejected: .NET has no API to give
   `X509Chain` a revocation list, and the `offline` mode validates against revocation data the host holds, so it fails
   every chain in a container, which holds none. The server checks revocation itself.
 - **Compare distinguished names by DER bytes or by `X500DistinguishedName.Name` strings.** Rejected: both fail on the
-  string type a CA chose (`PrintableString` or `UTF8String`) and on letter case, which RFC 4517
-  `distinguishedNameMatch` treats as equal.
+  string type a CA chose (`PrintableString` or `UTF8String`) and on letter case, which RFC 4517 `distinguishedNameMatch`
+  treats as equal.
 - **Merge tenant and client anchors (union).** Rejected: a client that pins its own PKI would still trust every tenant
   CA. The client's administrator already controls the client's credentials, so letting the client replace the tenant's
   anchors grants nothing new.
@@ -140,15 +141,15 @@ subject, and trusts no certificate when none are configured. The proxy only requ
 - A stored `tls_client_auth_subject_dn` written with `;` separators or in the `/C=US/O=Example` form is refused by the
   parser, so it is written as an RFC 4514 string.
 - Revocation data is fetched only through the guarded outbound client
-  ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)), so a certificate
-  cannot direct the server to an internal address, and the platform chain engine retrieves nothing.
+  ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)), so
+  a certificate cannot direct the server to an internal address, and the platform chain engine retrieves nothing.
 - A deployment with a bespoke trust source (an HSM-held bundle, a remote validation service) replaces
   `IClientCertificateChainValidator` without editing a handler.
 - `AsymmetricSecretKey.CertificateRawData` lets any thumbprint consumer avoid creating a certificate; it exposes public
   certificate data only.
 - Parsing the PEM anchors costs a little on each `tls_client_auth` request; anchor lists are short.
-- Clients using these methods are provisioned through the management API or seeding, which writes the settings
-  directly, as `private_key_jwt` clients are.
+- Clients using these methods are provisioned through the management API or seeding, which writes the settings directly,
+  as `private_key_jwt` clients are.
 
 ## References
 

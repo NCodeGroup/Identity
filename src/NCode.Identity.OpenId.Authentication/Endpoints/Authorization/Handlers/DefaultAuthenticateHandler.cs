@@ -45,9 +45,9 @@ internal class DefaultAuthenticateHandler(
         var httpContext = openIdContext.Http;
         var errorFactory = openIdContext.ErrorFactory;
 
-        // the default is "Identity.Application" which is compatible with Microsoft.AspNetCore.Identity
-        // this scheme returns the local application user identity but still allows SSO logins from external identity providers
-        // do not use the "Identity.External" scheme as it is only for external identity providers
+        // the default is "Identity.Application" which is compatible with Microsoft.AspNetCore.Identity this scheme
+        // returns the local application user identity but still allows SSO logins from external identity providers do
+        // not use the "Identity.External" scheme as it is only for external identity providers
         var authenticateSchemeName = openIdClient.Settings.GetLoginScheme();
 
         var baseResult = await httpContext.AuthenticateAsync(authenticateSchemeName);
@@ -59,9 +59,9 @@ internal class DefaultAuthenticateHandler(
 
         // A present-but-invalid session cookie (undecryptable after a data-protection key change, expired, or tampered)
         // is NOT an access-denied error: the end-user simply has no valid session. Treat it as unauthenticated so the
-        // authorize flow prompts for interactive login (or returns login_required under prompt=none); a successful login
-        // re-issues a fresh cookie, so the stale cookie self-heals instead of dead-ending the user with access_denied.
-        // The failure is logged (not swallowed) so a systemic authentication fault stays diagnosable.
+        // authorize flow prompts for interactive login (or returns login_required under prompt=none); a successful
+        // login re-issues a fresh cookie, so the stale cookie self-heals instead of dead-ending the user with
+        // access_denied. The failure is logged (not swallowed) so a systemic authentication fault stays diagnosable.
         if (baseResult.Failure is not null)
         {
             Logger.EndUserSessionAuthenticationFailed(baseResult.Failure);

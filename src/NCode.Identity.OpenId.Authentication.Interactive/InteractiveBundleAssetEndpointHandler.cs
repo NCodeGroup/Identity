@@ -38,9 +38,9 @@ internal sealed class InteractiveBundleAssetEndpointHandler(
     }
 
     /// <summary>
-    /// Serves a file of the single-page bundle's assets directory, such as a hashed script or style, with a
-    /// year-long immutable cache lifetime and validators. A path the directory has no file for, or whose type is
-    /// unknown, is answered <c>404</c> without a cache lifetime.
+    /// Serves a file of the single-page bundle's assets directory, such as a hashed script or style, with a year-long
+    /// immutable cache lifetime and validators. A path the directory has no file for, or whose type is unknown, is
+    /// answered <c>404</c> without a cache lifetime.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <returns>The file, or <c>404</c> when there is no such file.</returns>

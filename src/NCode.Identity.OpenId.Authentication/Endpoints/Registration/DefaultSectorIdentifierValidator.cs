@@ -20,8 +20,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Registration;
 /// URIs (OpenID Connect Core 1.0 §8.1). The fetch is guarded against server-side request forgery: the URI must be
 /// <c>https</c>, its host must satisfy the optional <c>sector_identifier_uri_allowed_hosts</c> allow-list, the
 /// connection is pinned away from private/loopback/link-local addresses by
-/// <see cref="NCode.Identity.OpenId.Authentication.OutboundHttp.DefaultOutboundHttpForgeryGuard"/>, redirects are not followed, and
-/// both a wall-clock timeout and a response size cap bound the request.
+/// <see cref="NCode.Identity.OpenId.Authentication.OutboundHttp.DefaultOutboundHttpForgeryGuard"/>, redirects are not
+/// followed, and both a wall-clock timeout and a response size cap bound the request.
 /// </summary>
 internal class DefaultSectorIdentifierValidator(
     ILogger<DefaultSectorIdentifierValidator> logger,

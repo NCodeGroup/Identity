@@ -8,8 +8,7 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// A stub <see cref="HttpMessageHandler"/> that serves a caller-supplied binary body for every request, used to stand
-/// in for a certificate's CRL distribution point without a real network connection (which the SSRF guard would
-/// refuse).
+/// in for a certificate's CRL distribution point without a real network connection (which the SSRF guard would refuse).
 /// </summary>
 internal sealed class StubBinaryHttpMessageHandler(Func<HttpRequestMessage, byte[]> responder)
     : HttpMessageHandler

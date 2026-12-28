@@ -7,8 +7,8 @@ namespace NCode.Identity.OpenId.Client.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.OpenId.Client</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>18000</c>–<c>18999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier.
+/// This package reserves the <c>18000</c>–<c>18999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier.
 /// </remarks>
 internal static class EventIds
 {

@@ -20,9 +20,9 @@ public abstract class OpenIdConfidentialClient : OpenIdClient
     public abstract string AuthenticationMethod { get; }
 
     /// <summary>
-    /// Gets the identifier of the registered credential the client authenticated with: the key identifier of the key
-    /// or certificate it proved possession of, or of the shared secret it presented; or <c>null</c> when that
-    /// credential has no identifier, such as a key without a <c>kid</c> published at the client's <c>jwks_uri</c>.
+    /// Gets the identifier of the registered credential the client authenticated with: the key identifier of the key or
+    /// certificate it proved possession of, or of the shared secret it presented; or <c>null</c> when that credential
+    /// has no identifier, such as a key without a <c>kid</c> published at the client's <c>jwks_uri</c>.
     /// </summary>
     public abstract string? CredentialId { get; }
 

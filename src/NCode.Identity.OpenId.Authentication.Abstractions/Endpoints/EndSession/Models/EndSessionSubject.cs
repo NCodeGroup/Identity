@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
 /// be resolved.</param>
 /// <param name="SessionId">The opaque session identifier (<c>sid</c>) being terminated, or <see langword="null"/> when
 /// it could not be resolved.</param>
-/// <param name="ClientId">The identifier of the relying party that requested the logout, or <see langword="null"/>.</param>
+/// <param name="ClientId">The identifier of the relying party that requested the logout, or
+/// <see langword="null"/>.</param>
 /// <param name="ParticipatingClientIds">The relying parties that participated in the session and are therefore
 /// candidates for back-channel logout notification.</param>
 /// <param name="RequiresConfirmation">Whether the end-user must confirm the logout: an OP login is present and the

@@ -481,8 +481,8 @@ internal class TenantImportApiEndpointHandler(
         }
 
         // Every provider is found before any key is retagged, so a key that this cell cannot retag refuses the import
-        // while no key has changed, and so does a key outside the location this cell's provider uses, which this
-        // cell's sweep would never list.
+        // while no key has changed, and so does a key outside the location this cell's provider uses, which this cell's
+        // sweep would never list.
         var providers = new List<(IRemoteKeyProvider Provider, string KeyId)>(remoteKeys.Count);
         foreach (var remoteKey in remoteKeys)
         {
@@ -643,8 +643,8 @@ internal class TenantImportApiEndpointHandler(
     }
 
     // Puts the retagged remote keys back under the source cell's tag, so that this cell's sweep does not destroy keys
-    // that the source cell still holds, then removes what the import wrote. Callers pass a token that is not
-    // cancelled, so the cleanup runs to completion whatever the request's cancellation.
+    // that the source cell still holds, then removes what the import wrote. Callers pass a token that is not cancelled,
+    // so the cleanup runs to completion whatever the request's cancellation.
     private async ValueTask RollbackAsync(
         string tenantId,
         string sourceCell,
@@ -694,8 +694,8 @@ internal class TenantImportApiEndpointHandler(
     }
 
     // The export seals every package to a transfer key with ECDH-ES+A256KW and A256GCM, so a package whose protected
-    // header names anything else is refused before the transfer key decrypts it: a key management algorithm that
-    // does not fit the transfer key would only fail.
+    // header names anything else is refused before the transfer key decrypts it: a key management algorithm that does
+    // not fit the transfer key would only fail.
     private static bool IsSealedToTransferKey(JoseToken token)
     {
         var alg = token.Header.GetStringOrNull(JoseClaimNames.Header.Alg);

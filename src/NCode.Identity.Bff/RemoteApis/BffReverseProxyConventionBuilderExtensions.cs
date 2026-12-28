@@ -13,13 +13,14 @@ namespace NCode.Identity.Bff.RemoteApis;
 [PublicAPI]
 public static class BffReverseProxyConventionBuilderExtensions
 {
-    /// <param name="builder">The <see cref="ReverseProxyConventionBuilder"/> that <c>MapReverseProxy()</c> returned.</param>
+    /// <param name="builder">The <see cref="ReverseProxyConventionBuilder"/> that <c>MapReverseProxy()</c>
+    /// returned.</param>
     extension(ReverseProxyConventionBuilder builder)
     {
         /// <summary>
         /// Marks each YARP route whose metadata names a <see cref="BffReverseProxyMetadataKeys.TokenRequirement"/> as a
-        /// BFF API, as <c>AsBffApi()</c> does, so that it requires a BFF session and the anti-forgery header. Other routes
-        /// are left as they are. Each YARP route whose metadata names a
+        /// BFF API, as <c>AsBffApi()</c> does, so that it requires a BFF session and the anti-forgery header. Other
+        /// routes are left as they are. Each YARP route whose metadata names a
         /// <see cref="BffReverseProxyMetadataKeys.Frontend"/> is limited to that frontend, as
         /// <c>RequireBffFrontend(...)</c> does, whether or not it is a remote API; a route without one serves every
         /// frontend.

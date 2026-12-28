@@ -83,13 +83,16 @@ internal class BffSessionResolver(
     }
 
     /// <summary>
-    /// Loads and validates the session of a handle, ends it when it belongs to another client, has expired or a validator refuses it, and slides
-    /// it from <paramref name="activityAt"/>. It never touches cookies or request features.
+    /// Loads and validates the session of a handle, ends it when it belongs to another client, has expired or a
+    /// validator refuses it, and slides it from <paramref name="activityAt"/>. It never touches cookies or request
+    /// features.
     /// </summary>
     /// <param name="frontend">The frontend that the session must belong to.</param>
     /// <param name="handle">The session handle.</param>
-    /// <param name="httpContext">The request that resolved the session, or <see langword="null"/> when a connection revalidates it.</param>
-    /// <param name="activityAt">The time of the activity that slides the session, or <see langword="null"/> to not slide it.</param>
+    /// <param name="httpContext">The request that resolved the session, or <see langword="null"/> when a connection
+    /// revalidates it.</param>
+    /// <param name="activityAt">The time of the activity that slides the session, or <see langword="null"/> to not
+    /// slide it.</param>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>The valid session, or <see langword="null"/> when there is none.</returns>
     public virtual async ValueTask<BffSessionState?> ValidateAsync(

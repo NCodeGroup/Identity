@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 /// <summary>
 /// Represents an entity framework data contract for a client grant (in Auth0 terms): a client's authorization to a
 /// <see cref="ResourceServerEntity"/> with a set of granted scopes. The granted scope values are stored as a JSON
-/// array; their validity is enforced at write time and intersected with the resource server's current scopes at
-/// read time. The complimentary DTO for this entity is <c>PersistedClientGrant</c>.
+/// array; their validity is enforced at write time and intersected with the resource server's current scopes at read
+/// time. The complimentary DTO for this entity is <c>PersistedClientGrant</c>.
 /// </summary>
 [Index(nameof(TenantId), nameof(ClientId), nameof(ResourceServerId), IsUnique = true)]
 public sealed class ClientGrantEntity : ISupportTenantEntity, ISupportConcurrencyToken
@@ -32,8 +32,8 @@ public sealed class ClientGrantEntity : ISupportTenantEntity, ISupportConcurrenc
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

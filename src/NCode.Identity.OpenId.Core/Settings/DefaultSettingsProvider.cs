@@ -6,21 +6,21 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Provides the built-in, off-the-shelf baseline for the <c>*_supported</c> platform settings so that a host
-/// which configures nothing still gets a sensible, spec-compliant baseline. Registered by default and
-/// replaceable/extendable by hosts.
+/// Provides the built-in, off-the-shelf baseline for the <c>*_supported</c> platform settings so that a host which
+/// configures nothing still gets a sensible, spec-compliant baseline. Registered by default and replaceable/extendable
+/// by hosts.
 /// </summary>
 internal sealed class DefaultSettingsProvider : IDefaultSettingsProvider
 {
     /// <inheritdoc />
     public void Configure(ISettingCollection settings)
     {
-        // Secure-by-default: implicit/hybrid and client_credentials/password are intentionally not advertised.
-        // The implicit/hybrid capability still exists; an operator re-enables it by widening this setting (and
-        // response_types_supported) via configuration (RFC 9700 / OAuth 2.1 direction — no implicit/hybrid).
-        // An operator enables client_credentials or another registered grant by listing it in grant_types_enabled,
-        // which adds it to this list.
-        // A hybrid flow uses both 'authorization_code' and 'implicit' (OpenID Connect Registration §2).
+        // Secure-by-default: implicit/hybrid and client_credentials/password are intentionally not advertised. The
+        // implicit/hybrid capability still exists; an operator re-enables it by widening this setting (and
+        // response_types_supported) via configuration (RFC 9700 / OAuth 2.1 direction — no implicit/hybrid). An
+        // operator enables client_credentials or another registered grant by listing it in grant_types_enabled, which
+        // adds it to this list. A hybrid flow uses both 'authorization_code' and 'implicit' (OpenID Connect
+        // Registration §2).
         settings.Set(
             OpenIdSettingKeys.GrantTypesSupported,
             [

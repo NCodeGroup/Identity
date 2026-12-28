@@ -25,9 +25,8 @@ public interface ILocalAccountStore : IStore
     /// The store generates the account's security stamp.
     /// </summary>
     /// <param name="account">The <see cref="PersistedLocalAccount"/> to add.</param>
-    /// <param name="password">The UTF-8 bytes of the account's initial password as submitted, carried in a
-    /// caller-owned buffer so the sensitive material can be zeroed after use; or <c>null</c> for a passwordless
-    /// account.</param>
+    /// <param name="password">The UTF-8 bytes of the account's initial password as submitted, carried in a caller-owned
+    /// buffer so the sensitive material can be zeroed after use; or <c>null</c> for a passwordless account.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask AddAsync(

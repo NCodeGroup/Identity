@@ -11,13 +11,15 @@ using NCode.Identity.OpenId.Messages.Parsers;
 namespace NCode.Identity.OpenId.Authentication.Messages.Parameters;
 
 /// <summary>
-/// Contains constants for various <see cref="OpenIdAuthenticationParameters"/> used by <c>OAuth</c> and <c>OpenID Connect</c> messages.
+/// Contains constants for various <see cref="OpenIdAuthenticationParameters"/> used by <c>OAuth</c> and
+/// <c>OpenID Connect</c> messages.
 /// </summary>
 [PublicAPI]
 public static class OpenIdAuthenticationParameters
 {
     /// <summary>
-    /// Gets the <see cref="KnownParameter"/> for the <c>claims</c> message parameter which parsers <see cref="StringValues"/> into an <see cref="IRequestClaims"/> result.
+    /// Gets the <see cref="KnownParameter"/> for the <c>claims</c> message parameter which parsers
+    /// <see cref="StringValues"/> into an <see cref="IRequestClaims"/> result.
     /// </summary>
     public static KnownParameter<IRequestClaims> Claims { get; } =
         new(OpenIdProtocol.Parameters.Claims, AuthenticationParameterParsers.RequestClaims)
@@ -26,7 +28,8 @@ public static class OpenIdAuthenticationParameters
         };
 
     /// <summary>
-    /// Gets the <see cref="KnownParameter"/> for the <c>$request_object_source</c> message parameter which parsers <see cref="StringValues"/> into an <see cref="RequestObjectSource"/> result.
+    /// Gets the <see cref="KnownParameter"/> for the <c>$request_object_source</c> message parameter which parsers
+    /// <see cref="StringValues"/> into an <see cref="RequestObjectSource"/> result.
     /// </summary>
     public static KnownParameter<RequestObjectSource> RequestObjectSource { get; } =
         new(

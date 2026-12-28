@@ -7,20 +7,20 @@
 ## Context
 
 Management authority is a role assignment at a node of the platform, team and tenant hierarchy
-([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)).
-The management console lists who holds a role at a node and offers to grant and revoke it, and it must show a caller
-the places where the caller holds a role. The forces:
+([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)). The
+management console lists who holds a role at a node and offers to grant and revoke it, and it must show a caller the
+places where the caller holds a role. The forces:
 
 - Four kinds of node keep an owners list and two keep an administrators list. Handlers that each repeat the grant and
   revoke logic diverge in their statuses, their audit records and their refusals.
-- Whether the caller may grant or revoke depends on the caller. Owners of a node are changed with `Update` at the
-  node, administrators with `Create`, and the owners of a client are also refused for a client the host manages and for
-  a caller without custody of a machine client. A console that offers grant and revoke to every caller learns that the
+- Whether the caller may grant or revoke depends on the caller. Owners of a node are changed with `Update` at the node,
+  administrators with `Create`, and the owners of a client are also refused for a client the host manages and for a
+  caller without custody of a machine client. A console that offers grant and revoke to every caller learns that the
   caller may not use them only from the `403`.
-- Authority is granted and removed by assignments, so the changes belong in the audit trail, whichever route or
-  handler makes them.
-- A caller holds roles at many nodes, and the token names no team or tenant. The console needs a way to ask which
-  teams and tenants the caller reaches.
+- Authority is granted and removed by assignments, so the changes belong in the audit trail, whichever route or handler
+  makes them.
+- A caller holds roles at many nodes, and the token names no team or tenant. The console needs a way to ask which teams
+  and tenants the caller reaches.
 - Computing any of this in the browser would duplicate the server's rules and drift from them.
 - A role list names its principals by opaque identifier. The principals that hold management roles are control-plane
   principals, whose local accounts and machine clients live in the control-plane cell, while a tenant's list may be
@@ -29,13 +29,13 @@ the places where the caller holds a role. The forces:
 
 ## Decision
 
-**Every role list uses the same role-neutral contracts and one grant and revoke flow; each grant and revoke is
-audited; and a caller reads its own assignments, teams and tenants from `GET /api/me`.**
+**Every role list uses the same role-neutral contracts and one grant and revoke flow; each grant and revoke is audited;
+and a caller reads its own assignments, teams and tenants from `GET /api/me`.**
 
 ### Routes and contracts
 
-1. **The role lists are `…/owners` on a team, tenant, client and resource server and `…/admins` on a team, a tenant
-   and a cell** (the cell's is `/api/cell/admins`, see ADR-1536). `GET` reads the list, `POST` grants and `DELETE
+1. **The role lists are `…/owners` on a team, tenant, client and resource server and `…/admins` on a team, a tenant and
+   a cell** (the cell's is `/api/cell/admins`, see ADR-1536). `GET` reads the list, `POST` grants and `DELETE
    …/{principalId}` revokes.
 2. **The contracts name no role and no owner.** `GET` answers `RoleListResource { items, canChange }`. An item, and the
    answer to a grant, is `RoleHolderResource { assignmentId, principalId, roleName, principal }`, where `principal` is a
@@ -108,11 +108,11 @@ audited; and a caller reads its own assignments, teams and tenants from `GET /ap
 12. **A grant fails closed.** A `userName` resolves through the directory after the flow authorizes and the resource
     exists, and a name or a `principalId` that the control plane does not know answers `400` without echoing it, so a
     mistyped identifier never creates an assignment that no principal holds, and only a caller with grant authority at a
-    node can probe a username. The exception is a directory that does not describe every control-plane principal, as
-    a workload cell's does not (`IControlPlanePrincipalDirectory.DescribesEveryPrincipal`): it grants a `principalId`
-    it cannot describe without an existence check, and a `userName` it cannot resolve still answers `400`. A control
-    plane that fails or is unreachable is a `DirectoryUnavailableException`, which the management endpoints answer
-    `503`, for a list and for a grant, and a name is never guessed.
+    node can probe a username. The exception is a directory that does not describe every control-plane principal, as a
+    workload cell's does not (`IControlPlanePrincipalDirectory.DescribesEveryPrincipal`): it grants a `principalId` it
+    cannot describe without an existence check, and a `userName` it cannot resolve still answers `400`. A control plane
+    that fails or is unreachable is a `DirectoryUnavailableException`, which the management endpoints answer `503`, for
+    a list and for a grant, and a name is never guessed.
 
 ### Audit
 
@@ -124,37 +124,37 @@ audited; and a caller reads its own assignments, teams and tenants from `GET /ap
     holder's summary is not recorded.
 14. **The event's tenant is the assignment's**, the control-plane tenant for a team node, and its actor is the acting
     administrator or client.
-15. **The endpoint handler records the event after the commit**, for the owners and admins routes, the creator's
-    `Owner` assignment and a new team's `TeamAdmin` assignment. Assignments removed with their node are covered by the
-    node's own `deleted` event.
+15. **The endpoint handler records the event after the commit**, for the owners and admins routes, the creator's `Owner`
+    assignment and a new team's `TeamAdmin` assignment. Assignments removed with their node are covered by the node's
+    own `deleted` event.
 
 ### The caller's own assignments
 
 16. **`GET /api/me` returns `CallerResource`.** `principalId` is null when none resolves, `isPlatformAdministrator` is
-    true when the caller holds `Operations.Read` at the platform node, and `assignments` are
-    `RoleAssignmentResource` items. How the endpoint authenticates the caller is
+    true when the caller holds `Operations.Read` at the platform node, and `assignments` are `RoleAssignmentResource`
+    items. How the endpoint authenticates the caller is
     [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)'s.
 17. **`GET /api/me/teams` and `GET /api/me/tenants`** each return one `CollectionResource` page of the teams or tenants
     where the caller holds any assignment, ordered by identifier. The tenants are returned without `environment`.
-18. **Authority stays per request.** The token names no team or tenant, so one token spans every place the caller
-    holds a role, and a grant or a revocation applies on the next request.
+18. **Authority stays per request.** The token names no team or tenant, so one token spans every place the caller holds
+    a role, and a grant or a revocation applies on the next request.
 
 ### The console
 
 19. **The console shows grant and revoke only when `canChange` is true**, and refetches every role list after any role
     change. It shows each holder by its display name and username, or by the principal id when `principal` is null, and
     its grant form takes a username or a principal id.
-20. **The console opens on `/home`, and its tenant lists tell the cells apart.** `/home` lists "Open the platform" for
-    a platform administrator and the caller's teams and tenants, names each cell that did not answer, and opens a sole
-    destination directly, replacing the history entry, only when every cell answered. `/home` is not a management
-    scope. Two cells list one tenant while it moves between them
+20. **The console opens on `/home`, and its tenant lists tell the cells apart.** `/home` lists "Open the platform" for a
+    platform administrator and the caller's teams and tenants, names each cell that did not answer, and opens a sole
+    destination directly, replacing the history entry, only when every cell answered. `/home` is not a management scope.
+    Two cells list one tenant while it moves between them
     ([ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)), so the
-    home, the team's tenant list and the promotion dialog key each row and option by its cell and its tenant
-    identifier, and a row's Open, Edit and Delete act on the copy in its own cell. The tenant page's Move keeps a
-    failed move when its dialog closes, offers Release, which runs only the release, when the export's `409` names in
-    `placedCell` the cell that the global directory already places the tenant in, says that the outcome is unknown
-    when the import's `503` carries `moveOutcome` `unknown`, says when the list of cells is loading or could not be
-    loaded, and opens the tenant in the cell it moved to once the move completes.
+    home, the team's tenant list and the promotion dialog key each row and option by its cell and its tenant identifier,
+    and a row's Open, Edit and Delete act on the copy in its own cell. The tenant page's Move keeps a failed move when
+    its dialog closes, offers Release, which runs only the release, when the export's `409` names in `placedCell` the
+    cell that the global directory already places the tenant in, says that the outcome is unknown when the import's
+    `503` carries `moveOutcome` `unknown`, says when the list of cells is loading or could not be loaded, and opens the
+    tenant in the cell it moved to once the move completes.
 21. **A header Home control returns to `/home`.** A platform route becomes `/home` once the caller is known to lack
     platform authority. Back controls lead to the parent the caller can reach: the platform's team list for a platform
     administrator, a tenant's team for a platform administrator or a role holder there, and otherwise Home. While the
@@ -179,9 +179,8 @@ audited; and a caller reads its own assignments, teams and tenants from `GET /ap
   one per place, with a stale claim after every grant or revocation. Rejected.
 - **Probing endpoints from the console to find where the caller may act.** It costs a request per place and shows a
   `403` as a failure. Rejected.
-- **Chosen:** role-neutral contracts, one grant and revoke flow, `canChange` on the list, holders named from the
-  control plane in the same answer, an audit event recorded after the commit, and `GET /api/me` for the caller's
-  assignments.
+- **Chosen:** role-neutral contracts, one grant and revoke flow, `canChange` on the list, holders named from the control
+  plane in the same answer, an audit event recorded after the commit, and `GET /api/me` for the caller's assignments.
 
 ## Consequences
 
@@ -189,13 +188,14 @@ audited; and a caller reads its own assignments, teams and tenants from `GET /ap
 - The console never shows an action the caller's `403` would refuse, except where the principal named decides, as the
   last-owner `409` does.
 - Every change to who holds authority has an audit record with its node and its principal, whichever route made it.
-- A role list names every holder from one request, whichever cell serves it, and a grant names its principal by
-  username or identifier. A control plane that cannot answer makes the list and the grant answer `503`.
+- A role list names every holder from one request, whichever cell serves it, and a grant names its principal by username
+  or identifier. A control plane that cannot answer makes the list and the grant answer `503`.
 - A caller sees every team and tenant where it holds a role from one token, and a grant or revocation shows on its next
   request.
 - The `canChange` answer can disagree with a later request only when the caller's authority changes between them, and
   the request is then refused as usual.
-- Any role change invalidates every role list the console holds, because the caller's authority over any list can change.
+- Any role change invalidates every role list the console holds, because the caller's authority over any list can
+  change.
 
 ## References
 
@@ -209,8 +209,8 @@ audited; and a caller reads its own assignments, teams and tenants from `GET /ap
   reader learns which limits it may change.
 - [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   authorization at the node before the read.
-- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): custody of a machine
-  client.
+- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): custody of a
+  machine client.
 - [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md): the audit record shape.
 - [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
   how the management API authenticates a caller.

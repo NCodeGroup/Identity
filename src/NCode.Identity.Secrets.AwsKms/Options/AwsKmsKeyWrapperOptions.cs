@@ -7,8 +7,8 @@ using NCode.Identity.Secrets.Options;
 namespace NCode.Identity.Secrets.AwsKms.Options;
 
 /// <summary>
-/// Contains the options for the AWS Key Management Service key wrapper, bound from the
-/// <see cref="DefaultSectionName"/> configuration section.
+/// Contains the options for the AWS Key Management Service key wrapper, bound from the <see cref="DefaultSectionName"/>
+/// configuration section.
 /// </summary>
 // See ADR-1235.
 [PublicAPI]

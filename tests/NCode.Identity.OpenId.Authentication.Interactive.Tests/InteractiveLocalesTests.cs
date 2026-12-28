@@ -8,8 +8,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
 /// <summary>
-/// The locales the surface ships: the data <see cref="InteractiveLocales"/> declares, which the renderer tests leave
-/// to this class by rendering locales of their own.
+/// The locales the surface ships: the data <see cref="InteractiveLocales"/> declares, which the renderer tests leave to
+/// this class by rendering locales of their own.
 /// </summary>
 public class InteractiveLocalesTests
 {
@@ -172,9 +172,9 @@ public class InteractiveLocalesTests
     [InlineData("fr")]
     public void Locale_Always_HasItsWordingInTheBundlesCatalog(string languageTag)
     {
-        // The bundle draws the same page over the one the server rendered, so a change to a page's wording in a
-        // shipped locale is made on both sides; the bundle's catalog source is read from the build output, where the
-        // project links it. A sentence that places the application's name is a template literal in the catalog.
+        // The bundle draws the same page over the one the server rendered, so a change to a page's wording in a shipped
+        // locale is made on both sides; the bundle's catalog source is read from the build output, where the project
+        // links it. A sentence that places the application's name is a template literal in the catalog.
         var locale = Assert.Single(
             InteractiveLocales.All,
             candidate => candidate.LanguageTag == languageTag

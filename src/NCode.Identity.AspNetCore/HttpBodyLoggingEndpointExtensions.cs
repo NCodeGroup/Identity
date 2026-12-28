@@ -26,9 +26,9 @@ public static class HttpBodyLoggingEndpointExtensions
             endpoint?.Metadata.GetMetadata<ConfidentialBodyMetadata>() is not null;
 
         /// <summary>
-        /// Gets the body fields that HTTP logging may write for the endpoint: none when no endpoint is selected or
-        /// when the endpoint has confidential bodies, otherwise the request and response bodies that the endpoint
-        /// opts in to.
+        /// Gets the body fields that HTTP logging may write for the endpoint: none when no endpoint is selected or when
+        /// the endpoint has confidential bodies, otherwise the request and response bodies that the endpoint opts in
+        /// to.
         /// </summary>
         public HttpLoggingFields LoggableBodyFields
         {

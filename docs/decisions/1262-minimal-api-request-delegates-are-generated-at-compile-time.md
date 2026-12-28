@@ -46,17 +46,17 @@ the generator checks antiforgery validation.**
   where the time goes.
 - **Pre-generate signing keys for the test hosts.** Rejected: key generation is not the cost.
 - **Generate the delegates at compile time (chosen).** It removes the expression-tree compilation from every host start,
-  in tests and in production alike, for one build switch. Measured on one machine, the integration tests run in about
-  41 s with generated delegates against about 6 minutes with runtime binding, and the local fast Definition of Done
-  takes about 1.5 minutes.
+  in tests and in production alike, for one build switch. Measured on one machine, the integration tests run in about 41
+  s with generated delegates against about 6 minutes with runtime binding, and the local fast Definition of Done takes
+  about 1.5 minutes.
 
 ## Consequences
 
 - Host start and the integration suite skip the expression-tree compilation of about 170 endpoints.
 - A form-bound endpoint costs its project the generator until upstream is fixed, and the guard test is what keeps the
   runtime factory's 400 answer observable.
-- A new project that binds a form must set the opt-out, or its failed-antiforgery posts answer 500; the guard test
-  fails in that case.
+- A new project that binds a form must set the opt-out, or its failed-antiforgery posts answer 500; the guard test fails
+  in that case.
 - Issue [#186](https://github.com/NCodeGroup/Identity/issues/186) tracks re-enabling the generator for the Interactive
   package once `dotnet/aspnetcore`'s generated form binding checks `IAntiforgeryValidationFeature`.
 
@@ -68,7 +68,7 @@ the generator checks antiforgery validation.**
 - [`LocalAccountLifecycleTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/LocalAccountLifecycleTests.cs)
   — the guard test `ChangePassword_WithoutTheAntiforgeryToken_ChangesNothing`.
 - Issue [#186](https://github.com/NCodeGroup/Identity/issues/186).
-- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md) — the endpoint-group mechanism that
-  maps the endpoints.
+- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md)
+  — the endpoint-group mechanism that maps the endpoints.
 - `dotnet/aspnetcore` `release/10.0`: `RequestDelegateGeneratorSources` (`TryResolveFormAsync`) and
   `RequestDelegateFactory`.

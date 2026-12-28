@@ -15,8 +15,8 @@ public readonly record struct CreateSessionRequest
 {
     /// <summary>
     /// Gets the subject the session belongs to: the stable, server-owned principal identifier resolved for the
-    /// end-user, not the raw upstream/local subject. The session, and every grant issued under it, key on
-    /// this single value so the same user is referenced consistently regardless of how they authenticated.
+    /// end-user, not the raw upstream/local subject. The session, and every grant issued under it, key on this single
+    /// value so the same user is referenced consistently regardless of how they authenticated.
     /// </summary>
     // See ADR-1035.
     public required string SubjectId { get; init; }
@@ -51,8 +51,8 @@ public readonly record struct CreateSessionRequest
     public required TimeSpan AbsoluteLifetime { get; init; }
 
     /// <summary>
-    /// Gets the sliding inactivity window after which the session ends if it is not used. It is positive and is
-    /// stamped onto the session so the idle policy is later enforced without re-reading host configuration.
+    /// Gets the sliding inactivity window after which the session ends if it is not used. It is positive and is stamped
+    /// onto the session so the idle policy is later enforced without re-reading host configuration.
     /// </summary>
     public required TimeSpan IdleTimeout { get; init; }
 

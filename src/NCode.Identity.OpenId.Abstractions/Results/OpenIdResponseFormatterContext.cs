@@ -9,10 +9,10 @@ namespace NCode.Identity.OpenId.Results;
 
 /// <summary>
 /// Describes a negotiated write handed to an <see cref="IOpenIdResponseFormatter"/>: the request's
-/// <see cref="HttpContext"/>, the <see cref="IOpenIdResponse"/> being written, the negotiated
-/// <see cref="MediaType"/> the formatter should emit (one of its <see cref="IOpenIdResponseFormatter.MediaTypes"/>),
-/// and the <see cref="StatusCode"/> resolved from the response. New inputs are added as init-only members so the
-/// seam evolves without a breaking signature change.
+/// <see cref="HttpContext"/>, the <see cref="IOpenIdResponse"/> being written, the negotiated <see cref="MediaType"/>
+/// the formatter should emit (one of its <see cref="IOpenIdResponseFormatter.MediaTypes"/>), and the
+/// <see cref="StatusCode"/> resolved from the response. New inputs are added as init-only members so the seam evolves
+/// without a breaking signature change.
 /// </summary>
 [PublicAPI]
 public readonly record struct OpenIdResponseFormatterContext

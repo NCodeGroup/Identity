@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// <summary>
 /// Decodes the mutual-TLS client certificate a reverse proxy, load balancer, or service mesh forwards in a request
 /// header, for one named format. Decoders are a strategy collection resolved by <see cref="Format"/>: the default
-/// <see cref="IClientCertificateResolver"/> uses the one named by <see cref="MutualTlsForwardingOptions.Format"/>, and a
-/// package supports another proxy's encoding by registering a decoder for it. Two decoders never share a format name.
+/// <see cref="IClientCertificateResolver"/> uses the one named by <see cref="MutualTlsForwardingOptions.Format"/>, and
+/// a package supports another proxy's encoding by registering a decoder for it. Two decoders never share a format name.
 /// </summary>
 [PublicAPI]
 public interface IClientCertificateHeaderDecoder
@@ -29,7 +29,8 @@ public interface IClientCertificateHeaderDecoder
     /// <param name="headerValue">The non-empty value of the forwarded header.</param>
     /// <param name="certificate">When this method returns <see langword="true"/>, the decoded
     /// <see cref="PresentedClientCertificate"/>; otherwise, <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when the value conforms to the format; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value conforms to the format; otherwise,
+    /// <see langword="false"/>.</returns>
     bool TryDecode(
         string headerValue,
         [NotNullWhen(true)] out PresentedClientCertificate? certificate

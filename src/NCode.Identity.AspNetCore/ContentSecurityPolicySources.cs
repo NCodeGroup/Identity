@@ -46,7 +46,8 @@ public static class ContentSecurityPolicySources
     /// <summary>
     /// Creates the <c>'sha256-...'</c> source that allows exactly one inline script.
     /// </summary>
-    /// <param name="script">The text between the <c>script</c> element's tags, which the browser hashes as UTF-8.</param>
+    /// <param name="script">The text between the <c>script</c> element's tags, which the browser hashes as
+    /// UTF-8.</param>
     /// <returns>The hash source.</returns>
     public static string Sha256(string script)
     {
@@ -101,7 +102,8 @@ public static class ContentSecurityPolicySources
     /// list it.
     /// </summary>
     /// <param name="sources">The directive's sources, which the method appends to.</param>
-    /// <param name="uri">The absolute URI whose origin the source allows; the method does nothing for <see langword="null"/>.</param>
+    /// <param name="uri">The absolute URI whose origin the source allows; the method does nothing for
+    /// <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">The URI is not absolute.</exception>
     public static void AddOrigin(ICollection<string> sources, Uri? uri)
     {

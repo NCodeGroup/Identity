@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
 /// Carries the shared state for seeding a tenant: the tenant being seeded, the plane it belongs to, the unit of work
-/// that every seed contributor enlists in so the whole seed commits atomically, and the steps that follow its commit.
-/// A tenant is seeded every time the server materializes it, so contributors are idempotent: they check for their data
+/// that every seed contributor enlists in so the whole seed commits atomically, and the steps that follow its commit. A
+/// tenant is seeded every time the server materializes it, so contributors are idempotent: they check for their data
 /// before writing it.
 /// </summary>
 [PublicAPI]

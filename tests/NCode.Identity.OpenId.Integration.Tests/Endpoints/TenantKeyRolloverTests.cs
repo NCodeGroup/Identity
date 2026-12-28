@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 /// <summary>
 /// Drives a host configured the way production runs it, no developer keys, through a key rollover: a provisioned key
 /// that nears its retirement gets a successor published ahead of the hand-over and keeps signing until then, and an
-/// expired key leaves the key set and is replaced. The management API shows every key's lifecycle, and the audit
-/// trail records what the server changed.
+/// expired key leaves the key set and is replaced. The management API shows every key's lifecycle, and the audit trail
+/// records what the server changed.
 /// </summary>
 public class TenantKeyRolloverTests
 {
@@ -106,8 +106,8 @@ public class TenantKeyRolloverTests
         var es256 = Assert.Single(provisioned, secret => secret.Algorithm == "ES256");
 
         // The key's whole lifecycle collapses onto its creation, which lies in the past, so it has expired: the seed
-        // that follows the change removes it, since the server generated it, and generates a replacement that
-        // activates at once.
+        // that follows the change removes it, since the server generated it, and generates a replacement that activates
+        // at once.
         await UpdateLifecycleAsync(
             administrator,
             es256,

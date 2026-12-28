@@ -9,8 +9,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.DataContracts;
 
 /// <summary>
-/// Contains the data for a persisted client grant (in Auth0 terms): a client's authorization to a resource server
-/// with a set of granted scopes.
+/// Contains the data for a persisted client grant (in Auth0 terms): a client's authorization to a resource server with
+/// a set of granted scopes.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

@@ -73,8 +73,8 @@ public class BootstrapAdminApplicationFactory(
     ) => TokenRequest.CreateClientAsync(this, cancellationToken);
 
     /// <summary>
-    /// Creates an <see cref="HttpClient"/> that calls the management API as the bootstrap administrator, obtaining
-    /// its token from the given token endpoint.
+    /// Creates an <see cref="HttpClient"/> that calls the management API as the bootstrap administrator, obtaining its
+    /// token from the given token endpoint.
     /// </summary>
     /// <param name="tokenPath">The path of the token endpoint.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>

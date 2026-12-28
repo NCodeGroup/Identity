@@ -7,8 +7,8 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 
 /// <summary>
-/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization request after combining
-/// values from the request message (query or form) and the request (JAR) object.
+/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization request after combining values
+/// from the request message (query or form) and the request (JAR) object.
 /// </summary>
 [PublicAPI]
 public interface IAuthorizationRequest
@@ -21,12 +21,12 @@ public interface IAuthorizationRequest
     /// </summary>
     /// <remarks>
     /// This is deliberately a settable member even though the OAuth/OIDC parameters on this interface are read-only
-    /// projections unioned from the request message and the JAR request object. It is <b>not</b> a wire parameter: it is
-    /// <b>server-applied runtime state</b> — set to <see langword="true"/> by the continuation provider when it resumes
-    /// a parked request, rather than parsed from the request — and is serialized with the request so the flag survives
-    /// the parked-continuation round-trip. The authorization endpoint reads it to avoid re-triggering an interactive
-    /// step it has already performed (for example, not re-forcing <c>prompt=consent</c> on the pass that resumes right
-    /// after the end-user completed the consent screen).
+    /// projections unioned from the request message and the JAR request object. It is <b>not</b> a wire parameter: it
+    /// is <b>server-applied runtime state</b> — set to <see langword="true"/> by the continuation provider when it
+    /// resumes a parked request, rather than parsed from the request — and is serialized with the request so the flag
+    /// survives the parked-continuation round-trip. The authorization endpoint reads it to avoid re-triggering an
+    /// interactive step it has already performed (for example, not re-forcing <c>prompt=consent</c> on the pass that
+    /// resumes right after the end-user completed the consent screen).
     /// </remarks>
     bool IsContinuation { get; set; }
 
@@ -37,8 +37,8 @@ public interface IAuthorizationRequest
     /// <remarks>
     /// This is deliberately a settable member even though the OAuth/OIDC parameters on this interface are read-only
     /// projections unioned from the request message and the JAR request object. It is <b>not</b> a wire parameter: like
-    /// <see cref="IsContinuation"/>, it is <b>server-applied runtime state</b> — set by the authorization endpoint after
-    /// a granular consent decision rather than parsed from the request — and is serialized with the request so it
+    /// <see cref="IsContinuation"/>, it is <b>server-applied runtime state</b> — set by the authorization endpoint
+    /// after a granular consent decision rather than parsed from the request — and is serialized with the request so it
     /// survives the authorization-code round-trip to the token endpoint. It is the single down-scoping enforcement
     /// point: when set, it <b>overrides <see cref="Scopes"/></b>, so every consumer (authorization-ticket creation, the
     /// persisted authorization code, and the token-endpoint scope validation) observes only the consented scopes and a
@@ -53,8 +53,8 @@ public interface IAuthorizationRequest
     IAuthorizationRequestMessage OriginalRequestMessage { get; }
 
     /// <summary>
-    /// Gets the <see cref="IAuthorizationRequestObject"/> which represents the OAuth request object. May be
-    /// <c>null</c> when the request message didn't specify the <c>request</c> or <c>request_uri</c> parameters.
+    /// Gets the <see cref="IAuthorizationRequestObject"/> which represents the OAuth request object. May be <c>null</c>
+    /// when the request message didn't specify the <c>request</c> or <c>request_uri</c> parameters.
     /// </summary>
     IAuthorizationRequestObject? OriginalRequestObject { get; }
 
@@ -100,8 +100,8 @@ public interface IAuthorizationRequest
     string? CodeVerifier { get; }
 
     /// <summary>
-    /// Gets the <c>dpop_jkt</c> parameter (RFC 9449 §10): the JWK SHA-256 thumbprint the issued authorization code
-    /// (and the tokens exchanged from it) must be bound to.
+    /// Gets the <c>dpop_jkt</c> parameter (RFC 9449 §10): the JWK SHA-256 thumbprint the issued authorization code (and
+    /// the tokens exchanged from it) must be bound to.
     /// </summary>
     string? DPoPJwkThumbprint { get; }
 
@@ -147,8 +147,8 @@ public interface IAuthorizationRequest
     IReadOnlyList<string> Resources { get; }
 
     /// <summary>
-    /// Gets the requested <c>response_mode</c> parameter, or <c>null</c> when none is requested. The effective
-    /// response mode is the handler of the request's <c>AuthorizationResponseDelivery</c>.
+    /// Gets the requested <c>response_mode</c> parameter, or <c>null</c> when none is requested. The effective response
+    /// mode is the handler of the request's <c>AuthorizationResponseDelivery</c>.
     /// </summary>
     string? ResponseMode { get; }
 

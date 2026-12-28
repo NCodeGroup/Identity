@@ -1,9 +1,9 @@
 import { formatConsoleArgs } from './formatConsoleArgs.js';
 
 /**
- * The console methods whose output means a test hit a defect rather than produced information: a React
- * "not wrapped in act(...)" warning, a missing-key or invalid-prop warning, a jsdom "Not implemented" error, or a
- * failure that production code logged instead of surfacing.
+ * The console methods whose output means a test hit a defect rather than produced information: a React "not wrapped in
+ * act(...)" warning, a missing-key or invalid-prop warning, a jsdom "Not implemented" error, or a failure that
+ * production code logged instead of surfacing.
  */
 const guardedMethods = ['error', 'warn'] as const;
 
@@ -12,8 +12,8 @@ type GuardedMethod = (typeof guardedMethods)[number];
 /**
  * Output that depends on how loaded the machine is rather than on the code under test: failing on it would fail tests
  * at random, and printing it would only bury real output, so the guard drops it. Keep this list to timing diagnostics:
- * Redux Toolkit's development-mode middleware warns when its immutability or serializability check runs longer than
- * 32 ms, which v8 coverage routinely causes on store-backed tests. The checks' real findings — a mutated or
+ * Redux Toolkit's development-mode middleware warns when its immutability or serializability check runs longer than 32
+ * ms, which v8 coverage routinely causes on store-backed tests. The checks' real findings — a mutated or
  * non-serializable value — are reported through `console.error` and still fail the test.
  */
 const timingDependentWarnings: readonly RegExp[] = [
@@ -38,9 +38,9 @@ export type TestHooks = {
 };
 
 /**
- * Creates a guard over the given console. The recorders are created once and always append to the current recording,
- * so a test that spies on a guarded method and is later restored by `vi.restoreAllMocks()` still records into the
- * active test rather than a stale one.
+ * Creates a guard over the given console. The recorders are created once and always append to the current recording, so
+ * a test that spies on a guarded method and is later restored by `vi.restoreAllMocks()` still records into the active
+ * test rather than a stale one.
  */
 export function createConsoleGuard(target: GuardedConsole = console): ConsoleGuard {
   const originals: Record<GuardedMethod, (...args: unknown[]) => void> = {

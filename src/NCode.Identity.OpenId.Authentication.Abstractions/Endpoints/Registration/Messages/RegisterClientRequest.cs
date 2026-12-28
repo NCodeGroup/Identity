@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Registration.Messages;
 
 /// <summary>
-/// Contains the client metadata submitted to the dynamic client registration endpoint (RFC 7591 §2), used both for
-/// the initial registration request and for a full replacement of an existing registration (RFC 7592).
+/// Contains the client metadata submitted to the dynamic client registration endpoint (RFC 7591 §2), used both for the
+/// initial registration request and for a full replacement of an existing registration (RFC 7592).
 /// </summary>
 [PublicAPI]
 public sealed class RegisterClientRequest
@@ -22,8 +22,8 @@ public sealed class RegisterClientRequest
     public IReadOnlyList<string>? RedirectUris { get; init; }
 
     /// <summary>
-    /// Gets the requested client authentication method for the token endpoint (for example
-    /// <c>client_secret_basic</c>, <c>client_secret_post</c>, or <c>none</c> for a public client).
+    /// Gets the requested client authentication method for the token endpoint (for example <c>client_secret_basic</c>,
+    /// <c>client_secret_post</c>, or <c>none</c> for a public client).
     /// </summary>
     [JsonPropertyName("token_endpoint_auth_method")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -47,8 +47,8 @@ public sealed class RegisterClientRequest
     public IReadOnlyList<string>? ResponseTypes { get; init; }
 
     /// <summary>
-    /// Gets the requested subject identifier type (<c>public</c> or <c>pairwise</c>) the client uses
-    /// (OpenID Connect Core 1.0 §8).
+    /// Gets the requested subject identifier type (<c>public</c> or <c>pairwise</c>) the client uses (OpenID Connect
+    /// Core 1.0 §8).
     /// </summary>
     [JsonPropertyName("subject_type")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -182,8 +182,8 @@ public sealed class RegisterClientRequest
     public JsonElement? Jwks { get; init; }
 
     /// <summary>
-    /// Gets the unique identifier string assigned by the client developer or software publisher, used to
-    /// identify the client software to be registered.
+    /// Gets the unique identifier string assigned by the client developer or software publisher, used to identify the
+    /// client software to be registered.
     /// </summary>
     [JsonPropertyName("software_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -197,49 +197,58 @@ public sealed class RegisterClientRequest
     public string? SoftwareVersion { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> the client requires for signing its ID tokens (OpenID Connect Dynamic Client Registration 1.0 §2); <c>RS256</c> when omitted.
+    /// Gets the JWS <c>alg</c> the client requires for signing its ID tokens (OpenID Connect Dynamic Client
+    /// Registration 1.0 §2); <c>RS256</c> when omitted.
     /// </summary>
     [JsonPropertyName("id_token_signed_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? IdTokenSignedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>alg</c> the client requires for encrypting its ID tokens to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); ID tokens are not encrypted when omitted.
+    /// Gets the JWE <c>alg</c> the client requires for encrypting its ID tokens to its public key (OpenID Connect
+    /// Dynamic Client Registration 1.0 §2); ID tokens are not encrypted when omitted.
     /// </summary>
     [JsonPropertyName("id_token_encrypted_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? IdTokenEncryptedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>enc</c> the client requires for encrypting its ID tokens (OpenID Connect Dynamic Client Registration 1.0 §2); <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="IdTokenEncryptedResponseAlg"/>.
+    /// Gets the JWE <c>enc</c> the client requires for encrypting its ID tokens (OpenID Connect Dynamic Client
+    /// Registration 1.0 §2); <c>A128CBC-HS256</c> when omitted, and allowed only with
+    /// <see cref="IdTokenEncryptedResponseAlg"/>.
     /// </summary>
     [JsonPropertyName("id_token_encrypted_response_enc")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? IdTokenEncryptedResponseEnc { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> the client requires for signing its UserInfo responses (OpenID Connect Dynamic Client Registration 1.0 §2); UserInfo responses are not signed when omitted.
+    /// Gets the JWS <c>alg</c> the client requires for signing its UserInfo responses (OpenID Connect Dynamic Client
+    /// Registration 1.0 §2); UserInfo responses are not signed when omitted.
     /// </summary>
     [JsonPropertyName("userinfo_signed_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UserInfoSignedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>alg</c> the client requires for encrypting its UserInfo responses to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); UserInfo responses are not encrypted when omitted.
+    /// Gets the JWE <c>alg</c> the client requires for encrypting its UserInfo responses to its public key (OpenID
+    /// Connect Dynamic Client Registration 1.0 §2); UserInfo responses are not encrypted when omitted.
     /// </summary>
     [JsonPropertyName("userinfo_encrypted_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UserInfoEncryptedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>enc</c> the client requires for encrypting its UserInfo responses (OpenID Connect Dynamic Client Registration 1.0 §2); <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="UserInfoEncryptedResponseAlg"/>.
+    /// Gets the JWE <c>enc</c> the client requires for encrypting its UserInfo responses (OpenID Connect Dynamic Client
+    /// Registration 1.0 §2); <c>A128CBC-HS256</c> when omitted, and allowed only with
+    /// <see cref="UserInfoEncryptedResponseAlg"/>.
     /// </summary>
     [JsonPropertyName("userinfo_encrypted_response_enc")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UserInfoEncryptedResponseEnc { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> the client requires for signing its JWT introspection responses (RFC 9701 §6); <c>RS256</c> when omitted. Registered only by a client bound to a resource server.
+    /// Gets the JWS <c>alg</c> the client requires for signing its JWT introspection responses (RFC 9701 §6);
+    /// <c>RS256</c> when omitted. Registered only by a client bound to a resource server.
     /// </summary>
     // See ADR-1192.
     [JsonPropertyName("introspection_signed_response_alg")]
@@ -247,7 +256,9 @@ public sealed class RegisterClientRequest
     public string? IntrospectionSignedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>alg</c> the client requires for encrypting its JWT introspection responses to its public key (RFC 9701 §6); introspection responses are not encrypted when omitted. Registered only by a client bound to a resource server.
+    /// Gets the JWE <c>alg</c> the client requires for encrypting its JWT introspection responses to its public key
+    /// (RFC 9701 §6); introspection responses are not encrypted when omitted. Registered only by a client bound to a
+    /// resource server.
     /// </summary>
     // See ADR-1192.
     [JsonPropertyName("introspection_encrypted_response_alg")]
@@ -255,119 +266,138 @@ public sealed class RegisterClientRequest
     public string? IntrospectionEncryptedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>enc</c> the client requires for encrypting its JWT introspection responses (RFC 9701 §6); <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="IntrospectionEncryptedResponseAlg"/>.
+    /// Gets the JWE <c>enc</c> the client requires for encrypting its JWT introspection responses (RFC 9701 §6);
+    /// <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="IntrospectionEncryptedResponseAlg"/>.
     /// </summary>
     [JsonPropertyName("introspection_encrypted_response_enc")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? IntrospectionEncryptedResponseEnc { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> the client requires for signing its JWT-secured authorization responses (JARM §3); <c>RS256</c> when omitted.
+    /// Gets the JWS <c>alg</c> the client requires for signing its JWT-secured authorization responses (JARM §3);
+    /// <c>RS256</c> when omitted.
     /// </summary>
     [JsonPropertyName("authorization_signed_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AuthorizationSignedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>alg</c> the client requires for encrypting its JWT-secured authorization responses to its public key (JARM §3); authorization responses are signed only when omitted.
+    /// Gets the JWE <c>alg</c> the client requires for encrypting its JWT-secured authorization responses to its public
+    /// key (JARM §3); authorization responses are signed only when omitted.
     /// </summary>
     [JsonPropertyName("authorization_encrypted_response_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AuthorizationEncryptedResponseAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>enc</c> the client requires for encrypting its JWT-secured authorization responses (JARM §3); <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="AuthorizationEncryptedResponseAlg"/>.
+    /// Gets the JWE <c>enc</c> the client requires for encrypting its JWT-secured authorization responses (JARM §3);
+    /// <c>A128CBC-HS256</c> when omitted, and allowed only with <see cref="AuthorizationEncryptedResponseAlg"/>.
     /// </summary>
     [JsonPropertyName("authorization_encrypted_response_enc")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AuthorizationEncryptedResponseEnc { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> every request object from the client must be signed with (OpenID Connect Dynamic Client Registration 1.0 §2); any algorithm the server permits when omitted.
+    /// Gets the JWS <c>alg</c> every request object from the client must be signed with (OpenID Connect Dynamic Client
+    /// Registration 1.0 §2); any algorithm the server permits when omitted.
     /// </summary>
     [JsonPropertyName("request_object_signing_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestObjectSigningAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>alg</c> the client uses when it encrypts a request object to the server (OpenID Connect Dynamic Client Registration 1.0 §2); an encrypted request object must use it when registered.
+    /// Gets the JWE <c>alg</c> the client uses when it encrypts a request object to the server (OpenID Connect Dynamic
+    /// Client Registration 1.0 §2); an encrypted request object must use it when registered.
     /// </summary>
     [JsonPropertyName("request_object_encryption_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestObjectEncryptionAlg { get; init; }
 
     /// <summary>
-    /// Gets the JWE <c>enc</c> the client uses when it encrypts a request object to the server (OpenID Connect Dynamic Client Registration 1.0 §2); an encrypted request object must use it when registered.
+    /// Gets the JWE <c>enc</c> the client uses when it encrypts a request object to the server (OpenID Connect Dynamic
+    /// Client Registration 1.0 §2); an encrypted request object must use it when registered.
     /// </summary>
     [JsonPropertyName("request_object_encryption_enc")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestObjectEncryptionEnc { get; init; }
 
     /// <summary>
-    /// Gets the JWS <c>alg</c> the client signs its token endpoint authentication assertions with (OpenID Connect Dynamic Client Registration 1.0 §2); any algorithm the server permits when omitted.
+    /// Gets the JWS <c>alg</c> the client signs its token endpoint authentication assertions with (OpenID Connect
+    /// Dynamic Client Registration 1.0 §2); any algorithm the server permits when omitted.
     /// </summary>
     [JsonPropertyName("token_endpoint_auth_signing_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TokenEndpointAuthSigningAlg { get; init; }
 
     /// <summary>
-    /// Gets the CIBA token delivery mode the client uses: <c>poll</c>, <c>ping</c>, or <c>push</c> (CIBA Core 1.0 §4); <c>poll</c> when omitted.
+    /// Gets the CIBA token delivery mode the client uses: <c>poll</c>, <c>ping</c>, or <c>push</c> (CIBA Core 1.0 §4);
+    /// <c>poll</c> when omitted.
     /// </summary>
     [JsonPropertyName("backchannel_token_delivery_mode")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BackchannelTokenDeliveryMode { get; init; }
 
     /// <summary>
-    /// Gets the HTTPS endpoint the server sends CIBA ping and push notifications to (CIBA Core 1.0 §4); required for the <c>ping</c> and <c>push</c> delivery modes.
+    /// Gets the HTTPS endpoint the server sends CIBA ping and push notifications to (CIBA Core 1.0 §4); required for
+    /// the <c>ping</c> and <c>push</c> delivery modes.
     /// </summary>
     [JsonPropertyName("backchannel_client_notification_endpoint")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BackchannelClientNotificationEndpoint { get; init; }
 
     /// <summary>
-    /// Gets the asymmetric JWS <c>alg</c> every signed CIBA authentication request from the client must use (CIBA Core 1.0 §4); any algorithm the server permits when omitted.
+    /// Gets the asymmetric JWS <c>alg</c> every signed CIBA authentication request from the client must use (CIBA Core
+    /// 1.0 §4); any algorithm the server permits when omitted.
     /// </summary>
     [JsonPropertyName("backchannel_authentication_request_signing_alg")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BackchannelAuthenticationRequestSigningAlg { get; init; }
 
     /// <summary>
-    /// Gets whether the client supports the CIBA <c>user_code</c> parameter (CIBA Core 1.0 §4); <see langword="false"/> when omitted, and <see langword="true"/> only when the server supports it.
+    /// Gets whether the client supports the CIBA <c>user_code</c> parameter (CIBA Core 1.0 §4); <see langword="false"/>
+    /// when omitted, and <see langword="true"/> only when the server supports it.
     /// </summary>
     [JsonPropertyName("backchannel_user_code_parameter")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BackchannelUserCodeParameter { get; init; }
 
     /// <summary>
-    /// Gets the URL the server POSTs a <c>logout_token</c> to when one of the client's sessions ends (OpenID Connect Back-Channel Logout 1.0 §2.2); an absolute https URI without a fragment. No logout token is sent when omitted.
+    /// Gets the URL the server POSTs a <c>logout_token</c> to when one of the client's sessions ends (OpenID Connect
+    /// Back-Channel Logout 1.0 §2.2); an absolute https URI without a fragment. No logout token is sent when omitted.
     /// </summary>
     [JsonPropertyName("backchannel_logout_uri")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BackchannelLogoutUri { get; init; }
 
     /// <summary>
-    /// Gets whether the client requires a <c>sid</c> claim in every <c>logout_token</c> it receives (OpenID Connect Back-Channel Logout 1.0 §2.2); <see langword="false"/> when omitted.
+    /// Gets whether the client requires a <c>sid</c> claim in every <c>logout_token</c> it receives (OpenID Connect
+    /// Back-Channel Logout 1.0 §2.2); <see langword="false"/> when omitted.
     /// </summary>
     [JsonPropertyName("backchannel_logout_session_required")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BackchannelLogoutSessionRequired { get; init; }
 
     /// <summary>
-    /// Gets the URLs the end-session endpoint may redirect the user agent to after logout (OpenID Connect RP-Initiated Logout 1.0 §3.1); absolute URIs without a fragment. No post-logout redirect is permitted when omitted.
+    /// Gets the URLs the end-session endpoint may redirect the user agent to after logout (OpenID Connect RP-Initiated
+    /// Logout 1.0 §3.1); absolute URIs without a fragment. No post-logout redirect is permitted when omitted.
     /// </summary>
     [JsonPropertyName("post_logout_redirect_uris")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? PostLogoutRedirectUris { get; init; }
 
     /// <summary>
-    /// Gets the URL the server renders in an iframe to log the client out (OpenID Connect Front-Channel Logout 1.0 §2); an absolute URI without a fragment whose scheme, host and port are those of a registered redirect URI. The client is not notified through the front channel when omitted.
+    /// Gets the URL the server renders in an iframe to log the client out (OpenID Connect Front-Channel Logout 1.0 §2);
+    /// an absolute URI without a fragment whose scheme, host and port are those of a registered redirect URI. The
+    /// client is not notified through the front channel when omitted.
     /// </summary>
     [JsonPropertyName("frontchannel_logout_uri")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? FrontchannelLogoutUri { get; init; }
 
     /// <summary>
-    /// Gets whether the client requires the <c>iss</c> and <c>sid</c> query parameters on its <c>frontchannel_logout_uri</c> (OpenID Connect Front-Channel Logout 1.0 §2); <see langword="false"/> when omitted.
+    /// Gets whether the client requires the <c>iss</c> and <c>sid</c> query parameters on its
+    /// <c>frontchannel_logout_uri</c> (OpenID Connect Front-Channel Logout 1.0 §2); <see langword="false"/> when
+    /// omitted.
     /// </summary>
     [JsonPropertyName("frontchannel_logout_session_required")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

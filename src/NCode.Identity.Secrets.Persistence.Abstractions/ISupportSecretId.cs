@@ -14,8 +14,8 @@ namespace NCode.Identity.Secrets.Persistence;
 public interface ISupportSecretId
 {
     /// <summary>
-    /// Gets the identifier of the OpenId Secret that this instance belongs to.
-    /// Also known as <c>kid</c> or <c>Key ID</c>.
+    /// Gets the identifier of the OpenId Secret that this instance belongs to. Also known as <c>kid</c> or
+    /// <c>Key ID</c>.
     /// </summary>
     [MaxLength(MaxLengths.ResourceId)]
     string SecretId { get; }

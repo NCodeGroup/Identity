@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Settings;
 
 /// <summary>
-/// Provides the built-in <see cref="SettingRule{TValue}"/> instances used by <see cref="SettingDescriptor{TValue}.Rule"/>
-/// to declare the values a setting accepts beyond its type.
+/// Provides the built-in <see cref="SettingRule{TValue}"/> instances used by
+/// <see cref="SettingDescriptor{TValue}.Rule"/> to declare the values a setting accepts beyond its type.
 /// </summary>
 /// <remarks>
 /// The rules compose: <see cref="Each{TElement}"/> applies a rule to every value of a list setting, and
@@ -29,11 +29,11 @@ public static class SettingRules
         where TValue : notnull => new PredicateSettingRule<TValue>("any value", _ => true);
 
     /// <summary>
-    /// Gets a rule that accepts the values satisfying <paramref name="predicate"/>. The predicate is evaluated each time
-    /// a value is validated, so it can consult state that changes, such as a registered strategy collection.
+    /// Gets a rule that accepts the values satisfying <paramref name="predicate"/>. The predicate is evaluated each
+    /// time a value is validated, so it can consult state that changes, such as a registered strategy collection.
     /// </summary>
-    /// <param name="description">The phrase that describes the accepted values, written to complete the sentence
-    /// "The value must be …" (for example <c>a registered signing algorithm</c>).</param>
+    /// <param name="description">The phrase that describes the accepted values, written to complete the sentence "The
+    /// value must be …" (for example <c>a registered signing algorithm</c>).</param>
     /// <param name="predicate">The predicate that a value must satisfy.</param>
     /// <typeparam name="TValue">The type of the setting's value.</typeparam>
     /// <returns>The <see cref="SettingRule{TValue}"/> instance.</returns>
@@ -110,7 +110,8 @@ public static class SettingRules
     /// <param name="maximum">The largest accepted value.</param>
     /// <typeparam name="TValue">The type of the setting's value.</typeparam>
     /// <returns>The <see cref="SettingRule{TValue}"/> instance.</returns>
-    /// <exception cref="ArgumentException"><paramref name="minimum"/> is greater than <paramref name="maximum"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="minimum"/> is greater than
+    /// <paramref name="maximum"/>.</exception>
     public static SettingRule<TValue> Between<TValue>(TValue minimum, TValue maximum)
         where TValue : notnull, IComparable<TValue>
     {

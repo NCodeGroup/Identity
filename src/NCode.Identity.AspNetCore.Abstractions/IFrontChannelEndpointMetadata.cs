@@ -17,7 +17,7 @@ namespace NCode.Identity.AspNetCore;
 public interface IFrontChannelEndpointMetadata
 {
     /// <summary>
-    /// Gets a value indicating whether the associated endpoint is a front-channel endpoint that no CORS policy applies to.
+    /// Gets a value indicating whether the associated endpoint is a front-channel endpoint that no CORS policy covers.
     /// </summary>
     bool IsFrontChannel { get; }
 }

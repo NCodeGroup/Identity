@@ -7,18 +7,20 @@
 
 ## Context
 
-Resource identifiers are server-generated and opaque ([ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md)), and
+Resource identifiers are server-generated and opaque
+([ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md)), and
 project-template ADR-0123 asks the same of every resource: an identifier is a meaningless anchor for foreign keys and
 audit records, and a caller never chooses one. A tenant's identifier is different, because it is not internal.
 
 - **It is part of the tenant's issuer.** Under path-based tenancy the identifier is the tenant route's segment, and a
-  configured issuer is the tenant's base address as-is,
-  so tenant `acme` is served beneath, and must publish, an issuer ending in `/acme`. The issuer is asserted in every
-  token the tenant mints and configured by every relying party that trusts it, so it is effectively immutable once
-  clients integrate ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+  configured issuer is the tenant's base address as-is, so tenant `acme` is served beneath, and must publish, an issuer
+  ending in `/acme`. The issuer is asserted in every token the tenant mints and configured by every relying party that
+  trusts it, so it is effectively immutable once clients integrate
+  ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 - **It is a name people use.** The management API addresses a tenant by it
-  ([ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)), and the hosted platform names a tenant by the leftmost
-  label of its host ([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
+  ([ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)),
+  and the hosted platform names a tenant by the leftmost label of its host
+  ([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
 - **A server-minted identifier cannot be validated against its issuer.** It exists only inside the create call, so a
   caller cannot know the issuer a path tenant must have until the tenant exists.
 
@@ -41,7 +43,8 @@ Last, relying parties key their trust by the issuer string, not by a database ro
 and issuer, a new tenant could take `acme` and an issuer that relying parties had configured to trust the old tenant,
 and they would accept its tokens. The platform must remember an identity after the tenant that held it is gone, and a
 platform runs many cells, so one cell's memory is not enough: a tenant deleted in one cell must not let another cell
-issue its name. The global directory ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md))
+issue its name. The global directory
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md))
 holds that memory for the whole platform. Auth0 names a tenant by its creator, forbids changing the name and never
 reuses a deleted name.
 
@@ -78,7 +81,8 @@ a retired identifier or issuer is never reissued.**
      its host name is at most 253 characters with labels of 1 to 63, a host the cell can resolve and certify;
    - no other tenant holds the issuer (a conflict);
    - the identifier is not retired, which the tenant directory answers for the whole platform;
-   - the issuer is not retired, unless this tenant gave it up, which the tenant directory answers for the whole platform.
+   - the issuer is not retired, unless this tenant gave it up, which the tenant directory answers for the whole
+     platform.
 
    The control-plane cell asks the tenant directory neither question about its control-plane tenant: the directory
    accepts only the bearer tokens that tenant issues, so it cannot answer before the tenant serves, and the tenant is
@@ -91,7 +95,8 @@ a retired identifier or issuer is never reissued.**
 7. **Every write path uses the seam.**
    - The management validator calls it when a tenant is created and when an update changes the address, answering `400`
      for invalid values before `409` for conflicts. It asks the selection seam a pure question and never resolves a
-     protocol tenant ([ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
+     protocol tenant
+     ([ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
    - Startup options validators share the internal `TenantAddressRules`, because they cannot call the strategies, which
      read the options being validated.
    - A shared validator checks `StrategyCode` and `TenantResolution:Root:TenantId`. Each built-in strategy registers its
@@ -140,9 +145,9 @@ a retired identifier or issuer is never reissued.**
 13. **Lookups.** `ITenantDirectory` answers whether an identifier is retired and who held a retired issuer. Only the
     tenant that gave up an issuer takes it back, and the retired row stays.
 14. **A move does not retire.** A tenant that moves between cells of one region keeps its identifier and its issuer
-    (ADR-1514, a tenant moves between cells of one region through an encrypted export and import). The
-    directory changes the placement, and the source cell deletes the tenant without retiring its identifiers. Across
-    regions a new tenant is created under a new identifier.
+    (ADR-1514, a tenant moves between cells of one region through an encrypted export and import). The directory changes
+    the placement, and the source cell deletes the tenant without retiring its identifiers. Across regions a new tenant
+    is created under a new identifier.
 15. **A required tenant cannot be deleted.** `ITenantStrategy.IsRequiredTenant`, which `ITenantResolver` delegates to,
     names the tenants the deployment needs (the root tenant, which is the static strategy's tenant under that strategy),
     and the management API answers `409` to deleting one, before it checks dependents. A custom strategy names its own.
@@ -162,8 +167,8 @@ a retired identifier or issuer is never reissued.**
   forever.
 - **Create without an issuer, then set it.** Rejected: the tenant exists for a while with no address, and every client
   needs two calls for one intent.
-- **Copy the rules into the management API, or branch on the strategy codes.** Rejected: two copies drift, the API
-  would have to know every strategy, and it closes an open vocabulary
+- **Copy the rules into the management API, or branch on the strategy codes.** Rejected: two copies drift, the API would
+  have to know every strategy, and it closes an open vocabulary
   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 - **Report failures as plain messages.** Rejected: a caller must distinguish a value invalid on its own (`400`) from one
   another tenant holds (`409`).
@@ -207,13 +212,16 @@ a retired identifier or issuer is never reissued.**
 
 ## References
 
-- [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) - opaque identifiers for every other resource.
-- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md) - the issuer as the tenant's identity; the tenant route and the base address.
-- [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md) - the management API's tenant scope.
+- [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) - opaque
+  identifiers for every other resource.
+- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md) - the issuer
+  as the tenant's identity; the tenant route and the base address.
+- [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md):
+  the management API's tenant scope.
 - [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) -
   configuration validated at startup.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) - open vocabularies.
-- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md) -
+- [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
   tenant hostnames.
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) -
   the global directory that reserves identifiers.

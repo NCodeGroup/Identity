@@ -7,14 +7,14 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// Lets an <see cref="IAuditEvent"/> write its own fields into the <c>details</c> object of the audit record,
-/// which is open so each event can carry the fields specific to the operation it audits.
+/// Lets an <see cref="IAuditEvent"/> write its own fields into the <c>details</c> object of the audit record, which is
+/// open so each event can carry the fields specific to the operation it audits.
 /// </summary>
 /// <remarks>
 /// An event writes properties only and never wraps them in <see cref="Utf8JsonWriter.WriteStartObject()"/> and
-/// <see cref="Utf8JsonWriter.WriteEndObject"/>, because the record's writer owns the surrounding object. Property
-/// names are snake_case, like the rest of the record. An event never writes secret material: no raw tokens, client
-/// secrets, key material, or authorization codes.
+/// <see cref="Utf8JsonWriter.WriteEndObject"/>, because the record's writer owns the surrounding object. Property names
+/// are snake_case, like the rest of the record. An event never writes secret material: no raw tokens, client secrets,
+/// key material, or authorization codes.
 /// </remarks>
 [PublicAPI]
 public interface ISupportAuditDetails

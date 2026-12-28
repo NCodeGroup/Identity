@@ -38,9 +38,9 @@ Three forces follow from one unreadable document:
 
 ## Decision
 
-**A management request lists a tenant's incoherent clients on demand, answers `409 Conflict` with a problem that names
-a stored settings document it needs and cannot honor, and a settings write logs such a document instead of refusing it,
-so a write repairs it.**
+**A management request lists a tenant's incoherent clients on demand, answers `409 Conflict` with a problem that names a
+stored settings document it needs and cannot honor, and a settings write logs such a document instead of refusing it, so
+a write repairs it.**
 
 ### The unreadable document is named by one exception and one filter
 
@@ -52,19 +52,19 @@ so a write repairs it.**
    ([ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)).
 2. **One filter answers it.** `UnreadableSettingsEndpointFilter` is installed once on the management root group
    (`ManagementRootGroup`), beside `StoreConcurrencyEndpointFilter`
-   ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)), so the
-   nested route groups, such as the local accounts', are covered. No handler catches the exception, so the answers
-   cannot drift apart.
-3. **The answer is `409` with a problem.** RFC 9110 §15.5.10 defines `409 Conflict` as a conflict with the current
-   state of the resource that the user might be able to resolve, and a settings write repairs the document. The body is
-   an RFC 9457 problem, `application/problem+json`. Its `detail` is the message of the exception, which names the scope,
-   the owner and the error of the settings vocabulary, followed by "Replace the document with a settings write.". Its
+   ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)), so the nested route
+   groups, such as the local accounts', are covered. No handler catches the exception, so the answers cannot drift
+   apart.
+3. **The answer is `409` with a problem.** RFC 9110 §15.5.10 defines `409 Conflict` as a conflict with the current state
+   of the resource that the user might be able to resolve, and a settings write repairs the document. The body is an RFC
+   9457 problem, `application/problem+json`. Its `detail` is the message of the exception, which names the scope, the
+   owner and the error of the settings vocabulary, followed by "Replace the document with a settings write.". Its
    extensions are `settingsScope`, the registered scope name, `ownerId`, the identifier of the owner of the document,
    and `documentError`, the message of the error that the vocabulary reported. The filter logs
    `StoredSettingsUnreadable`, a `Warning` message of `NCode.Identity.OpenId.Management.Logging.Log` with the event ID
    3009, which carries the scope, the owner and the error.
-4. **Each request answers for the documents it needs, its parents' included.** The table lists the stored documents
-   that each request resolves:
+4. **Each request answers for the documents it needs, its parents' included.** The table lists the stored documents that
+   each request resolves:
 
    | Request                                                   | Stored documents it needs     | Answer                    |
    | --------------------------------------------------------- | ----------------------------- | ------------------------- |
@@ -82,12 +82,12 @@ so a write repairs it.**
 5. **Resolution happens after authorization.** An effective-settings read resolves inside the `mapperAsync` of
    `ProcessGetAsync`, which runs after the caller is authorized, so a caller who may not read the settings learns
    nothing about a document that cannot be honored
-   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)). The read passes
-   the stored document's `JsonElement`, not the persisted settings, so the answer carries no `ETag` of the raw
-   document, whose token is not the effective view's. The creation, the update, the report and the local-account
+   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)).
+   The read passes the stored document's `JsonElement`, not the persisted settings, so the answer carries no `ETag` of
+   the raw document, whose token is not the effective view's. The creation, the update, the report and the local-account
    requests authorize before they resolve.
-6. **The problem names any needed document, a parent's included.** A caller authorized for the request learns the
-   scope, the owner's identifier and the vocabulary's error of the document that cannot be honored, also when it is the
+6. **The problem names any needed document, a parent's included.** A caller authorized for the request learns the scope,
+   the owner's identifier and the vocabulary's error of the document that cannot be honored, also when it is the
    document of a parent scope that the caller may not read itself. The effective settings that the same caller reads
    already carry the values that the parent documents set, and the vocabulary's errors name a setting and the rule it
    breaks, never the value, so the answer tells the caller which document an operator replaces and nothing that the
@@ -98,21 +98,20 @@ so a write repairs it.**
 7. **The walks log an unreadable document and continue.** Whether a document can be honored depends on its own names,
    values and scopes, not on its parent's settings, so such a document is unreadable before and after the change, and
    the change introduces nothing:
-   - `DefaultTenantClientCoherenceChecker` catches the `JsonException` that `IClientCoherenceValidator.Validate`
-     throws for a client, logs `ClientSettingsUnreadable` (3006) with the tenant, the client and the message of the
-     exception, and continues with the next client. It takes an `ILogger<DefaultTenantClientCoherenceChecker>`, and
+   - `DefaultTenantClientCoherenceChecker` catches the `JsonException` that `IClientCoherenceValidator.Validate` throws
+     for a client, logs `ClientSettingsUnreadable` (3006) with the tenant, the client and the message of the exception,
+     and continues with the next client. It takes an `ILogger<DefaultTenantClientCoherenceChecker>`, and
      `ITenantClientCoherenceChecker` keeps its signature.
    - The platform and team walks catch the `JsonException` of resolving a tenant's document onto the current settings
      and onto the settings with the change, log `TenantSettingsUnreadable` (3007) or `TeamSettingsUnreadable` (3012)
      with the owner and the message, and continue with the next tenant or team, because none of its clients is coherent
      under either settings.
-8. **A write repairs the document it replaces.** When the document that a write replaces cannot be resolved, nothing
-   was coherent under it, so the write checks no client, logs `PlatformSettingsUnreadable` (3008),
-   `TeamSettingsUnreadable` or `TenantSettingsUnreadable`, and proceeds once the written document passes
-   `ValidateSettings`. The written document is resolved first, so its failure still propagates. The answer of a write is
-   `204` or a validation problem for the violations the change introduces, and `ITenantClientCoherenceChecker` and
-   `IClientCoherenceValidator` keep their contracts: the validator throws `JsonException`, and each caller decides what
-   an unreadable document means for it.
+8. **A write repairs the document it replaces.** When the document that a write replaces cannot be resolved, nothing was
+   coherent under it, so the write checks no client, logs `PlatformSettingsUnreadable` (3008), `TeamSettingsUnreadable`
+   or `TenantSettingsUnreadable`, and proceeds once the written document passes `ValidateSettings`. The written document
+   is resolved first, so its failure still propagates. The answer of a write is `204` or a validation problem for the
+   violations the change introduces, and `ITenantClientCoherenceChecker` and `IClientCoherenceValidator` keep their
+   contracts: the validator throws `JsonException`, and each caller decides what an unreadable document means for it.
 9. **The log carries what the report carries.** The unreadable-document messages are `Warning` messages of
    `NCode.Identity.OpenId.Management.Logging.Log`, each carrying the `JsonException.Message`, the text that
    `IncoherentClient.DocumentError` carries.
@@ -121,11 +120,10 @@ so a write repairs it.**
 
 10. **One reporter finds a tenant's incoherent clients.** `IClientCoherenceReporter.FindIncoherentClientsAsync`
     (`DefaultClientCoherenceReporter`) checks one page of a tenant's stored clients against the tenant's effective
-    settings through `IClientStore.GetSettingsPageAsync`, the untracked, secret-free projection of the clients'
-    settings read under the tenant's scope, and returns the incoherent ones with the cursor of the tenant's next page of
-    clients. It reads under the tenant's ambient scope, so a caller outside the tenant's request, such as the
-    reconciliation, reads the tenant's clients. It checks each client with `IClientCoherenceValidator`. The reporter
-    only reads.
+    settings through `IClientStore.GetSettingsPageAsync`, the untracked, secret-free projection of the clients' settings
+    read under the tenant's scope, and returns the incoherent ones with the cursor of the tenant's next page of clients.
+    It reads under the tenant's ambient scope, so a caller outside the tenant's request, such as the reconciliation,
+    reads the tenant's clients. It checks each client with `IClientCoherenceValidator`. The reporter only reads.
 11. **Both callers share the reporter.** `ClientCoherenceReportHandler` pages each tenant's clients through it and logs
     each incoherent client, and `ClientApiEndpointHandler` lists them, so the log and the API cannot disagree about what
     is incoherent.
@@ -202,12 +200,12 @@ The chosen option is the typed exception, one filter, log-and-continue walks and
 - [ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md):
   A client's settings are checked by registered coherence rules wherever they are written or bounded — the coherence
   rules and the validator.
-- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) — the reconciliation that
-  reports the clients a change makes incoherent.
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md) — authorization
-  before a read.
-- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md) — the
-  endpoint filter on the management root group.
+- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) —
+  the reconciliation that reports the clients a change makes incoherent.
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
+  — authorization before a read.
+- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md) — the endpoint filter on the
+  management root group.
 - Code: `NCode.Identity.OpenId.Settings.UnreadableSettingsException`,
   `NCode.Identity.OpenId.Settings.IEffectiveSettingsResolver`,
   `NCode.Identity.OpenId.Management.Endpoints.UnreadableSettingsEndpointFilter`,

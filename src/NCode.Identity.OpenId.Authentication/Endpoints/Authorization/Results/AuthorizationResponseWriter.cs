@@ -46,8 +46,8 @@ internal static class AuthorizationResponseWriter
 
     /// <summary>
     /// Redirects to the redirect URI with the parameters in its query or in its fragment. The redirect URI equals a
-    /// registered one as written, so its query is the registered query, which the response keeps unless a
-    /// response parameter replaces it (RFC 6749 §3.1.2).
+    /// registered one as written, so its query is the registered query, which the response keeps unless a response
+    /// parameter replaces it (RFC 6749 §3.1.2).
     /// </summary>
     // See ADR-1203.
     public static void WriteRedirect(
@@ -114,8 +114,7 @@ internal static class AuthorizationResponseWriter
         var first = true;
         var builder = new StringBuilder();
 
-        // In the URL, encode spaces as '%20'
-        // Uri.EscapeDataString does this for us
+        // In the URL, encode spaces as '%20' Uri.EscapeDataString does this for us
 
         foreach (var (parameterName, stringValues) in parameters)
         {

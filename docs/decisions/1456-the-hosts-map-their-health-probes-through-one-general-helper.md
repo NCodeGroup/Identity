@@ -23,8 +23,8 @@ and the readiness tag live:
 
 **Every host maps its probes through `MapHealthProbes()` in `NCode.Identity.AspNetCore`, and the readiness tag lives in
 `NCode.Identity.Registration`.** The decision refines
-[project-template ADR-0128](project-template/0128-liveness-never-checks-dependencies-readiness-does.md): `MapHealthProbes()`
-and `HealthCheckTags.Readiness` implement its two endpoints and its `ready` tag.
+[project-template ADR-0128](project-template/0128-liveness-never-checks-dependencies-readiness-does.md):
+`MapHealthProbes()` and `HealthCheckTags.Readiness` implement its two endpoints and its `ready` tag.
 
 1. **`NCode.Identity.AspNetCore` holds `MapHealthProbes()` and `HealthProbeDefaults`.** `MapHealthProbes()` is in
    `HealthProbeEndpointRouteBuilderExtensions`. `HealthProbeDefaults` holds `LivenessPath` (`/health/live`),
@@ -48,8 +48,8 @@ and `HealthCheckTags.Readiness` implement its two endpoints and its `ready` tag.
   framework to tag its `coordination` check.
 - **A tag parameter on `MapHealthProbes`.** Rejected: every caller passes the same constant.
 - **A hosting package.** Rejected: it would hold one constant.
-- **One helper in `NCode.Identity.AspNetCore` and the tag in `NCode.Identity.Registration`.** Chosen: the hosts share one
-  mapping, and any package can tag a readiness check.
+- **One helper in `NCode.Identity.AspNetCore` and the tag in `NCode.Identity.Registration`.** Chosen: the hosts share
+  one mapping, and any package can tag a readiness check.
 
 ## Consequences
 

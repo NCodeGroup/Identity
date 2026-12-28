@@ -41,8 +41,8 @@ public class DefaultRegistrationTests : BaseTests
     {
         var serviceCollection = new ServiceCollection();
 
-        // A strict mock without setups fails the test when anything asks for a client, which is how the tests see
-        // that registering and resolving the provider never creates one.
+        // A strict mock without setups fails the test when anything asks for a client, which is how the tests see that
+        // registering and resolving the provider never creates one.
         serviceCollection.AddSingleton(clientFactory);
 
         serviceCollection

@@ -8,9 +8,9 @@ namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
 /// Names the management console for the setup wizard's console step. Bound from the
-/// <c>Setup:Wizard:ManagementConsole</c> configuration section. It only prefills the wizard's console step and registers
-/// nothing, unlike <see cref="SetupManagementConsoleOptions"/>. Its origin is the one the setup page may fetch the
-/// console's public JWK Set from.
+/// <c>Setup:Wizard:ManagementConsole</c> configuration section. It only prefills the wizard's console step and
+/// registers nothing, unlike <see cref="SetupManagementConsoleOptions"/>. Its origin is the one the setup page may
+/// fetch the console's public JWK Set from.
 /// </summary>
 [PublicAPI]
 public sealed class SetupWizardManagementConsoleOptions

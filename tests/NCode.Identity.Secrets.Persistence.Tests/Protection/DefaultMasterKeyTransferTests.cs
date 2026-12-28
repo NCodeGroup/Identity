@@ -486,8 +486,8 @@ public class DefaultMasterKeyTransferTests : BaseTests, IClassFixture<SecretKeyF
             .Returns(new ValueTask<IReadOnlyList<SecretOwner>>(Array.Empty<SecretOwner>()))
             .Verifiable();
 
-    // The serializer encrypts to the public recipient key with the algorithms the transfer names, and hands the
-    // encoder that captures the payload.
+    // The serializer encrypts to the public recipient key with the algorithms the transfer names, and hands the encoder
+    // that captures the payload.
     private void SetupExport()
     {
         KeyManagementAlgorithm? keyManagement = KeyManagement.Object;

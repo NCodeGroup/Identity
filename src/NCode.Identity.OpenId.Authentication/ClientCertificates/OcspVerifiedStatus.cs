@@ -4,8 +4,8 @@
 namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
-/// The status an OCSP response reports for a certificate, after the response was parsed, found current and verified
-/// as signed by the issuer or by a responder the issuer authorized.
+/// The status an OCSP response reports for a certificate, after the response was parsed, found current and verified as
+/// signed by the issuer or by a responder the issuer authorized.
 /// </summary>
 /// <param name="Status">The status the responder reports for the certificate.</param>
 /// <param name="UncheckedResponder">

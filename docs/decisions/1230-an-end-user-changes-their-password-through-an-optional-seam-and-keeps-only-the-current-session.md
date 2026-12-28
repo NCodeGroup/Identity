@@ -6,13 +6,12 @@
 
 ## Context
 
-A self-service password change must end every other session of the principal, as OWASP ASVS V3.3.3 and NIST
-SP 800-63B ask.
-The interactive surface is backend-agnostic
+A self-service password change must end every other session of the principal, as OWASP ASVS V3.3.3 and NIST SP 800-63B
+ask. The interactive surface is backend-agnostic
 ([ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)),
-so a password change cannot assume a local account: a passwordless or external backend has no password to change.
-The change must also leave the device that proved it signed in, and it must not leave a grant that outlives the
-credential it was issued under.
+so a password change cannot assume a local account: a passwordless or external backend has no password to change. The
+change must also leave the device that proved it signed in, and it must not leave a grant that outlives the credential
+it was issued under.
 
 ## Decision
 
@@ -25,19 +24,19 @@ user but the current one and revokes every grant that was issued under no sessio
    owns and disposes both secrets. `AddInteractiveAuthentication` registers `DefaultInteractivePasswordChanger`, which
    always reports `NotSupported`, with `TryAddSingleton`, and `AddLocalAccountInteractiveAuthentication` replaces it
    with `LocalAccountInteractivePasswordChanger` whatever the order of the two calls.
-2. **The result is a sealed class that carries the page's error code.** `InteractivePasswordChangeResult` has
-   `Changed`, `NotSupported`, `CurrentPasswordInvalid`, `Refused(error)`, `Error` and `IsChanged`
+2. **The result is a sealed class that carries the page's error code.** `InteractivePasswordChangeResult` has `Changed`,
+   `NotSupported`, `CurrentPasswordInvalid`, `Refused(error)`, `Error` and `IsChanged`
    (`[MemberNotNullWhen(false, nameof(Error))]`). `Refused` carries a code of the backend's own, such as the password
    policy's. The codes are an open vocabulary whose known values are `InteractivePasswordChangeErrors`:
    `invalid_request`, `password_mismatch`, `invalid_current_password` and `not_supported`.
 3. **The local changer needs one enabled account and the current password.** It reads the principal from the cookie and
-   resolves the principal's single local account across its identities in local connections and requires that account
-   to be enabled, and it reports `NotSupported` otherwise. It judges the
-   new password with `IPasswordPolicy` first and reports `Refused(code)` when the policy refuses it. It then
-   verifies the current password through `VerifyCredentialAsync` under the limit on failed attempts
-   (`PasswordAttemptGate`), requires the verified account to be the same `LocalAccountId`, and reports
-   `CurrentPasswordInvalid` otherwise. It saves the new password in one unit of work. Both passwords are encoded into
-   `SecureMemoryPool` buffers. A change, refused or made, is audited as `password.change`
+   resolves the principal's single local account across its identities in local connections and requires that account to
+   be enabled, and it reports `NotSupported` otherwise. It judges the new password with `IPasswordPolicy` first and
+   reports `Refused(code)` when the policy refuses it. It then verifies the current password through
+   `VerifyCredentialAsync` under the limit on failed attempts (`PasswordAttemptGate`), requires the verified account to
+   be the same `LocalAccountId`, and reports `CurrentPasswordInvalid` otherwise. It saves the new password in one unit
+   of work. Both passwords are encoded into `SecureMemoryPool` buffers. A change, refused or made, is audited as
+   `password.change`
    ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
 4. **`GET` and `POST` `InteractiveAuthenticationDefaults.PasswordPath` (`/account/password`) serve the change.** The
    form fields are `current_password`, `new_password` and `confirm_password`. The post redirects back to the page with
@@ -75,8 +74,8 @@ user but the current one and revokes every grant that was issued under no sessio
   is signed out.
 - A host with a credential backend other than the local accounts offers the change by registering its own
   `IInteractivePasswordChanger`, and the page reports `not_supported` until it does.
-- A failed termination dispatch leaves the other sessions and their grants revoked, but their relying parties receive
-  no back-channel logout; only the current session's grants stay active.
+- A failed termination dispatch leaves the other sessions and their grants revoked, but their relying parties receive no
+  back-channel logout; only the current session's grants stay active.
 - A "you chose wrong" smell: a second backend method that needs to answer "can this principal change a password" before
   the page renders would call for a capability probe on the seam.
 
@@ -93,8 +92,8 @@ user but the current one and revokes every grant that was issued under no sessio
   post-commit effects run on.
 - [ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md) — the password policy that judges the new
   password.
-- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) — the limit on failed attempts that the
-  verification of the current password observes.
+- [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) —
+  the limit on failed attempts that the verification of the current password observes.
 - [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
   An end user verifies an email address, resets a password and signs in with a second factor through one-time email
   codes — the audit record of a password change.

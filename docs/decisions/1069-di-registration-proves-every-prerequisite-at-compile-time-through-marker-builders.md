@@ -6,17 +6,18 @@
 
 ## Context
 
-The family ships many independently-published packages, and each registers its own services. Several are opt-in
-bolt-on capabilities that only make sense layered on another package's services: the resource-owner password grant over
-the OpenId Authentication library, local-account management over the Management slice, and the interactive
-login/consent surface over the OpenID server
+The family ships many independently-published packages, and each registers its own services. Several are opt-in bolt-on
+capabilities that only make sense layered on another package's services: the resource-owner password grant over the
+OpenId Authentication library, local-account management over the Management slice, and the interactive login/consent
+surface over the OpenID server
 ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md),
 [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md),
-[ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)). Because an implementation package depends only
-on abstractions ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)), no package can see another's
-concrete registration to know whether its prerequisites are present. A bolt-on added to a host that never registered the
-underlying library is a silent misconfiguration that surfaces far later as a confusing missing handler, a null, or an
-"unsupported" response.
+[ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)).
+Because an implementation package depends only on abstractions
+([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
+no package can see another's concrete registration to know whether its prerequisites are present. A bolt-on added to a
+host that never registered the underlying library is a silent misconfiguration that surfaces far later as a confusing
+missing handler, a null, or an "unsupported" response.
 
 `NCode.Registration`, a package of its own
 ([ADR-1541](1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)),
@@ -46,9 +47,9 @@ implements `IServiceBuilder<TMarker>` itself and registers its marker with `AddR
 
 A library's marker lives in its `.Abstractions` package, so an abstractions-only consumer can name
 `IServiceBuilder<ThatLibrary>` as a receiver without a forbidden implementation reference
-([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)). The markers are `JwtLibrary`,
-`OpenIdCoreLibrary` (in `NCode.Identity.OpenId.Abstractions`), `OpenIdManagementLibrary` (in
-`NCode.Identity.OpenId.Management.Abstractions`), `StoreManagerLibrary`, `EventsLibrary` and `LocalAccountLibrary`.
+([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
+The markers are `JwtLibrary`, `OpenIdCoreLibrary` (in `NCode.Identity.OpenId.Abstractions`), `OpenIdManagementLibrary`
+(in `NCode.Identity.OpenId.Management.Abstractions`), `StoreManagerLibrary`, `EventsLibrary` and `LocalAccountLibrary`.
 
 Markers belong to library layers and to dependency-inverted seams that are registered before their dependents:
 
@@ -57,9 +58,9 @@ Markers belong to library layers and to dependency-inverted seams that are regis
 - `AddLocalAccountEntityFramework` and `AddAspNetIdentityLocalAccountStore<TUser>`, and any custom store, take
   `IServiceBuilder<StoreManagerLibrary>` and mint and return `IServiceBuilder<LocalAccountLibrary>`
   (`NCode.Identity.OpenId.Accounts.Abstractions`). A capability cannot be written without a store; the cost is that a
-  custom store mints and returns the marker too. The registration every such store calls, `AddLocalAccountStore()`,
-  also adds a hosted warm-up that resolves the store catalog as the host starts, so a store with an empty name, or two
-  stores of one name, stops the host.
+  custom store mints and returns the marker too. The registration every such store calls, `AddLocalAccountStore()`, also
+  adds a hosted warm-up that resolves the store catalog as the host starts, so a store with an empty name, or two stores
+  of one name, stops the host.
 - Contract-only packages, cross-library helpers and `IInteractiveCredentialVerifier` own no marker. The verifier is
   registered after its consumer, so there is no builder to thread and a missing verifier fails at resolution. A seam
   marker applies exactly when the seam is registered before its dependent.
@@ -95,8 +96,8 @@ stands alone takes a bare `IServiceCollection`:
   `AddCryptographyLibrary`, `AddSecretsLibrary`, `AddEventServices` and `AddEntityFrameworkCorePersistence`. The next
   links gate on them: `AddJoseLibrary` extends `IServiceBuilder<SecretsLibrary>` and `AddJwtLibrary` extends
   `IServiceBuilder<JoseLibrary>`.
-- **One-service helpers** such as `AddAuthorizationHandler<T>`, `AddDefaultPasswordHasher` and
-  `AddEndpointGroupRouting` are not capability entry points.
+- **One-service helpers** such as `AddAuthorizationHandler<T>`, `AddDefaultPasswordHasher` and `AddEndpointGroupRouting`
+  are not capability entry points.
 - **Marker-less cross-cutting infrastructure** such as `AddDataProtection` is registered inline, on the service
   collection, by each library whose services use it, because it has no presence another package must prove and
   registering it again changes nothing: the OpenID core and management libraries register the host's Data Protection,
@@ -125,10 +126,9 @@ sibling `EventLibraryRegistration`, because one static class holds one `extensio
 
 ### Development helpers and the composition root
 
-Development helpers that hook the composed server extend `IServiceBuilder<IdentityServer>`
-(`AddDeveloperKeyPruning`, `AddDeveloperInteractiveSeed`), because they are meaningless unless `AddIdentityServer()`
-composed the server first. `AddDeveloperCors`, a plain CORS policy that augments no NCode library, stays a
-bare-collection extension.
+Development helpers that hook the composed server extend `IServiceBuilder<IdentityServer>` (`AddDeveloperKeyPruning`,
+`AddDeveloperInteractiveSeed`), because they are meaningless unless `AddIdentityServer()` composed the server first.
+`AddDeveloperCors`, a plain CORS policy that augments no NCode library, stays a bare-collection extension.
 
 `AddIdentityServer()` is the one composition root and the one place that references implementation packages. It returns
 `IIdentityServerBuilder : IServiceBuilder<IdentityServer>`, whose `…LibraryBuilder` properties (secrets, secret
@@ -170,13 +170,14 @@ methods on the bare `IServiceCollection`.
   ([ADR-1541](1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)):
   `IServiceBuilder`, `IServiceBuilder<TMarker>`, `IRegistrationMarker<TMarker>` and `ServiceCollectionExtensions`
   (`NewBuilder`, `AddRegistrationMarker`, `IsRegistered`).
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md): implementation packages depend only on
-  abstractions, which is why markers live in `.Abstractions`.
-- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md): the builder hierarchy is
-  registration-time only; the runtime routing tree is a separate mechanism.
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
+  implementation packages depend only on abstractions, which is why markers live in `.Abstractions`.
+- [ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md):
+  the builder hierarchy is registration-time only; the runtime routing tree is a separate mechanism.
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): the service,
   strategy and mediator model these registrations wire up.
 - [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md),
-  [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md) and
-  [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md): the opt-in capabilities that gate on these
-  builders.
+  [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md)
+  and
+  [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
+  the opt-in capabilities that gate on these builders.

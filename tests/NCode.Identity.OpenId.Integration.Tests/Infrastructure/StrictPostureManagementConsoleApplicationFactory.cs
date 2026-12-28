@@ -31,8 +31,7 @@ public sealed class StrictPostureManagementConsoleApplicationFactory(
 
         builder.UseEnvironment(Microsoft.Extensions.Hosting.Environments.Staging);
 
-        // The host reads the switch and the host names while it registers its services, so each is also a host
-        // setting.
+        // The host reads the switch and the host names while it registers its services, so each is also a host setting.
         var settings = new Dictionary<string, string?>
         {
             ["LocalDevelopment:Enabled"] = "false",

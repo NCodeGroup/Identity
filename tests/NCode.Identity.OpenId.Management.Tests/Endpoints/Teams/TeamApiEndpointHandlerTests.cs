@@ -2672,7 +2672,8 @@ public sealed class TeamApiEndpointHandlerTests : IDisposable
             ])
             .Verifiable();
 
-        // Strict mocks: no UpdateSettingsAsync, SaveChangesAsync, audit or announcement setup, so a write would fail the test.
+        // Strict mocks: no UpdateSettingsAsync, SaveChangesAsync, audit or announcement setup, so a write would fail
+        // the test.
         var result = await Handler.UpdateSettingsAsync(
             CreateHttpContext(authenticated: true),
             TeamId,

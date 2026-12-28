@@ -30,8 +30,10 @@ internal static class BffPayloadProtector
     /// <param name="purpose">The HKDF purpose of the key.</param>
     /// <param name="plaintext">The payload to encrypt.</param>
     /// <param name="associatedData">The data that the ciphertext is bound to.</param>
-    /// <param name="destination">The buffer that receives the nonce, then the ciphertext, then the tag; exactly <c>GetProtectedLength(plaintext.Length)</c> bytes.</param>
-    /// <exception cref="ArgumentException">The secret is not valid or the destination is not exactly the protected length.</exception>
+    /// <param name="destination">The buffer that receives the nonce, then the ciphertext, then the tag; exactly
+    /// <c>GetProtectedLength(plaintext.Length)</c> bytes.</param>
+    /// <exception cref="ArgumentException">The secret is not valid or the destination is not exactly the protected
+    /// length.</exception>
     public static void Protect(
         string secret,
         ReadOnlySpan<byte> purpose,

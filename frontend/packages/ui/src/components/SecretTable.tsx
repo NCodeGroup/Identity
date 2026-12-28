@@ -33,13 +33,13 @@ export type SecretRow = {
   readonly retiresWhen: string;
   readonly expiresWhen: string;
   /**
-   * The component that manages the secret's lifecycle on its own, such as the tenant key rollover for a key the
-   * server provisioned, or `null` when the secret keeps the lifecycle its creator gave it.
+   * The component that manages the secret's lifecycle on its own, such as the tenant key rollover for a key the server
+   * provisioned, or `null` when the secret keeps the lifecycle its creator gave it.
    */
   readonly managedBy: string | null;
   /**
-   * The remote key provider whose key management service holds the key's private half, such as `aws-kms`, or `null`
-   * for a key the server holds.
+   * The remote key provider whose key management service holds the key's private half, such as `aws-kms`, or `null` for
+   * a key the server holds.
    */
   readonly remoteKeyProvider: string | null;
 };
@@ -72,15 +72,15 @@ export type SecretTableProps = {
   /** Exports the public key of a secret; shown only for secret types in {@link exportableSecretTypes}. */
   readonly onExportPublicKey?: (secretId: string) => void;
   /**
-   * The secret types that expose an exportable public key, discovered from the server capabilities. The export
-   * action is shown for a row only when its {@link SecretRow.secretType} is included here.
+   * The secret types that expose an exportable public key, discovered from the server capabilities. The export action
+   * is shown for a row only when its {@link SecretRow.secretType} is included here.
    */
   readonly exportableSecretTypes?: readonly string[];
   /** Rotates a secret in one call; shown only for secret types in {@link rotatableSecretTypes}. */
   readonly onRotate?: (secretId: string) => void;
   /**
-   * The secret types that can be rotated, discovered from the server capabilities. The rotate action is shown for a
-   * row only when its {@link SecretRow.secretType} is included here.
+   * The secret types that can be rotated, discovered from the server capabilities. The rotate action is shown for a row
+   * only when its {@link SecretRow.secretType} is included here.
    */
   readonly rotatableSecretTypes?: readonly string[];
 };

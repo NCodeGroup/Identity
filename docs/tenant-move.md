@@ -39,15 +39,15 @@ relative to the API of the cell that each stage names.
 - **A directory that knows both cells.** The move changes the tenant's placement in the global directory, so both cells
   reach the same directory (`Directory:Url`) and are registered in it. A platform of one cell has no other cell to move
   a tenant to: the local directory adapter answers every move with a conflict.
-- **A key-custody fence on each side.** Each cell records for every tenant whether it holds the tenant's keys:
-  `held`, `outgoing` (a move to the cell that the record names is under way) or `incoming` (the tenant arrived from the
-  cell that the record names and the directory has not yet confirmed the move). The export sets `outgoing` before it
-  asks the directory for the move offer and clears it when the offer is refused. The import inserts the tenant
-  `incoming` and sets `held` once the directory confirms the move. Key rollover and secret deletion read only this local
-  record, so they work through a directory outage. Enabling a fenced tenant needs the directory: the cell reads the
-  tenant's placement live and sets `held` only when the directory places the tenant in this cell. It answers `503` while
-  the directory is unavailable and `409` while the directory places the tenant elsewhere. A reconciler that runs every
-  15 minutes sets `held` for an `incoming` tenant that the directory places in the cell.
+- **A key-custody fence on each side.** Each cell records for every tenant whether it holds the tenant's keys: `held`,
+  `outgoing` (a move to the cell that the record names is under way) or `incoming` (the tenant arrived from the cell
+  that the record names and the directory has not yet confirmed the move). The export sets `outgoing` before it asks the
+  directory for the move offer and clears it when the offer is refused. The import inserts the tenant `incoming` and
+  sets `held` once the directory confirms the move. Key rollover and secret deletion read only this local record, so
+  they work through a directory outage. Enabling a fenced tenant needs the directory: the cell reads the tenant's
+  placement live and sets `held` only when the directory places the tenant in this cell. It answers `503` while the
+  directory is unavailable and `409` while the directory places the tenant elsewhere. A reconciler that runs every 15
+  minutes sets `held` for an `incoming` tenant that the directory places in the cell.
 - **A tenant within a move's ceiling.** A tenant travels as one package of at most 64 MiB, its local accounts included,
   and the import admits a request body of at most 64 MiB plus 64 KiB. The export refuses a larger tenant with `422`, and
   a proxy in front of `<target>`'s management API admits a request body of that size.
@@ -67,9 +67,9 @@ relative to the API of the cell that each stage names.
 
 ## 1. Disable the tenant
 
-Run at `<source>`: `PATCH <source-api>/api/tenants/<tenant>` with the JSON Patch operation `replace` of `/isDisabled`
-by `true`. The tenant stops serving requests, and nothing about it changes while it moves. The export refuses a tenant
-that is enabled with `409`.
+Run at `<source>`: `PATCH <source-api>/api/tenants/<tenant>` with the JSON Patch operation `replace` of `/isDisabled` by
+`true`. The tenant stops serving requests, and nothing about it changes while it moves. The export refuses a tenant that
+is enabled with `409`.
 
 **Verify:** `GET <source-api>/api/tenants/<tenant>` shows `isDisabled` `true`. The console enables its Move action for
 the tenant at this point.
@@ -162,8 +162,8 @@ hostname's cached answer reaches `<source>` until the record's TTL ends, and `<s
 
 ## 7. Enable the tenant in the target
 
-Run at `<target>`: `PATCH <target-api>/api/tenants/<tenant>` with the JSON Patch operation `replace` of `/isDisabled`
-by `false`.
+Run at `<target>`: `PATCH <target-api>/api/tenants/<tenant>` with the JSON Patch operation `replace` of `/isDisabled` by
+`false`.
 
 **Verify:** the discovery document at the tenant's issuer answers from `<target>`, and a client of the tenant obtains a
 token with its secret.
@@ -184,9 +184,9 @@ token with its secret.
 | Authorization grants, consents and sessions, federated principals and identities | They end. Each person signs in again, and refresh tokens and authorization codes do not survive the move. |
 | Audit records and usage records                                            | They stay in `<source>`, in its region, until their retention ends. `<target>` starts its own. |
 
-The directory keeps the tenant's identifier and issuer reserved throughout, so no other tenant takes them. Its
-placement changes from `<source>` to `<target>` at the import. The audit records of the move are `tenant.exported`
-and `tenant.released` in `<source>` and `tenant.imported` in `<target>` ([audit records](audit-records.md)).
+The directory keeps the tenant's identifier and issuer reserved throughout, so no other tenant takes them. Its placement
+changes from `<source>` to `<target>` at the import. The audit records of the move are `tenant.exported` and
+`tenant.released` in `<source>` and `tenant.imported` in `<target>` ([audit records](audit-records.md)).
 
 ## Recovering from a failed stage
 

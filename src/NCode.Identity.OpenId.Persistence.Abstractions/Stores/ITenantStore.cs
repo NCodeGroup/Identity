@@ -16,8 +16,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface ITenantStore : IStore<PersistedTenant>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedTenant"/> instances ordered by their identifier, using keyset
-    /// (cursor) pagination.
+    /// Gets a single page of <see cref="PersistedTenant"/> instances ordered by their identifier, using keyset (cursor)
+    /// pagination.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -118,8 +118,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Gets the concurrency token of each listed tenant that exists, keyed by its identifier compared without regard
-    /// to case; a tenant that does not exist has no entry.
+    /// Gets the concurrency token of each listed tenant that exists, keyed by its identifier compared without regard to
+    /// case; a tenant that does not exist has no entry.
     /// </summary>
     /// <param name="tenantIds">The identifiers of the tenants whose concurrency tokens to read.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -134,8 +134,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// Attempts to get a <see cref="PersistedTenant"/> instance from the store with the specified issuer.
     /// </summary>
     /// <remarks>
-    /// An issuer identifies a tenant, so at most one tenant can hold a given value; this is the lookup that enforces
-    /// it on write.
+    /// An issuer identifies a tenant, so at most one tenant can hold a given value; this is the lookup that enforces it
+    /// on write.
     /// </remarks>
     /// <param name="issuer">The issuer of the <see cref="PersistedTenant"/> instance to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -147,14 +147,14 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Attempts to get a <see cref="PersistedTenant"/> instance from the store whose issuer or mutual-TLS endpoint-alias
-    /// authority has the specified host.
+    /// Attempts to get a <see cref="PersistedTenant"/> instance from the store whose issuer or mutual-TLS
+    /// endpoint-alias authority has the specified host.
     /// </summary>
     /// <remarks>
-    /// Both hosts are derived from the tenant's addresses rather than stored independently, so the value routed on cannot
-    /// drift from the identity and aliases published to clients. More than one tenant may share a host (path-based
-    /// tenants do), so a host-based deployment is responsible for keeping its hosts distinct; when more than one tenant
-    /// holds the host, none is returned, so an ambiguous host never routes to an arbitrary tenant.
+    /// Both hosts are derived from the tenant's addresses rather than stored independently, so the value routed on
+    /// cannot drift from the identity and aliases published to clients. More than one tenant may share a host
+    /// (path-based tenants do), so a host-based deployment is responsible for keeping its hosts distinct; when more
+    /// than one tenant holds the host, none is returned, so an ambiguous host never routes to an arbitrary tenant.
     /// </remarks>
     /// <param name="host">The issuer or alias host of the <see cref="PersistedTenant"/> instance to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -169,13 +169,14 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// Gets the identifiers of every tenant whose issuer or mutual-TLS endpoint-alias authority has the specified host.
     /// </summary>
     /// <remarks>
-    /// <see cref="GetOrDefaultByHostAsync"/> routes, so it returns no tenant when a host is ambiguous. This method reports
-    /// every holder instead, so that validating a tenant's address still sees a conflict that is already stored.
+    /// <see cref="GetOrDefaultByHostAsync"/> routes, so it returns no tenant when a host is ambiguous. This method
+    /// reports every holder instead, so that validating a tenant's address still sees a conflict that is already
+    /// stored.
     /// </remarks>
     /// <param name="host">The issuer or alias host to look up.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identifiers of the
-    /// tenants that hold the host.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identifiers of
+    /// the tenants that hold the host.</returns>
     ValueTask<IReadOnlyList<string>> ListTenantIdsByHostAsync(
         string host,
         CancellationToken cancellationToken
@@ -199,7 +200,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation. </param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="PersistedTenantSettings"/> for the specified identifier.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedTenantSettings"/> for the specified identifier.</returns>
     ValueTask<PersistedTenantSettings> GetSettingsAsync(
         string tenantId,
         CancellationToken cancellationToken
@@ -210,7 +212,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="PersistedTenantSecrets"/> for the specified identifier.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedTenantSecrets"/> for the specified identifier.</returns>
     ValueTask<PersistedTenantSecrets> GetSecretsAsync(
         string tenantId,
         CancellationToken cancellationToken
@@ -266,8 +269,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Adds a new secret to an OpenId Tenant and bumps the tenant's secrets concurrency token so that any
-    /// running tenant instance refreshes its secret collection.
+    /// Adds a new secret to an OpenId Tenant and bumps the tenant's secrets concurrency token so that any running
+    /// tenant instance refreshes its secret collection.
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="persistedSecret">The <see cref="PersistedSecret"/> to add.</param>
@@ -280,8 +283,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Updates the metadata of an existing secret for an OpenId Tenant (key material is immutable) and bumps
-    /// the tenant's secrets concurrency token so that any running tenant instance refreshes its secret collection.
+    /// Updates the metadata of an existing secret for an OpenId Tenant (key material is immutable) and bumps the
+    /// tenant's secrets concurrency token so that any running tenant instance refreshes its secret collection.
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="persistedSecret">The <see cref="PersistedSecret"/> whose metadata is updated. Its
@@ -295,14 +298,14 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Removes a secret from an OpenId Tenant and bumps the tenant's secrets concurrency token so that any
-    /// running tenant instance refreshes its secret collection.
+    /// Removes a secret from an OpenId Tenant and bumps the tenant's secrets concurrency token so that any running
+    /// tenant instance refreshes its secret collection.
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="secretId">The identifier of the secret to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// if a secret was removed; otherwise <c>false</c> when no matching secret existed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if a
+    /// secret was removed; otherwise <c>false</c> when no matching secret existed.</returns>
     ValueTask<bool> RemoveSecretAsync(
         string tenantId,
         string secretId,
@@ -317,8 +320,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// when the tenant exists; otherwise <c>false</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when the
+    /// tenant exists; otherwise <c>false</c>.</returns>
     ValueTask<bool> MarkSecretsChangedAsync(string tenantId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -353,8 +356,8 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// </remarks>
     /// <param name="tenantId">The identifier of the OpenId Tenant to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// if the tenant was removed; otherwise <c>false</c> when no matching tenant existed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if the
+    /// tenant was removed; otherwise <c>false</c> when no matching tenant existed.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the tenant still has clients or resource servers, or
     /// when the ambient scope is not unscoped.</exception>
     // See ADR-1160 and ADR-1212.
@@ -386,7 +389,7 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// when the tenant has dependents; otherwise <c>false</c> (including when no such tenant exists).</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when the
+    /// tenant has dependents; otherwise <c>false</c> (including when no such tenant exists).</returns>
     ValueTask<bool> HasDependentsAsync(string tenantId, CancellationToken cancellationToken);
 }

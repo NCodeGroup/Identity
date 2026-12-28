@@ -176,8 +176,8 @@ internal class OwnerRootKeyStore(
         var retry = retryBefore.ToUniversalTime();
         const string active = OwnerRootKeyStates.Active;
 
-        // A state that is not active is retried on the failure clock, so a state that the code does not know is
-        // retried like an unavailable key.
+        // A state that is not active is retried on the failure clock, so a state that the code does not know is retried
+        // like an unavailable key.
         var query = DbContext
             .OwnerRootKeys.AsNoTracking()
             .Where(entity =>

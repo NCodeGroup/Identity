@@ -16,8 +16,8 @@ using NCode.Identity.EndToEnd.TestSupport;
 namespace NCode.Identity.Bff.EndToEnd.Tests.Infrastructure;
 
 /// <summary>
-/// Hosts the Blazor Web App of the end-to-end suite as a backend-for-frontend (BFF) application on Kestrel over
-/// HTTPS, wired to an OpenID Provider, so that real browsers can drive it.
+/// Hosts the Blazor Web App of the end-to-end suite as a backend-for-frontend (BFF) application on Kestrel over HTTPS,
+/// wired to an OpenID Provider, so that real browsers can drive it.
 /// </summary>
 public sealed class BlazorBffApplication : WebApplicationFactory<App>
 {

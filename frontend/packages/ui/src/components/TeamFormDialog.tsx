@@ -38,11 +38,10 @@ export const emptyTeamFormValues: TeamFormValues = {
 };
 
 /**
- * Stateless team create/edit form rendered in a dialog. The field state is local because it is
- * intrinsic to the controlled inputs (it reseeds from {@link TeamFormDialogProps.initialValues}
- * each time the dialog opens), so the component still renders in isolation under Storybook/RTL. A
- * team ID takes the tenant ID form. All persistence and server-error handling lives in the
- * container that wires the mutation.
+ * Stateless team create/edit form rendered in a dialog. The field state is local because it is intrinsic to the
+ * controlled inputs (it reseeds from {@link TeamFormDialogProps.initialValues} each time the dialog opens), so the
+ * component still renders in isolation under Storybook/RTL. A team ID takes the tenant ID form. All persistence and
+ * server-error handling lives in the container that wires the mutation.
  */
 export function TeamFormDialog({
   open,

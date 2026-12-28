@@ -22,9 +22,11 @@ public static class OpenIdExceptionTranslatorExtensions
         /// Attempts to map an exception to an <see cref="IOpenIdError"/>, returning the answer of the first translator
         /// that answers.
         /// </summary>
-        /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
+        /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+        /// request.</param>
         /// <param name="exception">The exception that occurred.</param>
-        /// <param name="error">When this method returns <c>true</c>, the <see cref="IOpenIdError"/> that represents the exception.</param>
+        /// <param name="error">When this method returns <c>true</c>, the <see cref="IOpenIdError"/> that represents the
+        /// exception.</param>
         /// <returns><c>true</c> if a translator answered; otherwise, <c>false</c>.</returns>
         public bool TryTranslate(
             OpenIdEnvironment openIdEnvironment,

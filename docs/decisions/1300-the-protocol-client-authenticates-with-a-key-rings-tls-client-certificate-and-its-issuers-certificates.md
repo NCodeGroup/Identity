@@ -19,22 +19,22 @@ presented chain to its `tls_client_auth_trust_anchors`
 ([ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md))
 and builds that chain from the certificates the client presents
 ([ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md)). TLS 1.3 sends
-the client's certificate followed by the certificates that certify it (RFC 8446 §4.4.2), and TLS 1.2 does the same
-(RFC 5246 §7.4.6). A handshake that carries the client's certificate alone is refused by an OP that trusts only the
-root, unless the intermediate happens to be in the machine's certificate store. The key model therefore needs a place
-for the chain.
+the client's certificate followed by the certificates that certify it (RFC 8446 §4.4.2), and TLS 1.2 does the same (RFC
+5246 §7.4.6). A handshake that carries the client's certificate alone is refused by an OP that trusts only the root,
+unless the intermediate happens to be in the machine's certificate store. The key model therefore needs a place for the
+chain.
 
 Three constraints shape the transport. A TLS client certificate belongs to the connection, and `SocketsHttpHandler`
 pools connections per host, not per certificate, so one handler can never serve two certificates. `IHttpClientFactory`
 caches an exception thrown while it builds a handler for a name, so a configuration error would outlive its fix if the
-handler were built first. And the client package sees only `NCode.Secrets.Abstractions`, which has no "has private
-key" member for RSA or EC keys.
+handler were built first. And the client package sees only `NCode.Secrets.Abstractions`, which has no "has private key"
+member for RSA or EC keys.
 
 ## Decision
 
-**The protocol client authenticates with `tls_client_auth` and `self_signed_tls_client_auth` by presenting a
-certificate from the registration's key ring, together with the certificates of the authorities that issued it, on a
-dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_aliases` when it has them.**
+**The protocol client authenticates with `tls_client_auth` and `self_signed_tls_client_auth` by presenting a certificate
+from the registration's key ring, together with the certificates of the authorities that issued it, on a dedicated HTTP
+client, and sends its requests to the provider's `mtls_endpoint_aliases` when it has them.**
 
 1. **The authenticators.** Both methods share the internal base `MutualTlsClientAuthenticator` and differ only in
    `MethodName`: the OP, not the client, tells PKI validation from thumbprint matching. Both always send `client_id`,
@@ -71,8 +71,8 @@ dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_a
    `SslStreamCertificateContext.Create(certificate, issuers, offline: true)`. The certificate is therefore always
    presented, whatever CA list the server sends, with its issuers' certificates. Offline, the context builds the chain
    from the given certificates and the local stores and downloads nothing, so an OP that trusts only the root accepts a
-   client certificate issued by an intermediate. A key without issuers presents its certificate alone. A new
-   certificate gets a new name, and the factory's two-minute handler lifetime retires idle clients.
+   client certificate issued by an intermediate. A key without issuers presents its certificate alone. A new certificate
+   gets a new name, and the factory's two-minute handler lifetime retires idle clients.
 7. **The certificate is selected before the factory is asked for a client.** Selection, the private-key check and
    materialization run in `ClientCertificateProvider.SelectHttpClientName`, which caches each materialized certificate,
    and its issuers, by thumbprint. Building the handler afterwards only looks them up. The provider is a DI singleton
@@ -95,27 +95,25 @@ dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_a
     public keys without `x5c`, so the issuers do not reach them either.
 11. **Proof that the certificate reaches the wire.** A unit test runs a real TLS handshake against a `TcpListener` and
     `SslStream` server bound to the loopback address on an ephemeral port, so it is hermetic. The integration test
-    proves interoperability with the NCode OP through the test host's forwarded-certificate header, because
-    `TestServer` terminates no TLS.
+    proves interoperability with the NCode OP through the test host's forwarded-certificate header, because `TestServer`
+    terminates no TLS.
 
 ## Options considered
 
-- **One handler choosing the certificate per request.** Rejected: connections pool per host, so a connection opened
-  with one certificate would serve a request that needs another.
-- **A dedicated `ClientRegistration` key-ring property for the certificate.** Rejected: the certificate is the
-  client's credential, and `KeyRing` already holds those.
+- **One handler choosing the certificate per request.** Rejected: connections pool per host, so a connection opened with
+  one certificate would serve a request that needs another.
+- **A dedicated `ClientRegistration` key-ring property for the certificate.** Rejected: the certificate is the client's
+  credential, and `KeyRing` already holds those.
 - **Inferring the transport from the method name.** Rejected: a closed list of names would stop a third-party method
   from using mutual TLS ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
-- **Building the handler before selecting the certificate.** Rejected: the factory caches the exception it throws, so
-  a configuration error would outlive its fix.
+- **Building the handler before selecting the certificate.** Rejected: the factory caches the exception it throws, so a
+  configuration error would outlive its fix.
 - **A separate chain store keyed by certificate thumbprint.** Rejected: the chain belongs to the certificate, and a
   second store would have to be kept consistent with every key ring that rotates.
-- **Building the chain from the machine's certificate stores.** Rejected: it works only where an operator has
-  installed the intermediate, which a container image or a key-management service does not do, and it fails silently
-  otherwise.
-- **Downloading intermediates through the certificate's Authority Information Access (`offline: false`).** Rejected:
-  it makes an outbound request during a handshake, to a URL from the certificate, and fails where egress is
-  restricted.
+- **Building the chain from the machine's certificate stores.** Rejected: it works only where an operator has installed
+  the intermediate, which a container image or a key-management service does not do, and it fails silently otherwise.
+- **Downloading intermediates through the certificate's Authority Information Access (`offline: false`).** Rejected: it
+  makes an outbound request during a handshake, to a URL from the certificate, and fails where egress is restricted.
 - **Taking the collection's first certificate as the key's.** Rejected: PKCS#12 does not order its bags, and the
   certificate with the private key is the one the key signs with.
 - **Chosen:** a per-certificate named client built after selection, with the issuers carried on the key and presented
@@ -123,11 +121,11 @@ dedicated HTTP client, and sends its requests to the provider's `mtls_endpoint_a
 
 ## Consequences
 
-- A custom `IClientAuthenticator` implements `UsesMutualTls`, and a custom `ISecretKeyFactory` implements the
-  collection overload of `Create`.
+- A custom `IClientAuthenticator` implements `UsesMutualTls`, and a custom `ISecretKeyFactory` implements the collection
+  overload of `Create`.
 - A host configures the per-certificate clients by name prefix, for example to set a proxy.
-- A host that loads a client certificate from a PKCS#12 file passes the loaded collection to the factory, and an OP
-  that trusts only the root accepts the handshake. A host that loads a PEM certificate and key builds the leaf with
+- A host that loads a client certificate from a PKCS#12 file passes the loaded collection to the factory, and an OP that
+  trusts only the root accepts the handshake. A host that loads a PEM certificate and key builds the leaf with
   `X509Certificate2.CreateFromPem` and adds the issuer certificates it loads separately to the collection.
 - Certificate-bound access tokens (RFC 8705 §3) and mutual TLS to resource servers are not covered.
 

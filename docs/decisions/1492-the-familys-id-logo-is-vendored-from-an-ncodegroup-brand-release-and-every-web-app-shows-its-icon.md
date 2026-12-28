@@ -24,37 +24,36 @@ consumer's lock names from that archive and checks them offline
 [NCodeGroup/brand ADR-1009](https://github.com/NCodeGroup/brand/blob/v0.25.0/docs/decisions/1009-a-release-carries-an-attested-archive-and-vendor-brand-verifies-it-before-writing.md)).
 
 Pictures exported by hand for each place drift apart in proportion and color. A small icon scaled down from a large
-drawing has its strokes between pixels and looks soft. A wordmark set in a font makes every file that shows it depend
-on that font, and an SVG shown as an image cannot load one. A second copy of the drawing code, in another repository or
+drawing has its strokes between pixels and looks soft. A wordmark set in a font makes every file that shows it depend on
+that font, and an SVG shown as an image cannot load one. A second copy of the drawing code, in another repository or
 another language, drifts from the first: a margin or an encoder changes in one and not the other.
 
 The five web apps under `frontend/apps` are served in two ways. `auth` is the sign-in and account bundle: the OP host
 serves it beneath each tenant's route, with a relative base
 ([ADR-1193](1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md)).
 `mgmt` is the management console: its BFF host serves it at its origin's root, and writes each response's nonce into the
-page
-([ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
-`conformance` and `playground` are developer surfaces that run on their own Vite servers. `setup`, the first-run
-wizard, is a bundle the OP host serves at `/setup`, as it serves `auth`
+page ([ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
+`conformance` and `playground` are developer surfaces that run on their own Vite servers. `setup`, the first-run wizard,
+is a bundle the OP host serves at `/setup`, as it serves `auth`
 ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
-The kit's `brand/README.md` describes a site that serves the favicon files at its root, but neither host serves a file at
-the root of a bundle. Each serves only the bundle's `assets/` directory, with an immutable cache. Every page the server
-writes carries a content security policy with `img-src 'self'` and no `manifest-src`
+The kit's `brand/README.md` describes a site that serves the favicon files at its root, but neither host serves a file
+at the root of a bundle. Each serves only the bundle's `assets/` directory, with an immutable cache. Every page the
+server writes carries a content security policy with `img-src 'self'` and no `manifest-src`
 ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)).
 The image builds' context holds only `src/`, `hosts/`, `analyzers/`, `frontend/` and the root build files
-([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)), so
-a frontend build cannot read `brand/`.
+([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
+so a frontend build cannot read `brand/`.
 
 A web manifest makes a page installable as an app named "NCode Identity". A tenant has a `logoUrl`, a header picture of
 any shape, which a browser would squash into a 16-pixel square if it were a tab icon.
 
 ## Decision
 
-**The family's logo is `{id}`: the letters i and d between the braces of the NCode Group's mark, in the group's
-palette. NCodeGroup/brand draws every file of it, and `brand/` holds them, vendored from one of its releases and checked
-against the SHA-256 its lock pins. Each web app carries copies of the kit's browser icons, links them from its
-`index.html`, and its build content-hashes them into the `assets/` its host already serves.**
+**The family's logo is `{id}`: the letters i and d between the braces of the NCode Group's mark, in the group's palette.
+NCodeGroup/brand draws every file of it, and `brand/` holds them, vendored from one of its releases and checked against
+the SHA-256 its lock pins. Each web app carries copies of the kit's browser icons, links them from its `index.html`, and
+its build content-hashes them into the `assets/` its host already serves.**
 
 ### The logo and its kit
 
@@ -71,8 +70,8 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
    of Inter Display Medium and Inter Display Regular from Inter 4.1, whose archive's SHA-256 the kit's source pins, so
    no file of the kit needs a font. Inter is under the SIL Open Font License 1.1, and `THIRD-PARTY-NOTICES.md` records
    its copyright and license, as it does for the bundled password list
-   ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)). A change to the mark, a color, a size
-   or a line of text is made in NCodeGroup/brand and reaches this repository with a release.
+   ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)). A change to the mark, a color, a size or
+   a line of text is made in NCodeGroup/brand and reaches this repository with a release.
 4. **`brand/` is one release's kit, checked against its lock.** Every file of the release's `logo/identity/` is in
    `brand/` at the same path, beside `brand/README.md`, this repository's guide to them. `brand/brand.lock.json` names
    each file with its path in the release and its SHA-256, and names `brand/vendor-brand.mjs`, the release's
@@ -137,11 +136,11 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
 
 ## Options considered
 
-- **The group's `{N}` for the family too.** One picture for everything of NCode's. Rejected: in a package list or an
-  app launcher it does not tell the family from the group's other work.
+- **The group's `{N}` for the family too.** One picture for everything of NCode's. Rejected: in a package list or an app
+  launcher it does not tell the family from the group's other work.
 - **A pictogram between the braces, such as a key, a keyhole or a person, or a shield around an N.** Each says security
-  at a glance. Rejected: at 16 pixels a pictogram is a few ambiguous pixels, and two letters stay legible; a shield
-  also gives up the braces, which tie the family to the group.
+  at a glance. Rejected: at 16 pixels a pictogram is a few ambiguous pixels, and two letters stay legible; a shield also
+  gives up the braces, which tie the family to the group.
 - **A color of its own.** Rejected: the one hue is what makes the logo NCode's, and the letters tell the family apart.
 - **Files exported from a drawing program.** Rejected: nothing keeps a hundred files in step, and the small sizes need
   drawings of their own either way.
@@ -154,16 +153,18 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
   the reader's system.
 - **`public/` and root URLs, as the kit's README describes for a site.** Rejected: neither host serves a file at the
   root of a bundle, so serving `/favicon.ico` needs new routes with a revalidated cache, outside the assets directory
-  that [ADR-1193](1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md)
+  that
+  [ADR-1193](1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md)
   limits serving to.
 - **One shared copy and a preset plugin.** Rejected: a link into another package resolves in a build but not on a dev
-  server ([ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md)).
+  server
+  ([ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md)).
 - **Reading `brand/` directly from the frontend build.** Rejected: the image builds' context holds no `brand/`
   ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
 - **Linking the web manifest.** Rejected for the reasons of decision 10.
 - **The chosen design.** NCodeGroup/brand draws the `{id}` kit, `brand/` vendors one release of it under a lock that the
-  gate checks offline, and each app carries hashed copies of its three icons that its host already serves, so nothing
-  is added to a host and no file drifts from the release.
+  gate checks offline, and each app carries hashed copies of its three icons that its host already serves, so nothing is
+  added to a host and no file drifts from the release.
 
 ## Consequences
 
@@ -174,8 +175,8 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
   ([ADR-1516](1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md)).
 - The host chart and any README outside the repository read the files by their address on `main`, so a file under
   `brand/` that such an address names keeps its path.
-- A build file that packs or embeds a file from `brand/` makes every project depend on it. The host images are
-  published without packing, so their build context does not hold `brand/`.
+- A build file that packs or embeds a file from `brand/` makes every project depend on it. The host images are published
+  without packing, so their build context does not hold `brand/`.
 - `./build/dod.ps1` needs Node.js on `PATH`: the CI jobs that run it install the release `.node-version` names, and the
   Landing section's prelude, `./.template/Use-Node.ps1`, puts it on `PATH` before an agent runs the gate.
 - Taking a release needs the GitHub CLI, signed in, to download its archive and verify its attestation; checking the kit
@@ -192,8 +193,8 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
 - [`brand/brand.lock.json`](../../brand/brand.lock.json), [`brand/vendor-brand.mjs`](../../brand/vendor-brand.mjs) and
   [`build/brand-kit.ps1`](../../build/brand-kit.ps1) — the lock, the script that vendors and checks the kit, and the
   gate's check.
-- [`build/brand-watch.ps1`](../../build/brand-watch.ps1) — the weekly watch that keeps an issue open while a release
-  at least three days old is newer than the locks pin.
+- [`build/brand-watch.ps1`](../../build/brand-watch.ps1) — the weekly watch that keeps an issue open while a release at
+  least three days old is newer than the locks pin.
 - [NCodeGroup/brand ADR-1007](https://github.com/NCodeGroup/brand/blob/v0.25.0/docs/decisions/1007-every-ncode-marks-kit-is-drawn-here-by-one-kit-writer.md),
   [NCodeGroup/brand ADR-1001](https://github.com/NCodeGroup/brand/blob/v0.25.0/docs/decisions/1001-consumers-vendor-files-from-a-tagged-release-and-check-their-hashes.md)
   and
@@ -204,8 +205,8 @@ against the SHA-256 its lock pins. Each web app carries copies of the kit's brow
 - Issue [#856](https://github.com/NCodeGroup/Identity/issues/856)
 - [ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md) — the bundled list that set the practice for
   third-party material: a pinned source, a script that verifies its SHA-256, and a notice.
-- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md) — the
-  host image and its allow-listed build context.
+- [ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)
+  — the host image and its allow-listed build context.
 - [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md):
   Every frontend workspace builds and tests from one preset that fails on warnings and oversized chunks
 - [ADR-1193](1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md):

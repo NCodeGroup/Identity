@@ -73,8 +73,8 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
                 PartitionValueSelector = static _ => string.Empty,
             };
 
-            // client, order 100: the only limit of the client-authentication stage, which a confidential client
-            // reaches once it has authenticated. A public client has no context client here, so it is not limited.
+            // client, order 100: the only limit of the client-authentication stage, which a confidential client reaches
+            // once it has authenticated. A public client has no context client here, so it is not limited.
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Client,

@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Claims;
 
 /// <summary>
-/// Provides an abstraction for serializing and deserializing <see cref="Claim"/>, <see cref="ClaimsIdentity"/>,
-/// and <see cref="ClaimsPrincipal"/> instances.
+/// Provides an abstraction for serializing and deserializing <see cref="Claim"/>, <see cref="ClaimsIdentity"/>, and
+/// <see cref="ClaimsPrincipal"/> instances.
 /// </summary>
 [PublicAPI]
 public interface IClaimsSerializer

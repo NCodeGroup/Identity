@@ -13,15 +13,15 @@ namespace NCode.Identity.AspNetCore;
 
 /// <summary>
 /// Reads a single-page bundle's <c>index.html</c> and serves the files of its <c>assets</c> directory. The index is
-/// parsed once per file version and cached; each request compares the file's last-write time and length with the
-/// cached copy's, so a rebuilt bundle is picked up without a restart. Nothing outside the assets directory, including
-/// the index, is served by <see cref="ServeAsset"/>.
+/// parsed once per file version and cached; each request compares the file's last-write time and length with the cached
+/// copy's, so a rebuilt bundle is picked up without a restart. Nothing outside the assets directory, including the
+/// index, is served by <see cref="ServeAsset"/>.
 /// </summary>
 /// <typeparam name="TIndex">The type that the bundle's <c>index.html</c> parses into.</typeparam>
 // See ADR-1193.
 // The cache is revalidated from file metadata rather than invalidated by a file watcher: a watcher costs an inotify
-// instance per process and misses changes on bind-mounted and network file systems, while one metadata read per
-// request is far cheaper than reading the file.
+// instance per process and misses changes on bind-mounted and network file systems, while one metadata read per request
+// is far cheaper than reading the file.
 [PublicAPI]
 public sealed class SinglePageBundle<TIndex>(string? rootPath, Func<string, TIndex?> parseIndex)
     : IDisposable
@@ -60,7 +60,8 @@ public sealed class SinglePageBundle<TIndex>(string? rootPath, Func<string, TInd
     /// Gets a file of the bundle's assets directory by its path relative to that directory. A path that leaves the
     /// directory, or names a hidden or system file, resolves to no file.
     /// </summary>
-    /// <param name="assetPath">The file's path relative to the assets directory, such as <c>index-abc123.js</c>.</param>
+    /// <param name="assetPath">The file's path relative to the assets directory, such as
+    /// <c>index-abc123.js</c>.</param>
     /// <returns>The file, or <c>null</c> when no bundle is present or the assets directory has no such file.</returns>
     public IFileInfo? TryGetAsset(string assetPath)
     {
@@ -126,8 +127,8 @@ public sealed class SinglePageBundle<TIndex>(string? rootPath, Func<string, TInd
             return cachedIndex.Index;
         }
 
-        // A rebuild that lands between the metadata read and this read is cached under the older metadata, so the
-        // next request sees a mismatch and reads the file again.
+        // A rebuild that lands between the metadata read and this read is cached under the older metadata, so the next
+        // request sees a mismatch and reads the file again.
         var html = await File.ReadAllTextAsync(IndexPath, SecureEncoding.UTF8, cancellationToken);
         var parsed = ParseIndex(html);
         CachedIndex = new SinglePageBundleIndex<TIndex>(lastWriteTimeUtc, length, parsed);
@@ -139,7 +140,8 @@ public sealed class SinglePageBundle<TIndex>(string? rootPath, Func<string, TInd
     /// the directory has no file for, or whose type is unknown, is answered <c>404</c> without a cache lifetime.
     /// </summary>
     /// <param name="response">The <see cref="HttpResponse"/> for the current request.</param>
-    /// <param name="assetPath">The file's path relative to the assets directory, such as <c>index-abc123.js</c>.</param>
+    /// <param name="assetPath">The file's path relative to the assets directory, such as
+    /// <c>index-abc123.js</c>.</param>
     /// <returns>The file, or <c>404</c> when there is no such file.</returns>
     public IResult ServeAsset(HttpResponse response, string assetPath)
     {

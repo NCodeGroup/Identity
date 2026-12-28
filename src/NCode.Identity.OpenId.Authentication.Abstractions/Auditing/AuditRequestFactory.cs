@@ -13,9 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Auditing;
 /// Captures the <see cref="AuditRequest"/> that describes the HTTP request which caused an audited operation.
 /// </summary>
 /// <remarks>
-/// The factory never reads the query string, the request body or any header other than <c>User-Agent</c>,
-/// because those can carry codes, tokens or credentials. A value that is missing or empty is reported as
-/// <see langword="null"/>.
+/// The factory never reads the query string, the request body or any header other than <c>User-Agent</c>, because those
+/// can carry codes, tokens or credentials. A value that is missing or empty is reported as <see langword="null"/>.
 /// </remarks>
 [PublicAPI]
 public static class AuditRequestFactory
@@ -26,8 +25,8 @@ public static class AuditRequestFactory
     public const int MaxUserAgentLength = 512;
 
     /// <summary>
-    /// Captures the request context of the specified HTTP request and of the current <see cref="Activity"/>.
-    /// The endpoint is the name of the request's endpoint, else its display name.
+    /// Captures the request context of the specified HTTP request and of the current <see cref="Activity"/>. The
+    /// endpoint is the name of the request's endpoint, else its display name.
     /// </summary>
     /// <param name="httpContext">The HTTP context of the request that caused the audited operation.</param>
     /// <returns>The captured <see cref="AuditRequest"/>.</returns>

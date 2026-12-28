@@ -43,7 +43,8 @@ public static class ClientAuthenticationProbe
     /// <param name="client">The <see cref="HttpClient"/> of the host.</param>
     /// <param name="credentials">The form fields that authenticate the client.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint returned.</returns>
+    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint
+    /// returned.</returns>
     public static async ValueTask<string?> RevokeAsync(
         HttpClient client,
         Dictionary<string, string> credentials,
@@ -70,7 +71,8 @@ public static class ClientAuthenticationProbe
     /// <param name="clientId">The identifier of the client.</param>
     /// <param name="clientSecret">The secret the client presents.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint returned.</returns>
+    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint
+    /// returned.</returns>
     public static ValueTask<string?> RevokeWithSecretAsync(
         HttpClient client,
         string clientId,
@@ -95,7 +97,8 @@ public static class ClientAuthenticationProbe
     /// <param name="clientSecret">The secret the assertion is keyed by.</param>
     /// <param name="audience">The audience of the assertion, such as the tenant's issuer.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint returned.</returns>
+    /// <returns><see langword="null"/> when the client was accepted; otherwise, the error the endpoint
+    /// returned.</returns>
     public static ValueTask<string?> RevokeWithAssertionAsync(
         HttpClient client,
         string clientId,

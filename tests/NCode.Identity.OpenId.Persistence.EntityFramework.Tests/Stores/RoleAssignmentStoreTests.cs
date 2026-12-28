@@ -82,8 +82,8 @@ public sealed class RoleAssignmentStoreTests : IAsyncLifetime
         }.Build();
         await TenantStore.AddAsync(tenant, cancellationToken);
 
-        // The tenant must be persisted before its dependents are added (an in-memory query does not observe
-        // unsaved inserts).
+        // The tenant must be persisted before its dependents are added (an in-memory query does not observe unsaved
+        // inserts).
         await DbContext.SaveChangesAsync(cancellationToken);
     }
 

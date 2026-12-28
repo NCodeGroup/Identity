@@ -7,8 +7,8 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Management.Auditing;
 
 /// <summary>
-/// Defines the well-known <see cref="IResourceChangeAuditEvent.ResourceType"/> values emitted by the
-/// management API's audit events.
+/// Defines the well-known <see cref="IResourceChangeAuditEvent.ResourceType"/> values emitted by the management API's
+/// audit events.
 /// </summary>
 [PublicAPI]
 public static class ManagementResourceTypes

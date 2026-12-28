@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Identifies what a protected value is for by the purpose of the value and the identifier of the item that the
-/// value belongs to. A value can only be unprotected with the same context that it was protected with.
+/// Identifies what a protected value is for by the purpose of the value and the identifier of the item that the value
+/// belongs to. A value can only be unprotected with the same context that it was protected with.
 /// </summary>
 // See ADR-1235.
 [PublicAPI]
@@ -16,7 +16,8 @@ public readonly record struct SecretProtectionContext
     /// <summary>
     /// Initializes a new instance of the <see cref="SecretProtectionContext"/> struct.
     /// </summary>
-    /// <param name="purpose">The purpose of the value, such as one of the values in <see cref="SecretProtectionPurposes"/>.</param>
+    /// <param name="purpose">The purpose of the value, such as one of the values in
+    /// <see cref="SecretProtectionPurposes"/>.</param>
     /// <param name="itemId">The identifier of the item that the value belongs to.</param>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="purpose"/> or <paramref name="itemId"/> is <see langword="null"/>, empty or

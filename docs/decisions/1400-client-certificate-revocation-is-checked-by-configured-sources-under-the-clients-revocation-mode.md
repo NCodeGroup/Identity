@@ -7,12 +7,14 @@
 
 ## Context
 
-The `tls_client_auth` checker of [ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md)
+The `tls_client_auth` checker of
+[ADR-1173](1173-a-mutual-tls-client-is-authenticated-by-its-registered-certificate-chained-to-configured-trust-anchors.md)
 must decide whether a client's certificate chain holds a revoked certificate. Several forces shape that check:
 
 - [RFC 8705 §2.1](https://www.rfc-editor.org/rfc/rfc8705#section-2.1) leaves revocation to the PKI that issued the
-  client's certificate, and FAPI 2.0 adds no rule for it. [project-template ADR-0144](project-template/0144-correctness-guards-fail-closed-capacity-guards-fail-open.md)
-  makes a revocation check a correctness guard, so it fails closed and a relaxation is one explicit opt-in.
+  client's certificate, and FAPI 2.0 adds no rule for it.
+  [project-template ADR-0144](project-template/0144-correctness-guards-fail-closed-capacity-guards-fail-open.md) makes a
+  revocation check a correctness guard, so it fails closed and a relaxation is one explicit opt-in.
 - Revocation data comes from more than one kind of source (OCSP responders and certificate revocation lists), and a
   consumer or sibling package can add another, so the set of sources is an open vocabulary
   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
@@ -32,8 +34,8 @@ for a configured time, and the soft-fail mode is the one opt-in that accepts an 
 
 1. **The revocation mode is a policy setting.** `tls_client_auth_revocation_mode` (a tenant and client setting, merged
    with `Replace`) is `online` (the default), `online_soft_fail` or `none`. It is a closed policy vocabulary: three
-   named behaviors, not an extension point. A PKI that publishes no revocation data, or issues short-lived
-   certificates, sets `none`.
+   named behaviors, not an extension point. A PKI that publishes no revocation data, or issues short-lived certificates,
+   sets `none`.
 2. **The chain validator asks a checker per element.** It checks each element below the trust anchor against its issuer
    through `IClientCertificateRevocationChecker.CheckAsync(ClientCertificateRevocationContext, …)`.
    `ClientCertificateRevocationStatus` is `Unknown` (the zero value), `Good` or `Revoked`. Under `online`, `Unknown` is
@@ -62,26 +64,27 @@ for a configured time, and the soft-fail mode is the one opt-in that accepts an 
 
    They are options, not settings, because one retrieval serves every tenant that names a location and reachability is
    the deployment's.
-7. **The options are validated against the described sources.** `ClientCertificateRevocationOptionsValidator` fails
-   the host when `Sources` names a source no descriptor describes (the message lists the registered ones) or repeats a
-   name. An empty `Sources` means every described source in default order, never "check nothing". `FetchTimeout`
-   must be a period a timer accepts, `MaxCacheDuration` and `FailureCacheDuration` must be positive, and
-   `MaxResponseSizeBytes` must be at least one.
+7. **The options are validated against the described sources.** `ClientCertificateRevocationOptionsValidator` fails the
+   host when `Sources` names a source no descriptor describes (the message lists the registered ones) or repeats a name.
+   An empty `Sources` means every described source in default order, never "check nothing". `FetchTimeout` must be a
+   period a timer accepts, `MaxCacheDuration` and `FailureCacheDuration` must be positive, and `MaxResponseSizeBytes`
+   must be at least one.
 8. **A mismatch stops the host at start.** The checker's constructor refuses a source without a descriptor, two sources
    of one name and a descriptor without a source. The hosted `ClientCertificateRevocationCheckerWarmup` resolves the
    checker when the host starts, after the options are validated, so such a mismatch is found then and not on the first
    request. It constructs every revocation source then, so a source's own dependencies must resolve when the host
    starts.
 9. **Concurrent checks share one retrieval.** `RevocationRetrievalCache` shares retrievals through
-   `SingleFlight<TResult>` ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
+   `SingleFlight<TResult>`
+   ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
    The retrieval runs without the caller's cancellation token, on its own copy of the issuing certificate and bounded by
    `FetchTimeout`, so a caller that cancels or disposes its chain does not break it for the others. A retrieval that
    yields nothing is remembered for `FailureCacheDuration`; while it is remembered the source is not asked, the
    suppression is logged as `RevocationRetrievalSuppressed` at the debug level, and the status is `Unknown`.
 10. **The shared retrieval checks the caches again.** Inside the shared retrieval, the value cache and the remembered
     failure are read again, and what they hold is returned without a download. The check before the helper stays: it
-    answers a cached value or a remembered failure without joining a retrieval, and it alone logs the suppression.
-    The `jwks_uri` resolver checks its caches the same way
+    answers a cached value or a remembered failure without joining a retrieval, and it alone logs the suppression. The
+    `jwks_uri` resolver checks its caches the same way
     ([ADR-1106](1106-a-clients-jwks-uri-key-set-is-fetched-when-needed-shared-between-callers-and-never-served-stale.md)).
 11. **Every revocation cache is process-local.** The caches are `IMemoryCache`, never a coordination record
     ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
@@ -102,8 +105,8 @@ for a configured time, and the soft-fail mode is the one opt-in that accepts an 
 - **An empty `Sources` meaning no check.** Rejected: a revocation check that silently checks nothing fails open.
 - **Ignoring an unknown source name.** Rejected: a misspelled name would drop a check without notice, so the host
   refuses to start instead.
-- **Any `Revoked` answer winning over an earlier `Good`.** Rejected: the first definite answer decides, so the order
-  of sources is the order of authority.
+- **Any `Revoked` answer winning over an earlier `Good`.** Rejected: the first definite answer decides, so the order of
+  sources is the order of authority.
 - **Checking the caches only before the helper.** Rejected: a caller that passes that check just before another
   retrieval records its result downloads the same response twice.
 

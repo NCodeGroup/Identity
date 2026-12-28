@@ -7,10 +7,10 @@
 ## Context
 
 A local account is the identity of a federated principal in a `local`-strategy connection
-([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)), and the sessions,
-grants and consents of the end user are keyed by the principal's identifier
-([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
-Four forces shape what happens when an end user is blocked, disabled or deleted:
+([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)), and the
+sessions, grants and consents of the end user are keyed by the principal's identifier
+([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)). Four
+forces shape what happens when an end user is blocked, disabled or deleted:
 
 - Deleting a local account removes the account, its connection identity and, with its last identity, the principal and
   its role assignments ([ADR-1212](1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md)).
@@ -68,10 +68,9 @@ includes, that the interactive sign-in sends before it creates a session, and wh
    `prompt` and audited as an authorization denial. Any other refusal challenges, or answers `login_required` for
    `prompt=none`. A fresh authentication cannot cure a blocked or disabled end user (RFC 6749 §4.1.2.1).
 8. **A disabled account's credential is verified.** `LocalAccountStore.VerifyCredentialAsync` returns the account of a
-   valid credential whether or not it is enabled, so the standing check refuses a disabled account with its reason
-   after a correct password. The ASP.NET Core Identity adapter, whose disabled state is a lockout against guessing,
-   refuses a locked-out user without verifying the password. The password grant answers a disabled account
-   `invalid_grant`.
+   valid credential whether or not it is enabled, so the standing check refuses a disabled account with its reason after
+   a correct password. The ASP.NET Core Identity adapter, whose disabled state is a lockout against guessing, refuses a
+   locked-out user without verifying the password. The password grant answers a disabled account `invalid_grant`.
 9. **The self-service surface serves a cookie only while its session is active.** Every interactive endpoint
    authenticates through `AuthenticateSessionAsync`, which requires a `sid` claim and calls
    `ISessionService.ValidateAndTouchAsync`, and signs the cookie out otherwise.
@@ -84,8 +83,8 @@ includes, that the interactive sign-in sends before it creates a session, and wh
     `IManagementAuditRecorder.RecordResourceChangeAsync`. No management scope family exists: the authority is role-based
     on the tenant scope, as it is for sessions.
 11. **Each change of standing ends the sessions with a reason.** The reasons are an open vocabulary
-    ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)),
-    and the handlers and the audit event carry them unchanged:
+    ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)), and
+    the handlers and the audit event carry them unchanged:
     - Block writes `IsBlocked = true` when it changes, then ends every session of the principal with
       `SessionTerminationReasons.UserBlocked`, `user_blocked`, also when the principal was blocked already. Unblock
       writes `IsBlocked = false` when it changes, ends no session and restores no revoked grant.
@@ -154,11 +153,12 @@ includes, that the interactive sign-in sends before it creates a session, and wh
 
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md) — the
   federated principal and its identities.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) — the local account.
-- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md) — the
-  interactive surface.
-- [ADR-1081](1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md) — the
-  consent surface, whose denial answers the authorization request.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) — the local
+  account.
+- [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)
+  — the interactive surface.
+- [ADR-1081](1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md) —
+  the consent surface, whose denial answers the authorization request.
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the
   termination seam.
 - [ADR-1212](1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md) — deleting an owner

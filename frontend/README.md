@@ -1,7 +1,7 @@
 # NCode.Identity frontend platform
 
-A single, cohesive TypeScript presentation platform shared by every NCode.Identity UI surface —
-Management, Auth/Consent/Login, Playground, and OIDC conformance. Decision record:
+A single, cohesive TypeScript presentation platform shared by every NCode.Identity UI surface — Management,
+Auth/Consent/Login, Playground, and OIDC conformance. Decision record:
 [ADR-1064](../docs/decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md).
 
 > **One workspace of scoped packages.** It lives under `frontend/` in the product's repository
@@ -13,8 +13,8 @@ Management, Auth/Consent/Login, Playground, and OIDC conformance. Decision recor
 
 - **React 19 + Material UI (MUI) 9** for the view layer.
 - **Redux Toolkit + RTK Query** for client and server state.
-- **Vite** build, **Vitest + React Testing Library** unit tests, **Storybook** for component
-  verification, **TypeScript (strict)** everywhere.
+- **Vite** build, **Vitest + React Testing Library** unit tests, **Storybook** for component verification, **TypeScript
+  (strict)** everywhere.
 - **pnpm workspaces + Turborepo** orchestrate the package/app graph.
 
 This toolchain is intentionally **outside** the .NET `dod.ps1` inner loop; it has its own scripts.
@@ -35,9 +35,9 @@ has decided about, and `allowBuilds` records each decision. A version must also 
 resolves it (`minimumReleaseAge`), the same window Dependabot waits for its npm updates
 ([ADR-1152](../docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 
-We deliberately use pnpm's strict, symlinked `node_modules` rather than Yarn Plug'n'Play or
-zero-installs: PnP needs patches for the Vite + Storybook + emotion/MUI stack and zero-installs would
-bloat the repo (see [ADR-1064](../docs/decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)).
+We deliberately use pnpm's strict, symlinked `node_modules` rather than Yarn Plug'n'Play or zero-installs: PnP needs
+patches for the Vite + Storybook + emotion/MUI stack and zero-installs would bloat the repo (see
+[ADR-1064](../docs/decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)).
 
 The Node major version is pinned once, in [`.node-version`](../.node-version) at the repository root (Node 26). CI reads
 it (`node-version-file`), the Aspire AppHost and `build/frontend-install.ps1` read it to select the NVS install, the
@@ -105,24 +105,24 @@ frontend/
 5. **One bundle, every tier.** No tier value is baked at build time; `@ncodegroup/identity-config` discovers the API
    base, issuer, auth endpoints, feature flags, and branding at boot from the serving host's `/config/bootstrap.json` +
    the OP's `/.well-known/openid-configuration`.
-6. **The platform, team and tenant security boundary is first-class** — distinct browsing contexts, cache tags,
-   and authorization gating, never one list with a filter.
+6. **The platform, team and tenant security boundary is first-class** — distinct browsing contexts, cache tags, and
+   authorization gating, never one list with a filter.
 7. **Branding is a runtime seam.** `@ncodegroup/identity-ui` themes from runtime `BrandingConfig`. The interactive
    surface (`apps/auth`) reads its tenant's branding from the JSON block the host embeds in every page it serves with
    the bundle (`<script type="application/json" id="branding">`, `BRANDING_ELEMENT_ID`), parses it with
    `parseBrandingConfig`, and mounts at once over the server-rendered page (ADR-1253). `createAppTheme` builds the theme
    from NCode Brand's Instrument, passes a tenant's colors through `deriveBrand`, and follows the reader's system color
    mode when the branding names none (ADR-1516).
-8. **The interactive surface renders in the language the host selected.** The host writes the locale it selected
-   from the request's `ui_locales` and the tenant's settings into the page's `lang` attribute (in place of the
-   `__NCODE_LANG__` placeholder of `apps/auth/index.html`), `mountSurface` reads it before it renders, and every
-   surface takes its text from the typed catalogs under `apps/auth/src/i18n` through `useMessages` (`en` is the
-   default; add a language with one catalog file and one entry in `locales.ts`). Forms carry the page's language
-   back as `ui_locales`. No text is written inline in a surface (ADR-1402).
-9. **`type` over `interface`, always.** All declarations — DTOs, props, unions — use `type` aliases,
-   standardizing on the single most capable mechanism (unions, intersections, mapped/conditional
-   types) rather than mixing the two. Module augmentation of a library's types
-   (`declare module '@mui/material/styles'`) uses `interface`, because only an interface merges.
+8. **The interactive surface renders in the language the host selected.** The host writes the locale it selected from
+   the request's `ui_locales` and the tenant's settings into the page's `lang` attribute (in place of the
+   `__NCODE_LANG__` placeholder of `apps/auth/index.html`), `mountSurface` reads it before it renders, and every surface
+   takes its text from the typed catalogs under `apps/auth/src/i18n` through `useMessages` (`en` is the default; add a
+   language with one catalog file and one entry in `locales.ts`). Forms carry the page's language back as `ui_locales`.
+   No text is written inline in a surface (ADR-1402).
+9. **`type` over `interface`, always.** All declarations — DTOs, props, unions — use `type` aliases, standardizing on
+   the single most capable mechanism (unions, intersections, mapped/conditional types) rather than mixing the two.
+   Module augmentation of a library's types (`declare module '@mui/material/styles'`) uses `interface`, because only an
+   interface merges.
 
 ## Common commands
 
@@ -162,10 +162,10 @@ with its own coverage floors
 - **A test that makes no assertion fails** (`expect.requireAssertions`).
 - **Tests, stories, and setup files are type-checked** — no tsconfig excludes them.
 - **Coverage measures every source file and holds a floor.** Every workspace collects `src/**/*.test.{ts,tsx}` and
-  measures all `.ts`/`.tsx` sources except tests, stories, its entry point (`main.ts[x]`), and its barrel
-  (`index.ts`), against the `coverage` floors its config passes to the preset: the level reached, rounded down.
-  Vitest enforces them whenever coverage is collected (`pnpm run test:report`, which CI runs). When a change raises a
-  workspace's coverage, raise its floor in the same change; lowering one needs a stated reason.
+  measures all `.ts`/`.tsx` sources except tests, stories, its entry point (`main.ts[x]`), and its barrel (`index.ts`),
+  against the `coverage` floors its config passes to the preset: the level reached, rounded down. Vitest enforces them
+  whenever coverage is collected (`pnpm run test:report`, which CI runs). When a change raises a workspace's coverage,
+  raise its floor in the same change; lowering one needs a stated reason.
 
 A new workspace joins these gates by adding `"@ncodegroup/identity-test-support": "workspace:*"` and
 `"@ncodegroup/identity-vite-config": "workspace:*"` to its `devDependencies`, a `vitest.setup.ts` that calls
@@ -176,26 +176,26 @@ that states the same gates, because the preset depends on it and turbo rejects a
 
 ### The `dev` script encodes each app's serving model
 
-`pnpm dev` is `turbo run dev`, which runs **every** app's own `dev` script — so a new app joins the
-full-stack launch automatically just by defining one. What that script does depends on how the app is
-served:
+`pnpm dev` is `turbo run dev`, which runs **every** app's own `dev` script — so a new app joins the full-stack launch
+automatically just by defining one. What that script does depends on how the app is served:
 
-- **Backend-served SPAs** — served by the .NET host from a static `dist` (e.g. `apps/auth`, which the
-  Playground serves through the interactive-login endpoint) — use **`vite build --watch`**. This keeps
-  `dist` continuously rebuilt so a browser refresh shows edits. (There is no HMR dev server because the
-  .NET host, not Vite, serves these bundles.) Their config is `defineBackendServedSurfaceConfig({ coverage })`, which
-  builds with a relative base: the host serves the bundle beneath each tenant's route and sets the document's
-  `<base href>` there. The host serves only the bundle's `assets` directory, its content-hashed files, and marks them
-  immutable, so the preset pins `build.assetsDir` to `assets` (ADR-1193).
-- **BFF-served SPAs** — served by their own BFF host from a static `dist` at the root of its origin (`apps/mgmt`,
-  which `NCode.Identity.ManagementConsole.Host` serves) — use **`vite build --watch`**, like the backend-served SPAs. Their
-  config is `defineBffServedSurfaceConfig({ coverage })`, which builds with the base `/` and writes the nonce placeholder
-  (`CSP_NONCE_PLACEHOLDER`) on every script and modulepreload link and on a `<meta property="csp-nonce">`; the console
-  host writes each response's nonce in its place (ADR-1256, [ADR-1437](../docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
-- **Standalone SPAs** — served directly by Vite on their own port (e.g. `apps/playground`) — use **`vite`**,
-  a full HMR dev server. Their config is `defineStandaloneSurfaceConfig({ port, bootstrapHost, coverage })`, which pins
-  the port with `strictPort` (the surface's redirect URI, CORS origin, and AppHost endpoint all assume it) and proxies
-  the bootstrap document to the OP host (see [Runtime configuration](#runtime-configuration)).
+- **Backend-served SPAs** — served by the .NET host from a static `dist` (e.g. `apps/auth`, which the Playground serves
+  through the interactive-login endpoint) — use **`vite build --watch`**. This keeps `dist` continuously rebuilt so a
+  browser refresh shows edits. (There is no HMR dev server because the .NET host, not Vite, serves these bundles.) Their
+  config is `defineBackendServedSurfaceConfig({ coverage })`, which builds with a relative base: the host serves the
+  bundle beneath each tenant's route and sets the document's `<base href>` there. The host serves only the bundle's
+  `assets` directory, its content-hashed files, and marks them immutable, so the preset pins `build.assetsDir` to
+  `assets` (ADR-1193).
+- **BFF-served SPAs** — served by their own BFF host from a static `dist` at the root of its origin (`apps/mgmt`, which
+  `NCode.Identity.ManagementConsole.Host` serves) — use **`vite build --watch`**, like the backend-served SPAs. Their
+  config is `defineBffServedSurfaceConfig({ coverage })`, which builds with the base `/` and writes the nonce
+  placeholder (`CSP_NONCE_PLACEHOLDER`) on every script and modulepreload link and on a `<meta property="csp-nonce">`;
+  the console host writes each response's nonce in its place (ADR-1256,
+  [ADR-1437](../docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
+- **Standalone SPAs** — served directly by Vite on their own port (e.g. `apps/playground`) — use **`vite`**, a full HMR
+  dev server. Their config is `defineStandaloneSurfaceConfig({ port, bootstrapHost, coverage })`, which pins the port
+  with `strictPort` (the surface's redirect URI, CORS origin, and AppHost endpoint all assume it) and proxies the
+  bootstrap document to the OP host (see [Runtime configuration](#runtime-configuration)).
 
 ### Every app shows the family's icon
 
@@ -236,9 +236,9 @@ license; a change under `frontend/` runs it. Storybook's toolbar switches the mo
 
 ## Runtime configuration
 
-The serving host must publish `/config/bootstrap.json`. The OpenID Provider host publishes the document of a public-client
-surface; a BFF host publishes the document of its BFF-served surface, which names the BFF and carries no client id,
-issuer or scope:
+The serving host must publish `/config/bootstrap.json`. The OpenID Provider host publishes the document of a
+public-client surface; a BFF host publishes the document of its BFF-served surface, which names the BFF and carries no
+client id, issuer or scope:
 
 ```json
 {
@@ -296,16 +296,15 @@ abandons an unfinished load and starts over.
 > the shipped surfaces but accepts any name, so a new surface needs only its host override, not a change to
 > `@ncodegroup/identity-config`.
 
-`NCode.Identity.Server` binds the `Frontend` configuration section and registers the endpoint through the
-single `IIdentityServerBuilder.AddFrontendBootstrap(configuration)` seam — the host's existing
-`MapEndpointGroups()` call then publishes it (API base, issuer, client id, scopes, feature flags, branding). An unset
-issuer is the issuer of the tenant that serves the surface — never the request's origin — and an unset API base is the
-host's root-relative path base, which the browser resolves against the origin that served the bundle, so a
-single-origin host needs no configuration
+`NCode.Identity.Server` binds the `Frontend` configuration section and registers the endpoint through the single
+`IIdentityServerBuilder.AddFrontendBootstrap(configuration)` seam — the host's existing `MapEndpointGroups()` call then
+publishes it (API base, issuer, client id, scopes, feature flags, branding). An unset issuer is the issuer of the tenant
+that serves the surface — never the request's origin — and an unset API base is the host's root-relative path base,
+which the browser resolves against the origin that served the bundle, so a single-origin host needs no configuration
 ([ADR-1182](../docs/decisions/1182-the-frontend-bootstraps-issuer-is-the-serving-tenants-and-its-api-base-is-root-relative.md)).
 
-- **Backend-served bundles** (e.g. `apps/auth`, served by the OpenID Provider host) fetch the document
-  straight from their serving host.
+- **Backend-served bundles** (e.g. `apps/auth`, served by the OpenID Provider host) fetch the document straight from
+  their serving host.
 - **BFF-served bundles** (`apps/mgmt`, served by `NCode.Identity.ManagementConsole.Host`) fetch the BFF document from
   the console host that serves them, at its own origin; they send no `?surface=`.
 - **Standalone bundles** (e.g. `apps/playground`, served by its own Vite dev server) don't share the OP's origin, so the
@@ -322,19 +321,20 @@ single-origin host needs no configuration
 The Management console holds no token. Its BFF host (`NCode.Identity.ManagementConsole.Host`) is the confidential client
 `mgmt-console` of the control-plane tenant; the browser holds only the BFF's session cookie, and the BFF obtains the
 `urn:ncode:management`-audience access token it presents to the management API (authority is role-based `GlobalAdmin`;
-any management scope binds the audience — see [ADR-1044](../docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
+any management scope binds the audience — see
+[ADR-1044](../docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
 [ADR-1437](../docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
 [ADR-1438](../docs/decisions/1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 
 - The app's `SessionGate` probes the BFF's `/bff/user` and renders the console while a session exists and the sign-in
   screen otherwise. The sign-in button navigates to `/bff/login?returnUrl=<path>`, and the BFF's `?error=` code shows on
   the screen as "Sign-in failed (<code>)."
-- Every call to the BFF and to the forwarded management API (`/management/*`) is same-origin, carries the cookie and
-  the anti-forgery header the bootstrap document names (`X-CSRF`), and never an `Authorization` header. A `401` from the
+- Every call to the BFF and to the forwarded management API (`/management/*`) is same-origin, carries the cookie and the
+  anti-forgery header the bootstrap document names (`X-CSRF`), and never an `Authorization` header. A `401` from the
   management API dispatches `sessionEnded()`, which returns the console to its sign-in screen ("Your session ended. Sign
   in to continue.").
-- Signing out posts the BFF's logout form (`sid`, `returnUrl=/`) to the `logoutUrl` that `/bff/user` reports; the BFF ends
-  its session and signs out at the OpenID Provider.
+- Signing out posts the BFF's logout form (`sid`, `returnUrl=/`) to the `logoutUrl` that `/bff/user` reports; the BFF
+  ends its session and signs out at the OpenID Provider.
 - While signed in, the gate probes `/bff/user` every 60 seconds, one second after the earlier of the session's idle and
   absolute expiry, and when a hidden tab becomes visible. A tab that learns its session ended tells the console's other
   tabs through the `BroadcastChannel` `ncode.mgmt.session`, so they return to the sign-in screen without a request
@@ -359,13 +359,13 @@ requests (`exchangeCodeForToken`, `refreshAccessToken`). Randomness, SHA-256 and
 ## Running the full stack (VS Code F5)
 
 Pick **`Aspire: Full stack (F5)`** in the Run and Debug view (or press F5) — a **.NET Aspire** AppHost
-([ADR-1071](../docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md)) that orchestrates the whole local stack
-as one resource graph: the Playground OP host (`api`), the interactive-login build-watcher (`auth`), the
-Management console's build-watcher (`mgmt`) and its BFF host (`console`, `https://localhost:5005`), the flow-explorer Vite
-dev server (`playground`, :5174), and the
-conformance-dashboard Vite dev server (`conformance`, :5175). Aspire gates each UI resource on the API being
-**healthy** (`WaitFor` + `/health/ready`), so no browser UI races the API, and its **dashboard** is one place
-for ordered startup, logs, and traces.
+([ADR-1071](../docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md))
+that orchestrates the whole local stack as one resource graph: the Playground OP host (`api`), the interactive-login
+build-watcher (`auth`), the Management console's build-watcher (`mgmt`) and its BFF host (`console`,
+`https://localhost:5005`), the flow-explorer Vite dev server (`playground`, :5174), and the conformance-dashboard Vite
+dev server (`conformance`, :5175). Aspire gates each UI resource on the API being **healthy** (`WaitFor` +
+`/health/ready`), so no browser UI races the API, and its **dashboard** is one place for ordered startup, logs, and
+traces.
 
 One-time setup (**required** before the first launch, and again whenever dependencies or the pinned Node/pnpm change):
 run [`build/frontend-install.ps1`](../build/frontend-install.ps1). It puts the Node major pinned in
@@ -382,21 +382,21 @@ pin or before the last `pnpm-lock.yaml` change
 > **Self-healing / repair.** If a surface fails at dev time with Vite `Failed to resolve import "react-redux"` (or any
 > workspace dependency) — the symptom of `node_modules` symlinks lost out-of-band to a branch switch, antivirus, or an
 > aborted install — just **re-run `build/frontend-install.ps1`**. After its fast `--frozen-lockfile` install it probes
-> every workspace package's links and force-reinstalls only when one is actually missing/broken, so re-running it is
-> the single, serial repair (never run a per-app `pnpm install` against this workspace — concurrent installs collide
-> with `ERR_PNPM_EBUSY`).
+> every workspace package's links and force-reinstalls only when one is actually missing/broken, so re-running it is the
+> single, serial repair (never run a per-app `pnpm install` against this workspace — concurrent installs collide with
+> `ERR_PNPM_EBUSY`).
 
-Each app keeps its own `dev` script per its serving model (see "The `dev` script encodes each app's serving
-model" above): the interactive login surface (`apps/auth`) build-watches into its `dist`, which the Playground
-serves under `/account/*` — on a cold start give its first build a moment, then refresh `/account/login` if you
-beat it there; `apps/mgmt` build-watches into its `dist`, which the console host (`console`, `https://localhost:5005`)
-serves together with its `/bff/*` endpoints and the forwarded management API, so a browser refresh shows an edit once the
-rebuild finishes (on a cold start give its first build a moment, as for `auth`). Run directly with `pnpm dev`, every
-standalone surface (`playground`, `conformance`) serves HTTPS from the certificate `./build/frontend-install.ps1` exports
-as PEM to `~/.ncode/identity/dev-cert` (override the directory with `NCODE_DEV_CERT_DIR`), and the dev server stops
-with an error naming that script when the files are missing; under Aspire the AppHost's certificate
-(`TLS_CONFIG_PFX`) is used instead. The ASP.NET Core development certificate (`dotnet dev-certs https --trust`) serves the
-.NET hosts. Adding a surface is one `AddViteApp`/`AddJavaScriptApp` line in the AppHost.
+Each app keeps its own `dev` script per its serving model (see "The `dev` script encodes each app's serving model"
+above): the interactive login surface (`apps/auth`) build-watches into its `dist`, which the Playground serves under
+`/account/*` — on a cold start give its first build a moment, then refresh `/account/login` if you beat it there;
+`apps/mgmt` build-watches into its `dist`, which the console host (`console`, `https://localhost:5005`) serves together
+with its `/bff/*` endpoints and the forwarded management API, so a browser refresh shows an edit once the rebuild
+finishes (on a cold start give its first build a moment, as for `auth`). Run directly with `pnpm dev`, every standalone
+surface (`playground`, `conformance`) serves HTTPS from the certificate `./build/frontend-install.ps1` exports as PEM to
+`~/.ncode/identity/dev-cert` (override the directory with `NCODE_DEV_CERT_DIR`), and the dev server stops with an error
+naming that script when the files are missing; under Aspire the AppHost's certificate (`TLS_CONFIG_PFX`) is used
+instead. The ASP.NET Core development certificate (`dotnet dev-certs https --trust`) serves the .NET hosts. Adding a
+surface is one `AddViteApp`/`AddJavaScriptApp` line in the AppHost.
 
 > Dev connectivity: the console signs in through the OP at `https://localhost:5001` as a confidential client the
 > development seeder (`AddDeveloperInteractiveSeed`) registers, and the interactive login surface
@@ -422,18 +422,19 @@ with an error naming that script when the files are missing; under Aspire the Ap
   `test` and `typecheck` depend on a no-op `transit` task that links the package graph: editing an internal package
   re-runs its dependents' tests and type-checks (still in parallel), and `globalDependencies` re-runs everything when
   `tsconfig.base.json` or `eslint.config.js` changes. A new root file that tasks read belongs in `globalDependencies`.
-- **RTK Query store assembly.** `@reduxjs/toolkit/query/react` (used by `createApi`) bundles its own
-  copies of the core `Reducer`/`Middleware`/`Tuple` declarations, which TypeScript treats as nominally
-  distinct from the root `@reduxjs/toolkit` entry used by `configureStore`. The store in
-  [`packages/store/src/store.ts`](packages/store/src/store.ts) reconciles this with three deliberate
-  moves — keep them together:
+- **RTK Query store assembly.** `@reduxjs/toolkit/query/react` (used by `createApi`) bundles its own copies of the core
+  `Reducer`/`Middleware`/`Tuple` declarations, which TypeScript treats as nominally distinct from the root
+  `@reduxjs/toolkit` entry used by `configureStore`. The store in
+  [`packages/store/src/store.ts`](packages/store/src/store.ts) reconciles this with three deliberate moves — keep them
+  together:
   1. build a single root reducer with `combineReducers` and cast the API reducer: `managementApi.reducer as Reducer`;
   2. cast the API middleware: `getDefaultMiddleware().concat(managementApi.middleware as Middleware)`;
-  3. include `preloadedState` **conditionally** (`...(preloadedState !== undefined ? { preloadedState } : {})`) — passing it unconditionally defeats `configureStore`'s middleware-tuple inference.
-- **Testing `fetchBaseQuery`.** RTK calls `fetch` with a `Request` object, not a URL string. Mocks must
-  read `input instanceof Request ? input.url : String(input)` and return a real `Response`
-  (`new Response(JSON.stringify(body), { status, headers })`) — a plain object lacks `.clone()`, which
-  `fetchBaseQuery` calls.
+  3. include `preloadedState` **conditionally** (`...(preloadedState !== undefined ? { preloadedState } : {})`) —
+     passing it unconditionally defeats `configureStore`'s middleware-tuple inference.
+- **Testing `fetchBaseQuery`.** RTK calls `fetch` with a `Request` object, not a URL string. Mocks must read
+  `input instanceof Request ? input.url : String(input)` and return a real `Response`
+  (`new Response(JSON.stringify(body), { status, headers })`) — a plain object lacks `.clone()`, which `fetchBaseQuery`
+  calls.
 - **Testing Library and test timeouts.** Every jsdom workspace's `vitest.setup.ts` calls
   `configureAsyncUtilTimeout(configure)`, which gives each `findBy…` and `waitFor` `ASYNC_UTIL_TIMEOUT_MS` (10 s) from
   `@ncodegroup/identity-test-support` in place of Testing Library's 1 s default. The preset gives every
@@ -458,52 +459,47 @@ with an error naming that script when the files are missing; under Aspire the Ap
   `createRoot(container).render(...)`. Hydration does not apply, because the host's markup is not React's output.
   `writeCarriedValue` carries a value into an input from a stable ref callback: it assigns the DOM `value` property,
   never the attribute that React's `defaultValue` writes, so a carried password stays out of the markup. Never call
-  `flushSync` here (`@eslint-react/dom-no-flush-sync` is an error); a root's first render is not time-sliced, so it
-  is not needed (ADR-1253).
+  `flushSync` here (`@eslint-react/dom-no-flush-sync` is an error); a root's first render is not time-sliced, so it is
+  not needed (ADR-1253).
 - **The interactive bundle carries the page's Content-Security-Policy nonce.** `defineBackendServedSurfaceConfig` sets
   Vite's `html.cspNonce` to `CSP_NONCE_PLACEHOLDER`, so the build writes `nonce="__NCODE_CSP_NONCE__"` on every script
   and modulepreload link and on a `<meta property="csp-nonce">`; the host writes the response's nonce in its place, and
   `mountSurface` reads it with `readCspNonce` and gives it to the emotion cache, so MUI's `<style>` elements are
   allowed. A browser hides the `nonce` attribute once the page is parsed, so read the `nonce` property; jsdom has no
   such property, so a test assigns `meta.nonce` itself (ADR-1256).
-- **jsdom + undici cross-realm `AbortSignal`.** Under `environment: 'jsdom'`, `fetch`/`Request`/`Response`
-  stay Node's (undici) globals while jsdom overrides `AbortController`/`AbortSignal`. `fetchBaseQuery`
-  builds `new Request(url, { signal })` from the global (jsdom) `AbortController`, and undici's `Request`
-  rejects the foreign-realm signal — _"RequestInit: Expected signal to be an instance of AbortSignal"_ —
-  which surfaces as a spurious query failure (e.g. _"Failed to load tenants"_) **before** any mocked
-  `fetch` runs. Node's original `AbortController` is unreachable once jsdom shadows the global, and
-  `undici` is not a resolvable dependency, so [`apps/mgmt/vitest.setup.ts`](apps/mgmt/vitest.setup.ts)
-  wraps `Request` to drop the incompatible jsdom signal during construction. It is a test-only shim
-  (the browser is a single consistent realm); any app whose tests exercise RTK Query needs the same
-  setup shim.
-- **Single-use side effects must be guarded by a run-once ref, not an effect-cancellation flag.**
-  React StrictMode (on in dev via [`apps/playground/src/main.tsx`](apps/playground/src/main.tsx)) intentionally
-  double-invokes every effect (setup → cleanup → setup) on the same component instance. An effect that
-  consumes a **one-shot** resource — e.g. the Playground's [`FlowExplorer`](apps/playground/src/containers/FlowExplorer.tsx)
-  completing the authorization-code callback, which spends a single-use `code` and removes the one-shot PKCE
-  transaction from `sessionStorage` — must run **exactly once**. A `let cancelled = false` + cleanup
-  flag does **not** achieve this: the second invocation re-enters the effect body and re-reads the
-  already-consumed resource, dead-ending (here, on _"No in-flight authorization transaction was
-  found."_). Guard with a `useRef(false)` set the moment the work starts; refs persist across the
-  StrictMode remount, so the second invocation short-circuits. Set the ref only when the work actually
-  begins (not on an early bail-out such as a page that is not a callback) so the single attempt
-  is not wasted.
+- **jsdom + undici cross-realm `AbortSignal`.** Under `environment: 'jsdom'`, `fetch`/`Request`/`Response` stay Node's
+  (undici) globals while jsdom overrides `AbortController`/`AbortSignal`. `fetchBaseQuery` builds
+  `new Request(url, { signal })` from the global (jsdom) `AbortController`, and undici's `Request` rejects the
+  foreign-realm signal — _"RequestInit: Expected signal to be an instance of AbortSignal"_ — which surfaces as a
+  spurious query failure (e.g. _"Failed to load tenants"_) **before** any mocked `fetch` runs. Node's original
+  `AbortController` is unreachable once jsdom shadows the global, and `undici` is not a resolvable dependency, so
+  [`apps/mgmt/vitest.setup.ts`](apps/mgmt/vitest.setup.ts) wraps `Request` to drop the incompatible jsdom signal during
+  construction. It is a test-only shim (the browser is a single consistent realm); any app whose tests exercise RTK
+  Query needs the same setup shim.
+- **Single-use side effects must be guarded by a run-once ref, not an effect-cancellation flag.** React StrictMode (on
+  in dev via [`apps/playground/src/main.tsx`](apps/playground/src/main.tsx)) intentionally double-invokes every effect
+  (setup → cleanup → setup) on the same component instance. An effect that consumes a **one-shot** resource — e.g. the
+  Playground's [`FlowExplorer`](apps/playground/src/containers/FlowExplorer.tsx) completing the authorization-code
+  callback, which spends a single-use `code` and removes the one-shot PKCE transaction from `sessionStorage` — must run
+  **exactly once**. A `let cancelled = false` + cleanup flag does **not** achieve this: the second invocation re-enters
+  the effect body and re-reads the already-consumed resource, dead-ending (here, on _"No in-flight authorization
+  transaction was found."_). Guard with a `useRef(false)` set the moment the work starts; refs persist across the
+  StrictMode remount, so the second invocation short-circuits. Set the ref only when the work actually begins (not on an
+  early bail-out such as a page that is not a callback) so the single attempt is not wasted.
 - **A test that a superseded async result is dropped must settle it last.** When a container abandons one load for
   another, settle the current load first and the abandoned one afterwards (inside `act`), then assert the state still
-  holds the current result. Settling the abandoned one first passes even without the guard, because the current
-  result overwrites it. To prove an aborted failure is ignored, assert while the replacement load is still pending:
-  once it resolves, its result hides the error. [`BootstrapGate.test.tsx`](packages/shell/src/BootstrapGate.test.tsx)
-  shows both. Check such a test by removing the guard and watching the test fail.
-- **Management writes are JSON Patch + `If-Match`, not whole-object PUT.** The Management update endpoints
-  bind `JsonPatchDocument<T>` and hydrate the current resource before applying the document, and they gate
-  on an `If-Match` concurrency token (optimistic concurrency). RTK Query mutations express an edit as a
-  `replace`-only patch built from the stable wire property names via the UI-free
-  [`replacePatch`](packages/api/src/jsonPatch.ts) helper (`/displayName`, `/issuer`, …), and send the
-  resource's `concurrencyToken` as the `If-Match` header. Creates are plain `POST` (the id is
-  server-generated, except a tenant's, which its creator chooses; the response carries the new
-  `concurrencyToken`), deletes are `DELETE` (a `409` means
-  the resource still has dependents). Invalidate both the `LIST` tag and the per-id tag so the scoped
-  caches reconcile. Server failures are RFC 7807 Problem Details; surface them through
+  holds the current result. Settling the abandoned one first passes even without the guard, because the current result
+  overwrites it. To prove an aborted failure is ignored, assert while the replacement load is still pending: once it
+  resolves, its result hides the error. [`BootstrapGate.test.tsx`](packages/shell/src/BootstrapGate.test.tsx) shows
+  both. Check such a test by removing the guard and watching the test fail.
+- **Management writes are JSON Patch + `If-Match`, not whole-object PUT.** The Management update endpoints bind
+  `JsonPatchDocument<T>` and hydrate the current resource before applying the document, and they gate on an `If-Match`
+  concurrency token (optimistic concurrency). RTK Query mutations express an edit as a `replace`-only patch built from
+  the stable wire property names via the UI-free [`replacePatch`](packages/api/src/jsonPatch.ts) helper (`/displayName`,
+  `/issuer`, …), and send the resource's `concurrencyToken` as the `If-Match` header. Creates are plain `POST` (the id
+  is server-generated, except a tenant's, which its creator chooses; the response carries the new `concurrencyToken`),
+  deletes are `DELETE` (a `409` means the resource still has dependents). Invalidate both the `LIST` tag and the per-id
+  tag so the scoped caches reconcile. Server failures are RFC 7807 Problem Details; surface them through
   [`apiErrorMessage`](packages/store/src/apiError.ts) rather than re-deriving messages in each container.
 - **A resource every owner has is one endpoint per operation, keyed by a `ManagementOwner`.** Secrets belong to a
   tenant, or a client or resource server in a scope; settings also belong to the platform and to a team.
@@ -518,20 +514,19 @@ with an error naming that script when the files are missing; under Aspire the Ap
   [`TenantsPage`](apps/mgmt/src/containers/TenantsPage.tsx) does. Turn such a query off with the `{ skip }` option: apps
   reach RTK Query only through `@ncodegroup/identity-store` and do not depend on `@reduxjs/toolkit`, so `skipToken` is
   not importable there.
-- **A `data-testid` on a MUI control lands on the root, not the native input.** `<Switch data-testid=…>`
-  (and friends) forward the attribute to the outer element, so `getByTestId(...)` returns a `<span>` and
-  matchers like `.toBeChecked()` fail. `TextField`'s `slotProps.htmlInput` _does_ reach the input (its
-  type has an index signature), but `Switch`'s `slotProps.input` type rejects `data-*`.
-  Prefer querying the control by role and accessible name instead —
-  `getByRole('switch', { name: 'Disabled' })` (the `FormControlLabel` supplies the name) — which is both
-  type-safe and closer to how a user finds it. Use the control's real role: since MUI 9 a `Switch` is
-  `role="switch"`, not `checkbox`, and only a `Checkbox` answers to `'checkbox'`.
+- **A `data-testid` on a MUI control lands on the root, not the native input.** `<Switch data-testid=…>` (and friends)
+  forward the attribute to the outer element, so `getByTestId(...)` returns a `<span>` and matchers like
+  `.toBeChecked()` fail. `TextField`'s `slotProps.htmlInput` _does_ reach the input (its type has an index signature),
+  but `Switch`'s `slotProps.input` type rejects `data-*`. Prefer querying the control by role and accessible name
+  instead — `getByRole('switch', { name: 'Disabled' })` (the `FormControlLabel` supplies the name) — which is both
+  type-safe and closer to how a user finds it. Use the control's real role: since MUI 9 a `Switch` is `role="switch"`,
+  not `checkbox`, and only a `Checkbox` answers to `'checkbox'`.
 - **Drive the UI through Testing Library, not native DOM calls.** `fireEvent.click(element)` (and `userEvent`) run
-  inside React's `act`, so the update they trigger is flushed before the next assertion. A native `element.click()`
-  runs outside it, and the resulting state update logs a _"not wrapped in act(...)"_ warning — which the console
-  guard turns into a failure. When a test asserts that **nothing** changes after a promise settles (a rejected load
-  that leaves the loading state in place), there is no UI state for `findBy…` to wait on; flush with
-  `await act(async () => {})` and then assert.
+  inside React's `act`, so the update they trigger is flushed before the next assertion. A native `element.click()` runs
+  outside it, and the resulting state update logs a _"not wrapped in act(...)"_ warning — which the console guard turns
+  into a failure. When a test asserts that **nothing** changes after a promise settles (a rejected load that leaves the
+  loading state in place), there is no UI state for `findBy…` to wait on; flush with `await act(async () => {})` and
+  then assert.
 - **In Vitest 5, `mockRestore()` also clears a spy's call history.** Assert on `spy.mock.calls` (or
   `toHaveBeenCalledWith`) **before** restoring the spy; afterwards the spy reports zero calls.
 - **MUI has no system props; style through `sx`.** MUI 9 removed the system-prop shorthands from `Box`, `Stack`,
@@ -542,46 +537,44 @@ with an error naming that script when the files are missing; under Aspire the Ap
   (`npx @mui/codemod@<version> v9.0.0/system-props <path>` and `deprecations/all`). Pin the version: 9.5.0's CLI is
   broken (`yargs.command is not a function`), so use 9.4.0. Run them on LF checkouts and re-run Prettier afterwards,
   because jscodeshift writes CRLF on Windows and expands every object it touches.
-- **Test type entry points are the Vitest ones.** Vitest does not pull Jest's global matcher namespace or
-  `@types/node` into a test program, so name them explicitly: a tsconfig lists `@testing-library/jest-dom/vitest` in
-  `types` (the bare `@testing-library/jest-dom` entry augments Jest only, and `toBeInTheDocument` stops type-checking);
-  a `vite.config.ts` with a `test` block starts with `/// <reference types="vitest/config" />` (the bare `vitest`
-  reference does not type that key — configs are not in any tsconfig, so only the editor shows it); and a jsdom app
-  whose tests import `node:` modules lists `"node"` in `types` (as [`apps/playground`](apps/playground) does for
-  `webcrypto`, which jsdom lacks).
+- **Test type entry points are the Vitest ones.** Vitest does not pull Jest's global matcher namespace or `@types/node`
+  into a test program, so name them explicitly: a tsconfig lists `@testing-library/jest-dom/vitest` in `types` (the bare
+  `@testing-library/jest-dom` entry augments Jest only, and `toBeInTheDocument` stops type-checking); a `vite.config.ts`
+  with a `test` block starts with `/// <reference types="vitest/config" />` (the bare `vitest` reference does not type
+  that key — configs are not in any tsconfig, so only the editor shows it); and a jsdom app whose tests import `node:`
+  modules lists `"node"` in `types` (as [`apps/playground`](apps/playground) does for `webcrypto`, which jsdom lacks).
 - **`@types/node` is pinned to the runtime major workspace-wide.** The root `devDependency` is the one range; an
   `overrides` entry in [`pnpm-workspace.yaml`](pnpm-workspace.yaml) (`'@types/node': '$@types/node'`) forces every
-  transitive and auto-installed copy to it — without it, `auto-install-peers` resolves Vite's and Vitest's
-  `@types/node` peer to the newest major in every workspace that does not declare it. Dependabot ignores its majors;
-  move it only together with `.node-version` and `engines.node`
+  transitive and auto-installed copy to it — without it, `auto-install-peers` resolves Vite's and Vitest's `@types/node`
+  peer to the newest major in every workspace that does not declare it. Dependabot ignores its majors; move it only
+  together with `.node-version` and `engines.node`
   ([ADR-1152](../docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 - **A dependency with an install script fails `pnpm install` until it is decided.** `strictDepBuilds` turns pnpm's
   "Ignored build scripts" warning into `ERR_PNPM_IGNORED_BUILDS`. Decide whether the script is needed and record it in
-  `allowBuilds` in [`pnpm-workspace.yaml`](pnpm-workspace.yaml) (`true` to run it, `false` to skip it); prefer
-  `false` unless the package cannot work without it. pnpm keeps a skipped script in `node_modules/.modules.yaml` for
-  any package it does not rebuild, so a `node_modules` installed before the decision keeps failing; delete it and
-  reinstall.
+  `allowBuilds` in [`pnpm-workspace.yaml`](pnpm-workspace.yaml) (`true` to run it, `false` to skip it); prefer `false`
+  unless the package cannot work without it. pnpm keeps a skipped script in `node_modules/.modules.yaml` for any package
+  it does not rebuild, so a `node_modules` installed before the decision keeps failing; delete it and reinstall.
 - **A version younger than three days is refused.** `minimumReleaseAge` makes `pnpm add` and `pnpm install` resolve only
   versions published at least three days ago; asking for a newer one fails with `ERR_PNPM_NO_MATURE_MATCHING_VERSION`.
   The window equals Dependabot's npm `cooldown` and must never be shorter: Dependabot enforces its cooldown on every
   version already in the lockfile, so its npm update fails with that same error while a younger version is locked, and
-  passes again once the version ages. When a fix cannot wait (and is not arriving as a Dependabot security update,
-  which bypasses both gates), list the package in `minimumReleaseAgeExclude` with a comment and remove the entry once
-  the version is three days old
-  ([ADR-1152](../docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)). The gate also re-checks the
-  locked versions a non-frozen install re-resolves, so adding a workspace or a dependency can move a locked transitive
-  version younger than three days back to an older one. Review the lockfile diff for such unrelated moves. When a change
-  adds no external version (a new workspace, or a workspace dependency), keep the locked versions by running that one
-  install with `--config.minimum-release-age=0` and confirm the diff only adds importers.
+  passes again once the version ages. When a fix cannot wait (and is not arriving as a Dependabot security update, which
+  bypasses both gates), list the package in `minimumReleaseAgeExclude` with a comment and remove the entry once the
+  version is three days old
+  ([ADR-1152](../docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
+  The gate also re-checks the locked versions a non-frozen install re-resolves, so adding a workspace or a dependency
+  can move a locked transitive version younger than three days back to an older one. Review the lockfile diff for such
+  unrelated moves. When a change adds no external version (a new workspace, or a workspace dependency), keep the locked
+  versions by running that one install with `--config.minimum-release-age=0` and confirm the diff only adds importers.
 - **A non-interactive `pnpm install` cannot replace `node_modules` on its own.** After a pnpm major or a store-layout
   change, pnpm must purge `node_modules` first and asks for confirmation; without a terminal (an agent's shell, a script
   run from another tool) it fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. Run
-  [`build/frontend-install.ps1`](../build/frontend-install.ps1), which passes `--config.confirm-modules-purge=false`,
-  or pass that flag yourself.
+  [`build/frontend-install.ps1`](../build/frontend-install.ps1), which passes `--config.confirm-modules-purge=false`, or
+  pass that flag yourself.
 - **Force an uncached run with `TURBO_FORCE=true`, not `--force`.** Turborepo replays a cached task's output, so a
-  re-run after a runtime or toolchain change can report results it never recomputed. The scripts end in `--` for
-  Vitest (`test:report` is `turbo run test … -- --coverage …`), so a `--force` appended to `pnpm run test:report` goes
-  to Vitest, not Turborepo; set the environment variable instead (`$env:TURBO_FORCE = 'true'` in pwsh).
+  re-run after a runtime or toolchain change can report results it never recomputed. The scripts end in `--` for Vitest
+  (`test:report` is `turbo run test … -- --coverage …`), so a `--force` appended to `pnpm run test:report` goes to
+  Vitest, not Turborepo; set the environment variable instead (`$env:TURBO_FORCE = 'true'` in pwsh).
 - **Lint is one flat config at the workspace root.** [`eslint.config.js`](eslint.config.js) is found by walking up from
   each linted file, so a package's `lint` script needs no config of its own. React rules come from
   `@eslint-react/eslint-plugin` (`eslint-plugin-react` does not support ESLint 10), and `eslint-plugin-react-hooks` adds

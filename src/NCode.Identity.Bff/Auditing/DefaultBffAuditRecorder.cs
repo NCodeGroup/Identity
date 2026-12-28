@@ -9,8 +9,8 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.Bff.Auditing;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IBffAuditRecorder"/> that publishes a
-/// <see cref="BffAuditEvent"/> through the event seam.
+/// Provides the default implementation of <see cref="IBffAuditRecorder"/> that publishes a <see cref="BffAuditEvent"/>
+/// through the event seam.
 /// </summary>
 internal class DefaultBffAuditRecorder(
     IEventPublisher publisher,

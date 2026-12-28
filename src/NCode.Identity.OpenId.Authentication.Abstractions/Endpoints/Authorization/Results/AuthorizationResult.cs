@@ -14,12 +14,12 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 
 /// <summary>
-/// An implementation of <see cref="IResult"/> that when executed, issues the response for an
-/// <c>OAuth</c> or <c>OpenID Connect</c> authorization operation. This result is only used when the
-/// request has been validated, specifically the <c>client_id</c> and <c>redirect_uri</c> parameters
-/// from the request have been validated, and it is safe to redirect the user agent back to the client.
-/// The result always carries the request's <see cref="Contexts.OpenIdContext"/>, the client the response is
-/// addressed to, and the <see cref="AuthorizationResponseDelivery"/> that says where and how the response is sent.
+/// An implementation of <see cref="IResult"/> that when executed, issues the response for an <c>OAuth</c> or
+/// <c>OpenID Connect</c> authorization operation. This result is only used when the request has been validated,
+/// specifically the <c>client_id</c> and <c>redirect_uri</c> parameters from the request have been validated, and it is
+/// safe to redirect the user agent back to the client. The result always carries the request's
+/// <see cref="Contexts.OpenIdContext"/>, the client the response is addressed to, and the
+/// <see cref="AuthorizationResponseDelivery"/> that says where and how the response is sent.
 /// </summary>
 [PublicAPI]
 public sealed class AuthorizationResult : IResult, ISupportOpenIdError
@@ -31,7 +31,8 @@ public sealed class AuthorizationResult : IResult, ISupportOpenIdError
     /// <param name="openIdClient">The client the response is addressed to.</param>
     /// <param name="delivery">The <see cref="AuthorizationResponseDelivery"/> that describes how the response is
     /// delivered.</param>
-    /// <param name="error">The <see cref="IOpenIdError"/> that contains information about the failure of the operation.</param>
+    /// <param name="error">The <see cref="IOpenIdError"/> that contains information about the failure of the
+    /// operation.</param>
     public AuthorizationResult(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -106,8 +107,8 @@ public sealed class AuthorizationResult : IResult, ISupportOpenIdError
     public IOpenIdError? Error { get; }
 
     /// <summary>
-    /// Gets the <see cref="IAuthorizationTicket"/> that contains the parameters for a successful
-    /// <c>OAuth</c> or <c>OpenID Connect</c> authorization response.
+    /// Gets the <see cref="IAuthorizationTicket"/> that contains the parameters for a successful <c>OAuth</c> or
+    /// <c>OpenID Connect</c> authorization response.
     /// </summary>
     public IAuthorizationTicket? Ticket { get; }
 

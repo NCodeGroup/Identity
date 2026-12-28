@@ -11,12 +11,13 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 /// <summary>
-/// Provides a base implementation for <see cref="IStore"/> that uses Entity Framework Core for data persistence.
-/// This abstract class provides common functionality for CRUD operations, entity mapping, and tenant management.
+/// Provides a base implementation for <see cref="IStore"/> that uses Entity Framework Core for data persistence. This
+/// abstract class provides common functionality for CRUD operations, entity mapping, and tenant management.
 /// </summary>
-/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO),
-/// which represents the data contract used outside the persistence layer.</typeparam>
-/// <typeparam name="TEntity">The type of the corresponding Entity Framework entity used for database operations.</typeparam>
+/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO), which
+/// represents the data contract used outside the persistence layer.</typeparam>
+/// <typeparam name="TEntity">The type of the corresponding Entity Framework entity used for database
+/// operations.</typeparam>
 [PublicAPI]
 public abstract class BaseStore<TItem, TEntity> : IStore
     where TItem : class
@@ -25,8 +26,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     private static string CursorCollection { get; } = typeof(TEntity).Name;
 
     /// <summary>
-    /// Gets the <see cref="IStoreProvider"/> instance that provides access to other stores
-    /// and dependency injection services.
+    /// Gets the <see cref="IStoreProvider"/> instance that provides access to other stores and dependency injection
+    /// services.
     /// </summary>
     protected abstract IStoreProvider StoreProvider { get; }
 
@@ -53,8 +54,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     protected Guid NextId() => KeyGenerator.CreateKey();
 
     /// <summary>
-    /// Generates a new unique concurrency token for optimistic concurrency control.
-    /// The token is a GUID formatted as a 32-character hexadecimal string without hyphens.
+    /// Generates a new unique concurrency token for optimistic concurrency control. The token is a GUID formatted as a
+    /// 32-character hexadecimal string without hyphens.
     /// </summary>
     /// <returns>A new unique concurrency token string.</returns>
     protected static string NextConcurrencyToken()
@@ -63,9 +64,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     }
 
     /// <summary>
-    /// Normalizes a string value to lowercase for case-insensitive database lookups.
-    /// This enables sargable (Search ARGument ABLE) queries for DBMS engines that
-    /// don't support case-insensitive indices natively.
+    /// Normalizes a string value to lowercase for case-insensitive database lookups. This enables sargable (Search
+    /// ARGument ABLE) queries for DBMS engines that don't support case-insensitive indices natively.
     /// </summary>
     /// <param name="value">The string value to normalize, or <c>null</c>.</param>
     /// <returns>The lowercase version of the input string, or <c>null</c> if the input was <c>null</c>.</returns>
@@ -76,10 +76,10 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     /// Maps an entity to its corresponding DTO.
     /// </summary>
     /// <param name="entity">The entity to map.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the
-    /// asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// newly mapped DTO instance.</returns>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly mapped DTO
+    /// instance.</returns>
     protected abstract ValueTask<TItem> MapFromEntityAsync(
         TEntity entity,
         CancellationToken cancellationToken
@@ -90,7 +90,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     /// </summary>
     /// <param name="predicate">The predicate to use to find the entity.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found;
+    /// otherwise <c>null</c>.</returns>
     protected abstract ValueTask<TEntity?> GetEntityOrDefaultAsync(
         Expression<Func<TEntity, bool>> predicate,
         CancellationToken cancellationToken
@@ -137,7 +138,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     /// </summary>
     /// <param name="predicate">The predicate to use to find the entity.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the DTO if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the DTO if found;
+    /// otherwise <c>null</c>.</returns>
     protected virtual async ValueTask<TItem?> GetOrDefaultAsync(
         Expression<Func<TEntity, bool>> predicate,
         CancellationToken cancellationToken
@@ -150,10 +152,13 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     /// <summary>
     /// Gets a single page of entities ordered by their surrogate identifier, starting after the specified value.
     /// </summary>
-    /// <param name="afterId">The exclusive lower-bound surrogate identifier, or <c>null</c> to start at the beginning.</param>
-    /// <param name="take">The maximum number of entities to return (the caller requests one extra to detect a next page).</param>
+    /// <param name="afterId">The exclusive lower-bound surrogate identifier, or <c>null</c> to start at the
+    /// beginning.</param>
+    /// <param name="take">The maximum number of entities to return (the caller requests one extra to detect a next
+    /// page).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of entities.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
+    /// entities.</returns>
     protected abstract ValueTask<IReadOnlyList<TEntity>> GetEntityPageAsync(
         Guid? afterId,
         int take,
@@ -191,7 +196,8 @@ public abstract class BaseStore<TItem, TEntity> : IStore
     /// Builds a <see cref="PagedResult{TItem}"/> from a keyset fetch of <c>limit + 1</c> entities: maps the first
     /// <paramref name="limit"/> items and, when a further row was returned, encodes the next-page cursor.
     /// </summary>
-    /// <param name="entities">The entities returned by a keyset fetch (ordered by sort key, up to <c>limit + 1</c>).</param>
+    /// <param name="entities">The entities returned by a keyset fetch (ordered by sort key, up to
+    /// <c>limit + 1</c>).</param>
     /// <param name="limit">The maximum number of items on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the

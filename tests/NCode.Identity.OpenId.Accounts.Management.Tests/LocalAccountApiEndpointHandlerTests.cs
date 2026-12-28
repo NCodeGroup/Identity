@@ -1253,8 +1253,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupPrincipal(principal);
         var httpContext = CreateHttpContext();
 
-        // No UpdateAsync/SaveChangesAsync or audit scaffold: a strict-mock failure would mean the metadata was
-        // written.
+        // No UpdateAsync/SaveChangesAsync or audit scaffold: a strict-mock failure would mean the metadata was written.
         var request = new SetLocalAccountMetadataRequest();
 
         var result = await Handler.SetMetadataAsync(

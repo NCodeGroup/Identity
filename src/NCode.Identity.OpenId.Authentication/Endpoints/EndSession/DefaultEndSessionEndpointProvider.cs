@@ -47,8 +47,9 @@ internal class DefaultEndSessionEndpointProvider : IEndpointProvider
     /// <remarks>
     /// Logs the end-user out of the OpenID Provider: it clears the OP login, revokes the session and the subject's
     /// grants, notifies participating relying parties via back-channel logout, and redirects to the validated
-    /// <c>post_logout_redirect_uri</c> when one is supplied. When an OP login is present and the request carries no valid
-    /// <c>id_token_hint</c> for its session, it first parks the request and asks the end-user to confirm the logout.
+    /// <c>post_logout_redirect_uri</c> when one is supplied. When an OP login is present and the request carries no
+    /// valid <c>id_token_hint</c> for its session, it first parks the request and asks the end-user to confirm the
+    /// logout.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -74,8 +75,8 @@ internal class DefaultEndSessionEndpointProvider : IEndpointProvider
             cancellationToken
         );
 
-        // A logout that no valid id_token_hint vouches for is parked and confirmed by the end-user first
-        // (RP-Initiated Logout 1.0 section 2). A challenge handler that leaves it unhandled opts out of the question.
+        // A logout that no valid id_token_hint vouches for is parked and confirmed by the end-user first (RP-Initiated
+        // Logout 1.0 section 2). A challenge handler that leaves it unhandled opts out of the question.
         // See ADR-1380.
         if (subject.RequiresConfirmation)
         {

@@ -12,8 +12,8 @@ namespace NCode.Identity.Events.Audit;
 /// The kind of caller, typically one of the <see cref="AuditActorTypes"/> codes.
 /// </param>
 /// <param name="Id">
-/// The identifier of the caller within its <paramref name="Type"/> (for example a subject identifier
-/// or a client identifier), or <see langword="null"/> when the caller has no identifier.
+/// The identifier of the caller within its <paramref name="Type"/> (for example a subject identifier or a client
+/// identifier), or <see langword="null"/> when the caller has no identifier.
 /// </param>
 [PublicAPI]
 public sealed record AuditActor(string Type, string? Id = null)

@@ -151,8 +151,8 @@ public class TenantProvisioningTests
             created.GetProperty("mtlsEndpointAliasAuthority").GetString()
         );
 
-        // A request to the alias host reaches the tenant (RFC 8705 §5), and its discovery document still names the issuer
-        // and mirrors the endpoints under the alias authority.
+        // A request to the alias host reaches the tenant (RFC 8705 §5), and its discovery document still names the
+        // issuer and mirrors the endpoints under the alias authority.
         using var discoveryRequest = new HttpRequestMessage(HttpMethod.Get, DiscoveryPath);
         discoveryRequest.Headers.Host = "acme.mtls.test";
         using var discoveryResponse = await client.SendAsync(discoveryRequest);

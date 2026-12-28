@@ -11,9 +11,9 @@ value with several names is defined by the specification that registers it (RFC 
 Response Type Encoding Practices registers `code id_token`, `code token`, `id_token token` and `code id_token token`
 beside `code`, `id_token` and `token`. Each is a distinct flow with its own security properties: `code id_token` returns
 an ID token from the authorization endpoint, and `code token` also returns an access token there. Every metadata field
-that carries response types carries these whole values: `response_types_supported` (OpenID Connect Discovery §3,
-RFC 8414 §2) and the dynamic client registration field `response_types`, whose values "MUST be the same as the value of
-the `response_type` parameter" (RFC 7591 §2).
+that carries response types carries these whole values: `response_types_supported` (OpenID Connect Discovery §3, RFC
+8414 §2) and the dynamic client registration field `response_types`, whose values "MUST be the same as the value of the
+`response_type` parameter" (RFC 7591 §2).
 
 A response type is also tied to the grant types it uses. OpenID Connect Dynamic Client Registration 1.0 §2 lists the
 grant types a client MUST register for each response type: `authorization_code` for `code`, `implicit` for `id_token`
@@ -31,19 +31,20 @@ A model that stores single names and accepts any combination of them cannot expr
 - **A hybrid flow is not a grant type.** Modeling the hybrid flow as a `hybrid` grant type, a name OAuth does not
   define, means a client registered the standard way (`authorization_code` and `implicit`) never passes the
   authorization endpoint's grant check, and the token endpoint accepts `grant_type=hybrid` for redeeming a code.
-- **The response mode must follow the response type.** A response that returns a token or an ID token is returned in
-  the fragment by default, and the query encoding MUST NOT be used for it; error responses use the same mode (OAuth 2.0
+- **The response mode must follow the response type.** A response that returns a token or an ID token is returned in the
+  fragment by default, and the query encoding MUST NOT be used for it; error responses use the same mode (OAuth 2.0
   Multiple Response Type Encoding Practices §2.1, §2.2, §3, §5). A default chosen without the response type puts tokens
   in a query string, where server logs and `Referer` headers record them.
 
-The response type also decides whether the authorization endpoint returns an access token: a response type that
-includes the `token` name returns one. The list `response_types_supported` merges as a ceiling (intersection) down the
-platform, team, tenant and client cascade ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)),
+The response type also decides whether the authorization endpoint returns an access token: a response type that includes
+the `token` name returns one. The list `response_types_supported` merges as a ceiling (intersection) down the platform,
+team, tenant and client cascade
+([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)),
 so a second switch for the same capability would disagree with it:
 
 - An operator who lists `code token` but leaves a separate boolean at `false` (or the reverse) has a flow that is
-  advertised and registrable but refused at every request, which breaks the guarantee that advertisement and
-  enforcement share one source.
+  advertised and registrable but refused at every request, which breaks the guarantee that advertisement and enforcement
+  share one source.
 - The refusal of a response type the tenant imposes is `unsupported_response_type` (RFC 6749 §4.1.2.1), not
   `unauthorized_client`.
 
@@ -83,8 +84,8 @@ over the tokens the authorization endpoint returns.**
    response type.
 5. **Grant types follow OpenID Connect Registration §2; there is no hybrid grant type.** A response type uses
    `authorization_code` when it includes `code`, and `implicit` when it includes `id_token` or `token`; a token returned
-   by the authorization endpoint is issued through the implicit grant, in a hybrid flow too. `hybrid` is not a grant type
-   the server names, and the authorization code grant handler answers only `grant_type=authorization_code`.
+   by the authorization endpoint is issued through the implicit grant, in a hybrid flow too. `hybrid` is not a grant
+   type the server names, and the authorization code grant handler answers only `grant_type=authorization_code`.
 6. **One rule decides whether a response type returns tokens.** A response type that includes `id_token` or `token`
    returns a token from the authorization endpoint. Such a response type defaults to the `fragment` response mode, for
    the success response and for the error response alike, on the first pass and on a resumed one; it may not use
@@ -129,8 +130,8 @@ over the tokens the authorization endpoint returns.**
 - A request that the tenant's list forbids is refused with `unsupported_response_type`; one that only the client's list
   forbids is refused with `unauthorized_client`.
 - A response that returns a token is never redirected in a query string, whether it carries tokens or an error.
-- A configured or stored `response_types_supported` value written in a non-canonical order, or a
-  `grant_types_supported` value of `hybrid`, is outside its domain and fails as
+- A configured or stored `response_types_supported` value written in a non-canonical order, or a `grant_types_supported`
+  value of `hybrid`, is outside its domain and fails as
   [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) describes.
 
 ## References
@@ -140,8 +141,8 @@ over the tokens the authorization endpoint returns.**
 - [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md): the response-type domain.
 - [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md):
   values compared verbatim are configured in the form they are compared in.
-- RFC 6749 §3.1.1 and §4.1.2.1, RFC 7591 §2, §2.1 and §3.2.2, RFC 8414 §2, RFC 9700 §2.1.2, OpenID Connect Discovery
-  1.0 §3, OpenID Connect Dynamic Client Registration 1.0 §2, OAuth 2.0 Multiple Response Type Encoding Practices.
+- RFC 6749 §3.1.1 and §4.1.2.1, RFC 7591 §2, §2.1 and §3.2.2, RFC 8414 §2, RFC 9700 §2.1.2, OpenID Connect Discovery 1.0
+  §3, OpenID Connect Dynamic Client Registration 1.0 §2, OAuth 2.0 Multiple Response Type Encoding Practices.
 - Code: `NCode.Identity.OpenId.OpenIdProtocol.ResponseTypes`, `NCode.Identity.OpenId.Settings.OpenIdSettingRules`,
   `NCode.Identity.OpenId.Settings.DefaultSettingDescriptorDataSource`,
   `NCode.Identity.OpenId.Authentication.Endpoints.Authorization.ResponseTypeValues`,

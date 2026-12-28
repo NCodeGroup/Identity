@@ -22,16 +22,16 @@ replicas must not both generate a successor, and a tenant that no request reache
 converges a tenant's keys on two paths, the seed that runs when the tenant is materialized and the pass the server's
 settings reconciliation runs in the background
 ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)),
-and a change an administrator makes to a key is an audit event, so a change the server makes to a key on its own needs
-a record of the same standing.
+and a change an administrator makes to a key is an audit event, so a change the server makes to a key on its own needs a
+record of the same standing.
 
 ## Decision
 
 **The keys the server provisions for a tenant have a lifetime: a key is published for an activation delay, signs or
 encrypts for its lifetime, and stays published for a retirement grace that covers every token it protected. One planner
 decides, from the keys a tenant holds and its effective settings, what changes at an instant, and one rollover applies
-it, both when the tenant is seeded and in a background pass one replica runs per interval. Every change the server
-makes to a tenant's key on its own is an audit event.**
+it, both when the tenant is seeded and in a background pass one replica runs per interval. Every change the server makes
+to a tenant's key on its own is an audit event.**
 
 1. **Three tenant settings shape the lifecycle.** None of them is advertised.
    - `tenant_key_lifetime` (default 90 days, at least one hour, merged as a ceiling: `Min`) is how long a key signs or
@@ -40,12 +40,12 @@ makes to a tenant's key on its own is an audit event.**
      activates.
    - `tenant_key_retirement_grace` (default seven days, a floor: `Max`) is how long a retired key stays published and
      verifies or decrypts.
-2. **The grace covers the longest token.** The grace is raised to the longest lifetime of the tokens the tenant
-   protects with its keys plus its `clock_skew`, so no token outlives the key that verifies it, and it is read at every
-   plan. `OpenId:Tenant:KeyRollover:TokenLifetimeSettings` names those lifetime settings: `id_token_lifetime`,
-   `access_token_lifetime`, `authorization_response_lifetime` and `request_object_max_lifetime` when configuration
-   names none, and exactly the names configuration lists otherwise, because a bound collection starts empty and takes
-   its defaults only when nothing is configured, so a deployment can drop or replace a default. A package that signs or
+2. **The grace covers the longest token.** The grace is raised to the longest lifetime of the tokens the tenant protects
+   with its keys plus its `clock_skew`, so no token outlives the key that verifies it, and it is read at every plan.
+   `OpenId:Tenant:KeyRollover:TokenLifetimeSettings` names those lifetime settings: `id_token_lifetime`,
+   `access_token_lifetime`, `authorization_response_lifetime` and `request_object_max_lifetime` when configuration names
+   none, and exactly the names configuration lists otherwise, because a bound collection starts empty and takes its
+   defaults only when nothing is configured, so a deployment can drop or replace a default. A package that signs or
    encrypts another token with the tenant's keys adds its own. The host refuses to start when an entry names no
    registered setting that a tenant's effective settings read as a duration, so a misspelled name cannot silently drop a
    token's lifetime from the floor. A key whose retirement plus the grace, as it stands, reaches past its expiry expires
@@ -106,18 +106,18 @@ makes to a tenant's key on its own is an audit event.**
 6. **Every server change is audited.** Each change is a `TenantKeyAuditEvent`: `tenant.key.generated`,
    `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended` and `tenant.key.removed`, in the `key` category
    with the `system` actor, the key's secret and its tenant as resources, and the reason, key identifier, type,
-   algorithm, use and the three instants as details. The events carry no request, because the operation is the
-   server's own, and never key material.
+   algorithm, use and the three instants as details. The events carry no request, because the operation is the server's
+   own, and never key material.
 7. **Events publish after commit.** The rollover describes the events and the caller publishes them once its unit of
    work has committed: the pass publishes them after its save, and the seed queues them on
    `TenantSeedContext.RunAfterCommit`, whose steps the provisioner runs once the seed has committed, so a change a lost
    race discarded is never in the audit trail. Each runs on its own bounded token through `PostCommitWork`
    ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)): the pass runs the
    publishing and then the announcement, the announcement whatever the publishing did, and logs a failed publish; the
-   provisioner runs each queued step the same way, logs one that fails and runs the rest, because the seed has
-   committed and the tenant must materialize. The audit event is the one record of a change: the rollover logs only its
-   mechanics (a lost race, a failed tenant, a failed pass and a failed publish), and the audit pipeline writes the log
-   entry of each event it publishes.
+   provisioner runs each queued step the same way, logs one that fails and runs the rest, because the seed has committed
+   and the tenant must materialize. The audit event is the one record of a change: the rollover logs only its mechanics
+   (a lost race, a failed tenant, a failed pass and a failed publish), and the audit pipeline writes the log entry of
+   each event it publishes.
 8. **A cell changes only the keys of a tenant it holds, by a local fence.** Before the seed or the pass applies a plan
    that changes keys, `ITenantKeyCustodyGuard` reads the tenant's own row: `PersistedTenant.KeyCustody` is `held`,
    `outgoing` or `incoming`, and `DefaultTenantKeyCustodyGuard` lets a plan change keys only for a `held` tenant. A
@@ -136,10 +136,9 @@ makes to a tenant's key on its own is an audit event.**
     removes the key from the control-plane tenant's key set in one unit of work. When no remaining key of its use and
     algorithm is active, it activates a pending successor of that use and algorithm at once, or otherwise generates one
     that is active at once, so management does not pause; otherwise the active key keeps signing and is the key the
-    answer names. The key's
-    identifier joins the revoked list of the management keys document, and a cell applies the list so that no later
-    document returns the key. The offline `revoke-management-key <kid>` command adds the identifier to a workload
-    cell's revoked list.
+    answer names. The key's identifier joins the revoked list of the management keys document, and a cell applies the
+    list so that no later document returns the key. The offline `revoke-management-key <kid>` command adds the
+    identifier to a workload cell's revoked list.
 
 ## Options considered
 
@@ -151,9 +150,9 @@ makes to a tenant's key on its own is an audit event.**
 - **Rotate only in the background pass.** Rejected: the pass runs hourly on one replica, and a tenant that is being
   served must sign at once when its key was deleted; the seed is the path every served tenant passes through.
 - **Hand over with an overlap of two active keys.** Rejected: two replicas with a clock skew would already pick
-  different keys at the hand-over instant; a longer overlap adds nothing a verifier needs, since both keys are
-  published for the delay before and the grace after, and the selector's preference for the later-expiring key would
-  make it one key wide anyway.
+  different keys at the hand-over instant; a longer overlap adds nothing a verifier needs, since both keys are published
+  for the delay before and the grace after, and the selector's preference for the later-expiring key would make it one
+  key wide anyway.
 - **Keep expired keys for the record.** Rejected: an expired key verifies nothing a relying party could still accept,
   and the audit trail records its removal with its identifier and instants; the keys an operator supplied are kept,
   because the operator put them there.
@@ -172,9 +171,8 @@ makes to a tenant's key on its own is an audit event.**
   reaches past the horizon in one plan.
 - **Publish the audit events as the changes are made.** Rejected: a lost race discards the change but not the event, so
   the trail names keys that never existed; the events are published once the unit of work has committed.
-- **Log each change beside its audit event.** Rejected: the log entry is written before the commit the audit event
-  waits for, so a lost race logs changes that were discarded, and the audit pipeline already writes one log entry per
-  event.
+- **Log each change beside its audit event.** Rejected: the log entry is written before the commit the audit event waits
+  for, so a lost race logs changes that were discarded, and the audit pipeline already writes one log entry per event.
 - **Apply each change to the key as the plan read it.** Rejected: a plan that activates and extends one key would write
   the extension from the original record and undo the activation; the rollover applies each change to the key as the
   changes before it left it.
@@ -196,11 +194,10 @@ makes to a tenant's key on its own is an audit event.**
 - `OpenIdTenantOptions` has `KeyRollover`; the tenant key seed handler depends on the planner, the rollover and the
   event publisher, the reconciliation handler on the planner and a `TimeProvider`, the tenant provisioner on a
   `TimeProvider` and a logger to run a seed's post-commit steps, and the rollover options validator on the setting
-  descriptor and scope collections; `NCode.Identity.OpenId.Core` references the events abstractions to publish the
-  audit events.
+  descriptor and scope collections; `NCode.Identity.OpenId.Core` references the events abstractions to publish the audit
+  events.
 - `ManagedBy` is on `PersistedSecret`, `SecretEntity`, `GenerateSecretRequest`, `SecretResource` and
-  `CreatedSecretResource`, the host database's `Secrets` table holds it, and the management console marks a managed
-  key.
+  `CreatedSecretResource`, the host database's `Secrets` table holds it, and the management console marks a managed key.
 - Rollover of a tenant's keys never waits for the directory: the custody fence is a column of the tenant's own row.
 - The host walks every tenant of every enabled team once an hour on one replica; the walk reads each tenant's settings
   projection and keys and loads a tenant's master key only when it generates a key.

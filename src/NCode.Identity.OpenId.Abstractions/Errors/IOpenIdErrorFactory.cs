@@ -7,7 +7,8 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Errors;
 
 /// <summary>
-/// Provides the ability to create an <see cref="IOpenIdError"/> instance that represents an <c>OAuth</c> or <c>OpenID Connect</c> error.
+/// Provides the ability to create an <see cref="IOpenIdError"/> instance that represents an <c>OAuth</c> or
+/// <c>OpenID Connect</c> error.
 /// </summary>
 [PublicAPI]
 public interface IOpenIdErrorFactory

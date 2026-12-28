@@ -8,15 +8,15 @@ using NCode.Identity.OpenId.Messages.Parameters;
 namespace NCode.Identity.OpenId.Messages;
 
 /// <summary>
-/// Represents the base interface for all <c>OAuth</c> or <c>OpenID Connect</c> messages
-/// that use the standard implementation.
+/// Represents the base interface for all <c>OAuth</c> or <c>OpenID Connect</c> messages that use the standard
+/// implementation.
 /// </summary>
 [PublicAPI]
 public interface IOpenIdMessage : IBaseOpenIdMessage
 {
     /// <summary>
-    /// Gets the <see cref="string"/> value that is used to discriminate this object's <see cref="Type"/>
-    /// when serializing and deserializing as JSON.
+    /// Gets the <see cref="string"/> value that is used to discriminate this object's <see cref="Type"/> when
+    /// serializing and deserializing as JSON.
     /// </summary>
     string TypeDiscriminator { get; }
 
@@ -33,12 +33,13 @@ public interface IOpenIdMessage : IBaseOpenIdMessage
     void Initialize(OpenIdEnvironment openIdEnvironment);
 
     /// <summary>
-    /// Initializes the current instance with an <see cref="OpenIdEnvironment"/> and collection of <see cref="IParameter"/> values.
+    /// Initializes the current instance with an <see cref="OpenIdEnvironment"/> and collection of
+    /// <see cref="IParameter"/> values.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance.</param>
     /// <param name="parameters">The collection of <see cref="IParameter"/> values.</param>
-    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned; otherwise,
-    /// <c>false</c>. The default value is <c>false</c>.</param>
+    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned;
+    /// otherwise, <c>false</c>. The default value is <c>false</c>.</param>
     /// <exception cref="InvalidOperationException">Thrown when the current instance is already initialized.</exception>
     void Initialize(
         OpenIdEnvironment openIdEnvironment,

@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IClientStore : IStore<PersistedClient>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedClient"/> instances ordered by their identifier, using keyset
-    /// (cursor) pagination.
+    /// Gets a single page of <see cref="PersistedClient"/> instances ordered by their identifier, using keyset (cursor)
+    /// pagination.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -45,8 +45,8 @@ public interface IClientStore : IStore<PersistedClient>
     );
 
     /// <summary>
-    /// Gets a single page of the <see cref="PersistedClient"/> instances bound to the specified resource server, ordered
-    /// by their identifier, using keyset (cursor) pagination.
+    /// Gets a single page of the <see cref="PersistedClient"/> instances bound to the specified resource server,
+    /// ordered by their identifier, using keyset (cursor) pagination.
     /// </summary>
     /// <param name="resourceServerId">The identifier of the resource server whose clients are returned.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
@@ -82,7 +82,8 @@ public interface IClientStore : IStore<PersistedClient>
     /// </summary>
     /// <param name="principalId">The identifier of the client's principal.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="PersistedClient"/> if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedClient"/> if found; otherwise <c>null</c>.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the ambient scope is not unscoped.</exception>
     ValueTask<PersistedClient?> GetByPrincipalOrDefaultAsync(
         string principalId,
@@ -110,7 +111,8 @@ public interface IClientStore : IStore<PersistedClient>
     /// </summary>
     /// <param name="clientId">The identifier of the <see cref="PersistedClient"/> instance to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="PersistedClient"/> if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedClient"/> if found; otherwise <c>null</c>.</returns>
     ValueTask<PersistedClient?> GetOrDefaultAsync(
         string clientId,
         CancellationToken cancellationToken
@@ -155,8 +157,8 @@ public interface IClientStore : IStore<PersistedClient>
     );
 
     /// <summary>
-    /// Adds a new secret to an OpenId Client and bumps the client's secrets concurrency token so that any
-    /// running client instance refreshes its secret collection.
+    /// Adds a new secret to an OpenId Client and bumps the client's secrets concurrency token so that any running
+    /// client instance refreshes its secret collection.
     /// </summary>
     /// <param name="clientId">The identifier of the OpenId Client.</param>
     /// <param name="persistedSecret">The <see cref="PersistedSecret"/> to add.</param>
@@ -169,8 +171,8 @@ public interface IClientStore : IStore<PersistedClient>
     );
 
     /// <summary>
-    /// Updates the metadata of an existing secret for an OpenId Client (key material is immutable) and bumps
-    /// the client's secrets concurrency token so that any running client instance refreshes its secret collection.
+    /// Updates the metadata of an existing secret for an OpenId Client (key material is immutable) and bumps the
+    /// client's secrets concurrency token so that any running client instance refreshes its secret collection.
     /// </summary>
     /// <param name="clientId">The identifier of the OpenId Client.</param>
     /// <param name="persistedSecret">The <see cref="PersistedSecret"/> whose metadata is updated. Its
@@ -184,14 +186,14 @@ public interface IClientStore : IStore<PersistedClient>
     );
 
     /// <summary>
-    /// Removes a secret from an OpenId Client and bumps the client's secrets concurrency token so that any
-    /// running client instance refreshes its secret collection.
+    /// Removes a secret from an OpenId Client and bumps the client's secrets concurrency token so that any running
+    /// client instance refreshes its secret collection.
     /// </summary>
     /// <param name="clientId">The identifier of the OpenId Client.</param>
     /// <param name="secretId">The identifier of the secret to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// if a secret was removed; otherwise <c>false</c> when no matching secret existed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if a
+    /// secret was removed; otherwise <c>false</c> when no matching secret existed.</returns>
     ValueTask<bool> RemoveSecretAsync(
         string clientId,
         string secretId,
@@ -207,8 +209,8 @@ public interface IClientStore : IStore<PersistedClient>
     /// </summary>
     /// <param name="clientId">The identifier of the OpenId Client to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c>
-    /// if the client was removed; otherwise <c>false</c> when no matching client existed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if the
+    /// client was removed; otherwise <c>false</c> when no matching client existed.</returns>
     // See ADR-1212.
     ValueTask<bool> RemoveAsync(string clientId, CancellationToken cancellationToken);
 }

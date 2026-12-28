@@ -7,7 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Discovery.Results;
 
 /// <summary>
-/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization server metadata discovery response.
+/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization server metadata discovery
+/// response.
 /// </summary>
 [PublicAPI]
 public sealed class DiscoveryResult

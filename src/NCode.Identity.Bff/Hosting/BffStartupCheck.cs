@@ -7,8 +7,8 @@ using NCode.Identity.Bff.Frontends;
 namespace NCode.Identity.Bff.Hosting;
 
 /// <summary>
-/// Builds the BFF's frontends when the host starts, so options, selection rules or a frontend-set check that fail
-/// stop the host rather than the first request.
+/// Builds the BFF's frontends when the host starts, so options, selection rules or a frontend-set check that fail stop
+/// the host rather than the first request.
 /// </summary>
 // See ADR-1442.
 internal sealed class BffStartupCheck(BffFrontendCatalog frontends) : IHostedService

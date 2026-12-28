@@ -14,16 +14,16 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// <remarks>
 /// <para>
 /// A protected value is the <see cref="Prefix"/> followed by the base64url encoding of the master key identifier
-/// (<see cref="KeyIdSizeBytes"/> bytes), the nonce used to wrap the data key (<see cref="NonceSizeBytes"/> bytes),
-/// the wrapped data key (<see cref="DataKeySizeBytes"/> bytes), the authentication tag of the wrapped data key
-/// (<see cref="TagSizeBytes"/> bytes), the nonce used to encrypt the payload (<see cref="NonceSizeBytes"/> bytes),
-/// the authentication tag of the payload (<see cref="TagSizeBytes"/> bytes), and finally the encrypted payload.
+/// (<see cref="KeyIdSizeBytes"/> bytes), the nonce used to wrap the data key (<see cref="NonceSizeBytes"/> bytes), the
+/// wrapped data key (<see cref="DataKeySizeBytes"/> bytes), the authentication tag of the wrapped data key
+/// (<see cref="TagSizeBytes"/> bytes), the nonce used to encrypt the payload (<see cref="NonceSizeBytes"/> bytes), the
+/// authentication tag of the payload (<see cref="TagSizeBytes"/> bytes), and finally the encrypted payload.
 /// </para>
 /// <para>
 /// Every integer is written in big-endian order, every GUID is written as 16 big-endian bytes, and every string is
-/// written as a 4-byte length followed by its UTF-8 bytes. The owner type, the owner identifier and the item
-/// identifier are converted to lower case using the invariant culture wherever they are written; the purpose is
-/// written exactly as given.
+/// written as a 4-byte length followed by its UTF-8 bytes. The owner type, the owner identifier and the item identifier
+/// are converted to lower case using the invariant culture wherever they are written; the purpose is written exactly as
+/// given.
 /// </para>
 /// </remarks>
 // See ADR-1235.
@@ -92,8 +92,8 @@ internal static class SecretProtectionFormat
     // Prefix are 20, five whole 4-character groups of base64url, which hold 15 bytes.
     private const int MasterKeyIdPrefixByteCount = 15;
 
-    // The header is read from the first 24 base64url characters, which are whole 4-character groups that decode to
-    // 18 bytes and so cover the master key identifier.
+    // The header is read from the first 24 base64url characters, which are whole 4-character groups that decode to 18
+    // bytes and so cover the master key identifier.
     private const int KeyIdHeaderCharCount = 24;
     private const int KeyIdHeaderByteCount = 18;
 
@@ -135,9 +135,9 @@ internal static class SecretProtectionFormat
     /// Writes the associated data that authenticates one of the two encrypted parts of a protected value.
     /// </summary>
     /// <remarks>
-    /// The associated data of the payload does not contain the master key identifier, which is written as 16 zero
-    /// bytes instead, so the payload is bound to its owner, its purpose and its item but not to a particular master
-    /// key. The associated data of the wrapped data key contains the master key identifier.
+    /// The associated data of the payload does not contain the master key identifier, which is written as 16 zero bytes
+    /// instead, so the payload is bound to its owner, its purpose and its item but not to a particular master key. The
+    /// associated data of the wrapped data key contains the master key identifier.
     /// </remarks>
     /// <param name="role">
     /// The part that the associated data authenticates, either <see cref="RoleDataKeyWrap"/> or
@@ -147,8 +147,8 @@ internal static class SecretProtectionFormat
     /// <param name="owner">The owner of the master key.</param>
     /// <param name="context">The purpose of the protected value and the item that the value belongs to.</param>
     /// <param name="destination">
-    /// The buffer that receives the associated data, which must hold at least
-    /// <see cref="GetAssociatedDataSize"/> bytes.
+    /// The buffer that receives the associated data, which must hold at least <see cref="GetAssociatedDataSize"/>
+    /// bytes.
     /// </param>
     /// <returns>The number of bytes written to <paramref name="destination"/>.</returns>
     /// <exception cref="ArgumentException">
@@ -195,8 +195,8 @@ internal static class SecretProtectionFormat
     /// </summary>
     /// <remarks>
     /// The key-encryption key is derived using HKDF with SHA-256. The master key is the input keying material, the
-    /// master key identifier is the salt, and a label followed by the purpose is the context information. The length
-    /// of <paramref name="destination"/> is the length of the derived key.
+    /// master key identifier is the salt, and a label followed by the purpose is the context information. The length of
+    /// <paramref name="destination"/> is the length of the derived key.
     /// </remarks>
     /// <param name="masterKey">The master key.</param>
     /// <param name="masterKeyId">The identifier of the master key.</param>
@@ -452,8 +452,8 @@ internal static class SecretProtectionFormat
         + GetLowerInvariantLengthPrefixedSize(owner.OwnerType)
         + GetLowerInvariantLengthPrefixedSize(owner.OwnerId);
 
-    // Writes the shared layout of the root context and the key-check value into the destination and returns the
-    // number of bytes written.
+    // Writes the shared layout of the root context and the key-check value into the destination and returns the number
+    // of bytes written.
     private static int WriteOwnerBound(
         ReadOnlySpan<byte> label,
         Guid masterKeyId,

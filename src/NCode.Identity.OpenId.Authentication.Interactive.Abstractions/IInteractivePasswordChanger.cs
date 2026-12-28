@@ -33,8 +33,8 @@ public interface IInteractivePasswordChanger
     /// owns and disposes it.</param>
     /// <param name="newPassword">The password the end user chose to replace it. The caller owns and disposes
     /// it.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the
-    /// asynchronous operation.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
     /// <returns>
     /// The <see cref="InteractivePasswordChangeResult"/> that reports the change, or the error code that refused it.
     /// </returns>

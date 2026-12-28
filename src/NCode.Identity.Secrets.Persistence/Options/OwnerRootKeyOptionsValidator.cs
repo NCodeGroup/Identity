@@ -9,9 +9,9 @@ namespace NCode.Identity.Secrets.Persistence.Options;
 /// <summary>
 /// Validates the options for the root keys that owners bring when the host starts: every provider that an owner may
 /// choose is named once and not blank, and the validation and retry intervals are within the ranges the validation
-/// relies on. Every message names the full configuration key. The key wrapper catalog checks that each listed
-/// provider is a registered key wrapper that wraps under a key the caller names, because resolving the key wrappers
-/// from this validator would close a dependency cycle through the options of the key wrapper adapters.
+/// relies on. Every message names the full configuration key. The key wrapper catalog checks that each listed provider
+/// is a registered key wrapper that wraps under a key the caller names, because resolving the key wrappers from this
+/// validator would close a dependency cycle through the options of the key wrapper adapters.
 /// </summary>
 // See ADR-1137 (intervals and retentions are configured and validated when the host starts) and ADR-1414.
 internal sealed class OwnerRootKeyOptionsValidator : IValidateOptions<SecretProtectionOptions>

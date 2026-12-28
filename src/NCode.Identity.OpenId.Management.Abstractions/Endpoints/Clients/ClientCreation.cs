@@ -24,8 +24,8 @@ public sealed class ClientCreation
     public PersistedClient? Client { get; private init; }
 
     /// <summary>
-    /// Gets the <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when none
-    /// failed or the client's settings are invalid.
+    /// Gets the <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when none failed
+    /// or the client's settings are invalid.
     /// </summary>
     public ManagementError? Error { get; private init; }
 

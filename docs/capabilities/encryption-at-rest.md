@@ -56,12 +56,12 @@ don't happen through the running application. They happen through copies of the 
 - an operator or a compromised tool with **SQL access** to production.
 
 Disk encryption and Transparent Data Encryption don't help here: they protect the disk, and every query and every dump
-still sees plaintext. NCode.Identity encrypts at the **application layer**, under a key the database never holds, so
-the data stays protected wherever a copy of it goes.
+still sees plaintext. NCode.Identity encrypts at the **application layer**, under a key the database never holds, so the
+data stays protected wherever a copy of it goes.
 
 > [!NOTE]
-> Keep disk encryption and TDE turned on. They protect against a stolen disk, and they work well alongside this
-> layer. They just don't stop someone who can run a query.
+> Keep disk encryption and TDE turned on. They protect against a stolen disk, and they work well alongside this layer.
+> They just don't stop someone who can run a query.
 
 ## How it works, in one picture
 
@@ -98,16 +98,16 @@ flowchart TB
     PK -- "wraps the data key of each" --> ENV
 ```
 
-1. The **root key** wraps master keys. It sits in AWS KMS, Azure Key Vault, Google Cloud KMS or a mounted key file,
-   and the server only ever asks it to *wrap* or *unwrap* a key.
+1. The **root key** wraps master keys. It sits in AWS KMS, Azure Key Vault, Google Cloud KMS or a mounted key file, and
+   the server only ever asks it to *wrap* or *unwrap* a key.
 2. Each **owner** (the platform, and every tenant) has its own 256-bit **master key**. It is stored in the database,
    wrapped by the root key, and optionally wrapped a second time by an offline recovery key. A tenant can bring a root
    key of its own that wraps its master key in place of the deployment's root key, with no recovery copy
    ([Tenant root keys](#tenant-root-keys-bring-your-own-key)).
 3. **Purpose keys** are derived from a master key for each kind of data (`persisted-secret`, `grant-payload`,
    `data-protection-key-ring`, …). They are derived on demand and never stored.
-4. Every stored value gets a fresh random **data key** and is encrypted with AES-256-GCM. The data key is wrapped by
-   the purpose key, and the result is written as a self-describing `nce1.` envelope.
+4. Every stored value gets a fresh random **data key** and is encrypted with AES-256-GCM. The data key is wrapped by the
+   purpose key, and the result is written as a self-describing `nce1.` envelope.
 
 ## What is protected
 
@@ -150,7 +150,8 @@ namespace key → data key), so it should feel familiar. It also improves on it 
 - **The payload isn't bound to a master key.** Rotating a master key only rewraps 32-byte data keys and never
   re-encrypts payloads.
 - **Open provider model.** Any KMS can be a root key provider by registering an `IKeyWrapper`
-  ([ADR-1150](../decisions/1150-vocabularies-are-open-unless-provably-closed.md), [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)).
+  ([ADR-1150](../decisions/1150-vocabularies-are-open-unless-provably-closed.md),
+  [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)).
 - **Keyless cloud credentials.** Every cloud provider authenticates with workload identity federation, so no cloud
   credential is stored in the cluster.
 
@@ -169,14 +170,15 @@ namespace key → data key), so it should feel familiar. It also improves on it 
 - **A platform key above the tenant keys.** It adds no protection, because every replica holds every tenant's keys
   anyway, and it would stop a tenant from bringing its own root key.
 
-Full reasoning: [ADR-1235 § Options considered](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md#options-considered).
+Full reasoning:
+[ADR-1235 § Options considered](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md#options-considered).
 
 </details>
 
 ## Inside the database: the envelope
 
-Every protected value is a single text column holding an `nce1.` envelope: a version prefix followed by base64url
-bytes. The envelope carries everything needed to decrypt it except the keys.
+Every protected value is a single text column holding an `nce1.` envelope: a version prefix followed by base64url bytes.
+The envelope carries everything needed to decrypt it except the keys.
 
 ```text
 nce1.<base64url( key id | wrap nonce | wrapped data key | wrap tag | payload nonce | payload tag | ciphertext )>
@@ -191,32 +193,32 @@ nce1.<base64url( key id | wrap nonce | wrapped data key | wrap tag | payload non
 | Ciphertext         | variable | The encrypted value.                                                                                |
 
 **Binding.** Both AES-GCM operations authenticate **associated data**: a versioned label, the owner type and id, the
-purpose and the item id (for example the secret's id, or the grant's hashed lookup key). If a value is copied to
-another row, another tenant or another purpose, decryption fails, so an attacker with write access can't swap a
-victim's secret into their own row. The data-key wrap also binds the master key id. The payload deliberately doesn't,
-which is why rotating a master key never touches payloads.
+purpose and the item id (for example the secret's id, or the grant's hashed lookup key). If a value is copied to another
+row, another tenant or another purpose, decryption fails, so an attacker with write access can't swap a victim's secret
+into their own row. The data-key wrap also binds the master key id. The payload deliberately doesn't, which is why
+rotating a master key never touches payloads.
 
-**Master keys** live in a `MasterKeys` table. Each row holds the key wrapped by the root key, which provider wrapped
-it, an optional recovery-wrapped copy, and an HMAC-SHA256 **key-check value** that proves the unwrapped key is the
-right one for its owner and version. A partial unique index guarantees **exactly one active master key per owner**.
+**Master keys** live in a `MasterKeys` table. Each row holds the key wrapped by the root key, which provider wrapped it,
+an optional recovery-wrapped copy, and an HMAC-SHA256 **key-check value** that proves the unwrapped key is the right one
+for its owner and version. A partial unique index guarantees **exactly one active master key per owner**.
 
-**Failing closed.** If a grant's payload doesn't decrypt (it was altered, it comes from a foreign row, or its master
-key was lost), the server treats the grant as **absent** and logs `GrantPayloadUnreadable`. An unreadable row never
+**Failing closed.** If a grant's payload doesn't decrypt (it was altered, it comes from a foreign row, or its master key
+was lost), the server treats the grant as **absent** and logs `GrantPayloadUnreadable`. An unreadable row never
 authorizes anything, and never turns into a 500
 ([ADR-1235](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 
 > [!TIP]
 > Envelope layout and binding are specified in
-> [`SecretProtectionFormat`](../../src/NCode.Identity.Secrets.Persistence/Protection/SecretProtectionFormat.cs), and
-> the encryption itself is in
+> [`SecretProtectionFormat`](../../src/NCode.Identity.Secrets.Persistence/Protection/SecretProtectionFormat.cs), and the
+> encryption itself is in
 > [`DefaultSecretProtector`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultSecretProtector.cs).
 
 ## Inside the process: secure memory
 
-Encryption at rest is only as strong as the way the process handles plaintext. In .NET, the naive approach (a
-`byte[]` or a `string`) leaks: the garbage collector **moves** objects during compaction and leaves stale copies
-behind, a `string` is immutable and can't be wiped, and nothing is cleared before memory is reused, swapped or written
-to a crash dump. NCode.Identity treats secret memory as a resource with an explicit lifetime
+Encryption at rest is only as strong as the way the process handles plaintext. In .NET, the naive approach (a `byte[]`
+or a `string`) leaks: the garbage collector **moves** objects during compaction and leaves stale copies behind, a
+`string` is immutable and can't be wiped, and nothing is cleared before memory is reused, swapped or written to a crash
+dump. NCode.Identity treats secret memory as a resource with an explicit lifetime
 ([ADR-1266](../decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)):
 
 | What                                   | Where it lives                                                                                      | When it is wiped                                                       |
@@ -231,8 +233,8 @@ A few rules make this hold everywhere:
 
 - **Sensitivity is an explicit parameter.** Every buffer is rented with `isSensitive: true` or `false`. Secret data
   always comes from the pinned, zero-on-return `SecureMemoryPool`.
-- **Producers write, callers own.** APIs write into a caller's `IBufferWriter<T>` instead of returning a fresh
-  `byte[]`, so a secret never ends up in an allocation nobody will wipe.
+- **Producers write, callers own.** APIs write into a caller's `IBufferWriter<T>` instead of returning a fresh `byte[]`,
+  so a secret never ends up in an allocation nobody will wipe.
 - **Constant-time comparisons.** Client secrets, MACs and password hashes are compared with
   `CryptographicOperations.FixedTimeEquals`.
 - **No strings, except at the edge.** A `string` is created only for a value that isn't secret (an envelope, a wrapped
@@ -242,9 +244,9 @@ A few rules make this hold everywhere:
 hot path. Changing or deleting a tenant evicts its keys on **every replica** through the tenant-change notification. A
 replica that may have missed a notification evicts every owner's keys. A load that an eviction overtakes is not cached.
 
-**Lazy, authorized acquisition.** Getting a protector is the only step that may reach the KMS, and it happens only
-after a request is authorized and validated. A request naming an unknown owner can't make the server create master
-keys or call the KMS.
+**Lazy, authorized acquisition.** Getting a protector is the only step that may reach the KMS, and it happens only after
+a request is authorized and validated. A request naming an unknown owner can't make the server create master keys or
+call the KMS.
 
 > [!IMPORTANT]
 > Secure memory narrows the window in which a secret can be found in a heap dump, swap or core file. It can't stop an
@@ -252,9 +254,9 @@ keys or call the KMS.
 
 ## The root of trust: root keys and KMS
 
-The root key provider is chosen with one setting, `SecretProtection:RootKeyProvider`. The setting is required:
-a host that leaves it unset stops when it starts. Providers are an open
-vocabulary: the family ships five, and any package can register its own.
+The root key provider is chosen with one setting, `SecretProtection:RootKeyProvider`. The setting is required: a host
+that leaves it unset stops when it starts. Providers are an open vocabulary: the family ships five, and any package can
+register its own.
 
 | Provider           | Where the root key lives                                     | Binding                                               | Credentials                         | Use for                                     |
 | ------------------ | ------------------------------------------------------------ | ----------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
@@ -286,31 +288,33 @@ sequenceDiagram
 ```
 
 **Cloud details that matter.** Each wrap response is checked to come from the configured key. Google Cloud KMS calls
-carry CRC32C checksums end to end, so a corrupted buffer can never be stored as a master key. Key versions are
-recorded with each master key, so rotating the key in the KMS needs no configuration change, and older master keys
-keep unwrapping under their own version.
+carry CRC32C checksums end to end, so a corrupted buffer can never be stored as a master key. Key versions are recorded
+with each master key, so rotating the key in the KMS needs no configuration change, and older master keys keep
+unwrapping under their own version.
 
 > [!TIP]
 > Setting each provider up (key policies, workload identity, chart values) is covered in the
 > [Helm chart README](../../charts/ncode-identity-host/README.md#secret-protection). The design is in
-> [ADR-1235](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) and
+> [ADR-1235](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)
+> and
 > [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md).
 
 ## Tenant root keys (bring your own key)
 
 A tenant that must hold the key to its own data, such as a regulated customer, can name a root key it controls in its
-own KMS. The tenant's master keys are then wrapped by that key in place of the deployment's root key, with **no
-recovery copy** that the operator holds. Revoking, disabling or destroying the key makes every value written or
-rewrapped under it unreadable, in the database and in every backup
+own KMS. The tenant's master keys are then wrapped by that key in place of the deployment's root key, with **no recovery
+copy** that the operator holds. Revoking, disabling or destroying the key makes every value written or rewrapped under
+it unreadable, in the database and in every backup
 ([ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
 
 - **Providers.** A tenant chooses among the key wrappers listed in `SecretProtection:OwnerRootKeys:Providers`. The list
   is empty by default, so no tenant can bring a key until the operator opts in: the server calls the tenant's KMS with
   the deployment's own workload identity. A provider has to wrap under a key the caller names, which `aws-kms`,
-  `azure-key-vault` and `google-cloud-kms` do ([ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md));
-  `ephemeral`, `local` and the recovery wrapper hold a deployment secret, never a key a third party controls. A listed
-  provider that is not such a wrapper stops the host as it starts. The list governs setting a key only: a tenant bound
-  to a provider that leaves the list keeps its key, so its data stays readable.
+  `azure-key-vault` and `google-cloud-kms` do
+  ([ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)); `ephemeral`,
+  `local` and the recovery wrapper hold a deployment secret, never a key a third party controls. A listed provider that
+  is not such a wrapper stops the host as it starts. The list governs setting a key only: a tenant bound to a provider
+  that leaves the list keeps its key, so its data stays readable.
 - **The key reference.** The tenant gives the key wrapper name and a reference its provider understands: a KMS key or
   alias ARN for `aws-kms`, a crypto key name without a version for `google-cloud-kms`, and a key id with or without a
   version for `azure-key-vault`. The tenant grants the deployment's identity only the permission to wrap and unwrap with
@@ -324,27 +328,27 @@ rewrapped under it unreadable, in the database and in every backup
 - **Who cannot bring a key.** Which owners can bring a key is decided by the registered `IOwnerRootKeyPolicy`
   strategies: an owner that any of them refuses cannot, and setting a key on it answers `400` with the policy's reason.
   The `platform` owner is refused, because its master keys protect the deployment's Data Protection key ring and the
-  host's own data. The
-  control-plane tenant is refused too: the management API authenticates every administrator against it
-  ([ADR-1191](../decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)), so a revoked
-  key would fail every management request, including the ones that restore it, and lock the administrators out. Their
-  keys stay under the deployment's root key. A consumer registers its own `IOwnerRootKeyPolicy` to refuse further
-  owners.
+  host's own data. The control-plane tenant is refused too: the management API authenticates every administrator against
+  it
+  ([ADR-1191](../decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)),
+  so a revoked key would fail every management request, including the ones that restore it, and lock the administrators
+  out. Their keys stay under the deployment's root key. A consumer registers its own `IOwnerRootKeyPolicy` to refuse
+  further owners.
 - **Set or change.** The server probes the key, stores the tenant's binding as `active`, and rotates the tenant's master
   key so that its successor is created under the tenant's key, then rewraps every retired master key under it and drops
   its recovery copy. Rotation is what gives the tenant sole control: the earlier master key material exists in backups
-  wrapped by the deployment's root key and its recovery copy, so only material created under the tenant's key is out
-  of the operator's reach. The data keys under the retired master keys move to the new active key in the background,
-  as in [Rotation, rekey and destroy](#rotation-rekey-and-destroy). A change within twice
+  wrapped by the deployment's root key and its recovery copy, so only material created under the tenant's key is out of
+  the operator's reach. The data keys under the retired master keys move to the new active key in the background, as in
+  [Rotation, rekey and destroy](#rotation-rekey-and-destroy). A change within twice
   `SecretProtection:MasterKeys:RefreshInterval` of the tenant's last rotation is refused until the interval passes.
 - **Remove.** Removing the key moves the tenant's master keys under its team's root key when the team brings one, and
   otherwise under the deployment's root key with a recovery copy when one is configured, and deletes the binding once
   none of its master keys remains under the key. It does not rotate: the material was only ever under the stronger key.
   A key that cannot unwrap a master key leaves the binding in `removing`, and the host retries.
 - **The probe.** The server wraps 32 random bytes through the tenant's key under a context label of its own, unwraps
-  them, compares the two in constant time and zeroes both. It works through any provider and proves that the key
-  exists, is enabled, and that the deployment's identity holds both the encrypt and the decrypt permission. Any
-  failure, transient or definitive, fails closed.
+  them, compares the two in constant time and zeroes both. It works through any provider and proves that the key exists,
+  is enabled, and that the deployment's identity holds both the encrypt and the decrypt permission. Any failure,
+  transient or definitive, fails closed.
 
 | State         | Meaning                                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -402,13 +406,13 @@ dialog). The server then reaches the key through that identity, and what the ten
 
 - **AWS (`aws-kms`).** The tenant creates an IAM role and names its ARN, such as
   `arn:aws:iam::123456789012:role/ncode-identity`. The role's trust policy allows the deployment's principal to call
-  `sts:AssumeRole` with an `sts:ExternalId` condition equal to the **access binding**, the tenant's owner as
-  `type:id`, such as `tenant:acme`. A tenant without a key of its own is reached through its team's key with the team's
-  binding, `team:<id>`, which the team's trust policy names. The role is granted `kms:Encrypt` and `kms:Decrypt` on the
-  key, and the deployment's identity needs `sts:AssumeRole` on the role. The binding is reported as
-  `rootKeyAccessBinding` by `GET /api/tenants/{tenantId}/encryption-keys` before the key is set, so the tenant can write
-  the trust policy first, and the console's helper text shows it. The external ID stops one tenant from making the
-  server assume another tenant's role.
+  `sts:AssumeRole` with an `sts:ExternalId` condition equal to the **access binding**, the tenant's owner as `type:id`,
+  such as `tenant:acme`. A tenant without a key of its own is reached through its team's key with the team's binding,
+  `team:<id>`, which the team's trust policy names. The role is granted `kms:Encrypt` and `kms:Decrypt` on the key, and
+  the deployment's identity needs `sts:AssumeRole` on the role. The binding is reported as `rootKeyAccessBinding` by
+  `GET /api/tenants/{tenantId}/encryption-keys` before the key is set, so the tenant can write the trust policy first,
+  and the console's helper text shows it. The external ID stops one tenant from making the server assume another
+  tenant's role.
 - **Google Cloud (`google-cloud-kms`).** The tenant creates a service account of its own that holds
   `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key, grants the deployment's identity
   `roles/iam.serviceAccountTokenCreator` on that service account, and names its email, which ends with
@@ -418,8 +422,8 @@ dialog). The server then reaches the key through that identity, and what the ten
   key, and names the directory (tenant) ID, a GUID. The server requests its tokens for that directory.
 
 No secret is stored, because every identity is a delegation the tenant can revoke: an access key, a client secret or a
-service account key file is never asked for. The field is optional, and the server checks its format for the provider
-as the key is set, then probes the key through the identity like any other. Changing only the access identity, with the
+service account key file is never asked for. The field is optional, and the server checks its format for the provider as
+the key is set, then probes the key through the identity like any other. Changing only the access identity, with the
 same provider and key reference, rewraps the master keys under the key through the new identity without rotating them,
 because the key is the same; changing the key still rotates. Every master key records the identity it is reached through
 and the binding of its key's owner, so a master key stays readable through its earlier identity until the rewrap moves
@@ -433,8 +437,8 @@ retires. A tenant's 32-byte data keys that it wrapped are **rewrapped** under th
 retired key is **destroyed** once its grace has passed and no stored value names it
 ([ADR-1407](../decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
 The platform's next version protects the Data Protection keys and the host data created afterwards. An existing Data
-Protection key is never re-encrypted, so a retired platform version stays while a live ring key names it; a value that
-a registered protected-value source reports for the platform (a host's own data) is rewrapped like a tenant's, and the
+Protection key is never re-encrypted, so a retired platform version stays while a live ring key names it; a value that a
+registered protected-value source reports for the platform (a host's own data) is rewrapped like a tenant's, and the
 version is destroyed once its grace has passed and no live ring key and no such value names it
 ([ADR-1247](../decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
 
@@ -455,11 +459,11 @@ sequenceDiagram
 ```
 
 - **Rekey through the API.** `GET` and `POST /api/tenants/{tenantId}/encryption-keys[/rekey]` and
-  `/api/platform/encryption-keys[/rekey]` report the keys and rotate them (Auth0's rekey shape). The response
-  names keys by id, version, state, instants, root key provider, root key reference and recovery key id and carries no key material. A rekey
-  within twice `RefreshInterval` of the owner's last rotation answers `409` with `Retry-After` and the same wait in the
-  problem's `retryAfterSeconds`, and one that loses a race to another rekey answers `412`, as every management write
-  that loses a race does. The management console shows both, and how long to wait.
+  `/api/platform/encryption-keys[/rekey]` report the keys and rotate them (Auth0's rekey shape). The response names keys
+  by id, version, state, instants, root key provider, root key reference and recovery key id and carries no key
+  material. A rekey within twice `RefreshInterval` of the owner's last rotation answers `409` with `Retry-After` and the
+  same wait in the problem's `retryAfterSeconds`, and one that loses a race to another rekey answers `412`, as every
+  management write that loses a race does. The management console shows both, and how long to wait.
 - **Every replica follows.** A replica keeps an owner's unwrapped keys for at most
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes). A refresh reuses the keys it holds, so it makes no KMS
   call, and drops destroyed keys. A notification makes the others reload at once; a lost one costs at most one interval.
@@ -487,9 +491,9 @@ sequenceDiagram
 
 A root key you can't reach means secrets you can't read, so recovery is a decision NCode.Identity makes you take:
 
-- **Recovery key.** Configure an RSA public key (at least 3072 bits) and every master key is also wrapped under it.
-  The **private** half never touches the deployment. Keep it offline, for example split among three people with a
-  Shamir tool. The server refuses a PEM that contains a private key.
+- **Recovery key.** Configure an RSA public key (at least 3072 bits) and every master key is also wrapped under it. The
+  **private** half never touches the deployment. Keep it offline, for example split among three people with a Shamir
+  tool. The server refuses a PEM that contains a private key.
 - **Or opt out explicitly.** `SecretProtection:Recovery:Disabled=true` records that losing the root key loses every
   stored secret. Unless `LocalDevelopment:Enabled` is set, the server won't start until you've chosen one or the other.
 - **A tenant's own root key has no recovery copy.** A master key wrapped by a key the tenant brings
@@ -501,12 +505,13 @@ A root key you can't reach means secrets you can't read, so recovery is a decisi
   ([ADR-1247](../decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
 - **The `secret-protection` command.** `secret-protection rewrap` rewraps every master key under the configured root key
   provider and recovery public key, and `rewrap-recovery` replaces only the recovery copies. Run it once as a Job from
-  the host image. When the root key is lost, `--recovery-private-key <file>` unwraps each key from its recovery copy. The
-  private key is read from that file only, held in memory that is zeroed when the command ends, and never reaches a
+  the host image. When the root key is lost, `--recovery-private-key <file>` unwraps each key from its recovery copy.
+  The private key is read from that file only, held in memory that is zeroed when the command ends, and never reaches a
   serving process. `--dry-run` proves recovery without writing. A master key under a tenant's root key stays under it:
   the command never wraps it under the deployment's root key and never adds a recovery copy, and a dry run still unwraps
   it through the tenant's key
-  ([ADR-1408](../decisions/1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md); [chart](../../charts/ncode-identity-host/README.md#rewrapping-master-keys)).
+  ([ADR-1408](../decisions/1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md);
+  [chart](../../charts/ncode-identity-host/README.md#rewrapping-master-keys)).
 
 ## Safe by default
 
@@ -519,8 +524,8 @@ A root key you can't reach means secrets you can't read, so recovery is a decisi
 ## Protect your own data with it
 
 The same protection is public API. An application or sibling package protects its own sensitive values through
-`ISecretProtectorProvider` and `ISecretProtector`, using a namespaced purpose (`<vendor>/<name>`), and inherits the
-root key, tenant isolation, crypto-shredding and row binding at no extra cost.
+`ISecretProtectorProvider` and `ISecretProtector`, using a namespaced purpose (`<vendor>/<name>`), and inherits the root
+key, tenant isolation, crypto-shredding and row binding at no extra cost.
 
 ```csharp
 // Acquire once per owner. Pass the envelopes you're about to read, so retired master keys they name get loaded.
@@ -543,9 +548,9 @@ services.TryAddEnumerable(ServiceDescriptor.Singleton<IProtectedValueSource, Web
 ```
 
 `RewrapAsync(owner, masterKeyIds)` rewraps every value of the source that names one of the keys, and
-`FindReferencedAsync(owner, masterKeyIds)` reports which of them a value still names. A value that no registered source reports is not
-rewrapped and becomes unreadable once its master key is destroyed; `SecretProtection:MasterKeys:DestroyRetired=false`
-keeps retired keys for good.
+`FindReferencedAsync(owner, masterKeyIds)` reports which of them a value still names. A value that no registered source
+reports is not rewrapped and becomes unreadable once its master key is destroyed;
+`SecretProtection:MasterKeys:DestroyRetired=false` keeps retired keys for good.
 
 ## Limits and roadmap
 
@@ -569,22 +574,39 @@ We'd rather say what this doesn't do yet:
 
 **Decisions**
 
-- [ADR-1235](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md): stored secrets are protected by a key hierarchy under an external root key; grant payloads are protected under the tenant master key
-- [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md): Azure Key Vault and Google Cloud KMS are root key providers
-- [ADR-1247](../decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md): a Data Protection key the server can't decrypt stops the host
-- [ADR-1407](../decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): a master key rotates, its data keys are rewrapped in the background, and it is destroyed once nothing names it
-- [ADR-1408](../decisions/1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md): an offline host command rewraps every master key under the configured root and recovery keys
-- [ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): a tenant can wrap its master keys under a root key it controls; a key wrapper can wrap under a key the caller names
-- [ADR-1266](../decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md): spans, pooled writers and secure lifetimes
-- [ADR-1050](../decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): secret material is revealed once, on create
-- [ADR-1391](../decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md): a client secret that is only compared is stored as a one-way verifier
+- [ADR-1235](../decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):
+  stored secrets are protected by a key hierarchy under an external root key; grant payloads are protected under the
+  tenant master key
+- [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md):
+  Azure Key Vault and Google Cloud KMS are root key providers
+- [ADR-1247](../decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md):
+  a Data Protection key the server can't decrypt stops the host
+- [ADR-1407](../decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): a
+  master key rotates, its data keys are rewrapped in the background, and it is destroyed once nothing names it
+- [ADR-1408](../decisions/1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md):
+  an offline host command rewraps every master key under the configured root and recovery keys
+- [ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): a tenant can wrap its
+  master keys under a root key it controls; a key wrapper can wrap under a key the caller names
+- [ADR-1266](../decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md):
+  spans, pooled writers and secure lifetimes
+- [ADR-1050](../decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): secret material
+  is revealed once, on create
+- [ADR-1391](../decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md): a
+  client secret that is only compared is stored as a one-way verifier
 
 **Code**
 
-- [`SecretProtectionFormat`](../../src/NCode.Identity.Secrets.Persistence/Protection/SecretProtectionFormat.cs): envelope, binding and key derivation
-- [`DefaultSecretProtector`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultSecretProtector.cs): protect and unprotect
-- [`DefaultMasterKeyRing`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultMasterKeyRing.cs): master key loading and caching
-- [`IKeyWrapper`](../../src/NCode.Identity.Secrets.Abstractions/KeyWrapping/IKeyWrapper.cs): the key wrapper contract that root key wrappers implement
-- [`IReferencedKeyWrapper`](../../src/NCode.Identity.Secrets.Abstractions/KeyWrapping/IReferencedKeyWrapper.cs): a key wrapper that wraps under a key the caller names
-- [`IOwnerRootKeyManager`](../../src/NCode.Identity.Secrets.Persistence.Abstractions/Protection/IOwnerRootKeyManager.cs): sets, removes and validates a tenant's root key
-- [`DeploymentSafetyRegistration`](../../src/NCode.Identity.Server/DeploymentSafety/DeploymentSafetyRegistration.cs): the deployment refusals
+- [`SecretProtectionFormat`](../../src/NCode.Identity.Secrets.Persistence/Protection/SecretProtectionFormat.cs):
+  envelope, binding and key derivation
+- [`DefaultSecretProtector`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultSecretProtector.cs): protect
+  and unprotect
+- [`DefaultMasterKeyRing`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultMasterKeyRing.cs): master key
+  loading and caching
+- [`IKeyWrapper`](../../src/NCode.Identity.Secrets.Abstractions/KeyWrapping/IKeyWrapper.cs): the key wrapper contract
+  that root key wrappers implement
+- [`IReferencedKeyWrapper`](../../src/NCode.Identity.Secrets.Abstractions/KeyWrapping/IReferencedKeyWrapper.cs): a key
+  wrapper that wraps under a key the caller names
+- [`IOwnerRootKeyManager`](../../src/NCode.Identity.Secrets.Persistence.Abstractions/Protection/IOwnerRootKeyManager.cs):
+  sets, removes and validates a tenant's root key
+- [`DeploymentSafetyRegistration`](../../src/NCode.Identity.Server/DeploymentSafety/DeploymentSafetyRegistration.cs):
+  the deployment refusals

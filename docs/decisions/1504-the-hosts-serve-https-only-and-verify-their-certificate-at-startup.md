@@ -28,24 +28,25 @@ Three facts shape the check:
 **Each host refuses to start unless every endpoint Kestrel bound is HTTPS and the certificate it serves is usable. There
 is no opt-out, and a TLS-terminating proxy that speaks plain HTTP to the pod is not a deployment shape.** The check runs
 in every host environment. The one exception is a host that sets `LocalDevelopment:Enabled`, the explicit switch for a
-local inner loop ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+local inner loop
+([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 The environment's name never skips the check.
 
 1. **The check runs after Kestrel has bound.** `TransportSecurityStartupCheck` is an `IHostedLifecycleService` and
    checks at `StartedAsync`, as `BffEndpointStartupCheck` does
-   ([ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)). It verifies, in
-   order, and throws one `InvalidOperationException` that lists every failure:
+   ([ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)).
+   It verifies, in order, and throws one `InvalidOperationException` that lists every failure:
    1. **The server is Kestrel.** The server's type belongs to the assembly that holds `KestrelServer`. Any other server
       is refused, because the check cannot prove TLS on it.
    2. **At least one endpoint is bound, and every endpoint is `https` on a TCP port.** A plain-HTTP endpoint, a Unix
       socket and a named pipe are refused.
-   3. **A loopback TLS handshake completes for each HTTPS endpoint.** The probe accepts any certificate only to read
-      it. It sends nothing and trusts nothing. A handshake that completes no TLS is a failure.
+   3. **A loopback TLS handshake completes for each HTTPS endpoint.** The probe accepts any certificate only to read it.
+      It sends nothing and trusts nothing. A handshake that completes no TLS is a failure.
    4. **The certificate the endpoint serves obeys the certificate rules.** It is inside its validity period; it has an
       RSA key of at least 2048 bits or an ECDSA key of at least 256 bits; it is signed with RSA PKCS#1 or PSS or with
       ECDSA, using SHA-256, SHA-384 or SHA-512; and it does not carry the ASP.NET Core development certificate's
-      extension (`1.3.6.1.4.1.311.84.1.1`). A self-signed certificate passes, because trusting the pod's certificate
-      is the proxy's and the platform's job.
+      extension (`1.3.6.1.4.1.311.84.1.1`). A self-signed certificate passes, because trusting the pod's certificate is
+      the proxy's and the platform's job.
 2. **No opt-out.** The check has no setting that turns it off and no plain-HTTP deployment shape. Kestrel is bound for
    the interval between binding and the check, and the host exits before a readiness probe passes.
 3. **One implementation.** `AddTransportSecurity(IConfiguration)` in `NCode.Identity.AspNetCore` registers the check
@@ -76,8 +77,8 @@ The environment's name never skips the check.
    [ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md).
 7. **Three trust tiers.** A private CA that cert-manager or a mesh runs, verified by the proxy, is preferred and is the
    default. A pinned self-signed certificate, whose `ca.crt` is the certificate itself, is acceptable. A self-signed
-   certificate with proxy verification off is unauthenticated encryption, which stops passive eavesdropping and
-   nothing else, and is discouraged; the chart never renders it.
+   certificate with proxy verification off is unauthenticated encryption, which stops passive eavesdropping and nothing
+   else, and is discouraged; the chart never renders it.
 
 ## Options considered
 

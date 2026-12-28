@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Sessions;
 
 /// <summary>
-/// Describes a single active end-user session when enumerating the sessions a subject holds (for example, the
-/// "active sessions" management/account surface). It couples the session's opaque <c>sid</c> and server-side lifecycle
+/// Describes a single active end-user session when enumerating the sessions a subject holds (for example, the "active
+/// sessions" management/account surface). It couples the session's opaque <c>sid</c> and server-side lifecycle
 /// timestamps with the authentication context captured at sign-in.
 /// </summary>
 /// <param name="SessionId">The opaque session identifier (<c>sid</c>).</param>

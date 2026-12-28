@@ -24,10 +24,13 @@ public interface IOpenIdExceptionTranslator
     /// Attempts to map an exception to the <see cref="IOpenIdError"/> that an <c>OAuth</c> or <c>OpenID Connect</c>
     /// endpoint answers it with.
     /// </summary>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// request.</param>
     /// <param name="exception">The exception that occurred.</param>
-    /// <param name="error">When this method returns <c>true</c>, the <see cref="IOpenIdError"/> that represents the exception.</param>
-    /// <returns><c>true</c> if this translator owns the exception and produced an error; otherwise, <c>false</c>.</returns>
+    /// <param name="error">When this method returns <c>true</c>, the <see cref="IOpenIdError"/> that represents the
+    /// exception.</param>
+    /// <returns><c>true</c> if this translator owns the exception and produced an error; otherwise,
+    /// <c>false</c>.</returns>
     bool TryTranslate(
         OpenIdEnvironment openIdEnvironment,
         Exception exception,

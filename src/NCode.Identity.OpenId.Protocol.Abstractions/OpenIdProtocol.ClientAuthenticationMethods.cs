@@ -6,28 +6,33 @@ namespace NCode.Identity.OpenId;
 public static partial class OpenIdProtocol
 {
     /// <summary>
-    /// Contains constants for various types of client authentication methods.
-    /// These values are used in the <c>token_endpoint_auth_methods_supported</c> metadata.
+    /// Contains constants for various types of client authentication methods. These values are used in the
+    /// <c>token_endpoint_auth_methods_supported</c> metadata.
     /// </summary>
     public static class ClientAuthenticationMethods
     {
         /// <summary>
-        /// Indicates that the client does not authenticate itself, either because it uses only the Implicit Flow (and so does not use the Token Endpoint) or because it is a Public Client with no Client Secret or other authentication mechanism.
+        /// Indicates that the client does not authenticate itself, either because it uses only the Implicit Flow (and
+        /// so does not use the Token Endpoint) or because it is a Public Client with no Client Secret or other
+        /// authentication mechanism.
         /// </summary>
         public const string None = "none";
 
         /// <summary>
-        /// Indicates that the authorization server uses the Client Credentials from the POST request body to authenticate the client.
+        /// Indicates that the authorization server uses the Client Credentials from the POST request body to
+        /// authenticate the client.
         /// </summary>
         public const string ClientSecretPost = "client_secret_post";
 
         /// <summary>
-        /// Indicates that the authorization server uses the HTTP Basic authentication scheme to authenticate the client.
+        /// Indicates that the authorization server uses the HTTP Basic authentication scheme to authenticate the
+        /// client.
         /// </summary>
         public const string ClientSecretBasic = "client_secret_basic";
 
         /// <summary>
-        /// Indicates that the client authenticates with a JWT signed using a secret derived from the Client Secret (<c>client_secret_jwt</c>).
+        /// Indicates that the client authenticates with a JWT signed using a secret derived from the Client Secret
+        /// (<c>client_secret_jwt</c>).
         /// </summary>
         public const string ClientSecretJwt = "client_secret_jwt";
 
@@ -37,8 +42,8 @@ public static partial class OpenIdProtocol
         public const string PrivateKeyJwt = "private_key_jwt";
 
         /// <summary>
-        /// Indicates that the client authenticates with a PKI-validated mutual-TLS client certificate whose
-        /// subject distinguished name or subject alternative name matches the client's registered metadata
+        /// Indicates that the client authenticates with a PKI-validated mutual-TLS client certificate whose subject
+        /// distinguished name or subject alternative name matches the client's registered metadata
         /// (<c>tls_client_auth</c>, RFC 8705 §2.1).
         /// </summary>
         public const string TlsClientAuth = "tls_client_auth";

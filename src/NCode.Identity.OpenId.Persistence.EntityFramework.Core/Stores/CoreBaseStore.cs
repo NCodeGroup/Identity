@@ -13,9 +13,10 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 /// depend on concrete core entities: resolving the owning <see cref="TenantEntity"/> and mapping secrets. These live in
 /// the core slice (not the framework) so the framework stays free of any domain entity.
 /// </summary>
-/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO),
-/// which represents the data contract used outside the persistence layer.</typeparam>
-/// <typeparam name="TEntity">The type of the corresponding Entity Framework entity used for database operations.</typeparam>
+/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO), which
+/// represents the data contract used outside the persistence layer.</typeparam>
+/// <typeparam name="TEntity">The type of the corresponding Entity Framework entity used for database
+/// operations.</typeparam>
 internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity>
     where TItem : class
     where TEntity : class
@@ -27,7 +28,8 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="TenantEntity"/> if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="TenantEntity"/> if found; otherwise <c>null</c>.</returns>
     protected async ValueTask<TenantEntity?> GetTenantEntityOrDefaultAsync(
         string? tenantId,
         CancellationToken cancellationToken
@@ -43,11 +45,13 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
     }
 
     /// <summary>
-    /// Attempts to retrieve a <see cref="TenantEntity"/> instance from the store using any object that supports the <see cref="ISupportTenantId"/> abstraction.
+    /// Attempts to retrieve a <see cref="TenantEntity"/> instance from the store using any object that supports the
+    /// <see cref="ISupportTenantId"/> abstraction.
     /// </summary>
     /// <param name="supportTenantId">An object that supports a tenant identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="TenantEntity"/> if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="TenantEntity"/> if found; otherwise <c>null</c>.</returns>
     protected async ValueTask<TenantEntity?> GetTenantEntityOrDefaultAsync(
         ISupportTenantId supportTenantId,
         CancellationToken cancellationToken
@@ -57,11 +61,13 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
     }
 
     /// <summary>
-    /// Gets a <see cref="TenantEntity"/> instance from the store using any object that supports the <see cref="ISupportTenantId"/> abstraction.
+    /// Gets a <see cref="TenantEntity"/> instance from the store using any object that supports the
+    /// <see cref="ISupportTenantId"/> abstraction.
     /// </summary>
     /// <param name="supportTenantId">An object that supports a tenant identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="TenantEntity"/> if found; otherwise throws an <see cref="InvalidOperationException"/>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="TenantEntity"/> if found; otherwise throws an <see cref="InvalidOperationException"/>.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the <see cref="TenantEntity"/> is not found.</exception>
     protected async ValueTask<TenantEntity> GetTenantEntityAsync(
         ISupportTenantId supportTenantId,
@@ -76,7 +82,8 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
     /// </summary>
     /// <param name="tenantId">The identifier of the OpenId Tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="TenantEntity"/> if found; otherwise throws an <see cref="InvalidOperationException"/>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="TenantEntity"/> if found; otherwise throws an <see cref="InvalidOperationException"/>.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the <see cref="TenantEntity"/> is not found.</exception>
     protected async ValueTask<TenantEntity> GetTenantEntityAsync(
         string? tenantId,
@@ -157,7 +164,8 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
         MapToPersistedSecret(parent.Secret);
 
     /// <summary>
-    /// Maps a collection of <see cref="SecretEntity"/> instances to their corresponding collection of <see cref="PersistedSecret"/> DTOs.
+    /// Maps a collection of <see cref="SecretEntity"/> instances to their corresponding collection of
+    /// <see cref="PersistedSecret"/> DTOs.
     /// </summary>
     /// <param name="collection">The collection of <see cref="SecretEntity"/> instances to map.</param>
     /// <returns>The newly mapped collection of <see cref="PersistedSecret"/> DTOs.</returns>

@@ -116,10 +116,10 @@ signature, not the transport.
 ### One single-flight helper
 
 `SingleFlight<TResult>` shares a fetch between concurrent callers. It is not a dependency-injection service, and each
-owner creates its own instance so the keys of two features never share a dictionary. It keeps one
-`Lazy<Task<TResult>>` per key in a `ConcurrentDictionary`. The retrieval runs without any caller's token, each caller
-stops waiting with its own token (`WaitAsync`), and the entry leaves the dictionary after the retrieval recorded its
-result. `RememberFailure(key)` stores `{key}:unavailable` in `IMemoryCache` for the duration the owner gives,
+owner creates its own instance so the keys of two features never share a dictionary. It keeps one `Lazy<Task<TResult>>`
+per key in a `ConcurrentDictionary`. The retrieval runs without any caller's token, each caller stops waiting with its
+own token (`WaitAsync`), and the entry leaves the dictionary after the retrieval recorded its result.
+`RememberFailure(key)` stores `{key}:unavailable` in `IMemoryCache` for the duration the owner gives,
 `IsFailureRemembered(key)` reads it, and `FailureCacheDuration` returns that duration so the owner's log reports it.
 
 Each owner (`DefaultClientKeyResolver`, `RevocationRetrievalCache`) keeps what is its own: what counts as a failure, the
@@ -162,7 +162,8 @@ against the injected `TimeProvider`.
   decisions 4 and 5 ask
   ([ADR-1106](1106-a-clients-jwks-uri-key-set-is-fetched-when-needed-shared-between-callers-and-never-served-stale.md)).
 - The retry of a revocation-list `GET` runs within `FetchTimeout`, and the remembered failure stays the back-off between
-  retrievals ([ADR-1400](1400-client-certificate-revocation-is-checked-by-configured-sources-under-the-clients-revocation-mode.md)).
+  retrievals
+  ([ADR-1400](1400-client-certificate-revocation-is-checked-by-configured-sources-under-the-clients-revocation-mode.md)).
 - A fix to the single-flight mechanism reaches every owner, and the document fetches share one settings shape.
 
 ## References

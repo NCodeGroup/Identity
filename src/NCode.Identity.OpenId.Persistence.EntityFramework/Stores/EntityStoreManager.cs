@@ -10,8 +10,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
 /// <summary>
-/// Provides an implementation for the <see cref="IStoreManager"/> abstraction that uses an <see cref="DbContext"/> instance
-/// for the unit-of-work pattern.
+/// Provides an implementation for the <see cref="IStoreManager"/> abstraction that uses an <see cref="DbContext"/>
+/// instance for the unit-of-work pattern.
 /// </summary>
 /// <typeparam name="TDbContext">The type of the <see cref="DbContext"/> instance.</typeparam>
 internal sealed class EntityStoreManager<TDbContext>(

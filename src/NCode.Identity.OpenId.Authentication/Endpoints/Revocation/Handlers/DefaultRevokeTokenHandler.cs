@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Revocation.Handlers;
 /// <summary>
 /// Provides a default implementation of a handler for the <see cref="RevokeTokenCommand"/> message. Only a refresh
 /// token (a persisted grant) is revocable, and only by the client it was issued to; revoking it revokes its whole
-/// rotation family, every branch included. Everything else is a no-op so the endpoint never reveals token state
-/// (RFC 7009).
+/// rotation family, every branch included. Everything else is a no-op so the endpoint never reveals token state (RFC
+/// 7009).
 /// </summary>
 internal class DefaultRevokeTokenHandler(
     IPersistedGrantService persistedGrantService,

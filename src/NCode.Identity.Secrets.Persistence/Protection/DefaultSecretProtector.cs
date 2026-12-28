@@ -9,16 +9,16 @@ using NCode.Buffers;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Provides a default implementation for the <see cref="ISecretProtector"/> abstraction. Every value is encrypted
-/// with its own random data key, and the data key is wrapped by a key-encryption key that is derived from the active
-/// master key of the owner and the purpose of the value. A value that was protected by a master key that has since
-/// been retired can still be unprotected as long as the retired master key is loaded.
+/// Provides a default implementation for the <see cref="ISecretProtector"/> abstraction. Every value is encrypted with
+/// its own random data key, and the data key is wrapped by a key-encryption key that is derived from the active master
+/// key of the owner and the purpose of the value. A value that was protected by a master key that has since been
+/// retired can still be unprotected as long as the retired master key is loaded.
 /// </summary>
 /// <remarks>
 /// Both the wrapped data key and the encrypted payload are authenticated against the owner, the purpose and the item
-/// that the value belongs to, so a value cannot be moved to another owner, purpose or item. Every failure to
-/// unprotect a value throws a <see cref="CryptographicException"/> that names the owner and the master key but never
-/// contains key material, plaintext or the protected value.
+/// that the value belongs to, so a value cannot be moved to another owner, purpose or item. Every failure to unprotect
+/// a value throws a <see cref="CryptographicException"/> that names the owner and the master key but never contains key
+/// material, plaintext or the protected value.
 /// </remarks>
 // See ADR-1235.
 internal class DefaultSecretProtector(
@@ -387,8 +387,8 @@ internal class DefaultSecretProtector(
         }
     }
 
-    // A default context has a null purpose and a null item identifier, which would otherwise surface later as a
-    // null reference.
+    // A default context has a null purpose and a null item identifier, which would otherwise surface later as a null
+    // reference.
     private static void ValidateContext(SecretProtectionContext context)
     {
         ArgumentException.ThrowIfNullOrEmpty(context.Purpose);

@@ -1,9 +1,10 @@
 # Public API compatibility
 
-These are published libraries: once a release ships a `public` type or member, it is a contract every consumer depends on. This document
-is the procedure for evolving that surface without breaking consumers. The surface itself is tracked by
-`Microsoft.CodeAnalysis.PublicApiAnalyzers` via each packable project's `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`
-pair ([ADR-1025](decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).
+These are published libraries: once a release ships a `public` type or member, it is a contract every consumer depends
+on. This document is the procedure for evolving that surface without breaking consumers. The surface itself is tracked
+by `Microsoft.CodeAnalysis.PublicApiAnalyzers` via each packable project's `PublicAPI.Shipped.txt` /
+`PublicAPI.Unshipped.txt` pair
+([ADR-1025](decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).
 
 ## The rule
 
@@ -80,12 +81,13 @@ Prefer the code fix above; when editing the `.txt` by hand, the non-obvious case
   symbol **and** `RS0017` for the annotated line).
 - **`record class` (non-positional):** list the type and each `.Prop.get` / `.Prop.init`; do **not** list a
   `Type.Type() -> void` constructor line (the analyzer excludes the implicit parameterless ctor — `RS0017` if present).
-- **`readonly record struct` (non-positional):** **do** list `Type.Type() -> void`, plus the properties. Compiler-synthesized
-  record members (`Equals`/`GetHashCode`/`ToString`/`Deconstruct`/`PrintMembers`/`with`/operators) are never listed.
+- **`readonly record struct` (non-positional):** **do** list `Type.Type() -> void`, plus the properties.
+  Compiler-synthesized record members (`Equals`/`GetHashCode`/`ToString`/`Deconstruct`/`PrintMembers`/`with`/operators)
+  are never listed.
 - **Extension blocks** (C# `extension(Receiver)` members) need three lines: the class, the block marker
   `Ns.Class.extension(Receiver!)` (easy to forget → `RS0016`), then the member line.
-- **Fastest reliable path:** write the best guess, build, and let `RS0016` (missing) / `RS0017` (extra or wrong)
-  dictate the exact text.
+- **Fastest reliable path:** write the best guess, build, and let `RS0016` (missing) / `RS0017` (extra or wrong) dictate
+  the exact text.
 
 ## Review checklist
 

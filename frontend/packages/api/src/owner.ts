@@ -1,7 +1,7 @@
 /**
  * The owner of a collection of secrets or of a settings document: the platform, a team, a tenant, or a client or
- * resource server inside a tenant (see docs/decisions/1257). Secrets and settings are managed the same way for every owner,
- * so the UI and the store address them through one owner value instead of one endpoint per owner. This module is
+ * resource server inside a tenant (see docs/decisions/1257). Secrets and settings are managed the same way for every
+ * owner, so the UI and the store address them through one owner value instead of one endpoint per owner. This module is
  * UI-free so the addressing and cache-tag rules are unit-tested.
  */
 
@@ -101,24 +101,24 @@ export function ownerTagId(owner: ManagementOwner): string {
 }
 
 /**
- * The cache-tag id of an owner's effective settings. The owner's id is encoded inside its key, so
- * this never equals {@link ownerTagId} of another owner of the same kind.
+ * The cache-tag id of an owner's effective settings. The owner's id is encoded inside its key, so this never equals
+ * {@link ownerTagId} of another owner of the same kind.
  */
 export function ownerEffectiveTagId(owner: ManagementOwner): string {
   return scopeTagId(ownerScope(owner), `${ownerKey(owner)}:effective`);
 }
 
 /**
- * The cache-tag id of an owner's setting limits. The owner's id is encoded inside its key, so
- * this never equals {@link ownerTagId} of another owner of the same kind.
+ * The cache-tag id of an owner's setting limits. The owner's id is encoded inside its key, so this never equals
+ * {@link ownerTagId} of another owner of the same kind.
  */
 export function ownerLimitsTagId(owner: ManagementOwner): string {
   return scopeTagId(ownerScope(owner), `${ownerKey(owner)}:limits`);
 }
 
 /**
- * The cache-tag id of a role list. The node's id is encoded inside its key, so the owners and the
- * administrators of a node differ from each other and from {@link ownerTagId} of any owner.
+ * The cache-tag id of a role list. The node's id is encoded inside its key, so the owners and the administrators of a
+ * node differ from each other and from {@link ownerTagId} of any owner.
  */
 export function roleListTagId(list: RoleList): string {
   return scopeTagId(ownerScope(list.owner), `${ownerKey(list.owner)}:${list.role}`);

@@ -351,9 +351,9 @@ internal class DefaultValidateSubjectAuthenticationHandler(
         }
 
         // max_age is the elapsed time since the OP last authenticated the subject: a pure OP-internal comparison of the
-        // OP-issued auth_time against the OP clock. No clock_skew leeway is applied (that setting is for validating token
-        // time claims across parties) — adding it would widen the window and let a small max_age (e.g. max_age=1) never
-        // force re-authentication. Compare via long/ticks to avoid DateTime overflow.
+        // OP-issued auth_time against the OP clock. No clock_skew leeway is applied (that setting is for validating
+        // token time claims across parties) — adding it would widen the window and let a small max_age (e.g. max_age=1)
+        // never force re-authentication. Compare via long/ticks to avoid DateTime overflow.
 
         var nowTicks = TimeProvider.GetTimestampWithPrecisionInSeconds();
         var authTimeTicks = authTime.Value.UtcTicks;

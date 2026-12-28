@@ -20,7 +20,8 @@ public static class ServiceCollectionExtensions
         /// <summary>
         /// Registers the specified <see cref="IAuthorizationHandler"/> implementation as a singleton.
         /// </summary>
-        /// <typeparam name="THandler">The <see cref="IAuthorizationHandler"/> implementation type to register.</typeparam>
+        /// <typeparam name="THandler">The <see cref="IAuthorizationHandler"/> implementation type to
+        /// register.</typeparam>
         /// <returns>The <see cref="IServiceCollection"/> so that additional calls can be chained.</returns>
         public IServiceCollection AddAuthorizationHandler<
             [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler

@@ -62,8 +62,8 @@ branding and the state the page carries.**
    page already, so the bundle fetches no branding.
 4. **The favicon is a server-side token the host links in place of the family's.** `InteractiveBranding.FaviconUrl` is
    `[JsonIgnore]`, so the `#branding` block never carries it and the bundle never reads it. When it parses as an
-   absolute `https` URI, the host removes every bundle `<link>` whose `rel` tokens include `icon` or
-   `apple-touch-icon` and writes one `<link rel="icon" href="<url>" />`, so a tab icon is never mixed with the family's.
+   absolute `https` URI, the host removes every bundle `<link>` whose `rel` tokens include `icon` or `apple-touch-icon`
+   and writes one `<link rel="icon" href="<url>" />`, so a tab icon is never mixed with the family's.
    `HtmlIconLinks.Remove` and `HtmlIconLinks.Create` in `NCode.Identity.AspNetCore` do both; the host removes the links
    once, when it splits the index into its shell. A standalone page, with no bundle, carries the tenant's link after
    `<base>` and no family icon. A tenant that sets a favicon gets the one `rel="icon"` link and no apple-touch-icon or
@@ -101,8 +101,8 @@ branding and the state the page carries.**
 ## Options considered
 
 - **Publish the branding in the frontend bootstrap document.** Rejected: the bootstrap document is configured per
-  deployment and served at the root for the console, while the interactive bundle never fetches it. Making it
-  per-tenant would give it a second tenant-resolution path.
+  deployment and served at the root for the console, while the interactive bundle never fetches it. Making it per-tenant
+  would give it a second tenant-resolution path.
 - **Fetch the branding with a time-out, then mount.** Rejected: the server page stays in place for as long as the
   request takes, up to the time-out, and the replacement then discards what the end-user typed. A time-out is a guess
   about the network that a slow one always exceeds. The host knows the branding already, so the request has no purpose.
@@ -157,7 +157,8 @@ branding and the state the page carries.**
   [#745](https://github.com/NCodeGroup/Identity/issues/745).
 - [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
   the interactive login and consent surface.
-- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): the frontend presentation platform and its branding seam.
+- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): the
+  frontend presentation platform and its branding seam.
 - [ADR-1114](1114-an-openid-response-is-written-by-a-content-negotiated-response-formatter-json-by-default.md):
   non-redirectable authorization errors are content-negotiated.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): vocabularies are open unless provably closed.
@@ -167,7 +168,8 @@ branding and the state the page carries.**
   page security and `img-src`.
 - [ADR-1402](1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md):
   the page's language.
-- [ADR-1492](1492-the-familys-id-logo-is-vendored-from-an-ncodegroup-brand-release-and-every-web-app-shows-its-icon.md): the family's icon.
+- [ADR-1492](1492-the-familys-id-logo-is-vendored-from-an-ncodegroup-brand-release-and-every-web-app-shows-its-icon.md):
+  the family's icon.
 - Code: `frontend/apps/auth/src/mount.tsx`, `frontend/apps/auth/src/serverPage.ts`,
   `frontend/apps/auth/src/branding.ts`, `frontend/apps/auth/src/routes.tsx`, `frontend/apps/auth/src/LoginForm.tsx`,
   `frontend/apps/auth/src/AuthorizationErrorPage.tsx`,

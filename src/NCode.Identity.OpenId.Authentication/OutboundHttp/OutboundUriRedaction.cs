@@ -4,8 +4,8 @@
 namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 
 /// <summary>
-/// Gives the form of a fetched URL that a log entry carries: scheme, host, port and path, without the user
-/// information, query or fragment, which can carry a password, a token or a signed parameter.
+/// Gives the form of a fetched URL that a log entry carries: scheme, host, port and path, without the user information,
+/// query or fragment, which can carry a password, a token or a signed parameter.
 /// </summary>
 internal static class OutboundUriRedaction
 {

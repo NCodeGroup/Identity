@@ -49,8 +49,8 @@ internal sealed class PasswordAttemptGate(
     }
 
     /// <summary>
-    /// Returns the answer that the limit allows for the specified result of the store's verification. A result that
-    /// the store verified after the gate refused is answered as a refusal that carries no account.
+    /// Returns the answer that the limit allows for the specified result of the store's verification. A result that the
+    /// store verified after the gate refused is answered as a refusal that carries no account.
     /// </summary>
     /// <param name="result">The result of the store's verification.</param>
     /// <returns>The specified result, or a refusal when the gate refused and the result is not one.</returns>

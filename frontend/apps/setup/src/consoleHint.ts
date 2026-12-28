@@ -4,8 +4,8 @@ import type { ManagementConsoleHint } from './setupApi.js';
 export type ConsoleHint = { readonly baseUrl?: string; readonly clientId?: string };
 
 /**
- * Merges the console the server hints with the one the page's URL fragment names. The server's hint wins on each
- * field, and the fragment fills only what the hint leaves empty.
+ * Merges the console the server hints with the one the page's URL fragment names. The server's hint wins on each field,
+ * and the fragment fills only what the hint leaves empty.
  */
 export function mergeConsoleHint(
   hint: ManagementConsoleHint | undefined,

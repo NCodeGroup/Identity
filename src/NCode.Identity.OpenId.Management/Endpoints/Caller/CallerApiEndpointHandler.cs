@@ -129,8 +129,8 @@ internal class CallerApiEndpointHandler(
     /// <param name="caller">The <see cref="ClaimsPrincipal"/> of the caller.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> to read through.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the JSON result
-    /// with the caller's principal, platform authority and role assignments.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the JSON result with
+    /// the caller's principal, platform authority and role assignments.</returns>
     private async ValueTask<IResult> DescribeCallerAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal caller,
@@ -228,8 +228,8 @@ internal class CallerApiEndpointHandler(
     /// <param name="readAndMapAsync">The delegate that reads the resources with the specified identifiers in one batch
     /// and maps them to their representations.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the JSON result
-    /// with the listed resources.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the JSON result with
+    /// the listed resources.</returns>
     private async ValueTask<IResult> ListHeldAsync<TResource>(
         HttpContext httpContext,
         string nodeType,

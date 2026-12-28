@@ -33,16 +33,16 @@ Two facts about the account model make a plain set of CRUD endpoints insufficien
 ## Decision
 
 **Local-account management is an opt-in capability in its own account-owned packages. The base management slice has no
-dependency on the account packages, the capability authorizes every operation against the tenant scope, and creating
-an account provisions its principal and connection identity in the same unit of work.**
+dependency on the account packages, the capability authorizes every operation against the tenant scope, and creating an
+account provisions its principal and connection identity in the same unit of work.**
 
 ### Two account-owned packages
 
 - `NCode.Identity.OpenId.Accounts.Management.Abstractions` holds the wire contracts (namespace
   `NCode.Identity.OpenId.Accounts.Management.Contracts`), the `ILocalAccountValidator` seam, and the audit event
   `LocalAccountChangedAuditEvent`, whose resource type is `AccountManagementResourceTypes.LocalAccount`.
-- `NCode.Identity.OpenId.Accounts.Management` holds `LocalAccountApiEndpointHandler`, `DefaultLocalAccountValidator`
-  and `AddLocalAccountManagement(IServiceBuilder<LocalAccountLibrary>)`, an extension on
+- `NCode.Identity.OpenId.Accounts.Management` holds `LocalAccountApiEndpointHandler`, `DefaultLocalAccountValidator` and
+  `AddLocalAccountManagement(IServiceBuilder<LocalAccountLibrary>)`, an extension on
   `IServiceBuilder<OpenIdManagementLibrary>`. It depends on `NCode.Identity.OpenId.Management.Abstractions` and
   `NCode.Identity.OpenId.Accounts.Abstractions`, never on the management implementation.
 
@@ -51,8 +51,9 @@ an account provisions its principal and connection identity in the same unit of 
 ### The endpoint attaches to the tenant group by its key
 
 The handler registers as a keyed `IEndpointProvider` under `ManagementEndpointGroups.Tenant`, so the capability attaches
-to a group it does not own with no change to that group. It is mapped at `/api/tenants/{tenantId}/connections/{connectionId}/local-accounts` with
-the OpenAPI tag `LocalAccounts`. The routes are:
+to a group it does not own with no change to that group. It is mapped at
+`/api/tenants/{tenantId}/connections/{connectionId}/local-accounts` with the OpenAPI tag `LocalAccounts`. The routes
+are:
 
 - `POST` and `GET` on the collection;
 - `GET`, `PATCH` and `DELETE` on `/{localAccountId}`, where the update is a JSON Patch of `displayName`, `userName`,
@@ -61,8 +62,8 @@ the OpenAPI tag `LocalAccounts`. The routes are:
 - `GET` and `PUT` on `/{localAccountId}/claims`;
 - `GET` and `PATCH` on `/{localAccountId}/metadata`.
 
-The control-plane cell also maps `GET` and `POST` on `/api/platform/local-accounts`, which list and create the
-accounts of the control-plane tenant's `default_connection` and authorize as that tenant's routes do.
+The control-plane cell also maps `GET` and `POST` on `/api/platform/local-accounts`, which list and create the accounts
+of the control-plane tenant's `default_connection` and authorize as that tenant's routes do.
 
 The local accounts of a cell's management tenant are managed by the cell's `CellAdmin`s: a `CellAdmin`'s node covers the
 management tenant, so the tenant-scope routes above authorize them
@@ -70,40 +71,40 @@ management tenant, so the tenant-scope routes above authorize them
 
 ### Shared building blocks are public abstractions
 
-A capability package authors management endpoints against abstractions, so `NCode.Identity.OpenId.Management.Abstractions`
-exposes `ManagementApiEndpointHandler` (the base carrying resource-based authorization, single-item and collection `GET`
-processing, authorization-failure mapping, page-limit clamping, snapshot serialization and error mapping),
-`DefaultResourceValidator` (the validator base), `Operations` (the CRUD authorization requirements),
-`TenantScopeResource` and `ManagementEndpointGroups`. The management implementation's internal base handler derives
-from the public one.
+A capability package authors management endpoints against abstractions, so
+`NCode.Identity.OpenId.Management.Abstractions` exposes `ManagementApiEndpointHandler` (the base carrying resource-based
+authorization, single-item and collection `GET` processing, authorization-failure mapping, page-limit clamping, snapshot
+serialization and error mapping), `DefaultResourceValidator` (the validator base), `Operations` (the CRUD authorization
+requirements), `TenantScopeResource` and `ManagementEndpointGroups`. The management implementation's internal base
+handler derives from the public one.
 
 ### Every operation authorizes against the tenant scope
 
 Each operation authorizes against `TenantScopeResource.For(tenantId)`, so the global-administrator, cell-administrator
-and tenant-administrator handlers apply. A local account is not ownable and has no resource-node type, because managing an end-user subject is
-tenant administration. The management resource server carries a `local_accounts` scope family. How a management route
-orders authorization before reading, and which status it answers, is
+and tenant-administrator handlers apply. A local account is not ownable and has no resource-node type, because managing
+an end-user subject is tenant administration. The management resource server carries a `local_accounts` scope family.
+How a management route orders authorization before reading, and which status it answers, is
 [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)'s.
 
 ### The principal is provisioned eagerly
 
-Create writes the account, its principal and its identity, keyed `(connection, account id)`, in one unit of work, so metadata and authority
-have a target before the first login. Create may also set the metadata bags.
+Create writes the account, its principal and its identity, keyed `(connection, account id)`, in one unit of work, so
+metadata and authority have a target before the first login. Create may also set the metadata bags.
 
-The metadata endpoint resolves the account's principal through its identity and reads and writes the bags
-through `IFederatedPrincipalStore`. With create, it is the only write path for `SystemMetadata`, and the whole API is
+The metadata endpoint resolves the account's principal through its identity and reads and writes the bags through
+`IFederatedPrincipalStore`. With create, it is the only write path for `SystemMetadata`, and the whole API is
 administrator-gated, so the bag is never writable by an end user.
 
 The account's resource carries its principal's identifier (`principalId`, `null` for an account without a connection
 identity) in the create, get and list answers, because a role assignment names a principal and the account's own
-identifier is not one. Create reads it from the staged principal, get from the account's identity, and a
-list resolves its page's identities in one `IFederatedIdentityStore.GetByConnectionSubjectsAsync` call, so a grant needs no
-call to the metadata endpoint. A client's resource carries its `principalId` the same way.
+identifier is not one. Create reads it from the staged principal, get from the account's identity, and a list resolves
+its page's identities in one `IFederatedIdentityStore.GetByConnectionSubjectsAsync` call, so a grant needs no call to
+the metadata endpoint. A client's resource carries its `principalId` the same way.
 
-Delete ends the principal's sessions first, then removes the account, its identity, and the principal when
-that was its last identity. Disable and password reset end sessions after the commit
-([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)). Create and reset judge
-the password with `IPasswordPolicy` and answer a refusal with a `400` problem
+Delete ends the principal's sessions first, then removes the account, its identity, and the principal when that was its
+last identity. Disable and password reset end sessions after the commit
+([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)).
+Create and reset judge the password with `IPasswordPolicy` and answer a refusal with a `400` problem
 ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)).
 
 ### Auditing goes through one generic recorder entry point
@@ -162,8 +163,8 @@ enforced at compile time. A local-account store registration (`AddLocalAccountEn
 
 - Code: `src/NCode.Identity.OpenId.Accounts.Management.Abstractions`, `src/NCode.Identity.OpenId.Accounts.Management`,
   `src/NCode.Identity.OpenId.Management.Abstractions`.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the store seam and the
-  connection identity.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the store
+  seam and the connection identity.
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md): the
   principal an account resolves to.
 - [ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md): the
@@ -172,8 +173,8 @@ enforced at compile time. A local-account store registration (`AddLocalAccountEn
   keyed endpoint providers and the group tree.
 - [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   how a management route authorizes.
-- [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md): ending sessions after a
-  refusal.
+- [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md):
+  ending sessions after a refusal.
 - [ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md): the password policy.
 - [project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md): why this
   reasoning lives in a record.

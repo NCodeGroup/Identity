@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Secrets.Persistence.Options;
 
 /// <summary>
-/// Contains the options for the local key wrapper that reads the root key from a local file or from the
-/// configuration, bound from the <see cref="DefaultSectionName"/> configuration section. Exactly one of
-/// <see cref="KeyPath"/> and <see cref="Key"/> must be set.
+/// Contains the options for the local key wrapper that reads the root key from a local file or from the configuration,
+/// bound from the <see cref="DefaultSectionName"/> configuration section. Exactly one of <see cref="KeyPath"/> and
+/// <see cref="Key"/> must be set.
 /// </summary>
 // See ADR-1235.
 [PublicAPI]

@@ -12,8 +12,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> grant.
-/// The complimentary DTO for this entity is <see cref="PersistedGrant"/>.
+/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> grant. The complimentary
+/// DTO for this entity is <see cref="PersistedGrant"/>.
 /// </summary>
 [Index(nameof(GrantType), nameof(HashedKey), IsUnique = true)]
 [Index(nameof(NormalizedGrantId), IsUnique = true)]
@@ -34,16 +34,16 @@ public sealed class GrantEntity : ISupportTenantEntity, ISupportConcurrencyToken
     public required Guid Id { get; init; }
 
     /// <summary>
-    /// Gets the opaque, server-generated public identifier for this grant, used by the management API. This is
-    /// distinct from the internal <see cref="HashedKey"/> (the runtime token-lookup key), which is never exposed.
+    /// Gets the opaque, server-generated public identifier for this grant, used by the management API. This is distinct
+    /// from the internal <see cref="HashedKey"/> (the runtime token-lookup key), which is never exposed.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
     public required string GrantId { get; init; }
 
     /// <summary>
-    /// Gets the normalized value of <see cref="GrantId"/> so that lookups can be sargable for DBMS engines that
-    /// don't support case-insensitive indices.
+    /// Gets the normalized value of <see cref="GrantId"/> so that lookups can be sargable for DBMS engines that don't
+    /// support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -78,8 +78,8 @@ public sealed class GrantEntity : ISupportTenantEntity, ISupportConcurrencyToken
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -99,16 +99,16 @@ public sealed class GrantEntity : ISupportTenantEntity, ISupportConcurrencyToken
     public required string? SubjectId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="SubjectId"/> in uppercase so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="SubjectId"/> in uppercase so that lookups can be sargable for DBMS engines that
+    /// don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.SubjectId)]
     public required string? NormalizedSubjectId { get; init; }
 
     /// <summary>
-    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant
-    /// not tied to a session. The <c>sid</c> is an opaque, case-significant Base64Url key matched verbatim, so it is
+    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant not
+    /// tied to a session. The <c>sid</c> is an opaque, case-significant Base64Url key matched verbatim, so it is
     /// indexed directly with no normalized companion column.
     /// </summary>
     // See ADR-1052 on normalized vs. verbatim-indexed keys.
@@ -118,9 +118,9 @@ public sealed class GrantEntity : ISupportTenantEntity, ISupportConcurrencyToken
 
     /// <summary>
     /// Gets the opaque identifier shared by every refresh token in a single rotation family (the chain of tokens
-    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token
-    /// lineage. It is a server-generated resource id matched verbatim, so it is indexed directly with no normalized
-    /// companion column. Refresh-token reuse detection revokes the whole family by this value.
+    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token lineage.
+    /// It is a server-generated resource id matched verbatim, so it is indexed directly with no normalized companion
+    /// column. Refresh-token reuse detection revokes the whole family by this value.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

@@ -24,20 +24,20 @@ JSON body, through `IOpenIdExceptionHandler`, with an optional per-endpoint over
   were a second registration surface that exposes a bare `IServiceCollection`, a group could not reach builder-level
   helpers such as `AddMessageFactory<T>()`, and each family would keep a disjoint registration chain that lists the same
   endpoints a second time.
-- **Reuse.** Generic ASP.NET Core routing plumbing has nothing identity-specific in it, so it belongs in a package
-  whose name says so.
+- **Reuse.** Generic ASP.NET Core routing plumbing has nothing identity-specific in it, so it belongs in a package whose
+  name says so.
 
 **The shape of a protocol endpoint.** Every OAuth and OpenID Connect protocol endpoint performs the same orchestration:
 reject the wrong verb or content type, authenticate the client, parse the request parameters, validate them, do the
-protocol work, and render a result or an error. The family has the building blocks for doing this cohesively:
-strongly typed messages (`OpenIdMessage<T>` with `KnownParameter`s and a static `Load`), the mediator (`ICommand`,
+protocol work, and render a result or an error. The family has the building blocks for doing this cohesively: strongly
+typed messages (`OpenIdMessage<T>` with `KnownParameter`s and a static `Load`), the mediator (`ICommand`,
 `ICommandHandler`, `ICommand<TResponse>`, `ICommandResponseHandler`,
 [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)),
 self-registering endpoint families
 ([ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)) and an exception
 filter that renders any `IOpenIdError` thrown as an `OpenIdException`. The token, end-session and CIBA endpoints embody
-the intended shape. An endpoint written without a recorded shape can instead parse the form by hand, validate inline
-and inline the protocol work in the route handler, and every new endpoint would then re-decide its structure.
+the intended shape. An endpoint written without a recorded shape can instead parse the form by hand, validate inline and
+inline the protocol work in the route handler, and every new endpoint would then re-decide its structure.
 
 ## Decision
 
@@ -82,10 +82,10 @@ mapped onto the root after the groups.
   the request-environment filter and `OpenIdExceptionEndpointFilter` beside its metrics, interaction-id, admission and
   rate-limit filters.
 - `ManagementRootGroup` installs the management filters.
-- `OpenIdExceptionEndpointFilter` renders a thrown error through the endpoint's `IOpenIdEndpointExceptionHandlerMetadata`
-  when it has one, and through the registered `IOpenIdExceptionHandler` otherwise. `DefaultOpenIdExceptionHandler`
-  renders an `OpenIdException` with its error's status code (`400` when the error has none) and anything else as
-  `500 server_error`.
+- `OpenIdExceptionEndpointFilter` renders a thrown error through the endpoint's
+  `IOpenIdEndpointExceptionHandlerMetadata` when it has one, and through the registered `IOpenIdExceptionHandler`
+  otherwise. `DefaultOpenIdExceptionHandler` renders an `OpenIdException` with its error's status code (`400` when the
+  error has none) and anything else as `500 server_error`.
 - On a `RouteGroupBuilder`, add a filter with `AddEndpointFilter<TBuilder, TFilter>()`, builder type first.
 
 ### The shape of a protocol endpoint
@@ -107,13 +107,12 @@ mapped onto the root after the groups.
   whose default returns an error the endpoint renders), and a capability package replaces it with `TryAddSingleton`.
 - **Transports are services.** A side-effecting transport (`IBackChannelLogoutNotifier`, `ICibaNotificationService`) is
   an injectable service called from a handler, so the decision stays in the pipeline and the delivery in a replaceable
-  service
-  ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)).
+  service ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)).
 
 The exemplars are the token, end-session, CIBA backchannel
-([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) and device-authorization endpoints. The device-authorization endpoint is
-`DeviceAuthorizationRequest : OpenIdMessage<…>` plus `ValidateDeviceAuthorizationRequestCommand` and
-`CreateDeviceAuthorizationRequestCommand`.
+([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) and
+device-authorization endpoints. The device-authorization endpoint is `DeviceAuthorizationRequest : OpenIdMessage<…>`
+plus `ValidateDeviceAuthorizationRequestCommand` and `CreateDeviceAuthorizationRequestCommand`.
 
 ## Options considered
 
@@ -132,17 +131,18 @@ The exemplars are the token, end-session, CIBA backchannel
 - **Use the mediator for validation only and keep the protocol work in the endpoint.** Rejected. It leaves the endpoint
   fat and the persistence and issuance logic untestable without the HTTP pipeline. A processing tail behind an
   `ICommandResponseHandler` makes each step independently testable and replaceable.
-- **Parse the request ad hoc for "simple" endpoints.** Rejected. Simple endpoints grow parameters, as the device flow and
-  CIBA show, and a `KnownParameter`-backed message gives typed access, consistent parsing and serialization,
+- **Parse the request ad hoc for "simple" endpoints.** Rejected. Simple endpoints grow parameters, as the device flow
+  and CIBA show, and a `KnownParameter`-backed message gives typed access, consistent parsing and serialization,
   extensibility and OpenAPI metadata.
 - **A declarative group tree in its own cross-cutting package, with `IEndpointGroupBuilder : IServiceBuilder`, and a
-  recorded thin-provider shape (chosen).** The mechanisms compose with one registration vocabulary, the duplicate listing
-  disappears, the routing toolkit is reusable under an honest namespace, and every protocol endpoint has one structure.
+  recorded thin-provider shape (chosen).** The mechanisms compose with one registration vocabulary, the duplicate
+  listing disappears, the routing toolkit is reusable under an honest namespace, and every protocol endpoint has one
+  structure.
 
 ## Consequences
 
-- A family's cross-cutting endpoint behavior lives in exactly one place, its group. Adding an OpenID endpoint is
-  one `AddEndpoint<T>()` call in the group's `ConfigureServices`, and the group's filters apply automatically.
+- A family's cross-cutting endpoint behavior lives in exactly one place, its group. Adding an OpenID endpoint is one
+  `AddEndpoint<T>()` call in the group's `ConfigureServices`, and the group's filters apply automatically.
 - There is one registration vocabulary: a group registers its endpoints, child groups and services, message factories
   included, through the one `IServiceBuilder` surface.
 - Any consumer of `NCode.Registration` can adopt the routing package, and an implementation package that maps endpoints
@@ -160,13 +160,15 @@ The exemplars are the token, end-session, CIBA backchannel
   `EndpointProviderRegistration`, `EndpointRouteBuilderExtensions`, `IEndpointTreeRouteBuilder`,
   `DefaultEndpointTreeRouteBuilder`, the disposition types); `NCode.Registration`'s `IServiceBuilder<TMarker>`.
 - `src/NCode.Identity.OpenId.Authentication/Endpoints/`: `OpenIdEndpointGroup.cs`, `OpenIdExceptionEndpointFilter.cs`,
-  `Token/DefaultTokenEndpointProvider.cs`, `EndSession/Handlers/DefaultEndSessionHandler.cs`, `BackchannelAuthentication/`.
+  `Token/DefaultTokenEndpointProvider.cs`, `EndSession/Handlers/DefaultEndSessionHandler.cs`,
+  `BackchannelAuthentication/`.
 - `src/NCode.Identity.OpenId.Core/Exceptions/DefaultOpenIdExceptionHandler.cs`; the `ManagementRootGroup` hierarchy.
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): service,
   strategy collection or mediator; the litmus this shape applies.
-- [ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md): the registration
-  shape, including `AddMessageFactory<T>()`.
-- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md): the CIBA endpoint built to this shape and the subject-resolution capability seam.
+- [ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md): the
+  registration shape, including `AddMessageFactory<T>()`.
+- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md): the CIBA endpoint
+  built to this shape and the subject-resolution capability seam.
 - [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md): the tenant
   route that prefixes the OpenID group.
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):

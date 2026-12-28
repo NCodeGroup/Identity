@@ -21,9 +21,8 @@ correct C#; the compiler is wrong. `global.json` states the lowest SDK the build
   servicing release has fixed since.
 - **The template pins the SDK and waits a cooldown.**
   [project-template ADR-0008](project-template/0008-external-inputs-are-pinned-and-kept-current.md) pins the SDK and
-  keeps it current, and
-  [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md) adopts a release three
-  days after it ships.
+  keeps it current, and [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md)
+  adopts a release three days after it ships.
 - **The image builds read the same file.** Both Dockerfiles (`hosts/NCode.Identity.OpenId.Host` and
   `hosts/NCode.Identity.ManagementConsole.Host`) build from a digest-pinned SDK image that reads `global.json`.
 - **CI installs the newest SDK.** `actions/setup-dotnet` with `global-json-file` reads `latestMinor` as the newest 10.x
@@ -38,8 +37,8 @@ correct C#; the compiler is wrong. `global.json` states the lowest SDK the build
    floor is the newest serviced release, not the lowest band that compiles. `latestMinor` rolls the build to the newest
    10.x SDK installed, and an older SDK stops `dotnet` at once with the version it needs, instead of failing later with
    `CS8620`.
-2. **A change that moves the floor never passes the SDK of the pinned SDK image.** The image builds of both
-   Dockerfiles read the same `global.json`, so a floor above the image's SDK breaks them.
+2. **A change that moves the floor never passes the SDK of the pinned SDK image.** The image builds of both Dockerfiles
+   read the same `global.json`, so a floor above the image's SDK breaks them.
 3. **CI and local installs follow the floor.** CI installs the SDK through `.github/actions/install-dotnet`
    (`actions/setup-dotnet` with `global-json-file`), and `./build/Install-Dotnet.ps1` does the same elsewhere. Each
    installs the newest 10.x SDK at or above the floor, so a floor change needs no workflow change.
@@ -58,8 +57,8 @@ correct C#; the compiler is wrong. `global.json` states the lowest SDK the build
 - **Keep a 10.0.1xx floor.** Rejected: an SDK of that band satisfies it and then miscompiles the solution.
 - **Rewrite the correct calls.** Rejected: the calls are correct C#, and a rewrite that satisfies one compiler's bug
   leaves the next call it miscompiles.
-- **`rollForward` `disable` or `latestPatch`.** Rejected: either fixes the build to one SDK band, so every newer SDK
-  and every servicing release of another band is refused, against the template's rule to keep the SDK current.
+- **`rollForward` `disable` or `latestPatch`.** Rejected: either fixes the build to one SDK band, so every newer SDK and
+  every servicing release of another band is refused, against the template's rule to keep the SDK current.
 - **Raise the floor by hand.** Rejected: a floor that lags admits SDKs that miscompile the solution, and
   project-template ADR-0008 expects the SDK to have its own Dependabot entry.
 - **The newest release past the cooldown, rolled forward by `latestMinor`, kept current by Dependabot.** Chosen.

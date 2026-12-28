@@ -17,8 +17,7 @@ namespace NCode.Identity.OpenId.Management.Contracts.Secrets;
 public sealed class ImportSecretRequest
 {
     /// <summary>
-    /// Gets the secret type (crypto family) to import the material as. Supported values are <c>rsa</c> and
-    /// <c>ecc</c>.
+    /// Gets the secret type (crypto family) to import the material as. Supported values are <c>rsa</c> and <c>ecc</c>.
     /// </summary>
     public required string SecretType { get; init; }
 

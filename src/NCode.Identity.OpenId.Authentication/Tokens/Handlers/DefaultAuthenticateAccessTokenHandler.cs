@@ -61,8 +61,8 @@ internal class DefaultAuthenticateAccessTokenHandler(
 
         var claimsIdentity = await validateResult.GetClaimsIdentityAsync(cancellationToken);
 
-        // For a sender-constrained token, verify the presented DPoP proof / client certificate matches the token's
-        // cnf claim before the principal is trusted (RFC 9449 §7.1, RFC 8705 §3).
+        // For a sender-constrained token, verify the presented DPoP proof / client certificate matches the token's cnf
+        // claim before the principal is trusted (RFC 9449 §7.1, RFC 8705 §3).
         var confirmation = ReadConfirmation(claimsIdentity);
         if (confirmation.HasValue)
         {

@@ -14,8 +14,8 @@ using NCode.Registration;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization;
 
 /// <summary>
-/// Provides extension methods to configure services and handlers for the OpenId device authorization endpoints
-/// (RFC 8628).
+/// Provides extension methods to configure services and handlers for the OpenId device authorization endpoints (RFC
+/// 8628).
 /// </summary>
 internal static class DefaultRegistration
 {

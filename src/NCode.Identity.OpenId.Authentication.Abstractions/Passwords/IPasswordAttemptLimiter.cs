@@ -22,7 +22,8 @@ public interface IPasswordAttemptLimiter
     /// so a password presented for it is refused and verified against the store's dummy hash instead of the account's
     /// hash.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="connection">The connection that the password is presented to; its settings set the limit.</param>
     /// <param name="accountKey">
     /// The account key that <c>LocalAccountAttemptKeys</c> builds: the prefixed identifier of the account the store
@@ -44,7 +45,8 @@ public interface IPasswordAttemptLimiter
     /// Records one failed password attempt, a refusal at the limit included, for the account that the account key
     /// names.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="connection">The connection that the password is presented to; its settings set the window.</param>
     /// <param name="accountKey">
     /// The account key that <c>LocalAccountAttemptKeys</c> builds: the prefixed identifier of the account the store

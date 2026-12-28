@@ -41,8 +41,8 @@ public sealed class ManagementConsoleOptions
     public string? BundleRootPath { get; set; }
 
     /// <summary>
-    /// Gets or sets the feature flags the console publishes to the bundle, keyed by feature name. The configuration
-    /// key is <c>ManagementConsole:Features</c>.
+    /// Gets or sets the feature flags the console publishes to the bundle, keyed by feature name. The configuration key
+    /// is <c>ManagementConsole:Features</c>.
     /// </summary>
     public Dictionary<string, bool> Features { get; set; } = new(StringComparer.Ordinal);
 

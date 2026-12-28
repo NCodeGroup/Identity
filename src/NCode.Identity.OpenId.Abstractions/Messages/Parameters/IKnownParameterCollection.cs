@@ -16,8 +16,8 @@ public interface IKnownParameterCollection : IReadOnlyCollection<KnownParameter>
     /// Attempts to get a <see cref="KnownParameter"/> that has the specified name.
     /// </summary>
     /// <param name="parameterName">The name of the <see cref="KnownParameter"/> to locate.</param>
-    /// <param name="knownParameter">When this method returns, the <see cref="KnownParameter"/> with the specified
-    /// name, if found; otherwise, <c>null</c>.</param>
+    /// <param name="knownParameter">When this method returns, the <see cref="KnownParameter"/> with the specified name,
+    /// if found; otherwise, <c>null</c>.</param>
     /// <returns><c>true</c> if the <see cref="KnownParameter"/> with the specified name was found; otherwise,
     /// <c>false</c>.</returns>
     bool TryGet(string parameterName, [MaybeNullWhen(false)] out KnownParameter knownParameter);

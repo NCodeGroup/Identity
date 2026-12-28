@@ -7,9 +7,9 @@ using NCode.Identity.OpenId.Host.MigrationService.Logging;
 namespace NCode.Identity.OpenId.Host.MigrationService;
 
 /// <summary>
-/// Applies the host database migrations once on startup, then stops the host. A non-zero exit on failure makes
-/// Aspire mark this resource failed and hold back the resources that <c>WaitForCompletion</c> on it, and fails the
-/// Helm chart's pre-deploy Job so the release stops before its rollout.
+/// Applies the host database migrations once on startup, then stops the host. A non-zero exit on failure makes Aspire
+/// mark this resource failed and hold back the resources that <c>WaitForCompletion</c> on it, and fails the Helm
+/// chart's pre-deploy Job so the release stops before its rollout.
 /// </summary>
 internal sealed class MigrationWorker(
     IServiceProvider serviceProvider,

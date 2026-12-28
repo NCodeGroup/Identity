@@ -133,8 +133,8 @@ public class TokenEndpointPasswordTests
         using var clientRsa = RSA.Create(2048);
         var publicParameters = clientRsa.ExportParameters(includePrivateParameters: false);
 
-        // Registering an encryption algorithm without a content-encryption algorithm takes A128CBC-HS256 (OpenID Connect
-        // Dynamic Client Registration 1.0 §2).
+        // Registering an encryption algorithm without a content-encryption algorithm takes A128CBC-HS256 (OpenID
+        // Connect Dynamic Client Registration 1.0 §2).
         using var registerResponse = await client.PostAsJsonAsync(
             "/oauth2/register",
             new Dictionary<string, object>
@@ -189,7 +189,8 @@ public class TokenEndpointPasswordTests
         var jsonElement = JsonElement.Parse(body);
         var idToken = jsonElement.GetProperty("id_token").GetString()!;
 
-        // Signed by the tenant, then encrypted (a Nested JWT) to the client's key: only the client's private key opens it.
+        // Signed by the tenant, then encrypted (a Nested JWT) to the client's key: only the client's private key opens
+        // it.
         var joseSerializer = factory.Services.GetRequiredService<IJoseSerializer>();
         var clientKey = factory
             .Services.GetRequiredService<ISecretKeyFactory>()

@@ -84,8 +84,8 @@ public sealed class DefaultRegistrationTests : IDisposable
             LanguageTag = "it",
         };
 
-    // Runs the registration calls the names list, in that order: "auth" is AddInteractiveAuthentication and any
-    // other name is AddInteractiveLocale with the locale of that name.
+    // Runs the registration calls the names list, in that order: "auth" is AddInteractiveAuthentication and any other
+    // name is AddInteractiveLocale with the locale of that name.
     private List<IUiLocale?> RegisterInOrder(
         IReadOnlyDictionary<string, InteractiveLocale> locales,
         IEnumerable<string> calls

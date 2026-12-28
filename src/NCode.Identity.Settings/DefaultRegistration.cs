@@ -22,7 +22,8 @@ public static class DefaultRegistration
         /// Registers the default setting collection providers, factories and serializer, minting the
         /// <see cref="SettingsLibrary"/> marker that the libraries built on settings require.
         /// </summary>
-        /// <returns>The <see cref="IServiceBuilder{T}"/> for the settings library so that calls can be chained.</returns>
+        /// <returns>The <see cref="IServiceBuilder{T}"/> for the settings library so that calls can be
+        /// chained.</returns>
         [PublicAPI]
         public IServiceBuilder<SettingsLibrary> AddSettingsLibrary()
         {

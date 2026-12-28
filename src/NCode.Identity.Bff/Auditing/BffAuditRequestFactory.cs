@@ -12,8 +12,8 @@ namespace NCode.Identity.Bff.Auditing;
 /// Captures the <see cref="AuditRequest"/> that describes the HTTP request which caused an audited BFF operation.
 /// </summary>
 /// <remarks>
-/// The factory never reads the query string, the request body or any header other than <c>User-Agent</c>,
-/// because those can carry codes, tokens or credentials.
+/// The factory never reads the query string, the request body or any header other than <c>User-Agent</c>, because those
+/// can carry codes, tokens or credentials.
 /// </remarks>
 internal static class BffAuditRequestFactory
 {

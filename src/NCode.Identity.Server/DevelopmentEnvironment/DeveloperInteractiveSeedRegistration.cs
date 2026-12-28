@@ -27,9 +27,9 @@ public static class DeveloperInteractiveSeedRegistration
         /// <summary>
         /// Registers the development-only seeder for public single-page-application clients, confidential BFF clients
         /// and an administrator user. Its inputs are read from the <c>DeveloperInteractiveSeed</c> configuration
-        /// section, bound strictly; each part is inert unless its inputs are configured (there are no built-in
-        /// clients, and the administrator user requires an explicitly configured password), and the section must
-        /// name the tenant to seed whenever there is something to seed. Must not be used in production.
+        /// section, bound strictly; each part is inert unless its inputs are configured (there are no built-in clients,
+        /// and the administrator user requires an explicitly configured password), and the section must name the tenant
+        /// to seed whenever there is something to seed. Must not be used in production.
         /// </summary>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the seeder's settings.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>

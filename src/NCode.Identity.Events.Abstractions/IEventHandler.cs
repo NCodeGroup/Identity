@@ -9,11 +9,11 @@ namespace NCode.Identity.Events;
 /// Defines a subscriber that observes a published <typeparamref name="TEvent"/>.
 /// </summary>
 /// <remarks>
-/// Handlers are registered as a strategy collection and invoked with fault isolation: a handler that
-/// throws is logged and the failure is contained, so it never aborts the publish or the operation that
-/// raised the event. The type parameter is contravariant, so a handler registered for a base event type
-/// (for example <see cref="IEvent"/> or an audit base) observes every derived event via hierarchical
-/// dispatch. Implement <see cref="ISupportHandlerPriority"/> to control invocation order.
+/// Handlers are registered as a strategy collection and invoked with fault isolation: a handler that throws is logged
+/// and the failure is contained, so it never aborts the publish or the operation that raised the event. The type
+/// parameter is contravariant, so a handler registered for a base event type (for example <see cref="IEvent"/> or an
+/// audit base) observes every derived event via hierarchical dispatch. Implement <see cref="ISupportHandlerPriority"/>
+/// to control invocation order.
 /// </remarks>
 /// <typeparam name="TEvent">The type of event this handler observes.</typeparam>
 [PublicAPI]

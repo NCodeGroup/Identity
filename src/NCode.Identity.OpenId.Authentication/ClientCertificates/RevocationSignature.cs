@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
 /// Verifies the signatures that revocation information and certificates carry. RSA PKCS#1 v1.5, RSASSA-PSS (MGF1 over
-/// the same hash, salt as long as the hash) and ECDSA signatures, each with SHA-256, SHA-384 or SHA-512, are
-/// supported; a signature made with SHA-1 or with any other algorithm is not accepted.
+/// the same hash, salt as long as the hash) and ECDSA signatures, each with SHA-256, SHA-384 or SHA-512, are supported;
+/// a signature made with SHA-1 or with any other algorithm is not accepted.
 /// </summary>
 internal static class RevocationSignature
 {
@@ -101,7 +101,8 @@ internal static class RevocationSignature
         X509Certificate2 issuer
     )
     {
-        // Certificate ::= SEQUENCE { tbsCertificate, signatureAlgorithm AlgorithmIdentifier, signatureValue BIT STRING }
+        // Certificate ::= SEQUENCE { tbsCertificate, signatureAlgorithm AlgorithmIdentifier, signatureValue BIT STRING
+        // }
         try
         {
             var reader = new AsnReader(certificate.RawData, AsnEncodingRules.DER);
@@ -130,8 +131,8 @@ internal static class RevocationSignature
     /// <summary>
     /// Reads the parameters of an RSASSA-PSS signature algorithm and returns the hash algorithm they name. The
     /// parameters are accepted only when they name SHA-256, SHA-384 or SHA-512, a mask generation function MGF1 over
-    /// the same hash, a salt as long as the hash, and no trailer field or the trailer field <c>1</c>. Parameters
-    /// that leave a field to its default (SHA-1), or that are not well formed, are refused.
+    /// the same hash, a salt as long as the hash, and no trailer field or the trailer field <c>1</c>. Parameters that
+    /// leave a field to its default (SHA-1), or that are not well formed, are refused.
     /// </summary>
     internal static bool TryGetPssHashAlgorithm(
         ReadOnlyMemory<byte> parameters,

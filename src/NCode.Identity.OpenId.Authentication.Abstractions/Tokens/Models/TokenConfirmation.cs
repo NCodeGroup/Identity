@@ -42,7 +42,8 @@ public readonly record struct TokenConfirmation
     /// Builds the JSON object value of the <c>cnf</c> claim from the populated confirmation members, or
     /// <see langword="null"/> when <see cref="HasValue"/> is <see langword="false"/>.
     /// </summary>
-    /// <returns>A dictionary carrying the populated <c>cnf</c> members, or <see langword="null"/> when none are set.</returns>
+    /// <returns>A dictionary carrying the populated <c>cnf</c> members, or <see langword="null"/> when none are
+    /// set.</returns>
     public IReadOnlyDictionary<string, object>? ToClaimValueOrNull()
     {
         if (!HasValue)

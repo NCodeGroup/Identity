@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
 /// Hands every audit event to the <see cref="AuditRecordQueue"/>, from which the <see cref="AuditRecordFlushService"/>
-/// writes it to the audit store. Mapping and queuing are all that run with the audited operation, so the store's latency
-/// never reaches it.
+/// writes it to the audit store. Mapping and queuing are all that run with the audited operation, so the store's
+/// latency never reaches it.
 /// </summary>
 // See ADR-1303.
 internal sealed class AuditRecordHandler(

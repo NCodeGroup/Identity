@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// connection is pinned away from private, loopback, and link-local addresses, redirects are not followed, a failed
 /// <c>GET</c> is retried within <see cref="ClientCertificateRevocationOptions.FetchTimeout"/>, and both
 /// <see cref="ClientCertificateRevocationOptions.FetchTimeout"/> and
-/// <see cref="ClientCertificateRevocationOptions.MaxResponseSizeBytes"/> bound the request. A fetch that yields
-/// nothing usable returns <see langword="null"/> after it logs why.
+/// <see cref="ClientCertificateRevocationOptions.MaxResponseSizeBytes"/> bound the request. A fetch that yields nothing
+/// usable returns <see langword="null"/> after it logs why.
 /// </summary>
 // See ADR-1400 and ADR-1315.
 internal sealed class RevocationDataFetcher(

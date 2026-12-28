@@ -61,8 +61,8 @@ public sealed class EncryptionKeyResource
     public string? RecoveryKeyId { get; init; }
 
     /// <summary>
-    /// Gets the reference of the tenant root key that wraps the key, or <c>null</c> when the deployment's root key wraps
-    /// it.
+    /// Gets the reference of the tenant root key that wraps the key, or <c>null</c> when the deployment's root key
+    /// wraps it.
     /// </summary>
     // See ADR-1414.
     public string? RootKeyReference { get; init; }

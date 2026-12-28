@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
 
 /// <summary>
 /// Provides a default implementation of <see cref="IPushedAuthorizationRequestService"/> that persists a pushed
-/// authorization request as a single-use grant keyed by the opaque reference embedded in the issued
-/// <c>request_uri</c> (RFC 9126).
+/// authorization request as a single-use grant keyed by the opaque reference embedded in the issued <c>request_uri</c>
+/// (RFC 9126).
 /// </summary>
 internal sealed class DefaultPushedAuthorizationRequestService(
     TimeProvider timeProvider,

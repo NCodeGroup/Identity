@@ -16,10 +16,11 @@ the first administrator has to come from somewhere an operator controls (issues
 A platform is a global directory over independent cells
 ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)),
 and the platform's administrators, its teams and its control-plane tenant live in one cell, the control-plane cell
-([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)). The other cells hold tenants, replicate the platform's authority from the directory and, when they serve a
-dynamic tenant-resolution strategy, have a management tenant of their own. The first administrator is created once for
-the platform, in the control-plane cell, and the first administrator of a cell with a management tenant is created in
-that cell.
+([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
+The other cells hold tenants, replicate the platform's authority from the directory and, when they serve a dynamic
+tenant-resolution strategy, have a management tenant of their own. The first administrator is created once for the
+platform, in the control-plane cell, and the first administrator of a cell with a management tenant is created in that
+cell.
 
 Three facts shape how that administrator is created:
 
@@ -41,15 +42,15 @@ its first cell administrator.**
    `@ncodegroup/identity-app-setup` bundle. It reads the instance state from `GET /setup/api/status`, checks the token
    with `POST /setup/api/token`, and creates the root administrator with `POST /setup/api/root`. After it creates the
    root, it lists the instance's addresses and the remaining configuration, and links to the first-use document.
-2. **A setup token guards the wizard.** A configured `Setup:Token` of at least 32 characters is the token: the host holds
-   only its SHA-256 hash, compares it with `CryptographicOperations.FixedTimeEquals`, never logs it, and generates no
-   token. Without a configured token, an uninitialized instance generates a 256-bit base64url token when it starts. It
-   stores only the SHA-256 hash of the token, with its issue and expiry instants, in the `InstanceSetup` row that every
-   replica reads, and logs the plaintext once at Warning on the replica that stored it. The generated token lives for
-   `Setup:GeneratedTokenLifetime`, which defaults to 1 hour. A starting replica issues a token in place of a stored one that was issued
-   before its process started, so a restart regenerates the token. Replicas that start together in one rollout converge
-   through the row's concurrency token: one stores its token, and the others log at Information that another replica
-   issued it.
+2. **A setup token guards the wizard.** A configured `Setup:Token` of at least 32 characters is the token: the host
+   holds only its SHA-256 hash, compares it with `CryptographicOperations.FixedTimeEquals`, never logs it, and generates
+   no token. Without a configured token, an uninitialized instance generates a 256-bit base64url token when it starts.
+   It stores only the SHA-256 hash of the token, with its issue and expiry instants, in the `InstanceSetup` row that
+   every replica reads, and logs the plaintext once at Warning on the replica that stored it. The generated token lives
+   for `Setup:GeneratedTokenLifetime`, which defaults to 1 hour. A starting replica issues a token in place of a stored
+   one that was issued before its process started, so a restart regenerates the token. Replicas that start together in
+   one rollout converge through the row's concurrency token: one stores its token, and the others log at Information
+   that another replica issued it.
 3. **Setup is single use.** Creating the root administrator marks the `InstanceSetup` row initialized in the same save.
    Once the instance is initialized, every `/setup` route answers 404 for good. Setup writes onto the singleton row that
    a replica generating its token also writes: it adds the row in a save of its own when no writer has, where the first
@@ -73,9 +74,9 @@ its first cell administrator.**
    reads the token from the URL fragment (`#token=`), which reaches neither the server nor a referrer, and strips it
    with `history.replaceState`.
 5. **The root administrator is a control-plane local account holding `GlobalAdmin` at the platform node.** One role
-   assignment (`GlobalAdmin` on the platform resource) in the control-plane tenant confers every management authority, so
-   setup writes no other assignment. The account, its identity, the assignment and the initialized mark are staged on one
-   store manager and saved once.
+   assignment (`GlobalAdmin` on the platform resource) in the control-plane tenant confers every management authority,
+   so setup writes no other assignment. The account, its identity, the assignment and the initialized mark are staged on
+   one store manager and saved once.
 6. **Setup also runs unattended.** The host's `setup` command reads `Setup:Root:UserName`, `Setup:Root:Email`,
    `Setup:Root:Password` and `Setup:Root:DisplayName` (the wizard's required field), needs no token, creates the root
    through the same service, and exits 0 when the instance is already initialized, so a Job can run it on every release.
@@ -90,11 +91,11 @@ its first cell administrator.**
 8. **Setup can register the management console's client.** The wizard's console step, which opens with registration
    checked, the client ID and the console's URL filled, and the console's public JWK Set fetched (decision 10), or
    `Setup:ManagementConsole` (`ClientId`, which defaults to `mgmt-console`, `BaseUrl` and `Jwks`) for the headless
-   command, registers the console
-   as a confidential client of the control-plane tenant in the same save as the root administrator
-   ([ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
-   The client has a requested, stable `client_id`, and its public JWK Set is imported by value, never through a
-   `jwks_uri` fetch, because a console on a private network cannot be fetched from. Setup stages the client through
+   command, registers the console as a confidential client of the control-plane tenant in the same save as the root
+   administrator
+   ([ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)). The
+   client has a requested, stable `client_id`, and its public JWK Set is imported by value, never through a `jwks_uri`
+   fetch, because a console on a private network cannot be fetched from. Setup stages the client through
    `IClientCreator`, the seam the management API's client creation uses, so it passes the same `IClientValidator`,
    settings and coherence validation, and a refused registration saves nothing, not even the root administrator.
 9. **The headless command can register an automation client.** `Setup:Automation` (`ClientId` and `Jwks`) makes the
@@ -102,8 +103,8 @@ its first cell administrator.**
    `private_key_jwt` and holds `GlobalAdmin` at the platform node, in the same save as the root administrator. A GitOps
    install manages the instance through that client, without the development bootstrap client. Setup stages it through
    `IClientCreator` like the console's client and imports its public JWK Set by value. The platform must enable
-   `client_credentials`, and setup fails as a whole, saving nothing, when the control-plane tenant does not allow it. The
-   chart's `setup.managementConsole` and `setup.automation` values pass the console's and the automation client's
+   `client_credentials`, and setup fails as a whole, saving nothing, when the control-plane tenant does not allow it.
+   The chart's `setup.managementConsole` and `setup.automation` values pass the console's and the automation client's
    settings to the Job as `Setup__ManagementConsole__*` and `Setup__Automation__*`, and only when they are set.
 10. **The deployment hints the console to the wizard.**
     - `Setup:Wizard:ManagementConsole` (`BaseUrl`, an https origin without a path, and `ClientId`, which defaults to
@@ -114,35 +115,34 @@ its first cell administrator.**
       `{ managementConsole: { baseUrl, clientId } }`, or `null` when no hint is configured. `GET /setup/api/status`
       answers without a token, so it carries no hint. Only a holder of the token learns the deployment's layout. The
       token step calls the endpoint before it moves on, so a wrong token keeps the operator on that step.
-    - The URL fragment may also carry `consoleUrl` and `consoleClientId` beside `token`, and the wizard strips them
-      from the address bar as it strips the token. The server's hint wins wherever both name a value, and a fragment
-      value fills only what the hint leaves empty.
+    - The URL fragment may also carry `consoleUrl` and `consoleClientId` beside `token`, and the wizard strips them from
+      the address bar as it strips the token. The server's hint wins wherever both name a value, and a fragment value
+      fills only what the hint leaves empty.
     - The page's `connect-src` names only the hinted console's origin, through `ContentSecurityPolicySources.AddOrigin`.
-      A console URL from the fragment or typed by the operator is not in the policy, so the browser refuses that
-      fetch, and a link that someone else wrote cannot make the wizard read keys from an origin that the deployment
-      does not name.
+      A console URL from the fragment or typed by the operator is not in the policy, so the browser refuses that fetch,
+      and a link that someone else wrote cannot make the wizard read keys from an origin that the deployment does not
+      name.
     - The browser fetches `<console>/bff/jwks` with `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'` and
       `redirect: 'error'`, and sends no custom header, so there is no preflight. The console's key endpoint answers
       `Access-Control-Allow-Origin: *`
       ([ADR-1382](1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
       The server does not fetch it, because the outbound guard refuses loopback and private addresses (issue
       [#783](https://github.com/NCodeGroup/Identity/issues/783)) and a console usually sits on one.
-    - The fetched set passes through the wizard's public-key parser, which refuses a set with private members, and
-      fills the JWK Set field. The wizard fetches once when the step opens with a hinted URL, and again when the
-      operator chooses "Fetch from the console". A failed read leaves the field for pasting and says why: the console
-      could not be reached or the browser refused the origin, the console answered with an HTTP status, or the set is
-      invalid.
+    - The fetched set passes through the wizard's public-key parser, which refuses a set with private members, and fills
+      the JWK Set field. The wizard fetches once when the step opens with a hinted URL, and again when the operator
+      chooses "Fetch from the console". A failed read leaves the field for pasting and says why: the console could not
+      be reached or the browser refused the origin, the console answered with an HTTP status, or the set is invalid.
 11. **The done page lists the instance's addresses.**
     - `CreateRootResponse` carries the addresses, computed from the control-plane tenant and never from the request or
       the browser's location. The issuer is the tenant's issuer. The discovery document is the issuer, without its
-      trailing `/`, plus `/.well-known/openid-configuration`. The management API is the issuer's origin plus `/api`.
-      The API reference is the issuer's origin plus the configured page path, or absent when the host does not serve
-      it. The registered console's base URL is included when setup registered one.
+      trailing `/`, plus `/.well-known/openid-configuration`. The management API is the issuer's origin plus `/api`. The
+      API reference is the issuer's origin plus the configured page path, or absent when the host does not serve it. The
+      registered console's base URL is included when setup registered one.
     - `SetupInstanceLinksOptions` (`ApiReferencePath`) is the seam through which the server's composition tells setup
-      where the API reference is served, because `NCode.Identity.OpenId.Setup` cannot reference
-      `NCode.Identity.Server`. It is not bound from configuration.
-    - The page lists the console, the issuer, the discovery document, the management API and the API reference, each
-      as a link with a copy button, beside the root user and the tenant.
+      where the API reference is served, because `NCode.Identity.OpenId.Setup` cannot reference `NCode.Identity.Server`.
+      It is not bound from configuration.
+    - The page lists the console, the issuer, the discovery document, the management API and the API reference, each as
+      a link with a copy button, beside the root user and the tenant.
     - The page names the setup token Secret to remove only when the token was configured (`tokenSource` is
       `configured`). A generated token is spent with the setup and names no Secret.
 12. **Setup belongs to the control-plane cell and to a workload cell with a management tenant.**
@@ -166,7 +166,8 @@ its first cell administrator.**
       ([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
       [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
     - Every workload cell is registered with the directory by a `GlobalAdmin`, with its region, kind and public key set,
-      through the management API of the control-plane cell ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
+      through the management API of the control-plane cell
+      ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
 
 The setup packages follow the package shape of
 [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
@@ -203,12 +204,12 @@ The setup packages follow the package shape of
   The operator sets the platform up once, then registers and brings up each further cell against the directory.
 - No chart value holds an administrator password for the interactive path, and the chart needs no bootstrap
   administrator values.
-- A deployment that names its console lets the operator submit the console step without typing: the client ID, the
-  URL and the key set are filled. When the fetch fails, the wizard says why and the operator pastes the key set.
+- A deployment that names its console lets the operator submit the console step without typing: the client ID, the URL
+  and the key set are filled. When the fetch fails, the wizard says why and the operator pastes the key set.
 - The console's key endpoint answers cross-origin reads, which the wizard relies on. The setup page can read keys only
   from the hinted origin, so a console that the deployment does not name is registered by pasting its key set.
-- The done page's links come from the control-plane tenant's issuer, so a deployment whose issuer is not the address
-  the operator uses sees the issuer's address.
+- The done page's links come from the control-plane tenant's issuer, so a deployment whose issuer is not the address the
+  operator uses sees the issuer's address.
 - The `setup` command trusts whoever can run the image with the database connection, which is already full authority
   over the instance.
 

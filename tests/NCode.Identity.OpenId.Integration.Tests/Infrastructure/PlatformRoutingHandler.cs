@@ -110,7 +110,8 @@ public sealed class PlatformRoutingHandler : HttpMessageHandler
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        // Every client of the platform shares this handler, so no client ends it; the hosts' own factories end the hosts.
+        // Every client of the platform shares this handler, so no client ends it; the hosts' own factories end the
+        // hosts.
         base.Dispose(false);
     }
 }

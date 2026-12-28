@@ -17,14 +17,19 @@ namespace NCode.Identity.OpenId.Teams;
 public interface IOpenIdTeamProvider
 {
     /// <summary>
-    /// Gets the <see cref="OpenIdTeam"/> with the specified identifier, from the cache or else materialized from the store.
+    /// Gets the <see cref="OpenIdTeam"/> with the specified identifier, from the cache or else materialized from the
+    /// store.
     /// </summary>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current operation.</param>
-    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current operation.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// operation.</param>
+    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current
+    /// operation.</param>
     /// <param name="teamId">The identifier of the team to get.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information
+    /// about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing a lease on the <see cref="OpenIdTeam"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing a lease on the
+    /// <see cref="OpenIdTeam"/> instance.</returns>
     /// <remarks>A team that does not exist is answered with a 404 result exception.</remarks>
     ValueTask<AsyncSharedReferenceLease<OpenIdTeam>> GetTeamAsync(
         OpenIdEnvironment openIdEnvironment,

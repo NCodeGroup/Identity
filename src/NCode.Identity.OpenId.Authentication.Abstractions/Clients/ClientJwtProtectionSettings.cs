@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// </summary>
 /// <remarks>
 /// The kinds the server issues are <see cref="IdToken"/>, <see cref="UserInfo"/>, <see cref="Introspection"/>, and
-/// <see cref="Authorization"/>. A
-/// package that addresses a further kind of JWT to a client describes its own settings with a new instance.
+/// <see cref="Authorization"/>. A package that addresses a further kind of JWT to a client describes its own settings
+/// with a new instance.
 /// </remarks>
 // See ADR-1155.
 [PublicAPI]
@@ -22,7 +22,8 @@ public readonly record struct ClientJwtProtectionSettings
 {
     /// <summary>
     /// Gets the settings for an ID token, which also govern a logout token (OpenID Connect Back-Channel Logout 1.0
-    /// §2.4). The client's <c>id_token_signed_response_alg</c> defaults to <c>RS256</c>, so an ID token is always signed.
+    /// §2.4). The client's <c>id_token_signed_response_alg</c> defaults to <c>RS256</c>, so an ID token is always
+    /// signed.
     /// </summary>
     public static ClientJwtProtectionSettings IdToken { get; } =
         new()
@@ -74,8 +75,8 @@ public readonly record struct ClientJwtProtectionSettings
 
     /// <summary>
     /// Gets the settings for a JWT-secured authorization response (JARM). It is signed with the client's
-    /// <c>authorization_signed_response_alg</c>, which defaults to <c>RS256</c>, and encrypted when the client registers
-    /// an encryption algorithm for it.
+    /// <c>authorization_signed_response_alg</c>, which defaults to <c>RS256</c>, and encrypted when the client
+    /// registers an encryption algorithm for it.
     /// </summary>
     public static ClientJwtProtectionSettings Authorization { get; } =
         new()
@@ -133,8 +134,8 @@ public readonly record struct ClientJwtProtectionSettings
     > EncryptionEncValuesSupported { get; init; }
 
     /// <summary>
-    /// Gets the key of the policy that requires the response be encrypted, or <c>null</c> when no such policy exists for
-    /// the response.
+    /// Gets the key of the policy that requires the response be encrypted, or <c>null</c> when no such policy exists
+    /// for the response.
     /// </summary>
     public SettingKey<bool>? EncryptionRequired { get; init; }
 }

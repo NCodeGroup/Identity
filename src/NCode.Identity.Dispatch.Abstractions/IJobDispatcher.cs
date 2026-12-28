@@ -6,11 +6,11 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Dispatch;
 
 /// <summary>
-/// The adapter port for scheduling background jobs for out-of-band, at-least-once execution. It decouples the code
-/// that produces work from the strategy that runs it: the default adapter is an in-process, self-scheduling worker,
-/// and a deployment can replace it wholesale with a durable or distributed backend (a transactional outbox, a message
-/// broker such as RabbitMQ, or a scheduling cluster such as Quartz) by registering its own implementation, without any
-/// change to the producers or the <see cref="IDispatchJobHandler{TJob}"/> handlers.
+/// The adapter port for scheduling background jobs for out-of-band, at-least-once execution. It decouples the code that
+/// produces work from the strategy that runs it: the default adapter is an in-process, self-scheduling worker, and a
+/// deployment can replace it wholesale with a durable or distributed backend (a transactional outbox, a message broker
+/// such as RabbitMQ, or a scheduling cluster such as Quartz) by registering its own implementation, without any change
+/// to the producers or the <see cref="IDispatchJobHandler{TJob}"/> handlers.
 /// </summary>
 [PublicAPI]
 public interface IJobDispatcher

@@ -10,8 +10,8 @@ using NCode.Identity.OpenId.Messages.Parameters;
 namespace NCode.Identity.OpenId.Messages;
 
 /// <summary>
-/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize <see cref="IOpenIdMessage"/>
-/// instances to and from JSON.
+/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize
+/// <see cref="IOpenIdMessage"/> instances to and from JSON.
 /// </summary>
 /// <typeparam name="T">The type of the <see cref="IOpenIdMessage"/> instance to serialize and deserialize.</typeparam>
 internal class OpenIdMessageJsonConverter<T>(OpenIdEnvironment openIdEnvironment)

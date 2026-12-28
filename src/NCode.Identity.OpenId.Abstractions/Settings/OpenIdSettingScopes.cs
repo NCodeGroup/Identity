@@ -8,9 +8,10 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// Contains the names of the setting scopes the platform registers: the platform, whose settings cascade into every
-/// team's, the team, whose settings cascade into each of its tenants', and the tenant, whose settings cascade into each of its clients' and resource servers'. These are the known
-/// scopes, not all of them: a package that stores settings for an entity of its own registers another
-/// <see cref="SettingScopeDescriptor"/> beneath the scope its settings inherit from.
+/// team's, the team, whose settings cascade into each of its tenants', and the tenant, whose settings cascade into each
+/// of its clients' and resource servers'. These are the known scopes, not all of them: a package that stores settings
+/// for an entity of its own registers another <see cref="SettingScopeDescriptor"/> beneath the scope its settings
+/// inherit from.
 /// </summary>
 // See ADR-1149 and ADR-1150.
 [PublicAPI]

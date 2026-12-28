@@ -8,10 +8,10 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Management.Logging;
 
 /// <summary>
-/// Provides source-generated, strongly-typed log messages for the <c>NCode.Identity.OpenId.Management</c> package:
-/// the expected client-input failures that map to a <c>4xx</c> response, whose exception detail reaches operators
-/// without being exposed to the caller, the stored settings documents a settings write cannot read and does not
-/// check, and the stored documents a management request cannot honor.
+/// Provides source-generated, strongly-typed log messages for the <c>NCode.Identity.OpenId.Management</c> package: the
+/// expected client-input failures that map to a <c>4xx</c> response, whose exception detail reaches operators without
+/// being exposed to the caller, the stored settings documents a settings write cannot read and does not check, and the
+/// stored documents a management request cannot honor.
 /// </summary>
 [ExcludeFromCodeCoverage]
 internal static partial class Log

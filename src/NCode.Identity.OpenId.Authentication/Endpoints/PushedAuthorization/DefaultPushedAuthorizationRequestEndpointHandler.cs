@@ -140,7 +140,8 @@ internal class DefaultPushedAuthorizationRequestEndpointHandler(
             IAuthorizationRequest
         >(loadCommand, cancellationToken);
 
-        // RFC 9126 §2.1: the pushed request is checked as the authorization endpoint would check it, including where its response would be delivered.
+        // RFC 9126 §2.1: the pushed request is checked as the authorization endpoint would check it, including where
+        // its response would be delivered.
         var delivery = await DeliveryResolver.ResolveAsync(
             openIdContext,
             openIdClient,

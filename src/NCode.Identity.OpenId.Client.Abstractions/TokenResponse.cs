@@ -9,7 +9,8 @@ using NCode.Jose.Json;
 namespace NCode.Identity.OpenId.Client;
 
 /// <summary>
-/// Contains a successful token endpoint response (RFC 6749 §5.1). Any other member is kept in <see cref="ExtensionData"/>.
+/// Contains a successful token endpoint response (RFC 6749 §5.1). Any other member is kept in
+/// <see cref="ExtensionData"/>.
 /// </summary>
 [PublicAPI]
 public sealed class TokenResponse

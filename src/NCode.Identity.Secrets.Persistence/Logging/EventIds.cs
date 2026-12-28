@@ -7,8 +7,8 @@ namespace NCode.Identity.Secrets.Persistence.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.Secrets.Persistence</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>7000</c>–<c>7999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier.
+/// This package reserves the <c>7000</c>–<c>7999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier.
 /// </remarks>
 internal static class EventIds
 {

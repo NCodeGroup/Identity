@@ -19,7 +19,8 @@ public interface IBffSessionStore
     /// </summary>
     /// <param name="record">The record to add.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><see langword="true"/> if the record was added; or <see langword="false"/> if the key already exists.</returns>
+    /// <returns><see langword="true"/> if the record was added; or <see langword="false"/> if the key already
+    /// exists.</returns>
     ValueTask<bool> TryCreateAsync(BffSessionRecord record, CancellationToken cancellationToken);
 
     /// <summary>
@@ -36,7 +37,8 @@ public interface IBffSessionStore
     /// <param name="record">The replacement record.</param>
     /// <param name="expectedVersion">The version the caller read, which must still be current.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><see langword="true"/> if the record was replaced; or <see langword="false"/> on a version conflict or when it is absent.</returns>
+    /// <returns><see langword="true"/> if the record was replaced; or <see langword="false"/> on a version conflict or
+    /// when it is absent.</returns>
     ValueTask<bool> TryReplaceAsync(
         BffSessionRecord record,
         long expectedVersion,
@@ -53,7 +55,8 @@ public interface IBffSessionStore
     /// <param name="storeKey">The key of the record.</param>
     /// <param name="metadata">The metadata of the record, which names its index entries.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><see langword="true"/> when this call removed the session; <see langword="false"/> when it was already gone.</returns>
+    /// <returns><see langword="true"/> when this call removed the session; <see langword="false"/> when it was already
+    /// gone.</returns>
     ValueTask<bool> RemoveAsync(
         string storeKey,
         BffSessionMetadata metadata,
@@ -131,7 +134,8 @@ public interface IBffSessionStore
     /// <param name="protectedTransaction">The encrypted transaction.</param>
     /// <param name="expiresWhen">The instant after which the transaction is gone.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><see langword="true"/> if the transaction was added; or <see langword="false"/> if the key exists.</returns>
+    /// <returns><see langword="true"/> if the transaction was added; or <see langword="false"/> if the key
+    /// exists.</returns>
     ValueTask<bool> TryAddTransactionAsync(
         string transactionKey,
         ReadOnlyMemory<byte> protectedTransaction,
@@ -144,7 +148,8 @@ public interface IBffSessionStore
     /// </summary>
     /// <param name="transactionKey">The key of the transaction.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The encrypted transaction; or <see langword="null"/> if it is absent, expired or already taken.</returns>
+    /// <returns>The encrypted transaction; or <see langword="null"/> if it is absent, expired or already
+    /// taken.</returns>
     ValueTask<ReadOnlyMemory<byte>?> TryTakeTransactionAsync(
         string transactionKey,
         CancellationToken cancellationToken

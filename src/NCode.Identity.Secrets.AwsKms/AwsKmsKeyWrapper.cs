@@ -179,8 +179,8 @@ internal class AwsKmsKeyWrapper(
     {
         var keyArn = referencedKey.KeyReference;
 
-        // The SDK demands a stream, so the key is copied into a sensitive rental that the stream reads from; the
-        // rental is zeroed when it is disposed.
+        // The SDK demands a stream, so the key is copied into a sensitive rental that the stream reads from; the rental
+        // is zeroed when it is disposed.
         using var plaintextLease = BufferFactory.Rent(
             key.Length,
             isSensitive: true,
@@ -310,9 +310,9 @@ internal class AwsKmsKeyWrapper(
         }
         catch (Exception exception)
         {
-            // Only a ciphertext or key that the service rejects is a cryptographic failure. Anything else
-            // propagates unchanged. An outage must not look like a wrong key: callers delete keys on
-            // CryptographicException in Development.
+            // Only a ciphertext or key that the service rejects is a cryptographic failure. Anything else propagates
+            // unchanged. An outage must not look like a wrong key: callers delete keys on CryptographicException in
+            // Development.
             if (exception is InvalidCiphertextException or IncorrectKeyException)
             {
                 throw new CryptographicException(

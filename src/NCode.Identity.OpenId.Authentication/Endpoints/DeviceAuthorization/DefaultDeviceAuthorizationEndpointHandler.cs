@@ -18,8 +18,8 @@ using NCode.Identity.Registration.AspNetCore;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.DeviceAuthorization;
 
 /// <summary>
-/// Provides a default implementation of the device authorization endpoint (OAuth 2.0 Device Authorization Grant,
-/// RFC 8628 §3.1–3.2). The endpoint is a thin orchestrator: it authenticates the client, loads the strongly-typed
+/// Provides a default implementation of the device authorization endpoint (OAuth 2.0 Device Authorization Grant, RFC
+/// 8628 §3.1–3.2). The endpoint is a thin orchestrator: it authenticates the client, loads the strongly-typed
 /// <see cref="DeviceAuthorizationRequest"/>, then dispatches validation and request creation through mediator commands.
 /// </summary>
 internal class DefaultDeviceAuthorizationEndpointHandler(

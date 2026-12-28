@@ -174,8 +174,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     [Fact]
     public async Task ExecuteAsync_WhenATeamIsTriggered_ReconcilesOnlyThatTeam()
     {
-        // The pass over every team lists no team; a team triggered after that pass has taken its request is
-        // reconciled on its own.
+        // The pass over every team lists no team; a team triggered after that pass has taken its request is reconciled
+        // on its own.
         SetupPlatform();
         SetupTeams();
         var listed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -217,8 +217,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     [Fact]
     public async Task ExecuteAsync_WhenAParentAndItsChildAreTriggeredTogether_ReconcilesTheChildOnce()
     {
-        // The pass over every team blocks on the parent, so both triggers coalesce into one request. The team
-        // triggered last proves that the request has finished.
+        // The pass over every team blocks on the parent, so both triggers coalesce into one request. The team triggered
+        // last proves that the request has finished.
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reconciled = Channel.CreateUnbounded<string>();
@@ -454,7 +454,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     [Fact]
     public async Task StopAsync_BeforeThePlatformIsMaterialized_Completes()
     {
-        // The host may run ExecuteAsync on another thread, so the stop waits until the service is waiting for the platform.
+        // The host may run ExecuteAsync on another thread, so the stop waits until the service is waiting for the
+        // platform.
         var requested = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously
         );

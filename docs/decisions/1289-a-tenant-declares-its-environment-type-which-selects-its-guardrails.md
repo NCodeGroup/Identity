@@ -12,17 +12,17 @@ Operators run a customer's dev, test and prod as separate tenants
 so a tenant has to say which one it is. Without a declaration nothing distinguishes a sandbox from the tenant that
 serves real users, so nothing protects the latter more than the former: a production tenant could be deleted as easily
 as a scratch one, could register clients with plain `http` redirect URIs, and a developer could not tell from the login
-page that they are signing in to a non-production tenant. Telemetry could not separate the traffic of a load-test
-tenant from production traffic either.
+page that they are signing in to a non-production tenant. Telemetry could not separate the traffic of a load-test tenant
+from production traffic either.
 
 The family already has the pieces a declaration needs: tenant settings that cascade
 ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), security
 profiles that accumulate down the cascade as ceilings, defaults and requirements
 ([ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)),
 and a tenant branding document that the interactive pages embed
-([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)). The open questions are what the
-declaration is (free text or a vocabulary), what it defaults to, where the guardrails apply, and what telemetry may
-carry.
+([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)). The
+open questions are what the declaration is (free text or a vocabulary), what it defaults to, where the guardrails apply,
+and what telemetry may carry.
 
 ## Decision
 
@@ -77,12 +77,11 @@ a tenant that declares nothing is `production`.**
 11. **A deployment refuses a non-production platform-wide type.** In a host without `LocalDevelopment:Enabled`
     `AddDeploymentSafety` (`DeploymentEnvironmentTypeValidator`) refuses to start when the configured platform
     `environment_type` names a registered type whose `IsProduction` is `false`; the registered types decide, so a
-    contributed type is judged by its own flag. Non-production tenants in a deployment declare their type on the
-    tenant.
+    contributed type is judged by its own flag. Non-production tenants in a deployment declare their type on the tenant.
 12. **A changed platform reaches cached tenants at once.** A platform settings change clears every cached team and
     tenant on the replica, so the implied profiles follow immediately
-    ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)); a replica that missed it converges within
-    `TenantCacheLifetime`.
+    ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md));
+    a replica that missed it converges within `TenantCacheLifetime`.
 13. **The management API and console show each tenant's environment.** `TenantResource.Environment`
     (`TenantEnvironmentResource`: `type`, `name`, `isProduction`) is resolved after authorization and is best-effort: it
     is omitted rather than answering `409` when stored settings are unreadable or name an unregistered type
@@ -97,8 +96,8 @@ a tenant that declares nothing is `production`.**
 - **Type aliases (`sandbox` resolving to `development`).** Rejected: it is extra machinery, and "sandbox" means
   different things to different companies. An operator who wants another name registers a type or uses
   `environment_name`.
-- **A `PersistedTenant` column.** Rejected: the settings document already cascades and is validated, so settings need
-  no schema change.
+- **A `PersistedTenant` column.** Rejected: the settings document already cascades and is validated, so settings need no
+  schema change.
 - **Production ceilings at the platform.** Rejected: `environment_type` merges with `Replace`, so a platform ceiling
   would bind development tenants too (decision 6).
 - **`development` as the default.** Rejected: it fails open, and a forgotten declaration would drop the guardrails
@@ -114,8 +113,8 @@ a tenant that declares nothing is `production`.**
 
 - A tenant that declares nothing is `production` and has the ceilings and deletion protection. An operator who runs a
   non-production tenant declares its type.
-- The development and conformance host overlays declare a non-production type, so local development and conformance
-  runs work; any other host that runs non-production tenants declares it at the platform, team or tenant.
+- The development and conformance host overlays declare a non-production type, so local development and conformance runs
+  work; any other host that runs non-production tenants declares it at the platform, team or tenant.
 - A platform `environment_type` change reaches cached tenants at once on every replica that sees it, at the cost of
   materializing each tenant again on its next request.
 - A management audit event that names a tenant costs one read of the tenant's settings per tenant per request.
@@ -133,11 +132,14 @@ a tenant that declares nothing is `production`.**
 - [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md) — settings
   declare their scopes
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — vocabularies are open unless provably closed
-- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md) — tenant branding
+- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md) —
+  tenant branding
 - [ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md) —
   bounded metric dimensions
 - [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md) — audit records
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — platform and teams
-- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) — settings reconciliation
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  platform and teams
+- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) —
+  settings reconciliation
 - [ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md):
   Management requests list incoherent clients, name unreadable stored settings, and let a write repair them

@@ -76,8 +76,8 @@ public static class BffReverseProxyBuilderExtensions
     extension(IReverseProxyBuilder builder)
     {
         /// <summary>
-        /// Makes each YARP route whose metadata names a <see cref="BffReverseProxyMetadataKeys.TokenRequirement"/> a BFF
-        /// remote API, and keeps the BFF's own cookies away from every upstream.
+        /// Makes each YARP route whose metadata names a <see cref="BffReverseProxyMetadataKeys.TokenRequirement"/> a
+        /// BFF remote API, and keeps the BFF's own cookies away from every upstream.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -99,7 +99,8 @@ public static class BffReverseProxyBuilderExtensions
         /// </para>
         /// </remarks>
         /// <returns>The <see cref="IReverseProxyBuilder"/> so that additional calls can be chained.</returns>
-        /// <exception cref="InvalidOperationException">No <see cref="IForwarderHttpClientFactory"/> is registered.</exception>
+        /// <exception cref="InvalidOperationException">No <see cref="IForwarderHttpClientFactory"/> is
+        /// registered.</exception>
         public IReverseProxyBuilder AddBffTransforms()
         {
             ArgumentNullException.ThrowIfNull(builder);

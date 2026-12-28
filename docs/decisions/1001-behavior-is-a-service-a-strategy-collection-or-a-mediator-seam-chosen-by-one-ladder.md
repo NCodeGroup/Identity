@@ -9,11 +9,11 @@
 
 [project-template ADR-0103](project-template/0103-behavior-is-a-service-a-strategy-collection-or-a-mediator.md) makes
 behavior a service by default, a strategy collection when it is open, and a mediator only at a pipeline seam, through
-one litmus question and a ladder that escalates only when a requirement forces it. In this family two ways of structuring
-behavior are most often confused:
+one litmus question and a ladder that escalates only when a requirement forces it. In this family two ways of
+structuring behavior are most often confused:
 
-1. The **NCode.Mediator** pattern: a request-scoped `IMediator` dispatches `*Command` messages to
-   `ICommandHandler<T>` and `ICommandResponseHandler<T, TResponse>` implementations.
+1. The **NCode.Mediator** pattern: a request-scoped `IMediator` dispatches `*Command` messages to `ICommandHandler<T>`
+   and `ICommandResponseHandler<T, TResponse>` implementations.
 2. Plain **dependency-injected logic classes**: an `IFoo` interface with a `DefaultFoo` implementation, injected and
    called directly.
 
@@ -41,9 +41,9 @@ that the caller reaches through `SendAsync` without knowing the handler.
 
 ### A mediator seam is also a collection point
 
-A mediator seam also serves as a collection point that many contributors mutate. The claims commands are void,
-fan-out and priority-ordered, so independently registered handlers each add to the same claim list; discovery metadata
-and validation work the same way.
+A mediator seam also serves as a collection point that many contributors mutate. The claims commands are void, fan-out
+and priority-ordered, so independently registered handlers each add to the same claim list; discovery metadata and
+validation work the same way.
 
 ### A single-handler step can still be a mediator command
 
@@ -64,8 +64,8 @@ registered handlers mutate them, and then computes the lifetime, the filtering a
 
 ### Caller-owned fan-out is a strategy collection
 
-An extension point that needs only caller-owned fan-out, such as `ISecretKeyTypeDescriptor`, is a strategy collection and
-not a mediator event.
+An extension point that needs only caller-owned fan-out, such as `ISecretKeyTypeDescriptor`, is a strategy collection
+and not a mediator event.
 
 ## Options considered
 
@@ -77,15 +77,15 @@ family the choice reduces to the ladder above:
   a message dispatch that hides its handler, and a collection that the caller iterates needs no priority ordering or
   post-processing.
 - **Every behavior is a directly injected service.** Rejected by the ladder: a seam on the request pipeline that
-  consumers must override, or that many contributors mutate, needs the mediator's priority ordering, post-processing
-  and exception handling.
+  consumers must override, or that many contributors mutate, needs the mediator's priority ordering, post-processing and
+  exception handling.
 - **A service, a strategy collection or a mediator seam by the ladder.** Chosen: each behavior takes the cheapest shape
   its requirement allows.
 
 ## Consequences
 
-- A new extension point that needs only caller-owned fan-out, such as `ISecretKeyTypeDescriptor`, is added as a
-  strategy collection and carries no mediator ceremony.
+- A new extension point that needs only caller-owned fan-out, such as `ISecretKeyTypeDescriptor`, is added as a strategy
+  collection and carries no mediator ceremony.
 - A new seam on the request pipeline that consumers must override is a mediator command, with the priority,
   post-processing and exception handling that comes with it.
 - The "you chose wrong" smells are project-template ADR-0103's. The family-specific smell for a service is a `switch`

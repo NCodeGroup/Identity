@@ -26,15 +26,15 @@ self-register and self-advertise in discovery
 `IPersistedGrantService` persists any type of grant and its payload as a tenant-scoped, hash-keyed, expiring,
 status-bearing `PersistedGrant` envelope.
 
-A device authorization request differs from an issued grant such as an authorization code or a refresh token in one
-way: it is a pending request with a mutable approval state that is read by two different keys. The device polls by
+A device authorization request differs from an issued grant such as an authorization code or a refresh token in one way:
+it is a pending request with a mutable approval state that is read by two different keys. The device polls by
 `device_code`, while the user holds only a `user_code`. The record moves from pending to approved or denied out of band
 between those reads, so its payload changes after creation.
 
 ## Decision
 
-**A pending device authorization is a `PersistedGrant` payload keyed by the `device_code`, with a companion pointer grant
-keyed by the `user_code`; the user approves or denies it out of band, and the device's poll of the token endpoint
+**A pending device authorization is a `PersistedGrant` payload keyed by the `device_code`, with a companion pointer
+grant keyed by the `user_code`; the user approves or denies it out of band, and the device's poll of the token endpoint
 completes it.** No table, store or migration of its own exists: the flow rides the grant store, the cohesive home for a
 grant and its payload.
 
@@ -47,11 +47,11 @@ RFC 8628 is served by default in the OpenID endpoint group:
 
 **Persistence: two rows, one store.**
 
-- The request is a `PersistedGrant` of type `device_code`, keyed by the high-entropy `device_code`. Its `DeviceCodeGrant`
-  payload holds the client id, the scopes, the `Status` (`DeviceAuthorizationStatus`: `Pending`,
+- The request is a `PersistedGrant` of type `device_code`, keyed by the high-entropy `device_code`. Its
+  `DeviceCodeGrant` payload holds the client id, the scopes, the `Status` (`DeviceAuthorizationStatus`: `Pending`,
   `Approved` or `Denied`), the approving `SubjectAuthentication`, `LastPolledWhen` and a `[JsonExtensionData]` bag.
-- A pointer grant of type `device_user_code`, keyed by the `user_code`, holds `DeviceUserCodeGrant(DeviceCode)`. It is how
-  the verification endpoint, which has only the `user_code`, finds the request.
+- A pointer grant of type `device_user_code`, keyed by the `user_code`, holds `DeviceUserCodeGrant(DeviceCode)`. It is
+  how the verification endpoint, which has only the `user_code`, finds the request.
 - Both rows share the device-code lifetime and are tenant-scoped and hash-keyed like every other grant. They ride the
   grant store with no table of their own.
 
@@ -60,13 +60,13 @@ transcription-resistant alphabet `BCDFGHJKLMNPQRSTVWXZ`, which has no vowels, at
 displays the code grouped (`WDJB-MJHT`) and normalizes it, case-folded with separators stripped, before hashing and
 lookup, so the user may type it in any case or spacing.
 
-**Verification.** The verification endpoint authenticates the end user through `AuthenticateSubjectCommand` and validates
-the session of the cookie
-([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). `GET` answers a JSON prompt (client,
-scopes, user code and status) for the host to present. `POST` decides, with `action=approve` or `action=deny`. A
-decision changes only a `Pending` request, through the read-modify-write `UpdatePayloadAsync`
-([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)), and revokes the `user_code` pointer with
-`SetRevokedOnceAsync`, so a code is entered once.
+**Verification.** The verification endpoint authenticates the end user through `AuthenticateSubjectCommand` and
+validates the session of the cookie ([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)).
+`GET` answers a JSON prompt (client, scopes, user code and status) for the host to present. `POST` decides, with
+`action=approve` or `action=deny`. A decision changes only a `Pending` request, through the read-modify-write
+`UpdatePayloadAsync`
+([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)), and revokes the
+`user_code` pointer with `SetRevokedOnceAsync`, so a code is entered once.
 
 **Polling.**
 
@@ -103,8 +103,8 @@ The device-code grant type is in the default `grant_types_supported`, so discove
   independent records.
 - **A separate poll rate-limiter, a cache or row per client.** Rejected. The state that the `slow_down` decision needs,
   `LastPolledWhen`, travels with the request, is tenant-scoped and expiring for free, and needs no second subsystem.
-- **A pending request in the grant store, keyed by `device_code` with a `user_code` pointer.** Chosen. It reuses the whole
-  grant store, and the pointer row is a standard secondary-index technique.
+- **A pending request in the grant store, keyed by `device_code` with a `user_code` pointer.** Chosen. It reuses the
+  whole grant store, and the pointer row is a standard secondary-index technique.
 
 ## Consequences
 
@@ -114,7 +114,8 @@ The device-code grant type is in the default `grant_types_supported`, so discove
   device" topology works across nodes.
 - The grant store holds two short-lived rows per device flow. Both expire with the device-code lifetime, and the grant
   prune removes the ended rows
-  ([ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md)), so the extra row is bounded.
+  ([ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md)), so the extra row is
+  bounded.
 - CIBA reuses the pattern of a pending request persisted as a grant payload, approved out of band and polled for
   completion ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)).
 
@@ -131,8 +132,10 @@ The device-code grant type is in the default `grant_types_supported`, so discove
   `PersistedGrant` revoke and consume semantics.
 - [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md),
   why avoiding a new migration matters.
-- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md), the read-modify-write of a grant's payload.
+- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md), the
+  read-modify-write of a grant's payload.
 - [ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md), subject validation and the session
   check.
 - [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md), the prune of ended grants.
-- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md), the CIBA grant that reuses this pattern.
+- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md), the CIBA grant that
+  reuses this pattern.

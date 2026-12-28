@@ -6,15 +6,14 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// The base record for concrete audit events, supplying the common <see cref="IAuditEvent"/> envelope
-/// once so each derived event only declares what is specific to it.
+/// The base record for concrete audit events, supplying the common <see cref="IAuditEvent"/> envelope once so each
+/// derived event only declares what is specific to it.
 /// </summary>
 /// <remarks>
-/// This type is a deliberate extension point; derive a concrete audit event from it, override
-/// <see cref="EventName"/> and <see cref="EventCategory"/>, set <see cref="EventSource"/>, override
-/// <see cref="Resources"/> for the entities acted on, and implement <see cref="ISupportAuditDetails"/>
-/// for event-specific fields. The schema version of the serialized record is
-/// <see cref="AuditRecordWriter.SchemaVersion"/>. An audit event carries identifiers and metadata
+/// This type is a deliberate extension point; derive a concrete audit event from it, override <see cref="EventName"/>
+/// and <see cref="EventCategory"/>, set <see cref="EventSource"/>, override <see cref="Resources"/> for the entities
+/// acted on, and implement <see cref="ISupportAuditDetails"/> for event-specific fields. The schema version of the
+/// serialized record is <see cref="AuditRecordWriter.SchemaVersion"/>. An audit event carries identifiers and metadata
 /// only, never secret material.
 /// </remarks>
 [PublicAPI]
@@ -61,8 +60,8 @@ public abstract record AuditEvent : IAuditEvent
 
     /// <inheritdoc />
     /// <remarks>
-    /// Derived events override this to compute the resources from their typed properties, listing the
-    /// target first and then the resources that own it.
+    /// Derived events override this to compute the resources from their typed properties, listing the target first and
+    /// then the resources that own it.
     /// </remarks>
     public virtual IReadOnlyList<AuditResource> Resources => [];
 

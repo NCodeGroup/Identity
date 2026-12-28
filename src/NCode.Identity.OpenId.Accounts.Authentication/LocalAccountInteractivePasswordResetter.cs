@@ -385,8 +385,8 @@ internal sealed class LocalAccountInteractivePasswordResetter(
             cancellationToken
         );
 
-        // The principal is read for every request, by a random identifier when no account was found, so the
-        // answer's timing says nothing about the account. See ADR-1533.
+        // The principal is read for every request, by a random identifier when no account was found, so the answer's
+        // timing says nothing about the account. See ADR-1533.
         var principalSubject = account?.LocalAccountId ?? CryptoService.GenerateUrlSafeKey();
         var identityStore = storeManager.GetStore<IFederatedIdentityStore>();
         var principal = await identityStore.GetByConnectionSubjectAsync(

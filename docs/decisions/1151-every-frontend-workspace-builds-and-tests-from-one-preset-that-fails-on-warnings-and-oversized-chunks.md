@@ -6,8 +6,9 @@
 
 ## Context
 
-The frontend workspace ([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md))
-runs Vitest in every workspace, and CI collects their coverage
+The frontend workspace
+([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)) runs Vitest
+in every workspace, and CI collects their coverage
 ([ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)).
 A green run has to claim what it appears to:
 
@@ -21,9 +22,9 @@ A green run has to claim what it appears to:
   test glob that matches only `*.test.tsx` never runs a `.test.ts` file.
 - **Configuration copies drift.** If each workspace carries its own Vite and Vitest configuration, the test globs, the
   serving rules and the gates diverge, and the configuration files sit outside every lint and type-check gate.
-- **Turborepo hashes a task from its own package's files**, its `package.json`, the lockfile and its `turbo.json`.
-  A change to an internal package a workspace depends on, or to a root file every workspace reads, leaves the
-  dependents' `test` and `typecheck` hashes unchanged, and turbo replays their cached results locally.
+- **Turborepo hashes a task from its own package's files**, its `package.json`, the lockfile and its `turbo.json`. A
+  change to an internal package a workspace depends on, or to a root file every workspace reads, leaves the dependents'
+  `test` and `typecheck` hashes unchanged, and turbo replays their cached results locally.
 - **A single bundle is slow and uncacheable.** When React, MUI, emotion, Redux and every surface's containers land in
   one entry chunk over 500 kB, a browser downloads and parses the whole console before it paints, and any application
   change invalidates the cached copy of every library. Vite only warns about chunk size, and a warning in a passing
@@ -57,9 +58,9 @@ warning, and the build fails on any oversized chunk.**
      response.
 2. **Node loads the preset as TypeScript by stripping types.** Vite bundles a configuration file but leaves its bare
    imports external, so `src/preset.ts` is one module with erasable syntax only (`erasableSyntaxOnly`), no relative
-   imports (they would need `.ts` specifiers) and no runtime imports of other workspace packages (their `.js`
-   specifiers Node cannot map). The preset validates its own options (coverage floors, port and bootstrap host),
-   because the files that call it are not type-checked.
+   imports (they would need `.ts` specifiers) and no runtime imports of other workspace packages (their `.js` specifiers
+   Node cannot map). The preset validates its own options (coverage floors, port and bootstrap host), because the files
+   that call it are not type-checked.
 3. **`@ncodegroup/identity-test-support` keeps its own configuration**, because turbo refuses a cyclic workspace graph
    and the preset needs the console guard for its own tests. Every workspace keeps its own `vitest.setup.ts`, so the
    console guard registers its hooks on the Vitest copy that runs the suite. The setup passes Vitest's `beforeEach` and
@@ -84,16 +85,16 @@ warning, and the build fails on any oversized chunk.**
    entry point (`main.ts` or `main.tsx`) and the re-export barrel (`index.ts`); the tests, the stories and the type
    tests (`*.test-d.ts`), which the workspace's `typecheck` checks and no test run executes, are not source. Each
    workspace sets `coverage.thresholds` for statements, branches, functions and lines at the level it reached, rounded
-   down.
-   `pnpm run test:report` enforces them whenever coverage is collected, which CI always does; a plain `pnpm test` stays
-   fast. A change that raises coverage raises the floor in the same change; lowering a floor needs a stated reason.
+   down. `pnpm run test:report` enforces them whenever coverage is collected, which CI always does; a plain `pnpm test`
+   stays fast. A change that raises coverage raises the floor in the same change; lowering a floor needs a stated
+   reason.
 
 ### Turbo hashing
 
 9. **Turbo hashes what a task reads.** A no-op `transit` task (`dependsOn: ["^transit"]`) links the package graph;
-   `test` and `typecheck` depend on it, so their hashes include their internal dependencies' files while the tasks
-   still run in parallel. `globalDependencies` adds `tsconfig.base.json` and `eslint.config.js` to every hash. CI keeps
-   no turbo cache.
+   `test` and `typecheck` depend on it, so their hashes include their internal dependencies' files while the tasks still
+   run in parallel. `globalDependencies` adds `tsconfig.base.json` and `eslint.config.js` to every hash. CI keeps no
+   turbo cache.
 
 ### Chunks
 
@@ -122,16 +123,17 @@ warning, and the build fails on any oversized chunk.**
 
 ## Options considered
 
-- **`vitest-fail-on-console` (npm).** Rejected: it adds a third-party dependency, tied to its own Vitest peer range,
-  for a few dozen lines the repository can own and test fully.
+- **`vitest-fail-on-console` (npm).** Rejected: it adds a third-party dependency, tied to its own Vitest peer range, for
+  a few dozen lines the repository can own and test fully.
 - **Vitest's `onConsoleLog` hook.** Rejected: it can filter or silence output but cannot fail the test that produced it.
 - **A per-file coverage threshold.** Rejected: a workspace floor stops regressions without forcing tests onto trivial
   re-exports.
 - **A uniform 100% threshold.** Rejected: some branches are defensive, such as an aborted request racing a rejection,
   and a blanket 100% pushes tests toward implementation details instead of behavior.
 - **A shared configuration file at the workspace root, imported by relative path.** Rejected: it is a deep import across
-  package boundaries ([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)),
-  and the file sits outside lint, type-checking and tests.
+  package boundaries
+  ([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)), and the
+  file sits outside lint, type-checking and tests.
 - **A multi-file preset with `.ts` import specifiers.** Rejected: any workspace whose type-check reaches the preset
   needs `allowImportingTsExtensions`, putting two specifier styles in one codebase.
 - **Loading configuration through Vite's module runner (`--configLoader runner`).** Rejected: every `vite` and `vitest`
@@ -165,7 +167,8 @@ warning, and the build fails on any oversized chunk.**
   [`frontend/turbo.json`](../../frontend/turbo.json), [`frontend/eslint.config.js`](../../frontend/eslint.config.js),
   each workspace's `vitest.setup.ts` and `vite.config.ts` / `vitest.config.ts`
 - [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md) (frontend
-  platform), [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)
+  platform),
+  [ADR-1143](1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)
   (CI test and coverage reports),
   [ADR-1071](1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md)
   (the AppHost and service discovery)

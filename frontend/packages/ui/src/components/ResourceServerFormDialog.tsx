@@ -37,11 +37,11 @@ export const emptyResourceServerFormValues: ResourceServerFormValues = {
 };
 
 /**
- * Stateless resource-server (API) create/edit form rendered in a dialog. The audience identifier is
- * immutable after creation, so it is read-only when {@link ResourceServerFormDialogProps.identifierEditable}
- * is false. The field state is local because it is intrinsic to the controlled inputs (it reseeds on
- * the rising edge of `open`), so the component still renders in isolation under Storybook/RTL. All
- * persistence and server-error handling lives in the container that wires the mutation.
+ * Stateless resource-server (API) create/edit form rendered in a dialog. The audience identifier is immutable after
+ * creation, so it is read-only when {@link ResourceServerFormDialogProps.identifierEditable} is false. The field state
+ * is local because it is intrinsic to the controlled inputs (it reseeds on the rising edge of `open`), so the component
+ * still renders in isolation under Storybook/RTL. All persistence and server-error handling lives in the container that
+ * wires the mutation.
  */
 export function ResourceServerFormDialog({
   open,

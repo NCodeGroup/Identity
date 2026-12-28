@@ -69,8 +69,8 @@ internal class DefaultSessionStateService(ICryptoService cryptoService) : ISessi
         return browserState;
     }
 
-    // The check_session_iframe is framed by the relying party (a cross-site context), so the cookie must be readable
-    // by script (not HttpOnly) and sent in a third-party context (SameSite=None; Secure).
+    // The check_session_iframe is framed by the relying party (a cross-site context), so the cookie must be readable by
+    // script (not HttpOnly) and sent in a third-party context (SameSite=None; Secure).
     private static CookieOptions CreateCookieOptions() =>
         new()
         {

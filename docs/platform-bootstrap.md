@@ -2,10 +2,12 @@
 
 - **Status:** Living runbook — update it in the same change as anything it describes.
 - **Audience:** anyone reproducing the hosted platform from scratch — the maintainers, or a self-hoster running the
-  published stacks ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
+  published stacks
+  ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
 - **Scope:** the **manual** operations only — the steps no API can do (creating accounts, proving identity, payment,
   registrar delegation, clicking verification links). Everything after them is the OpenTofu bootstrap stack and then
-  GitOps ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md),
+  GitOps
+  ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md),
   [ADR-1134](decisions/1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)).
 
 Each step says **what** to do, **why** it is manual, and how to **verify** it. Placeholders are in angle brackets; the
@@ -40,8 +42,8 @@ to spread the lab's nodes across.
   Other vendor accounts may use per-purpose `@<brand-domain>` routing addresses.
 - **Local tools:** `git`; OpenTofu through [tenv](https://github.com/tofuutils/tenv) (`scoop install tenv` /
   `brew install tenv`), which picks the version in the infrastructure repository's `.opentofu-version` (`tenv tofu
-  install` in the repository) and verifies its signature; AWS CLI v2;
-  OCI CLI (lab); `kubectl`, Flux CLI, Helm; `gitleaks` (pre-commit). Optional: GitHub CLI `gh`.
+  install` in the repository) and verifies its signature; AWS CLI v2; OCI CLI (lab); `kubectl`, Flux CLI, Helm;
+  `gitleaks` (pre-commit). Optional: GitHub CLI `gh`.
 - **Expected cost:** see the [hosting analysis](hosting-analysis.md#stages) — the lab is within OCI's free allowance
   ($0/month on two 1 OCPU / 6 GB nodes); the AWS account costs about $3–4 a month, mostly KMS keys at $1 each.
 
@@ -59,9 +61,9 @@ Every item applies to each of the platform's domains: `<platform-domain>`, `<bra
    attempts to list a domain for sale are rejected automatically.
 3. Do **not** change nameservers yet — that is step 7, after the bootstrap stack has created the zones.
 
-**Verify:** RDAP for each domain shows `client transfer prohibited`
-(`foreach ($d in 'ncodeid.net', 'ncodeid.com', 'ncodeidentity.com', 'ncodeidentity.net') { Invoke-RestMethod
-https://rdap.org/domain/$d | Select-Object -ExpandProperty status }`).
+**Verify:** RDAP for each domain shows `client transfer prohibited` (`foreach ($d in 'ncodeid.net', 'ncodeid.com',
+'ncodeidentity.com', 'ncodeidentity.net') { Invoke-RestMethod https://rdap.org/domain/$d | Select-Object -ExpandProperty
+status }`).
 
 ## 2. GitHub organization and repository
 
@@ -72,15 +74,15 @@ settings declaratively.
    - Settings → Authentication security → **Require two-factor authentication** for everyone, and **Only allow secure
      two-factor methods**.
    - Member privileges → base permission **Read**; repository creation unchecked (owners only); uncheck **Allow members
-     to change repository visibilities** and **Allow members to delete or transfer repositories**; App access requests
-     → **Members only**.
+     to change repository visibilities** and **Allow members to delete or transfer repositories**; App access requests →
+     **Members only**.
    - Personal access tokens → fine-grained tokens **allowed** with **administrator approval** and a **maximum lifetime
      of 30 days**; tokens (classic) **restricted**.
 2. **Create the repository:** New repository → owner `<github-org>`, name `<infra-repo>`, **Public**, description
    "Public infrastructure as code for the NCode.Identity hosted platform: reusable OpenTofu and Kubernetes components,
    opinionated stacks, and the live configuration we run.", and **no** README, `.gitignore`, license, or Copilot starter
-   prompt — the first commit adds the files. The website (`https://<brand-domain>`) and topics are managed by the bootstrap
-   stack (an empty repository has no About panel to set them in).
+   prompt — the first commit adds the files. The website (`https://<brand-domain>`) and topics are managed by the
+   bootstrap stack (an empty repository has no About panel to set them in).
 3. **Harden it before the first push** (the bootstrap stack takes these over afterwards):
    - Settings → Actions → General:
      - **Actions permissions** → *Allow `<github-org>`, and select non-`<github-org>`, actions and reusable workflows*,
@@ -97,12 +99,14 @@ settings declaratively.
      **Secret Protection** click **Enable**, then turn on **Push protection**. After the first push, set up **CodeQL**
      (default setup) — it analyzes the GitHub Actions workflows.
    - Settings → General: turn on **Enable release immutability** (releases and their tags can't be changed after
-     publishing — [ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)); disable **Wikis**; under Pull
-     Requests, allow **squash merging** only and **automatically delete head branches**.
+     publishing —
+     [ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md));
+     disable **Wikis**; under Pull Requests, allow **squash merging** only and **automatically delete head branches**.
 4. **Clone it:** `git clone https://github.com/<github-org>/<infra-repo>.git`.
 
 Only one new repository is needed: components, stacks, and live configuration share it, and the host's Helm chart lives
-in the library repository ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
+in the library repository
+([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
 
 **Verify:** the repository is public and empty; a test push of a file containing a fake AWS key is **blocked** by push
 protection.
@@ -121,8 +125,8 @@ Manual because account creation and the first API token can't be created by an A
      Certificates* → Edit (to turn Universal SSL off in every zone except the two `<redirect-domains>` zones, so those
      zones' CAA records are the only CAs that can issue for them); Zone → *Email Routing Rules* → Edit. _(Cloudflare
      renames permission groups occasionally — match by meaning.)_
-   - Account resources: only your account. Zone resources: *All zones from an account* → your account (not *All
-     zones*, which spans every account you can access).
+   - Account resources: only your account. Zone resources: *All zones from an account* → your account (not *All zones*,
+     which spans every account you can access).
    - Client IP filtering: your current public IPv4 **and** IPv6 address, if you have one
      (`Invoke-RestMethod https://api64.ipify.org`) — requests leave over IPv6 when it's available. TTL: a range from
      **today to tomorrow** — the picker sets a start date as well as an end date, and picking only tomorrow makes the
@@ -145,9 +149,10 @@ Manual because AWS accounts and the identity used to administer them must exist 
 2. **Member account:** Organizations → *Add an AWS account* → *Create an AWS account*: name `nidentity-platform`, email
    a unique alias of `<recovery-email>` (for example a `+aws-platform` sub-address), IAM role name left as
    `OrganizationAccountAccessRole`, tags `application` = `ncode-identity` and `owner_email` = `platform@<brand-domain>`
-   ([ADR-1135](decisions/1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)). Leave it directly under *Root* — one
-   workload account needs no organizational units. It is billed to the management account — no new payment method.
-   Record its account ID: it goes into `live/bootstrap/terraform.tfvars` as `aws_account_id`.
+   ([ADR-1135](decisions/1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)).
+   Leave it directly under *Root* — one workload account needs no organizational units. It is billed to the management
+   account — no new payment method. Record its account ID: it goes into `live/bootstrap/terraform.tfvars` as
+   `aws_account_id`.
 3. **Root access management:** in IAM (management account) → *Root access management* → **Enable** both capabilities,
    with **no** delegated administrator (that would hand organization-wide root actions to the workload account). The
    root user can enable it but can't use it — privileged actions run through `sts:AssumeRoot`, which refuses root — so
@@ -155,26 +160,25 @@ Manual because AWS accounts and the identity used to administer them must exist 
 4. **IAM Identity Center** — switch the console to `<aws-region>` **first**; the instance stays in the region it is
    enabled in.
    - *Enable* → organization instance, **Single-Region** (AWS-owned key). A multi-Region instance adds a
-     customer-managed KMS key whose loss locks everyone out, to keep human sign-in alive through a regional outage —
-     not worth it when CI uses GitHub OIDC and the management root user remains the break-glass.
+     customer-managed KMS key whose loss locks everyone out, to keep human sign-in alive through a regional outage — not
+     worth it when CI uses GitHub OIDC and the management root user remains the break-glass.
    - *Settings → Authentication → Multi-factor authentication*: **every time they sign in**; security keys and built-in
      authenticators plus authenticator apps; users without a device must **register one at sign-in**.
    - *Groups* → `platform-admins`; *Users* → your user (password by email), member of `platform-admins`.
    - *Permission sets* → predefined `AdministratorAccess` with a **1-hour** session.
    - *AWS accounts* → select `nidentity-platform` **and** the management account → assign the **group**
      `platform-admins` with `AdministratorAccess`. Permissions go to the group, never the user, so adding or removing an
-     administrator is one membership change. The management-account assignment covers organization and billing work,
-     so the management account's root user (which centralized root access can't remove) goes back in the drawer with
-     its MFA device.
-   - Accept the invitation, set the password and MFA device, and note the **AWS access portal URL** from the
-     dashboard.
+     administrator is one membership change. The management-account assignment covers organization and billing work, so
+     the management account's root user (which centralized root access can't remove) goes back in the drawer with its
+     MFA device.
+   - Accept the invitation, set the password and MFA device, and note the **AWS access portal URL** from the dashboard.
 
    Create **no IAM users or access keys** — CI uses GitHub OIDC
-   ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)). Then sign out of root, sign in
-   through the access portal to the management account, and in IAM → *Root access management* confirm that
-   `nidentity-platform` shows root user credentials **Not present** — an account created through Organizations never
-   had any, so *Delete root user credentials* is greyed out — and that password recovery is **not** allowed for it.
-   (Delete them with *Take privileged action* only if any are present.)
+   ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
+   Then sign out of root, sign in through the access portal to the management account, and in IAM → *Root access
+   management* confirm that `nidentity-platform` shows root user credentials **Not present** — an account created
+   through Organizations never had any, so *Delete root user credentials* is greyed out — and that password recovery is
+   **not** allowed for it. (Delete them with *Take privileged action* only if any are present.)
 5. **Local profile:** `aws configure sso` — session name `nidentity`, start URL = the access portal URL, SSO region
    `<aws-region>`, default scopes; approve in the browser; account `nidentity-platform`, role `AdministratorAccess`,
    client region `<aws-region>`, output `json`, profile name `nidentity-platform-admin`. Later sessions start with
@@ -186,8 +190,8 @@ Manual because AWS accounts and the identity used to administer them must exist 
 
 ## 5. OCI (the lab)
 
-Manual because tenancy sign-up requires identity and card verification, and the home region is chosen once. Only the
-lab needs it — the bootstrap stack (section 6) doesn't touch OCI — so it can wait until the lab is built; starting early
+Manual because tenancy sign-up requires identity and card verification, and the home region is chosen once. Only the lab
+needs it — the bootstrap stack (section 6) doesn't touch OCI — so it can wait until the lab is built; starting early
 only gets the sign-up verification out of the way.
 
 1. **Sign up** with `<recovery-email>`; choose home region **`<oci-region>`** — it **cannot** be changed later.
@@ -195,32 +199,32 @@ only gets the sign-up verification out of the way.
    among them (1,500 OCPU-hours and 9,000 GB-hours, ≈ 2 OCPU / 12 GB always-on, which the lab's two nodes use whole),
    and exempts the tenancy from idle-resource reclamation.
 3. Enable **MFA** for your console user (Identity → Domains → Default → Security → MFA).
-4. Create an **API signing key** for the OCI CLI: Profile → *API keys* → *Add API key* → generate, download the
-   private key to `~/.oci/`, and paste the shown configuration into `~/.oci/config` (or run `oci setup config`).
+4. Create an **API signing key** for the OCI CLI: Profile → *API keys* → *Add API key* → generate, download the private
+   key to `~/.oci/`, and paste the shown configuration into `~/.oci/config` (or run `oci setup config`).
 
 **Verify:** `oci iam region-subscription list` lists `<oci-region>` as the home region.
 
 ## 6. Run the bootstrap stack
 
 The bootstrap stack lives in the infrastructure repository (`live/bootstrap`); its
-[README](https://github.com/NCodeGroup/identity-platform/tree/main/live/bootstrap) has the exact commands. It is the
-one root run by hand, from your machine, with the short-lived credentials above: it creates the identity CI uses, so CI
+[README](https://github.com/NCodeGroup/identity-platform/tree/main/live/bootstrap) has the exact commands. It is the one
+root run by hand, from your machine, with the short-lived credentials above: it creates the identity CI uses, so CI
 can't create it. Everything after it runs from GitHub Actions.
 
-1. **Prepare.** Commit the member account ID as `aws_account_id` in `live/bootstrap/terraform.tfvars` (not a secret;
-   the AWS provider refuses any other account). Generate a **state passphrase** of at least 32 random characters and
-   keep it in your password manager — it encrypts this root's state and plans, and the same passphrase is needed on
-   every later run.
-2. **GitHub bootstrap token** (manual because the token that lets automation manage the repository can't come from
-   that automation): avatar → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* →
+1. **Prepare.** Commit the member account ID as `aws_account_id` in `live/bootstrap/terraform.tfvars` (not a secret; the
+   AWS provider refuses any other account). Generate a **state passphrase** of at least 32 random characters and keep it
+   in your password manager — it encrypts this root's state and plans, and the same passphrase is needed on every later
+   run.
+2. **GitHub bootstrap token** (manual because the token that lets automation manage the repository can't come from that
+   automation): avatar → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* →
    *Generate new token*:
    - Name `<infra-repo>-bootstrap-<yyyy-mm-dd>`; resource owner **`<github-org>`**; expiration *Custom* → tomorrow.
    - Repository access: *Only select repositories* → `<infra-repo>`.
    - Repository permissions: **Administration**, **Environments**, and **Variables** → *Read and write* (*Metadata:
      Read* is added automatically); everything else *No access*.
-   - Copy the token into your password manager — it is shown once. The organization requires approval for
-     fine-grained tokens (section 2), so approve your own request: `<github-org>` → *Settings* → *Personal access
-     tokens* → *Pending requests*. Until then the token gets `403` responses.
+   - Copy the token into your password manager — it is shown once. The organization requires approval for fine-grained
+     tokens (section 2), so approve your own request: `<github-org>` → *Settings* → *Personal access tokens* → *Pending
+     requests*. Until then the token gets `403` responses.
 3. **Credentials for this shell only:** `$env:AWS_PROFILE = 'nidentity-platform-admin'` (then `aws sso login`), the
    Cloudflare bootstrap token in `$env:CLOUDFLARE_API_TOKEN`, the GitHub token in `$env:GITHUB_TOKEN`, and the
    passphrase in `$env:TF_VAR_state_passphrase` — enter secrets with `Read-Host -MaskInput` so they never reach shell
@@ -231,23 +235,24 @@ can't create it. Everything after it runs from GitHub Actions.
    nothing changes or is destroyed), and `tofu apply bootstrap.tfplan`. The local state file and the plan are already
    encrypted with the passphrase. The apply creates the S3 state and backup buckets, the KMS keys, the GitHub OIDC
    provider and roles, one Cloudflare zone per platform domain with DNSSEC, the redirect rules of `<redirect-domains>`
-   (Cloudflare Single Redirect rules on proxied apex and `www` records, with Universal SSL on in those two zones), and
-   a scoped token per zone (stored as SSM SecureStrings), the budget alert, and the repository's rulesets and `lab` /
+   (Cloudflare Single Redirect rules on proxied apex and `www` records, with Universal SSL on in those two zones), and a
+   scoped token per zone (stored as SSM SecureStrings), the budget alert, and the repository's rulesets and `lab` /
    `production` environments — importing the repository from section 2 rather than creating it. The apex and `www.` of
    `<platform-domain>` are DNS-only records to the platform's ingress, which serves their redirect. If DNSSEC fails
    because a zone is still pending, continue and re-run `tofu apply` after section 7.
-5. **Move the state into the bucket it created:** delete `backend_override.tf`, run `tofu init -migrate-state`
-   (answer `yes`), then delete the local `terraform.tfstate`, `terraform.tfstate.backup`, and `bootstrap.tfplan`.
+5. **Move the state into the bucket it created:** delete `backend_override.tf`, run `tofu init -migrate-state` (answer
+   `yes`), then delete the local `terraform.tfstate`, `terraform.tfstate.backup`, and `bootstrap.tfplan`.
 6. **Revoke** the Cloudflare bootstrap token and the GitHub token; let the AWS session expire.
 
-**Verify:** `tofu plan` (with fresh credentials) shows no changes — except, until section 7 is done, an in-place
-update of `cloudflare_zone_dnssec` from `pending` to `active`; **don't apply it**, it clears on its own once the DS
-record is published — and the state object exists in the bucket with versioning enabled.
+**Verify:** `tofu plan` (with fresh credentials) shows no changes — except, until section 7 is done, an in-place update
+of `cloudflare_zone_dnssec` from `pending` to `active`; **don't apply it**, it clears on its own once the DS record is
+published — and the state object exists in the bucket with versioning enabled.
 
 **Re-run it at least every 90 days** with fresh credentials (no override file) to rotate the CI Cloudflare tokens; they
 expire 30 days after their scheduled rotation. Re-run it too whenever `live/bootstrap` changes. Until section 7 is done,
 limit such a re-run to what changed so the DNSSEC update stays out of it — for example
-`tofu plan '-target=module.github_oidc' '-out=bootstrap.tfplan'`; quote the argument, or PowerShell splits it at the dot.
+`tofu plan '-target=module.github_oidc' '-out=bootstrap.tfplan'`; quote the argument, or PowerShell splits it at the
+dot.
 
 ## 7. Delegate the domains
 
@@ -271,16 +276,15 @@ bootstrap outputs.
 **Verify** for each domain: `Resolve-DnsName <platform-domain> -Type NS -Server 1.1.1.1` returns the Cloudflare
 nameservers; `Resolve-DnsName <platform-domain> -Type DS -Server 1.1.1.1` returns the DS record;
 [DNSViz](https://dnsviz.net/) shows a secure chain for `<platform-domain>`. Run all three with each of the platform's
-domains in place of `<platform-domain>`, for example
-`foreach ($d in 'ncodeid.net', 'ncodeid.com', 'ncodeidentity.com', 'ncodeidentity.net') { Resolve-DnsName $d -Type DS
--Server 1.1.1.1 }`.
+domains in place of `<platform-domain>`, for example `foreach ($d in 'ncodeid.net', 'ncodeid.com', 'ncodeidentity.com',
+'ncodeidentity.net') { Resolve-DnsName $d -Type DS -Server 1.1.1.1 }`.
 
 ## 8. Confirm inbound email
 
 Inbound email routing (`security@`, `platform@`, `postmaster@`, `abuse@`, vendor aliases) is created by the CI-managed
 `live/global` root, on `<brand-domain>`; the other zones accept no mail. Until its first apply, mail to
-`@<brand-domain>` — including the AWS budget alerts sent to `platform@<brand-domain>` — bounces. Manual because the forwarding mailbox is personal data that never enters the repository, and because only its
-owner can confirm it.
+`@<brand-domain>` — including the AWS budget alerts sent to `platform@<brand-domain>` — bounces. Manual because the
+forwarding mailbox is personal data that never enters the repository, and because only its owner can confirm it.
 
 1. **Store the forwarding mailbox** for the two scopes that read it (the plan role reads `plan`, the production apply
    role reads `global`), encrypted with the bootstrap's secrets key:
@@ -296,14 +300,14 @@ owner can confirm it.
 
 2. **Apply `live/global` through CI:** merge the pull request that changes it (its plan appears in the `deploy` run's
    summary), then approve the `production` deployment of the run on `main`. Cloudflare forwards only to a verified
-   mailbox, so this first apply creates the destination and then fails on the forwarding rules (`Destination address
-   is not verified`) — expected.
+   mailbox, so this first apply creates the destination and then fails on the forwarding rules (`Destination address is
+   not verified`) — expected.
 3. Click the Cloudflare **destination verification** link sent to the forwarding mailbox, then on the failed run choose
    **Re-run all jobs** (so it plans again; the old plan is stale) and approve the new `production` deployment.
 4. In the mailbox, add a filter for mail to `*@<brand-domain>`: never send to spam, apply a label.
 
-**Verify:** a test message to `security@<brand-domain>` from a different account (Gmail hides a forwarded copy of your own
-message) arrives in the mailbox; one to an unlisted address is dropped. Senders whose resolver still caches the
+**Verify:** a test message to `security@<brand-domain>` from a different account (Gmail hides a forwarded copy of your
+own message) arrives in the mailbox; one to an unlisted address is dropped. Senders whose resolver still caches the
 registrar's name servers (section 7) can't find the MX records until that cache expires.
 
 ## 9. Run the cells of a platform
@@ -326,15 +330,14 @@ service.
 
 1. **Provision the keys.** Before either release, provision the directory's signing key and the control-plane cell's
    directory-client key, each a PEM key in a Secret or a key that a key management service holds. The directory's key
-   ring is the one `keyRing` names in the `ncode-identity-directory` chart (`DirectoryServer:KeyRing`); the control-plane
-   cell's is the one `directory.keyRing` names in the host chart (`Directory:KeyRing`). Each has at least one key. A
-   workload cell has a client key of its own, provisioned the same way before its own step 4.
+   ring is the one `keyRing` names in the `ncode-identity-directory` chart (`DirectoryServer:KeyRing`); the
+   control-plane cell's is the one `directory.keyRing` names in the host chart (`Directory:KeyRing`). Each has at least
+   one key. A workload cell has a client key of its own, provisioned the same way before its own step 4.
 2. **Print the control-plane cell's public keys.** Run the host image's `directory-client-jwks` command with the
-   control-plane cell's `Directory:KeyRing` configured, for example
-   `docker run <host image> directory-client-jwks`, with the key ring's Secret mounted or its key management service
-   reachable. It prints the public JWKS of the key ring's keys. Put it into the directory chart's
-   `controlPlane.clientJwks`, beside `controlPlane.cell`, `controlPlane.region`, `controlPlane.kind`,
-   `controlPlane.tenantId` and `controlPlane.issuer`, which pin the anchor.
+   control-plane cell's `Directory:KeyRing` configured, for example `docker run <host image> directory-client-jwks`,
+   with the key ring's Secret mounted or its key management service reachable. It prints the public JWKS of the key
+   ring's keys. Put it into the directory chart's `controlPlane.clientJwks`, beside `controlPlane.cell`,
+   `controlPlane.region`, `controlPlane.kind`, `controlPlane.tenantId` and `controlPlane.issuer`, which pin the anchor.
 3. **Install the directory.** Install the chart `ncode-identity-directory` with the anchor values of step 2, its
    `keyRing` and `keys`, its own database (the runtime role's connection and the schema owner's connection, each from a
    Secret), its serving certificate and its route, as the chart's README lists. It initializes the anchor's record and

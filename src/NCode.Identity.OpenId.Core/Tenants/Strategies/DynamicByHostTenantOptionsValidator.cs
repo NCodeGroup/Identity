@@ -8,10 +8,10 @@ namespace NCode.Identity.OpenId.Tenants.Strategies;
 
 /// <summary>
 /// Validates <see cref="TenantResolutionOptions.DynamicByHost"/> when the host-based strategy is selected: a literal
-/// tenant path, a host pattern that compiles, an issuer template whose every expansion is a host of its own that reaches
-/// the tenant, and an address for the root tenant, which is created on demand when a request reaches its host. The
-/// options of an unselected strategy are inert, and a layered configuration may legitimately carry them, so they are
-/// skipped.
+/// tenant path, a host pattern that compiles, an issuer template whose every expansion is a host of its own that
+/// reaches the tenant, and an address for the root tenant, which is created on demand when a request reaches its host.
+/// The options of an unselected strategy are inert, and a layered configuration may legitimately carry them, so they
+/// are skipped.
 /// </summary>
 // See ADR-1137 (fail at startup), ADR-1160 (the same rules apply to tenants written at runtime), and ADR-1165 (every
 // served tenant has an issuer, and its strategy supplies the default).
@@ -231,8 +231,8 @@ internal class DynamicByHostTenantOptionsValidator : IValidateOptions<TenantReso
             rootIssuer = TenantAddressRules.ExpandIssuerTemplate(issuerTemplate, rootTenantId);
         }
 
-        // A malformed configured root issuer is reported by the shared validator, and a malformed template by the template
-        // rule above.
+        // A malformed configured root issuer is reported by the shared validator, and a malformed template by the
+        // template rule above.
         if (TenantAddressRules.TryParseIssuer(rootIssuer, out var rootIssuerUri))
             ValidateServedIssuer(
                 rootIssuerUri,

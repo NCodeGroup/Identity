@@ -29,9 +29,9 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// </summary>
 /// <remarks>
 /// Every failure increments both counters of its window together, so the count of an address and a <c>client_id</c>
-/// never exceeds the count of the address. A check therefore reads the address's counter first, and reads the counter of
-/// the address and the <c>client_id</c> only when the address has at least as many failures as that limit, so a check
-/// from an address without failures costs one read. A check's reads are kept for the rest of the request, so the
+/// never exceeds the count of the address. A check therefore reads the address's counter first, and reads the counter
+/// of the address and the <c>client_id</c> only when the address has at least as many failures as that limit, so a
+/// check from an address without failures costs one read. A check's reads are kept for the rest of the request, so the
 /// handlers that each examine a request share them.
 /// </remarks>
 // See ADR-1399.

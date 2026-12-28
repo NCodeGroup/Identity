@@ -38,10 +38,9 @@ when their save loses a race.**
 1. **One read-modify-write for a payload.** `UpdatePayloadAsync<TPayload>(openIdContext, grantId, update,
    cancellationToken)` is the only payload writer. It reads the grant in a unit of work and returns `false`, without
    calling `update`, when the grant is unknown, belongs to another tenant or is not `Active`. Otherwise it calls
-   `update` with the grant as stored, whose payload is deserialized through `IPersistedPayloadSerializer`. When
-   `update` returns `null` the call writes nothing and returns `false`. When it returns a value, the call serializes
-   the payload, applies the expiration when the value carries one, saves under the concurrency token of that read and
-   returns `true`.
+   `update` with the grant as stored, whose payload is deserialized through `IPersistedPayloadSerializer`. When `update`
+   returns `null` the call writes nothing and returns `false`. When it returns a value, the call serializes the payload,
+   applies the expiration when the value carries one, saves under the concurrency token of that read and returns `true`.
 2. **`PersistedGrantUpdate<TPayload>` carries the change.** It is a `public readonly record struct` with the required
    `Payload` to persist and `ExpiresWhen`, which is `null` to keep the expiration of the stored grant.
 3. **A lost race reads again.** A `StoreConcurrencyException` opens a unit of work, reads the grant again and calls
@@ -50,8 +49,9 @@ when their save loses a race.**
 4. **Every writer checks its precondition on the stored grant.**
    - `ISessionService.AddClientAsync` adds a client only when the stored session does not list it, and returns whether
      this call added it.
-   - The session touch ([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md))
-     is applied to the session as stored: it writes nothing when the stored session was touched within the one-minute
+   - The session touch
+     ([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)) is
+     applied to the session as stored: it writes nothing when the stored session was touched within the one-minute
      granularity or has ended, and otherwise sets `LastActivityWhen` to the time of the request and the expiry of the
      grant to the end of the session, so a client that a concurrent request added stays.
    - The device verification endpoint and the CIBA approval and denial change only a `Pending` request, and report
@@ -67,14 +67,15 @@ when their save loses a race.**
    the count it revoked and throws `ArgumentException` for an empty filter, so an unscoped bulk revocation cannot happen
    by accident. `GrantFilter.GrantId`, the opaque public identifier that the store matches on `NormalizedGrantId`,
    counts toward `GrantFilter.IsEmpty`. Its callers are the replay of an authorization code and the termination of a
-   session ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)),
-   by `SessionId`; a subject-wide termination, by `SubjectId`; and the management bulk revocation and the management
+   session
+   ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)), by
+   `SessionId`; a subject-wide termination, by `SubjectId`; and the management bulk revocation and the management
    revocation of a single grant. The latter reads the grant for the `404` and the audit details, revokes through a
    filter on `GrantId` and audits only when the count is above zero, so a grant that another request revoked in between
    is not audited twice.
-7. **A revocation of one grant reports whether it revoked.** `SetRevokedOnceAsync` returns whether this call revoked
-   the grant: `false` when it is unknown, belongs to another tenant or is already revoked, also by a concurrent
-   request. The claim of an ended session revokes the grants issued under it in the same unit of work
+7. **A revocation of one grant reports whether it revoked.** `SetRevokedOnceAsync` returns whether this call revoked the
+   grant: `false` when it is unknown, belongs to another tenant or is already revoked, also by a concurrent request. The
+   claim of an ended session revokes the grants issued under it in the same unit of work
    ([ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md)).
 8. **A spend answers a lost race as a second spend or a reuse.** `ConsumeOnceOrDefault`, `TryRevokeOnceAsync` and
    `ReplaceOnceOrDefault` spend a grant that must be active, so their outcome depends on what they read
@@ -87,11 +88,11 @@ when their save loses a race.**
   two approvals both deliver.
 - **Answer a revocation without retrying.** Rejected: the endpoint would answer `200`, and the logout would report
   success, while the grants stay active, which is worse than a failure that the caller sees.
-- **A retry loop in each caller.** Rejected: the revocation endpoint, the logout, the replay of a code, the device
-  user code and the management revocations would repeat the loop, and a caller that forgets it fails on a lost race.
+- **A retry loop in each caller.** Rejected: the revocation endpoint, the logout, the replay of a code, the device user
+  code and the management revocations would repeat the loop, and a caller that forgets it fails on a lost race.
 - **A set-based update.** Rejected for the reasons of
-  [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md): the
-  Entity Framework InMemory provider does not support it, and it bypasses the interceptor-managed concurrency token.
+  [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md):
+  the Entity Framework InMemory provider does not support it, and it bypasses the interceptor-managed concurrency token.
 - **Unbounded retries.** Rejected: a livelock never ends. Each attempt reads again and sees every write that committed
   before it, so a write loses again only to one that lands between its read and its save, and three attempts suffice.
 - **A read-modify-write for payloads and a retrying revocation through the grant service.** Chosen: one place decides
@@ -99,9 +100,9 @@ when their save loses a race.**
 
 ## Consequences
 
-- A function runs up to three times, so it decides from its argument only. A change that loses every attempt reaches
-  its caller as `StoreConcurrencyException`, except the touch of a session, which is dropped because each write that
-  won is itself activity and the session is still valid.
+- A function runs up to three times, so it decides from its argument only. A change that loses every attempt reaches its
+  caller as `StoreConcurrencyException`, except the touch of a session, which is dropped because each write that won is
+  itself activity and the session is still valid.
 - No revocation fails for a lost race in practice. One fails only when three attempts in a row each lose to another
   write. A revocation that races a rotation, a sliding-expiration update or another revocation revokes the grants that
   it finds when it reads again, including a successor that the rotation added.

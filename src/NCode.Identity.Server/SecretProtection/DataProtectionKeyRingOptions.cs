@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Server.SecretProtection;
 
 /// <summary>
-/// Configures the ASP.NET Core Data Protection key ring that the server keeps encrypted under its master key. Bound from
-/// the <c>DataProtectionKeyRing</c> configuration section.
+/// Configures the ASP.NET Core Data Protection key ring that the server keeps encrypted under its master key. Bound
+/// from the <c>DataProtectionKeyRing</c> configuration section.
 /// </summary>
 /// <remarks>
 /// The recovery for a ring whose keys the server can no longer decrypt, because the master key that encrypted them is
@@ -26,9 +26,9 @@ public sealed class DataProtectionKeyRingOptions
     /// Gets or sets the IDs of the Data Protection keys that the host revokes as it starts. Empty by default.
     /// </summary>
     /// <remarks>
-    /// Revoking is idempotent: a key that is already revoked is skipped, so an entry can stay in the configuration or be
-    /// removed once the host has started. A key revoked this way no longer decrypts what it protected, so the cookies,
-    /// anti-forgery tokens and other values that the key protected stop validating.
+    /// Revoking is idempotent: a key that is already revoked is skipped, so an entry can stay in the configuration or
+    /// be removed once the host has started. A key revoked this way no longer decrypts what it protected, so the
+    /// cookies, anti-forgery tokens and other values that the key protected stop validating.
     /// </remarks>
     public Guid[] RevokedKeyIds { get; set; } = [];
 }

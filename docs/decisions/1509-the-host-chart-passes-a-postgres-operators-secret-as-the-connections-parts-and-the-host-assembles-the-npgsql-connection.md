@@ -14,8 +14,8 @@ string. Two facts follow for a host that reads one finished connection string (i
 - **A hand-built copy goes stale.** A deployer who assembles an Npgsql string from the operator's parts and stores it in
   a Secret of their own holds a second copy of the password, and a rotation by the operator leaves the copy behind.
 - **A hand-built copy cannot be declared in GitOps.** The string carries the password, so the deployer cannot commit it,
-  and the chart cannot read the operator's Secret at render time, because `lookup` returns nothing under
-  `helm template` and Argo CD.
+  and the chart cannot read the operator's Secret at render time, because `lookup` returns nothing under `helm template`
+  and Argo CD.
 
 The password is also a value that may hold `;`, `'` or `"`, characters that change the meaning of an Npgsql connection
 string when they are spliced into one as text.
@@ -38,18 +38,18 @@ password stays a password whatever characters it holds.**
    `ConnectionStrings:directory` or the `DirectoryDatabase` parts through `DirectoryDatabase.GetConnectionString`, which
    its replicas and its `migrate` command both use. Both call `PostgresConnectionRules.Resolve` in
    `NCode.Identity.Persistence.Abstractions` with the connection string's name and the section's name, so the two forms
-   are judged and assembled in one place. The rule resolves the connection from whichever form is configured. It
-   refuses both forms at once, a parts set that lacks `Host`, `Name`, `Username` or `Password`, and a `Port` outside
-   1-65535, and its messages name configuration paths and never a configured value. The section binds strictly, so a
-   misspelled part stops the host
+   are judged and assembled in one place. The rule resolves the connection from whichever form is configured. It refuses
+   both forms at once, a parts set that lacks `Host`, `Name`, `Username` or `Password`, and a `Port` outside 1-65535,
+   and its messages name configuration paths and never a configured value. The section binds strictly, so a misspelled
+   part stops the host
    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
    It assembles the parts with `DbConnectionStringBuilder` under the keys `Host`, `Database`, `Username`, `Password` and
    `Port`, the base class that `NpgsqlConnectionStringBuilder` parses with, so Npgsql reads back the values that were
    configured. `Port` is optional and Npgsql defaults it to 5432. The directory host stops at start when neither form is
    configured.
-2. **The chart passes the parts as environment variables.** `database.parts` and `migrations.database.parts` each name
-   a Secret (`existingSecret`) and the keys that hold the host, port, database, user name and password. The chart
-   renders each part as an `OpenIdDatabase__*` environment variable from a `secretKeyRef`, and a finished string as
+2. **The chart passes the parts as environment variables.** `database.parts` and `migrations.database.parts` each name a
+   Secret (`existingSecret`) and the keys that hold the host, port, database, user name and password. The chart renders
+   each part as an `OpenIdDatabase__*` environment variable from a `secretKeyRef`, and a finished string as
    `ConnectionStrings__openiddb`. The keys of `database.parts` default to CloudNativePG's (`host`, `port`, `dbname`,
    `user`, `password`), so a CloudNativePG cluster needs only the Secret's name. The keys of `migrations.database.parts`
    fall back to those of `database.parts`. The directory chart's `database` and `migrations.database` have the same
@@ -60,21 +60,22 @@ password stays a password whatever characters it holds.**
    migration Job reads. The pods and the Job both read `ConnectionStrings:openiddb` or the `OpenIdDatabase` parts, each
    from its own Secret. The runtime role cannot change the schema, and the migration Job grants it access to the tables,
    so `database.runtimeRole` names the role and feeds `HostDatabase__RuntimeRole` (`HostDatabase:RuntimeRole`) in the
-   Job. `database` is always required, `migrations.database` is required while `migrations.enabled` is true, and the
-   Job never reads `database`. The migration worker applies row-level security under the owner, and the host connects
-   as the runtime role, which does not bypass it. The directory chart has the same two credentials: its `database` is
-   the connection of the runtime role, which the Deployment reads, and its `migrations.database` is the connection of
-   the schema owner, which only the `migrate` Job reads, each as `ConnectionStrings:directory` or the
-   `DirectoryDatabase` parts. Its `database.runtimeRole` names the role and feeds `DirectoryMigration__RuntimeRole`
-   (`DirectoryMigration:RuntimeRole`) in the Job. Both directory connections are always required, because the Job
-   always runs, and the Job never receives the runtime role's connection.
+   Job. `database` is always required, `migrations.database` is required while `migrations.enabled` is true, and the Job
+   never reads `database`. The migration worker applies row-level security under the owner, and the host connects as the
+   runtime role, which does not bypass it. The directory chart has the same two credentials: its `database` is the
+   connection of the runtime role, which the Deployment reads, and its `migrations.database` is the connection of the
+   schema owner, which only the `migrate` Job reads, each as `ConnectionStrings:directory` or the `DirectoryDatabase`
+   parts. Its `database.runtimeRole` names the role and feeds `DirectoryMigration__RuntimeRole`
+   (`DirectoryMigration:RuntimeRole`) in the Job. Both directory connections are always required, because the Job always
+   runs, and the Job never receives the runtime role's connection.
 4. **The chart refuses an unusable release.** For `database`, and for `migrations.database` while migrations are
    enabled, it refuses both `existingSecret` and `parts.existingSecret`, a connection that names neither form, and a
    parts Secret whose host, database, user name or password key is empty. It refuses an empty `database.runtimeRole`
-   while migrations are enabled, and one that is not a lower-case Postgres role name. The directory chart refuses the same for `database` and
-   `migrations.database`, and an empty or malformed `database.runtimeRole`. The migration Job and the server may use different forms.
-5. **A rotation reaches the pods at the next pod start.** A `secretKeyRef` environment variable is read when a
-   container starts, so a password the operator rotates reaches the pods when they restart.
+   while migrations are enabled, and one that is not a lower-case Postgres role name. The directory chart refuses the
+   same for `database` and `migrations.database`, and an empty or malformed `database.runtimeRole`. The migration Job
+   and the server may use different forms.
+5. **A rotation reaches the pods at the next pod start.** A `secretKeyRef` environment variable is read when a container
+   starts, so a password the operator rotates reaches the pods when they restart.
 
 ## Options considered
 
@@ -83,9 +84,9 @@ password stays a password whatever characters it holds.**
 - **Npgsql's `PG*` environment defaults.** Rejected: the host reads an empty connection string as "no database", so the
   defaults would reach Npgsql only when something else supplied a string, and nothing would refuse a release that mixes
   the two.
-- **A chart-made Secret copy, through `lookup` or a hook.** Rejected: `lookup` returns nothing under `helm template`
-  and in GitOps, so the chart would render differently from how it installs, and a copy goes stale when the operator
-  rotates the password.
+- **A chart-made Secret copy, through `lookup` or a hook.** Rejected: `lookup` returns nothing under `helm template` and
+  in GitOps, so the chart would render differently from how it installs, and a copy goes stale when the operator rotates
+  the password.
 - **The host assembles the connection from the parts.** Chosen: the Secret the operator owns stays the only copy, the
   builder quotes every value, and `PostgresConnectionRules` refuses a mixed or partial configuration at host start as
   the chart does at render time.

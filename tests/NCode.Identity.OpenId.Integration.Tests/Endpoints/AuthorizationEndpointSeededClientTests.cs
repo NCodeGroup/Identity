@@ -36,9 +36,9 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
 
         using var response = await client.GetAsync("/oauth2/authorize" + query);
 
-        // The seeded client resolves and the request is loaded/validated; with no authenticated
-        // end-user the authorization handler issues an interactive challenge (a redirect), rather
-        // than the missing-client 400 returned when no client can be resolved.
+        // The seeded client resolves and the request is loaded/validated; with no authenticated end-user the
+        // authorization handler issues an interactive challenge (a redirect), rather than the missing-client 400
+        // returned when no client can be resolved.
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 
@@ -62,15 +62,15 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
 
         using var response = await client.GetAsync("/oauth2/authorize" + query);
 
-        // prompt=none with no active session cannot interactively re-authenticate, so the server
-        // redirects the error back to the client's registered redirect_uri (303 See Other).
+        // prompt=none with no active session cannot interactively re-authenticate, so the server redirects the error
+        // back to the client's registered redirect_uri (303 See Other).
         Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
         var location = response.Headers.Location;
         Assert.NotNull(location);
         Assert.StartsWith(RedirectUri, location.GetLeftPart(UriPartial.Path));
 
-        // The error response MUST echo the request's state back to the client (OIDC Core 3.1.2.6 / RFC 6749
-        // 4.1.2.1); otherwise the client cannot correlate the response and rejects it (conformance CheckState).
+        // The error response MUST echo the request's state back to the client (OIDC Core 3.1.2.6 / RFC 6749 4.1.2.1);
+        // otherwise the client cannot correlate the response and rejects it (conformance CheckState).
         var parameters = System.Web.HttpUtility.ParseQueryString(location.Query);
         Assert.Equal("login_required", parameters["error"]);
         Assert.Equal("abc123", parameters["state"]);
@@ -81,9 +81,9 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
     {
         await Factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
 
-        // Each concurrent request carries a DISTINCT state; a response that returns a null or another request's
-        // state proves request-scoped data (the authorization request / its state) is bleeding across concurrent
-        // requests via shared mutable server state — the parallel-safety defect the conformance suite surfaced.
+        // Each concurrent request carries a DISTINCT state; a response that returns a null or another request's state
+        // proves request-scoped data (the authorization request / its state) is bleeding across concurrent requests via
+        // shared mutable server state — the parallel-safety defect the conformance suite surfaced.
         var states = Enumerable
             .Range(0, 32)
             .Select(i => $"state-{i:D2}-{Guid.NewGuid():N}")
@@ -136,8 +136,8 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
 
         using var response = await client.GetAsync("/oauth2/authorize" + query);
 
-        // An unregistered redirect_uri is not safe to redirect to: the request must fail with a
-        // standard OpenID error response rather than open-redirect to the attacker-controlled URI.
+        // An unregistered redirect_uri is not safe to redirect to: the request must fail with a standard OpenID error
+        // response rather than open-redirect to the attacker-controlled URI.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
@@ -165,9 +165,9 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
 
         using var response = await client.GetAsync("/oauth2/authorize" + query);
 
-        // The secure default does not advertise or accept the implicit flow: supported-values validation
-        // fails and the error is redirected back to the client's registered redirect_uri (303 See Other),
-        // rather than the interactive challenge an accepted request would produce.
+        // The secure default does not advertise or accept the implicit flow: supported-values validation fails and the
+        // error is redirected back to the client's registered redirect_uri (303 See Other), rather than the interactive
+        // challenge an accepted request would produce.
         Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
         var location = response.Headers.Location;
         Assert.NotNull(location);
@@ -177,8 +177,8 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
     [Fact]
     public async Task GetAuthorize_WithoutCodeChallenge_RedirectsInvalidRequestToTheClient()
     {
-        // An authorization code is bound to PKCE by default; a missing code_challenge is invalid_request
-        // (RFC 7636 §4.4.1).
+        // An authorization code is bound to PKCE by default; a missing code_challenge is invalid_request (RFC 7636
+        // §4.4.1).
         await Factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
 
         var client = Factory.CreateClient(

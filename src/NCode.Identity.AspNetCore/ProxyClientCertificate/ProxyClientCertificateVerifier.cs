@@ -11,8 +11,8 @@ namespace NCode.Identity.AspNetCore.ProxyClientCertificate;
 /// <summary>
 /// Judges whether a certificate is the reverse proxy's: it chains to the certificate authorities in
 /// <see cref="ProxyClientCertificateOptions.CertificateAuthorityPath"/>, has the client authentication extended key
-/// usage, is inside its validity period and has one of <see cref="ProxyClientCertificateOptions.AllowedSubjects"/> as its
-/// subject. Revocation is not checked. The certificate authorities are read again when the file's last-write time
+/// usage, is inside its validity period and has one of <see cref="ProxyClientCertificateOptions.AllowedSubjects"/> as
+/// its subject. Revocation is not checked. The certificate authorities are read again when the file's last-write time
 /// changes, which is checked at most once per <see cref="AnchorRefreshInterval"/>. A verdict is remembered per
 /// certificate until the earlier of the certificate's validity boundary, <see cref="VerdictLifetime"/> after it was
 /// made, or the next change of the certificate authorities.
@@ -59,11 +59,11 @@ internal sealed class ProxyClientCertificateVerifier(
     private long _anchorRefreshDeadlineTicks;
 
     /// <summary>
-    /// Returns the reason the certificate is not the proxy's, or <see cref="ProxyClientCertificateRefusal.None"/> when it
-    /// is. The checks run in a fixed order: validity period, extended key usage, subject and, last, the chain. The
+    /// Returns the reason the certificate is not the proxy's, or <see cref="ProxyClientCertificateRefusal.None"/> when
+    /// it is. The checks run in a fixed order: validity period, extended key usage, subject and, last, the chain. The
     /// anchors are the certificate authorities the operator trusts, so an anchor that is itself an issuing certificate
-    /// authority is trusted without its parents: a chain that stops at such an anchor is accepted, while any other chain
-    /// failure is refused.
+    /// authority is trusted without its parents: a chain that stops at such an anchor is accepted, while any other
+    /// chain failure is refused.
     /// </summary>
     internal ProxyClientCertificateRefusal Verify(X509Certificate2 certificate)
     {

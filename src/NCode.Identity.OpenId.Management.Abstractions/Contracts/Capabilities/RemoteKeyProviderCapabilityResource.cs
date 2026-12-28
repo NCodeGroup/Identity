@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Capabilities;
 
 /// <summary>
-/// Describes a single remote key provider the server registers, so that management clients can offer the providers,
-/// and the algorithms each holds keys for, from server discovery rather than hard-coded assumptions.
+/// Describes a single remote key provider the server registers, so that management clients can offer the providers, and
+/// the algorithms each holds keys for, from server discovery rather than hard-coded assumptions.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Tokens.Handlers;
 
 /// <summary>
 /// Provides a default implementation for a <see cref="GetAccessTokenSubjectClaimsCommand"/> handler that generates the
-/// subject claims for an access token. Custom claims are added by additional handlers provided by the application.
-/// With no authenticated subject, the client acts for itself and the subject claim names the client's principal.
+/// subject claims for an access token. Custom claims are added by additional handlers provided by the application. With
+/// no authenticated subject, the client acts for itself and the subject claim names the client's principal.
 /// </summary>
 internal class DefaultGetAccessTokenSubjectClaimsHandler(
     IClaimsService claimsService,

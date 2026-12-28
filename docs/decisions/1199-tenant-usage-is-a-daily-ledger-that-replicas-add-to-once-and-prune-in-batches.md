@@ -29,38 +29,37 @@ however many days are past it, on every Entity Framework provider and with sever
 memory and adds it to the ledger every minute in numbered batches that the ledger adds once each, and each replica
 prunes the days past retention in bounded batches.**
 
-1. **One row per tenant, UTC day and meter.** The `TenantUsage` table holds the tenant's id, its team path, the day,
-   the meter and the count, unique on the tenant, day and meter. The day is the UTC calendar day, the window the quotas
+1. **One row per tenant, UTC day and meter.** The `TenantUsage` table holds the tenant's id, its team path, the day, the
+   meter and the count, unique on the tenant, day and meter. The day is the UTC calendar day, the window the quotas
    count. A row references its tenant by id, with no foreign key and no tenant query filter, so the usage of a deleted
    tenant survives for its final bill and rolls up to every team above it
    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
    [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)).
-2. **The meter is an open vocabulary**
-   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). The family records `requests`,
-   `token_requests`, `requests_overage` and `token_requests_overage` (`TenantUsageMeters`), and a package records its
-   own through `ITenantUsageRecorder.Record`, which refuses a name the ledger cannot store, so a bad name fails at its
-   caller rather than at every flush.
+2. **The meter is an open vocabulary** ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). The family
+   records `requests`, `token_requests`, `requests_overage` and `token_requests_overage` (`TenantUsageMeters`), and a
+   package records its own through `ITenantUsageRecorder.Record`, which refuses a name the ledger cannot store, so a bad
+   name fails at its caller rather than at every flush.
 3. **Every tenant is metered, with or without a quota.** `RateLimitEndpointFilter` records the meters that the limiter's
    stages added once the endpoint has run, unless a stage refused the request
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). Public metadata
    and refused requests are not usage. Each meter is recorded at most once per request.
-4. **Replicas count in memory and add to the ledger.** `ITenantUsageRecorder.Record` increments an in-memory count
-   under a lock and costs no I/O on the request path. `TenantUsageFlushService` drains the counts every
+4. **Replicas count in memory and add to the ledger.** `ITenantUsageRecorder.Record` increments an in-memory count under
+   a lock and costs no I/O on the request path. `TenantUsageFlushService` drains the counts every
    `TenantUsageOptions.FlushInterval` (one minute) in batches of 256 rows, each read with one query per day and saved as
    one unit of work, so the time between a batch's read and its save stays short however many tenants are active. The
    row's concurrency token serializes replicas that add to the same row, so this works on every provider.
 5. **A batch is added once.** A replica draws a `ReplicaId` (`Guid`) per process and numbers its batches from 1.
-   `ITenantUsageStore.AddAsync(replicaId, batchNumber, usage, cancellationToken)` adds the counts and sets the
-   replica's `LastBatchNumber` in `TenantUsageCheckpoints` (unique on `ReplicaId`, with a concurrency token) in the same
-   unit of work, and skips a batch numbered at or below it, so a retried save that had committed adds nothing. An empty
-   batch or a number below 1 throws `ArgumentOutOfRangeException`.
+   `ITenantUsageStore.AddAsync(replicaId, batchNumber, usage, cancellationToken)` adds the counts and sets the replica's
+   `LastBatchNumber` in `TenantUsageCheckpoints` (unique on `ReplicaId`, with a concurrency token) in the same unit of
+   work, and skips a batch numbered at or below it, so a retried save that had committed adds nothing. An empty batch or
+   a number below 1 throws `ArgumentOutOfRangeException`.
 6. **A failed batch is retried in order.** It stays at the head of the queue and is retried before anything else; new
    usage waits in the recorder until the queue is empty, so memory stays bounded and a later batch never commits before
    an earlier one. A cancelled flush logs nothing.
-7. **A stop flushes once more.** `StopAsync` memoizes one final flush under a lock, and every concurrent stop awaits
-   it; a semaphore serializes it with the periodic flush. Usage it cannot add, or holds when the stop token ends its
-   wait, is logged as `TenantUsageDiscardedOnStop` (event 2051, warning). An abrupt stop loses at most one interval of
-   one replica's usage.
+7. **A stop flushes once more.** `StopAsync` memoizes one final flush under a lock, and every concurrent stop awaits it;
+   a semaphore serializes it with the periodic flush. Usage it cannot add, or holds when the stop token ends its wait,
+   is logged as `TenantUsageDiscardedOnStop` (event 2051, warning). An abrupt stop loses at most one interval of one
+   replica's usage.
 8. **The ledger keeps 400 days by default.** `TenantUsageOptions.Retention` changes it. That covers a full year with a
    margin for a late invoice or dispute. `TenantUsageOptions` is bound from `OpenId:TenantUsage` and validated when the
    host starts
@@ -94,8 +93,8 @@ prunes the days past retention in bounded batches.**
   billing data belongs with the tenant's other durable records.
 - **A marker row per batch.** Rejected: it grows with every flush of every replica and needs its own prune; one
   checkpoint row per replica carries the same fact.
-- **Per-replica absolute totals.** Rejected: the ledger row sums several replicas, so a total per replica needs a
-  second table and a sum on every read.
+- **Per-replica absolute totals.** Rejected: the ledger row sums several replicas, so a total per replica needs a second
+  table and a sum on every read.
 - **Document the overcount.** Rejected: billing data that can double a batch is wrong, not approximate.
 - **One unbounded prune unit of work.** Rejected: it holds a transaction and a change tracker over every day past
   retention, which grows without limit after an outage of the prune.
@@ -106,8 +105,8 @@ prunes the days past retention in bounded batches.**
 - A request costs one in-memory increment per meter; the database sees one small unit of work per replica per minute.
 - A retried save that had committed adds nothing, so the ledger does not overcount, and a failed batch never lets a
   later one commit first.
-- The ledger can lag by up to one flush interval, and an abrupt stop of a replica loses up to one interval of its
-  usage. Billing tolerates both.
+- The ledger can lag by up to one flush interval, and an abrupt stop of a replica loses up to one interval of its usage.
+  Billing tolerates both.
 - Each prune unit of work is bounded at 256 entries, so a long outage of the prune cannot make one large transaction.
 - A deleted tenant's usage survives and rolls up to every team above it.
 - The ledger is not exposed as a metric; dashboards that need per-tenant usage read the management API.

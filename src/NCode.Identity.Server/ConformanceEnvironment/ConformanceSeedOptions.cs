@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Server.ConformanceEnvironment;
 
 /// <summary>
-/// Configures the <strong>conformance-only</strong> seeding of the confidential clients and the deterministic test
-/// user that the OpenID Foundation conformance suite drives against a launched OpenID host, so the suite always
-/// sees the same identities with no manual API calls. Each half is inert unless its inputs are configured; this is a
+/// Configures the <strong>conformance-only</strong> seeding of the confidential clients and the deterministic test user
+/// that the OpenID Foundation conformance suite drives against a launched OpenID host, so the suite always sees the
+/// same identities with no manual API calls. Each half is inert unless its inputs are configured; this is a
 /// development/conformance convenience and must not be used in production.
 /// </summary>
 [PublicAPI]
@@ -27,9 +27,9 @@ public sealed class ConformanceSeedOptions
 
     /// <summary>
     /// Gets or sets the confidential clients the conformance suite exercises. The Basic OP plan needs two distinct
-    /// <c>client_secret_basic</c> clients plus one <c>client_secret_post</c> client (which may be the same record if
-    /// it accepts either method). Defaults to empty so the seeder stays inert unless the conformance profile supplies
-    /// the registrations. It is keyed by client id, so a later configuration source such as an environment variable
+    /// <c>client_secret_basic</c> clients plus one <c>client_secret_post</c> client (which may be the same record if it
+    /// accepts either method). Defaults to empty so the seeder stays inert unless the conformance profile supplies the
+    /// registrations. It is keyed by client id, so a later configuration source such as an environment variable
     /// (<c>ConformanceSeed__Clients__&lt;client_id&gt;__Jwks</c>) adds to the named client.
     /// </summary>
     public IDictionary<string, ConformanceClientSeed> Clients { get; set; } =
@@ -59,9 +59,9 @@ public sealed class ConformanceSeedOptions
     public string? TestUserFamilyName { get; set; } = "User";
 
     /// <summary>
-    /// Gets or sets the test user password. When empty, no user is seeded (there is intentionally no default
-    /// password). The password is a credential, so it comes from a source outside the repository, such as an
-    /// environment variable, and never from a committed file.
+    /// Gets or sets the test user password. When empty, no user is seeded (there is intentionally no default password).
+    /// The password is a credential, so it comes from a source outside the repository, such as an environment variable,
+    /// and never from a committed file.
     /// </summary>
     public string? TestUserPassword { get; set; }
 

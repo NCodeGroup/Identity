@@ -6,8 +6,8 @@ namespace NCode.Identity.OpenId;
 public static partial class OpenIdProtocol
 {
     /// <summary>
-    /// Contains constants for various <c>OAuth</c> and <c>OpenID Connect</c> values that can be used in the <c>amr</c> claim.
-    /// https://datatracker.ietf.org/doc/html/rfc8176#section-2
+    /// Contains constants for various <c>OAuth</c> and <c>OpenID Connect</c> values that can be used in the <c>amr</c>
+    /// claim. https://datatracker.ietf.org/doc/html/rfc8176#section-2
     /// </summary>
     public static class AuthenticationMethods
     {
@@ -22,7 +22,8 @@ public static partial class OpenIdProtocol
         public const string FingerprintBiometric = "fpt";
 
         /// <summary>
-        /// Use of geolocation information for authentication, such as that provided by [W3C.REC-geolocation-API-20161108].
+        /// Use of geolocation information for authentication, such as that provided by
+        /// [W3C.REC-geolocation-API-20161108].
         /// </summary>
         public const string Geolocation = "geo";
 
@@ -43,27 +44,28 @@ public static partial class OpenIdProtocol
 
         /// <summary>
         /// Multiple-channel authentication [MCA]. The authentication involves communication over more than one distinct
-        /// communication channel. For instance, a multiple-channel authentication might involve both entering information into
-        /// a workstation's browser and providing information on a telephone call to a pre-registered number.
+        /// communication channel. For instance, a multiple-channel authentication might involve both entering
+        /// information into a workstation's browser and providing information on a telephone call to a pre-registered
+        /// number.
         /// </summary>
         public const string MultipleChannelAuthentication = "mca";
 
         /// <summary>
-        /// Multiple-factor authentication [NIST.800-63-2] [ISO29115]. When this is present, specific authentication methods
-        /// used may also be included.
+        /// Multiple-factor authentication [NIST.800-63-2] [ISO29115]. When this is present, specific authentication
+        /// methods used may also be included.
         /// </summary>
         public const string MultiFactorAuthentication = "mfa";
 
         /// <summary>
-        /// One-time password [RFC4949]. One-time password specifications that this authentication method applies to include
-        /// [RFC4226] and [RFC6238].
+        /// One-time password [RFC4949]. One-time password specifications that this authentication method applies to
+        /// include [RFC4226] and [RFC6238].
         /// </summary>
         public const string OneTimePassword = "otp";
 
         /// <summary>
-        /// Personal Identification Number (PIN) [RFC4949] or pattern (not restricted to containing only numbers) that a user
-        /// enters to unlock a key on the device. This mechanism should have a way to deter an attacker from obtaining the PIN
-        /// by trying repeated guesses.
+        /// Personal Identification Number (PIN) [RFC4949] or pattern (not restricted to containing only numbers) that a
+        /// user enters to unlock a key on the device. This mechanism should have a way to deter an attacker from
+        /// obtaining the PIN by trying repeated guesses.
         /// </summary>
         public const string PersonalIdentificationOrPattern = "pin";
 
@@ -98,14 +100,14 @@ public static partial class OpenIdProtocol
         public const string ProofOfPossessionSoftwareSecuredKey = "swk";
 
         /// <summary>
-        /// Confirmation by telephone call to the user at a registered number. This authentication technique is sometimes also
-        /// referred to as "call back" [RFC4949].
+        /// Confirmation by telephone call to the user at a registered number. This authentication technique is
+        /// sometimes also referred to as "call back" [RFC4949].
         /// </summary>
         public const string ConfirmationByTelephone = "tel";
 
         /// <summary>
-        /// User presence test. Evidence that the end user is present and interacting with the device. This is sometimes also
-        /// referred to as "test of user presence" [W3C.WD-webauthn-20170216].
+        /// User presence test. Evidence that the end user is present and interacting with the device. This is sometimes
+        /// also referred to as "test of user presence" [W3C.WD-webauthn-20170216].
         /// </summary>
         public const string UserPresenceTest = "user";
 

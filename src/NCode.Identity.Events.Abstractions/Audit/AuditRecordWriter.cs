@@ -9,14 +9,14 @@ using NCode.Buffers;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// Writes an <see cref="IAuditEvent"/> as the canonical audit record, a single JSON object whose field
-/// names are declared by <see cref="AuditRecordFields"/>.
+/// Writes an <see cref="IAuditEvent"/> as the canonical audit record, a single JSON object whose field names are
+/// declared by <see cref="AuditRecordFields"/>.
 /// </summary>
 /// <remarks>
-/// Every sink that projects an audit event (the log entry, the span event, the metric attributes and any
-/// future audit store) derives from this one shape, so they cannot drift apart. A member that is
-/// <see langword="null"/>, and an empty <see cref="IAuditEvent.Resources"/> list, are omitted. An event
-/// that implements <see cref="ISupportAuditDetails"/> contributes the open <c>details</c> object.
+/// Every sink that projects an audit event (the log entry, the span event, the metric attributes and any future audit
+/// store) derives from this one shape, so they cannot drift apart. A member that is <see langword="null"/>, and an
+/// empty <see cref="IAuditEvent.Resources"/> list, are omitted. An event that implements
+/// <see cref="ISupportAuditDetails"/> contributes the open <c>details</c> object.
 /// </remarks>
 [PublicAPI]
 public static class AuditRecordWriter
@@ -94,10 +94,10 @@ public static class AuditRecordWriter
     /// <param name="auditEvent">The audit event to write.</param>
     /// <param name="destination">The buffer writer to write the UTF-8 encoded JSON of the audit record to.</param>
     /// <remarks>
-    /// A <see cref="Utf8JsonWriter"/> cannot hold a <see langword="ref"/> <see langword="struct"/>, so this
-    /// overload stages the record in a pooled buffer and copies it into <paramref name="destination"/>. A caller
-    /// with a heap <see cref="IBufferWriter{T}"/> that wants no copy wraps it in a
-    /// <see cref="Utf8JsonWriter"/> and calls <see cref="Write(IAuditEvent, Utf8JsonWriter)"/> instead.
+    /// A <see cref="Utf8JsonWriter"/> cannot hold a <see langword="ref"/> <see langword="struct"/>, so this overload
+    /// stages the record in a pooled buffer and copies it into <paramref name="destination"/>. A caller with a heap
+    /// <see cref="IBufferWriter{T}"/> that wants no copy wraps it in a <see cref="Utf8JsonWriter"/> and calls
+    /// <see cref="Write(IAuditEvent, Utf8JsonWriter)"/> instead.
     /// </remarks>
     public static void Write<TWriter>(IAuditEvent auditEvent, ref TWriter destination)
         where TWriter : IBufferWriter<byte>, allows ref struct

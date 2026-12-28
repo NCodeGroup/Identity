@@ -41,16 +41,16 @@ using NCode.Jose.Json;
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// A <see cref="WebApplicationFactory{TEntryPoint}"/> that boots the OpenID <c>Host</c> project in-process
-/// through the full ASP.NET Core HTTP pipeline (via <see cref="TestServer"/>), providing an
+/// A <see cref="WebApplicationFactory{TEntryPoint}"/> that boots the OpenID <c>Host</c> project in-process through the
+/// full ASP.NET Core HTTP pipeline (via <see cref="TestServer"/>), providing an
 /// <see cref="System.Net.Http.HttpClient"/> for over-the-wire integration tests.
 /// </summary>
 /// <remarks>
-/// Each factory instance uses its own uniquely-named in-memory database so tests are fully isolated
-/// (EF Core caches its internal service provider by option configuration, so a shared database name
-/// would cause parallel test hosts to collide). The tenant signs with the keys the host provisions when it first seeds
-/// the tenant, stored in that database under the factory's own root key. A host is stopped through its own
-/// run loop (<see cref="ApplicationRunLoopHost"/>), so each hosted service is stopped once.
+/// Each factory instance uses its own uniquely-named in-memory database so tests are fully isolated (EF Core caches its
+/// internal service provider by option configuration, so a shared database name would cause parallel test hosts to
+/// collide). The tenant signs with the keys the host provisions when it first seeds the tenant, stored in that database
+/// under the factory's own root key. A host is stopped through its own run loop (<see cref="ApplicationRunLoopHost"/>),
+/// so each hosted service is stopped once.
 /// </remarks>
 // See ADR-1169.
 public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
@@ -129,7 +129,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Gets or sets the platform's own settings document, persisted before the host starts so the platform materializes
-    /// with it. Set it before the factory serves any request or reads <see cref="WebApplicationFactory{TEntryPoint}.Services"/>.
+    /// with it. Set it before the factory serves any request or reads
+    /// <see cref="WebApplicationFactory{TEntryPoint}.Services"/>.
     /// </summary>
     public IReadOnlyDictionary<string, object>? PersistedPlatformSettings { get; set; }
 
@@ -156,8 +157,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Ensures the tenant exists (persisted lazily on first request) and seeds a public client
-    /// (<c>none</c> client authentication, no secrets) registered with the given redirect URIs.
+    /// Ensures the tenant exists (persisted lazily on first request) and seeds a public client (<c>none</c> client
+    /// authentication, no secrets) registered with the given redirect URIs.
     /// </summary>
     public async ValueTask SeedPublicClientAsync(
         string clientId,
@@ -192,8 +193,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Ensures the tenant exists and seeds a public client registered with the given redirect URIs and the extra
-    /// client settings.
+    /// Ensures the tenant exists and seeds a public client registered with the given redirect URIs and the extra client
+    /// settings.
     /// </summary>
     public async ValueTask SeedPublicClientWithSettingsAsync(
         string clientId,
@@ -222,8 +223,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Ensures the tenant exists and seeds a confidential client whose public keys are published at the given
-    /// <paramref name="jwksUri"/> (resolved at runtime), with no stored secrets, registered with the given redirect URIs
-    /// and the extra client settings, so the client can authenticate via <c>private_key_jwt</c>.
+    /// <paramref name="jwksUri"/> (resolved at runtime), with no stored secrets, registered with the given redirect
+    /// URIs and the extra client settings, so the client can authenticate via <c>private_key_jwt</c>.
     /// </summary>
     public async ValueTask SeedPrivateKeyJwtClientWithSettingsAsync(
         string clientId,
@@ -532,8 +533,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Moves the expiry of every secret a client holds into the past, keeping each secret's identifier and stored value,
-    /// so a test can tell an expired secret from an unexpired one.
+    /// Moves the expiry of every secret a client holds into the past, keeping each secret's identifier and stored
+    /// value, so a test can tell an expired secret from an unexpired one.
     /// </summary>
     /// <param name="clientId">The identifier of the client whose secrets expire.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
@@ -546,7 +547,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
         var removed = await RemoveClientSecretsAsync(clientId, cancellationToken);
         var expired = removed.Select(CreateExpiredSecret).ToList();
 
-        // The removal is saved first, so the secrets are added again under the identifiers their envelopes are bound to.
+        // The removal is saved first, so the secrets are added again under the identifiers their envelopes are bound
+        // to.
         await AddClientSecretsAsync(clientId, expired, cancellationToken);
     }
 
@@ -628,9 +630,9 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Stores a known <c>client_secret</c> as production stores a supplied one: through the
-    /// <see cref="IClientSecretIssuer"/>, which reads the registered method's descriptor, so a method that uses the secret
-    /// as a key, such as <c>client_secret_jwt</c>, keeps it as the UTF-8 bytes the method keys from and any other stores
-    /// its one-way verifier.
+    /// <see cref="IClientSecretIssuer"/>, which reads the registered method's descriptor, so a method that uses the
+    /// secret as a key, such as <c>client_secret_jwt</c>, keeps it as the UTF-8 bytes the method keys from and any
+    /// other stores its one-way verifier.
     /// </summary>
     // See ADR-1391.
     private static async ValueTask<PersistedSecret> CreateSharedSecretAsync(
@@ -880,9 +882,9 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Ensures the tenant exists and seeds a confidential client registered for <c>self_signed_tls_client_auth</c>
-    /// (RFC 8705 §2.2) whose registered certificate is the public half of <paramref name="certificate"/>, so the
-    /// client authenticates by presenting that certificate on the mutual-TLS connection.
+    /// Ensures the tenant exists and seeds a confidential client registered for <c>self_signed_tls_client_auth</c> (RFC
+    /// 8705 §2.2) whose registered certificate is the public half of <paramref name="certificate"/>, so the client
+    /// authenticates by presenting that certificate on the mutual-TLS connection.
     /// </summary>
     public ValueTask SeedSelfSignedTlsClientAsync(
         string clientId,
@@ -900,8 +902,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Ensures the tenant exists and seeds a confidential client registered for <c>self_signed_tls_client_auth</c>
-    /// whose registered certificate is the public half of <paramref name="certificate"/>, carrying the given
-    /// additional client settings (for example <c>require_tls_client_certificate_bound_access_tokens</c>).
+    /// whose registered certificate is the public half of <paramref name="certificate"/>, carrying the given additional
+    /// client settings (for example <c>require_tls_client_certificate_bound_access_tokens</c>).
     /// </summary>
     public async ValueTask SeedSelfSignedTlsClientAsync(
         string clientId,
@@ -954,10 +956,10 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Ensures the tenant exists and seeds a confidential client registered for <c>tls_client_auth</c>
-    /// (RFC 8705 §2.1) whose expected certificate subject distinguished name is <paramref name="subjectDn"/> and whose
-    /// certificate must chain to one of <paramref name="trustAnchors"/> (PEM), so the client authenticates by
-    /// presenting a certificate issued by that PKI with that subject on the mutual-TLS connection.
+    /// Ensures the tenant exists and seeds a confidential client registered for <c>tls_client_auth</c> (RFC 8705 §2.1)
+    /// whose expected certificate subject distinguished name is <paramref name="subjectDn"/> and whose certificate must
+    /// chain to one of <paramref name="trustAnchors"/> (PEM), so the client authenticates by presenting a certificate
+    /// issued by that PKI with that subject on the mutual-TLS connection.
     /// </summary>
     public ValueTask SeedTlsClientAuthSubjectDnClientAsync(
         string clientId,
@@ -1089,8 +1091,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Seeds a resource server owning the given scopes and a client grant authorizing the client to all of them,
-    /// so the client may request those scopes.
+    /// Seeds a resource server owning the given scopes and a client grant authorizing the client to all of them, so the
+    /// client may request those scopes.
     /// </summary>
     public ValueTask SeedResourceServerWithClientGrantAsync(
         string clientId,
@@ -1148,8 +1150,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
                 .ToList(),
         }.Build();
         await resourceServerStore.AddAsync(resourceServer, cancellationToken);
-        // Persist the resource server before the grant: the grant store resolves the resource-server foreign key,
-        // and an in-memory query does not observe unsaved inserts.
+        // Persist the resource server before the grant: the grant store resolves the resource-server foreign key, and
+        // an in-memory query does not observe unsaved inserts.
         await storeManager.SaveChangesAsync(cancellationToken);
 
         await clientGrantStore.AddAsync(
@@ -1168,10 +1170,10 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Directly persists the tenant and a confidential client whose stored secret is protected from
-    /// <paramref name="storedSecret"/>, without an HTTP warm-up that would let a configured bootstrap seeder create
-    /// the client first. Use this to stage a pre-existing client (for example with a stale secret) that a later
-    /// request's provisioning pass must reconcile. The client registers no client-authentication method, so it uses the
-    /// default, <c>client_secret_basic</c>.
+    /// <paramref name="storedSecret"/>, without an HTTP warm-up that would let a configured bootstrap seeder create the
+    /// client first. Use this to stage a pre-existing client (for example with a stale secret) that a later request's
+    /// provisioning pass must reconcile. The client registers no client-authentication method, so it uses the default,
+    /// <c>client_secret_basic</c>.
     /// </summary>
     public async ValueTask SeedClientDirectlyAsync(
         string clientId,
@@ -1333,9 +1335,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
     /// <summary>
     /// Persists the tenant with the given settings and no keys, so the tenant's keys are the ones the host provisions
-    /// when it first seeds the tenant (<c>OpenId:Tenant:KeyProvisioning</c>). The tenant reads its settings and keys when
-    /// it is first served, so this must be called before the
-    /// factory serves any request.
+    /// when it first seeds the tenant (<c>OpenId:Tenant:KeyProvisioning</c>). The tenant reads its settings and keys
+    /// when it is first served, so this must be called before the factory serves any request.
     /// </summary>
     /// <param name="settings">The tenant's settings document.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
@@ -1424,8 +1425,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     }
 
     /// <summary>
-    /// Creates an HTTP client that calls the management API as the given client: it obtains a
-    /// <c>client_credentials</c> access token with the <c>read:clients</c> scope, then sends it as a bearer token.
+    /// Creates an HTTP client that calls the management API as the given client: it obtains a <c>client_credentials</c>
+    /// access token with the <c>read:clients</c> scope, then sends it as a bearer token.
     /// </summary>
     /// <param name="clientId">The identifier of the client that authenticates with a shared secret.</param>
     /// <param name="clientSecret">The client's secret, as sent to the token endpoint.</param>
@@ -1635,9 +1636,9 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
                 .AddDataProtection()
                 .PersistKeysToDbContext<DeveloperDataProtectionDbContext>();
 
-            // Widen the platform ceiling (registered after the library default, so it unions on top):
-            // enables the client_credentials and resource-owner password grants plus a custom "api" scope for
-            // integration coverage. Both grants stay off in the host's own secure defaults.
+            // Widen the platform ceiling (registered after the library default, so it unions on top): enables the
+            // client_credentials and resource-owner password grants plus a custom "api" scope for integration coverage.
+            // Both grants stay off in the host's own secure defaults.
             serviceCollection.AddSingleton<
                 IDefaultSettingsProvider,
                 TestPlatformSettingsProvider
@@ -1650,15 +1651,15 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
                 options.Iterations = 1_000
             );
 
-            // Seed no developer clients unless a derived factory opts in (the last registration wins, so the
-            // developer seeder sees an empty set of clients).
+            // Seed no developer clients unless a derived factory opts in (the last registration wins, so the developer
+            // seeder sees an empty set of clients).
             if (!SeedsDeveloperClients)
             {
                 serviceCollection.AddSingleton(new DeveloperInteractiveSeedOptions());
             }
 
-            // The stubs replace the SSRF-guarded client's primary handler (GuardedHttpClient.Name, ADR-1315), so a fetch or
-            // delivery runs without a real outbound connection, which the guard would refuse.
+            // The stubs replace the SSRF-guarded client's primary handler (GuardedHttpClient.Name, ADR-1315), so a
+            // fetch or delivery runs without a real outbound connection, which the guard would refuse.
             if (
                 ClientJwksResponder is not null
                 || CertificateRevocationListResponder is not null

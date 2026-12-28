@@ -15,8 +15,8 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.Bff.EndToEnd.Tests.Infrastructure;
 
 /// <summary>
-/// Configures the backend-for-frontend (BFF) that every host of the end-to-end suite serves: its configuration, its
-/// key rings and its trust of the OpenID Provider's certificate.
+/// Configures the backend-for-frontend (BFF) that every host of the end-to-end suite serves: its configuration, its key
+/// rings and its trust of the OpenID Provider's certificate.
 /// </summary>
 internal static class BffHostSetup
 {

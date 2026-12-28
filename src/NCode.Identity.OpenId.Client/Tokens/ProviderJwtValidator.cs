@@ -42,8 +42,8 @@ internal class ProviderJwtValidator(
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The validated token, or the reason it is invalid.</returns>
     /// <exception cref="OpenIdProviderException">The provider's signing keys could not be retrieved.</exception>
-    /// <exception cref="InvalidOperationException">The client's registration of the token's protection is
-    /// inconsistent, or its key ring is missing.</exception>
+    /// <exception cref="InvalidOperationException">The client's registration of the token's protection is inconsistent,
+    /// or its key ring is missing.</exception>
     public async ValueTask<ProviderJwtValidationResult> ValidateAsync(
         string token,
         string issuer,
@@ -91,8 +91,8 @@ internal class ProviderJwtValidator(
             ValidCompressionAlgorithms = [],
             ResolveValidationKeysAsync = (jose, _, _, ct) =>
             {
-                // The signing keys are resolved only for the enclosed JWS, which exists only after decryption, so a
-                // key failure before this point is a decryption failure (ADR-1280).
+                // The signing keys are resolved only for the enclosed JWS, which exists only after decryption, so a key
+                // failure before this point is a decryption failure (ADR-1280).
                 signingKeysResolved = true;
                 return ProviderSignaturePolicy.ResolveKeysAsync(
                     KeySetResolver,

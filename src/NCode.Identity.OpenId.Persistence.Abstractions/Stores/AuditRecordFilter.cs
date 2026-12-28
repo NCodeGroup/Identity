@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Persistence.Stores;
 
 /// <summary>
-/// Describes which of a tenant's audit records a lookup returns: every criterion that is set must match, as CloudTrail's
-/// <c>LookupEvents</c> filters do.
+/// Describes which of a tenant's audit records a lookup returns: every criterion that is set must match, as
+/// CloudTrail's <c>LookupEvents</c> filters do.
 /// </summary>
 // See ADR-1303.
 [PublicAPI]

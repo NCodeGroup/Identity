@@ -7,19 +7,19 @@
 
 ## Context
 
-[project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md)
-holds the generic rules for the Data Protection key ring: it is shared by every replica, encrypted at rest, and checked
-when the host starts, so that, unless the host is configured for local development, a live key the host cannot decrypt
-stops it with the key ids to
-revoke rather than letting Data Protection write a default key of its own. This record holds the family's names for
-those rules and the master key that implements them.
+[project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md) holds
+the generic rules for the Data Protection key ring: it is shared by every replica, encrypted at rest, and checked when
+the host starts, so that, unless the host is configured for local development, a live key the host cannot decrypt stops
+it with the key ids to revoke rather than letting Data Protection write a default key of its own. This record holds the
+family's names for those rules and the master key that implements them.
 
 The platform and each tenant own master keys, which are rows of the database wrapped by the root key
-([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)). The platform is the
-deployment root and a team groups a customer's tenants
-([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)); the platform is
-`SecretOwner.Platform` (owner type `platform`, id `platform`), and a team has no master key. The Data Protection key
-ring belongs to the host as a whole, so no tenant can own it, and no stored secret of the family depends on it.
+([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)). The
+platform is the deployment root and a team groups a customer's tenants
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md));
+the platform is `SecretOwner.Platform` (owner type `platform`, id `platform`), and a team has no master key. The Data
+Protection key ring belongs to the host as a whole, so no tenant can own it, and no stored secret of the family depends
+on it.
 
 If the platform's master key rows are lost and recreated while the key ring survives, such as after restoring part of a
 backup, the platform master key cannot decrypt the keys of the ring. A developer who changes the local root key meets
@@ -38,15 +38,14 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
    needs always resolves. It sets `KeyManagementOptions.XmlEncryptor` to `MasterKeyXmlEncryptor` over the platform
    protector, and registers `TimeProvider.System` unless the host registered a time provider.
 3. **A deployment refuses an unprotected ring.** `AddDeploymentSafety` validates `KeyManagementOptions` on start,
-   refusing
-   a `null` `XmlRepository` (`KeyRingRepositoryMissingMessage`) and a `null` `XmlEncryptor`
-   (`KeyRingUnprotectedMessage`) before the server binds a port. The reference host's branch without a connection
-   string therefore cannot start unless `LocalDevelopment:Enabled` is set.
+   refusing a `null` `XmlRepository` (`KeyRingRepositoryMissingMessage`) and a `null` `XmlEncryptor`
+   (`KeyRingUnprotectedMessage`) before the server binds a port. The reference host's branch without a connection string
+   therefore cannot start unless `LocalDevelopment:Enabled` is set.
 4. **The gate is a hosted service that starts after the warmup.** `AddSecretProtection` inserts
    `PlatformSecretProtectorWarmup` at hosted-service index 0 and `DataProtectionKeyRingGate` at index 1, ahead of the
-   hosted service of Data Protection, which loads the key ring. A startup validator cannot hold the check: every
-   startup validator runs before any hosted service starts, so before the warmup has loaded the protector that decrypts
-   the keys.
+   hosted service of Data Protection, which loads the key ring. A startup validator cannot hold the check: every startup
+   validator runs before any hosted service starts, so before the warmup has loaded the protector that decrypts the
+   keys.
 5. **The gate ignores dead keys and revokes listed ones without decrypting.** A key that is revoked or expired is
    ignored, however unreadable it is. A live key listed in `DataProtectionKeyRingOptions.RevokedKeyIds` (section
    `DataProtectionKeyRing`, an array of `Guid`, so an environment variable names each ID as
@@ -56,12 +55,12 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
    Revoking is idempotent: the revocation is stored in the key ring, so the entries can stay or be removed once the host
    has started.
 6. **Any other live key is read.** The gate reads its `Descriptor`, which decrypts the key material and is where a
-   foreign master key fails. When `LocalDevelopment:Enabled` is not set, it logs `KeyRingKeyUndecryptable` as an
-   error and throws one `InvalidOperationException` that names every such key and the setting that revokes them. When
-   it is set, the gate revokes the key and logs `KeyRingKeyRevoked` as a warning, so a developer's host starts over a
-   database whose key ring an earlier run wrote.
-7. **Test hosts keep their ring in their own store.** A host that starts reads the machine's key directory unless it
-   has a repository, and the gate would then judge keys that an earlier run wrote under another master key. Each
+   foreign master key fails. When `LocalDevelopment:Enabled` is not set, it logs `KeyRingKeyUndecryptable` as an error
+   and throws one `InvalidOperationException` that names every such key and the setting that revokes them. When it is
+   set, the gate revokes the key and logs `KeyRingKeyRevoked` as a warning, so a developer's host starts over a database
+   whose key ring an earlier run wrote.
+7. **Test hosts keep their ring in their own store.** A host that starts reads the machine's key directory unless it has
+   a repository, and the gate would then judge keys that an earlier run wrote under another master key. Each
    `HostApplicationFactory` uses its own in-memory `DeveloperDataProtectionDbContext`, and a bare test host uses an
    in-memory `XmlRepository`.
 8. **Rotation and destruction follow ADR-1407.** The platform master key rotates and is destroyed under those rules: new
@@ -85,8 +84,8 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
 
 - **`ValidateOnStart` for the gate.** It runs before the warmup loads the protector, so it cannot decrypt a key.
   Rejected.
-- **Revoke undecryptable keys in every environment.** It hides a lost master key and silently ends the sessions the
-  keys protected. Rejected; only a host with `LocalDevelopment:Enabled` revokes.
+- **Revoke undecryptable keys in every environment.** It hides a lost master key and silently ends the sessions the keys
+  protected. Rejected; only a host with `LocalDevelopment:Enabled` revokes.
 - **A management API endpoint that revokes keys.** The host must start to serve it, and the failure is that it does not
   start. Rejected.
 - **A team master key.** The ring belongs to the host as a whole, which the platform owns. Rejected.
@@ -112,15 +111,16 @@ decrypt; and `DataProtectionKeyRing:RevokedKeyIds` revokes keys by ID so that an
 
 ## References
 
-- [project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md)
-  — the generic ring rules
-- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) — the key hierarchy
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the platform and the
-  team
+- [project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md) —
+  the generic ring rules
+- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) —
+  the key hierarchy
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the platform and the team
 - [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): A master key
   rotates, its data keys are rewrapped, and it is destroyed once unnamed — master key rotation and destruction
-- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md) —
-  the deployment posture and development conveniences
+- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
+  — the deployment posture and development conveniences
 - `src/NCode.Identity.Server/SecretProtection/` — `DataProtectionKeyRingGate`, `DataProtectionKeyRingOptions`,
   `PlatformSecretProtectorWarmup`, `MasterKeyXmlEncryptor`
 - `charts/ncode-identity-host/README.md` — "A key the master key cannot decrypt"

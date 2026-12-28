@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Accounts.Management.Contracts;
 
 /// <summary>
-/// Represents a single profile claim of a local account: an individually-addressable <c>type</c>/<c>value</c>
-/// assertion (such as <c>given_name</c> or <c>email</c>) that contributes to issued tokens and the UserInfo response.
+/// Represents a single profile claim of a local account: an individually-addressable <c>type</c>/<c>value</c> assertion
+/// (such as <c>given_name</c> or <c>email</c>) that contributes to issued tokens and the UserInfo response.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

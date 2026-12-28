@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
 /// Represents an entity framework data contract for a scope (a permission, in Auth0 terms) owned by a
-/// <see cref="ResourceServerEntity"/>. A scope's identity is its <see cref="Value"/> within its resource server, so
-/// the same value on two resource servers is two distinct scopes.
+/// <see cref="ResourceServerEntity"/>. A scope's identity is its <see cref="Value"/> within its resource server, so the
+/// same value on two resource servers is two distinct scopes.
 /// </summary>
 [Index(nameof(ResourceServerId), nameof(NormalizedValue), IsUnique = true)]
 // Resource-server runtime reads filter scopes by value across servers (ADR-1080's owns-any-scope join); the composite
@@ -34,8 +34,8 @@ public sealed class ScopeEntity : ISupportTenantEntity, ISupportConcurrencyToken
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

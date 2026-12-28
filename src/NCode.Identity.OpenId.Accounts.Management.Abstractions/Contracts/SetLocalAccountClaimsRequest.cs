@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Accounts.Management.Contracts;
 
 /// <summary>
-/// Represents the request body to replace a local account's full set of profile claims. The supplied claims replace
-/// the current set in its entirety.
+/// Represents the request body to replace a local account's full set of profile claims. The supplied claims replace the
+/// current set in its entirety.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

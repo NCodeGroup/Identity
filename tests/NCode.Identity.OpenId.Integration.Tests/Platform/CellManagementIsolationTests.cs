@@ -143,8 +143,8 @@ public class CellManagementIsolationTests
 
     #region Setup
 
-    // One platform proves what setup leaves in the cell, its console's client, its administrator's role and the
-    // listing that role opens: a harness platform takes seconds to start, so the checks share one.
+    // One platform proves what setup leaves in the cell, its console's client, its administrator's role and the listing
+    // that role opens: a harness platform takes seconds to start, so the checks share one.
     [Fact]
     public async Task Setup_InAWorkloadCellWithAnEmptyDatabase_CreatesItsCellAdministratorAndItsConsoleClient()
     {

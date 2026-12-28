@@ -130,7 +130,8 @@ public sealed class ClientCoherenceReportHandlerTests : BaseTests
         SetupStores();
         SetupTenantPage(FirstTenantId, SecondTenantId);
 
-        // The first tenant's settings document cannot be resolved, so the tenant is skipped before its clients are read.
+        // The first tenant's settings document cannot be resolved, so the tenant is skipped before its clients are
+        // read.
         MockEffectiveSettingsResolver
             .Setup(x =>
                 x.Resolve(

@@ -41,8 +41,8 @@ internal static class ProtocolErrorReader
 
     /// <summary>
     /// Reads a <see cref="ProtocolError"/> from the <c>error</c>, <c>error_description</c> and <c>error_uri</c>
-    /// auth-params of the response's <c>WWW-Authenticate</c> challenge, with which a protected resource reports an error
-    /// (RFC 6750 §3, RFC 9449 §7.1).
+    /// auth-params of the response's <c>WWW-Authenticate</c> challenge, with which a protected resource reports an
+    /// error (RFC 6750 §3, RFC 9449 §7.1).
     /// </summary>
     public static bool TryReadChallenge(
         ProviderHttpResponse response,

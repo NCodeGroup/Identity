@@ -1,9 +1,8 @@
 /**
- * Minimal JSON Patch (RFC 6902) support for the Management write API. The server binds update
- * endpoints as `JsonPatchDocument<T>` (SystemTextJsonPatch) and hydrates the current resource before
- * applying the document, so the UI expresses a full desired state as a set of `replace` operations —
- * one per mutable field. This module is UI-free so the wire shape is unit-tested in isolation
- * (see docs/decisions/1064).
+ * Minimal JSON Patch (RFC 6902) support for the Management write API. The server binds update endpoints as
+ * `JsonPatchDocument<T>` (SystemTextJsonPatch) and hydrates the current resource before applying the document, so the
+ * UI expresses a full desired state as a set of `replace` operations — one per mutable field. This module is UI-free so
+ * the wire shape is unit-tested in isolation (see docs/decisions/1064).
  */
 
 /** A single JSON Patch operation. The Management update endpoints only ever need `replace`. */
@@ -17,10 +16,9 @@ export type JsonPatchOperation = {
 export type JsonPatchDocument = readonly JsonPatchOperation[];
 
 /**
- * Builds a `replace`-only JSON Patch document from a flat map of wire property names to new values.
- * Keys are the JSON property names the server deserializes (e.g. `displayName`), which become the
- * JSON Pointer path `/displayName`. Property names are emitted verbatim; callers pass the exact
- * contract names.
+ * Builds a `replace`-only JSON Patch document from a flat map of wire property names to new values. Keys are the JSON
+ * property names the server deserializes (e.g. `displayName`), which become the JSON Pointer path `/displayName`.
+ * Property names are emitted verbatim; callers pass the exact contract names.
  */
 export function replacePatch(fields: Readonly<Record<string, unknown>>): JsonPatchDocument {
   return Object.entries(fields).map(([name, value]) => ({
@@ -31,8 +29,8 @@ export function replacePatch(fields: Readonly<Record<string, unknown>>): JsonPat
 }
 
 /**
- * A full JSON Patch operation for the opaque settings object, which — unlike the fixed-shape metadata
- * endpoints — may add or remove keys, so `add` and `remove` are needed alongside `replace` (RFC 6902).
+ * A full JSON Patch operation for the opaque settings object, which — unlike the fixed-shape metadata endpoints — may
+ * add or remove keys, so `add` and `remove` are needed alongside `replace` (RFC 6902).
  */
 export type SettingsPatchOperation =
   | { readonly op: 'add'; readonly path: string; readonly value: unknown }
@@ -48,10 +46,10 @@ function encodePointerToken(key: string): string {
 }
 
 /**
- * Builds a top-level JSON Patch diff between the original and desired settings objects: `remove` for
- * dropped keys, `add` for new keys, and `replace` for keys whose value changed (deep-equal by JSON
- * serialization). Only the top level is diffed — a changed nested value replaces the whole key — which
- * matches how the settings object is edited as a whole. UI-free so the wire shape is unit-tested.
+ * Builds a top-level JSON Patch diff between the original and desired settings objects: `remove` for dropped keys,
+ * `add` for new keys, and `replace` for keys whose value changed (deep-equal by JSON serialization). Only the top level
+ * is diffed — a changed nested value replaces the whole key — which matches how the settings object is edited as a
+ * whole. UI-free so the wire shape is unit-tested.
  */
 export function diffPatch(
   original: Readonly<Record<string, unknown>>,

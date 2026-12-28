@@ -9,10 +9,10 @@ namespace NCode.Identity.Bff;
 /// Decides whether an existing session may continue to be used.
 /// </summary>
 /// <remarks>
-/// Validators run when a request resolves a session and when a hub or Blazor circuit connection revalidates the
-/// session it holds. For a connection, <see cref="BffSessionValidationContext.HttpContext"/> is
-/// <see langword="null"/>, so a validator reads the request only after checking for it. A validator can only end a
-/// session; every registered validator must keep it.
+/// Validators run when a request resolves a session and when a hub or Blazor circuit connection revalidates the session
+/// it holds. For a connection, <see cref="BffSessionValidationContext.HttpContext"/> is <see langword="null"/>, so a
+/// validator reads the request only after checking for it. A validator can only end a session; every registered
+/// validator must keep it.
 /// </remarks>
 [PublicAPI]
 public interface IBffSessionValidator

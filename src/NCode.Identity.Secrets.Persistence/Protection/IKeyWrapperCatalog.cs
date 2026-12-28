@@ -25,8 +25,8 @@ internal interface IKeyWrapperCatalog
     IKeyWrapper Get(string providerName);
 
     /// <summary>
-    /// Gets the root key provider that the options select for wrapping new keys. The options must name a provider:
-    /// none is selected by default.
+    /// Gets the root key provider that the options select for wrapping new keys. The options must name a provider: none
+    /// is selected by default.
     /// </summary>
     /// <returns>The configured provider.</returns>
     /// <exception cref="InvalidOperationException">

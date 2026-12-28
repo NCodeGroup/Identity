@@ -29,7 +29,8 @@ public static class OpenIdResourceTypes
     public const string Cell = "cell";
 
     /// <summary>
-    /// Contains the value used to identify the resource type for a team, the grouping of related tenants beneath the platform.
+    /// Contains the value used to identify the resource type for a team, the grouping of related tenants beneath the
+    /// platform.
     /// </summary>
     public const string Team = "team";
 

@@ -13,12 +13,11 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// Provides the common, backing-store-agnostic functionality for OpenID management API endpoint handlers — resource-based
-/// authorization and the standard <c>GET</c>/collection response processing. A <c>GET</c> authorizes against a
-/// node and only then reads the value, so an unauthorized caller never touches the store. It is public so
-/// capability packages that
-/// plug into the management slice (for example, local accounts) can author their own endpoints without taking a
-/// dependency on the management implementation package.
+/// Provides the common, backing-store-agnostic functionality for OpenID management API endpoint handlers —
+/// resource-based authorization and the standard <c>GET</c>/collection response processing. A <c>GET</c> authorizes
+/// against a node and only then reads the value, so an unauthorized caller never touches the store. It is public so
+/// capability packages that plug into the management slice (for example, local accounts) can author their own endpoints
+/// without taking a dependency on the management implementation package.
 /// </summary>
 [PublicAPI]
 public abstract class ManagementApiEndpointHandler
@@ -43,8 +42,8 @@ public abstract class ManagementApiEndpointHandler
     /// </summary>
     protected abstract ICryptoService CryptoService { get; }
 
-    // A *Resource projection is the vetted non-sensitive view of a persisted entity; serializing one
-    // yields an audit snapshot that cannot leak secret material.
+    // A *Resource projection is the vetted non-sensitive view of a persisted entity; serializing one yields an audit
+    // snapshot that cannot leak secret material.
     /// <summary>
     /// Serializes a non-sensitive <c>*Resource</c> projection into a detached <see cref="JsonElement"/> suitable for an
     /// audit snapshot.
@@ -76,8 +75,8 @@ public abstract class ManagementApiEndpointHandler
     }
 
     /// <summary>
-    /// Maps a core-validation <see cref="ManagementError"/> to its <see cref="IResult"/> response, using the
-    /// error's fixed status and safe detail message.
+    /// Maps a core-validation <see cref="ManagementError"/> to its <see cref="IResult"/> response, using the error's
+    /// fixed status and safe detail message.
     /// </summary>
     /// <param name="error">The <see cref="ManagementError"/> to map.</param>
     /// <returns>The <see cref="IResult"/> representing the failure.</returns>
@@ -164,7 +163,8 @@ public abstract class ManagementApiEndpointHandler
     /// <param name="readAsync">A function that reads the value, or returns <c>null</c> when not found. It runs only
     /// after authorization succeeds.</param>
     /// <param name="mapperAsync">A function that asynchronously maps the value to the response representation, or
-    /// returns <c>null</c> to report the mapped sub-resource as absent. It runs only after authorization succeeds.</param>
+    /// returns <c>null</c> to report the mapped sub-resource as absent. It runs only after authorization
+    /// succeeds.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <typeparam name="TValue">The type of the value being processed.</typeparam>
     /// <typeparam name="TResponse">The type of the response representation.</typeparam>
@@ -232,9 +232,9 @@ public abstract class ManagementApiEndpointHandler
     /// touches the store.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
-    /// <param name="authorizationResource">The node the list is authorized at with <see cref="Operations.List"/>,
-    /// such as the tenant scope for a tenant's own family or the platform node for a platform-wide list, so a list is
-    /// never authorized without a node.</param>
+    /// <param name="authorizationResource">The node the list is authorized at with <see cref="Operations.List"/>, such
+    /// as the tenant scope for a tenant's own family or the platform node for a platform-wide list, so a list is never
+    /// authorized without a node.</param>
     /// <param name="fetchPageAsync">A function that fetches the page once authorization has succeeded.</param>
     /// <param name="mapper">A function that maps a persisted item to its response representation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

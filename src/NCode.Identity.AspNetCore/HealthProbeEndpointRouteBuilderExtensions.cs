@@ -10,8 +10,8 @@ using NCode.Identity.Registration;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Maps the liveness and readiness probe endpoints of a host. The liveness probe runs no health check, so a
-/// dependency outage never restarts a replica. The readiness probe runs the health checks tagged with
+/// Maps the liveness and readiness probe endpoints of a host. The liveness probe runs no health check, so a dependency
+/// outage never restarts a replica. The readiness probe runs the health checks tagged with
 /// <see cref="HealthCheckTags.Readiness"/>.
 /// </summary>
 // See ADR-1456.

@@ -10,13 +10,14 @@ namespace NCode.Identity.Secrets.KeyWrapping;
 /// Caches the clients that a referenced key wrapper builds to reach a key through an access identity, and runs each
 /// operation with such a client.
 /// </summary>
-/// <typeparam name="TClient">The type of the client; only a client that is <see cref="IDisposable"/> is disposed.</typeparam>
+/// <typeparam name="TClient">The type of the client; only a client that is <see cref="IDisposable"/> is
+/// disposed.</typeparam>
 /// <remarks>
 /// <para>
-/// The access identities come from requests of the owners of the keys, so the cache keeps a client only while it
-/// works. An entry is confirmed by its first successful operation and is then kept until it is idle or the cache is
-/// disposed. An operation that fails on an entry that is not confirmed removes the entry, so an identity that does not
-/// work leaves nothing cached. A failure of a confirmed entry, such as a throttle, and a cancellation, remove nothing.
+/// The access identities come from requests of the owners of the keys, so the cache keeps a client only while it works.
+/// An entry is confirmed by its first successful operation and is then kept until it is idle or the cache is disposed.
+/// An operation that fails on an entry that is not confirmed removes the entry, so an identity that does not work
+/// leaves nothing cached. A failure of a confirmed entry, such as a throttle, and a cancellation, remove nothing.
 /// </para>
 /// <para>
 /// An entry creates its client once, and callers that race share the creation. A creation that fails is not cached. A

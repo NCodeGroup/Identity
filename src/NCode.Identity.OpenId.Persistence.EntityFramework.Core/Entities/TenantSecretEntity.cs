@@ -11,7 +11,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for a relationship between a <see cref="TenantEntity"/> and a <see cref="SecretEntity"/>.
+/// Represents an entity framework data contract for a relationship between a <see cref="TenantEntity"/> and a
+/// <see cref="SecretEntity"/>.
 /// </summary>
 [Index(nameof(TenantId), nameof(SecretId), IsUnique = true)]
 public sealed class TenantSecretEntity : ISupportTenantEntity, ISupportSecretEntity
@@ -28,8 +29,8 @@ public sealed class TenantSecretEntity : ISupportTenantEntity, ISupportSecretEnt
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

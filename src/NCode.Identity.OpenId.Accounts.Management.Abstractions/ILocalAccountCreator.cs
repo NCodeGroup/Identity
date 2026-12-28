@@ -9,9 +9,9 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Accounts.Management;
 
 /// <summary>
-/// Validates a local-account creation request and stages the account on a store manager. The management create
-/// endpoint and every other caller that creates a local account share this one implementation. Register a custom
-/// implementation to replace or extend the default behavior.
+/// Validates a local-account creation request and stages the account on a store manager. The management create endpoint
+/// and every other caller that creates a local account share this one implementation. Register a custom implementation
+/// to replace or extend the default behavior.
 /// </summary>
 [PublicAPI]
 public interface ILocalAccountCreator
@@ -26,7 +26,8 @@ public interface ILocalAccountCreator
     /// save: the caller saves the store manager to persist the staged rows, alone or together with other changes in the
     /// same unit of work. Nothing is staged when <see cref="LocalAccountCreation.Error"/> is set.
     /// </summary>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> that reads the existing accounts and the tenant and receives the staged rows.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> that reads the existing accounts and the tenant and
+    /// receives the staged rows.</param>
     /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
     /// <param name="request">The <see cref="CreateLocalAccountRequest"/> describing the account.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

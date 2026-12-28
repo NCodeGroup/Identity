@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Clients;
 
 /// <summary>
-/// Represents the mutable metadata of an OpenID Client that a JSON Patch document may modify. Settings and
-/// secrets are managed through their own endpoints.
+/// Represents the mutable metadata of an OpenID Client that a JSON Patch document may modify. Settings and secrets are
+/// managed through their own endpoints.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

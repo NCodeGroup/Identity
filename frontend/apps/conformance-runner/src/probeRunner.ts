@@ -116,8 +116,8 @@ async function readJson(response: {
 
 /**
  * Verifies the `client_credentials` grant (RFC 6749 §4.4): a confidential client exchanges its credentials for an
- * access token. A structured OAuth error still proves the endpoint processed the grant; `unsupported_grant_type`
- * skips (the grant is simply not offered), and `invalid_client` fails (the configured credentials were rejected).
+ * access token. A structured OAuth error still proves the endpoint processed the grant; `unsupported_grant_type` skips
+ * (the grant is simply not offered), and `invalid_client` fails (the configured credentials were rejected).
  */
 export async function probeClientCredentials(
   raw: RawDiscovery,
@@ -269,8 +269,8 @@ export async function probeIntrospection(
 }
 
 /**
- * Verifies token revocation (RFC 7009): revoking an unknown token must still return `200` — the endpoint does not
- * leak whether the token existed. Client authentication is required for a confidential client.
+ * Verifies token revocation (RFC 7009): revoking an unknown token must still return `200` — the endpoint does not leak
+ * whether the token existed. Client authentication is required for a confidential client.
  */
 export async function probeRevocation(
   raw: RawDiscovery,
@@ -527,8 +527,8 @@ export async function probeCiba(
 
 /**
  * Verifies `private_key_jwt` client authentication (OIDC Core §9): the client authenticates a `client_credentials`
- * request with a signed JWT assertion instead of a shared secret. Skipped when the method is not advertised, or when
- * no asymmetric client key (and therefore no assertion signer) is configured.
+ * request with a signed JWT assertion instead of a shared secret. Skipped when the method is not advertised, or when no
+ * asymmetric client key (and therefore no assertion signer) is configured.
  */
 export async function probePrivateKeyJwt(
   raw: RawDiscovery,
@@ -683,8 +683,8 @@ export async function probeDpop(
 }
 
 /**
- * Reports mutual-TLS client authentication / certificate-bound tokens (RFC 8705). A plain HTTP client cannot present
- * a client certificate on the TLS handshake, so active verification belongs to the external certified suite
+ * Reports mutual-TLS client authentication / certificate-bound tokens (RFC 8705). A plain HTTP client cannot present a
+ * client certificate on the TLS handshake, so active verification belongs to the external certified suite
  * (`docs/conformance/external-suite.md`); this probe records whether the capability is advertised. Skipped when it is
  * not.
  */
@@ -710,8 +710,8 @@ export function probeMutualTls(raw: RawDiscovery): ProbeResult {
 
 /**
  * Reports Back-Channel Logout (OpenID Connect Back-Channel Logout §2). Receiving a `logout_token` requires hosting an
- * RP logout endpoint and an authenticated session, which a stateless CLI cannot drive, so active receipt belongs to
- * the external certified suite (`docs/conformance/external-suite.md`); this probe records whether the capability is
+ * RP logout endpoint and an authenticated session, which a stateless CLI cannot drive, so active receipt belongs to the
+ * external certified suite (`docs/conformance/external-suite.md`); this probe records whether the capability is
  * advertised.
  */
 export function probeBackChannelLogout(raw: RawDiscovery): ProbeResult {

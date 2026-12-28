@@ -79,11 +79,13 @@ internal sealed class TenantUsagePruneService(
     }
 
     /// <summary>
-    /// Removes one batch of the ledger's entries counted before <paramref name="firstKeptDay"/> in its own unit of work.
+    /// Removes one batch of the ledger's entries counted before <paramref name="firstKeptDay"/> in its own unit of
+    /// work.
     /// </summary>
     /// <param name="firstKeptDay">The first UTC calendar day to keep.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of entries removed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of entries
+    /// removed.</returns>
     private async ValueTask<int> RemoveBatchBeforeAsync(
         DateOnly firstKeptDay,
         CancellationToken cancellationToken
@@ -101,7 +103,8 @@ internal sealed class TenantUsagePruneService(
         }
         catch (StoreConcurrencyException)
         {
-            // Another replica removed rows of this batch first, which is progress, so read the next batch. See ADR-1199.
+            // Another replica removed rows of this batch first, which is progress, so read the next batch. See
+            // ADR-1199.
             return BatchSize;
         }
 

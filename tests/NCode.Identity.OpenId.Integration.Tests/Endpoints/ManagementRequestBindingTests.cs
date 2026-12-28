@@ -12,8 +12,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 // A management request that fails to bind, or that no route answers, is answered as a problem document, so a caller
-// reads one error shape across the management API. See ADR-1483. A request without a valid management access token
-// is answered 401 before it binds (ADR-1520).
+// reads one error shape across the management API. See ADR-1483. A request without a valid management access token is
+// answered 401 before it binds (ADR-1520).
 public class ManagementRequestBindingTests
 {
     private const string TenantApiPath = $"/api/tenants/{HostApplicationFactory.TenantId}";

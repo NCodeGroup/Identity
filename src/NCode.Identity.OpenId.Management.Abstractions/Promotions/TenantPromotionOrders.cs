@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Promotions;
 
 /// <summary>
-/// Defines the <see cref="ITenantPromotionContributor.Order"/> of each built-in contributor. A contributor that
-/// depends on another's resources takes a later position.
+/// Defines the <see cref="ITenantPromotionContributor.Order"/> of each built-in contributor. A contributor that depends
+/// on another's resources takes a later position.
 /// </summary>
 // See ADR-1425.
 [PublicAPI]

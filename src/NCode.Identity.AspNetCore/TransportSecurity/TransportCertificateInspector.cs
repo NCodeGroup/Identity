@@ -8,10 +8,10 @@ using System.Security.Cryptography.X509Certificates;
 namespace NCode.Identity.AspNetCore.TransportSecurity;
 
 /// <summary>
-/// Judges the certificate an HTTPS endpoint serves: it must be inside its validity period, carry an RSA key of at
-/// least 2048 bits or an ECDSA key of at least 256 bits, be signed with SHA-256 or stronger, and not be the ASP.NET
-/// Core HTTPS development certificate. A self-signed certificate passes, because trusting the certificate is the
-/// client's and the platform's job.
+/// Judges the certificate an HTTPS endpoint serves: it must be inside its validity period, carry an RSA key of at least
+/// 2048 bits or an ECDSA key of at least 256 bits, be signed with SHA-256 or stronger, and not be the ASP.NET Core
+/// HTTPS development certificate. A self-signed certificate passes, because trusting the certificate is the client's
+/// and the platform's job.
 /// </summary>
 internal static class TransportCertificateInspector
 {

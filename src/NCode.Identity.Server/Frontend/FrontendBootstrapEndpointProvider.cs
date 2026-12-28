@@ -14,8 +14,8 @@ namespace NCode.Identity.Server.Frontend;
 /// <summary>
 /// Maps the frontend runtime bootstrap document at <see cref="EndpointPath"/>. Registered as an
 /// <see cref="IEndpointProvider"/> so the host's single <c>MapEndpointGroups</c> call maps it alongside every other
-/// endpoint; the tier-agnostic bundles fetch this document from their serving host at boot to discover their
-/// deployment coordinates (API base, issuer, client id, feature flags, branding), so one bundle serves every tier.
+/// endpoint; the tier-agnostic bundles fetch this document from their serving host at boot to discover their deployment
+/// coordinates (API base, issuer, client id, feature flags, branding), so one bundle serves every tier.
 /// </summary>
 // See ADR-1064.
 internal sealed class FrontendBootstrapEndpointProvider : IEndpointProvider
@@ -65,7 +65,8 @@ internal sealed class FrontendBootstrapEndpointProvider : IEndpointProvider
         var request = httpContext.Request;
 
         // Every surface shares this one endpoint and names itself via the `surface` query parameter so the host can
-        // return that surface's own coordinates (for example, each SPA's public client id); absent, the default is served.
+        // return that surface's own coordinates (for example, each SPA's public client id); absent, the default is
+        // served.
         var surface = request.Query["surface"].ToString();
         string? requestedSurface = string.IsNullOrEmpty(surface) ? null : surface;
         var document = FrontendBootstrapDocument.Create(

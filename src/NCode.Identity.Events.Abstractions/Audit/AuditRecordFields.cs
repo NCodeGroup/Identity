@@ -9,10 +9,9 @@ namespace NCode.Identity.Events.Audit;
 /// Provides the stable, queryable field names of the audit record.
 /// </summary>
 /// <remarks>
-/// These names are the JSON property names of the audit record, so they are a contract with whatever
-/// indexes, filters or pivots on them: a log pipeline, a trace backend or a future audit store. Values
-/// are lower-case snake_case and never change; a new field is added additively. The nested classes
-/// name the fields of the record's object members.
+/// These names are the JSON property names of the audit record, so they are a contract with whatever indexes, filters
+/// or pivots on them: a log pipeline, a trace backend or a future audit store. Values are lower-case snake_case and
+/// never change; a new field is added additively. The nested classes name the fields of the record's object members.
 /// </remarks>
 [PublicAPI]
 public static class AuditRecordFields

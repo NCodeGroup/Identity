@@ -20,8 +20,9 @@ public sealed class TenantAddressFailure
     public required string Detail { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the failure is a conflict with another tenant — an address another tenant already
-    /// holds, which a write answers with <c>409</c> — rather than a value that is invalid on its own (<c>400</c>).
+    /// Gets a value indicating whether the failure is a conflict with another tenant — an address another tenant
+    /// already holds, which a write answers with <c>409</c> — rather than a value that is invalid on its own
+    /// (<c>400</c>).
     /// </summary>
     public required bool IsConflict { get; init; }
 }

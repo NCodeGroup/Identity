@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Decides which keys every tenant is provisioned with and whether a key a tenant already holds satisfies one of them.
-/// The startup validation of the provisioning options and the seed handler that provisions the keys apply this one
-/// rule set, so a configuration the host accepts is exactly one the seed can honor.
+/// The startup validation of the provisioning options and the seed handler that provisions the keys apply this one rule
+/// set, so a configuration the host accepts is exactly one the seed can honor.
 /// </summary>
 internal interface ITenantKeyPolicy
 {
@@ -24,9 +24,9 @@ internal interface ITenantKeyPolicy
     );
 
     /// <summary>
-    /// Applies a tenant's custody choice to the provisioned keys: when the tenant's
-    /// <c>tenant_key_provider</c> setting names a remote key provider, every provisioned key, signature and
-    /// encryption alike, is held by that provider; every key is held in the server's store when the setting is empty.
+    /// Applies a tenant's custody choice to the provisioned keys: when the tenant's <c>tenant_key_provider</c> setting
+    /// names a remote key provider, every provisioned key, signature and encryption alike, is held by that provider;
+    /// every key is held in the server's store when the setting is empty.
     /// </summary>
     /// <param name="specifications">The provisioned keys resolved from the provisioning options.</param>
     /// <param name="settings">The tenant's effective settings.</param>

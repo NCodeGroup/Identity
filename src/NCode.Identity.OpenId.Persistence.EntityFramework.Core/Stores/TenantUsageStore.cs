@@ -13,9 +13,9 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 /// <summary>
 /// Provides a default implementation of <see cref="ITenantUsageStore"/> that uses Entity Framework Core for
 /// persistence. An addition reads the batch's entries for each day in one query and updates them under their
-/// concurrency tokens, which every provider supports, so two replicas adding to the same entry cannot lose either count:
-/// the second commit fails and is retried. Each addition records the replica's last added batch in the same unit of
-/// work, so a batch the replica retries after a save that committed is skipped. A removal stages a bounded batch
+/// concurrency tokens, which every provider supports, so two replicas adding to the same entry cannot lose either
+/// count: the second commit fails and is retried. Each addition records the replica's last added batch in the same unit
+/// of work, so a batch the replica retries after a save that committed is skipped. A removal stages a bounded batch
 /// through the change tracker, which every provider supports.
 /// </summary>
 internal sealed class TenantUsageStore(
@@ -58,7 +58,8 @@ internal sealed class TenantUsageStore(
                 cancellationToken
             );
 
-        // The replica added this batch before: a save that committed but reported a failure is retried under its number.
+        // The replica added this batch before: a save that committed but reported a failure is retried under its
+        // number.
         if (checkpoint is not null && checkpoint.LastBatchNumber >= batchNumber)
             return;
 
@@ -216,8 +217,8 @@ internal sealed class TenantUsageStore(
             .ToListAsync(cancellationToken);
         DbContext.TenantUsage.RemoveRange(usage);
 
-        // A checkpoint guards only usage its replica can still retry; past the retention it guards nothing.
-        // A replica process adds one checkpoint, so these are few.
+        // A checkpoint guards only usage its replica can still retry; past the retention it guards nothing. A replica
+        // process adds one checkpoint, so these are few.
         var checkpoints = await DbContext
             .TenantUsageCheckpoints.Where(checkpoint => checkpoint.LastDay < day)
             .ToListAsync(cancellationToken);

@@ -30,9 +30,9 @@ namespace NCode.Identity.OpenId.SecretProtection;
 /// published once it has committed, on their own bounded token.
 /// </summary>
 /// <remarks>
-/// A key that fails its probe makes the owner fail closed on every replica: the manager tells the observers, which evict
-/// the owner everywhere. The ring of each replica also unwraps the owner's master keys again every validation interval,
-/// so a replica that missed the announcement still stops.
+/// A key that fails its probe makes the owner fail closed on every replica: the manager tells the observers, which
+/// evict the owner everywhere. The ring of each replica also unwraps the owner's master keys again every validation
+/// interval, so a replica that missed the announcement still stops.
 /// </remarks>
 // See ADR-1351 (an effect that follows a committed change runs on its own bounded token) and ADR-1414.
 internal sealed class OwnerRootKeyValidationService(

@@ -6,9 +6,9 @@ using NCode.Identity.OpenId.Persistence.Tenants;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IAmbientTenantAccessor"/> that stores the ambient tenant scope in
-/// an <see cref="AsyncLocal{T}"/> so it flows across asynchronous calls within a request, including data-access
-/// components created outside the current dependency injection scope.
+/// Provides a default implementation of <see cref="IAmbientTenantAccessor"/> that stores the ambient tenant scope in an
+/// <see cref="AsyncLocal{T}"/> so it flows across asynchronous calls within a request, including data-access components
+/// created outside the current dependency injection scope.
 /// </summary>
 internal sealed class DefaultAmbientTenantAccessor : IAmbientTenantAccessor
 {

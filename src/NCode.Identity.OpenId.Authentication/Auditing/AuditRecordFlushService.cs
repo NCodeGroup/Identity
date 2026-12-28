@@ -103,8 +103,8 @@ internal sealed class AuditRecordFlushService(
         }
         catch (OperationCanceledException)
         {
-            // The stop token ended the wait, so the flush that holds the gate owns the batch and cannot be read
-            // safely; the held records are counted through the Interlocked field.
+            // The stop token ended the wait, so the flush that holds the gate owns the batch and cannot be read safely;
+            // the held records are counted through the Interlocked field.
             LogDiscardedRecords();
             return;
         }

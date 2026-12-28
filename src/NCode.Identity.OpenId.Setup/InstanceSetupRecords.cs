@@ -13,15 +13,15 @@ namespace NCode.Identity.OpenId.Setup;
 internal static class InstanceSetupRecords
 {
     /// <summary>
-    /// Gets the singleton <see cref="PersistedInstanceSetup"/> row, adding an uninitialized one when it is absent.
-    /// The first replica to write the row wins: a replica whose add fails because another replica added the row between
-    /// its read and its write returns the row that replica wrote.
+    /// Gets the singleton <see cref="PersistedInstanceSetup"/> row, adding an uninitialized one when it is absent. The
+    /// first replica to write the row wins: a replica whose add fails because another replica added the row between its
+    /// read and its write returns the row that replica wrote.
     /// </summary>
-    /// <param name="storeManagerFactory">The <see cref="IStoreManagerFactory"/> that creates the store managers
-    /// the reads and the add run on.</param>
+    /// <param name="storeManagerFactory">The <see cref="IStoreManagerFactory"/> that creates the store managers the
+    /// reads and the add run on.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the instance
-    /// setup row.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the instance setup
+    /// row.</returns>
     public static async ValueTask<PersistedInstanceSetup> GetOrAddAsync(
         IStoreManagerFactory storeManagerFactory,
         CancellationToken cancellationToken
@@ -72,11 +72,11 @@ internal static class InstanceSetupRecords
     /// <summary>
     /// Reads the singleton <see cref="PersistedInstanceSetup"/> row on a store manager of its own.
     /// </summary>
-    /// <param name="storeManagerFactory">The <see cref="IStoreManagerFactory"/> that creates the store manager
-    /// the read runs on.</param>
+    /// <param name="storeManagerFactory">The <see cref="IStoreManagerFactory"/> that creates the store manager the read
+    /// runs on.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the instance
-    /// setup row, or <see langword="null"/> when it is absent.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the instance setup
+    /// row, or <see langword="null"/> when it is absent.</returns>
     internal static async ValueTask<PersistedInstanceSetup?> FindAsync(
         IStoreManagerFactory storeManagerFactory,
         CancellationToken cancellationToken

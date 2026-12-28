@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Messages;
 public interface IOpenIdError : IOpenIdMessageResponse, ISupportStatusCode, ISupportResponseHeaders
 {
     /// <summary>
-    /// Gets or sets the <see cref="Exception"/> that triggered the <c>OAuth</c> or <c>OpenID Connect</c> error.
-    /// May be <c>null</c> when protocol violations occur such as validations or other non-transient errors.
+    /// Gets or sets the <see cref="Exception"/> that triggered the <c>OAuth</c> or <c>OpenID Connect</c> error. May be
+    /// <c>null</c> when protocol violations occur such as validations or other non-transient errors.
     /// </summary>
     Exception? Exception { get; set; }
 

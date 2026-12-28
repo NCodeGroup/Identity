@@ -9,12 +9,13 @@
 The domain of a setting is checked on its own
 ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)), so it cannot relate two
 settings. A client's registration depends on such relations: an algorithm that the client registers for a JWT must be in
-the effective list that permits it ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)), a
+the effective list that permits it
+([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)), a
 redirect URI must be of a kind that `redirect_uri_kinds_supported` lists
-([ADR-1203](1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)), and the authentication method must be one that
-`token_endpoint_auth_methods_supported` lists
-([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)). The lists come from the settings cascade
-and from the security profiles that a scope selects
+([ADR-1203](1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)), and the
+authentication method must be one that `token_endpoint_auth_methods_supported` lists
+([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)). The
+lists come from the settings cascade and from the security profiles that a scope selects
 ([ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md)),
 so the client's own document does not carry them.
 
@@ -38,15 +39,15 @@ lowers is a violation.**
    namespace `NCode.Identity.OpenId.Authentication.Clients`) has `SettingNames`, every setting whose effective value the
    rule reads, and `FindViolations(ClientCoherenceContext)`, which returns each broken relation as a
    `ClientCoherenceViolation(SettingName, Value, GoverningSettingName)`: the client setting, the value, and the
-   effective setting that does not permit it or that requires it. `ClientCoherenceContext` carries
-   `RegisteredSettings`, the client's own document as written, and `EffectiveSettings`, the client resolved onto its
-   tenant. A value that a ceiling drops is visible only in the registered settings.
+   effective setting that does not permit it or that requires it. `ClientCoherenceContext` carries `RegisteredSettings`,
+   the client's own document as written, and `EffectiveSettings`, the client resolved onto its tenant. A value that a
+   ceiling drops is visible only in the registered settings.
 
    A violation describes itself through `Description`, which every caller reports. The default is `The '<SettingName>'
    value '<Value>' is not permitted by the effective '<GoverningSettingName>'.`; a rule that checks another relation
    sets its own. `ClientCoherenceViolation.Missing(...)` reports a required value that is absent. Rules are an open
-   collection ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)) registered with `TryAddEnumerable`,
-   so a package adds a rule with one registration.
+   collection ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)) registered with `TryAddEnumerable`, so
+   a package adds a rule with one registration.
 2. **Eleven built-in rules** live in `NCode.Identity.OpenId.Authentication.Clients.Coherence`; none names a profile:
    - `ResponseAlgorithmCoherenceRule`: the algorithms registered for the JWTs addressed to the client must be in the
      effective lists. An unset list is unrestricted.
@@ -64,10 +65,11 @@ lowers is a violation.**
    - `RefreshTokenRotationRetryCoherenceRule`: a client whose refresh tokens can rotate and whose effective
      `refresh_token_rotation_retry_required` is `true` has a positive `refresh_token_reuse_interval`
      ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md),
-     [ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)); the FAPI 2.0 profile
-     contributes the requirement as data.
+     [ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)); the
+     FAPI 2.0 profile contributes the requirement as data.
    - `LogoutChannelCoherenceRule`
-     ([ADR-1088](1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md)) and `ClientSecretKeyCoherenceRule`
+     ([ADR-1088](1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md)) and
+     `ClientSecretKeyCoherenceRule`
      ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 3. **A value that a ceiling lowers is a violation.** `SettingDescriptor.HasMeetMerge` is `true` for `Min`, `And` and
    `Intersect`, computed by `SettingMerge.IsMeetOperation`. For each registered setting with `HasMeetMerge` that applies
@@ -80,8 +82,8 @@ lowers is a violation.**
    package's own setting is covered by registering its descriptor.
 4. **One validator runs the rules and detects a change.** `IClientCoherenceValidator.Validate(tenantSettings,
    clientSettings)` builds both views through `IEffectiveSettingsResolver`, so no caller resolves them, and throws
-   `JsonException` for an unreadable document. `ReadsChangedSetting(previous, current)` compares the effective values
-   of every rule's `SettingNames`: presence counts, string lists compare as ordinal sets, anything else uses
+   `JsonException` for an unreadable document. `ReadsChangedSetting(previous, current)` compares the effective values of
+   every rule's `SettingNames`: presence counts, string lists compare as ordinal sets, anything else uses
    `object.Equals`. The gate is generic, so it cannot omit a setting that a rule reads.
 5. **Every place runs the validator and reports through `Description`:**
    - Dynamic registration refuses the client before storing it, with `invalid_redirect_uri` for a `redirect_uris`
@@ -98,7 +100,8 @@ lowers is a violation.**
      write by setting, value and governing setting, not by description, and pages untracked, secret-free
      `GetSettingsPageAsync` projections under an explicit tenant scope.
    - A change that is not a write is reported by the reconciliation's `ClientCoherenceReportHandler`
-     ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)); an unreadable stored document is skipped and logged
+     ([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md));
+     an unreadable stored document is skipped and logged
      ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)).
 6. **Order and bound.** Domain validation
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)) runs before the rules;

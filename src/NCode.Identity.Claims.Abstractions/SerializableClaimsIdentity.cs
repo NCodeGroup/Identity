@@ -12,8 +12,8 @@ namespace NCode.Identity.Claims;
 public class SerializableClaimsIdentity
 {
     /// <summary>
-    /// Gets the unique reference identifier for the <see cref="ClaimsIdentity"/> instance.
-    /// This value is used for <c>subject</c> references from <see cref="Claim"/>.
+    /// Gets the unique reference identifier for the <see cref="ClaimsIdentity"/> instance. This value is used for
+    /// <c>subject</c> references from <see cref="Claim"/>.
     /// </summary>
     public required string ReferenceId { get; init; }
 

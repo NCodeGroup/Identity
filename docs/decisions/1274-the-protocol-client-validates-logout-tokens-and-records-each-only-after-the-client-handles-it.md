@@ -33,8 +33,9 @@ reports that it handled the token. An invalid token is returned as data.**
 
 1. **A separate validator.** `ILogoutTokenValidator` is a contract of its own, not a mode of `IIdTokenValidator`, so
    each contract keeps its claim rules exact. It validates under Back-Channel Logout 1.0 §2.6 through the shared
-   provider-JWT core of [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md), with the
-   ID-token signature policy.
+   provider-JWT core of
+   [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md),
+   with the ID-token signature policy.
 2. **Token checks.** The JWT validation adds NCode.Jose's logout token profile, `ValidateLogoutToken`
    (`NCode.Jwt.Profiles`), which checks `iss`, `aud`, which holds the client id and no other audience, and `exp` and
    `iat` (both required), with a 5-minute clock skew; the client adds a 10-minute `MaxLifetime` measured from the
@@ -85,10 +86,10 @@ reports that it handled the token. An invalid token is returned as data.**
 9. **The result carries what the caller needs.** `LogoutTokenValidationResult` has `Payload`, `Issuer` (the verified
    `iss`, non-null when valid, so recording needs no discovery call and cannot throw `OpenIdProviderException` after the
    sessions are ended), `TokenId` (the `jti`), `ExpiresAt`, `Subject`, `SessionId`, `FailureCode`, `FailureReason` and
-   `IsValid`, shaped like `IdTokenValidationResult`. The request is `LogoutTokenValidationRequest { required string LogoutToken }`,
-   which mirrors `IdTokenValidationRequest`, so fields can be added without a signature change. An invalid token is
-   data, in the errors-as-data style of ADR-1285; a provider failure still throws `OpenIdProviderException`, and
-   cancellation still throws `OperationCanceledException`.
+   `IsValid`, shaped like `IdTokenValidationResult`. The request is
+   `LogoutTokenValidationRequest { required string LogoutToken }`, which mirrors `IdTokenValidationRequest`, so fields
+   can be added without a signature change. An invalid token is data, in the errors-as-data style of ADR-1285; a
+   provider failure still throws `OpenIdProviderException`, and cancellation still throws `OperationCanceledException`.
 10. **Matching is the BFF's.** Matching `iss`, `sub` and `sid` against a recent ID token (§2.6 steps 9 to 11) belongs to
     the BFF's session lookup, not the protocol client.
 11. **Concurrent deliveries are harmless.** Deliveries of one token before it is recorded both validate. Ending sessions
@@ -123,15 +124,16 @@ reports that it handled the token. An invalid token is returned as data.**
 
 ## References
 
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — implementation packages depend only on
-  abstractions
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  — implementation packages depend only on abstractions
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
   — coordination needs
-- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
-- [ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md) — ID-token validation
-  and the signature policy
-- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md) — the shared provider-JWT core
-  and decrypting a logout token
+- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) —
+  the protocol client
+- [ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md) —
+  ID-token validation and the signature policy
+- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)
+  — the shared provider-JWT core and decrypting a logout token
 - OpenID Connect Back-Channel Logout 1.0 §2.4 (logout token), §2.6 (logout token validation), §2.8 and §4 (security
   considerations)
 - Issue #123

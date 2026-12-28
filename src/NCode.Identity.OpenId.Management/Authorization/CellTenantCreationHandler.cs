@@ -71,8 +71,8 @@ internal sealed class CellTenantCreationHandler(
         TenantCreationNode resource
     )
     {
-        // Only the creation of the tenant is granted, and only to a caller of the cell's own management tenant, which
-        // a cell has only when it is a workload cell of a platform with a directory.
+        // Only the creation of the tenant is granted, and only to a caller of the cell's own management tenant, which a
+        // cell has only when it is a workload cell of a platform with a directory.
         if (
             !string.Equals(requirement.Name, Operations.Create.Name, StringComparison.Ordinal)
             || !context.User.IsCellIssued
@@ -82,8 +82,8 @@ internal sealed class CellTenantCreationHandler(
             return;
         }
 
-        // The platform's own team holds the control-plane tenant and every cell's management tenant, never a
-        // customer's tenant.
+        // The platform's own team holds the control-plane tenant and every cell's management tenant, never a customer's
+        // tenant.
         var platformTeamId = TenantResolutionOptions.Value.Root.TeamId;
         if (string.Equals(resource.ResourceId, platformTeamId, StringComparison.OrdinalIgnoreCase))
         {

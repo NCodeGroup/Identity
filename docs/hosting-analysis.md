@@ -38,8 +38,8 @@ Production runs in Washington, DC (`us-iad`)
 ([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)).
 Production serves customers, not the operator, so its region is chosen on four things, in order:
 
-1. **The region's capabilities.** Akamai prices every US region the same: its public API lists regional price
-   overrides only for Jakarta and São Paulo (checked 2026-11-14, `api.linode.com/v4/linode/types`, `/lke/types`,
+1. **The region's capabilities.** Akamai prices every US region the same: its public API lists regional price overrides
+   only for Jakarta and São Paulo (checked 2026-11-14, `api.linode.com/v4/linode/types`, `/lke/types`,
    `/nodebalancers/types`), so the choice costs nothing. What differs is what each region offers:
 
    | Akamai US region | VPCs | Premium plans and NodeBalancers | LKE Enterprise logging listed | Managed PostgreSQL |
@@ -50,15 +50,15 @@ Production serves customers, not the operator, so its region is chosen on four t
    | Miami (`us-mia`) | ✓ | ✓ | — | ✓ |
    | Dallas (`us-central`), Newark (`us-east`), Atlanta (`us-southeast`), Fremont (`us-west`) | — | — | — | ✓ |
 
-   The capability list is from `api.linode.com/v4/regions` on 2026-11-14. LKE Enterprise is sold through Akamai sales
-   in limited regions; a region listing its logging capability is a sign, not a promise, that it is offered there
+   The capability list is from `api.linode.com/v4/regions` on 2026-11-14. LKE Enterprise is sold through Akamai sales in
+   limited regions; a region listing its logging capability is a sign, not a promise, that it is offered there
    _(verify)_.
 2. **Nearness to customers' backends.** Every token, introspection, revocation and back-channel call comes from a
-   customer's server, and most SaaS backends run in or near AWS `us-east-1` (Northern Virginia). Akamai's Washington,
-   DC region sits in the same metro, about 1–2 ms away _(measure)_.
+   customer's server, and most SaaS backends run in or near AWS `us-east-1` (Northern Virginia). Akamai's Washington, DC
+   region sits in the same metro, about 1–2 ms away _(measure)_.
 3. **Nearness to customers' users.** Interactive sign-in is a few round trips, so tens of milliseconds matter little;
-   the US population and network weight lean east, and a central region (Chicago) minimizes the worst case across
-   both coasts.
+   the US population and network weight lean east, and a central region (Chicago) minimizes the worst case across both
+   coasts.
 4. **Its relation to the platform's other pieces.** Backups and OpenTofu state stay in AWS `us-west-2`, a different
    geography from either eastern region. Remote signing ([§7](#7-root-key-and-remote-keys-kms)) is on the request path,
    so its keys belong in the region nearest the cluster. And the growth path is AWS ([§11](#11-growth-path-aws)), whose
@@ -84,21 +84,22 @@ checks from several US probes) before adding a second region.
 
 ### Environment model
 
-Decided in [ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md).
+Decided in
+[ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md).
 
 - **Customer environments are tenants on production.** A customer's dev, test, and prod are separate tenants on the one
-  production platform (the Auth0 model): `acme-dev.auth.{region}.ncodeid.net`,
-  `acme-test.auth.{region}.ncodeid.net`, `acme.auth.{region}.ncodeid.net`. Their non-production runs on exactly the hardware, versions, and configuration their
+  production platform (the Auth0 model): `acme-dev.auth.{region}.ncodeid.net`, `acme-test.auth.{region}.ncodeid.net`,
+  `acme.auth.{region}.ncodeid.net`. Their non-production runs on exactly the hardware, versions, and configuration their
   production does, so no customer incident can be blamed on environment drift, and promotion is tenant configuration
   (management API), not infrastructure.
 - **The platform itself has two environments:** **production** — every customer tenant, plus the internal `canary`
   tenant for post-deploy smoke tests and the `conformance` tenant the OpenID Foundation's hosted certification suite
   runs against — and the **lab**, the platform owner's own rehearsal of release candidates and platform changes on
-  public, cloud-shaped infrastructure,
-  which never hosts a customer tenant. Certification runs on production because a certificate should describe what
-  customers use: production's platform, configuration and release. Lab hosts carry a `lab` label
-  (`auth.lab.ncodeid.net`) so a platform environment can't be confused with a customer's `-dev` tenant; `dev`, `test`,
-  and `staging` are reserved for customers' tenants and never name a platform environment ([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
+  public, cloud-shaped infrastructure, which never hosts a customer tenant. Certification runs on production because a
+  certificate should describe what customers use: production's platform, configuration and release. Lab hosts carry a
+  `lab` label (`auth.lab.ncodeid.net`) so a platform environment can't be confused with a customer's `-dev` tenant;
+  `dev`, `test`, and `staging` are reserved for customers' tenants and never name a platform environment
+  ([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
 - **Daily development runs outside the platform,** on the developer's own machine (the Aspire stack) or a LAN-only
   homelab cluster. It never uses the platform domain, so no issuer under `ncodeid.net` ever points at a developer's
   network.
@@ -114,15 +115,15 @@ The platform grows in stages, decided in
 The starting budget is about **$100/month all-in**, for the lab and a production platform that offers only the free,
 non-production developer plan; paid plans, and the availability they need, are paid for by the plans that need them.
 
-0. **Daily development — a LAN-only homelab, $0.** A k3s cluster at home, already run by Flux with Traefik,
-   cert-manager (DNS-01, so LAN hosts get real Let's Encrypt certificates), a bare-metal load balancer, distributed
-   storage and S3 backups, takes every build of `main` (or a local build) on hostnames under the homelab's own domain.
-   It has the same Kubernetes layer as production, LAN latency, and no cloud bill, so it is where day-to-day changes are
-   tried. It may run `LocalDevelopment:Enabled` for seeders and developer keys, and use the `local` root-key provider,
-   because its service-account issuer is not public and AWS web identity federation can't reach it. Nothing outside
-   the LAN can reach it: not the OpenID Foundation's hosted suite, an external relying party's back-channel logout, or
-   any other inbound call from the internet. Keep the identity server off any single-sign-on proxy in front of other
-   homelab apps, which would break the protocol endpoints.
+0. **Daily development — a LAN-only homelab, $0.** A k3s cluster at home, already run by Flux with Traefik, cert-manager
+   (DNS-01, so LAN hosts get real Let's Encrypt certificates), a bare-metal load balancer, distributed storage and S3
+   backups, takes every build of `main` (or a local build) on hostnames under the homelab's own domain. It has the same
+   Kubernetes layer as production, LAN latency, and no cloud bill, so it is where day-to-day changes are tried. It may
+   run `LocalDevelopment:Enabled` for seeders and developer keys, and use the `local` root-key provider, because its
+   service-account issuer is not public and AWS web identity federation can't reach it. Nothing outside the LAN can
+   reach it: not the OpenID Foundation's hosted suite, an external relying party's back-channel logout, or any other
+   inbound call from the internet. Keep the identity server off any single-sign-on proxy in front of other homelab apps,
+   which would break the protocol endpoints.
 1. **The lab, $0/month.** One OKE Basic cluster (no charge for its managed control plane; only Enhanced clusters cost
    $0.10 an hour) in Phoenix, near the operator, in a Pay-As-You-Go tenancy, behind the free network load balancer.
    Every OCI tenancy, free or paid, gets the first **1,500 A1 OCPU-hours and 9,000 GB-hours a month** free in its home
@@ -238,7 +239,8 @@ flowchart LR
   only source of the end client's certificate.
 - RFC 8705 §5 mTLS endpoint aliases map naturally to a dedicated mTLS hostname (the tenant's
   `mtlsEndpointAliasAuthority`), so only that host asks for client certificates; per-tenant alias hosts route to their
-  tenant ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+  tenant
+  ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 
 ### Domains and DNS
 
@@ -261,14 +263,15 @@ public infrastructure repository, the Cloudflare account and a short-lived boots
 IAM Identity Center (home region `us-west-2`), the OCI tenancy for the lab (home region Phoenix), running the bootstrap
 stack, the registrar delegation, and the email-routing verification.
 
-**Bootstrap stack** ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) — OpenTofu run once
-from the owner's machine with those short-lived credentials (local state, then migrated into the bucket it creates):
-the S3 **state bucket** (versioning, encryption, public-access block, TLS-only policy) and **backup bucket** (Object
-Lock in compliance mode, archive lifecycle); the GitHub OIDC provider with a read-only **plan** role and an **apply**
-role that trusts only the repository's protected `production` environment; the zones (`cloudflare_zone`, which outputs
-the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record); scoped Cloudflare tokens
-(`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`, the repository's
-environments and rulesets. Revoke the bootstrap token afterwards.
+**Bootstrap stack**
+([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) —
+OpenTofu run once from the owner's machine with those short-lived credentials (local state, then migrated into the
+bucket it creates): the S3 **state bucket** (versioning, encryption, public-access block, TLS-only policy) and **backup
+bucket** (Object Lock in compliance mode, archive lifecycle); the GitHub OIDC provider with a read-only **plan** role
+and an **apply** role that trusts only the repository's protected `production` environment; the zones
+(`cloudflare_zone`, which outputs the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record);
+scoped Cloudflare tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`,
+the repository's environments and rulesets. Revoke the bootstrap token afterwards.
 
 **Everything else is OpenTofu** (official `cloudflare/cloudflare` provider) from GitHub Actions in the public
 `NCodeGroup/identity-platform` repository, with zone-scoped tokens read from SSM — one for OpenTofu, a separate
@@ -280,11 +283,12 @@ into Kubernetes Secrets that Traefik serves. Traefik's built-in ACME client keep
 it between instances, so it isn't used.
 
 **Hostnames** — the issuer URL is baked into every client's configuration, so choose these once (decided in
-[ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)). The scheme uses
-**functional namespaces** under the apex — `auth` for the OpenID protocol, `mtls` for its certificate-bound aliases,
-`manage` for the management console — mirroring Auth0 (`{tenant}.us.auth0.com` for tenants, `manage.auth0.com` for the
-dashboard). The platform's hosts live on `ncodeid.net`, which carries nothing else, and the site, docs, status page
-and mail live on `ncodeid.com` ([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)):
+[ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
+The scheme uses **functional namespaces** under the apex — `auth` for the OpenID protocol, `mtls` for its
+certificate-bound aliases, `manage` for the management console — mirroring Auth0 (`{tenant}.us.auth0.com` for tenants,
+`manage.auth0.com` for the dashboard). The platform's hosts live on `ncodeid.net`, which carries nothing else, and the
+site, docs, status page and mail live on `ncodeid.com`
+([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)):
 
 | Hostname                                        | Serves                                                                                                   | Certificate                    |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -312,8 +316,8 @@ Why this shape:
   keeps its issuer through an explicit DNS record for its hostname
   ([#755](https://github.com/NCodeGroup/Identity/issues/755)); custom domains are a separate decision
   ([#756](https://github.com/NCodeGroup/Identity/issues/756)).
-- **`mtls` is a sibling namespace, not `mtls.{tenant}.auth…`:** a wildcard covers one label only, so nesting would need a
-  certificate per tenant.
+- **`mtls` is a sibling namespace, not `mtls.{tenant}.auth…`:** a wildcard covers one label only, so nesting would need
+  a certificate per tenant.
 - **`manage` is separate from `auth`:** the management console is a confidential client with a BFF host and origin of
   its own, so it gets its own CORS, rate-limit, and IP-allow-list policy at Traefik, and calls the management API at
   `/api` on `auth`
@@ -322,9 +326,10 @@ Why this shape:
   management tenant, a tenant named `{cell}-manage` whose host the cell's tenant template derives like any tenant's, and
   calls only that cell's management API, at `/api` on that host, so a cell is managed while the global plane is down.
 - **Custom domains later** (Auth0 parity): the tenant's issuer is its single origin — it both routes the tenant and
-  anchors every published URL ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)) — so a
-  custom domain (`login.customer.com`, CNAME'd to the platform) *becomes* the tenant's issuer. Choose it before clients
-  integrate; cert-manager issues its certificate over HTTP-01.
+  anchors every published URL
+  ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)) —
+  so a custom domain (`login.customer.com`, CNAME'd to the platform) *becomes* the tenant's issuer. Choose it before
+  clients integrate; cert-manager issues its certificate over HTTP-01.
 - **The server derives these hosts from configuration**
   ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)):
   `OpenId:TenantResolution:StrategyCode = DynamicByHost`, `DynamicByHost:IssuerTemplate =
@@ -333,51 +338,52 @@ Why this shape:
   custom domain is set as an explicit issuer. The mTLS aliases follow the same rule:
   `DynamicByHost:MtlsEndpointAliasTemplate = https://{tenantId}.mtls.{region}.ncodeid.net` and
   `Root:MtlsEndpointAliasAuthority = https://mtls.ncodeid.net`
-  ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)). The root tenant
-  is created when the first request reaches `auth.ncodeid.net`
+  ([ADR-1165](decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+  The root tenant is created when the first request reaches `auth.ncodeid.net`
   ([ADR-1166](decisions/1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md)),
   and its first administrator is created once through `/setup` on that host
   ([ADR-1512](decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md),
-  [first use of a deployed instance](first-deployed-instance.md)); `BootstrapAdmin` is development-only, and a
-  host without `LocalDevelopment:Enabled` refuses it. `/api` is served on
-  `auth.ncodeid.net`, the control-plane tenant's origin, because the OP accepts the console's DPoP-bound call only at
-  that origin plus `/api` ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)); the API authenticates by the control-plane tenant whichever host or path addresses it
+  [first use of a deployed instance](first-deployed-instance.md)); `BootstrapAdmin` is development-only, and a host
+  without `LocalDevelopment:Enabled` refuses it. `/api` is served on `auth.ncodeid.net`, the control-plane tenant's
+  origin, because the OP accepts the console's DPoP-bound call only at that origin plus `/api`
+  ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md));
+  the API authenticates by the control-plane tenant whichever host or path addresses it
   ([ADR-1191](decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
 
-**Environments.** Customer environments are just tenants on production (`acme-dev.auth.{region}.ncodeid.net`), so they need no
-extra hostnames. The platform's private **lab** inserts a `lab` label after the function: `auth.lab.ncodeid.net`,
-`{tenant}.auth.lab.ncodeid.net`, `{tenant}.mtls.lab.ncodeid.net`, `manage.lab.ncodeid.net`. Ephemeral Azure runs use
-one host each, `{run}.ci.ncodeid.net`. The lab shares the platform zone, so it must never hold a token that can edit
-it: only the OpenTofu pipeline writes DNS (production changes gated by required reviewers), and lab/CI clusters obtain
-certificates over HTTP-01 for their specific hosts — or, if they need wildcards, over DNS-01 with each
-`_acme-challenge` name CNAME-delegated to a separate, throwaway validation zone, so a compromised lab cluster can't
+**Environments.** Customer environments are just tenants on production (`acme-dev.auth.{region}.ncodeid.net`), so they
+need no extra hostnames. The platform's private **lab** inserts a `lab` label after the function:
+`auth.lab.ncodeid.net`, `{tenant}.auth.lab.ncodeid.net`, `{tenant}.mtls.lab.ncodeid.net`, `manage.lab.ncodeid.net`.
+Ephemeral Azure runs use one host each, `{run}.ci.ncodeid.net`. The lab shares the platform zone, so it must never hold
+a token that can edit it: only the OpenTofu pipeline writes DNS (production changes gated by required reviewers), and
+lab/CI clusters obtain certificates over HTTP-01 for their specific hosts — or, if they need wildcards, over DNS-01 with
+each `_acme-challenge` name CNAME-delegated to a separate, throwaway validation zone, so a compromised lab cluster can't
 alter production records.
 
 All identity hosts are **DNS-only** in Cloudflare (no proxy), so TLS reaches Traefik untouched.
 
 **Day-one records** (before any hosting exists):
 
-- **CAA:** `0 issue "letsencrypt.org"` and `0 issuewild "letsencrypt.org"` (optionally pinned to the ACME account
-  with `accounturi=`) in every zone except the two redirect-only ones — no other CA may issue for those domains.
-  Cloudflare Universal SSL silently adds CAA records for its own CAs, so the `cloudflare-zone` module keeps it off in
-  those zones; DNS-only hosts never use its edge certificates, and a host proxied through Cloudflare later needs an
-  advanced certificate from a listed CA. The two redirect-only zones proxy their redirect hosts, so Universal SSL is on
-  there and their CAA records list Cloudflare's CAs; they carry no issuer.
+- **CAA:** `0 issue "letsencrypt.org"` and `0 issuewild "letsencrypt.org"` (optionally pinned to the ACME account with
+  `accounturi=`) in every zone except the two redirect-only ones — no other CA may issue for those domains. Cloudflare
+  Universal SSL silently adds CAA records for its own CAs, so the `cloudflare-zone` module keeps it off in those zones;
+  DNS-only hosts never use its edge certificates, and a host proxied through Cloudflare later needs an advanced
+  certificate from a listed CA. The two redirect-only zones proxy their redirect hosts, so Universal SSL is on there and
+  their CAA records list Cloudflare's CAs; they carry no issuer.
 - **Inbound mail only:** Cloudflare Email Routing (free, receive-only; `cloudflare_email_routing_settings` / `_dns` /
   `_address` / `_rule`) runs on `ncodeid.com` only and forwards per-purpose addresses — `security@` for `security.txt`,
   `platform@` as the owner of every cloud resource
-  ([ADR-1135](decisions/1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)), and one per vendor account such as
-  `npm@`, `gitlab@`, `docker-ncodegroup@` — to the owner's personal mailbox; no catch-all. Every zone publishes DMARC
-  `v=DMARC1; p=reject` because nothing sends mail yet — an identity domain is a prime phishing target. Every zone except
-  `ncodeid.com` publishes SPF `v=spf1 -all` and a null MX (`0 .`); `ncodeid.com` publishes the Email Routing MX records
-  and its single SPF record is the one Email Routing publishes.
+  ([ADR-1135](decisions/1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)),
+  and one per vendor account such as `npm@`, `gitlab@`, `docker-ncodegroup@` — to the owner's personal mailbox; no
+  catch-all. Every zone publishes DMARC `v=DMARC1; p=reject` because nothing sends mail yet — an identity domain is a
+  prime phishing target. Every zone except `ncodeid.com` publishes SPF `v=spf1 -all` and a null MX (`0 .`);
+  `ncodeid.com` publishes the Email Routing MX records and its single SPF record is the one Email Routing publishes.
 - **Account recovery:** the registrar, DNS host, and GitHub owner accounts recover through an **off-domain** personal
   mailbox, so a broken domain or DNS host can't lock out the accounts needed to fix it. Other vendor accounts (npm,
-  GitLab, Docker Hub) use per-purpose `@ncodeid.com` routing addresses, which can be re-pointed to another admin
-  without touching each account.
+  GitLab, Docker Hub) use per-purpose `@ncodeid.com` routing addresses, which can be re-pointed to another admin without
+  touching each account.
 
-**Cookies:** tenants share the platform domain, so session cookies must stay host-only (`__Host-` prefix, no
-`Domain` attribute) to keep one tenant's host from reading or setting another's.
+**Cookies:** tenants share the platform domain, so session cookies must stay host-only (`__Host-` prefix, no `Domain`
+attribute) to keep one tenant's host from reading or setting another's.
 
 **TLD policy:** every domain the platform names is under a generic TLD. Under the ccNSO Retirement of ccTLDs Policy a
 ccTLD leaves the root five years after ISO 3166-1 deletes its code (up to ten with a retirement plan), and an issuer
@@ -397,7 +403,8 @@ packages are named under it, product first (`@ncodegroup/identity-*`); they are 
 
 ### Cells and the global directory
 
-Decided in [ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
+Decided in
+[ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
 and
 [ADR-1536](decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md).
 A platform is a global directory over independent cells, and a platform of more than one cell has a global plane of two
@@ -407,8 +414,8 @@ anchor.
 - **A cell** is one identity host, its one Postgres database, its Valkey and its KMS keys, in one region. A cell's
   tenants share that database and are separated by fail-closed scoping, and a tenant lives in exactly one cell, so its
   data, keys and sessions stay in that cell's region. A cell is named by `Cell:Name` (1 to 31 characters of lowercase
-  letters, digits and single hyphens, starting with a letter and ending with a letter or digit, with no two hyphens in
-  a row) and also has a `Cell:Region`, a `Cell:Kind` (`shared`, `dedicated` or `sovereign`), the cloud regions its keys
+  letters, digits and single hyphens, starting with a letter and ending with a letter or digit, with no two hyphens in a
+  row) and also has a `Cell:Region`, a `Cell:Kind` (`shared`, `dedicated` or `sovereign`), the cloud regions its keys
   may live in and a management URL. Capacity and blast radius are managed by how many tenants a cell hosts and how many
   cells run; a dedicated cell gives compliance isolation. A platform of one cell needs nothing else.
 - **The control-plane cell** is the cell that sets `Cell:IsControlPlane`. On a platform with a directory it is dedicated
@@ -440,8 +447,9 @@ anchor.
   tables, and the migrations connect as the schema owner. The two are separate secrets and the chart has no fallback
   from one to the other (`database.*`, `database.runtimeRole`, `migrations.database.*`).
 - **A tenant moves between cells of one region** through an encrypted export and import, with its identifier and issuer
-  unchanged ([ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
-  The [tenant move runbook](tenant-move.md) lists the stages, what moves and the DNS record of the tenant's hostname.
+  unchanged
+  ([ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)). The
+  [tenant move runbook](tenant-move.md) lists the stages, what moves and the DNS record of the tenant's hostname.
 - **Valkey is shared by cluster.** Every coordination key a cell writes lies in the keyspace of its coordination
   cluster, `Coordination:Host:Cluster`, so cells that share one Valkey keep to their own keys when each names its own
   cluster.
@@ -517,9 +525,10 @@ vCPU and 2 GB each), a 3-node 1 GB managed PostgreSQL, and Valkey in the cluster
 1. **Memory on the 2 GB nodes.** With one node lost or recycled during an LKE upgrade, about 4–4.5 GB is left for
    workloads, and these need about 4 GB of it: 3 identity replicas at 512 Mi, Traefik, Valkey with its replica and
    Sentinels, Flux, cert-manager, a Grafana agent on every node and the management console host.
-2. **Password hashing.** [PasswordHasherOptions](../src/NCode.Identity.OpenId.Accounts/Credentials/PasswordHasherOptions.cs)
-   and [Pbkdf2SecretVerifierOptions](../src/NCode.Identity.Secrets.Persistence/Options/Pbkdf2SecretVerifierOptions.cs)
-   use 600,000 PBKDF2 iterations, roughly 150–300 ms of CPU per check on a shared vCPU.
+2. **Password hashing.**
+   [PasswordHasherOptions](../src/NCode.Identity.OpenId.Accounts/Credentials/PasswordHasherOptions.cs) and
+   [Pbkdf2SecretVerifierOptions](../src/NCode.Identity.Secrets.Persistence/Options/Pbkdf2SecretVerifierOptions.cs) use
+   600,000 PBKDF2 iterations, roughly 150–300 ms of CPU per check on a shared vCPU.
    [SecretVerificationGateOptions](../src/NCode.Identity.Secrets.Persistence/Options/SecretVerificationGateOptions.cs)
    runs `ProcessorCount / 2` client-secret checks at once — one per replica on 1-vCPU nodes — queues up to 16 more for
    at most 2 s each, and refuses the rest. A burst of 20–30 simultaneous logins (a class, a shift change, a customer's
@@ -683,11 +692,11 @@ Verified against Traefik v3.7 documentation and source:
 - **Spoofing protection.** Traefik deletes incoming `X-Forwarded-Tls-Client-Cert(-Info)` headers (and their underscore
   variants) from untrusted remote addresses. Do **not** enable `forwardedHeaders.insecure`, and do not trust an L7 hop
   in front of Traefik; enable the entry point's header-alias protection.
-- **Client-auth modes.** TLS options are bound **per router / SNI** and evaluated at the handshake:
-  `RequestClientCert`, `RequireAnyClientCert` (no chain verification), `VerifyClientCertIfGiven`,
-  `RequireAndVerifyClientCert` (against `clientAuth.caFiles` / Kubernetes `secretNames`).
-- **Dynamic configuration.** TLS certificates, options, and stores are configurable **only** through the file provider
-  — or, in Kubernetes, through Secrets and the `TLSOption` CRD. The HTTP provider (default 5 s poll) covers routers,
+- **Client-auth modes.** TLS options are bound **per router / SNI** and evaluated at the handshake: `RequestClientCert`,
+  `RequireAnyClientCert` (no chain verification), `VerifyClientCertIfGiven`, `RequireAndVerifyClientCert` (against
+  `clientAuth.caFiles` / Kubernetes `secretNames`).
+- **Dynamic configuration.** TLS certificates, options, and stores are configurable **only** through the file provider —
+  or, in Kubernetes, through Secrets and the `TLSOption` CRD. The HTTP provider (default 5 s poll) covers routers,
   services, and middlewares, not TLS options.
 
 ### What the server does with the forwarded certificate
@@ -792,13 +801,13 @@ Decided in
 [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md);
 building it is [#132](https://github.com/NCodeGroup/Identity/issues/132).
 
-The Visual Studio Professional subscription includes a **$50/month Azure credit**. Its offer terms (verified
-2026-10-18) match the intended use — **dev, test, and conformance only**:
+The Visual Studio Professional subscription includes a **$50/month Azure credit**. Its offer terms (verified 2026-10-18)
+match the intended use — **dev, test, and conformance only**:
 
 - Individual dev/test use only; production requires a paid subscription. No financially backed SLA; capacity is
   best-effort; some regions/services may be restricted and quotas may be lower than paid subscriptions.
-- **Any VM / cloud-service instance running continuously for more than 120 hours may be suspended** — environments
-  must be **ephemeral** (create → test → destroy), not an always-on staging cluster.
+- **Any VM / cloud-service instance running continuously for more than 120 hours may be suspended** — environments must
+  be **ephemeral** (create → test → destroy), not an always-on staging cluster.
 - Spending cap: services stop when the month's credit is used up and resume when it refreshes. Keep the cap on.
 - Personal benefit, no pooling. Because it comes through work, confirm employer policy allows using it for this project.
 
@@ -850,10 +859,10 @@ VM prices exclude the OS managed disk (a few dollars per month, _(verify)_).
 The plain nightly [#124](https://github.com/NCodeGroup/Identity/issues/124) run needs no Azure at all — it runs in
 Docker on a GitHub-hosted runner.
 
-**Automation:** a `workflow_dispatch` / scheduled GitHub Actions job authenticates with **GitHub OIDC federation**
-(no stored secret) → `tofu apply` (azurerm) → deploy → run the suite / load test → upload results → `tofu destroy`
-in an `if: always()` step. Add a subscription budget alert, tag every resource with an expiry, and run a scheduled
-janitor that destroys anything older than a few hours — that also keeps every VM well under the 120-hour limit.
+**Automation:** a `workflow_dispatch` / scheduled GitHub Actions job authenticates with **GitHub OIDC federation** (no
+stored secret) → `tofu apply` (azurerm) → deploy → run the suite / load test → upload results → `tofu destroy` in an
+`if: always()` step. Add a subscription budget alert, tag every resource with an expiry, and run a scheduled janitor
+that destroys anything older than a few hours — that also keeps every VM well under the 120-hour limit.
 
 ## 9. IaC and delivery
 
@@ -869,9 +878,9 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
   OpenTofu, pinned by the infrastructure repository's `.opentofu-version`, encrypts state and plans client-side, because
   they contain connection strings and keys.
 - **Repository:** the public `NCodeGroup/identity-platform`, with the guardrails in
-  [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) — no secrets in Git (push protection,
-  `gitleaks`), no credentials for untrusted pull requests, no plans in public logs or artifacts, operator-specific values
-  in SSM.
+  [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) —
+  no secrets in Git (push protection, `gitleaks`), no credentials for untrusted pull requests, no plans in public logs
+  or artifacts, operator-specific values in SSM.
 - **Same artifacts as self-hosters**
   ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)): the
   host's Helm chart ships from the library repository as a signed OCI chart. `NCodeGroup/identity-platform` layers small
@@ -886,8 +895,8 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
   and an apply role trusted only for the protected `production` environment (required reviewers are free on public
   repositories). Vendor API tokens (Cloudflare, Akamai, …) are SSM `SecureString`s read through those roles; Azure also
   uses OIDC federation.
-- **Layering:** OpenTofu owns cloud resources (VMs or managed cluster, LB, firewall, managed DBs, DNS); in-cluster
-  state (Traefik, cert-manager, Valkey, CloudNativePG, the identity server) is reconciled by **Flux** from the same
+- **Layering:** OpenTofu owns cloud resources (VMs or managed cluster, LB, firewall, managed DBs, DNS); in-cluster state
+  (Traefik, cert-manager, Valkey, CloudNativePG, the identity server) is reconciled by **Flux** from the same
   repository, pulling signed images by digest from GHCR — so no deploy credential flows from the library repository.
 
 ## 10. Pre-launch considerations
@@ -957,15 +966,16 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 
 - **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Trivy), and signed images
   with SBOM / provenance via GitHub artifact attestations; deploy by signed digest only.
-- **Kubernetes:** Pod Security `restricted`, default-deny NetworkPolicies (only Traefik → app and app →
-  Postgres / Valkey / key vault), read-only root filesystems, the Kubernetes API reachable only from the pipeline, no
-  SSH.
+- **Kubernetes:** Pod Security `restricted`, default-deny NetworkPolicies (only Traefik → app and app → Postgres /
+  Valkey / key vault), read-only root filesystems, the Kubernetes API reachable only from the pipeline, no SSH.
 - **Management surfaces:** the console host `manage.` sits behind an IP allow-list in addition to OAuth, and the
   management API at `/api` on `auth.` authenticates only access tokens the control-plane tenant issued
-  ([ADR-1191](decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)), and the console calls it with a DPoP-bound token
+  ([ADR-1191](decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)),
+  and the console calls it with a DPoP-bound token
   ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
 - **Accounts:** passkeys / hardware 2FA on every vendor account (Porkbun, Cloudflare, Akamai, OCI, AWS, GitHub, GitLab,
-  npm, Spaceship, Azure, Grafana), least-privilege API tokens, recovery codes stored offline, and a second trusted admin.
+  npm, Spaceship, Azure, Grafana), least-privilege API tokens, recovery codes stored offline, and a second trusted
+  admin.
 - **Web:** HSTS with `includeSubDomains` on every domain. `ncodeid.net` is preloaded once every host serves HTTPS (the
   platform's ingress serves its apex redirect and the preload header); `ncodeid.com` is not preloaded, because
   third-party hosts (the status page and the site host) serve its subdomains. An RFC 9116 `/.well-known/security.txt`
@@ -1014,7 +1024,8 @@ its OpenTofu state, its backups and the KMS root keys of production and the lab 
   [#177](https://github.com/NCodeGroup/Identity/issues/177)), and remote signing stays in-region.
 - **Compliance inheritance.** AWS's SOC 2, ISO 27001, PCI DSS and HIPAA-eligible services, and GovCloud for FedRAMP
   buyers, shorten the platform's own SOC 2 work (issue [#844](https://github.com/NCodeGroup/Identity/issues/844)).
-- **Regions for residency.** Regional and sovereign cells ([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md))
+- **Regions for residency.** Regional and sovereign cells
+  ([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md))
   can be placed in AWS regions worldwide.
 - **Enterprise procurement and connectivity.** An AWS Marketplace listing lets enterprises buy against their committed
   AWS spend, and PrivateLink gives a dedicated cell private connectivity to a customer's VPC.
@@ -1038,9 +1049,10 @@ the AWS pricing pages)_:
 That is about 1.5× Akamai's $155 with its HA control plane, before traffic. Traffic widens it: internet egress is
 $0.09/GB past 100 GB a month, against Akamai's pooled terabytes, and traffic between zones costs $0.01/GB each way.
 One-year Savings Plans and RDS reservations take about 30% off compute and the database. The images are already built
-for arm64 ([ADR-1248](decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
-so the cheaper Graviton instances need no work. Startup programs such as AWS Activate offer credits _(verify the
-current amounts)_.
+for arm64
+([ADR-1248](decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
+so the cheaper Graviton instances need no work. Startup programs such as AWS Activate offer credits _(verify the current
+amounts)_.
 
 ### Spot capacity
 
@@ -1057,8 +1069,8 @@ once.
   the committed load alone, plus everything stateful or singular: Valkey (or use ElastiCache), Flux and cert-manager.
   Spot adds headroom and burst capacity on top. Losing every spot node at once then costs headroom, not availability.
 - **Diversify.** Many instance types (several Graviton families and sizes) across three zones, with the
-  price-capacity-optimized allocation strategy, so one reclaim touches a fraction of the nodes. Karpenter does this
-  and handles the interruption notice; an EKS managed node group with several types and capacity rebalancing works too.
+  price-capacity-optimized allocation strategy, so one reclaim touches a fraction of the nodes. Karpenter does this and
+  handles the interruption notice; an EKS managed node group with several types and capacity rebalancing works too.
 - **Drain within the notice.** The notice, through Karpenter or the AWS Node Termination Handler, cordons the node and
   evicts its pods. The chart's 10-second pre-stop wait and 45-second grace period
   ([values.yaml](../charts/ncode-identity-host/values.yaml)) fit inside two minutes. On stop the usage flush runs once
@@ -1068,11 +1080,11 @@ once.
   delay well under two minutes, the NLB stops sending to a draining pod before it exits.
 - **Spread and budget.** Topology spread over zones and nodes, and a pod disruption budget, so no reclaim takes a cell
   below its replica count.
-- **Never on spot:** the database (RDS has no spot option anyway), the Kubernetes control plane, and anything whose
-  loss loses data.
+- **Never on spot:** the database (RDS has no spot option anyway), the Kubernetes control plane, and anything whose loss
+  loses data.
 
-**What it saves at the entry size is small.** Spot discounts only the worker nodes. EKS, RDS, the load balancer and
-the IP addresses are most of the bill, and the on-demand floor stays. Two on-demand plus two spot nodes instead of four
+**What it saves at the entry size is small.** Spot discounts only the worker nodes. EKS, RDS, the load balancer and the
+IP addresses are most of the bill, and the on-demand floor stays. Two on-demand plus two spot nodes instead of four
 on-demand saves about $15–30 a month, so EKS with spot comes to about **$185–235**. The saving grows with the cluster:
 once worker nodes are most of the bill, spot for the headroom above the floor cuts compute by roughly half.
 
@@ -1083,8 +1095,8 @@ Fargate Spot is not offered on EKS.
 ### Savings Plans and reservations
 
 Savings Plans trade a commitment to a steady amount of spend, in dollars per hour, for a lower rate on the usage that
-commitment covers. Usage above it is billed on demand, and the commitment is billed whether or not it is used. Rates
-are AWS's _(verify the current percentages in the console's purchase recommendations)_:
+commitment covers. Usage above it is billed on demand, and the commitment is billed whether or not it is used. Rates are
+AWS's _(verify the current percentages in the console's purchase recommendations)_:
 
 | Plan | Covers | Term and payment | Typical discount |
 |---|---|---|---|
@@ -1094,8 +1106,8 @@ are AWS's _(verify the current percentages in the console's purchase recommendat
 | RDS Reserved Instances | One instance class and engine in one region | 1 or 3 years | ~30–40% for 1 year _(verify)_; can't overlap a Database Savings Plan on the same usage |
 
 **What no plan discounts:** the EKS control plane fee, spot capacity, load balancers, public IPv4 addresses, NAT
-gateways, data transfer and CloudWatch. At the entry size those are about half of the bill, so commitments cut the
-total by roughly 15–25%, not by the headline percentage.
+gateways, data transfer and CloudWatch. At the entry size those are about half of the bill, so commitments cut the total
+by roughly 15–25%, not by the headline percentage.
 
 **How to commit safely:**
 
@@ -1146,8 +1158,8 @@ one included, gets a cluster of its own, with no shared control plane between ce
 What ECS asks in return:
 
 - **A second deployment shape.** The platform runs only the artifacts it publishes for self-hosters
-  ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)). The image
-  is the same; the Helm chart is not used, so task definitions, services and the migration step live as OpenTofu
+  ([ADR-1133](decisions/1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)). The
+  image is the same; the Helm chart is not used, so task definitions, services and the migration step live as OpenTofu
   modules in `NCodeGroup/identity-platform`. That needs a decision, recorded as an ADR.
 - **Migrations before the rollout**
   ([ADR-1180](decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)) become
@@ -1196,19 +1208,20 @@ move is gradual:
    AWS keeps the state, backups and root key.
 2. **Place the first cells on AWS when a customer needs it:** a dedicated cluster or a dedicated cell that asks for AWS,
    several availability zones, PrivateLink or Marketplace billing ([§12](#12-shared-and-dedicated-cells)).
-3. **Move the paid shared cell to AWS** when the paid plans need several availability zones or a higher SLA is sold,
-   and its cost is affordable.
+3. **Move the paid shared cell to AWS** when the paid plans need several availability zones or a higher SLA is sold, and
+   its cost is affordable.
 4. **Keep the free and cheapest plans on the cheapest vendor** for as long as it serves them well.
 
 A cell moves between vendors by moving its database, unlike a move between clusters at one vendor: a new cell on AWS
-takes its tenants through the export and import of [ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)
-([tenant-move.md](tenant-move.md)), or the database moves by PostgreSQL logical replication with a short cutover. Washington, DC and `us-east-1` share a
-metro, so customers see no change in latency.
+takes its tenants through the export and import of
+[ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)
+([tenant-move.md](tenant-move.md)), or the database moves by PostgreSQL logical replication with a short cutover.
+Washington, DC and `us-east-1` share a metro, so customers see no change in latency.
 
 ## 12. Shared and dedicated cells
 
-The free and entry plans share infrastructure, the way shared VM hosting does. A customer who needs dedicated,
-isolated, guaranteed capacity gets a **dedicated cell**, never a reserved slice of a shared one.
+The free and entry plans share infrastructure, the way shared VM hosting does. A customer who needs dedicated, isolated,
+guaranteed capacity gets a **dedicated cell**, never a reserved slice of a shared one.
 
 Cells are decided in
 [ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
@@ -1219,12 +1232,12 @@ and the automation that provisions and runs them is [#845](https://github.com/NC
 ### The cell and its placement
 
 - **The cell** is a software deployment, defined by the cell architecture of
-  [ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): one complete, independent deployment — one release with its
-  own PostgreSQL database, its own Valkey and its own KMS root key, plus its own backups, telemetry and outbound mail
-  and SMS, all in one region. Inside a cell, tenant isolation fails closed (the EF query filter and PostgreSQL
-  row-level security), and a personal-data-free global directory knows which cell holds each team and tenant. Cells
-  come in three kinds: **shared regional** (many customers), **dedicated** (one customer) and **sovereign** (a separate
-  cloud account or operator).
+  [ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  one complete, independent deployment — one release with its own PostgreSQL database, its own Valkey and its own KMS
+  root key, plus its own backups, telemetry and outbound mail and SMS, all in one region. Inside a cell, tenant
+  isolation fails closed (the EF query filter and PostgreSQL row-level security), and a personal-data-free global
+  directory knows which cell holds each team and tenant. Cells come in three kinds: **shared regional** (many
+  customers), **dedicated** (one customer) and **sovereign** (a separate cloud account or operator).
 - **Placement** is where a cell runs: which cluster, which node pool, which datacenter and which cloud account. It is a
   platform choice, made in `NCodeGroup/identity-platform`.
 
@@ -1286,7 +1299,8 @@ Why split once the paying base grows, rather than at launch:
 Moving a cell from cluster A to cluster B in the same datacenter changes no tenant: the cell's managed PostgreSQL stays
 where it is, its release is deployed on cluster B against the same database, its Valkey starts empty (it holds only
 expiring state), and its DNS records are pointed at cluster B's load balancer. Its tenants keep their issuers. A move to
-another region is a new tenant, because residency is chosen when a tenant is created ([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
+another region is a new tenant, because residency is chosen when a tenant is created
+([ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)).
 
 ### The cluster that hosts paid cells
 
@@ -1298,10 +1312,9 @@ availability and a plan for scale from the day it is created. From Akamai's docu
 
 **Availability.**
 
-- **The default LKE control plane is a single replica of each component**, on control-plane resources shared with
-  other Akamai customers. The **HA control plane** ($60/month per cluster, depending on region) runs etcd and the API
-  server as three replicas and the other components as two, on separate infrastructure, and Akamai guarantees
-  **99.9%** for it.
+- **The default LKE control plane is a single replica of each component**, on control-plane resources shared with other
+  Akamai customers. The **HA control plane** ($60/month per cluster, depending on region) runs etcd and the API server
+  as three replicas and the other components as two, on separate infrastructure, and Akamai guarantees **99.9%** for it.
 - **Enabling HA on an existing cluster replaces every node and can't be undone,** so a cluster that hosts paid cells is
   created with it.
 - **The control plane is not in the request path.** If it fails, running pods keep serving; what stops is change and
@@ -1355,13 +1368,14 @@ It isolates the customer's **backend services and compute**, but not the **clust
 
 **The chart already supports the placement.** [values.yaml](../charts/ncode-identity-host/values.yaml) exposes
 `resources`, `nodeSelector`, `tolerations`, `affinity`, `priorityClassName` and a pod disruption budget, for the server
-and for the management console. Pods whose requests equal their limits (Kubernetes' Guaranteed quality-of-service
-class) on tainted, dedicated-CPU nodes are as close to provisioned capacity as Kubernetes gets.
+and for the management console. Pods whose requests equal their limits (Kubernetes' Guaranteed quality-of-service class)
+on tainted, dedicated-CPU nodes are as close to provisioned capacity as Kubernetes gets.
 
-A **dedicated cluster** adds its own control plane and add-ons, its own Kubernetes version and maintenance windows,
-its own ingress by construction, and optionally its own datacenter or region (a separate failure domain, which also
-covers residency, [ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)) or its own cloud account (the sovereign
-cell).
+A **dedicated cluster** adds its own control plane and add-ons, its own Kubernetes version and maintenance windows, its
+own ingress by construction, and optionally its own datacenter or region (a separate failure domain, which also covers
+residency,
+[ADR-1495](decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md))
+or its own cloud account (the sovereign cell).
 
 ### Isolation by kind of cell
 
@@ -1373,7 +1387,8 @@ cell).
 | Sovereign cell | Physical | Dedicated | Its own cluster, cloud account and operator |
 
 Logical isolation inside a shared cell is what HIPAA, scoped PCI DSS, SOC 2 and ISO 27001 typically accept; residency,
-sovereignty and bank exit plans ask for a regional, sovereign or dedicated cell ([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+sovereignty and bank exit plans ask for a regional, sovereign or dedicated cell
+([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 
 ### Gaps for dedicated cells
 

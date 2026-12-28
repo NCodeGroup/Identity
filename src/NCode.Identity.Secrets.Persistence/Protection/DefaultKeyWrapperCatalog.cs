@@ -11,8 +11,7 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
 /// Provides the default implementation of <see cref="IKeyWrapperCatalog"/> over the registered
-/// <see cref="IKeyWrapper"/> instances. Providers are keyed ordinally by
-/// <see cref="IKeyWrapper.Name"/>.
+/// <see cref="IKeyWrapper"/> instances. Providers are keyed ordinally by <see cref="IKeyWrapper.Name"/>.
 /// </summary>
 /// <remarks>
 /// The constructor throws an <see cref="InvalidOperationException"/> when more than one registered provider has the
@@ -20,8 +19,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// <see cref="IReferencedKeyWrapper"/>, and when the configuration of the selected root key provider, or of a provider
 /// that owners may choose, is not usable, as <see cref="IKeyWrapper.GetConfigurationFailures"/> and
 /// <see cref="IReferencedKeyWrapper.GetReferenceConfigurationFailures"/> report. Only the selected providers are
-/// checked. An inconsistent registration or configuration therefore fails when the catalog
-/// is composed rather than when a key is wrapped.
+/// checked. An inconsistent registration or configuration therefore fails when the catalog is composed rather than when
+/// a key is wrapped.
 /// </remarks>
 // See ADR-1150, ADR-1235, ADR-1414 and project-template ADR-0106.
 internal class DefaultKeyWrapperCatalog : IKeyWrapperCatalog

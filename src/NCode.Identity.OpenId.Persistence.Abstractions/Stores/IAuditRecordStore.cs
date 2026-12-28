@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 
 /// <summary>
 /// Provides an abstraction for a store which persists <see cref="PersistedAuditRecord"/>: the audit history that an
-/// operator queries after the logs that also carry it have rotated. Audit records are not tenant-scoped data: a record is
-/// kept after its tenant is deleted, until its retention ends.
+/// operator queries after the logs that also carry it have rotated. Audit records are not tenant-scoped data: a record
+/// is kept after its tenant is deleted, until its retention ends.
 /// </summary>
 // See ADR-1303.
 [PublicAPI]
@@ -23,7 +23,8 @@ public interface IAuditRecordStore : IStore
     /// </summary>
     /// <param name="records">The records to add; it must not be empty.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records staged for addition.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records
+    /// staged for addition.</returns>
     ValueTask<int> AddAsync(
         IReadOnlyCollection<PersistedAuditRecord> records,
         CancellationToken cancellationToken
@@ -36,7 +37,8 @@ public interface IAuditRecordStore : IStore
     /// <param name="filter">The tenant and the criteria the records must match.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the cursor for the next page.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
     ValueTask<PagedResult<PersistedAuditRecord>> GetPageAsync(
         AuditRecordFilter filter,
         PageRequest page,
@@ -63,13 +65,14 @@ public interface IAuditRecordStore : IStore
     /// before <paramref name="time"/>, the end of the records' retention.
     /// </summary>
     /// <remarks>
-    /// A caller prunes by repeating the removal, each time in a new unit of work, until fewer records than the limit are
-    /// removed.
+    /// A caller prunes by repeating the removal, each time in a new unit of work, until fewer records than the limit
+    /// are removed.
     /// </remarks>
     /// <param name="time">The earliest event time to keep.</param>
     /// <param name="limit">The greatest number of records to remove; it must be at least one.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records staged for removal.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records
+    /// staged for removal.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is less than one.</exception>
     ValueTask<int> RemoveBeforeAsync(
         DateTimeOffset time,

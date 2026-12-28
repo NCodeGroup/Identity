@@ -6,8 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// The local path prefixes of the remote APIs mapped in code, which serve every frontend, so two of them never
-/// overlap.
+/// The local path prefixes of the remote APIs mapped in code, which serve every frontend, so two of them never overlap.
 /// </summary>
 internal sealed class BffRemoteApiRegistry
 {

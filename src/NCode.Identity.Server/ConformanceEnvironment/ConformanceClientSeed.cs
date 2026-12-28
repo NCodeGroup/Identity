@@ -7,12 +7,11 @@ using NCode.Identity.OpenId;
 namespace NCode.Identity.Server.ConformanceEnvironment;
 
 /// <summary>
-/// Describes a single <strong>conformance-only</strong> confidential client to seed: its credential —
-/// a <c>Base64Url</c>-encoded secret, the public keys of a JSON Web Key Set, or both — and the exact-match redirect
-/// URIs, grant types, token-endpoint authentication method, PKCE code-challenge methods, and security profiles it
-/// registers. The client id is its key in <see cref="ConformanceSeedOptions.Clients"/>. The scopes it may request
-/// are not part of the seed: they
-/// come from the tenant's resource servers, and the OpenID Connect scopes are available to every client.
+/// Describes a single <strong>conformance-only</strong> confidential client to seed: its credential — a
+/// <c>Base64Url</c>-encoded secret, the public keys of a JSON Web Key Set, or both — and the exact-match redirect URIs,
+/// grant types, token-endpoint authentication method, PKCE code-challenge methods, and security profiles it registers.
+/// The client id is its key in <see cref="ConformanceSeedOptions.Clients"/>. The scopes it may request are not part of
+/// the seed: they come from the tenant's resource servers, and the OpenID Connect scopes are available to every client.
 /// </summary>
 /// <remarks>
 /// The list options start empty and their defaults apply only when none are configured, because the configuration
@@ -23,9 +22,9 @@ public sealed class ConformanceClientSeed
 {
     /// <summary>
     /// Gets or sets the client secret, supplied <c>Base64Url</c>-encoded (not plaintext) so a raw process-memory
-    /// snapshot does not expose it directly. The decoded bytes are the credential the conformance suite presents.
-    /// A client with neither a secret nor <see cref="Jwks"/> is skipped. The secret is a credential, so it comes from
-    /// a source outside the repository, such as an environment variable, and never from a committed file.
+    /// snapshot does not expose it directly. The decoded bytes are the credential the conformance suite presents. A
+    /// client with neither a secret nor <see cref="Jwks"/> is skipped. The secret is a credential, so it comes from a
+    /// source outside the repository, such as an environment variable, and never from a committed file.
     /// </summary>
     public string? ClientSecret { get; set; }
 
@@ -58,8 +57,8 @@ public sealed class ConformanceClientSeed
         OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic;
 
     /// <summary>
-    /// Gets or sets the PKCE code-challenge methods this client supports. When none are configured, the client uses
-    /// the methods the server supports, which are <c>S256</c> by default.
+    /// Gets or sets the PKCE code-challenge methods this client supports. When none are configured, the client uses the
+    /// methods the server supports, which are <c>S256</c> by default.
     /// </summary>
     public string[] CodeChallengeMethods { get; set; } = [];
 

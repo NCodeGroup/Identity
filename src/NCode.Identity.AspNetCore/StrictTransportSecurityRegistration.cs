@@ -77,8 +77,8 @@ public static class StrictTransportSecurityRegistration
                 StrictTransportSecurityOptions.DefaultSectionName
             );
 
-            // ValidateOnStart materializes the options as the host starts, so a policy that cannot be honored stops
-            // the host before it accepts traffic (ADR-1137).
+            // ValidateOnStart materializes the options as the host starts, so a policy that cannot be honored stops the
+            // host before it accepts traffic (ADR-1137).
             serviceCollection.AddStrictOptions<StrictTransportSecurityOptions>(section);
             serviceCollection.AddOptionsValidator<
                 StrictTransportSecurityOptions,

@@ -15,8 +15,8 @@ internal static class ProxyClientCertificateTestCertificates
     internal const string ServerAuthenticationOid = "1.3.6.1.5.5.7.3.1";
 
     /// <summary>
-    /// A self-signed certificate authority with the given subject, valid from a year before <paramref name="now"/>
-    /// for two years.
+    /// A self-signed certificate authority with the given subject, valid from a year before <paramref name="now"/> for
+    /// two years.
     /// </summary>
     internal static X509Certificate2 CreateCertificateAuthority(string subject, DateTimeOffset now)
     {
@@ -89,8 +89,9 @@ internal static class ProxyClientCertificateTestCertificates
 
     /// <summary>
     /// A leaf certificate signed by <paramref name="issuer"/> with the given subject, extended key usages and validity
-    /// period, which need not lie inside the issuer's. A <c>null</c> <paramref name="usages"/> adds no extended key usage extension, and a non-<c>null</c>
-    /// <paramref name="caIssuersUrl"/> adds an authority information access extension that names it.
+    /// period, which need not lie inside the issuer's. A <c>null</c> <paramref name="usages"/> adds no extended key
+    /// usage extension, and a non-<c>null</c> <paramref name="caIssuersUrl"/> adds an authority information access
+    /// extension that names it.
     /// </summary>
     internal static X509Certificate2 CreateLeaf(
         X509Certificate2 issuer,

@@ -9,8 +9,9 @@ namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
 /// Contains the metadata of a shared secret (for example an OAuth <c>client_secret</c>) that
-/// <see cref="ISecretGenerator"/> stores as a new <see cref="PersistedSecret"/>, whether the server generates the secret
-/// or a caller supplies it. A shared secret is always a <c>symmetric</c> secret whose size is that of its UTF-8 octets.
+/// <see cref="ISecretGenerator"/> stores as a new <see cref="PersistedSecret"/>, whether the server generates the
+/// secret or a caller supplies it. A shared secret is always a <c>symmetric</c> secret whose size is that of its UTF-8
+/// octets.
 /// </summary>
 // See ADR-1391.
 [PublicAPI]
@@ -23,8 +24,8 @@ public sealed class SharedSecretRequest
     public required string SecretId { get; init; }
 
     /// <summary>
-    /// Gets the intended use for the secret, or <c>null</c> for any compatible use.
-    /// See <c>SecretKeyUses</c> for possible values.
+    /// Gets the intended use for the secret, or <c>null</c> for any compatible use. See <c>SecretKeyUses</c> for
+    /// possible values.
     /// </summary>
     public string? Use { get; init; }
 

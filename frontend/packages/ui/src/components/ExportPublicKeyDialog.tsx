@@ -46,10 +46,10 @@ function downloadText(filename: string, content: string, mime: string): void {
 }
 
 /**
- * Stateless public-key export dialog for an asymmetric secret. The public key is read on demand from the
- * server's `/public-key` sub-resource (never private material) and shown in two representations: a JSON Web
- * Key (JWK, the same shape the JWKS endpoint publishes) and a `SubjectPublicKeyInfo` PEM. Each offers copy and
- * download affordances. Holds only transient "copied" feedback; the container owns the open flag and fetch.
+ * Stateless public-key export dialog for an asymmetric secret. The public key is read on demand from the server's
+ * `/public-key` sub-resource (never private material) and shown in two representations: a JSON Web Key (JWK, the same
+ * shape the JWKS endpoint publishes) and a `SubjectPublicKeyInfo` PEM. Each offers copy and download affordances. Holds
+ * only transient "copied" feedback; the container owns the open flag and fetch.
  */
 export function ExportPublicKeyDialog({
   open,

@@ -4,7 +4,8 @@
 namespace NCode.Identity.OpenId.Messages;
 
 /// <summary>
-/// Provides an abstraction for selecting the appropriate <see cref="IOpenIdMessageFactory"/> for a given type discriminator.
+/// Provides an abstraction for selecting the appropriate <see cref="IOpenIdMessageFactory"/> for a given type
+/// discriminator.
 /// </summary>
 public interface IOpenIdMessageFactorySelector
 {

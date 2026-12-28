@@ -116,12 +116,14 @@ public static partial class OpenIdProtocol
         public const string Interval = "interval";
 
         /// <summary>
-        /// Contains the name of <c>verification_uri</c> parameter (the end-user verification URI on the authorization server).
+        /// Contains the name of <c>verification_uri</c> parameter (the end-user verification URI on the authorization
+        /// server).
         /// </summary>
         public const string VerificationUri = "verification_uri";
 
         /// <summary>
-        /// Contains the name of <c>verification_uri_complete</c> parameter (the verification URI that includes the <c>user_code</c>).
+        /// Contains the name of <c>verification_uri_complete</c> parameter (the verification URI that includes the
+        /// <c>user_code</c>).
         /// </summary>
         public const string VerificationUriComplete = "verification_uri_complete";
 
@@ -270,8 +272,8 @@ public static partial class OpenIdProtocol
         public const string RefreshToken = "refresh_token";
 
         /// <summary>
-        /// Contains the name of the de-facto <c>refresh_token_expires_in</c> token response member: the number of seconds
-        /// until the refresh token's rotation family expires, however often its tokens are used or rotated.
+        /// Contains the name of the de-facto <c>refresh_token_expires_in</c> token response member: the number of
+        /// seconds until the refresh token's rotation family expires, however often its tokens are used or rotated.
         /// </summary>
         public const string RefreshTokenExpiresIn = "refresh_token_expires_in";
 
@@ -286,8 +288,8 @@ public static partial class OpenIdProtocol
         public const string Request = "request";
 
         /// <summary>
-        /// Contains the name of the <c>response</c> parameter: the JWT that carries a JWT-secured authorization response
-        /// (JARM §2.3).
+        /// Contains the name of the <c>response</c> parameter: the JWT that carries a JWT-secured authorization
+        /// response (JARM §2.3).
         /// </summary>
         public const string Response = "response";
 

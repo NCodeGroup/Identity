@@ -10,6 +10,7 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
 /// its pending device authorization request (RFC 8628), so the verification endpoint can resolve the request from the
 /// <c>user_code</c> alone.
 /// </summary>
-/// <param name="DeviceCode">The <c>device_code</c> of the device authorization request this <c>user_code</c> maps to.</param>
+/// <param name="DeviceCode">The <c>device_code</c> of the device authorization request this <c>user_code</c> maps
+/// to.</param>
 [PublicAPI]
 public readonly record struct DeviceUserCodeGrant(string DeviceCode);

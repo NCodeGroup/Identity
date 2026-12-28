@@ -21,16 +21,16 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 public interface IInteractiveCredentialVerifier
 {
     /// <summary>
-    /// Verifies the submitted username/password within the resolved OpenID request environment and, on success,
-    /// builds the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads.
+    /// Verifies the submitted username/password within the resolved OpenID request environment and, on success, builds
+    /// the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads.
     /// </summary>
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the credential lookup
     /// and supplies the subject/issuer claim configuration.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> the end user signs in through.</param>
     /// <param name="username">The submitted username.</param>
     /// <param name="password">The submitted password, which the caller owns and disposes.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the
-    /// asynchronous operation.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
     /// <returns>The authenticated <see cref="ClaimsPrincipal"/> when the credentials are valid; otherwise
     /// <see langword="null"/>.</returns>
     ValueTask<ClaimsPrincipal?> VerifyCredentialAsync(

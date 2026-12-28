@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Indicates that an entity supports the <see cref="Secret"/> navigation property
-/// and the <see cref="SecretId"/> foreign key.
+/// Indicates that an entity supports the <see cref="Secret"/> navigation property and the <see cref="SecretId"/>
+/// foreign key.
 /// </summary>
 [PublicAPI]
 public interface ISupportSecretEntity

@@ -36,8 +36,8 @@ public interface IEndSessionRequest : IOpenIdRequest
     string? State { get; set; }
 
     /// <summary>
-    /// Gets or sets the <c>ui_locales</c> parameter: the end-user's preferred languages for the user interface, as
-    /// BCP 47 language tags ordered by preference.
+    /// Gets or sets the <c>ui_locales</c> parameter: the end-user's preferred languages for the user interface, as BCP
+    /// 47 language tags ordered by preference.
     /// </summary>
     List<string>? UiLocales { get; set; }
 }

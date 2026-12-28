@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Authorization.Infrastructure;
 namespace NCode.Identity.OpenId.Management;
 
 /// <summary>
-/// Contains the <see cref="OperationAuthorizationRequirement"/> instances for the standard CRUD operations
-/// used by the OpenID management API endpoints.
+/// Contains the <see cref="OperationAuthorizationRequirement"/> instances for the standard CRUD operations used by the
+/// OpenID management API endpoints.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

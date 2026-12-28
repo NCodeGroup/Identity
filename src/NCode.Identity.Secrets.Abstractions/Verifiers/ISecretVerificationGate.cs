@@ -10,8 +10,8 @@ namespace NCode.Identity.Secrets.Verifiers;
 /// process whose <see cref="SecretVerifier.HasWorkFactor"/> is set, whatever its scheme: at most a fixed number run at
 /// once, at most a fixed number wait for a turn, and a waiter gives up after a fixed time. A verification that finds
 /// the queue full or waits too long is not run, and its verifier answers
-/// <see cref="SecretVerificationResult.Unavailable"/>, so a flood of presented secrets neither occupies every
-/// processor nor queues without bound.
+/// <see cref="SecretVerificationResult.Unavailable"/>, so a flood of presented secrets neither occupies every processor
+/// nor queues without bound.
 /// </summary>
 // See ADR-1391.
 [PublicAPI]

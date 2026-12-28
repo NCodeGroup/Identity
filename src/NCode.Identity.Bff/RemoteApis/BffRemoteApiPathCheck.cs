@@ -6,8 +6,8 @@ using NCode.Identity.Bff.Frontends;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// Keeps a remote API mapped in code, which serves every frontend, clear of each frontend's endpoints and
-/// configured remote APIs.
+/// Keeps a remote API mapped in code, which serves every frontend, clear of each frontend's endpoints and configured
+/// remote APIs.
 /// </summary>
 /// <param name="key">The name that failure messages use for the remote API.</param>
 /// <param name="path">The local path prefix of the remote API.</param>

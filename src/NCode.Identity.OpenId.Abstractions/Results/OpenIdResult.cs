@@ -12,10 +12,11 @@ namespace NCode.Identity.OpenId.Results;
 /// <summary>
 /// Provides an implementation of <see cref="IResult"/> that when executed, writes an <see cref="IOpenIdResponse"/> to
 /// the HTTP response. Execution is delegated to the registered <see cref="IResultExecutor{T}"/>, which content-
-/// negotiates the representation (the default JSON body, or an alternate such as an HTML error page when an
-/// interactive client requests it).
+/// negotiates the representation (the default JSON body, or an alternate such as an HTML error page when an interactive
+/// client requests it).
 /// </summary>
-/// <param name="response">The <see cref="IOpenIdResponse"/> that contains information about the <c>OAuth</c> or <c>OpenID Connect</c> operation.</param>
+/// <param name="response">The <see cref="IOpenIdResponse"/> that contains information about the <c>OAuth</c> or
+/// <c>OpenID Connect</c> operation.</param>
 [PublicAPI]
 public sealed class OpenIdResult<T>(T response) : IResult, IOpenIdResult
     where T : class, IOpenIdResponse

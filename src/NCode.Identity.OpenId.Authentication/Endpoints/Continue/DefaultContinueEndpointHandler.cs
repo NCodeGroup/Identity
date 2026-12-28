@@ -47,9 +47,9 @@ internal class DefaultContinueEndpointHandler(
     /// Continue a paused authorization flow.
     /// </summary>
     /// <remarks>
-    /// Resumes an authorization request that was interrupted for user interaction such as login or consent. The
-    /// paused flow is identified by the opaque <c>state</c> value issued when it was suspended. This is an internal
-    /// redirect target used by the authorization server, not a public protocol endpoint.
+    /// Resumes an authorization request that was interrupted for user interaction such as login or consent. The paused
+    /// flow is identified by the opaque <c>state</c> value issued when it was suspended. This is an internal redirect
+    /// target used by the authorization server, not a public protocol endpoint.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="state">The opaque value that identifies the paused authorization flow to resume.</param>

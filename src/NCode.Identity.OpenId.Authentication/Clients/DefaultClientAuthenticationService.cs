@@ -32,8 +32,8 @@ internal class DefaultClientAuthenticationService(
     ILogger<DefaultClientAuthenticationService> logger
 ) : IClientAuthenticationService
 {
-    // Per-request memoization key. The result is cached on the HttpContext so it is scoped to the current request;
-    // this service is a singleton, so an instance field would leak one request's result to every other request.
+    // Per-request memoization key. The result is cached on the HttpContext so it is scoped to the current request; this
+    // service is a singleton, so an instance field would leak one request's result to every other request.
     private static object CacheKey { get; } = new();
 
     private ImmutableArray<IClientAuthenticationHandler> Handlers { get; } =
@@ -62,9 +62,9 @@ internal class DefaultClientAuthenticationService(
 
         var authenticationResult = await AuthenticateCoreAsync(openIdContext, cancellationToken);
 
-        // Counted on the uncached path only, so a request that authenticates its client more than once counts once. Only
-        // a confidential client proves its identity; a public client is named by its client_id alone, so counting it
-        // would let anyone spend its allowance and refuse its real users.
+        // Counted on the uncached path only, so a request that authenticates its client more than once counts once.
+        // Only a confidential client proves its identity; a public client is named by its client_id alone, so counting
+        // it would let anyone spend its allowance and refuse its real users.
         if (authenticationResult.ConfidentialClient is { } client)
         {
             var rateLimitContext = new RateLimitContext
@@ -156,9 +156,9 @@ internal class DefaultClientAuthenticationService(
         );
     }
 
-    // Accepts the client only when the method it authenticated with is its registered token_endpoint_auth_method and its
-    // token_endpoint_auth_methods_supported ceiling permits that method, so a client never authenticates as a type it is
-    // not registered as (e.g. a confidential client presenting only its client_id).
+    // Accepts the client only when the method it authenticated with is its registered token_endpoint_auth_method and
+    // its token_endpoint_auth_methods_supported ceiling permits that method, so a client never authenticates as a type
+    // it is not registered as (e.g. a confidential client presenting only its client_id).
     private async ValueTask<ClientAuthenticationResult> EnforceRegisteredAuthenticationMethodAsync(
         OpenIdContext openIdContext,
         ClientAuthenticationResult result,

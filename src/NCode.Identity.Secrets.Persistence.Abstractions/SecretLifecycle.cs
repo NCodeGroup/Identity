@@ -23,8 +23,10 @@ public static class SecretLifecycle
     /// against the secret's creation and expiry.
     /// </summary>
     /// <param name="createdWhen">The instant the secret is created.</param>
-    /// <param name="activatesWhen">The instant the secret activates, or <c>null</c> for <paramref name="createdWhen"/>.</param>
-    /// <param name="retiresWhen">The instant the secret retires, or <c>null</c> for <paramref name="expiresWhen"/>.</param>
+    /// <param name="activatesWhen">The instant the secret activates, or <c>null</c> for
+    /// <paramref name="createdWhen"/>.</param>
+    /// <param name="retiresWhen">The instant the secret retires, or <c>null</c> for
+    /// <paramref name="expiresWhen"/>.</param>
     /// <param name="expiresWhen">The instant the secret expires.</param>
     /// <returns>The instants the secret activates and retires.</returns>
     /// <exception cref="ArgumentException">The instants are out of order.</exception>
@@ -46,15 +48,18 @@ public static class SecretLifecycle
             : throw new ArgumentException(error);
 
     /// <summary>
-    /// Resolves the instants a secret activates and retires from a request's optional values, as
-    /// <see cref="Resolve"/> does, and reports instead of throwing when they are out of order.
+    /// Resolves the instants a secret activates and retires from a request's optional values, as <see cref="Resolve"/>
+    /// does, and reports instead of throwing when they are out of order.
     /// </summary>
     /// <param name="createdWhen">The instant the secret is created.</param>
-    /// <param name="activatesWhen">The instant the secret activates, or <c>null</c> for <paramref name="createdWhen"/>.</param>
-    /// <param name="retiresWhen">The instant the secret retires, or <c>null</c> for <paramref name="expiresWhen"/>.</param>
+    /// <param name="activatesWhen">The instant the secret activates, or <c>null</c> for
+    /// <paramref name="createdWhen"/>.</param>
+    /// <param name="retiresWhen">The instant the secret retires, or <c>null</c> for
+    /// <paramref name="expiresWhen"/>.</param>
     /// <param name="expiresWhen">The instant the secret expires.</param>
     /// <param name="resolved">The instants the secret activates and retires, in order or not.</param>
-    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of order.</param>
+    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of
+    /// order.</param>
     /// <returns><c>true</c> when the instants are in order; otherwise, <c>false</c>.</returns>
     public static bool TryResolve(
         DateTimeOffset createdWhen,
@@ -78,10 +83,10 @@ public static class SecretLifecycle
 
     /// <summary>
     /// Resolves the instants a stored secret activates and retires from an update's optional values and checks their
-    /// order against the secret's creation and the new expiry. An instant the update omits keeps the stored one, and
-    /// a stored retirement later than the new expiry becomes the expiry, as a rotation that shortens a secret's
-    /// validity bounds its active window with it; a retired or upcoming secret therefore stays so unless the update
-    /// names the instant.
+    /// order against the secret's creation and the new expiry. An instant the update omits keeps the stored one, and a
+    /// stored retirement later than the new expiry becomes the expiry, as a rotation that shortens a secret's validity
+    /// bounds its active window with it; a retired or upcoming secret therefore stays so unless the update names the
+    /// instant.
     /// </summary>
     /// <param name="secret">The stored secret the update applies to.</param>
     /// <param name="activatesWhen">The instant the secret activates, or <c>null</c> for the stored one.</param>
@@ -117,7 +122,8 @@ public static class SecretLifecycle
     /// <paramref name="expiresWhen"/>.</param>
     /// <param name="expiresWhen">The instant the secret expires.</param>
     /// <param name="resolved">The instants the secret activates and retires, in order or not.</param>
-    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of order.</param>
+    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of
+    /// order.</param>
     /// <returns><c>true</c> when the instants are in order; otherwise, <c>false</c>.</returns>
     public static bool TryResolveUpdate(
         PersistedSecret secret,
@@ -152,7 +158,8 @@ public static class SecretLifecycle
     /// <param name="activatesWhen">The instant the secret activates.</param>
     /// <param name="retiresWhen">The instant the secret retires.</param>
     /// <param name="expiresWhen">The instant the secret expires.</param>
-    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of order.</param>
+    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of
+    /// order.</param>
     /// <returns><c>true</c> when the instants are in order; otherwise, <c>false</c>.</returns>
     public static bool TryValidate(
         DateTimeOffset createdWhen,
@@ -193,7 +200,8 @@ public static class SecretLifecycle
     /// them.
     /// </summary>
     /// <param name="secret">The <see cref="PersistedSecret"/> to check.</param>
-    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of order.</param>
+    /// <param name="error">When this method returns <c>false</c>, a message that names the instants out of
+    /// order.</param>
     /// <returns><c>true</c> when the instants are in order; otherwise, <c>false</c>.</returns>
     public static bool TryValidate(PersistedSecret secret, [NotNullWhen(false)] out string? error)
     {

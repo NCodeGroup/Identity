@@ -7,8 +7,7 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
 /// Describes a value that a client registers and that an effective setting does not permit, or a value that an
-/// effective setting requires and that the client does not register, as found by an
-/// <see cref="IClientCoherenceRule"/>.
+/// effective setting requires and that the client does not register, as found by an <see cref="IClientCoherenceRule"/>.
 /// </summary>
 /// <param name="SettingName">The name of the client setting that registers the value or that is required.</param>
 /// <param name="Value">The registered value that is not permitted, or empty when a required value is missing.</param>

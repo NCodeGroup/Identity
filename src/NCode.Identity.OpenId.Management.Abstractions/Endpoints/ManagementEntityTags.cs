@@ -8,8 +8,8 @@ using Microsoft.Net.Http.Headers;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// Holds the rules that every management route follows to send a concurrency token as an RFC 9110 entity tag and
-/// to compare the <c>If-Match</c> and <c>If-None-Match</c> request headers with it.
+/// Holds the rules that every management route follows to send a concurrency token as an RFC 9110 entity tag and to
+/// compare the <c>If-Match</c> and <c>If-None-Match</c> request headers with it.
 /// </summary>
 [PublicAPI]
 public static class ManagementEntityTags
@@ -35,14 +35,14 @@ public static class ManagementEntityTags
         new EntityTagHeaderValue($"\"{concurrencyToken}\"").Tag.ToString();
 
     /// <summary>
-    /// Determines whether an <c>If-None-Match</c> header names the current entity tag of a resource. The comparison
-    /// is weak, as RFC 9110 requires for <c>If-None-Match</c>, so a weak tag with the same value matches.
+    /// Determines whether an <c>If-None-Match</c> header names the current entity tag of a resource. The comparison is
+    /// weak, as RFC 9110 requires for <c>If-None-Match</c>, so a weak tag with the same value matches.
     /// </summary>
     /// <param name="ifNoneMatch">The value of the <c>If-None-Match</c> request header.</param>
     /// <param name="concurrencyToken">The current concurrency token of the resource.</param>
     /// <returns>
-    /// <see langword="true"/> when the header is <c>*</c> or lists the current entity tag; <see langword="false"/>
-    /// when the header is missing, empty, malformed or lists no matching tag.
+    /// <see langword="true"/> when the header is <c>*</c> or lists the current entity tag; <see langword="false"/> when
+    /// the header is missing, empty, malformed or lists no matching tag.
     /// </returns>
     public static bool MatchesIfNoneMatch(string? ifNoneMatch, string concurrencyToken)
     {
@@ -62,9 +62,9 @@ public static class ManagementEntityTags
     }
 
     /// <summary>
-    /// Compares an <c>If-Match</c> header with the current entity tag of a resource. The header is accepted when it
-    /// is absent or empty, is <c>*</c>, lists a strong entity tag that equals the current one under strong
-    /// comparison, or is a lone bare concurrency token that equals the current one. A weak entity tag never matches.
+    /// Compares an <c>If-Match</c> header with the current entity tag of a resource. The header is accepted when it is
+    /// absent or empty, is <c>*</c>, lists a strong entity tag that equals the current one under strong comparison, or
+    /// is a lone bare concurrency token that equals the current one. A weak entity tag never matches.
     /// </summary>
     /// <param name="ifMatch">The value of the <c>If-Match</c> request header.</param>
     /// <param name="concurrencyToken">The current concurrency token of the resource.</param>

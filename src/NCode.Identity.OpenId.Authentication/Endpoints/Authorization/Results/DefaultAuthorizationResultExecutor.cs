@@ -23,9 +23,8 @@ internal class DefaultAuthorizationResultExecutor : IResultExecutor<Authorizatio
         CancellationToken cancellationToken
     )
     {
-        // If an error occurred with an explicit HTTP status code,
-        // then return a JSON response with the corresponding status code
-        // instead of returning a redirect response.
+        // If an error occurred with an explicit HTTP status code, then return a JSON response with the corresponding
+        // status code instead of returning a redirect response.
         if (result.Error is { StatusCode: not null })
         {
             var httpResult = result.Error.AsHttpResult();

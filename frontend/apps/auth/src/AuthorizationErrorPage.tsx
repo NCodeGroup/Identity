@@ -15,8 +15,8 @@ export type AuthorizationErrorPageProps = {
 
 /**
  * The non-redirectable authorization error the host rendered at the protocol endpoint, redrawn by the bundle with the
- * host's stable automation contract: the element ids `authorization-error` (carrying the code in `data-error-code`)
- * and `authorization-error-description`.
+ * host's stable automation contract: the element ids `authorization-error` (carrying the code in `data-error-code`) and
+ * `authorization-error-description`.
  */
 export function AuthorizationErrorPage({ code, description }: AuthorizationErrorPageProps) {
   const messages = useMessages();

@@ -9,8 +9,8 @@ using NCode.Buffers;
 namespace NCode.Identity.OpenId.ClientCertificates;
 
 /// <summary>
-/// Parses the string representation of a distinguished name, as defined by RFC 4514, into relative distinguished
-/// names. It also accepts the quoted values of RFC 2253 and ignores whitespace around separators.
+/// Parses the string representation of a distinguished name, as defined by RFC 4514, into relative distinguished names.
+/// It also accepts the quoted values of RFC 2253 and ignores whitespace around separators.
 /// </summary>
 internal static class DistinguishedNameParser
 {

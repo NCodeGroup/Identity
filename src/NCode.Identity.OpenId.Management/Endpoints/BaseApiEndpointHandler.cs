@@ -62,13 +62,14 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
 
     /// <summary>
     /// Serializes an effective (merged) <see cref="IReadOnlySettingCollection"/> into a flat <see cref="JsonElement"/>
-    /// of setting name to formatted value, ordered by name for a stable dump and using the same value representation
-    /// as the discovery document. Only the settings that apply within the scope are included, so the preview shows what
+    /// of setting name to formatted value, ordered by name for a stable dump and using the same value representation as
+    /// the discovery document. Only the settings that apply within the scope are included, so the preview shows what
     /// governs that scope and omits what the runtime never reads there — a tenant-wide session setting in a client's
     /// preview, or a client setting in a resource server's.
     /// </summary>
     /// <param name="settings">The effective <see cref="IReadOnlySettingCollection"/> to serialize.</param>
-    /// <param name="scopes">The registered <see cref="ISettingScopeCollection"/> that decides where a setting applies.</param>
+    /// <param name="scopes">The registered <see cref="ISettingScopeCollection"/> that decides where a setting
+    /// applies.</param>
     /// <param name="scopeName">The name of the scope whose effective settings <paramref name="settings"/> are.</param>
     /// <returns>The serialized <see cref="JsonElement"/>.</returns>
     // See ADR-1149.
@@ -149,7 +150,8 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     /// tenant, team or platform change can report one error per client, so each setting lists at most
     /// <see cref="MaxErrorsPerSetting"/> errors and then counts the rest.
     /// </summary>
-    /// <param name="errors">The <see cref="SettingError"/> instances describing each setting that cannot be honored.</param>
+    /// <param name="errors">The <see cref="SettingError"/> instances describing each setting that cannot be
+    /// honored.</param>
     /// <returns>The <see cref="IResult"/> representing the validation failure.</returns>
     internal virtual IResult SettingsValidationProblem(IReadOnlyList<SettingError> errors)
     {
@@ -192,14 +194,15 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     }
 
     /// <summary>
-    /// Gets the refusal of a settings write that changes limits without <see cref="Operations.Update"/> authority at the
-    /// node above the one whose document carries them, or <c>null</c> when the write may proceed.
+    /// Gets the refusal of a settings write that changes limits without <see cref="Operations.Update"/> authority at
+    /// the node above the one whose document carries them, or <c>null</c> when the write may proceed.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="changedLimits">The names of the limits the write adds, changes or removes.</param>
     /// <param name="authorityAbove">The node above the one whose settings document carries the limits.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <c>403 Forbidden</c> result, or <c>null</c> when the write changes no limit or the caller may update <paramref name="authorityAbove"/>.</returns>
+    /// <returns>The <c>403 Forbidden</c> result, or <c>null</c> when the write changes no limit or the caller may
+    /// update <paramref name="authorityAbove"/>.</returns>
     // See ADR-1418.
     internal virtual async ValueTask<IResult?> GetLimitChangeRefusalOrDefaultAsync(
         HttpContext httpContext,
@@ -240,7 +243,8 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="node">The node whose settings document carries the limits.</param>
     /// <param name="limits">The names of the limits the document may carry.</param>
-    /// <param name="readNodeAboveAsync">A function that reads the node above <paramref name="node"/>, or returns <c>null</c> when not found.</param>
+    /// <param name="readNodeAboveAsync">A function that reads the node above <paramref name="node"/>, or returns
+    /// <c>null</c> when not found.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>An <see cref="IResult"/> representing the outcome of the request.</returns>
     // See ADR-1418.
@@ -308,7 +312,8 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     }
 
     /// <summary>
-    /// Maps a collection of <see cref="PersistedSecret"/> instances to their <see cref="SecretResource"/> representations.
+    /// Maps a collection of <see cref="PersistedSecret"/> instances to their <see cref="SecretResource"/>
+    /// representations.
     /// </summary>
     /// <param name="secrets">The collection of <see cref="PersistedSecret"/> instances to map.</param>
     /// <returns>The mapped read-only collection of <see cref="SecretResource"/> instances.</returns>
@@ -346,9 +351,9 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     }
 
     /// <summary>
-    /// Maps a single <see cref="PersistedSecret"/> instance to its <see cref="CreatedSecretResource"/>
-    /// representation, carrying the one-time unprotected key material to reveal. Used only by the
-    /// client-secret create path; every read path returns the material-free <see cref="SecretResource"/>.
+    /// Maps a single <see cref="PersistedSecret"/> instance to its <see cref="CreatedSecretResource"/> representation,
+    /// carrying the one-time unprotected key material to reveal. Used only by the client-secret create path; every read
+    /// path returns the material-free <see cref="SecretResource"/>.
     /// </summary>
     /// <param name="secret">The <see cref="PersistedSecret"/> instance to map.</param>
     /// <param name="secretMaterial">

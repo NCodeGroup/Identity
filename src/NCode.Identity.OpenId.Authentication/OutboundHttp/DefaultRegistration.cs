@@ -16,12 +16,13 @@ namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdAuthenticationLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdAuthenticationLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
-        /// Configures the outbound HTTP forgery guard, the capped response-body reader, and the one guarded client
-        /// with its timeouts and bounded retries.
+        /// Configures the outbound HTTP forgery guard, the capped response-body reader, and the one guarded client with
+        /// its timeouts and bounded retries.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddOutboundHttpServices()
@@ -52,12 +53,12 @@ internal static class DefaultRegistration
             serviceCollection.TryAddSingleton<GuardedResiliencePipelines>();
             serviceCollection.TryAddTransient<GuardedResilienceHandler>();
 
-            // This one client serves every fetch of, and delivery to, a caller-supplied URL (ADR-1315). Its
-            // connections are pinned away from private/loopback/link-local addresses and it never follows redirects,
-            // so a registered internal URL cannot turn the OP into a confused deputy; its handler bounds each attempt
-            // and the whole call with a Polly.Core pipeline (ADR-1385), and retries a failed attempt a bounded number
-            // of times. The pipeline is the only time bound, so the client's own timeout is switched off; its default
-            // of 100 seconds would silently cut a longer TotalTimeout.
+            // This one client serves every fetch of, and delivery to, a caller-supplied URL (ADR-1315). Its connections
+            // are pinned away from private/loopback/link-local addresses and it never follows redirects, so a
+            // registered internal URL cannot turn the OP into a confused deputy; its handler bounds each attempt and
+            // the whole call with a Polly.Core pipeline (ADR-1385), and retries a failed attempt a bounded number of
+            // times. The pipeline is the only time bound, so the client's own timeout is switched off; its default of
+            // 100 seconds would silently cut a longer TotalTimeout.
             serviceCollection
                 .AddHttpClient(GuardedHttpClient.Name)
                 .ConfigureHttpClient(static client => client.Timeout = Timeout.InfiniteTimeSpan)

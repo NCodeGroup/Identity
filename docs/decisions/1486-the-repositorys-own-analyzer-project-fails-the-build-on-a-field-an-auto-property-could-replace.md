@@ -13,9 +13,10 @@ alone keeps the rule. The forces:
 - **No existing gate can tell a field that must stay from one that need not.** `.editorconfig`, `BannedSymbols.txt` and
   a text gate cannot see whether the code uses a field by reference, so none of them can allow a field passed to
   `Interlocked` and report the one beside it.
-- **A field can be a contract.** [ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md)
-  keeps a benchmark input a field because the measured method takes it by `in`. `Fe448` reads its limbs as one span
-  through `Unsafe.As<Fe448, ulong>`, so the layout of its fields is a contract.
+- **A field can be a contract.**
+  [ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md) keeps a benchmark
+  input a field because the measured method takes it by `in`. `Fe448` reads its limbs as one span through
+  `Unsafe.As<Fe448, ulong>`, so the layout of its fields is a contract.
 - **A reference can sit far from the field.** A nested type passes an outer type's field by `ref`, and a mutable struct
   held in a field is mutated through it by a call or a write.
 - **Some fields come from a generator.** The Razor compiler declares a `@code` block's field in generated code and maps
@@ -34,9 +35,9 @@ with `NCID0001` on a field that a property could replace.**
    `AnalyzerReleases.*.md` files.
 2. **It builds against Roslyn 5.0.0.** `Microsoft.CodeAnalysis.CSharp` 5.0.0 is the version EF Core Design's
    `Microsoft.CodeAnalysis.CSharp.Workspaces` requires exactly under central transitive pinning. That Roslyn is older
-   than the Roslyn of every SDK `global.json` admits ([ADR-1493](1493-global-json-requires-the-newest-net-sdk-release-past-the-cooldown.md)),
-   so every admitted SDK loads the analyzer. Dependabot ignores the minor and major updates of the package, because it
-   moves with EF Core Design.
+   than the Roslyn of every SDK `global.json` admits
+   ([ADR-1493](1493-global-json-requires-the-newest-net-sdk-release-past-the-cooldown.md)), so every admitted SDK loads
+   the analyzer. Dependabot ignores the minor and major updates of the package, because it moves with EF Core Design.
 3. **`NCID0001` is an error, on by default.** Its category is Design and it carries the `CompilationEnd` tag. It has no
    code fix, and nothing suppresses it: not `#pragma warning disable`, not `[SuppressMessage]`, not an `.editorconfig`
    severity.

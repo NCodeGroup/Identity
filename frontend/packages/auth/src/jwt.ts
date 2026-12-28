@@ -13,8 +13,8 @@ function base64UrlDecode(segment: string): string {
 }
 
 /**
- * Decodes (does **not** verify) the claims of a JWT, so the Playground can show what the OpenID
- * Provider issued; signature verification is the token consumer's responsibility.
+ * Decodes (does **not** verify) the claims of a JWT, so the Playground can show what the OpenID Provider issued;
+ * signature verification is the token consumer's responsibility.
  */
 export function decodeJwtClaims(token: string): Record<string, unknown> {
   const parts = token.split('.');

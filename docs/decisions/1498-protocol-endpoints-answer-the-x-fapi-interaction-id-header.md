@@ -12,9 +12,9 @@ that a client and a server use to correlate one call in both their logs. The Ope
 the header on a resource response (`CheckForFAPIInteractionIdInResourceResponse`), so a server that omits it fails the
 FAPI plans.
 
-- **An endpoint cannot be left out.** A client correlates every call it makes, whether it is a token request, a
-  userinfo request or a discovery request, and the suite checks the header on a resource response and on the
-  authorization server's responses alike.
+- **An endpoint cannot be left out.** A client correlates every call it makes, whether it is a token request, a userinfo
+  request or a discovery request, and the suite checks the header on a resource response and on the authorization
+  server's responses alike.
 - **The value is client input.** A client sends an arbitrary string, and a server that writes a header from it reaches
   its logs and every downstream system with that string.
 

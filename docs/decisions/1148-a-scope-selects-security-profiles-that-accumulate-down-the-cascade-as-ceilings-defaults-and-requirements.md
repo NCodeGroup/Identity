@@ -29,14 +29,15 @@ team or tenant mandates must hold for every scope below it, whichever profile it
 ## Decision
 
 **A scope selects security profiles through a list that accumulates down the cascade, and each selected profile
-contributes ceilings, defaults and requirements that every scope's settings pass through the same expansion to receive.**
+contributes ceilings, defaults and requirements that every scope's settings pass through the same expansion to
+receive.**
 
 ### Profiles and the catalog
 
 A profile is a registered `ISecurityProfile` with a `ProfileName`, its `Requirements`, `ApplyCeilingSettings` and
 `ApplyDefaultSettings`. The one registry is `ISecurityProfileCatalog`, implemented by `DefaultSecurityProfileCatalog`.
-The built-in profiles are `fapi2` (`Fapi2SecurityProfile`),
-`fapi1-advanced` ([ADR-1202](1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)) and
+The built-in profiles are `fapi2` (`Fapi2SecurityProfile`), `fapi1-advanced`
+([ADR-1202](1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)) and
 `production` ([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)); their names are
 in `OpenIdConstants.SecurityProfiles`.
 
@@ -91,7 +92,8 @@ and a failure names "a selected security profile" rather than one profile.
 Ceilings:
 
 - Every signing list, including DPoP's, is `PS256`, `ES256` and `Ed25519`. `Ed25519` takes effect with the EdDSA
-  package, and there is no polymorphic `EdDSA` ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)).
+  package, and there is no polymorphic `EdDSA`
+  ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)).
 - `token_endpoint_auth_methods_supported` is `private_key_jwt`, `tls_client_auth` and `self_signed_tls_client_auth`.
 - `response_types_supported` is `code`, and the PKCE methods are `S256`.
 - `require_pkce`, `require_pushed_authorization_requests`, `access_token_sender_constraint_required`
@@ -107,8 +109,7 @@ Defaults: the ID token, introspection and authorization response signatures are 
 Requirements:
 
 - `ConfidentialClientRequirement` answers `unauthorized_client` for a client whose method is `none`.
-- `IssuerOnlyAssertionAudienceRequirement` accepts only the issuer as a client assertion's audience (FAPI 2.0
-  §5.3.2.1).
+- `IssuerOnlyAssertionAudienceRequirement` accepts only the issuer as a client assertion's audience (FAPI 2.0 §5.3.2.1).
 - `IssuerOnlyRequestObjectAudienceRequirement` does the same for a request object.
 
 ### Rules that suit everyone apply to every client
@@ -126,10 +127,10 @@ What FAPI requires but is correct for any client is not gated on a profile:
   name cannot select two layered profiles.
 - **`Keep` as the cascade merge for the selection.** Rejected: a child's selection would never add to its parent's, and
   a client could not opt into a further profile.
-- **Evaluating every profile name seen anywhere in the cascade.** Rejected: a name a child merely mentions would
-  enforce a profile the effective selection does not contain.
-- **Author-chosen ceiling settings.** Rejected: a profile author could write a ceiling that does not bind, and the
-  order of profiles would decide the outcome.
+- **Evaluating every profile name seen anywhere in the cascade.** Rejected: a name a child merely mentions would enforce
+  a profile the effective selection does not contain.
+- **Author-chosen ceiling settings.** Rejected: a profile author could write a ceiling that does not bind, and the order
+  of profiles would decide the outcome.
 - **Merge-kind metadata on the ceiling.** Rejected: the descriptor already knows whether its merge is a lattice, so
   separate metadata can only disagree with it.
 - **Inferring the scope from the settings.** Rejected: the caller knows which scope it expands, and a guess would apply
@@ -144,9 +145,8 @@ What FAPI requires but is correct for any client is not gated on a profile:
 - **Expanding the configuration alone and laying it over the descriptor defaults.** Rejected: a ceiling would replace a
   computed `*_supported` list instead of narrowing it, and merging instead would stop a configured lifetime from
   exceeding its descriptor default.
-- **Closed requirement flags or `if (profile == "fapi2")`.** Rejected: a consumer or sibling package adds a profile
-  by registering it, so the requirement set stays open
-  ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+- **Closed requirement flags or `if (profile == "fapi2")`.** Rejected: a consumer or sibling package adds a profile by
+  registering it, so the requirement set stays open ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 - **Chosen: a registered profile whose selection accumulates, expanded identically at every scope into ceilings,
   defaults and open typed requirements.**
 
@@ -166,9 +166,10 @@ What FAPI requires but is correct for any client is not gated on a profile:
 
 - [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md): the profile names are the
   registered ones.
-- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md): the registered client-authentication
-  methods that the `fapi2` ceiling narrows.
-- [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the scopes a setting applies within.
+- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md): the
+  registered client-authentication methods that the `fapi2` ceiling narrows.
+- [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the scopes a
+  setting applies within.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): open vocabularies.
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
   the merge lattice.

@@ -164,18 +164,18 @@ Rendering fails, before anything is applied, when:
 - `tokenLifetime` is not a time span between `00:01:00` and `01:00:00`, with hours below 24 and minutes and seconds
   below 60;
 - `keys` names neither `pemSecret` nor a remote key, or two keys of the ring share an id, compared without case;
-- a remote key's `keyId` is not an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS
-  crypto key version name, as its `provider` says;
-- `controlPlane.clientJwks` is empty or is not a JSON Web Key Set, or `controlPlane.tenantId` is not a tenant
-  identifier of 1 to 63 lowercase letters, digits or hyphens;
+- a remote key's `keyId` is not an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto
+  key version name, as its `provider` says;
+- `controlPlane.clientJwks` is empty or is not a JSON Web Key Set, or `controlPlane.tenantId` is not a tenant identifier
+  of 1 to 63 lowercase letters, digits or hyphens;
 - `database.runtimeRole` is empty or is not a lower-case Postgres role name;
 - `replicaCount` is above 1 on the `in-process` coordination provider, `coordination.provider` is `resp` or `postgresql`
   and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
   `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take, or
   `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
-  `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets
-  both forms, or leaves a required key empty;
+  `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets both
+  forms, or leaves a required key empty;
 - an Ingress is enabled and `ingress.controller` is empty, or `httpRoute.enabled` is `true` and `httpRoute.parentRefs`
   is empty or there is no CA ConfigMap;
 - `azure.workloadIdentity` names only one of `tenantId` and `clientId`, or `google.workloadIdentityFederation.provider`

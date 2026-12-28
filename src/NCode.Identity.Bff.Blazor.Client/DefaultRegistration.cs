@@ -20,10 +20,9 @@ public static class DefaultRegistration
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Registers the services of the BFF's Blazor WebAssembly client: an
-        /// <see cref="AuthenticationStateProvider"/> seeded from the user document the server persisted, or from a
-        /// probe of the BFF's user endpoint, that follows the session, and the options that configure it. A
-        /// WebAssembly client never receives a token. The host adds
+        /// Registers the services of the BFF's Blazor WebAssembly client: an <see cref="AuthenticationStateProvider"/>
+        /// seeded from the user document the server persisted, or from a probe of the BFF's user endpoint, that follows
+        /// the session, and the options that configure it. A WebAssembly client never receives a token. The host adds
         /// <see cref="BffBlazorClientHttpClientBuilderExtensions.AddBffAntiforgeryHeader"/> to the
         /// <see cref="HttpClient"/> of each of its calls to the frontend's BFF APIs.
         /// </summary>

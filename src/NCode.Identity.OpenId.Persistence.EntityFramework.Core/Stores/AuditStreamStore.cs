@@ -157,8 +157,8 @@ internal sealed class AuditStreamStore(
         CancellationToken cancellationToken
     )
     {
-        // Only the state row and two identifiers leave the database: the delivery reads the state before each write, and
-        // the stream's configuration and signing secrets are of no use to it. See ADR-1534.
+        // Only the state row and two identifiers leave the database: the delivery reads the state before each write,
+        // and the stream's configuration and signing secrets are of no use to it. See ADR-1534.
         var row = await DbContext
             .AuditStreamStates.Where(entity => entity.AuditStream.StreamId == streamId)
             .Select(entity => new
@@ -352,8 +352,8 @@ internal sealed class AuditStreamStore(
         var utcStoredBefore = storedBefore.ToUniversalTime();
         var auditRecords = DbContext.AuditRecords;
 
-        // The tenant query filter applies, and the unscoped scope the caller opened makes it match every tenant.
-        // A stream is due only when its tenant has a record after the stream's position, in the order the stream page
+        // The tenant query filter applies, and the unscoped scope the caller opened makes it match every tenant. A
+        // stream is due only when its tenant has a record after the stream's position, in the order the stream page
         // reads (ADR-1534), so an idle stream is never due and costs no lease, unwrap or poll slot.
         var entities = await DbContext
             .AuditStreamStates.Where(entity =>

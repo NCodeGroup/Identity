@@ -13,12 +13,13 @@ namespace NCode.Identity.OpenId.Authentication.Persistence;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdAuthenticationLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdAuthenticationLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
-        /// Configures the persisted-grant service, its schema-versioned payload serializer, and the hosted service
-        /// that removes the grants that ended before their retention.
+        /// Configures the persisted-grant service, its schema-versioned payload serializer, and the hosted service that
+        /// removes the grants that ended before their retention.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddPersistenceServices()

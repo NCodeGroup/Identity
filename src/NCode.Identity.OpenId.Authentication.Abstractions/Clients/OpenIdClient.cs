@@ -11,7 +11,8 @@ using NCode.Secrets.Collections;
 namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
-/// Provides the configuration and details for an <c>OAuth</c> or <c>OpenID Connect</c> client that may be public or confidential.
+/// Provides the configuration and details for an <c>OAuth</c> or <c>OpenID Connect</c> client that may be public or
+/// confidential.
 /// </summary>
 [PublicAPI]
 public abstract class OpenIdClient
@@ -51,30 +52,31 @@ public abstract class OpenIdClient
     public abstract IReadOnlyCollection<string> RedirectUris { get; }
 
     /// <summary>
-    /// Gets the identifier of the resource server this client acts for, or <c>null</c> for an ordinary client. A
-    /// client bound to a resource server is that resource server's credential at the token introspection endpoint and
-    /// is accepted at no other endpoint.
+    /// Gets the identifier of the resource server this client acts for, or <c>null</c> for an ordinary client. A client
+    /// bound to a resource server is that resource server's credential at the token introspection endpoint and is
+    /// accepted at no other endpoint.
     /// </summary>
     public abstract string? ResourceServerId { get; }
 
     /// <summary>
-    /// Gets a <see cref="bool"/> value indicating whether the current request authenticated the client as a confidential
-    /// client. If <c>true</c>, the <see cref="ConfidentialClient"/> property will be non-null. A client authenticates only
-    /// with the client-authentication method it is registered to use, so wherever the client is authenticated this is
-    /// the type it is registered as; where it is only identified by its <c>client_id</c> (the authorization endpoint),
-    /// this is <c>false</c>.
+    /// Gets a <see cref="bool"/> value indicating whether the current request authenticated the client as a
+    /// confidential client. If <c>true</c>, the <see cref="ConfidentialClient"/> property will be non-null. A client
+    /// authenticates only with the client-authentication method it is registered to use, so wherever the client is
+    /// authenticated this is the type it is registered as; where it is only identified by its <c>client_id</c> (the
+    /// authorization endpoint), this is <c>false</c>.
     /// </summary>
     [MemberNotNullWhen(true, nameof(ConfidentialClient))]
     public abstract bool IsConfidential { get; }
 
     /// <summary>
-    /// Gets the <see cref="OpenIdConfidentialClient"/> for a client the current request authenticated as confidential, or
-    /// <c>null</c> otherwise.
+    /// Gets the <see cref="OpenIdConfidentialClient"/> for a client the current request authenticated as confidential,
+    /// or <c>null</c> otherwise.
     /// </summary>
     public abstract OpenIdConfidentialClient? ConfidentialClient { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.
+    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current
+    /// instance or operation.
     /// </summary>
     /// <remarks>
     /// The default client's bag is a child of its context's bag: it reads every value the context holds, and its own

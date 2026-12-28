@@ -9,17 +9,16 @@
 
 [project-template ADR-0122](project-template/0122-strict-transport-security-outside-development.md) sends
 `Strict-Transport-Security` on every response to a request that arrived over HTTPS, unless the host's environment is a
-local inner loop, from options bound strictly and validated when the host starts. The family keys that exception on
-the explicit `LocalDevelopment:Enabled` switch
+local inner loop, from options bound strictly and validated when the host starts. The family keys that exception on the
+explicit `LocalDevelopment:Enabled` switch
 ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)),
 never on the environment's name. It adds where the helpers live, how a host learns that a request arrived over HTTPS,
 and why the host sends the header itself.
 
 A host behind a TLS-terminating ingress sees plain HTTP to an internal address. Without trusted forwarded headers it
 reads the wrong scheme and host, and without the header a browser does not pin HTTPS for the host's origin. A host
-serves HTTPS only
-([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)), so every request arrives over
-HTTPS. Five facts shape the decision:
+serves HTTPS only ([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)), so every
+request arrives over HTTPS. Five facts shape the decision:
 
 - A host that terminates TLS itself, with no proxy in front of it, has no proxy to send the header. Behind a
   TLS-terminating proxy it sees HTTPS only through `X-Forwarded-Proto` from a proxy that `ForwardedHeaders` trusts.
@@ -43,28 +42,27 @@ includeSubDomains`.**
    `UseTrustedForwardedHeaders()` with `TrustedForwardedHeadersOptions`, bound from the `ForwardedHeaders` section
    (`KnownProxies`, `KnownNetworks`, `ForwardLimit`) and checked by `TrustedForwardedHeadersOptionsValidator`. It also
    holds `AddStrictTransportSecurity(configuration)` and `UseStrictTransportSecurity()` with
-   `StrictTransportSecurityOptions` (section `StrictTransportSecurity`) and
-   `StrictTransportSecurityOptionsValidator`. Both options types live in `NCode.Identity.AspNetCore.Options`, bind
-   strictly and validate when the host starts
+   `StrictTransportSecurityOptions` (section `StrictTransportSecurity`) and `StrictTransportSecurityOptionsValidator`.
+   Both options types live in `NCode.Identity.AspNetCore.Options`, bind strictly and validate when the host starts
    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
    `TrustedForwardedHeadersOptionsValidator` refuses a `KnownProxies` entry that is not an IP address, or an IPv4
    address not written as four decimal octets in canonical form, because the parser also accepts shorthand and octal
-   forms that denote another address. It refuses a `KnownNetworks` entry that is not CIDR notation whose address is
-   the network's first address, so the network trusted is the one written, and a `ForwardLimit` below 1, which
-   consults no forwarded entry.
-2. **Each host composes both.** The OP host and the management console host call `UseTrustedForwardedHeaders()` and
-   then `UseStrictTransportSecurity()` first in their pipelines, after the proxy-certificate check of
-   [ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md). `AddIdentityServer()` and `AddIdentityBff()` register
-   neither, because whether a proxy terminates TLS is the deployment's decision. A BFF host references
-   `NCode.Identity.AspNetCore` to do the same.
+   forms that denote another address. It refuses a `KnownNetworks` entry that is not CIDR notation whose address is the
+   network's first address, so the network trusted is the one written, and a `ForwardLimit` below 1, which consults no
+   forwarded entry.
+2. **Each host composes both.** The OP host and the management console host call `UseTrustedForwardedHeaders()` and then
+   `UseStrictTransportSecurity()` first in their pipelines, after the proxy-certificate check of
+   [ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md).
+   `AddIdentityServer()` and `AddIdentityBff()` register neither, because whether a proxy terminates TLS is the
+   deployment's decision. A BFF host references `NCode.Identity.AspNetCore` to do the same.
 3. **The header follows the template's defaults.** The header is
    `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every response to an HTTPS request unless
    `LocalDevelopment:Enabled` is set, which is every response in a deployment. The HTTPS redirect that pairs with the
    header is added only when `LocalDevelopment:Enabled` is set (`UseLocalDevelopmentHttpsRedirection()`). `Enabled` is
    `true`, `MaxAge` is 365 days, `IncludeSubDomains` is `true` and `Preload` is `false`. The issuer's subdomains, such
    as tenant hosts and the mutual-TLS alias host, are served over HTTPS by the same deployment.
-4. **The validator guards preload and age.** It refuses `Preload` without `IncludeSubDomains`, `Preload` with a
-   `MaxAge` under 365 days, and a negative `MaxAge`. `max-age=0` is allowed: it withdraws the policy.
+4. **The validator guards preload and age.** It refuses `Preload` without `IncludeSubDomains`, `Preload` with a `MaxAge`
+   under 365 days, and a negative `MaxAge`. `max-age=0` is allowed: it withdraws the policy.
 5. **Local-development and loopback hosts never receive it.** A host that sets `LocalDevelopment:Enabled` adds nothing.
    `localhost`, `127.0.0.1` and `[::1]` are always excluded. `ExcludedHosts` entries are DNS names, IPv4 addresses or
    bracketed IPv6 addresses, without a scheme or a port.

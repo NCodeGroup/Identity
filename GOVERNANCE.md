@@ -2,8 +2,8 @@
 
 NCode.Identity is an open-source authentication/identity library family for .NET. This document records how the
 repository is owned, changed, versioned, and released. Governance is enforced in portable repository primitives (a
-scripted Definition of Done, tag-driven releases, and — once shipped — protected branches) so it does not depend on
-any one host feature.
+scripted Definition of Done, tag-driven releases, and — once shipped — protected branches) so it does not depend on any
+one host feature.
 
 ## Roles
 
@@ -64,8 +64,8 @@ The product spans the repositories below.
     `NCode.Identity`, then `identity-platform` and `identity-cloud`
     ([NCodeGroup/.github ADR-1001](https://github.com/NCodeGroup/.github/blob/main/docs/decisions/1001-a-dotnet-repository-is-named-for-its-root-namespace-and-every-other-repository-in-lowercase.md)).
   - NuGet packages: `NCode.Identity.*`
-    ([ADR-1500](docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)), under the
-    `NCode` ID prefix the NCode Group holds on nuget.org.
+    ([ADR-1500](docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
+    under the `NCode` ID prefix the NCode Group holds on nuget.org.
   - The chart and the images: `ncode-identity-*`: the chart `ncode-identity-host`, the images
     `ghcr.io/ncodegroup/ncode-identity-host`, `ghcr.io/ncodegroup/ncode-identity-management-console` and
     `ghcr.io/ncodegroup/ncode-identity-directory`.
@@ -81,14 +81,15 @@ The product spans the repositories below.
   spells it that way, such as `https://github.com/NCodeGroup/Identity`. GitHub resolves a repository name without regard
   to case, so a link in any capitalization reaches the repository.
 
-See [ADR-1502](docs/decisions/1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md).
+See
+[ADR-1502](docs/decisions/1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md).
 
 ## Change control
 
 - A change starts as a **GitHub issue**. A change that affects the **public outcome** (semantics, high-level logic,
-  features, the public API/surface, or the validation/security posture — anything a consumer could observe) should
-  reach agreement on the issue and be recorded as an **ADR** under [`docs/decisions/`](docs/decisions/) before the pull request.
-  Bug fixes, patches, and small changes go straight to a PR that references the issue.
+  features, the public API/surface, or the validation/security posture — anything a consumer could observe) should reach
+  agreement on the issue and be recorded as an **ADR** under [`docs/decisions/`](docs/decisions/) before the pull
+  request. Bug fixes, patches, and small changes go straight to a PR that references the issue.
 - `main` is the single trunk and accepts changes only through a pull request. A repository ruleset requires the pull
   request, the `build-and-test`, `Markdown checks`, `Dependency review`, `Lint, typecheck, test, build`,
   `Lint and render the host chart`, `Container image`, `Helm chart` and `End-to-end` status checks, resolved review
@@ -109,11 +110,11 @@ See [ADR-1502](docs/decisions/1502-code-a-self-hoster-could-use-is-public-and-id
 - The [scripted Definition of Done](build/dod.ps1) must pass — it is the single entrypoint that CI and developers run,
   each place in the gate tier that ADR-1263 assigns it. See [CONTRIBUTING](CONTRIBUTING.md).
 - Versioning is **lockstep** across the whole family via Nerdbank.GitVersioning (one root `version.json`,
-  [ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)). From the first stable release,
-  validation-affecting or otherwise breaking changes are **major** version bumps, and the public surface evolves
-  backward-compatibly per [`docs/api-compatibility.md`](docs/api-compatibility.md)
-  ([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)); before it, a breaking change
-  needs no major version, deprecation step or migration path
+  [ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)).
+  From the first stable release, validation-affecting or otherwise breaking changes are **major** version bumps, and the
+  public surface evolves backward-compatibly per [`docs/api-compatibility.md`](docs/api-compatibility.md)
+  ([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md));
+  before it, a breaking change needs no major version, deprecation step or migration path
   ([project-template ADR-0015](docs/decisions/project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)).
 
 ## Releases, branches & tags
@@ -149,8 +150,8 @@ See [ADR-1502](docs/decisions/1502-code-a-self-hoster-could-use-is-public-and-id
   finish it by hand when the cherry-pick conflicts; whoever cuts a release line creates its label
   (`gh label create "backport vX.Y"`). The workflow opens its pull requests as the GitHub App that the variable
   `BACKPORT_APP_CLIENT_ID` and the secret `BACKPORT_APP_PRIVATE_KEY` name (contents and pull requests: read and write),
-  so their checks run; without the app it uses the workflow token, which starts no checks, and the pull request says
-  to close and reopen it. A fix that cannot apply to `main` lands directly on the release line by pull request, whose
+  so their checks run; without the app it uses the workflow token, which starts no checks, and the pull request says to
+  close and reopen it. A fix that cannot apply to `main` lands directly on the release line by pull request, whose
   description states why. A patch release is an annotated `vX.Y.Z` tag on the release line; a hotfix follows the same
   flow, expedited (ADR-1263).
 - **Binary compatibility.** `AssemblyVersion` is pinned to `major` precision (all `1.*` share `1.0.0.0`), so patch and

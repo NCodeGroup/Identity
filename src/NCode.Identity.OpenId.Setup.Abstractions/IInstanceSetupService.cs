@@ -26,7 +26,8 @@ public interface IInstanceSetupService
     /// </summary>
     /// <param name="request">The <see cref="InstanceSetupRequest"/> describing what setup creates.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>An <see cref="InstanceSetupResult"/> carrying the created root administrator, or the error describing the first failed precondition.</returns>
+    /// <returns>An <see cref="InstanceSetupResult"/> carrying the created root administrator, or the error describing
+    /// the first failed precondition.</returns>
     ValueTask<InstanceSetupResult> SetUpAsync(
         InstanceSetupRequest request,
         CancellationToken cancellationToken

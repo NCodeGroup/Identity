@@ -10,19 +10,20 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// Provides the default implementation of <see cref="ISecurityProfileCatalog"/> over the registered
-/// <see cref="ISecurityProfile"/> strategy collection. Profiles are keyed by their <see cref="ISecurityProfile.ProfileName"/>.
+/// <see cref="ISecurityProfile"/> strategy collection. Profiles are keyed by their
+/// <see cref="ISecurityProfile.ProfileName"/>.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A scope selects a set of profiles and every one applies: the ceiling settings of each profile a scope declares are
 /// merged into that scope's settings, its default settings fill each choice the scope leaves unset when the setting
-/// applies within the scope (to the scope itself or to a scope below it), and the requirements of each profile in
-/// the effective set are evaluated. The profiles are visited in the ordinal order of their names, so the outcome
-/// never depends on how a list was written.
+/// applies within the scope (to the scope itself or to a scope below it), and the requirements of each profile in the
+/// effective set are evaluated. The profiles are visited in the ordinal order of their names, so the outcome never
+/// depends on how a list was written.
 /// </para>
 /// <para>
-/// A selected name that matches no registered profile is an error, never "no profile": every entry point rejects such
-/// a value, so one that still arrives here was set in code, and skipping it would silently drop the baseline the scope
+/// A selected name that matches no registered profile is an error, never "no profile": every entry point rejects such a
+/// value, so one that still arrives here was set in code, and skipping it would silently drop the baseline the scope
 /// selected.
 /// </para>
 /// </remarks>
@@ -117,9 +118,9 @@ internal sealed class DefaultSecurityProfileCatalog(
         var appliedProfileNames = new HashSet<string>(StringComparer.Ordinal);
         var appliedProfiles = new List<ISecurityProfile>();
 
-        // A profile's ceiling may itself select the profiles it builds on, so expansion repeats until every profile
-        // the scope carries has contributed its ceiling. It ends because each pass applies at least one registered
-        // profile that no earlier pass applied.
+        // A profile's ceiling may itself select the profiles it builds on, so expansion repeats until every profile the
+        // scope carries has contributed its ceiling. It ends because each pass applies at least one registered profile
+        // that no earlier pass applied.
         var pendingProfiles = GetSelectedProfiles(expanded);
         while (pendingProfiles.Count > 0)
         {
@@ -175,7 +176,8 @@ internal sealed class DefaultSecurityProfileCatalog(
     }
 
     // Each profile's ceiling is built in its own collection and merged on its own: collecting several profiles into one
-    // collection would let a later profile's value for a setting replace an earlier profile's instead of merging with it.
+    // collection would let a later profile's value for a setting replace an earlier profile's instead of merging with
+    // it.
     private IReadOnlySettingCollection ApplyCeiling(
         IReadOnlySettingCollection settings,
         ISecurityProfile profile
@@ -187,13 +189,13 @@ internal sealed class DefaultSecurityProfileCatalog(
         return settings.Merge(ceiling);
     }
 
-    // A profile's defaults sit beneath the scope's own settings and above its baseline: a value the scope sets
-    // replaces the default, and the default replaces a baseline value. A default is never a lattice setting, so it
-    // cannot interact with a ceiling, and when several profiles default one setting the profile whose name sorts
-    // first in ordinal order supplies it. A default applies only to a setting that applies within the expanding scope
-    // (the scope itself or a scope below it): a setting for a scope above it would be carried without being honored,
-    // and the scope that does own it chooses its own default. A ceiling is not filtered the same way, because a
-    // bound below the scope a setting applies to only narrows.
+    // A profile's defaults sit beneath the scope's own settings and above its baseline: a value the scope sets replaces
+    // the default, and the default replaces a baseline value. A default is never a lattice setting, so it cannot
+    // interact with a ceiling, and when several profiles default one setting the profile whose name sorts first in
+    // ordinal order supplies it. A default applies only to a setting that applies within the expanding scope (the scope
+    // itself or a scope below it): a setting for a scope above it would be carried without being honored, and the scope
+    // that does own it chooses its own default. A ceiling is not filtered the same way, because a bound below the scope
+    // a setting applies to only narrows.
     private IReadOnlyCollection<Setting> ApplyDefaults(
         IReadOnlySettingCollection settings,
         IEnumerable<ISecurityProfile> profiles,

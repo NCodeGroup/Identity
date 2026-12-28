@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 /// <see cref="ISupportMediatorPriority"/>.
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-/// <param name="Termination">The <see cref="SessionTermination"/> describing the cause and scope of the termination.</param>
+/// <param name="Termination">The <see cref="SessionTermination"/> describing the cause and scope of the
+/// termination.</param>
 [PublicAPI]
 public readonly record struct OnSessionTerminatedCommand(
     OpenIdContext OpenIdContext,

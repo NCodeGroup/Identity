@@ -6,8 +6,8 @@ namespace NCode.Identity.OpenId;
 public static partial class OpenIdConstants
 {
     /// <summary>
-    /// Contains the names of the built-in redirect URI kinds that the <c>redirect_uri_kinds_supported</c> setting lists.
-    /// The vocabulary is open: a package adds a kind by registering an <c>IRedirectUriKind</c>.
+    /// Contains the names of the built-in redirect URI kinds that the <c>redirect_uri_kinds_supported</c> setting
+    /// lists. The vocabulary is open: a package adds a kind by registering an <c>IRedirectUriKind</c>.
     /// </summary>
     public static class RedirectUriKinds
     {

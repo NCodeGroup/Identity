@@ -7,8 +7,8 @@ namespace NCode.Identity.Bff.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.Bff</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>19000</c>–<c>19999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier.
+/// This package reserves the <c>19000</c>–<c>19999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier.
 /// </remarks>
 internal static class EventIds
 {

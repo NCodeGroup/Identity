@@ -10,8 +10,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.ClientCredentials;
 
 /// <summary>
-/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message
-/// with <see cref="ClientCredentialsGrant"/>.
+/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message with
+/// <see cref="ClientCredentialsGrant"/>.
 /// </summary>
 internal class DefaultValidateClientCredentialsGrantHandler
     : ICommandHandler<ValidateTokenGrantCommand<ClientCredentialsGrant>>,
@@ -46,8 +46,7 @@ internal class DefaultValidateClientCredentialsGrantHandler
                 )
                 .AsException();
 
-        // scope: offline_access (i.e. refresh_token)
-        // https://www.rfc-editor.org/rfc/rfc6749#section-4.4.3
+        // scope: offline_access (i.e. refresh_token) https://www.rfc-editor.org/rfc/rfc6749#section-4.4.3
         if (scopes.Contains(OpenIdProtocol.ScopeTypes.OfflineAccess))
             // invalid_scope
             throw errorFactory

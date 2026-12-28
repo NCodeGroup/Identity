@@ -6,21 +6,21 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Defines a named security profile (for example <c>fapi2</c>) as a single, self-contained unit: the value that
-/// selects it, the ceiling settings it injects into the merge lattice, and the behavioral requirements enforced at
-/// request time. Consolidating all of a profile's rules in one definition keeps them discoverable and lets a deployment
-/// add a profile by registering another implementation, without changing any enforcement site.
+/// Defines a named security profile (for example <c>fapi2</c>) as a single, self-contained unit: the value that selects
+/// it, the ceiling settings it injects into the merge lattice, and the behavioral requirements enforced at request
+/// time. Consolidating all of a profile's rules in one definition keeps them discoverable and lets a deployment add a
+/// profile by registering another implementation, without changing any enforcement site.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Implementations are registered as a strategy collection and resolved through <see cref="ISecurityProfileCatalog"/>.
 /// </para>
 /// <para>
-/// A platform, team, tenant, or client selects any number of profiles through the <c>security_profiles</c> setting, and the
-/// selections accumulate down the <c>platform → team → tenant → client</c> cascade: a scope can add a profile but never remove
-/// one a scope above it selects, and every selected profile applies. Profiles therefore compose by conjunction, and a
-/// profile never declares how it ranks against another — selecting several profiles applies all of them, which is at
-/// least as strict as each.
+/// A platform, team, tenant, or client selects any number of profiles through the <c>security_profiles</c> setting, and
+/// the selections accumulate down the <c>platform → team → tenant → client</c> cascade: a scope can add a profile but
+/// never remove one a scope above it selects, and every selected profile applies. Profiles therefore compose by
+/// conjunction, and a profile never declares how it ranks against another — selecting several profiles applies all of
+/// them, which is at least as strict as each.
 /// </para>
 /// </remarks>
 [PublicAPI]
@@ -57,15 +57,15 @@ public interface ISecurityProfile
 
     /// <summary>
     /// Contributes this profile's default settings through the supplied <paramref name="defaults"/> builder: values the
-    /// declaring scope takes unless it sets its own, so the scope is compliant with the profile without configuring each
-    /// choice the profile constrains (for example a permitted ID token signing algorithm in place of the protocol's
-    /// <c>RS256</c> default, which the profile's own ceiling excludes).
+    /// declaring scope takes unless it sets its own, so the scope is compliant with the profile without configuring
+    /// each choice the profile constrains (for example a permitted ID token signing algorithm in place of the
+    /// protocol's <c>RS256</c> default, which the profile's own ceiling excludes).
     /// </summary>
     /// <remarks>
-    /// A default setting does not merge with a lattice operation, which the builder enforces: a default is a choice, not
-    /// a bound, so the selecting scope and every scope below it may still set another value, and the profile's ceilings
-    /// keep deciding whether that value is permitted. When several selected profiles default the same setting, the
-    /// profile whose name sorts first in ordinal order supplies it.
+    /// A default setting does not merge with a lattice operation, which the builder enforces: a default is a choice,
+    /// not a bound, so the selecting scope and every scope below it may still set another value, and the profile's
+    /// ceilings keep deciding whether that value is permitted. When several selected profiles default the same setting,
+    /// the profile whose name sorts first in ordinal order supplies it.
     /// </remarks>
     /// <param name="defaults">The builder that collects this profile's default settings.</param>
     void ApplyDefaultSettings(ISecurityProfileDefaultsBuilder defaults);

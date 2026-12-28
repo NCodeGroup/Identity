@@ -13,11 +13,11 @@ namespace NCode.Identity.Bff.Tokens;
 /// The default <see cref="IBffClientTokenService"/>, which keeps the BFF's own access tokens in memory on each replica
 /// and requests one token at a time per frontend, resource and scope.
 /// </summary>
-// The token belongs to the BFF, not to a session, and the grant issues no refresh token: each replica requests its
-// own, so no lease spans the replicas and nothing is persisted. The resource and scope come from the endpoint's
+// The token belongs to the BFF, not to a session, and the grant issues no refresh token: each replica requests its own,
+// so no lease spans the replicas and nothing is persisted. The resource and scope come from the endpoint's
 // configuration, never from the request, so the cache holds one entry per frontend instance and configured
-// resource/scope pair. A frontend that a configuration change rebuilds never reuses a token its previous
-// registration obtained. See ADR-1381, ADR-1442.
+// resource/scope pair. A frontend that a configuration change rebuilds never reuses a token its previous registration
+// obtained. See ADR-1381, ADR-1442.
 internal class DefaultBffClientTokenService(
     BffGrantClient grantClient,
     BffRefreshLocks locks,

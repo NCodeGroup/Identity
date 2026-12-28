@@ -22,7 +22,8 @@ public interface IPrincipalResolver
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant settings
     /// configure how the caller is resolved.</param>
     /// <param name="user">The authenticated caller.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the lookup participates in.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the lookup participates
+    /// in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
     /// principal identifier, or <c>null</c> when the caller cannot be resolved to a provisioned principal.</returns>
@@ -34,14 +35,15 @@ public interface IPrincipalResolver
     );
 
     /// <summary>
-    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity)
-    /// on first sight. Used by write paths (such as recording resource ownership) that must attribute an action to a
+    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity) on
+    /// first sight. Used by write paths (such as recording resource ownership) that must attribute an action to a
     /// durable principal.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant settings
     /// configure how the caller is resolved.</param>
     /// <param name="user">The authenticated caller.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the provisioning participates in.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the provisioning participates
+    /// in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
     /// principal identifier.</returns>
@@ -53,8 +55,8 @@ public interface IPrincipalResolver
     );
 
     /// <summary>
-    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity)
-    /// on first sight, managing its own store unit of work. This is the entry-point convenience used where an
+    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity) on
+    /// first sight, managing its own store unit of work. This is the entry-point convenience used where an
     /// authentication is first established (interactive login, the resource-owner password grant, bearer re-auth) to
     /// obtain the single server-owned subject every downstream grant, session, and token references. Falls back to the
     /// raw extracted subject when the caller has no resolvable upstream identity.

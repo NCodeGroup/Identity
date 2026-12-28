@@ -17,16 +17,17 @@ The [`Conformance` launch profile](../../hosts/NCode.Identity.OpenId.Host/Proper
   [`conformance-testing.md`](../conformance-testing.md) Appendix D assume `:5001`.
 - **Pins the issuer to the reached origin.** `OpenId__TenantResolution__StaticSingle__Issuer =
 https://host.docker.internal:5001` makes the discovery `issuer` byte-match the origin in the Appendix D
-  `server.discoveryUrl`, deterministically and independent of request host / proxy headers. The issuer is a property
-  of the tenant ([ADR-1165](../decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)): every served
-  tenant has one and nothing derives it from the request, so the pin
-  is required. The issuer is stored on the static tenant when it is first provisioned, so a database that holds the
-  tenant keeps its stored issuer until it is reset ([`build/dev-db-reset.ps1`](../../build/dev-db-reset.ps1)). The pin
-  lives in the launch profile (not `appsettings.Conformance.json`) because the shared `Conformance` environment overlay
-  is also loaded by the Aspire-orchestrated `ConformanceAspire` dashboard instance on `:5003`, whose own launch profile
-  pins `https://localhost:5003`. Both conformance profiles serve their own `conformance` tenant (the overlay's
-  `StaticSingle:TenantId`), so the Aspire instance never shares the development host's `default` tenant — and its
-  stored issuer — in the shared Postgres.
+`server.discoveryUrl`, deterministically and independent of request host / proxy headers. The issuer is a property of
+the tenant
+([ADR-1165](../decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)):
+every served tenant has one and nothing derives it from the request, so the pin is required. The issuer is stored on the
+static tenant when it is first provisioned, so a database that holds the tenant keeps its stored issuer until it is
+reset ([`build/dev-db-reset.ps1`](../../build/dev-db-reset.ps1)). The pin lives in the launch profile (not
+`appsettings.Conformance.json`) because the shared `Conformance` environment overlay is also loaded by the
+Aspire-orchestrated `ConformanceAspire` dashboard instance on `:5003`, whose own launch profile pins
+`https://localhost:5003`. Both conformance profiles serve their own `conformance` tenant (the overlay's
+`StaticSingle:TenantId`), so the Aspire instance never shares the development host's `default` tenant — and its stored
+issuer — in the shared Postgres.
 - **Reuses the conformance tenant/seed ([#127](https://github.com/NCodeGroup/Identity/issues/127)) and the interactive
   UI ([#125](https://github.com/NCodeGroup/Identity/issues/125)).** `ASPNETCORE_ENVIRONMENT = Conformance` loads
   `appsettings.Conformance.json` (the `ConformanceSeed` section → `AddConformanceSeed`), and

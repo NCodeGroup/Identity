@@ -26,7 +26,8 @@ internal sealed class IdTokenEncryptionCoherenceRule : IClientCoherenceRule
     /// Finds the missing algorithm of a client whose effective settings require its ID tokens to be encrypted.
     /// </summary>
     /// <param name="context">The registered and effective settings of the client.</param>
-    /// <returns>The violation, or an empty list when encryption is not required or the algorithm is registered.</returns>
+    /// <returns>The violation, or an empty list when encryption is not required or the algorithm is
+    /// registered.</returns>
     public IReadOnlyList<ClientCoherenceViolation> FindViolations(ClientCoherenceContext context)
     {
         var settings = context.EffectiveSettings;

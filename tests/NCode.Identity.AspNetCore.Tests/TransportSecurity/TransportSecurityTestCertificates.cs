@@ -10,9 +10,9 @@ using NCode.Identity.AspNetCore.TransportSecurity;
 namespace NCode.Identity.AspNetCore.Tests.TransportSecurity;
 
 /// <summary>
-/// Creates self-signed certificates for the transport security tests. Each certificate that carries a private key
-/// went through a PFX round-trip, because on Windows Kestrel and <see cref="System.Net.Security.SslStream"/> cannot
-/// use the key of a freshly created certificate.
+/// Creates self-signed certificates for the transport security tests. Each certificate that carries a private key went
+/// through a PFX round-trip, because on Windows Kestrel and <see cref="System.Net.Security.SslStream"/> cannot use the
+/// key of a freshly created certificate.
 /// </summary>
 internal static class TransportSecurityTestCertificates
 {

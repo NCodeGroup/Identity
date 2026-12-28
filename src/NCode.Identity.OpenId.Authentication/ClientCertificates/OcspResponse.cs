@@ -9,9 +9,9 @@ using System.Security.Cryptography.X509Certificates;
 namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
-/// A parsed OCSP response (RFC 6960 §4.2) of the basic response type: the status of the response, the answers for
-/// the certificates it covers, and the responder's identity, signature and certificates. Parsing reads the response;
-/// it does not verify who signed it.
+/// A parsed OCSP response (RFC 6960 §4.2) of the basic response type: the status of the response, the answers for the
+/// certificates it covers, and the responder's identity, signature and certificates. Parsing reads the response; it
+/// does not verify who signed it.
 /// </summary>
 internal sealed class OcspResponse
 {
@@ -243,8 +243,8 @@ internal sealed class OcspResponse
     }
 
     /// <summary>
-    /// Finds the answer for the certificate that the specified identifier names, or returns <see langword="null"/>
-    /// when the response holds none.
+    /// Finds the answer for the certificate that the specified identifier names, or returns <see langword="null"/> when
+    /// the response holds none.
     /// </summary>
     public OcspSingleResponse? FindResponse(OcspCertificateId certificateId) =>
         Responses.FirstOrDefault(single => single.CertificateId.Matches(certificateId));

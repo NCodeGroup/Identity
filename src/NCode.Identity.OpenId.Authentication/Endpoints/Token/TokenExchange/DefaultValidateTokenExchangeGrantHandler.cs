@@ -16,8 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 /// presented tokens, and the subject token's <c>may_act</c> authorization of the actor) is enforced directly by
 /// <see cref="DefaultTokenExchangeGrantHandler"/> because it requires the validated token payloads. This handler
 /// validates the subject the exchange issues tokens for, so an end user whose account is disabled, deleted or blocked
-/// is refused; the actor is not validated. It is also the mediator seam where a host layers further per-client
-/// exchange policy (for example, restricting the permitted delegation targets).
+/// is refused; the actor is not validated. It is also the mediator seam where a host layers further per-client exchange
+/// policy (for example, restricting the permitted delegation targets).
 /// </remarks>
 internal class DefaultValidateTokenExchangeGrantHandler
     : ICommandHandler<ValidateTokenGrantCommand<TokenExchangeGrant>>,

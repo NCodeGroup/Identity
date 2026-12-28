@@ -46,8 +46,8 @@ public class PlatformSecretProtectorWarmupTests : BaseTests
         ILogger<PlatformSecretProtectorWarmup> logger
     ) =>
         new(
-            // A key ring this code cannot read names no master key, so the loader asks the provider for the
-            // platform's protector alone.
+            // A key ring this code cannot read names no master key, so the loader asks the provider for the platform's
+            // protector alone.
             new PlatformSecretProtectorLoader(
                 provider,
                 new DataProtectionKeyRingReader(Options.Create(new KeyManagementOptions())),

@@ -17,8 +17,8 @@ namespace NCode.Identity.OpenId.Management.OpenApi;
 /// </summary>
 internal sealed partial class ManagementParameterDocumentTransformer : IOpenApiDocumentTransformer
 {
-    // Path parameters; these may be bound by a route group rather than a handler argument, so they are also
-    // declared when the framework omits them from the operation.
+    // Path parameters; these may be bound by a route group rather than a handler argument, so they are also declared
+    // when the framework omits them from the operation.
     private static FrozenDictionary<string, string> PathParameters { get; } =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -136,8 +136,8 @@ internal sealed partial class ManagementParameterDocumentTransformer : IOpenApiD
             return;
         }
 
-        // A route-group-bound path parameter (the tenant id) is not a handler argument, so the framework never
-        // emits it; declare it here so the operation's path template is fully described.
+        // A route-group-bound path parameter (the tenant id) is not a handler argument, so the framework never emits
+        // it; declare it here so the operation's path template is fully described.
         var pathParameter = new OpenApiParameter
         {
             Name = name,

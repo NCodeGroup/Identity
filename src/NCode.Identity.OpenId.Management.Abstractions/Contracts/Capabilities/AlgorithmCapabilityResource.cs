@@ -7,9 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Capabilities;
 
 /// <summary>
-/// Describes a single signature or key-management algorithm the server supports, so management clients can drive
-/// the create-secret form's algorithm, use, and key-size inputs from server discovery rather than hard-coded
-/// defaults.
+/// Describes a single signature or key-management algorithm the server supports, so management clients can drive the
+/// create-secret form's algorithm, use, and key-size inputs from server discovery rather than hard-coded defaults.
 /// </summary>
 // See ADR-1067.
 [PublicAPI]

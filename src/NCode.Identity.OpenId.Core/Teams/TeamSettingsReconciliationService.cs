@@ -19,13 +19,12 @@ namespace NCode.Identity.OpenId.Teams;
 /// Reconciles everything derived from each team's effective settings in the background, whenever those settings differ
 /// from the ones they were last reconciled against. The service materializes the platform when the replica starts, and
 /// when that fails it waits until a request materializes it. It reconciles every team once, again whenever the
-/// platform's settings provider signals a change (a configuration reload, a read of the committed settings document,
-/// or a poll that saw a change), and one team and every team beneath it whenever an
-/// <see cref="ITeamSettingsReconciliationTrigger"/> names it, each team once per pass.
-/// The recorded fingerprint makes a team that changed nothing cost one read. A reconciliation that is unsettled,
-/// because another replica holds its lease or the pass failed, is attempted again when the
-/// <see cref="OpenIdTeamOptions.ReconciliationLeaseDuration"/> has passed. Requests that arrive during a pass coalesce
-/// and none is lost. The service never throws on stop.
+/// platform's settings provider signals a change (a configuration reload, a read of the committed settings document, or
+/// a poll that saw a change), and one team and every team beneath it whenever an
+/// <see cref="ITeamSettingsReconciliationTrigger"/> names it, each team once per pass. The recorded fingerprint makes a
+/// team that changed nothing cost one read. A reconciliation that is unsettled, because another replica holds its lease
+/// or the pass failed, is attempted again when the <see cref="OpenIdTeamOptions.ReconciliationLeaseDuration"/> has
+/// passed. Requests that arrive during a pass coalesce and none is lost. The service never throws on stop.
 /// </summary>
 // See ADR-1411, ADR-1412, ADR-1426.
 internal sealed class TeamSettingsReconciliationService(
@@ -85,8 +84,8 @@ internal sealed class TeamSettingsReconciliationService(
         {
             var platform = await GetPlatformAsync(stoppingToken);
 
-            // The provider signals a configuration reload, a refresh of the committed document, and a poll that saw one;
-            // each can change every team's effective settings.
+            // The provider signals a configuration reload, a refresh of the committed document, and a poll that saw
+            // one; each can change every team's effective settings.
             using var registration = ChangeToken.OnChange(
                 platform.SettingsProvider.GetChangeToken,
                 () => Queue.Add(null)

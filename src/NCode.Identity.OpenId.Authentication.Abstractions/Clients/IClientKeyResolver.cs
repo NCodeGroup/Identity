@@ -23,8 +23,8 @@ public interface IClientKeyResolver
     /// <param name="openIdClient">The client whose keys to resolve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the operation.</param>
     /// <returns>A <see cref="ValueTask"/> containing the <see cref="ISecretKeyCollection"/>. When the client has no
-    /// <c>jwks_uri</c>, its stored keys are returned unchanged; when its <c>jwks_uri</c> cannot be fetched or its key set
-    /// is refused, only the secrets it shares with the server are returned.</returns>
+    /// <c>jwks_uri</c>, its stored keys are returned unchanged; when its <c>jwks_uri</c> cannot be fetched or its key
+    /// set is refused, only the secrets it shares with the server are returned.</returns>
     ValueTask<ISecretKeyCollection> ResolveSecretKeysAsync(
         OpenIdClient openIdClient,
         CancellationToken cancellationToken

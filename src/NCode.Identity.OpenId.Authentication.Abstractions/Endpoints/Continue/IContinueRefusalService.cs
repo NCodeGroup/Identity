@@ -24,7 +24,8 @@ public interface IContinueRefusalService
     /// <param name="continueUrl">The <see cref="string"/> continue URL that names the parked continuation.</param>
     /// <param name="error">The <see cref="IOpenIdError"/> that ends the operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="ReadOnlyEndpointDisposition"/> for the operation.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ReadOnlyEndpointDisposition"/> for the operation.</returns>
     ValueTask<ReadOnlyEndpointDisposition> RefuseAsync(
         OpenIdContext openIdContext,
         string continueUrl,

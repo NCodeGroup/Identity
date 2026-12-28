@@ -19,9 +19,8 @@ using Xunit;
 namespace NCode.Identity.AspNetCore.Tests.ProxyClientCertificate;
 
 /// <summary>
-/// Proves the proxy client certificate requirement over a real TLS handshake with Kestrel on a loopback ephemeral
-/// port. The loopback connection is the deliberate exception to the hermetic rule: the handshake is the behavior
-/// under test.
+/// Proves the proxy client certificate requirement over a real TLS handshake with Kestrel on a loopback ephemeral port.
+/// The loopback connection is the deliberate exception to the hermetic rule: the handshake is the behavior under test.
 /// </summary>
 public sealed class ProxyClientCertificateLoopbackTests : IAsyncLifetime
 {

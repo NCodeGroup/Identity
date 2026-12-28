@@ -7,8 +7,8 @@ namespace NCode.Identity.Bff.Blazor.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.Bff.Blazor</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>25000</c>–<c>25999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier.
+/// This package reserves the <c>25000</c>–<c>25999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier.
 /// </remarks>
 internal static class EventIds
 {

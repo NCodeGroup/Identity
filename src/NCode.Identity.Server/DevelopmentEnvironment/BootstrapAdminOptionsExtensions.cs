@@ -16,7 +16,8 @@ internal static class BootstrapAdminOptionsExtensions
         /// <summary>
         /// Decodes the Base64Url-encoded <see cref="BootstrapAdminOptions.ClientSecret"/> back to the plaintext secret
         /// an operator presents during client authentication, or <c>null</c> when none is configured. Intended only for
-        /// the development-time convenience surfaces (the OpenAPI example and the Scalar prefill), never for persistence.
+        /// the development-time convenience surfaces (the OpenAPI example and the Scalar prefill), never for
+        /// persistence.
         /// </summary>
         /// <returns>The decoded plaintext secret, or <c>null</c> when no secret is configured.</returns>
         public string? GetPresentableClientSecretOrDefault()

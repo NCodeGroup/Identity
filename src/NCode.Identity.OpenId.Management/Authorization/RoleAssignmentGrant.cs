@@ -21,8 +21,8 @@ public sealed class RoleAssignmentGrant
     public PersistedRoleAssignment? Assignment { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the assignment was added by the grant. The value is <see langword="false"/>
-    /// when the principal already held the role at the node and the existing assignment was returned unchanged.
+    /// Gets a value indicating whether the assignment was added by the grant. The value is <see langword="false"/> when
+    /// the principal already held the role at the node and the existing assignment was returned unchanged.
     /// </summary>
     [MemberNotNullWhen(true, nameof(Assignment))]
     public required bool IsAdded { get; init; }

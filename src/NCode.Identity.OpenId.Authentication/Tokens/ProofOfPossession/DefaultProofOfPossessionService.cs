@@ -67,8 +67,8 @@ internal class DefaultProofOfPossessionService(
         };
 
         // A client whose effective settings require a sender-constrained access token — set on the client, inherited
-        // from its tenant, or the ceiling of a security profile it selects — is refused here, before its grant is spent.
-        // Issuance checks the requirement again together with every targeted resource server's (ADR-1158).
+        // from its tenant, or the ceiling of a security profile it selects — is refused here, before its grant is
+        // spent. Issuance checks the requirement again together with every targeted resource server's (ADR-1158).
         if (
             settings.GetValue(OpenIdSettingKeys.AccessTokenSenderConstraintRequired)
             && !confirmation.HasValue
@@ -140,8 +140,8 @@ internal class DefaultProofOfPossessionService(
                     .WithStatusCode(StatusCodes.Status401Unauthorized);
             }
 
-            // The htu is compared with the URL the tenant publishes for this endpoint, never one built from the request's
-            // Host (ADR-1365).
+            // The htu is compared with the URL the tenant publishes for this endpoint, never one built from the
+            // request's Host (ADR-1365).
             var httpUri = TenantRequestUri.GetPublishedUri(openIdContext);
             string proofJwkThumbprint;
             try

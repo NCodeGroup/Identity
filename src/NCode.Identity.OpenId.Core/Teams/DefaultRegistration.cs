@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Teams;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdCoreLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdCoreLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
@@ -43,8 +44,8 @@ internal static class DefaultRegistration
                 TeamSettingDescriptorDataSource
             >();
 
-            // A team change evicts the team and its tenants from this replica's caches and announces the change, and the
-            // announcement evicts them from every other replica's (ADR-1411).
+            // A team change evicts the team and its tenants from this replica's caches and announces the change, and
+            // the announcement evicts them from every other replica's (ADR-1411).
             builder.ServiceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<TeamChangedCommand>,
                 TeamChangedHandler

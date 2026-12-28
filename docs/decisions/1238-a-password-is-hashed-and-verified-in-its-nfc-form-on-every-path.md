@@ -11,16 +11,16 @@ acute accent U+0301. A device, an input method, a password manager or a paste pr
 hashes the bytes as submitted holds two passwords for what an end user sees as one, and an end user who types the
 password on another device cannot sign in.
 
-NIST SP 800-63B-4 §3.1.1.2 says that the verifier SHOULD apply the normalization process for stabilized strings with
-NFC (UAX #15 §12.1) before it hashes a password, and that each Unicode code point counts as one character.
+NIST SP 800-63B-4 §3.1.1.2 says that the verifier SHOULD apply the normalization process for stabilized strings with NFC
+(UAX #15 §12.1) before it hashes a password, and that each Unicode code point counts as one character.
 
 The password policy ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)) counts code points and
 asks the blocklists, while the stores hash, so all of them must see one form: eight letters that each carry a combining
 accent are sixteen code points, and eight in NFC. A policy that counts the submitted form accepts a password whose
 hashed form is too short.
 
-Stored hashes of the password as submitted exist: a database that a store wrote without normalizing, and every
-ASP.NET Core Identity database, whose own pages hash the password as typed.
+Stored hashes of the password as submitted exist: a database that a store wrote without normalizing, and every ASP.NET
+Core Identity database, whose own pages hash the password as typed.
 
 The ASP.NET Core Identity adapter differs in what it refuses as well. The password methods of `UserManager<TUser>`
 (`CreateAsync(user, password)`, `ResetPasswordAsync`, `AddPasswordAsync` and `ChangePasswordAsync`) run every
@@ -30,8 +30,8 @@ passwords that the policy accepts.
 
 A host's own pages do not go through the adapter: `SignInManager<TUser>` calls `UserManager<TUser>.CheckPasswordAsync`,
 and the pages call `CreateAsync(user, password)`, `ChangePasswordAsync` and `ResetPasswordAsync`, which hash and verify
-the password as typed with the same `IPasswordHasher<TUser>`. Unless that hasher normalizes, a password that is not
-in NFC fails at one of the two once the other has stored or replaced its hash.
+the password as typed with the same `IPasswordHasher<TUser>`. Unless that hasher normalizes, a password that is not in
+NFC fails at one of the two once the other has stored or replaced its hash.
 
 A host registers its `IPasswordHasher<TUser>` through `AddIdentityCore`, `AddIdentity` or `AddDefaultIdentity`, which
 register the default hasher with `TryAdd`, so an earlier registration stays and a later one wins. A decorator that the
@@ -40,9 +40,9 @@ adapter adds must work whichever of the two comes first.
 ## Decision
 
 **Every path that hashes or verifies a password uses its Unicode Normalization Form C (NFC): the password policy judges
-it, `IPasswordHasher` hashes and verifies it, the ASP.NET Core Identity adapter and the host's own Identity pages
-hash and verify it through `NormalizingPasswordHasher<TUser>`, and a stored hash of the password as submitted still
-verifies and is replaced.**
+it, `IPasswordHasher` hashes and verifies it, the ASP.NET Core Identity adapter and the host's own Identity pages hash
+and verify it through `NormalizingPasswordHasher<TUser>`, and a stored hash of the password as submitted still verifies
+and is replaced.**
 
 1. **The form is NFC.** NIST SP 800-63B-4 §3.1.1.2 names it, and RFC 8265 chooses it for the OpaqueString profile of
    PRECIS. NFKC and NFKD fold compatibility characters, such as fullwidth letters and ligatures, into others, so they
@@ -55,11 +55,12 @@ verifies and is replaced.**
 3. **`IPasswordHasher` owns the form.** `DefaultPasswordHasher` hashes and verifies the NFC form of the UTF-8 bytes it
    is given, so the Entity Framework store and any other store that hashes through it need no code of their own. It
    decodes the bytes, normalizes the text and encodes it again in sensitive rentals, which the pinned, zeroing secure
-   pool lends ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md))
+   pool lends
+   ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md))
    and which it disposes at once. Bytes that are not valid UTF-8 spell no text to normalize, so it hashes them as they
    are. `ILocalAccountStore` and its callers pass the UTF-8 bytes of the password as submitted.
-4. **A stored hash of the submitted form keeps verifying and is replaced.** The hasher verifies the NFC form first.
-   When that fails and the NFC form differs from the submitted form, it verifies the submitted form, and a match is
+4. **A stored hash of the submitted form keeps verifying and is replaced.** The hasher verifies the NFC form first. When
+   that fails and the NFC form differs from the submitted form, it verifies the submitted form, and a match is
    `PasswordVerificationResult.SuccessRehashNeeded`. The Entity Framework store takes its rehash branch and hashes the
    NFC form, and its caller's unit of work saves the replacement. No mark tells the format of a hash, so the fallback
    runs for every hash and the time of a verification does not depend on the format of the account's hash
@@ -112,26 +113,26 @@ verifies and is replaced.**
 - **Removing the password validators of ASP.NET Core Identity from the container, or translating their refusal into
   `400`.** Rejected: it changes the host's own pages, and it keeps composition rules in the way of a password that the
   policy accepts.
-- **Documentation only.** Rejected: a host that never reads it has pages and a server that accept different spellings
-  of one password, and nothing tells it.
+- **Documentation only.** Rejected: a host that never reads it has pages and a server that accept different spellings of
+  one password, and nothing tells it.
 - **Replacing `UserManager<TUser>`.** Rejected: a host's own subclass of it would break, and the host registers it.
 - **Checking the hasher when the host starts.** Rejected: a hasher can need request services, so it cannot be built
   before a request; the adapter checks it when it hashes or verifies.
-- **Chosen: the hasher owns the form, and the adapter wraps the host's hasher in a decorator.** One implementation
-  holds the steps of the NFC form for the server and for the host's pages, whichever registration comes first.
+- **Chosen: the hasher owns the form, and the adapter wraps the host's hasher in a decorator.** One implementation holds
+  the steps of the NFC form for the server and for the host's pages, whichever registration comes first.
 
 ## Consequences
 
 - Another composition of the same characters verifies at the sign-in, the password grant and the change of a password,
   at the server and in a host's own pages.
 - The policy refuses a password whose NFC form is too short, even when the submitted form is long enough.
-- A hash of the submitted form that a store or a host's page wrote verifies and is replaced by a hash of the NFC form
-  at its first verification.
-- The `SignInManager<TUser>` of ASP.NET Core Identity answers an unknown user name without verifying a hash. That is
-  the host's page behavior, not the adapter's.
+- A hash of the submitted form that a store or a host's page wrote verifies and is replaced by a hash of the NFC form at
+  its first verification.
+- The `SignInManager<TUser>` of ASP.NET Core Identity answers an unknown user name without verifying a hash. That is the
+  host's page behavior, not the adapter's.
 - A host that registers its `IPasswordHasher<TUser>` after the call, or replaces `UserManager<TUser>.PasswordHasher`,
-  wraps it in `NormalizingPasswordHasher<TUser>`; otherwise the adapter throws an `InvalidOperationException` that
-  names that fix whenever it hashes or verifies a password.
+  wraps it in `NormalizingPasswordHasher<TUser>`; otherwise the adapter throws an `InvalidOperationException` that names
+  that fix whenever it hashes or verifies a password.
 - `NormalizingPasswordHasher<TUser>` is public API of the adapter package.
 
 ## References

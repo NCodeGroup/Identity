@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
 /// Represents an entity framework data contract for an issuer a tenant gave up, by changing its issuer or by being
-/// deleted. Relying parties that trusted the issuer would trust any tenant that took it, so only the tenant that held it
-/// can take it back.
+/// deleted. Relying parties that trusted the issuer would trust any tenant that took it, so only the tenant that held
+/// it can take it back.
 /// </summary>
 // See ADR-1160.
 [Index(nameof(NormalizedIssuer), IsUnique = true)]

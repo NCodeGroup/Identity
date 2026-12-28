@@ -779,9 +779,9 @@ internal class LocalAccountApiEndpointHandler(
             return ToErrorResult(error);
         }
 
-        // The tenant's context is created before anything is written, whether or not the account has an
-        // identity: a tenant that is not served refuses the request here, so the answer depends on the
-        // tenant, not on the account's shape.
+        // The tenant's context is created before anything is written, whether or not the account has an identity: a
+        // tenant that is not served refuses the request here, so the answer depends on the tenant, not on the account's
+        // shape.
         await using var tenantContext = await CreateTenantContextAsync(
             httpContext,
             tenantId,
@@ -798,7 +798,8 @@ internal class LocalAccountApiEndpointHandler(
         string? removedPrincipalId = null;
         if (identity is not null)
         {
-            // The principal's sessions end before the deletion commits, while they can still be listed to notify their relying parties. See ADR-1229.
+            // The principal's sessions end before the deletion commits, while they can still be listed to notify their
+            // relying parties. See ADR-1229.
             await TerminateSessionsAsync(
                 tenantContext,
                 identity.PrincipalId,
@@ -957,8 +958,8 @@ internal class LocalAccountApiEndpointHandler(
         if (tenantContext is not null && principalId is not null)
         {
             // A disabled account's sessions end, which revokes every grant of its principal and notifies its relying
-            // parties. The change is committed, so the termination runs on its own bounded token, a failure is
-            // logged, and the audit record follows. See ADR-1229 and ADR-1351.
+            // parties. The change is committed, so the termination runs on its own bounded token, a failure is logged,
+            // and the audit record follows. See ADR-1229 and ADR-1351.
             await PostCommitSecurityEffects.TerminateSessionsAsync(
                 tenantContext,
                 principalId,
@@ -1111,9 +1112,9 @@ internal class LocalAccountApiEndpointHandler(
             return ToErrorResult(passwordError);
         }
 
-        // An account with an identity has its principal's sessions ended, so the tenant's context is created
-        // before the password is written: a tenant that is not served refuses the request here, before anything is
-        // committed or audited. An account without one ends no session and needs no context.
+        // An account with an identity has its principal's sessions ended, so the tenant's context is created before the
+        // password is written: a tenant that is not served refuses the request here, before anything is committed or
+        // audited. An account without one ends no session and needs no context.
         var principalId = await FindPrincipalIdAsync(
             storeManager,
             connection.ConnectionId,

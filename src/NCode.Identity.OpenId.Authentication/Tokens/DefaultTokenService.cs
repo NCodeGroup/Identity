@@ -108,9 +108,9 @@ internal class DefaultTokenService(
         && idTokenClaims.TryGetValue(JoseClaimNames.Payload.AuthTime, out var requestClaim)
         && requestClaim?.Essential == true;
 
-    // Guarantees the 'auth_time' claim is present in the ID token for the cases where OpenID Connect makes it
-    // mandatory (a max_age request or an essential auth_time claim request), synthesizing it from the authentication
-    // properties when the subject principal did not already carry one.
+    // Guarantees the 'auth_time' claim is present in the ID token for the cases where OpenID Connect makes it mandatory
+    // (a max_age request or an essential auth_time claim request), synthesizing it from the authentication properties
+    // when the subject principal did not already carry one.
     private static IEnumerable<Claim> EnsureAuthTime(
         OpenIdContext openIdContext,
         SubjectAuthentication ticket,
@@ -243,8 +243,8 @@ internal class DefaultTokenService(
             cancellationToken
         );
 
-        // auth_time, when known, flows into the access token via the subject-claims handler (RFC 9068 includes it
-        // when available); it is not synthesized here.
+        // auth_time, when known, flows into the access token via the subject-claims handler (RFC 9068 includes it when
+        // available); it is not synthesized here.
         var effectiveClaims = FilterClaims(settings, subjectClaims);
 
         // Bind the access token audience to the resource servers resolved above (ADR-1026); fall back to the client
@@ -375,8 +375,8 @@ internal class DefaultTokenService(
         var openIdTenant = openIdContext.Tenant;
 
         // An ID token is addressed to the client: signed with the tenant's key using the client's registered
-        // id_token_signed_response_alg and, when the client registers an encryption algorithm, encrypted to the client's
-        // public key (ADR-1155).
+        // id_token_signed_response_alg and, when the client registers an encryption algorithm, encrypted to the
+        // client's public key (ADR-1155).
         var credentials = await ClientJwtCredentialSelector.SelectCredentialsAsync(
             openIdContext,
             openIdClient,

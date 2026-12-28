@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Records a change the server made to one of a tenant's keys on its own: it generated, activated, retired or removed
-/// the key, in a seed or in the background rollover pass. The event names the key and the instants of its lifecycle
-/// and never carries key material.
+/// the key, in a seed or in the background rollover pass. The event names the key and the instants of its lifecycle and
+/// never carries key material.
 /// </summary>
 // See ADR-1404.
 [PublicAPI]
@@ -52,8 +52,8 @@ public sealed record TenantKeyAuditEvent : AuditEvent, ISupportAuditDetails
     public required string? Use { get; init; }
 
     /// <summary>
-    /// Gets the name of the remote key provider that holds the key, or <c>null</c> when the key is held in the
-    /// server's store.
+    /// Gets the name of the remote key provider that holds the key, or <c>null</c> when the key is held in the server's
+    /// store.
     /// </summary>
     public string? RemoteKeyProvider { get; init; }
 

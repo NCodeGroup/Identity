@@ -11,8 +11,8 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 /// cause.
 /// </summary>
 /// <remarks>
-/// The reasons are an open vocabulary: a consumer or an extension that ends a session for its own cause, such
-/// as a risk signal, passes its own name. Names are compared ordinally.
+/// The reasons are an open vocabulary: a consumer or an extension that ends a session for its own cause, such as a risk
+/// signal, passes its own name. Names are compared ordinally.
 /// </remarks>
 // See ADR-1150.
 [PublicAPI]
@@ -59,8 +59,8 @@ public static class SessionTerminationReasons
     public const string GlobalSignOut = "global_sign_out";
 
     /// <summary>
-    /// The end-user terminated the session themselves from a self-service active-sessions surface (for example,
-    /// signing out another device, or "sign out everywhere else").
+    /// The end-user terminated the session themselves from a self-service active-sessions surface (for example, signing
+    /// out another device, or "sign out everywhere else").
     /// </summary>
     public const string UserInitiated = "user_initiated";
 

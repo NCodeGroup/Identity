@@ -78,9 +78,9 @@ internal sealed class ProviderResiliencePipelines(
     }
 
     /// <summary>
-    /// Gets the bounded <c>error.type</c> of a failed attempt: the response's status code, <c>timeout</c> for an attempt
-    /// that the per-attempt timeout cancelled, the <see cref="HttpRequestError"/> in snake case for a failed request,
-    /// or <c>_OTHER</c>.
+    /// Gets the bounded <c>error.type</c> of a failed attempt: the response's status code, <c>timeout</c> for an
+    /// attempt that the per-attempt timeout cancelled, the <see cref="HttpRequestError"/> in snake case for a failed
+    /// request, or <c>_OTHER</c>.
     /// </summary>
     /// <param name="outcome">The outcome of the attempt.</param>
     /// <returns>The error type.</returns>

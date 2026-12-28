@@ -15,7 +15,8 @@ namespace NCode.Identity.OpenId.Authentication.Tokens.Commands;
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The <see cref="OpenIdClient"/> the access token is issued to.</param>
-/// <param name="TokenContext">The <see cref="SecurityTokenContext"/> describing the access token being generated.</param>
+/// <param name="TokenContext">The <see cref="SecurityTokenContext"/> describing the access token being
+/// generated.</param>
 /// <param name="PayloadClaims">The mutable claim set each handler contributes payload claims to.</param>
 [PublicAPI]
 public readonly record struct GetAccessTokenPayloadClaimsCommand(

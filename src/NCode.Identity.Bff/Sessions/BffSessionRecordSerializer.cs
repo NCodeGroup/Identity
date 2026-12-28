@@ -11,8 +11,8 @@ using NCode.Identity.Bff.Serialization;
 namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
-/// Reads and writes the envelope that the session store holds: a format byte, the length of the plaintext metadata,
-/// the metadata JSON, and then the protected payload.
+/// Reads and writes the envelope that the session store holds: a format byte, the length of the plaintext metadata, the
+/// metadata JSON, and then the protected payload.
 /// </summary>
 internal static class BffSessionRecordSerializer
 {

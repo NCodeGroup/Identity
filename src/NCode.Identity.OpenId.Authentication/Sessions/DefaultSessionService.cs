@@ -126,8 +126,8 @@ internal class DefaultSessionService(
             TenantId = openIdContext.Tenant.TenantId,
             ClientId = null,
             SubjectId = request.SubjectId,
-            // The session grant carries its own sid so a session-scoped logout revokes it alongside the grants
-            // issued under it in a single pass.
+            // The session grant carries its own sid so a session-scoped logout revokes it alongside the grants issued
+            // under it in a single pass.
             SessionId = sessionId,
             Payload = payload,
         };
@@ -347,8 +347,8 @@ internal class DefaultSessionService(
             }
             catch (StoreConcurrencyException)
             {
-                // Every attempt lost to another write of the session, each of which records its activity, so the
-                // touch is dropped. See ADR-1222.
+                // Every attempt lost to another write of the session, each of which records its activity, so the touch
+                // is dropped. See ADR-1222.
             }
         }
 
@@ -638,9 +638,9 @@ internal class DefaultSessionService(
 
         var now = TimeProvider.GetUtcNowWithPrecisionInSeconds();
 
-        // Claim each other session individually (not subject-wide) so the retained session and the grants issued
-        // under it survive while every other session is revoked, ended or not, and its relying parties are notified
-        // once, with the clients the claim returned.
+        // Claim each other session individually (not subject-wide) so the retained session and the grants issued under
+        // it survive while every other session is revoked, ended or not, and its relying parties are notified once,
+        // with the clients the claim returned.
         var sessionIds = await GetUnrevokedSessionIdsAsync(subjectId, cancellationToken);
         var claimedSessions = new List<(string SessionId, PersistedGrant<SessionGrant> Grant)>();
         foreach (var sessionId in sessionIds)

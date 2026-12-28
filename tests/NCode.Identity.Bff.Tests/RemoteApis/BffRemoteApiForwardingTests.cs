@@ -24,8 +24,8 @@ using Yarp.ReverseProxy.Forwarder;
 namespace NCode.Identity.Bff.Tests.RemoteApis;
 
 /// <summary>
-/// Forwards requests through YARP's real forwarder, the remote API transformer and the access token handler, to a
-/// stub remote API.
+/// Forwards requests through YARP's real forwarder, the remote API transformer and the access token handler, to a stub
+/// remote API.
 /// </summary>
 public sealed class BffRemoteApiForwardingTests : BaseTests, IAsyncLifetime
 {

@@ -9,8 +9,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Setup.Contracts;
 
 /// <summary>
-/// Represents the management console's confidential client that the request to create the root administrator
-/// registers in the same setup.
+/// Represents the management console's confidential client that the request to create the root administrator registers
+/// in the same setup.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

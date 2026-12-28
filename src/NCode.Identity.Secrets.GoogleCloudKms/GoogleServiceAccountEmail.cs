@@ -7,8 +7,8 @@ using System.Text.RegularExpressions;
 namespace NCode.Identity.Secrets.GoogleCloudKms;
 
 /// <summary>
-/// Contains the rules for the email address of a Google Cloud service account, which the wrapper impersonates to reach a
-/// Cloud KMS crypto key that the holder of the key grants the service account access to.
+/// Contains the rules for the email address of a Google Cloud service account, which the wrapper impersonates to reach
+/// a Cloud KMS crypto key that the holder of the key grants the service account access to.
 /// </summary>
 // See ADR-1414.
 internal static partial class GoogleServiceAccountEmail

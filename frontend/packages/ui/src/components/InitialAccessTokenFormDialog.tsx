@@ -30,8 +30,8 @@ export type InitialAccessTokenResourceServerOption = {
 export type InitialAccessTokenFormDialogProps = {
   readonly open: boolean;
   /**
-   * The resource servers the token may be scoped to (ADR-1192). The picker is offered only when there is at
-   * least one; the container passes the tenant's non-system resource servers.
+   * The resource servers the token may be scoped to (ADR-1192). The picker is offered only when there is at least one;
+   * the container passes the tenant's non-system resource servers.
    */
   readonly resourceServers?: readonly InitialAccessTokenResourceServerOption[];
   readonly isSubmitting?: boolean;
@@ -64,11 +64,11 @@ function isValidLifetime(lifetimeSeconds: string): boolean {
 }
 
 /**
- * Stateless initial-access-token mint form (RFC 7591) rendered in a dialog. The minted token is revealed
- * exactly once in {@link import('./RevealInitialAccessTokenDialog.js').RevealInitialAccessTokenDialog} and
- * never again, so there is no edit path — only create. The field state is local because it is intrinsic to
- * the controlled inputs (it reseeds on the rising edge of `open`), so the component still renders in
- * isolation. Persistence, the one-time reveal, and server-error handling live in the container.
+ * Stateless initial-access-token mint form (RFC 7591) rendered in a dialog. The minted token is revealed exactly once
+ * in {@link import('./RevealInitialAccessTokenDialog.js').RevealInitialAccessTokenDialog} and never again, so there is
+ * no edit path — only create. The field state is local because it is intrinsic to the controlled inputs (it reseeds on
+ * the rising edge of `open`), so the component still renders in isolation. Persistence, the one-time reveal, and
+ * server-error handling live in the container.
  */
 export function InitialAccessTokenFormDialog({
   open,

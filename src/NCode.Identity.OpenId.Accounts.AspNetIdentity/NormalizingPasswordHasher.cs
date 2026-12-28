@@ -9,13 +9,13 @@ using Microsoft.AspNetCore.Identity;
 namespace NCode.Identity.OpenId.Accounts.AspNetIdentity;
 
 /// <summary>
-/// Decorates a host's ASP.NET Core Identity <see cref="IPasswordHasher{TUser}"/> so it hashes and verifies a
-/// password's Unicode Normalization Form C (NFC). A hash made from the password as provided still verifies as a
-/// fallback when the NFC form differs and does not verify, and the result asks the <see cref="UserManager{TUser}"/> to
-/// replace it with a hash of the NFC form. A password with an unpaired surrogate has no NFC form and is used as
-/// provided.
+/// Decorates a host's ASP.NET Core Identity <see cref="IPasswordHasher{TUser}"/> so it hashes and verifies a password's
+/// Unicode Normalization Form C (NFC). A hash made from the password as provided still verifies as a fallback when the
+/// NFC form differs and does not verify, and the result asks the <see cref="UserManager{TUser}"/> to replace it with a
+/// hash of the NFC form. A password with an unpaired surrogate has no NFC form and is used as provided.
 /// </summary>
-/// <param name="innerHasher">The host's <see cref="IPasswordHasher{TUser}"/> that makes and verifies the hashes.</param>
+/// <param name="innerHasher">The host's <see cref="IPasswordHasher{TUser}"/> that makes and verifies the
+/// hashes.</param>
 /// <typeparam name="TUser">The ASP.NET Core Identity user type.</typeparam>
 // See ADR-1238.
 [PublicAPI]

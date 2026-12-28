@@ -85,7 +85,8 @@ internal sealed class AuditRecordPruneService(
     /// </summary>
     /// <param name="cutoff">The earliest event time to keep.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records removed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of records
+    /// removed.</returns>
     private async ValueTask<int> RemoveBatchBeforeAsync(
         DateTimeOffset cutoff,
         CancellationToken cancellationToken

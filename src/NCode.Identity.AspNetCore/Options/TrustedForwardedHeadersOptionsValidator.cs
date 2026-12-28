@@ -70,8 +70,8 @@ internal sealed class TrustedForwardedHeadersOptionsValidator
         if (separatorIndex < 0)
             return false;
 
-        // The parser masks bits set past the prefix length, so '10.0.0.4/8' would trust 10.0.0.0/8; require the
-        // address as written to be the network's base address.
+        // The parser masks bits set past the prefix length, so '10.0.0.4/8' would trust 10.0.0.0/8; require the address
+        // as written to be the network's base address.
         var addressText = entry[..separatorIndex];
         return TryParseAddress(addressText, out var address)
             && IPNetwork.TryParse(entry, out var network)

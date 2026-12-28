@@ -17,8 +17,8 @@ internal static class SetupManagementConsoleRules
     /// Lists every rule the <paramref name="console"/> breaks, worded for the configuration or for the setup wizard.
     /// </summary>
     /// <param name="console">The management console's client to check.</param>
-    /// <param name="namesConfigurationKeys"><see langword="true"/> to word each failure with the configuration key
-    /// it breaks; <see langword="false"/> to word it with the setup wizard's field.</param>
+    /// <param name="namesConfigurationKeys"><see langword="true"/> to word each failure with the configuration key it
+    /// breaks; <see langword="false"/> to word it with the setup wizard's field.</param>
     /// <returns>The failures, empty when the <paramref name="console"/> satisfies every rule.</returns>
     public static IReadOnlyList<string> Validate(
         SetupManagementConsoleOptions console,

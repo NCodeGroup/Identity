@@ -11,8 +11,8 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Persistence.DataContracts;
 
 /// <summary>
-/// Contains a single secret only known to an OpenID Client instance, resolved together with its owning tenant so
-/// that the caller can scope authorization without loading the whole secret collection.
+/// Contains a single secret only known to an OpenID Client instance, resolved together with its owning tenant so that
+/// the caller can scope authorization without loading the whole secret collection.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

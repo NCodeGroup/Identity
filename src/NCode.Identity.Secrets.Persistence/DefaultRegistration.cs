@@ -15,20 +15,20 @@ using NCode.Secrets;
 namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
-/// Provides extension methods for <see cref="IServiceBuilder{T}"/> to register services
-/// required for persisting and serializing identity secrets.
+/// Provides extension methods for <see cref="IServiceBuilder{T}"/> to register services required for persisting and
+/// serializing identity secrets.
 /// </summary>
 /// <remarks>
 /// <para>
-/// This class extends the <see cref="SecretsLibrary"/> service builder to add persistence capabilities,
-/// including secret serialization for storage in databases or other persistent stores.
+/// This class extends the <see cref="SecretsLibrary"/> service builder to add persistence capabilities, including
+/// secret serialization for storage in databases or other persistent stores.
 /// </para>
 /// </remarks>
 [PublicAPI]
 public static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> instance for configuring
-    /// <see cref="SecretsLibrary"/> services.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> instance for configuring <see cref="SecretsLibrary"/>
+    /// services.</param>
     extension(IServiceBuilder<SecretsLibrary> builder)
     {
         /// <summary>
@@ -93,17 +93,17 @@ public static class DefaultRegistration
         /// <summary>
         /// Adds services required for persisting identity secrets, including serialization support.
         /// </summary>
-        /// <returns>A new <see cref="IServiceBuilder{T}"/> for <see cref="SecretPersistenceLibrary"/>
-        /// that can be used to further configure persistence-related services.</returns>
+        /// <returns>A new <see cref="IServiceBuilder{T}"/> for <see cref="SecretPersistenceLibrary"/> that can be used
+        /// to further configure persistence-related services.</returns>
         /// <remarks>
         /// <para>
         /// This method registers the following services:
         /// </para>
         /// <list type="bullet">
-        /// <item><description><see cref="ISecretSerializer"/> - Serializes and deserializes secret keys
-        /// for persistent storage.</description></item>
-        /// <item><description><see cref="ISecretGenerator"/> - Generates secret key material server-side,
-        /// protected under the owner's master key.</description></item>
+        /// <item><description><see cref="ISecretSerializer"/> - Serializes and deserializes secret keys for persistent
+        /// storage.</description></item>
+        /// <item><description><see cref="ISecretGenerator"/> - Generates secret key material server-side, protected
+        /// under the owner's master key.</description></item>
         /// <item><description><see cref="ISecretImporter"/> - Imports externally supplied secret key
         /// material.</description></item>
         /// <item><description><see cref="IPublicJwksReader"/> - Reads a public JSON Web Key Set into verification-only
@@ -115,14 +115,14 @@ public static class DefaultRegistration
         /// run and wait at once, whatever their scheme.</description></item>
         /// <item><description><see cref="TimeProvider"/> - Supplies the current time, defaulting to
         /// <see cref="TimeProvider.System"/>.</description></item>
-        /// <item><description><see cref="IKeyWrapper"/> - The ephemeral and local root key providers,
-        /// which wrap master keys with a root key.</description></item>
+        /// <item><description><see cref="IKeyWrapper"/> - The ephemeral and local root key providers, which wrap master
+        /// keys with a root key.</description></item>
         /// <item><description>A catalog that selects the configured root key provider.</description></item>
-        /// <item><description>The recovery key wrapper, which wraps master keys with the configured
-        /// recovery public key.</description></item>
+        /// <item><description>The recovery key wrapper, which wraps master keys with the configured recovery public
+        /// key.</description></item>
         /// <item><description>The factory that creates and unwraps master keys.</description></item>
-        /// <item><description><see cref="ISecretProtectorProvider"/> - Provides secret protectors backed by
-        /// the cached, persisted master key ring.</description></item>
+        /// <item><description><see cref="ISecretProtectorProvider"/> - Provides secret protectors backed by the cached,
+        /// persisted master key ring.</description></item>
         /// <item><description><see cref="IMasterKeyManager"/> - Rotates master keys, rewraps the values that retired
         /// keys protect and destroys retired keys that nothing names.</description></item>
         /// <item><description><see cref="IMasterKeyRewrapper"/> - Rewraps persisted master keys under the root of their
@@ -130,9 +130,10 @@ public static class DefaultRegistration
         /// <item><description><see cref="IMasterKeyTransfer"/> - Exports the master keys of an owner as a package that
         /// only the holder of a recipient key reads, and imports such a package under the root of the importing
         /// owner.</description></item>
-        /// <item><description><see cref="IOwnerRootKeyManager"/> - Sets, validates and removes the root key that an owner
-        /// brings, which wraps the owner's master keys in place of the deployment's root key. Each
-        /// <see cref="IOwnerRootKeyPolicy"/> decides which owners can bring one; the platform owner cannot.</description></item>
+        /// <item><description><see cref="IOwnerRootKeyManager"/> - Sets, validates and removes the root key that an
+        /// owner brings, which wraps the owner's master keys in place of the deployment's root key. Each
+        /// <see cref="IOwnerRootKeyPolicy"/> decides which owners can bring one; the platform owner
+        /// cannot.</description></item>
         /// <item><description><see cref="ISecretOwnerParentResolver"/> - Resolves the ancestors of an owner, whose root
         /// keys can wrap the owner's master keys; the default names the platform owner as the only
         /// ancestor.</description></item>
@@ -143,12 +144,13 @@ public static class DefaultRegistration
         /// <see cref="LocalKeyWrapperOptions"/>, which are bound to configuration elsewhere, and for
         /// <see cref="SharedSecretVerifierOptions"/>, <see cref="Pbkdf2SecretVerifierOptions"/> and
         /// <see cref="SecretVerificationGateOptions"/>, which are validated as the host starts. The validators of
-        /// <see cref="SecretProtectionOptions"/> cover the master key, remote key and owner root key options.</description></item>
+        /// <see cref="SecretProtectionOptions"/> cover the master key, remote key and owner root key
+        /// options.</description></item>
         /// </list>
         /// <para>
-        /// Services are registered using <c>TryAdd*</c> semantics, meaning existing registrations
-        /// will not be overwritten. The <see cref="IKeyWrapper"/> and <see cref="ISecretVerifierScheme"/>
-        /// implementations are added as collections.
+        /// Services are registered using <c>TryAdd*</c> semantics, meaning existing registrations will not be
+        /// overwritten. The <see cref="IKeyWrapper"/> and <see cref="ISecretVerifierScheme"/> implementations are added
+        /// as collections.
         /// </para>
         /// </remarks>
         [PublicAPI]

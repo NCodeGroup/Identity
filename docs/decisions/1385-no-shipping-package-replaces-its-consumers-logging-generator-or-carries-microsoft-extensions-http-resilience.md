@@ -23,11 +23,11 @@ consumers' logging generator.
 
 1. **The guarded client runs on `Polly.Core`.** `NCode.Identity.OpenId.Authentication` references it directly. Every
    call of the guarded outbound client goes through `GuardedResilienceHandler` over `GuardedResiliencePipelines`: the
-   total timeout, then a jittered exponential retry, then a per-attempt timeout. Which requests retry, what a
-   connection error does, `Retry-After` and the exception a timeout throws are those of
-   [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md). A timeout surfaces as a
-   `TaskCanceledException` with a `TimeoutException` inner exception, as `HttpClient.Timeout` produces, and both
-   pipelines read time from the registered `TimeProvider`.
+   total timeout, then a jittered exponential retry, then a per-attempt timeout. Which requests retry, what a connection
+   error does, `Retry-After` and the exception a timeout throws are those of
+   [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md). A
+   timeout surfaces as a `TaskCanceledException` with a `TimeoutException` inner exception, as `HttpClient.Timeout`
+   produces, and both pipelines read time from the registered `TimeProvider`.
 
 2. **`NCode.Identity.OpenId.Client` and `NCode.Identity.OpenId.GlobalDirectory` also reference `Polly.Core` directly.**
    Each builds the same pipeline over its own options. `Directory.Packages.props` pins no

@@ -59,8 +59,8 @@ public sealed class RootTenantOptions
     public string? DisplayName { get; set; }
 
     /// <summary>
-    /// Gets or sets the issuer the root tenant is created with, when it differs from the one the tenant strategy derives
-    /// for it from its issuer template — for example <c>https://auth.example</c> beside workload tenants at
+    /// Gets or sets the issuer the root tenant is created with, when it differs from the one the tenant strategy
+    /// derives for it from its issuer template — for example <c>https://auth.example</c> beside workload tenants at
     /// <c>https://{tenantId}.auth.example</c>.
     /// </summary>
     /// <remarks>
@@ -70,9 +70,9 @@ public sealed class RootTenantOptions
     public string? Issuer { get; set; }
 
     /// <summary>
-    /// Gets or sets the mutual-TLS endpoint-alias authority (RFC 8705 §5) the root tenant is created with, when it differs
-    /// from the one the tenant strategy derives for it from its alias template — for example <c>https://mtls.example</c>
-    /// beside workload tenants at <c>https://{tenantId}.mtls.example</c>. An https origin.
+    /// Gets or sets the mutual-TLS endpoint-alias authority (RFC 8705 §5) the root tenant is created with, when it
+    /// differs from the one the tenant strategy derives for it from its alias template — for example
+    /// <c>https://mtls.example</c> beside workload tenants at <c>https://{tenantId}.mtls.example</c>. An https origin.
     /// </summary>
     /// <remarks>
     /// Applied when the root tenant is first provisioned; it does not update an existing tenant. The static

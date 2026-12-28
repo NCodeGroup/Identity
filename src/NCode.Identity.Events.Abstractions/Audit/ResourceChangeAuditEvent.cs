@@ -9,14 +9,13 @@ namespace NCode.Identity.Events.Audit;
 /// <summary>
 /// The base record for concrete resource-change audit events, supplying the common
 /// <see cref="IResourceChangeAuditEvent"/> shape once so each derived event only declares its
-/// <see cref="ResourceType"/>. The <see cref="IAuditEvent.EventName"/> is derived from the resource type and
-/// change type (for example, <c>client.created</c>), the event category is
-/// <see cref="AuditEventCategories.Management"/>, and the audit record lists the changed resource followed by the
-/// resources that own it.
+/// <see cref="ResourceType"/>. The <see cref="IAuditEvent.EventName"/> is derived from the resource type and change
+/// type (for example, <c>client.created</c>), the event category is <see cref="AuditEventCategories.Management"/>, and
+/// the audit record lists the changed resource followed by the resources that own it.
 /// </summary>
 /// <remarks>
-/// <see cref="ResourceValues"/> carries a non-sensitive snapshot of the resource and must never include
-/// secret material. The audit record's <c>details</c> carry the change type and, when present, the snapshot.
+/// <see cref="ResourceValues"/> carries a non-sensitive snapshot of the resource and must never include secret
+/// material. The audit record's <c>details</c> carry the change type and, when present, the snapshot.
 /// </remarks>
 [PublicAPI]
 public abstract record ResourceChangeAuditEvent
@@ -50,8 +49,8 @@ public abstract record ResourceChangeAuditEvent
         [new AuditResource(ResourceType, ResourceId), .. ParentResources];
 
     /// <summary>
-    /// Gets the resources that own the changed resource, nearest first. A derived event overrides this when
-    /// its resource belongs to another resource (for example, a client secret belongs to a client).
+    /// Gets the resources that own the changed resource, nearest first. A derived event overrides this when its
+    /// resource belongs to another resource (for example, a client secret belongs to a client).
     /// </summary>
     protected virtual IEnumerable<AuditResource> ParentResources => [];
 

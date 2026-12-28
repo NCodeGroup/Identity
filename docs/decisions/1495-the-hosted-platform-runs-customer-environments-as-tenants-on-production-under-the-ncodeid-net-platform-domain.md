@@ -13,11 +13,13 @@ customer integrates:
   production. They can be separate platform environments (a customer-facing staging cluster) or tenants on the one
   production platform, as in Auth0's model
   ([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).
-- **The hostnames.** A tenant's issuer is the single authoritative origin of its tokens, discovery document and
-  endpoint aliases ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)). A tenant's relying
-  parties pin the issuer string, and it is also the host the tenant is routed on, so the issuer hosts are permanent.
+- **The hostnames.** A tenant's issuer is the single authoritative origin of its tokens, discovery document and endpoint
+  aliases ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)). A
+  tenant's relying parties pin the issuer string, and it is also the host the tenant is routed on, so the issuer hosts
+  are permanent.
 - **Where a tenant's data lives.** The platform runs as cells, each in one region, and a tenant lives in exactly one
-  cell ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+  cell
+  ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
   A customer's data stays in the region its tenant is placed in, so a tenant's hostname names that region and resolves
   to a cell of it.
 
@@ -33,9 +35,9 @@ Further forces:
   docs host, the status page), its zone holds the mail records of the people who operate the platform, and a person
   manages some of its integrations by hand. Each of those is a reason to change the zone, to hand a vendor a scoped
   token or to relax a header, and none of them is a reason to touch an issuer.
-- A country-code TLD can be retired: the ccNSO's retirement policy removes a ccTLD from the root five years after
-  ISO 3166-1 deletes its code, or up to ten years with a retirement plan. A permanent issuer cannot sit under a domain
-  whose registry can be withdrawn.
+- A country-code TLD can be retired: the ccNSO's retirement policy removes a ccTLD from the root five years after ISO
+  3166-1 deletes its code, or up to ten years with a retirement plan. A permanent issuer cannot sit under a domain whose
+  registry can be withdrawn.
 
 ## Decision
 
@@ -43,14 +45,14 @@ Further forces:
 carries nothing else; a brand domain carries the site, docs, status page and operator mail.**
 
 1. **Environment model.**
-   - A customer's dev, test and prod are separate tenants on the production platform (`acme-dev`, `acme-test`,
-     `acme`). Promotion between them is tenant configuration, not infrastructure.
+   - A customer's dev, test and prod are separate tenants on the production platform (`acme-dev`, `acme-test`, `acme`).
+     Promotion between them is tenant configuration, not infrastructure.
    - The platform's environments are exactly `production`, `lab` and `ci`. Production hosts the customers' tenants and
      the internal `canary` (post-deploy verification) and `conformance` (OpenID certification) tenants. The platform
      owner's private lab, where platform changes are proven before production, and the ephemeral ci environments never
      host a customer tenant.
-   - Platform environments and tenant environments never share a word: `dev`, `test` and `staging` name only
-     customers' tenants, never a platform environment, host, tag or root.
+   - Platform environments and tenant environments never share a word: `dev`, `test` and `staging` name only customers'
+     tenants, never a platform environment, host, tag or root.
    - In a hostname a tenant is always the leftmost label (`acme-dev.auth.{region}.ncodeid.net`) and a platform
      environment follows the function (`auth.lab.ncodeid.net`). A tenant's custom domain becomes its issuer, so it is
      chosen before clients integrate.
@@ -76,8 +78,8 @@ carries nothing else; a brand domain carries the site, docs, status page and ope
    - **Residency.** A tenant's data, keys and sessions stay in its cell's region
      ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)),
      and its regional hostname resolves to a cell of that region. A tenant created in another region is a new tenant
-     with a new issuer; a tenant never crosses regions. A cell's operational data stays in the region too: its
-     backups, logs, metrics and traces are written in the cell's region
+     with a new issuer; a tenant never crosses regions. A cell's operational data stays in the region too: its backups,
+     logs, metrics and traces are written in the cell's region
      ([ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) point 14).
      **Support access** to a tenant's data goes through its cell's management API, in that cell's region; interactive
      access to a cell is break-glass only and audited (ADR-1134 point 1), and that audit record stays in the region.
@@ -108,23 +110,24 @@ carries nothing else; a brand domain carries the site, docs, status page and ope
    (`0 .`); `ncodeid.com` publishes the Email Routing records. System mail sends only from `mail.ncodeid.net`.
 10. **HSTS follows who serves the subdomains.** `ncodeid.net` is submitted to the HSTS preload list with
     `includeSubDomains`, and the apex redirect serves the header
-    ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)). `ncodeid.com` sends
-    `includeSubDomains` without preload, because third parties serve its subdomains.
+    ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
+    `ncodeid.com` sends `includeSubDomains` without preload, because third parties serve its subdomains.
 11. **`ncodeid.net` is not on the Public Suffix List.** Host-only `__Host-` cookies (no `Domain` attribute) are the
     cookie control. Listing stays available; it needs at least two years of registration remaining and a `_psl` TXT
     record.
 
 ## Options considered
 
-- **Customer-facing staging or dev platform environments.** Customers' non-production would run on different
-  hardware, versions and configuration than their production, so incidents get blamed on drift, and it multiplies the
-  platform's cost. Auth0 does not do this. Rejected.
+- **Customer-facing staging or dev platform environments.** Customers' non-production would run on different hardware,
+  versions and configuration than their production, so incidents get blamed on drift, and it multiplies the platform's
+  cost. Auth0 does not do this. Rejected.
 - **Calling the lab `dev`, `staging`, `sandbox` or `playground`.** `dev` collides with customers' `-dev` tenants;
   `staging` promises production parity the lab lacks; `sandbox` is what other vendors call their customer-facing test
   environments and would invite the integrations this decision forbids; `playground` names the flow explorer
-  ([ADR-1084](1084-the-playground-explores-the-recommended-flow-and-the-conformance-harness-measures-the-published-spec-surface.md)). Rejected for `lab`.
-- **Tenants directly under the apex.** A tenant name can collide with a service host (`www`, `manage`, `mtls`,
-  `status`, `docs`), which needs a reserved-name list forever. Rejected.
+  ([ADR-1084](1084-the-playground-explores-the-recommended-flow-and-the-conformance-harness-measures-the-published-spec-surface.md)).
+  Rejected for `lab`.
+- **Tenants directly under the apex.** A tenant name can collide with a service host (`www`, `manage`, `mtls`, `status`,
+  `docs`), which needs a reserved-name list forever. Rejected.
 - **Tenants without a region label** (`{tenant}.auth.ncodeid.net` for every cell). The hostname would not say where a
   tenant's data lives, and routing would need a lookup in the serving path. Rejected for the regional label.
 - **The region as part of the tenant label** (`{tenant}-{region}.auth.ncodeid.net`). A tenant name could collide with a
@@ -134,8 +137,8 @@ carries nothing else; a brand domain carries the site, docs, status page and ope
 - **Path-based tenants on one host** (`DynamicByPath`). Tenants then share an origin and its cookies, the proxy cannot
   apply a per-tenant TLS policy, and custom domains do not fit. Rejected for the hosted platform; it stays a supported
   strategy for other deployments.
-- **`id.` or `login.` instead of `auth.`.** The hosts serve token, discovery and JWKS endpoints as well as the login
-  UI, and `auth.` is the label developers expect. Rejected.
+- **`id.` or `login.` instead of `auth.`.** The hosts serve token, discovery and JWKS endpoints as well as the login UI,
+  and `auth.` is the label developers expect. Rejected.
 - **Traefik's built-in ACME client.** It keeps state per instance and does not share it across replicas. Rejected for
   cert-manager.
 - **One apex for the issuers, the site, docs and mail.** It couples permanent issuers to the brand zone's third-party

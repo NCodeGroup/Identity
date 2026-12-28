@@ -9,8 +9,7 @@ namespace NCode.Identity.Bff;
 /// The known <c>type</c> values of the <c>application/problem+json</c> responses of the BFF.
 /// </summary>
 /// <remarks>
-/// The types are an open vocabulary: a response may carry a type that is not listed here. Types are compared
-/// ordinally.
+/// The types are an open vocabulary: a response may carry a type that is not listed here. Types are compared ordinally.
 /// </remarks>
 [PublicAPI]
 public static class BffProblemTypes

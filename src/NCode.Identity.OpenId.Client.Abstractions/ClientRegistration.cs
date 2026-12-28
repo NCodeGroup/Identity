@@ -11,8 +11,8 @@ namespace NCode.Identity.OpenId.Client;
 /// </summary>
 /// <param name="authority">The issuer URL of the OpenID provider.</param>
 /// <param name="clientId">The client identifier issued by the OpenID provider.</param>
-/// <param name="authenticationMethod">The client authentication method used at the token endpoint.
-/// See <see cref="OpenIdProtocol.ClientAuthenticationMethods"/> for the known values.</param>
+/// <param name="authenticationMethod">The client authentication method used at the token endpoint. See
+/// <see cref="OpenIdProtocol.ClientAuthenticationMethods"/> for the known values.</param>
 [PublicAPI]
 public sealed class ClientRegistration(
     string authority,
@@ -44,9 +44,9 @@ public sealed class ClientRegistration(
 
     /// <summary>
     /// Gets the JOSE <c>alg</c> names that ID tokens of this client may be signed with, which is the
-    /// <c>id_token_signed_response_alg</c> the client registered at the provider. <see langword="null"/> or empty
-    /// (the default) adds no client restriction, so any registered asymmetric algorithm the provider advertises is
-    /// accepted. <c>none</c> and symmetric algorithms are never accepted.
+    /// <c>id_token_signed_response_alg</c> the client registered at the provider. <see langword="null"/> or empty (the
+    /// default) adds no client restriction, so any registered asymmetric algorithm the provider advertises is accepted.
+    /// <c>none</c> and symmetric algorithms are never accepted.
     /// </summary>
     public IReadOnlyList<string>? IdTokenSigningAlgorithms
     {
@@ -59,8 +59,8 @@ public sealed class ClientRegistration(
     /// <c>id_token_encrypted_response_alg</c> the client registered at the provider. <see langword="null"/> or empty
     /// (the default) means the client registered no ID-token encryption, so an encrypted ID token or logout token is
     /// rejected. When set, every ID token and logout token must be encrypted with one of these algorithms and is
-    /// decrypted with the asymmetric keys of <see cref="KeyRing"/>. Only RSA-OAEP and ECDH-ES algorithms are
-    /// accepted, never <c>RSA1_5</c>, <c>dir</c> or a shared-key algorithm.
+    /// decrypted with the asymmetric keys of <see cref="KeyRing"/>. Only RSA-OAEP and ECDH-ES algorithms are accepted,
+    /// never <c>RSA1_5</c>, <c>dir</c> or a shared-key algorithm.
     /// </summary>
     public IReadOnlyList<string>? IdTokenKeyManagementAlgorithms
     {
@@ -83,11 +83,11 @@ public sealed class ClientRegistration(
 
     /// <summary>
     /// Gets the JOSE <c>alg</c> names that UserInfo responses to this client are signed with, which is the
-    /// <c>userinfo_signed_response_alg</c> the client registered at the provider. <see langword="null"/> or empty
-    /// (the default) means the client registered no UserInfo signing, so the response must be JSON. When set, the
-    /// response must be a JWT signed with one of these algorithms by the provider's keys, carrying the provider's
-    /// <c>iss</c> and an <c>aud</c> naming the client (OpenID Connect Core 1.0 §5.3.2); a JSON response is refused.
-    /// <c>none</c> and symmetric algorithms are never accepted.
+    /// <c>userinfo_signed_response_alg</c> the client registered at the provider. <see langword="null"/> or empty (the
+    /// default) means the client registered no UserInfo signing, so the response must be JSON. When set, the response
+    /// must be a JWT signed with one of these algorithms by the provider's keys, carrying the provider's <c>iss</c> and
+    /// an <c>aud</c> naming the client (OpenID Connect Core 1.0 §5.3.2); a JSON response is refused. <c>none</c> and
+    /// symmetric algorithms are never accepted.
     /// </summary>
     // See ADR-1301.
     public IReadOnlyList<string>? UserInfoSigningAlgorithms
@@ -99,9 +99,9 @@ public sealed class ClientRegistration(
     /// <summary>
     /// Gets the JWE <c>alg</c> names that UserInfo responses to this client are encrypted with, which is the
     /// <c>userinfo_encrypted_response_alg</c> the client registered at the provider. <see langword="null"/> or empty
-    /// (the default) means the client registered no UserInfo encryption, so an encrypted response is refused. When
-    /// set, the response must be a Nested JWT, signed and then encrypted with one of these algorithms, which is
-    /// decrypted with the asymmetric keys of <see cref="KeyRing"/>; it applies only together with
+    /// (the default) means the client registered no UserInfo encryption, so an encrypted response is refused. When set,
+    /// the response must be a Nested JWT, signed and then encrypted with one of these algorithms, which is decrypted
+    /// with the asymmetric keys of <see cref="KeyRing"/>; it applies only together with
     /// <see cref="UserInfoSigningAlgorithms"/>, because a response that is encrypted but not signed is never accepted.
     /// Only RSA-OAEP and ECDH-ES algorithms are accepted, never <c>RSA1_5</c>, <c>dir</c> or a shared-key algorithm.
     /// </summary>
@@ -132,16 +132,16 @@ public sealed class ClientRegistration(
     public bool BackchannelLogoutSessionRequired { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the client registered <c>require_pushed_authorization_requests</c> (RFC 9126 §6),
-    /// so its authorization requests are always pushed and never sent on the front channel. The default is
+    /// Gets a value indicating whether the client registered <c>require_pushed_authorization_requests</c> (RFC 9126
+    /// §6), so its authorization requests are always pushed and never sent on the front channel. The default is
     /// <see langword="false"/>.
     /// </summary>
     public bool RequirePushedAuthorizationRequests { get; init; }
 
     /// <summary>
-    /// Gets the name of the keyed <c>ISecretKeyCollectionProvider</c> whose asymmetric keys sign DPoP proofs
-    /// (RFC 9449). <see langword="null"/>, the default, sends no proofs unless DPoP is required. A key ring apart
-    /// from <see cref="KeyRing"/> is recommended.
+    /// Gets the name of the keyed <c>ISecretKeyCollectionProvider</c> whose asymmetric keys sign DPoP proofs (RFC
+    /// 9449). <see langword="null"/>, the default, sends no proofs unless DPoP is required. A key ring apart from
+    /// <see cref="KeyRing"/> is recommended.
     /// </summary>
     public string? DPoPKeyRing { get; init; }
 

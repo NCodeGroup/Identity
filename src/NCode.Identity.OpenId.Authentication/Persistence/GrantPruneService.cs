@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Persistence;
 
 /// <summary>
 /// Removes the grants that ended before <see cref="GrantRetentionOptions.Retention"/> every
-/// <see cref="GrantRetentionOptions.PruneInterval"/>, in batches of <see cref="BatchSize"/> grants, each its own unit of
-/// work, repeating while a batch is full. A prune that fails is logged and run again at the next interval.
+/// <see cref="GrantRetentionOptions.PruneInterval"/>, in batches of <see cref="BatchSize"/> grants, each its own unit
+/// of work, repeating while a batch is full. A prune that fails is logged and run again at the next interval.
 /// </summary>
 // See ADR-1218.
 internal sealed class GrantPruneService(
@@ -94,7 +94,8 @@ internal sealed class GrantPruneService(
     /// </summary>
     /// <param name="endedBefore">The time before which a grant must have ended to be removed.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of grants removed.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of grants
+    /// removed.</returns>
     private async ValueTask<int> RemoveBatchAsync(
         DateTimeOffset endedBefore,
         CancellationToken cancellationToken

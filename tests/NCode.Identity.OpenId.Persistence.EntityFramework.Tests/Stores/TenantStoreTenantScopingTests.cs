@@ -11,9 +11,9 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-// A tenant's secrets are tenant-scoped like every other tenant-owned row: the tenant entity itself stays unscoped
-// (so it can be discovered by id during resolution), but its secrets are isolated by the ambient-tenant filter. In
-// practice tenant resolution and tenant management read secrets with no ambient scope; these tests assert the filter.
+// A tenant's secrets are tenant-scoped like every other tenant-owned row: the tenant entity itself stays unscoped (so
+// it can be discovered by id during resolution), but its secrets are isolated by the ambient-tenant filter. In practice
+// tenant resolution and tenant management read secrets with no ambient scope; these tests assert the filter.
 public sealed class TenantStoreTenantScopingTests : IAsyncLifetime
 {
     private const string TenantA = "tenant-a";

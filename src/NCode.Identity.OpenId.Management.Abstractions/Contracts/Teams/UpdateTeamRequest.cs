@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Teams;
 
 /// <summary>
-/// Represents the mutable metadata of a team that a JSON Patch document may modify. Settings are managed through
-/// their own endpoints.
+/// Represents the mutable metadata of a team that a JSON Patch document may modify. Settings are managed through their
+/// own endpoints.
 /// </summary>
 // See ADR-1411
 [PublicAPI]

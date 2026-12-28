@@ -18,7 +18,8 @@ internal static class TenantKeyUsage
     /// <param name="algorithmSettings">The names of the settings whose lists name the algorithms a tenant uses.</param>
     /// <param name="settings">The effective settings to read.</param>
     /// <param name="algorithm">The algorithm to look for.</param>
-    /// <returns><see langword="true"/> when a named setting lists the algorithm; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when a named setting lists the algorithm; otherwise,
+    /// <see langword="false"/>.</returns>
     public static bool IsUsed(
         IEnumerable<string> algorithmSettings,
         IReadOnlySettingCollection settings,

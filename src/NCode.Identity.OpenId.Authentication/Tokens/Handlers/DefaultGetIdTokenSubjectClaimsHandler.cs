@@ -12,8 +12,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Tokens.Handlers;
 
 /// <summary>
-/// Provides a default implementation for a <see cref="GetIdTokenSubjectClaimsCommand"/> handler that generates the subject
-/// claims for an ID token. Custom claims are added by additional handlers provided by the application.
+/// Provides a default implementation for a <see cref="GetIdTokenSubjectClaimsCommand"/> handler that generates the
+/// subject claims for an ID token. Custom claims are added by additional handlers provided by the application.
 /// </summary>
 internal class DefaultGetIdTokenSubjectClaimsHandler(
     IClaimsService claimsService,

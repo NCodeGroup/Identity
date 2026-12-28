@@ -16,8 +16,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.AuthorizationCode;
 
 /// <summary>
-/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message
-/// with <see cref="AuthorizationGrant"/>.
+/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message with
+/// <see cref="AuthorizationGrant"/>.
 /// </summary>
 internal class DefaultValidateAuthorizationCodeGrantHandler(
     IClientScopeService clientScopeService,
@@ -95,9 +95,9 @@ internal class DefaultValidateAuthorizationCodeGrantHandler(
                 );
 
         // A requested scope must be permitted by the client's grants and must be an actual scope value currently
-        // defined on one of the tenant's enabled resource servers (ADR-1026); GetAllowedScopesAsync already
-        // intersects the client's grants with the live resource-server scope definitions, so this one check both
-        // enforces the grant ceiling and validates the actual scope values.
+        // defined on one of the tenant's enabled resource servers (ADR-1026); GetAllowedScopesAsync already intersects
+        // the client's grants with the live resource-server scope definitions, so this one check both enforces the
+        // grant ceiling and validates the actual scope values.
         var allowedScopes = await ClientScopeService.GetAllowedScopesAsync(
             openIdContext.Tenant.TenantId,
             openIdClient.ClientId,

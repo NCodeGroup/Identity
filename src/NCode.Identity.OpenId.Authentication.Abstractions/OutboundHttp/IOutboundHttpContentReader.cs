@@ -18,8 +18,8 @@ public interface IOutboundHttpContentReader
 {
     /// <summary>
     /// Copies the response body into <paramref name="destination"/>, stopping as soon as the body would exceed
-    /// <paramref name="maxSizeBytes"/>. The advertised <c>Content-Length</c> is used only as an early reject; the cap is
-    /// enforced while streaming so an unset or dishonest length cannot bypass it, and no bytes beyond the cap are
+    /// <paramref name="maxSizeBytes"/>. The advertised <c>Content-Length</c> is used only as an early reject; the cap
+    /// is enforced while streaming so an unset or dishonest length cannot bypass it, and no bytes beyond the cap are
     /// written to the destination.
     /// </summary>
     /// <param name="response">The outbound HTTP response whose body is read.</param>

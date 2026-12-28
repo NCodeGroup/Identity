@@ -46,7 +46,8 @@ public interface ITenantEnvironmentCatalog
     /// platform's.
     /// </remarks>
     /// <param name="parentSettings">The effective settings of the parent scope.</param>
-    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/> are.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/>
+    /// are.</param>
     /// <param name="scopeSettings">The scope's own (not-yet-cascaded) settings.</param>
     /// <returns>The scope settings with the implied profiles selected.</returns>
     /// <exception cref="InvalidOperationException">The resolved environment type is not registered.</exception>

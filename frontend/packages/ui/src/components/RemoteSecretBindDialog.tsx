@@ -59,11 +59,11 @@ export const emptyRemoteSecretBindValues: RemoteSecretBindValues = {
 };
 
 /**
- * Stateless form, rendered in a dialog, that binds a key a key management service already holds. The server reads
- * the key's public half from the key management service and never destroys a bound key, so nothing is revealed. The
- * field state is local because it is intrinsic to the controlled inputs (it reseeds on the rising edge of `open`),
- * so the component still renders in isolation under Storybook/RTL. Persistence and server-error handling live in
- * the container that wires the mutation.
+ * Stateless form, rendered in a dialog, that binds a key a key management service already holds. The server reads the
+ * key's public half from the key management service and never destroys a bound key, so nothing is revealed. The field
+ * state is local because it is intrinsic to the controlled inputs (it reseeds on the rising edge of `open`), so the
+ * component still renders in isolation under Storybook/RTL. Persistence and server-error handling live in the container
+ * that wires the mutation.
  */
 export function RemoteSecretBindDialog({
   open,

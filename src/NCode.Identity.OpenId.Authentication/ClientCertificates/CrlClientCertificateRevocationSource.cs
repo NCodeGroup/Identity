@@ -11,16 +11,15 @@ using NCode.Identity.OpenId.Authentication.Logging;
 namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
-/// Checks certificate revocation with certificate revocation lists. It reads the <c>http</c> and <c>https</c>
-/// locations in the certificate's CRL distribution points and fetches each list through
-/// <see cref="RevocationDataFetcher"/>, the outbound-request guard. A list is used only when it is well formed,
-/// current, within the scope of the distribution point it was fetched from, and signed by the issuing certificate or
-/// by a signer that chains to the same trust anchor through certificates that are not revoked. A certificate is
-/// <see cref="ClientCertificateRevocationStatus.Good"/> or <see cref="ClientCertificateRevocationStatus.Revoked"/>
-/// only on the word of such lists, which together cover every reason; otherwise its status is
-/// <see cref="ClientCertificateRevocationStatus.Unknown"/>. A fetched list is cached per location, parsed but not
-/// trusted, until its next update, for at most the configured maximum cache duration; each check verifies the list
-/// against its own signers, so a list retrieved for one authority is never trusted for another.
+/// Checks certificate revocation with certificate revocation lists. It reads the <c>http</c> and <c>https</c> locations
+/// in the certificate's CRL distribution points and fetches each list through <see cref="RevocationDataFetcher"/>, the
+/// outbound-request guard. A list is used only when it is well formed, current, within the scope of the distribution
+/// point it was fetched from, and signed by the issuing certificate or by a signer that chains to the same trust anchor
+/// through certificates that are not revoked. A certificate is <see cref="ClientCertificateRevocationStatus.Good"/> or
+/// <see cref="ClientCertificateRevocationStatus.Revoked"/> only on the word of such lists, which together cover every
+/// reason; otherwise its status is <see cref="ClientCertificateRevocationStatus.Unknown"/>. A fetched list is cached
+/// per location, parsed but not trusted, until its next update, for at most the configured maximum cache duration; each
+/// check verifies the list against its own signers, so a list retrieved for one authority is never trusted for another.
 /// </summary>
 // See ADR-1400.
 internal sealed class CrlClientCertificateRevocationSource(
@@ -212,8 +211,8 @@ internal sealed class CrlClientCertificateRevocationSource(
                 .Distinct(StringComparer.Ordinal),
         ];
 
-    // RFC 5280 §5.2.4: a delta list applies when it is based on the complete list and the complete list's signer
-    // signed it.
+    // RFC 5280 §5.2.4: a delta list applies when it is based on the complete list and the complete list's signer signed
+    // it.
     private async ValueTask<CertificateRevocationList?> GetDeltaAsync(
         IReadOnlyList<string> uris,
         CertificateRevocationList complete,

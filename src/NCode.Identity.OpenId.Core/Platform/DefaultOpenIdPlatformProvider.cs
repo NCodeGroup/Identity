@@ -78,7 +78,8 @@ internal class DefaultOpenIdPlatformProvider(
                     var platform = await Factory.CreateAsync(openIdEnvironment, cancellationToken);
                     InstanceOrNull = platform;
 
-                    // Background work waits for the platform this replica materializes, and a committed change refreshes it (ADR-1412).
+                    // Background work waits for the platform this replica materializes, and a committed change
+                    // refreshes it (ADR-1412).
                     MaterializedPlatformRegistry.Register(platform);
 
                     // A tenant computes the profiles its environment type implies from the platform's settings when it
@@ -106,8 +107,8 @@ internal class DefaultOpenIdPlatformProvider(
     private async ValueTask EvictAsync(CancellationToken cancellationToken)
     {
         // The team cache is cleared first: a tenant materialized between the two clears is then rebuilt from a fresh
-        // team rather than from a cached team that still holds the old platform-derived settings. Each cache is
-        // cleared on its own, so a failed team-cache clear still clears the tenants.
+        // team rather than from a cached team that still holds the old platform-derived settings. Each cache is cleared
+        // on its own, so a failed team-cache clear still clears the tenants.
         try
         {
             var teamPropertyBag = new PropertyBagDictionary();

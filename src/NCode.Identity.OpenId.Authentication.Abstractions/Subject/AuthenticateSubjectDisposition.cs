@@ -11,7 +11,8 @@ namespace NCode.Identity.OpenId.Authentication.Subject;
 /// Represents the disposition of authenticating a subject (the end-user).
 /// </summary>
 /// <param name="Error">Contains the <see cref="IOpenIdError"/> for a failed authentication result.</param>
-/// <param name="Ticket">Contains the <see cref="SubjectAuthentication"/> for a successful authentication result.</param>
+/// <param name="Ticket">Contains the <see cref="SubjectAuthentication"/> for a successful authentication
+/// result.</param>
 [PublicAPI]
 public readonly record struct AuthenticateSubjectDisposition(
     IOpenIdError? Error,

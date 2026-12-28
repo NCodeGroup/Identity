@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages;
 public interface ITokenRequest : IOpenIdRequest
 {
     /// <summary>
-    /// Gets or sets a <see cref="string"/> value containing the authorization code that was issued by the authorization server.
+    /// Gets or sets a <see cref="string"/> value containing the authorization code that was issued by the authorization
+    /// server.
     /// </summary>
     string? AuthorizationCode { get; set; }
 
@@ -24,12 +25,14 @@ public interface ITokenRequest : IOpenIdRequest
     string? AuthReqId { get; set; }
 
     /// <summary>
-    /// Gets or sets a <see cref="string"/> value containing the unique identifier for the <c>OAuth</c> or <c>OpenID Connect</c> client.
+    /// Gets or sets a <see cref="string"/> value containing the unique identifier for the <c>OAuth</c> or
+    /// <c>OpenID Connect</c> client.
     /// </summary>
     string? ClientId { get; set; }
 
     /// <summary>
-    /// Gets or sets a <see cref="string"/> value containing the PKCE parameter that was used in the original authorization request.
+    /// Gets or sets a <see cref="string"/> value containing the PKCE parameter that was used in the original
+    /// authorization request.
     /// </summary>
     string? CodeVerifier { get; set; }
 
@@ -50,12 +53,14 @@ public interface ITokenRequest : IOpenIdRequest
     string? Password { get; set; }
 
     /// <summary>
-    /// Gets or sets the <c>redirect_uri</c> parameter as written, which must be identical to the one in the authorization request.
+    /// Gets or sets the <c>redirect_uri</c> parameter as written, which must be identical to the one in the
+    /// authorization request.
     /// </summary>
     string? RedirectUri { get; set; }
 
     /// <summary>
-    /// Gets or sets a <see cref="string"/> value containing the refresh token that was issued by the authorization server.
+    /// Gets or sets a <see cref="string"/> value containing the refresh token that was issued by the authorization
+    /// server.
     /// </summary>
     string? RefreshToken { get; set; }
 

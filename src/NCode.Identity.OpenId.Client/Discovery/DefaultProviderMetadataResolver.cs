@@ -13,8 +13,8 @@ using NCode.Identity.OpenId.Client.Options;
 namespace NCode.Identity.OpenId.Client.Discovery;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IProviderMetadataResolver"/> that fetches, validates and caches
-/// the discovery document of an authority.
+/// Provides a default implementation of <see cref="IProviderMetadataResolver"/> that fetches, validates and caches the
+/// discovery document of an authority.
 /// </summary>
 internal class DefaultProviderMetadataResolver(
     ILogger<DefaultProviderMetadataResolver> logger,

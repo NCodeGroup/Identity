@@ -25,8 +25,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 public interface IOwnerRootKeyManager
 {
     /// <summary>
-    /// Gets the names of the key wrappers that an owner may choose for its root key, in ordinal order. The list is empty
-    /// when the deployment lets no owner bring a key.
+    /// Gets the names of the key wrappers that an owner may choose for its root key, in ordinal order. The list is
+    /// empty when the deployment lets no owner bring a key.
     /// </summary>
     IReadOnlyList<string> AllowedKeyWrapperNames { get; }
 
@@ -39,8 +39,10 @@ public interface IOwnerRootKeyManager
     /// When this method returns <see langword="false"/>, the reason that the first refusing policy gave; otherwise
     /// <see langword="null"/>.
     /// </param>
-    /// <returns><see langword="true"/> when the owner can bring a root key; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentException">Thrown when the owner is the default value of <see cref="SecretOwner"/>.</exception>
+    /// <returns><see langword="true"/> when the owner can bring a root key; otherwise,
+    /// <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentException">Thrown when the owner is the default value of
+    /// <see cref="SecretOwner"/>.</exception>
     bool CanBringRootKey(SecretOwner owner, [NotNullWhen(false)] out string? reason);
 
     /// <summary>
@@ -51,8 +53,8 @@ public interface IOwnerRootKeyManager
     /// <param name="keyWrapperName">The name of the key wrapper.</param>
     /// <param name="keyReference">The reference to the key.</param>
     /// <param name="failure">
-    /// When this method returns <see langword="false"/>, a sentence that describes why the choice is refused;
-    /// otherwise <see langword="null"/>.
+    /// When this method returns <see langword="false"/>, a sentence that describes why the choice is refused; otherwise
+    /// <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> when the choice is acceptable; otherwise, <see langword="false"/>.</returns>
     bool TryValidateKeyReference(
@@ -131,7 +133,8 @@ public interface IOwnerRootKeyManager
     /// </summary>
     /// <param name="owner">The owner that brings the key.</param>
     /// <returns>The access binding of the owner.</returns>
-    /// <exception cref="ArgumentException">Thrown when the owner is the default value of <see cref="SecretOwner"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when the owner is the default value of
+    /// <see cref="SecretOwner"/>.</exception>
     // See ADR-1414.
     string GetAccessBinding(SecretOwner owner);
 
@@ -143,7 +146,8 @@ public interface IOwnerRootKeyManager
     /// <param name="owner">The owner that brings the key.</param>
     /// <param name="request">The key wrapper, the key reference and the access identity.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the result.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// result.</returns>
     /// <exception cref="OwnerRootKeyNotAllowedException">
     /// Thrown before anything is probed or written when a registered <see cref="IOwnerRootKeyPolicy"/> refuses the
     /// owner.
@@ -173,7 +177,8 @@ public interface IOwnerRootKeyManager
     /// </summary>
     /// <param name="owner">The owner whose root key is removed.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the result.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// result.</returns>
     ValueTask<OwnerRootKeyRemoval> RemoveAsync(
         SecretOwner owner,
         CancellationToken cancellationToken

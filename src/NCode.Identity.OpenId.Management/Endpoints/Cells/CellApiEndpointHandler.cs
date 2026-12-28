@@ -380,8 +380,8 @@ internal class CellApiEndpointHandler(
         {
             await CellDirectory.RegisterAsync(registration, cancellationToken);
 
-            // A registration the directory accepts stores exactly these values: it refuses the control-plane cell,
-            // a retired cell and another region or kind.
+            // A registration the directory accepts stores exactly these values: it refuses the control-plane cell, a
+            // retired cell and another region or kind.
             var resource = new CellResource
             {
                 Name = name,

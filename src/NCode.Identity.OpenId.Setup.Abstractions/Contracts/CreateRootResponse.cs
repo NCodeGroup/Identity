@@ -65,8 +65,8 @@ public sealed class CreateRootResponse
     public string? ApiReferenceUrl { get; init; }
 
     /// <summary>
-    /// Gets the base URL of the management console that setup registered, or <c>null</c> when setup registered none.
-    /// It is the base URL of the console's registration, which the control-plane tenant holds.
+    /// Gets the base URL of the management console that setup registered, or <c>null</c> when setup registered none. It
+    /// is the base URL of the console's registration, which the control-plane tenant holds.
     /// </summary>
     public string? ManagementConsoleBaseUrl { get; init; }
 

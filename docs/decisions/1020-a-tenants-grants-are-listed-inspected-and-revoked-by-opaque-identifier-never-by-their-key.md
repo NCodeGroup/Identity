@@ -16,8 +16,8 @@ Grants differ from the other resource families in three ways that shape the surf
   creates or updates one. The administrator needs to list, inspect and revoke.
 - Their natural key is a secret. The runtime looks a grant up by `HashedKey`, the hash of the grant's token key, and
   exposing it on an administrative surface would leak a token identifier.
-- Their payload is sensitive. `ProtectedPayload` holds the grant's protected payload (claims, tokens, subject
-  material), which has no place in an administrative projection.
+- Their payload is sensitive. `ProtectedPayload` holds the grant's protected payload (claims, tokens, subject material),
+  which has no place in an administrative projection.
 
 Incident response adds two operations: seeing everything a subject or a client holds ("what does user X have?", "what
 did client Y issue?") and revoking in bulk ("sign user X out everywhere", "kill client Y's tokens"). The schema already
@@ -51,16 +51,16 @@ using.
 
 `GrantResource` carries metadata only: `GrantId`, `GrantType`, `TenantId`, `ClientId`, `SubjectId`, `SessionId`,
 `CreatedWhen`, `ExpiresWhen`, `RevokedWhen` and `ConsumedWhen`. It never carries `HashedKey` or `ProtectedPayload`, in
-the
-way [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) keeps secret material off its surface.
+the way [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) keeps secret material off
+its surface.
 
 ### Listing and filters
 
 The list takes optional `subjectId`, `clientId`, `sessionId` and `grantType` filters, combined with AND and backed by
 `IGrantStore.GetPageAsync(GrantFilter, PageRequest, ...)`. It is keyset-paged over the surrogate id and answers
 `CollectionResource<GrantResource>` with `cursor` and `limit`, as
-[ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) shapes
-every collection. The filters are specific, store-backed and indexed; there is no query protocol.
+[ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md) shapes every
+collection. The filters are specific, store-backed and indexed; there is no query protocol.
 
 ### Revocation
 
@@ -69,8 +69,8 @@ so an already-revoked grant is left alone and still answers `204`. A revoked gra
 `DefaultPersistedGrantService` treats `RevokedWhen` as not active.
 
 The bulk revoke, `DELETE .../grants?subjectId=&clientId=&sessionId=`, revokes every unrevoked matching grant through
-`IPersistedGrantService.RevokeWhereAsync`. That method loads the matching rows and stamps them, so the
-concurrency-token interceptor of
+`IPersistedGrantService.RevokeWhereAsync`. That method loads the matching rows and stamps them, so the concurrency-token
+interceptor of
 [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)
 bumps exactly the rows that changed. The bulk revoke:
 
@@ -79,18 +79,19 @@ bumps exactly the rows that changed. The bulk revoke:
 - is audited.
 
 A revocation retries a lost race and never answers `412`, as
-[ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md) holds for the grant row.
+[ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md) holds for the
+grant row.
 
 ### Scope and authorization
 
 The routes run under `TenantScopeEndpointFilter`, so the persistence query filter of
 [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) confines every
 read and revoke to the route's tenant. Every grant belongs to one tenant, so the route's tenant scope covers all of
-them. Authorization is at the tenant scope
-(`TenantScopeResource`): `Operations.List` lists, `Operations.Read` reads one and `Operations.Delete` revokes. The
-authority itself is a role assignment, as
-[ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) holds, and the route authorizes
-before it reads, as [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
+them. Authorization is at the tenant scope (`TenantScopeResource`): `Operations.List` lists, `Operations.Read` reads one
+and `Operations.Delete` revokes. The authority itself is a role assignment, as
+[ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) holds,
+and the route authorizes before it reads, as
+[ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
 holds.
 
 The one operator-minted grant, an RFC 7591 initial access token (`POST .../grants/initial-access-tokens`), belongs to
@@ -109,9 +110,8 @@ dynamic client registration and is described in
   operator need.
 - **A writable grant API.** It loses: the token pipeline mints grants, so the administrative need is to observe and
   revoke.
-- **OData or JSON:API over grants.** It loses: such a protocol leaks `IQueryable`, is a denial-of-service and
-  complexity surface over a security store, and is a heavyweight versioned contract. Four indexed filters meet the real
-  need.
+- **OData or JSON:API over grants.** It loses: such a protocol leaks `IQueryable`, is a denial-of-service and complexity
+  surface over a security store, and is a heavyweight versioned contract. Four indexed filters meet the real need.
 - **A `POST .../revoke` action instead of `DELETE` with filters.** It loses: `DELETE` on the collection mirrors the
   single-grant `DELETE` and the list's own query, and the required-filter guard removes the accidental revoke-all risk
   that a distinct verb would address.
@@ -135,19 +135,22 @@ dynamic client registration and is described in
 
 ## References
 
-- [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): the metadata-only projection precedent.
+- [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): the metadata-only projection
+  precedent.
 - [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md):
   the interceptor that bumps row tokens.
 - [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md): the
   opaque identifier and keyset page.
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the tenant
   query filter.
-- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md): the initial access
-  token.
-- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md): a lost race on a grant.
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md): authority as a role assignment.
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md): authorize before
-  reading.
+- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md):
+  the initial access token.
+- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md): a lost race on
+  a grant.
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md):
+  authority as a role assignment.
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
+  authorize before reading.
 - [RFC 7591](https://www.rfc-editor.org/rfc/rfc7591): OAuth 2.0 Dynamic Client Registration.
 - Code: `NCode.Identity.OpenId.Persistence.DataContracts.PersistedGrant.GrantId`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Entities.GrantEntity` (`GrantId`, `NormalizedGrantId`),

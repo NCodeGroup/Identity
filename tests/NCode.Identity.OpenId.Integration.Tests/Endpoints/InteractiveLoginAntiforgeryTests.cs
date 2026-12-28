@@ -9,14 +9,13 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Guards the request-pipeline ordering the interactive login surface depends on: ASP.NET Core
-/// antiforgery tokens are claims-bound, so <c>UseAntiforgery</c> must run AFTER
-/// <c>UseAuthentication</c>/<c>UseAuthorization</c>. The host registers a single cookie scheme,
-/// which ASP.NET Core promotes to the default authenticate scheme — so once an interactive session
-/// cookie exists, every request (including the login page) authenticates the user and the login form's
-/// antiforgery token is minted bound to that user. If antiforgery validation runs before
-/// authentication, the POST is validated against an anonymous user and fails with
-/// "The provided antiforgery token was meant for a different claims-based user than the current user".
+/// Guards the request-pipeline ordering the interactive login surface depends on: ASP.NET Core antiforgery tokens are
+/// claims-bound, so <c>UseAntiforgery</c> must run AFTER <c>UseAuthentication</c>/<c>UseAuthorization</c>. The host
+/// registers a single cookie scheme, which ASP.NET Core promotes to the default authenticate scheme — so once an
+/// interactive session cookie exists, every request (including the login page) authenticates the user and the login
+/// form's antiforgery token is minted bound to that user. If antiforgery validation runs before authentication, the
+/// POST is validated against an anonymous user and fails with "The provided antiforgery token was meant for a different
+/// claims-based user than the current user".
 /// </summary>
 public class InteractiveLoginAntiforgeryTests
 {

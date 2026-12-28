@@ -43,8 +43,8 @@ internal class DefaultPasswordSettingDescriptorDataSource : ICollectionDataSourc
                 OnMerge = SettingMerge.Max,
             };
 
-            // password_max_length: the most characters, counted as Unicode code points, a password may have. Between
-            // 64 (NIST's minimum for the maximum) and 4096; default 128. Override (Replace): a narrower scope fully
+            // password_max_length: the most characters, counted as Unicode code points, a password may have. Between 64
+            // (NIST's minimum for the maximum) and 4096; default 128. Override (Replace): a narrower scope fully
             // replaces the value.
             yield return new SettingDescriptor<int>
             {
@@ -58,8 +58,8 @@ internal class DefaultPasswordSettingDescriptorDataSource : ICollectionDataSourc
             };
 
             // password_failed_attempts_limit: the failed password attempts an account may accumulate within the window
-            // before every password for it is refused. Between 1 and 100 (NIST's maximum); default 10. Ceiling (Min):
-            // a narrower scope may only lower it.
+            // before every password for it is refused. Between 1 and 100 (NIST's maximum); default 10. Ceiling (Min): a
+            // narrower scope may only lower it.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.PasswordFailedAttemptsLimit,

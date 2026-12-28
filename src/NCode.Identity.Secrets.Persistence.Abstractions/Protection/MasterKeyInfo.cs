@@ -14,7 +14,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// <param name="Owner">The owner whose stored secrets the master key protects.</param>
 /// <param name="Version">The version of the master key within its owner.</param>
 /// <param name="CreatedWhen">The instant the master key was created.</param>
-/// <param name="RetiredWhen">The instant the master key was retired, or <see langword="null"/> while it is active.</param>
+/// <param name="RetiredWhen">The instant the master key was retired, or <see langword="null"/> while it is
+/// active.</param>
 /// <param name="RootKeyProvider">The name of the root key provider that wraps the master key.</param>
 /// <param name="RootKeyId">The identifier of the root key that wraps the master key.</param>
 /// <param name="RecoveryKeyId">The identifier of the recovery key that also wraps the master key, or

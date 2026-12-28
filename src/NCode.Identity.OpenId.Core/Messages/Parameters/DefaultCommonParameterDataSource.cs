@@ -7,7 +7,8 @@ using NCode.LiveCollections;
 namespace NCode.Identity.OpenId.Messages.Parameters;
 
 /// <summary>
-/// Provides the default implementation for a data source collection of <see cref="KnownParameter"/> instances supported by this library.
+/// Provides the default implementation for a data source collection of <see cref="KnownParameter"/> instances supported
+/// by this library.
 /// </summary>
 internal class DefaultCommonParameterDataSource : ICollectionDataSource<KnownParameter>
 {

@@ -10,8 +10,8 @@ using NCode.Identity.OpenId.Client;
 namespace NCode.Identity.Bff.Tokens;
 
 /// <summary>
-/// The default <see cref="IBffExchangeTokenService"/>, which exchanges the user's access token for one per resource
-/// and scope and caches the result in the session.
+/// The default <see cref="IBffExchangeTokenService"/>, which exchanges the user's access token for one per resource and
+/// scope and caches the result in the session.
 /// </summary>
 // Token exchange issues no refresh token and presents nothing that a second exchange could not present again, so
 // replicas need no lease: a lock inside the replica only keeps one session from exchanging twice at once. See ADR-1381.

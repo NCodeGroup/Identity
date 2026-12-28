@@ -72,8 +72,8 @@ export type EndSessionParams = {
 };
 
 /**
- * Builds the `end_session_endpoint` redirect URL for OpenID Connect RP-Initiated Logout. Only the
- * parameters that are present are emitted, so a caller may rely on the OP login cookie alone.
+ * Builds the `end_session_endpoint` redirect URL for OpenID Connect RP-Initiated Logout. Only the parameters that are
+ * present are emitted, so a caller may rely on the OP login cookie alone.
  */
 export function buildEndSessionUrl(endSessionEndpoint: string, params: EndSessionParams): string {
   const url = new URL(endSessionEndpoint);
@@ -102,8 +102,8 @@ export type CallbackError = {
 };
 
 /**
- * Parses an authorization-redirect query string. Returns the code/state on success, an error object
- * when the server returned `error`, or `null` when the query is not an authorization callback.
+ * Parses an authorization-redirect query string. Returns the code/state on success, an error object when the server
+ * returned `error`, or `null` when the query is not an authorization callback.
  */
 export function parseCallbackParams(search: string): CallbackSuccess | CallbackError | null {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);

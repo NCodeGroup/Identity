@@ -40,8 +40,8 @@ public static class DefaultRegistration
         /// </summary>
         /// <param name="claimsBuilder">The <see cref="ClaimsLibrary"/> builder — the compile-time proof that the claims
         /// serializer and claims service the core services depend on are registered.</param>
-        /// <param name="cryptographyBuilder">The <see cref="CryptographyLibrary"/> builder — the compile-time proof that
-        /// the cryptography service the core services depend on is registered.</param>
+        /// <param name="cryptographyBuilder">The <see cref="CryptographyLibrary"/> builder — the compile-time proof
+        /// that the cryptography service the core services depend on is registered.</param>
         public IServiceBuilder<OpenIdCoreLibrary> AddOpenIdCoreLibrary(
             IServiceBuilder<ClaimsLibrary> claimsBuilder,
             IServiceBuilder<CryptographyLibrary> cryptographyBuilder

@@ -269,7 +269,8 @@ public sealed class PrincipalApiEndpointHandlerTests : IDisposable
         SetupPrincipal(principal: null);
         var httpContext = CreateHttpContext(authenticated: true);
 
-        // No tenant context, session or audit scaffold: a strict-mock failure would mean a missing principal was acted on.
+        // No tenant context, session or audit scaffold: a strict-mock failure would mean a missing principal was acted
+        // on.
         var result = await Handler.BlockPrincipalAsync(
             httpContext,
             TenantId,
@@ -345,7 +346,8 @@ public sealed class PrincipalApiEndpointHandlerTests : IDisposable
         var httpContext = CreateHttpContext(authenticated: true);
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        // No UpdateAsync/SaveChangesAsync scaffold: a strict-mock failure would mean an unchanged block state was written.
+        // No UpdateAsync/SaveChangesAsync scaffold: a strict-mock failure would mean an unchanged block state was
+        // written.
         var result = await Handler.BlockPrincipalAsync(
             httpContext,
             TenantId,

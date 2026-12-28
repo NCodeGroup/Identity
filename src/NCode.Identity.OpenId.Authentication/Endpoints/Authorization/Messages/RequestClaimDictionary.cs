@@ -26,7 +26,8 @@ public class RequestClaimDictionary
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RequestClaimDictionary"/> class with the specified <paramref name="comparer"/>.
+    /// Initializes a new instance of the <see cref="RequestClaimDictionary"/> class with the specified
+    /// <paramref name="comparer"/>.
     /// </summary>
     /// <param name="comparer">The <see cref="StringComparer"/> to use when comparing keys.</param>
     public RequestClaimDictionary(StringComparer comparer)

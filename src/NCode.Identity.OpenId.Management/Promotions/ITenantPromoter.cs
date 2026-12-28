@@ -21,8 +21,8 @@ internal interface ITenantPromoter
     ValueTask PlanAsync(TenantPromotionContext context, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Applies a planned promotion by asking every contributor, in ascending order, to stage its writes, saving the unit
-    /// of work after each, and recording the audit events the contributor added.
+    /// Applies a planned promotion by asking every contributor, in ascending order, to stage its writes, saving the
+    /// unit of work after each, and recording the audit events the contributor added.
     /// </summary>
     /// <param name="httpContext">The current HTTP context.</param>
     /// <param name="context">The promotion's shared state, planned without errors.</param>

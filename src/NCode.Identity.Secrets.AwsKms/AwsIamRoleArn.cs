@@ -13,8 +13,8 @@ namespace NCode.Identity.Secrets.AwsKms;
 // See ADR-1414.
 internal static partial class AwsIamRoleArn
 {
-    // '\z' rather than '$', which also matches before a trailing newline, and ASCII classes rather than '\d' and
-    // '\w', which accept any Unicode digit or letter.
+    // '\z' rather than '$', which also matches before a trailing newline, and ASCII classes rather than '\d' and '\w',
+    // which accept any Unicode digit or letter.
     [GeneratedRegex(@"^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]{1,576}\z")]
     private static partial Regex Pattern();
 

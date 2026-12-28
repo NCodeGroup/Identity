@@ -90,8 +90,8 @@ function resolveAlgOption(
 }
 
 /**
- * Parses `argv` (the arguments after the node/script prefix) and `env` into a {@link ParseResult}. Pure and
- * synchronous so it is fully unit-testable without a process.
+ * Parses `argv` (the arguments after the node/script prefix) and `env` into a {@link ParseResult}. Pure and synchronous
+ * so it is fully unit-testable without a process.
  */
 export function parseArgs(
   argv: readonly string[],

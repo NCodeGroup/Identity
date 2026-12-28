@@ -26,7 +26,8 @@ public interface ICibaRequestService
     /// <param name="authReqId">The identifier of the pending request.</param>
     /// <param name="subjectAuthentication">The authenticated subject approving the request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> containing <c>true</c> if a pending request was found and approved; otherwise, <c>false</c>, including when the approving subject is refused.</returns>
+    /// <returns>The <see cref="ValueTask"/> containing <c>true</c> if a pending request was found and approved;
+    /// otherwise, <c>false</c>, including when the approving subject is refused.</returns>
     ValueTask<bool> ApproveAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -45,7 +46,8 @@ public interface ICibaRequestService
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that initiated the request.</param>
     /// <param name="authReqId">The identifier of the pending request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> containing <c>true</c> if a pending request was found and denied; otherwise, <c>false</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> containing <c>true</c> if a pending request was found and denied;
+    /// otherwise, <c>false</c>.</returns>
     ValueTask<bool> DenyAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

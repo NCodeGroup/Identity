@@ -7,8 +7,8 @@ namespace NCode.Identity.Bff.Tokens;
 /// The <see cref="IBffTokenRequirement"/> named <c>user_or_client</c>, which serves the user's access token when the
 /// request has a session and the BFF's own access token when it has none.
 /// </summary>
-// The choice is made on the session alone: a session whose user token cannot be served fails with that token's
-// failure and never falls back to the BFF's own token, which would act with other rights. See ADR-1381.
+// The choice is made on the session alone: a session whose user token cannot be served fails with that token's failure
+// and never falls back to the BFF's own token, which would act with other rights. See ADR-1381.
 internal class BffUserOrClientTokenRequirement(
     IBffUserTokenService userService,
     IBffClientTokenService clientService

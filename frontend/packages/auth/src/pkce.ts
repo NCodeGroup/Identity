@@ -1,6 +1,6 @@
 /**
- * PKCE primitives (RFC 7636). Randomness and SHA-256 are injectable so the helpers are deterministic
- * under test; by default they use the Web Crypto global available in browsers and Node ≥ 20.
+ * PKCE primitives (RFC 7636). Randomness and SHA-256 are injectable so the helpers are deterministic under test; by
+ * default they use the Web Crypto global available in browsers and Node ≥ 20.
  */
 
 /** Characters allowed in a PKCE code verifier (RFC 7636 §4.1 unreserved set). */

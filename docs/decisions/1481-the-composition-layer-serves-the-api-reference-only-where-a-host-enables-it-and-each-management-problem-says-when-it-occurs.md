@@ -17,7 +17,8 @@ management API, authenticate against it and read, for every route, when each pro
   management route and scope, and the reference page is an interactive client beside the sign-in pages.
 - **Publishing a description is the operator's choice.** A public developer-facing deployment wants the reference; a
   deployment that does not want it must get neither the document nor the page from the defaults.
-- **The posture is decided in one place.** [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
+- **The posture is decided in one place.**
+  [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
   keeps the deployment decision in `AddDeploymentSafety` and the `LocalDevelopment:Enabled` switch, and a convenience is
   inert unless configured.
 - **The page is a page the server writes.** It falls under the strict Content-Security-Policy of
@@ -27,27 +28,26 @@ management API, authenticate against it and read, for every route, when each pro
 - **The management endpoints need a bearer token.** The natural way to get one is the `client_credentials` grant,
   including the cold-start bootstrap administrator of
   [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md).
-  Where the operator enables the page, the operator has to run that login from it in production as well as
-  development.
-- **A pre-filled secret is a served secret.** A renderer pre-fills credentials from configuration for a one-click
-  login, which bakes them into the OpenAPI and Scalar configuration where anyone who reaches the reference page reads
-  them. That violates the rule of [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) that no secret material is on the public
-  surface.
+  Where the operator enables the page, the operator has to run that login from it in production as well as development.
+- **A pre-filled secret is a served secret.** A renderer pre-fills credentials from configuration for a one-click login,
+  which bakes them into the OpenAPI and Scalar configuration where anyone who reaches the reference page reads them.
+  That violates the rule of [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) that
+  no secret material is on the public surface.
 - **A renderer builds a form from schema properties.** Scalar renders a `application/x-www-form-urlencoded` body from
   the schema: optional properties render unchecked and are omitted from the request, and a named `example` is not
   applied to the form fields.
 - **A bare reason phrase says nothing.** A declared `409` whose description is "Conflict" tells a client that the route
   can fail, never when. A client author reads the description to decide how to handle the answer.
-- **Most of the meaning is shared.** Every management route shares the meanings of `401`, `403`, `412`, `415`, `409`
-  and `503`: the caller carries no valid access token, the caller lacks the authority the request needs, an `If-Match`
-  token does not match, the body is not JSON, the stored settings document cannot be honored, the root key is
-  unavailable. A sentence written on each route repeats on every one and drifts.
+- **Most of the meaning is shared.** Every management route shares the meanings of `401`, `403`, `412`, `415`, `409` and
+  `503`: the caller carries no valid access token, the caller lacks the authority the request needs, an `If-Match` token
+  does not match, the body is not JSON, the stored settings document cannot be honored, the root key is unavailable. A
+  sentence written on each route repeats on every one and drifts.
 - **A route's own answers differ.** Only the route knows which resource a `404` names, which conflicts a `409` lists,
   what its `400` validates and when it answers `422` or `502`.
 - **The XML documentation reaches the document through one generator.** The source generator of
   `Microsoft.AspNetCore.OpenApi` reads the `///` of a handler method, its `<response>` lines included, in each project
-  that references the package and calls `AddOpenApi`. It sets a description only for a status the route declares, and
-  it reads one `<response>` per status code.
+  that references the package and calls `AddOpenApi`. It sets a description only for a status the route declares, and it
+  reads one `<response>` per status code.
 - **ApiExplorer drops a description set on endpoint metadata.** It reads a minimal API's `IProducesResponseTypeMetadata`
   without a description, so a description cannot travel on the route's declaration.
 
@@ -67,8 +67,8 @@ group describes the shared problems once, and tests pin both.**
 3. **The `ApiReference` section turns each surface on, and both are off by default.**
    `IdentityServerApiReferenceOptions` binds the top-level `ApiReference` section with `DocumentEnabled` (the OpenAPI
    document at `/openapi/v1.json`) and `PageEnabled` (the Scalar page at `/scalar/v1`), both `false` in every
-   environment. The Development configuration of the reference host sets both to `true`, and the Helm chart exposes
-   them as `apiReference.documentEnabled` and `apiReference.pageEnabled`. The page renders the document, so
+   environment. The Development configuration of the reference host sets both to `true`, and the Helm chart exposes them
+   as `apiReference.documentEnabled` and `apiReference.pageEnabled`. The page renders the document, so
    `IdentityServerApiReferenceOptionsValidator` fails `PageEnabled` without `DocumentEnabled` when the host starts, and
    the chart refuses to render it. `MapIdentityServerApiReference()` takes no callback and reads
    `IOptions<IdentityServerApiReferenceOptions>`; a host that decides in code calls
@@ -77,12 +77,12 @@ group describes the shared problems once, and tests pin both.**
    same for every deployment of a version and derives from the open-source code, so a management-token gate hides
    nothing the product does not publish, and the Scalar page's browser fetch of the document carries no token and would
    break. Turning the document off removes the exposure.
-5. **The page is written under a strict policy.** It goes through `SetHtmlPageSecurity` with a fresh nonce per
-   response: `script-src 'nonce-N' 'strict-dynamic'`, `style-src 'nonce-N'`, `img-src 'self' data:`,
-   `connect-src 'self'`, the strict defaults `base-uri 'none'`, `form-action 'none'` and `frame-ancestors 'none'`, and
-   `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` and `no-store`. Scalar emits the nonce on its
-   scripts (`WithNonce(nonce)`), and its bundled stylesheet reads it from a `<meta property="csp-nonce" content="N" />`
-   element the page adds to its head.
+5. **The page is written under a strict policy.** It goes through `SetHtmlPageSecurity` with a fresh nonce per response:
+   `script-src 'nonce-N' 'strict-dynamic'`, `style-src 'nonce-N'`, `img-src 'self' data:`, `connect-src 'self'`, the
+   strict defaults `base-uri 'none'`, `form-action 'none'` and `frame-ancestors 'none'`, and `X-Frame-Options: DENY`,
+   `nosniff`, `Referrer-Policy: same-origin` and `no-store`. Scalar emits the nonce on its scripts (`WithNonce(nonce)`),
+   and its bundled stylesheet reads it from a `<meta property="csp-nonce" content="N" />` element the page adds to its
+   head.
 6. **The page loads nothing from a third party.** It disables Scalar's telemetry, AI agent, MCP integration and CDN
    fonts, and keeps authentication state in memory, never `EnablePersistentAuthentication`. `connect-src 'self'`
    enforces this in the browser.
@@ -101,10 +101,10 @@ group describes the shared problems once, and tests pin both.**
 1. **A route's `<response>` describes its own answers.** A handler method's `<response code="N">` says when the route
    answers `N` for a reason of its own: the `400` its handler validates, the `404` it names, its own `409`s, `422`,
    `502` and any refinement of `403` or `412` beyond the shared reason. A route never repeats a shared sentence.
-2. **The root group's operation transformer writes the shared answers.** `ManagementProblemResponseOperationTransformer`,
-   registered on `ManagementRootGroup`, gives `401`, `403`, `412` and `415` a default description when the route says
-   nothing, appends the group's sentence to every `409` and `503`, and appends the binding sentence to the `400` of an
-   operation that binds a body or a parameter that is not a string.
+2. **The root group's operation transformer writes the shared answers.**
+   `ManagementProblemResponseOperationTransformer`, registered on `ManagementRootGroup`, gives `401`, `403`, `412` and
+   `415` a default description when the route says nothing, appends the group's sentence to every `409` and `503`, and
+   appends the binding sentence to the `400` of an operation that binds a body or a parameter that is not a string.
 3. **A package that maps management routes calls `AddOpenApi`.** Each such package references
    `Microsoft.AspNetCore.OpenApi` and calls `AddOpenApi`, so the XML documentation of its handlers reaches the document.
 4. **A method carries one `<response>` per status code.** The generator reads one per code, so a method never repeats a
@@ -126,8 +126,9 @@ the document when each problem occurs.
   across two places and leaves every host to wire the login correctly: credentials location, token URL, scope. One
   turnkey extension is simpler and harder to get wrong. Rejected.
 - **Pre-filling the secret in every environment.** It embeds a secret in the served OpenAPI and Scalar configuration
-  ([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)). The login works in production anyway, because the operator types the
-  secret once, so the convenience does not justify the exposure. Rejected.
+  ([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)). The login works in
+  production anyway, because the operator types the secret once, so the convenience does not justify the exposure.
+  Rejected.
 - **Gating the whole login on the local-development switch.** It breaks the deployment bootstrap path, which is the
   purpose of the bootstrap administrator. Only the pre-fill is gated by `LocalDevelopment:Enabled`. Rejected.
 - **A `<response>` for every status on every route.** The shared sentences repeat on every route, and a change to one
@@ -142,7 +143,8 @@ the document when each problem occurs.
 - **A host-name restriction switch.** An operator who wants the reference on an internal host only routes `/openapi/`
   and `/scalar/` there at the ingress, which already routes by host and path; a second, host-level copy of that rule
   would drift from it. Rejected.
-- **An environment-based library default.** [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
+- **An environment-based library default.**
+  [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
   makes `AddDeploymentSafety` and the `LocalDevelopment:Enabled` switch the one place that decides the posture, and a
   convenience is inert unless configured. Rejected.
 - **Refusing an enabled reference in a deployment.** Publishing an API description is the operator's choice, not a
@@ -174,13 +176,14 @@ the document when each problem occurs.
 
 ## References
 
-- [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): no secret material on the surface.
+- [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): no secret material on the
+  surface.
 - [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
   management authentication and the bootstrap administrator.
-- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md): the bootstrap client registers
-  `client_secret_basic`.
-- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md): a route
-  declares every problem it answers.
+- [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md): the
+  bootstrap client registers `client_secret_basic`.
+- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md): a route declares every
+  problem it answers.
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
   the composition layer wires implementations.
 - `src/NCode.Identity.Server/IdentityServerApiReferenceEndpointRouteBuilderExtensions.cs`,

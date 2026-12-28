@@ -9,10 +9,10 @@ using NCode.Jose;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// The context in which the <see cref="IBffSessionClaimContributor"/> strategies shape the claims of a session at login.
-/// It starts with the claims of the validated ID token. The claims that anchor the session to the provider's
-/// authentication (<see cref="ReservedClaimTypes"/>) can be neither added nor removed, so no contributor can change
-/// who the session is for or how the user authenticated.
+/// The context in which the <see cref="IBffSessionClaimContributor"/> strategies shape the claims of a session at
+/// login. It starts with the claims of the validated ID token. The claims that anchor the session to the provider's
+/// authentication (<see cref="ReservedClaimTypes"/>) can be neither added nor removed, so no contributor can change who
+/// the session is for or how the user authenticated.
 /// </summary>
 // See ADR-1290.
 [PublicAPI]

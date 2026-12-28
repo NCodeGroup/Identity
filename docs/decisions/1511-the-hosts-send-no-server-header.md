@@ -17,9 +17,8 @@ Two facts shape where the setting lives:
   security come from one general package, and each host calls the same registrations
   ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
 - **Each host has one `ConfigureKestrel` call, and `ConfigureHttpsDefaults` keeps only its last action.** That call is
-  about TLS
-  ([ADR-1499](1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)), so a second setting placed in it
-  shares a block with the TLS configuration.
+  about TLS ([ADR-1499](1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)), so a second setting
+  placed in it shares a block with the TLS configuration.
 
 ## Decision
 
@@ -30,8 +29,8 @@ TLS. Any host composed from the family calls it the same way.
 
 ## Options considered
 
-- **Set `AddServerHeader` in each host's `ConfigureKestrel`.** Rejected: every host repeats the setting, and the
-  setting is mixed into the TLS block.
+- **Set `AddServerHeader` in each host's `ConfigureKestrel`.** Rejected: every host repeats the setting, and the setting
+  is mixed into the TLS block.
 - **Strip the header at the ingress or the proxy.** Rejected: a host reached directly, in development or behind another
   proxy, still names itself.
 

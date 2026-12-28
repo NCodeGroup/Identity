@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
 /// Validates <see cref="MutualTlsForwardingOptions"/> when the host starts: a forwarded header must name a format some
-/// registered <see cref="IClientCertificateHeaderDecoder"/> reads, so a misspelled or unregistered format stops the host
-/// instead of failing every request that carries a certificate.
+/// registered <see cref="IClientCertificateHeaderDecoder"/> reads, so a misspelled or unregistered format stops the
+/// host instead of failing every request that carries a certificate.
 /// </summary>
 // See ADR-1137 (fail at startup) and ADR-1172 (formats are registered decoders).
 internal class MutualTlsForwardingOptionsValidator(

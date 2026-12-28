@@ -16,22 +16,23 @@ antiforgery tokens. Several forces shape where the schema lives and who applies 
 - Developer state is more than one file. The relational data, the tenants' master keys and the seeded signing keys they
   encrypt, and the Data Protection key ring, encrypted under the platform master key, must reset together; delete one
   without the others and a stored key becomes undecryptable. The root key that wraps the master keys stays outside the
-  database ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
+  database
+  ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 - A migration that fails inside the `api` process crashes the host. A dedicated resource makes the failure visible and
   isolated.
 - A model change without its migration breaks the first deployment that needs it, so the build has to catch drift.
 - [project-template ADR-0143](project-template/0143-migrations-run-before-the-rollout-and-only-expand.md) fixes the
-  generic rules (a design-time factory, no migration at startup outside development, a drift check). This record
-  places them in the family's projects. The rollout and expand-and-contract rules are
+  generic rules (a design-time factory, no migration at startup outside development, a drift check). This record places
+  them in the family's projects. The rollout and expand-and-contract rules are
   [ADR-1180](1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)'s.
 
 The standing posture is one cohesive story, not provider sprawl patched over time.
 
 ## Decision
 
-PostgreSQL through Npgsql is the host's only relational provider, and a cell's one database, `openiddb`, holds the schema
-and the key ring. The global directory has its own database. A worker applies the migrations as the schema owner, the
-host never does and serves as a separate runtime role, and the build fails on drift.
+PostgreSQL through Npgsql is the host's only relational provider, and a cell's one database, `openiddb`, holds the
+schema and the key ring. The global directory has its own database. A worker applies the migrations as the schema owner,
+the host never does and serves as a separate runtime role, and the build fails on drift.
 
 - **One provider.** `NCode.Identity.OpenId.Host` resolves its database connection, `ConnectionStrings:openiddb` or the
   `OpenIdDatabase` parts (`HostDatabaseConnection`, which judges them with `PostgresConnectionRules`,
@@ -47,14 +48,14 @@ host never does and serves as a separate runtime role, and the build fails on dr
   directory's Deployment and its host's `migrate` command, which the chart's directory migration Job runs, both read
   `ConnectionStrings:directory` or the `DirectoryDatabase` parts through `PostgresConnectionRules`
   (`DirectoryDatabase.GetConnectionString`), each given its own role's credentials: the Deployment the runtime role's,
-  which owns nothing and can only read and write rows, and the Job the schema owner's. The command migrates, then
-  grants the runtime role that `DirectoryMigration:RuntimeRole` names the access that `RuntimeRoleGrants` creates for a
-  cell's database too (`DirectoryDatabaseGrants`).
+  which owns nothing and can only read and write rows, and the Job the schema owner's. The command migrates, then grants
+  the runtime role that `DirectoryMigration:RuntimeRole` names the access that `RuntimeRoleGrants` creates for a cell's
+  database too (`DirectoryDatabaseGrants`).
 - **A migration role and a runtime role.** The two roles read one connection, `ConnectionStrings:openiddb` or the
   `OpenIdDatabase` parts, each given its own credentials: the runtime role's in the host's pods, and the schema owner's
-  in the migration worker, which the chart's Job runs. The AppHost supplies the owner's
-  `ConnectionStrings:openiddb` to the worker and the runtime role's `OpenIdDatabase` parts to the host. The worker also
-  reads `HostDatabase:RuntimeRole`, which names the runtime role for the grants it applies
+  in the migration worker, which the chart's Job runs. The AppHost supplies the owner's `ConnectionStrings:openiddb` to
+  the worker and the runtime role's `OpenIdDatabase` parts to the host. The worker also reads
+  `HostDatabase:RuntimeRole`, which names the runtime role for the grants it applies
   ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)). The
   directory's Deployment and `migrate` Job read their one connection the same way, the Job with
   `DirectoryMigration:RuntimeRole`. The runtime role is not a superuser, has no `BYPASSRLS` and owns no table, so
@@ -66,18 +67,18 @@ host never does and serves as a separate runtime role, and the build fails on dr
   migrations.
 - **The worker migrates, the host never does.** The host does not migrate on startup, in any environment.
   `NCode.Identity.OpenId.Host.MigrationService` applies both contexts' migrations through `MigrationRunner` as the
-  schema owner, then applies row-level security and the runtime role's grants, and exits.
-  The AppHost holds `api` with `WaitForCompletion(migrations)`, so a failed migration is a failed dashboard resource, and
-  the chart's Job runs the same worker
-  ([ADR-1180](1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)). Seeding stays in the
-  host as idempotent seed handlers.
+  schema owner, then applies row-level security and the runtime role's grants, and exits. The AppHost holds `api` with
+  `WaitForCompletion(migrations)`, so a failed migration is a failed dashboard resource, and the chart's Job runs the
+  same worker ([ADR-1180](1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
+  Seeding stays in the host as idempotent seed handlers.
 - **A persistent local database.** Locally the AppHost runs Postgres with the stable named volume
   `ncode-identity-openiddb-data`, so data survives restarts. `build/dev-db-reset.ps1`, which detects Docker or Podman,
   removes that volume; the next run recreates the schema and reseeds.
-- **The key ring lives in the same database.** It is persisted with `PersistKeysToDbContext<DeveloperDataProtectionDbContext>()`
-  under the application name `NCode.Identity.OpenId.Host`, in a host-owned context with its own migrations history in
-  `openiddb`. One volume purge resets the data, the master keys and the ring together. The ring is never in
-  `OpenIdDbContext`, so the published library imposes no `DataProtectionKeys` table.
+- **The key ring lives in the same database.** It is persisted with
+  `PersistKeysToDbContext<DeveloperDataProtectionDbContext>()` under the application name `NCode.Identity.OpenId.Host`,
+  in a host-owned context with its own migrations history in `openiddb`. One volume purge resets the data, the master
+  keys and the ring together. The ring is never in `OpenIdDbContext`, so the published library imposes no
+  `DataProtectionKeys` table.
 - **A drift gate.** The `ef model drift` step of `build/dod.ps1` runs
   `dotnet ef migrations has-pending-model-changes --no-build` against the Database project, as project and startup
   project, for `OpenIdDbContext` and `DeveloperDataProtectionDbContext`, and against
@@ -94,12 +95,12 @@ host never does and serves as a separate runtime role, and the build fails on dr
   shared with a dedicated migration process. Several providers mean a branch per provider. Rejected.
 - **An ephemeral Postgres without a volume.** It resets every run, where developers want data to persist and to purge on
   demand. Rejected.
-- **Data Protection keys in a file, or in `OpenIdDbContext`.** A file leaves two storage locations that a purge must keep
-  in sync. A table in the shared context imposes `DataProtectionKeys` on every consumer of the library. Rejected.
+- **Data Protection keys in a file, or in `OpenIdDbContext`.** A file leaves two storage locations that a purge must
+  keep in sync. A table in the shared context imposes `DataProtectionKeys` on every consumer of the library. Rejected.
 - **A `HasPendingModelChanges` unit test.** The EF test project holds no model snapshot to compare. Rejected for the
   `dotnet ef` step in the Definition of Done.
-- **One role for migrations and serving.** The host would hold the right to change its own schema and to drop the
-  policy that binds it. Rejected.
+- **One role for migrations and serving.** The host would hold the right to change its own schema and to drop the policy
+  that binds it. Rejected.
 - **One Postgres database, a host-owned Database project, a migration worker, a key ring in a host-owned context and a
   drift step in the gate.** Chosen.
 

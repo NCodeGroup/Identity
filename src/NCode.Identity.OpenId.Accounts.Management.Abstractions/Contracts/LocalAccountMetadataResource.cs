@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Accounts.Management.Contracts;
 
 /// <summary>
 /// Represents the REST resource for a local account's server-owned metadata bags, which live on the account's owning
-/// principal and project into issued tokens and the UserInfo response. The
-/// <see cref="ConcurrencyToken"/> is the owning principal's token.
+/// principal and project into issued tokens and the UserInfo response. The <see cref="ConcurrencyToken"/> is the owning
+/// principal's token.
 /// </summary>
 // See ADR-1055.
 [PublicAPI]

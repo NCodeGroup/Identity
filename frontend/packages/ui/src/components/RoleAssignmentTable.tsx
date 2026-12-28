@@ -44,9 +44,9 @@ export type RoleAssignmentTableProps = {
 };
 
 /**
- * Stateless table of the principals that hold one role on a node. Receives rows and callbacks as
- * props; holds no state and does no fetching, so it renders directly in Storybook and under RTL. The
- * revoke control appears only when `onRevoke` is supplied.
+ * Stateless table of the principals that hold one role on a node. Receives rows and callbacks as props; holds no state
+ * and does no fetching, so it renders directly in Storybook and under RTL. The revoke control appears only when
+ * `onRevoke` is supplied.
  */
 export function RoleAssignmentTable({
   label,

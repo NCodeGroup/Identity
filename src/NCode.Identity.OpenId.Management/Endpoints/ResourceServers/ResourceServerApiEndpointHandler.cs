@@ -1063,8 +1063,8 @@ internal class ResourceServerApiEndpointHandler(
         return await ProcessRemoveOwnerAsync(httpContext, roleList, principalId, cancellationToken);
     }
 
-    // Describes the owners of a resource server: the role is granted and revoked with 'Update' at the resource
-    // server's node.
+    // Describes the owners of a resource server: the role is granted and revoked with 'Update' at the resource server's
+    // node.
     private static RoleList GetOwnerList(string tenantId, string resourceServerId) =>
         new()
         {
@@ -1133,8 +1133,8 @@ internal class ResourceServerApiEndpointHandler(
     /// cref="IEffectiveSettingsResolver"/>; a resource server selects no security profile, so its document adds none. A
     /// document that cannot be honored fails naming its owner.
     /// </summary>
-    /// <exception cref="UnreadableSettingsException">The resource server's document, the tenant's or its team's
-    /// cannot be honored.</exception>
+    /// <exception cref="UnreadableSettingsException">The resource server's document, the tenant's or its team's cannot
+    /// be honored.</exception>
     // See ADR-1149, ADR-1204 and ADR-1245.
     internal virtual async ValueTask<IReadOnlySettingCollection?> MergeResourceServerSettingsAsync(
         string tenantId,
@@ -1375,8 +1375,8 @@ internal class ResourceServerApiEndpointHandler(
         var node = ResourceNode.For(tenantId, ResourceNodeTypes.ResourceServer, resourceServerId);
 
         // The settings are resolved only after authorization, so a caller who may not read them learns nothing about a
-        // document that cannot be honored, and the stored document's token is not the effective view's.
-        // A null read is the absent resource server or the absent tenant, answered 404. See ADR-1245.
+        // document that cannot be honored, and the stored document's token is not the effective view's. A null read is
+        // the absent resource server or the absent tenant, answered 404. See ADR-1245.
         return await ProcessGetAsync(
             httpContext,
             node,

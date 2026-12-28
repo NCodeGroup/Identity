@@ -17,6 +17,7 @@ public interface IMaterializedPlatformAccessor
     /// when the replica starts, or, when the store cannot be read then, at its first request.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to stop waiting.</param>
-    /// <returns>A <see cref="ValueTask{TResult}"/> that represents the materialized <see cref="OpenIdPlatform"/>.</returns>
+    /// <returns>A <see cref="ValueTask{TResult}"/> that represents the materialized
+    /// <see cref="OpenIdPlatform"/>.</returns>
     ValueTask<OpenIdPlatform> GetPlatformAsync(CancellationToken cancellationToken);
 }

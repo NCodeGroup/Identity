@@ -42,10 +42,10 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
    `css/fonts.css`, `fonts/*.woff2` and `fonts/OFL-*.txt`), and its `brand.lock.json` sits at its root. It holds no
    code, scripts or tests of its own, and its `exports` map names the files the frontend reads. Prettier and ESLint skip
    `vendor/` and the lock, because a reformatted byte fails its SHA-256.
-2. **One release.** `build/brand-kit.ps1`, which the `brand kit` stage of `./build/dod.ps1` runs, checks both locks
-   with `brand/vendor-brand.mjs --check` and fails when they name different releases. `pnpm run check:brand` runs in
-   the frontend job after the format check, because a push that changes only `frontend/` runs only the frontend
-   workflow. The frontend lock does not name `vendor-brand.mjs`.
+2. **One release.** `build/brand-kit.ps1`, which the `brand kit` stage of `./build/dod.ps1` runs, checks both locks with
+   `brand/vendor-brand.mjs --check` and fails when they name different releases. `pnpm run check:brand` runs in the
+   frontend job after the format check, because a push that changes only `frontend/` runs only the frontend workflow.
+   The frontend lock does not name `vendor-brand.mjs`.
 3. **A chunk of its own.** The vendored files load in a `brand` chunk, because, like a package's chunk, they change only
    with a brand release. The typefaces' stylesheet is the chunk's `brand-<hash>.css`.
 
@@ -59,8 +59,8 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
    Instrument's roles overlaid with the derived colors.
 6. **The mode.** The mode is `branding.mode`, else the reader's `prefers-color-scheme`, else light. `CssBaseline` sets
    `enableColorScheme`.
-7. **Reduced motion.** Under `prefers-reduced-motion: reduce` every duration is 0, `transitions.create` returns
-   `none`, and `CssBaseline` stops every CSS animation and transition.
+7. **Reduced motion.** Under `prefers-reduced-motion: reduce` every duration is 0, `transitions.create` returns `none`,
+   and `CssBaseline` stops every CSS animation and transition.
 8. **Typography.** The typography comes from `instrument.typography`. `typography.fontFamilyMono` and the `code` variant
    set code, and a module augmentation types them. `variantMapping` maps `code` to `<code>`, and `label`, `field`,
    `value` and `readout` to `<span>`. Every code value is set in the `code` variant: `variant="code"` on a `Typography`,
@@ -113,8 +113,8 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
     source, and `TenantCard` sets the sign-in, consent and authorization error cards as flat plates between two braces
     in the tenant's `scope-tenant` ink, `brace-lg` and `brace-md` on a phone.
 15. **The watch.** `build/brand-watch.ps1` and the weekly `brand-watch` workflow keep one `brand-update` issue open
-    while a release that is at least three days old is newer than the one the locks pin, and close it once the locks
-    pin that release.
+    while a release that is at least three days old is newer than the one the locks pin, and close it once the locks pin
+    that release.
 16. **The fonts.** Each app imports `@ncodegroup/identity-brand/fonts.css` once, first in `src/main.tsx`. Its build
     emits the four font files into `assets/` under content-hashed names beside the stylesheet, whose link carries the
     page's nonce, and the preset's `emitFontLicenses()` emits `OFL-Instrument-Sans-<hash>.txt` and
@@ -128,15 +128,14 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
 
 ## Options considered
 
-- **Values copied into `createAppTheme` by hand.** Rejected: they drift from Instrument, and no test vector proves
-  them.
+- **Values copied into `createAppTheme` by hand.** Rejected: they drift from Instrument, and no test vector proves them.
 - **`tokens/tokens.css` custom properties.** Rejected: Material UI reads values in JavaScript, and CSS cannot raise a
   color that falls short of its contrast floor, which `derive.mjs` does.
 - **A light theme for a branding without a mode.** Rejected: Instrument follows the reader's system setting.
 - **Reading the repository's `brand/` from the frontend.** Rejected: the image builds' context holds only `frontend/`.
 - **A release of its own for the theme.** Rejected: two versions of one brand drift apart.
-- **The braces as CSS masks of the release's SVG files.** Rejected: a bundler inlines a small file as a `data:`
-  address, which the pages' `img-src` refuses, and an inline SVG needs no image at all.
+- **The braces as CSS masks of the release's SVG files.** Rejected: a bundler inlines a small file as a `data:` address,
+  which the pages' `img-src` refuses, and an inline SVG needs no image at all.
 - **Fontsource packages from npm for the typefaces.** Rejected: a second pin of the same files, which can drift from the
   files NCode Brand measured its type with.
 - **Fonts from a font CDN.** Rejected: every sign-in page would call a third party, and `font-src` would name a third
@@ -145,8 +144,8 @@ by SHA-256, and `createAppTheme` builds each surface's theme from them.**
 - **The licenses under fixed names.** Rejected: the hosts serve every asset as immutable for a year, which holds only
   for a content-hashed name.
 - **The chosen design.** One release feeds both the logo kit and the theme, the files are vendored byte for byte and
-  checked by SHA-256, and one derivation builds every surface's palette, so a tenant's colors hold their contrast
-  floors in both modes.
+  checked by SHA-256, and one derivation builds every surface's palette, so a tenant's colors hold their contrast floors
+  in both modes.
 
 ## Consequences
 

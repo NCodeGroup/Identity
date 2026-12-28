@@ -8,7 +8,8 @@ namespace NCode.Identity.OpenId.Setup.Logging;
 
 /// <summary>
 /// Provides source-generated, strongly-typed log messages for the <c>NCode.Identity.OpenId.Setup</c> package: the
-/// generated setup token an operator reads once, the replica that issued it, the root administrator's creation, and each client that setup registers.
+/// generated setup token an operator reads once, the replica that issued it, the root administrator's creation, and
+/// each client that setup registers.
 /// </summary>
 [ExcludeFromCodeCoverage]
 internal static partial class Log

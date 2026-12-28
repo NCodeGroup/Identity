@@ -11,8 +11,8 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-// Uses SQLite because the EF InMemory provider does not enforce concurrency tokens or generate identities as a relational
-// database does.
+// Uses SQLite because the EF InMemory provider does not enforce concurrency tokens or generate identities as a
+// relational database does.
 public sealed class DirectoryOutboxStoreTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }

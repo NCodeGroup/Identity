@@ -54,10 +54,10 @@ function TabPanel({
 
 /**
  * Stateful conformance & security-posture dashboard. It fetches the OpenID Provider's published discovery metadata,
- * audits it against modern OAuth/OIDC security guidance and the conformance Basic/Config OP profiles, measures
- * spec coverage, runs active probes, and surfaces the configuration the external OpenID Foundation Conformance Suite
- * needs — organized into tabs so the surface stays scannable. Read-only; the audit, coverage, and suite hints derive
- * from discovery. The discovery loader is injectable so the surface is testable without a network.
+ * audits it against modern OAuth/OIDC security guidance and the conformance Basic/Config OP profiles, measures spec
+ * coverage, runs active probes, and surfaces the configuration the external OpenID Foundation Conformance Suite needs —
+ * organized into tabs so the surface stays scannable. Read-only; the audit, coverage, and suite hints derive from
+ * discovery. The discovery loader is injectable so the surface is testable without a network.
  */
 export function ConformanceDashboard({
   runtime,

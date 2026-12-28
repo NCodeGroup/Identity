@@ -24,8 +24,8 @@ internal sealed class DeveloperMasterKeyReset(
     /// </summary>
     public async ValueTask ResetAsync(SecretOwner owner, CancellationToken cancellationToken)
     {
-        // A separate, committed unit of work: the key ring reloads through its own store manager, which would not
-        // see a deletion that is still uncommitted in another unit of work.
+        // A separate, committed unit of work: the key ring reloads through its own store manager, which would not see a
+        // deletion that is still uncommitted in another unit of work.
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         await storeManager.GetStore<IMasterKeyStore>().RemoveAllAsync(owner, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);

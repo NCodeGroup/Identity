@@ -39,8 +39,8 @@ public interface IAccessTokenPolicyService
     /// <param name="resolution">The resource servers the access token targets.</param>
     /// <returns>The <see cref="AccessTokenPolicy"/> the access token is issued under.</returns>
     /// <exception cref="NCode.Identity.OpenId.Exceptions.OpenIdException">The access token cannot be issued:
-    /// <c>invalid_request</c> when the request cannot satisfy the policy (a required sender constraint is missing, or an
-    /// encrypted token targets several resource servers and one of them decrypts its own tokens), and
+    /// <c>invalid_request</c> when the request cannot satisfy the policy (a required sender constraint is missing, or
+    /// an encrypted token targets several resource servers and one of them decrypts its own tokens), and
     /// <c>server_error</c> when the configuration cannot (no tenant key, or no key of the targeted resource server, is
     /// permitted by the combined settings).</exception>
     AccessTokenPolicy Evaluate(

@@ -24,8 +24,8 @@ public class TokenEndpointBootstrapAdminTests
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
 
-        // The first token request provisions the tenant (seeding the bootstrap client) before client authentication,
-        // so this single call self-bootstraps.
+        // The first token request provisions the tenant (seeding the bootstrap client) before client authentication, so
+        // this single call self-bootstraps.
         using var request = BootstrapAdminApplicationFactory.TokenRequest.CreateMessage();
         using var response = await client.SendAsync(request);
 
@@ -54,8 +54,8 @@ public class TokenEndpointBootstrapAdminTests
     [Fact]
     public async Task PostToken_WhenThePlatformDefaultsAnotherMethod_TheBootstrapClientStillUsesBasic()
     {
-        // The bootstrap client registers client_secret_basic itself, so a platform-wide default for clients that register
-        // no method does not change how it authenticates.
+        // The bootstrap client registers client_secret_basic itself, so a platform-wide default for clients that
+        // register no method does not change how it authenticates.
         await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
@@ -78,8 +78,8 @@ public class TokenEndpointBootstrapAdminTests
     [Fact]
     public async Task PostToken_WhenThePlatformDoesNotPermitClientSecretBasic_RefusesToSeedTheBootstrapClient()
     {
-        // The bootstrap client registers client_secret_basic, which the platform's ceiling excludes, so the seed refuses
-        // to store a client the tenant could never serve.
+        // The bootstrap client registers client_secret_basic, which the platform's ceiling excludes, so the seed
+        // refuses to store a client the tenant could never serve.
         await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {
@@ -122,8 +122,8 @@ public class TokenEndpointBootstrapAdminTests
         await using var factory = new BootstrapAdminApplicationFactory();
 
         // Stage the bootstrap client with a secret that does not match configuration (as a prior run's now-unusable
-        // master keys would leave it). The provisioning pass on the first token request must heal it to the
-        // configured secret before client authentication; without the self-heal this request fails invalid_client.
+        // master keys would leave it). The provisioning pass on the first token request must heal it to the configured
+        // secret before client authentication; without the self-heal this request fails invalid_client.
         await factory.SeedClientDirectlyAsync(
             BootstrapAdminApplicationFactory.ClientId,
             "stale-secret-value",

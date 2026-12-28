@@ -104,8 +104,8 @@ internal class MasterKeyFactory(
     }
 
     /// <summary>
-    /// Unwraps a persisted master key with the root key provider that wrapped it, and verifies that the key is the
-    /// one that was created for the identifier, the owner and the version of the row.
+    /// Unwraps a persisted master key with the root key provider that wrapped it, and verifies that the key is the one
+    /// that was created for the identifier, the owner and the version of the row.
     /// </summary>
     /// <param name="row">The persisted master key to unwrap.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
@@ -218,8 +218,8 @@ internal class MasterKeyFactory(
     }
 
     /// <summary>
-    /// Wraps a master key under the root of its owner, bound to its identifier and owner: the root key the owner
-    /// brings when it is active, and otherwise the configured root key provider and the recovery public key.
+    /// Wraps a master key under the root of its owner, bound to its identifier and owner: the root key the owner brings
+    /// when it is active, and otherwise the configured root key provider and the recovery public key.
     /// </summary>
     /// <param name="masterKey">The master key to wrap.</param>
     /// <param name="rootKey">The root key the owner brings, or <see langword="null"/> when it has none.</param>

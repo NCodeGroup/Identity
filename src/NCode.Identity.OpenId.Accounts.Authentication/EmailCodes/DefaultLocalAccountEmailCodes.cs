@@ -360,8 +360,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
     {
         var tenant = openIdContext.Tenant;
 
-        // The decoy does the remote work of a send, so a request that mails nothing takes as long as one that does,
-        // and it counts under a key of its own, so it never touches a real account's counter. See ADR-1533.
+        // The decoy does the remote work of a send, so a request that mails nothing takes as long as one that does, and
+        // it counts under a key of its own, so it never touches a real account's counter. See ADR-1533.
         var identifierHash = HashIdentifier(identifier);
         var keyspace = ForTenant(tenant.TenantId);
         var sendsKey = CoordinationKeys.Create(
@@ -439,8 +439,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
         var presentedCode = code.Reveal();
         HashCode(flow.FlowId, presentedCode, presentedHash);
 
-        // Each guess is counted before it is judged, so at most five guesses are compared against one flow however
-        // many race, and a lost swap reads the flow again.
+        // Each guess is counted before it is judged, so at most five guesses are compared against one flow however many
+        // race, and a lost swap reads the flow again.
         while (true)
         {
             var stored = await RecordService.ReadAsync(key, options: null, cancellationToken);
@@ -459,8 +459,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
             }
             catch (JsonException)
             {
-                // A stored flow that lacks a member, or holds a null where none is written, is malformed, so it
-                // refuses every code. See ADR-1533.
+                // A stored flow that lacks a member, or holds a null where none is written, is malformed, so it refuses
+                // every code. See ADR-1533.
                 return null;
             }
 

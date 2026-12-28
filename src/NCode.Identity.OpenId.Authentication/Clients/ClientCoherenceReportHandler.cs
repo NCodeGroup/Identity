@@ -77,8 +77,8 @@ internal sealed class ClientCoherenceReportHandler(
                 }
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
-                    // One tenant that cannot be checked, say one with a settings document the team's settings
-                    // reject, must not stop the pass: the other tenants' clients still need a report.
+                    // One tenant that cannot be checked, say one with a settings document the team's settings reject,
+                    // must not stop the pass: the other tenants' clients still need a report.
                     Logger.ClientCoherenceCheckFailed(tenantSettings.TenantId, exception);
                 }
             }

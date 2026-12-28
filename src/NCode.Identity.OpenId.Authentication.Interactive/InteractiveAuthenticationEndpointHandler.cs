@@ -37,8 +37,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// bundle for the login, consent, and account ("me") pages, verifies credentials through the registered
 /// <see cref="IInteractiveCredentialVerifier"/>, issues the cookie session on success, exposes the current session as
 /// JSON, and clears it on logout. The login, consent, and logout forms submit as native form POSTs carrying the
-/// antiforgery token, so the server-driven cookie challenge/redirect flow is preserved. The self-service surface
-/// serves the cookie only while the session it names is active.
+/// antiforgery token, so the server-driven cookie challenge/redirect flow is preserved. The self-service surface serves
+/// the cookie only while the session it names is active.
 /// </summary>
 internal sealed class InteractiveAuthenticationEndpointHandler(
     IInteractiveCredentialVerifier credentialVerifier,
@@ -61,8 +61,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     InteractiveLocaleSelector localeSelector
 ) : IEndpointProvider
 {
-    // The `scope` form value that selects "sign out everywhere else" (retain the current session); any other value is
-    // a full "sign out everywhere".
+    // The `scope` form value that selects "sign out everywhere else" (retain the current session); any other value is a
+    // full "sign out everywhere".
     private const string SignOutOthersScope = "others";
 
     // The `action` form value that confirms a logout; any other value declines it.
@@ -496,8 +496,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             // DefaultInteractivePasswordResetter answers it when no backend holds passwords, which is no refused
             // password.
             InteractivePasswordChangeErrors.NotSupported => messages.EmailCodeFailedError,
-            // The password policy's codes are an open vocabulary, so any other code the reset post answers is a
-            // refused password.
+            // The password policy's codes are an open vocabulary, so any other code the reset post answers is a refused
+            // password.
             _ => messages.PasswordRefusedError,
         };
 
@@ -541,8 +541,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             statusCode: StatusCodes.Status503ServiceUnavailable
         );
 
-    // Guards against an open redirect: a local URL as LocalUrl defines it, or an absolute URL that targets this
-    // same origin (the OP's own continue endpoint), is honored; anything else falls back to the application root.
+    // Guards against an open redirect: a local URL as LocalUrl defines it, or an absolute URL that targets this same
+    // origin (the OP's own continue endpoint), is honored; anything else falls back to the application root.
     internal static string ResolveSafeReturnUrl(HttpContext httpContext, string? returnUrl)
     {
         var request = httpContext.Request;
@@ -757,8 +757,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                         .Scopes.Select(scope => new InteractiveAuthenticationPageRenderer.ScopeView(
                             scope.Value,
                             scope.Description,
-                            // A consent screen pre-selects every requested scope so Allow authorizes the request;
-                            // the subject unchecks a scope to down-scope. Defaulting to the prior-granted state would
+                            // A consent screen pre-selects every requested scope so Allow authorizes the request; the
+                            // subject unchecks a scope to down-scope. Defaulting to the prior-granted state would
                             // silently drop a freshly-requested scope (e.g. openid) when the subject clicks Allow.
                             Checked: true
                         ))
@@ -1297,10 +1297,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     }
 
     /// <summary>
-    /// Serves the logout confirmation page that the end-session endpoint redirects to when a logout needs the end-user's
-    /// confirmation. The server renders a working no-JavaScript form (confirm and cancel buttons) carrying the
-    /// antiforgery token and the return URL, which is the parked logout's one-time continue URL; when the single-page
-    /// bundle is present the form is injected into its <c>#root</c> so the SPA replaces it on mount.
+    /// Serves the logout confirmation page that the end-session endpoint redirects to when a logout needs the
+    /// end-user's confirmation. The server renders a working no-JavaScript form (confirm and cancel buttons) carrying
+    /// the antiforgery token and the return URL, which is the parked logout's one-time continue URL; when the
+    /// single-page bundle is present the form is injected into its <c>#root</c> so the SPA replaces it on mount.
     /// </summary>
     public async ValueTask<IResult> GetLogoutConfirmationPageAsync(HttpContext httpContext)
     {
@@ -1546,8 +1546,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var subjectId = openIdContext.GetSubjectId(authenticateResult.Principal);
         if (!string.IsNullOrEmpty(subjectId) && !string.IsNullOrEmpty(sessionId))
         {
-            // Resolve the session and confirm it belongs to the authenticated subject before revoking, so a crafted
-            // sid cannot terminate a session the caller does not own.
+            // Resolve the session and confirm it belongs to the authenticated subject before revoking, so a crafted sid
+            // cannot terminate a session the caller does not own.
             var session = await SessionService.GetOrDefaultAsync(
                 openIdContext,
                 sessionId,
@@ -1589,8 +1589,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <summary>
     /// Revokes the current end-user's sessions in bulk (self-service), then redirects back to the active-sessions page.
     /// When <c>scope</c> is <c>others</c> ("sign out everywhere else") the request's own session is retained; otherwise
-    /// every session is revoked and the login cookie is cleared ("sign out everywhere").
-    /// Signing out everywhere else also revokes every grant the end user holds under no session.
+    /// every session is revoked and the login cookie is cleared ("sign out everywhere"). Signing out everywhere else
+    /// also revokes every grant the end user holds under no session.
     /// </summary>
     public async ValueTask<IResult> PostRevokeAllSessionsAsync(
         HttpContext httpContext,
@@ -1754,8 +1754,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        // A change keeps the current session, ends every other one and revokes the grants issued under no session.
-        // The password is saved, so the termination runs on its own bounded token and a failure is logged.
+        // A change keeps the current session, ends every other one and revokes the grants issued under no session. The
+        // password is saved, so the termination runs on its own bounded token and a failure is logged.
         // See ADR-1230 and ADR-1351.
         await PostCommitSecurityEffects.TerminateOtherSessionsAsync(
             openIdContext,
@@ -2719,8 +2719,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private string BuildLoginUrl(HttpContext httpContext, string returnUrl) =>
         $"{SurfacePaths.GetSurfacePath(httpContext, InteractiveAuthenticationDefaults.LoginPath)}?{ReturnUrlName}={Uri.EscapeDataString(returnUrl)}";
 
-    // An anonymous request for an account page is sent to the login page, which returns to the page it asked for;
-    // both carry the request's ui_locales, so the login page and the page after it render in the same locale.
+    // An anonymous request for an account page is sent to the login page, which returns to the page it asked for; both
+    // carry the request's ui_locales, so the login page and the page after it render in the same locale.
     private RedirectHttpResult RedirectToLogin(HttpContext httpContext, string returnSurfacePath)
     {
         var languageTag = LocaleSelector.GetCarriedLanguageTag(

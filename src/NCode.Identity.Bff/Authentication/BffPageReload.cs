@@ -33,16 +33,16 @@ internal sealed class BffPageReload(BffCookies cookies)
     private const string PageTemplate =
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={url}\"><title>Continue</title></head><body><a href=\"{url}\">Continue</a></body></html>";
 
-    // The policy lists no directive, so the page allows nothing: default-src, base-uri, form-action and
-    // frame-ancestors are all 'none'.
+    // The policy lists no directive, so the page allows nothing: default-src, base-uri, form-action and frame-ancestors
+    // are all 'none'.
     private static HtmlPageSecurityPolicy Policy { get; } = new();
 
     private BffCookies Cookies { get; } = cookies;
 
     /// <summary>
     /// Determines whether the request is answered with the reload page: a <c>GET</c> or <c>HEAD</c> navigation to a
-    /// <c>SameSite=Strict</c> frontend that carries neither the session cookie nor the reload marker, whose own URL
-    /// is a local URL.
+    /// <c>SameSite=Strict</c> frontend that carries neither the session cookie nor the reload marker, whose own URL is
+    /// a local URL.
     /// </summary>
     /// <param name="context">The <see cref="HttpContext"/> of the request.</param>
     /// <param name="frontend">The frontend that the request belongs to.</param>
@@ -75,8 +75,8 @@ internal sealed class BffPageReload(BffCookies cookies)
     }
 
     /// <summary>
-    /// Answers the request with the reload page and sets the marker cookie that limits the reload to once. The
-    /// response carries the shared page-security headers, and a <c>HEAD</c> request gets the headers and no body.
+    /// Answers the request with the reload page and sets the marker cookie that limits the reload to once. The response
+    /// carries the shared page-security headers, and a <c>HEAD</c> request gets the headers and no body.
     /// </summary>
     /// <param name="context">The <see cref="HttpContext"/> of the request.</param>
     /// <param name="frontend">The frontend that the request belongs to.</param>

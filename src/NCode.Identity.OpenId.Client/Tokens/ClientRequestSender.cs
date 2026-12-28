@@ -64,7 +64,8 @@ internal class ClientRequestSender(
     /// <param name="metadata">The provider metadata.</param>
     /// <param name="endpoint">The endpoint to post to.</param>
     /// <param name="parameters">The form parameters.</param>
-    /// <param name="includeClientId">Whether the form must carry <c>client_id</c>; it is appended after authentication unless the authenticator already added it (RFC 9126 §2.1).</param>
+    /// <param name="includeClientId">Whether the form must carry <c>client_id</c>; it is appended after authentication
+    /// unless the authenticator already added it (RFC 9126 §2.1).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public virtual ValueTask<ProviderHttpResponse> PostFormAsync(
         ClientRegistration registration,
@@ -91,8 +92,10 @@ internal class ClientRequestSender(
     /// <param name="metadata">The provider metadata.</param>
     /// <param name="endpoint">The endpoint to post to.</param>
     /// <param name="parameters">The form parameters; they are copied, never mutated.</param>
-    /// <param name="includeClientId">Whether the form must carry <c>client_id</c>; it is appended after authentication unless the authenticator already added it (RFC 9126 §2.1).</param>
-    /// <param name="dpopKey">The DPoP proof key, or <see langword="null"/> to send no DPoP proof; when the provider answers <c>use_dpop_nonce</c> the request is retried exactly once with the supplied nonce (RFC 9449 §8).</param>
+    /// <param name="includeClientId">Whether the form must carry <c>client_id</c>; it is appended after authentication
+    /// unless the authenticator already added it (RFC 9126 §2.1).</param>
+    /// <param name="dpopKey">The DPoP proof key, or <see langword="null"/> to send no DPoP proof; when the provider
+    /// answers <c>use_dpop_nonce</c> the request is retried exactly once with the supplied nonce (RFC 9449 §8).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public virtual async ValueTask<ProviderHttpResponse> PostFormAsync(
         ClientRegistration registration,
@@ -204,7 +207,8 @@ internal class ClientRequestSender(
         {
             httpClientName = CertificateProvider.SelectHttpClientName(registration);
 
-            // RFC 8705 §5: a client using mutual TLS sends the request to the endpoint's alias when the provider has one.
+            // RFC 8705 §5: a client using mutual TLS sends the request to the endpoint's alias when the provider has
+            // one.
             if (
                 metadata.MtlsEndpointAliases is { } aliases
                 && aliases.TryGetValue(endpoint.MetadataName, out var alias)

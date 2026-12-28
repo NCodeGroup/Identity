@@ -22,7 +22,8 @@ public interface ISupportPersistedTeamResource
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted team resource using the <see cref="ISupportPersistedTeamResource"/> abstraction.
+/// Provides the base implementation for a persisted team resource using the <see cref="ISupportPersistedTeamResource"/>
+/// abstraction.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
@@ -52,7 +53,8 @@ public abstract class BasePersistedTeamResource : ISupportPersistedTeamResource
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted team resource using the <see cref="ISupportPersistedTeamResource"/> abstraction.
+/// Provides the base implementation for a persisted team resource using the <see cref="ISupportPersistedTeamResource"/>
+/// abstraction.
 /// </summary>
 /// <typeparam name="TValue">The type of the persisted team resource.</typeparam>
 [PublicAPI]

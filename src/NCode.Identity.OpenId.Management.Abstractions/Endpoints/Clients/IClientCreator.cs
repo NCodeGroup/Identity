@@ -23,7 +23,8 @@ public interface IClientCreator
     /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
     /// <param name="request">The <see cref="ClientCreationRequest"/> describing the client.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ClientCreation"/> carrying the staged client, or the error or setting errors describing the first failed precondition.</returns>
+    /// <returns>A <see cref="ClientCreation"/> carrying the staged client, or the error or setting errors describing
+    /// the first failed precondition.</returns>
     ValueTask<ClientCreation> StageAsync(
         IStoreManager storeManager,
         ClientCreationRequest request,

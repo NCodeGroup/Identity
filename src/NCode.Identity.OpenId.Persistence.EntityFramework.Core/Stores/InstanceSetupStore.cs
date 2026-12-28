@@ -53,8 +53,8 @@ internal class InstanceSetupStore(IStoreProvider storeProvider, OpenIdDbContext 
         CancellationToken cancellationToken
     )
     {
-        // Assign the row token up front so create can return it without a re-read; the interceptor leaves a
-        // pre-seeded insert token intact (ADR-1012).
+        // Assign the row token up front so create can return it without a re-read; the interceptor leaves a pre-seeded
+        // insert token intact (ADR-1012).
         var concurrencyToken = Guid.NewGuid().ToString("N");
 
         var entity = new InstanceSetupEntity

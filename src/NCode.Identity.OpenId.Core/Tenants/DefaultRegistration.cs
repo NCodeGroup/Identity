@@ -22,7 +22,8 @@ namespace NCode.Identity.OpenId.Tenants;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdCoreLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdCoreLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
@@ -57,8 +58,8 @@ internal static class DefaultRegistration
             serviceCollection.TryAddSingleton<IOpenIdTenantFactory, DefaultOpenIdTenantFactory>();
 
             // Tenants are provisioned and seeded through one mediator-driven pipeline: the provisioner opens a single
-            // unit of work and fans SeedTenantCommand out to every seed handler (ADR-1166). A tenant a creator serves at
-            // an address is reserved and placed through one placer (ADR-1411).
+            // unit of work and fans SeedTenantCommand out to every seed handler (ADR-1166). A tenant a creator serves
+            // at an address is reserved and placed through one placer (ADR-1411).
             serviceCollection.AddMediator();
             serviceCollection.TryAddScoped<ITenantProvisioner, DefaultTenantProvisioner>();
             serviceCollection.TryAddSingleton<ITenantPlacer, DefaultTenantPlacer>();
@@ -73,10 +74,10 @@ internal static class DefaultRegistration
                 LocalConnectionSeedHandler
             >();
 
-            // Every tenant is provisioned with a persisted key for each configured algorithm it holds no usable key for,
-            // on the same seed path, and the configured keys are validated when the host starts (ADR-1169). The keys
-            // roll over: one planner decides what the seed and the background pass change, and one rollover applies
-            // it (ADR-1404).
+            // Every tenant is provisioned with a persisted key for each configured algorithm it holds no usable key
+            // for, on the same seed path, and the configured keys are validated when the host starts (ADR-1169). The
+            // keys roll over: one planner decides what the seed and the background pass change, and one rollover
+            // applies it (ADR-1404).
             serviceCollection.TryAddSingleton<ITenantKeyPolicy, DefaultTenantKeyPolicy>();
             serviceCollection.TryAddSingleton<
                 ITenantKeyRolloverPlanner,
@@ -120,8 +121,8 @@ internal static class DefaultRegistration
 
             serviceCollection.AddOptions<OpenIdOptions>().ValidateOnStart();
 
-            // The token lifetime settings are a bound collection, so they start empty and take their defaults only
-            // when configuration names none; the validators run after this, so they check the names in force.
+            // The token lifetime settings are a bound collection, so they start empty and take their defaults only when
+            // configuration names none; the validators run after this, so they check the names in force.
             serviceCollection.TryAddEnumerableSingleton<
                 IPostConfigureOptions<OpenIdOptions>,
                 TenantKeyRolloverOptionsDefaults

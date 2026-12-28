@@ -33,8 +33,8 @@ public static class BrowserFlows
     ) => await LoginAsync(page, bff.Origin, keycloak, cancellationToken);
 
     /// <summary>
-    /// Signs the user in at Keycloak through the Blazor BFF's login endpoint and waits until its home page has rendered,
-    /// past the same-site reload page that a navigation without the session cookie gets first.
+    /// Signs the user in at Keycloak through the Blazor BFF's login endpoint and waits until its home page has
+    /// rendered, past the same-site reload page that a navigation without the session cookie gets first.
     /// </summary>
     public static async ValueTask LoginAsync(
         IPage page,
@@ -48,8 +48,7 @@ public static class BrowserFlows
     }
 
     /// <summary>
-    /// Signs the user in at Keycloak through the login endpoint of the BFF at the origin and waits for the return
-    /// page.
+    /// Signs the user in at Keycloak through the login endpoint of the BFF at the origin and waits for the return page.
     /// </summary>
     public static async ValueTask LoginAsync(
         IPage page,

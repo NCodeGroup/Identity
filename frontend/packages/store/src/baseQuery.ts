@@ -8,9 +8,9 @@ import type { RuntimeConfig } from '@ncodegroup/identity-config';
 import { sessionEnded } from './sessionSlice.js';
 
 /**
- * The slice of root state the API client depends on. The client reads the runtime configuration so
- * it can be tier-agnostic (base URL and anti-forgery header from the BFF-served bootstrap document)
- * without baking anything at build time.
+ * The slice of root state the API client depends on. The client reads the runtime configuration so it can be
+ * tier-agnostic (base URL and anti-forgery header from the BFF-served bootstrap document) without baking anything at
+ * build time.
  */
 export type ApiRootState = {
   readonly config: { readonly runtime: RuntimeConfig | null };
@@ -27,10 +27,9 @@ export type CellFetchArgs = FetchArgs & {
 };
 
 /**
- * A base query whose base URL is resolved at request time from the loaded {@link RuntimeConfig}. The
- * session cookie and the BFF's anti-forgery header authenticate each call; the browser holds no token
- * and sends no `Authorization` header. A `401` answer means the BFF session has ended, so the query
- * dispatches `sessionEnded()`.
+ * A base query whose base URL is resolved at request time from the loaded {@link RuntimeConfig}. The session cookie and
+ * the BFF's anti-forgery header authenticate each call; the browser holds no token and sends no `Authorization` header.
+ * A `401` answer means the BFF session has ended, so the query dispatches `sessionEnded()`.
  */
 export const dynamicBaseQuery: BaseQueryFn<
   string | CellFetchArgs,

@@ -13,11 +13,11 @@ namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
 /// The route group of the setup surface (<c>/setup</c>): the setup page and its single-page routes, the page's
-/// content-hashed assets, and the status, token-check and root-creation API the page calls. The user agent navigates
-/// to the page and the page calls the API from the same origin, so no CORS policy applies. The routes have
-/// confidential bodies, so HTTP logging never writes a request or response body, and the group is excluded from the
-/// OpenAPI description. A literal route wins over the page's catch-all, so the surface is reachable whatever the
-/// tenant route strategy.
+/// content-hashed assets, and the status, token-check and root-creation API the page calls. The user agent navigates to
+/// the page and the page calls the API from the same origin, so no CORS policy applies. The routes have confidential
+/// bodies, so HTTP logging never writes a request or response body, and the group is excluded from the OpenAPI
+/// description. A literal route wins over the page's catch-all, so the surface is reachable whatever the tenant route
+/// strategy.
 /// </summary>
 internal sealed class SetupEndpointGroup : IEndpointGroup
 {

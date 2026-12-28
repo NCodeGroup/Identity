@@ -19,8 +19,7 @@ namespace NCode.Identity.Server;
 /// <remarks>
 /// Allowed origins come from <see cref="DeveloperCorsOptions"/>, bound from the <c>Cors</c> configuration section. The
 /// section is the opt-in: without it no policy is registered, and the library carries no origins of its own. The host's
-/// Development overlay lists the origins it allows. This is intentionally NOT part of the default
-/// registrations.
+/// Development overlay lists the origins it allows. This is intentionally NOT part of the default registrations.
 /// </remarks>
 // See ADR-1370.
 [PublicAPI]
@@ -35,9 +34,9 @@ public static class DeveloperCorsRegistration
     {
         /// <summary>
         /// Registers the development CORS policy (<see cref="PolicyName"/>) whose allowed origins come from
-        /// <see cref="DeveloperCorsOptions"/>. It registers nothing without a <c>Cors</c> section: the library carries no
-        /// origins, and the host's Development overlay lists them. Apply the policy to the request pipeline
-        /// with <c>UseDeveloperCors</c>. It must not be used to grant production cross-origin access implicitly.
+        /// <see cref="DeveloperCorsOptions"/>. It registers nothing without a <c>Cors</c> section: the library carries
+        /// no origins, and the host's Development overlay lists them. Apply the policy to the request pipeline with
+        /// <c>UseDeveloperCors</c>. It must not be used to grant production cross-origin access implicitly.
         /// </summary>
         /// <remarks>
         /// The <c>Cors</c> section is bound strictly and validated when the host starts: a key that maps to no option,

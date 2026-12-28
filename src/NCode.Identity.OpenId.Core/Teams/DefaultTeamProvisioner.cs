@@ -53,8 +53,8 @@ internal sealed class DefaultTeamProvisioner(IStoreManagerFactory storeManagerFa
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // Another node or request may have created the team between the read above and this write. The row it
-            // wrote is the team; anything else is a genuine failure.
+            // Another node or request may have created the team between the read above and this write. The row it wrote
+            // is the team; anything else is a genuine failure.
             var concurrent = await FindTeamAsync(teamId, cancellationToken);
             if (concurrent is null)
                 throw;

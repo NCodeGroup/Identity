@@ -7,8 +7,8 @@ namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 
 /// <summary>
 /// Bounds every call of the guarded outbound client with the resilience pipeline that
-/// <see cref="GuardedResiliencePipelines"/> selects for it, and turns the <see cref="TimeoutRejectedException"/> that
-/// a resilience timeout throws into the <see cref="TaskCanceledException"/> with a <see cref="TimeoutException"/> inner
+/// <see cref="GuardedResiliencePipelines"/> selects for it, and turns the <see cref="TimeoutRejectedException"/> that a
+/// resilience timeout throws into the <see cref="TaskCanceledException"/> with a <see cref="TimeoutException"/> inner
 /// exception that <see cref="HttpClient.Timeout"/> produces, so a caller that catches
 /// <see cref="OperationCanceledException"/> does not let a timeout escape.
 /// </summary>

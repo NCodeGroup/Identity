@@ -1,11 +1,10 @@
 /**
  * Runtime configuration contracts for the tier-agnostic frontend platform.
  *
- * A single bundle runs unchanged in sandbox/test/production: no tier value is baked at build time.
- * On boot, an OpenID surface fetches a bootstrap document from the serving host and the OpenID Provider's
- * discovery document, and merges them into an {@link OpenIdRuntimeConfig}. A surface its own BFF host serves
- * fetches only the bootstrap document, which names its BFF, and resolves it into a {@link BffRuntimeConfig}.
- * See docs/decisions/1064.
+ * A single bundle runs unchanged in sandbox/test/production: no tier value is baked at build time. On boot, an OpenID
+ * surface fetches a bootstrap document from the serving host and the OpenID Provider's discovery document, and merges
+ * them into an {@link OpenIdRuntimeConfig}. A surface its own BFF host serves fetches only the bootstrap document,
+ * which names its BFF, and resolves it into a {@link BffRuntimeConfig}. See docs/decisions/1064.
  */
 
 /**
@@ -17,8 +16,8 @@ export type SurfaceKind = 'mgmt' | 'auth' | 'playground' | 'conformance' | (stri
 
 /**
  * The bootstrap document an OpenID surface's serving host publishes at a well-known path. It carries only the
- * tier-specific coordinates the bundle cannot know at build time, and names the public client the surface
- * authenticates as. A BFF-served surface's document is a {@link BffBootstrapDocument}.
+ * tier-specific coordinates the bundle cannot know at build time, and names the public client the surface authenticates
+ * as. A BFF-served surface's document is a {@link BffBootstrapDocument}.
  */
 export type BootstrapDocument = {
   /** Absolute or root-relative base URL of the Management/OpenID REST API (no trailing slash). */

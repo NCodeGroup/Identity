@@ -7,8 +7,8 @@ using Yarp.ReverseProxy.Forwarder;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// One mapped remote API: the local path prefix, the destination it is forwarded to, and how the forwarder obtains
-/// its token and sends the request.
+/// One mapped remote API: the local path prefix, the destination it is forwarded to, and how the forwarder obtains its
+/// token and sends the request.
 /// </summary>
 /// <param name="path">The local path prefix.</param>
 /// <param name="destination">The absolute base URL that requests are forwarded to.</param>

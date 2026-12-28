@@ -8,7 +8,8 @@ using NCode.Jwt.Issuance;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 
 /// <summary>
-/// Delivers the <c>fragment.jwt</c> response mode (JARM §2.3.2): the response JWT in the <c>response</c> fragment parameter.
+/// Delivers the <c>fragment.jwt</c> response mode (JARM §2.3.2): the response JWT in the <c>response</c> fragment
+/// parameter.
 /// </summary>
 internal sealed class FragmentJwtAuthorizationResponseModeHandler(
     TimeProvider timeProvider,

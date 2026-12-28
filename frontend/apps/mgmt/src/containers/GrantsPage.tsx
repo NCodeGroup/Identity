@@ -45,13 +45,12 @@ type DialogState =
 const closed: DialogState = { kind: 'none' };
 
 /**
- * Container: browses and revokes the persisted grants within a tenant. Grants are read-only
- * administratively, so there is no create/edit — only single revocation and a filtered bulk revoke
- * (which the server requires to carry at least one filter). Subject/client filters are applied as the
- * list query parameters. Wires the RTK Query grant list and revocation mutations to the stateless
- * {@link GrantTable} and {@link ConfirmDialog}; owns only filter/dialog/error state. Minting an initial
- * access token loads the tenant's non-system resource servers while the form is open, so the token can be
- * scoped to one and the client it registers is bound to it (ADR-1192).
+ * Container: browses and revokes the persisted grants within a tenant. Grants are read-only administratively, so there
+ * is no create/edit — only single revocation and a filtered bulk revoke (which the server requires to carry at least
+ * one filter). Subject/client filters are applied as the list query parameters. Wires the RTK Query grant list and
+ * revocation mutations to the stateless {@link GrantTable} and {@link ConfirmDialog}; owns only filter/dialog/error
+ * state. Minting an initial access token loads the tenant's non-system resource servers while the form is open, so the
+ * token can be scoped to one and the client it registers is bound to it (ADR-1192).
  */
 export function GrantsPage({ tenantId }: GrantsPageProps) {
   const cell = useTenantCell();

@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A test logger that captures the level, event id, formatted message and structured state of each
-/// log entry so tests can assert which message was emitted and with which values.
+/// A test logger that captures the level, event id, formatted message and structured state of each log entry so tests
+/// can assert which message was emitted and with which values.
 /// </summary>
 internal sealed class ListLogger<T> : ILogger<T>
 {

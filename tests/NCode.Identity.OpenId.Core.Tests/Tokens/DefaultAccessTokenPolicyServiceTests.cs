@@ -117,8 +117,8 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
 
     #region Scaffolding
 
-    // The values the platform's root settings give every scope, in the platform's order; each scope's effective settings
-    // descend from them.
+    // The values the platform's root settings give every scope, in the platform's order; each scope's effective
+    // settings descend from them.
     private static Dictionary<string, object> RootValues() =>
         new(StringComparer.Ordinal)
         {
@@ -731,7 +731,8 @@ public sealed class DefaultAccessTokenPolicyServiceTests : BaseTests, IAsyncLife
     [Fact]
     public void Evaluate_WhenSeveralResourceServersAreTargetedAndNoneDecryptsItsOwnTokens_EncryptsToTheTenantKey()
     {
-        // A resource server that requires encryption but holds no key introspects its tokens, whatever else they target.
+        // A resource server that requires encryption but holds no key introspects its tokens, whatever else they
+        // target.
         var client = CreateClient();
         var first = CreateResourceServer(
             "rs-a",

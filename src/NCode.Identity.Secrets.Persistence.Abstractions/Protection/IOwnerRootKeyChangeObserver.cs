@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Learns of a change to the root key of an owner after it is committed, so that replicas can be told to drop the
-/// keys they hold for the owner.
+/// Learns of a change to the root key of an owner after it is committed, so that replicas can be told to drop the keys
+/// they hold for the owner.
 /// </summary>
 /// <remarks>
 /// The owner root key manager calls every registered observer after its commit, on its own bounded cancellation token

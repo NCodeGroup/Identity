@@ -57,14 +57,14 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
     public string? RecoveryKeyId { get; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RecoveryKeyWrapper"/> class by loading the recovery public key
-    /// that the options configure, if any.
+    /// Initializes a new instance of the <see cref="RecoveryKeyWrapper"/> class by loading the recovery public key that
+    /// the options configure, if any.
     /// </summary>
     /// <param name="options">The options that configure the recovery key.</param>
     /// <param name="secretKeyFactory">The factory that holds the recovery public key.</param>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the options both disable recovery and name a public key, or when the configured public key cannot
-    /// be read or is not an RSA public key of at least 3072 bits.
+    /// Thrown when the options both disable recovery and name a public key, or when the configured public key cannot be
+    /// read or is not an RSA public key of at least 3072 bits.
     /// </exception>
     public RecoveryKeyWrapper(
         IOptions<SecretProtectionOptions> options,
@@ -113,8 +113,8 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
 
     /// <inheritdoc />
     /// <remarks>
-    /// RSA-OAEP takes no associated data here, so the context is not bound; the key-check value of the master key
-    /// binds it to its owner and version.
+    /// RSA-OAEP takes no associated data here, so the context is not bound; the key-check value of the master key binds
+    /// it to its owner and version.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// Thrown when no recovery key is configured, or when the wrapper writes fewer characters than it reported.
@@ -169,8 +169,8 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
     public int GetWrappedLength() => WrappedLength;
 
     /// <summary>
-    /// Wraps a master key under the recovery public key with RSA-OAEP and SHA-256, and writes the base64url text of
-    /// the wrapped key to a writer.
+    /// Wraps a master key under the recovery public key with RSA-OAEP and SHA-256, and writes the base64url text of the
+    /// wrapped key to a writer.
     /// </summary>
     /// <typeparam name="TWriter">The type of the writer that receives the wrapped key.</typeparam>
     /// <param name="masterKey">The master key to wrap.</param>
@@ -178,8 +178,8 @@ internal class RecoveryKeyWrapper : IRecoveryKeyWrapper
     /// The writer that receives exactly <see cref="GetWrappedLength"/> characters.
     /// </param>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when no recovery key is configured, or when <paramref name="destination"/> does not provide the
-    /// requested space.
+    /// Thrown when no recovery key is configured, or when <paramref name="destination"/> does not provide the requested
+    /// space.
     /// </exception>
     /// <exception cref="CryptographicException">
     /// Thrown when the master key cannot be wrapped under the recovery public key.

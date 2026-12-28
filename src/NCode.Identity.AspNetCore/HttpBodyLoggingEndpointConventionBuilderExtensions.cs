@@ -20,8 +20,8 @@ public static class HttpBodyLoggingEndpointConventionBuilderExtensions
         where TBuilder : IEndpointConventionBuilder
     {
         /// <summary>
-        /// Opts the endpoint or route group in to HTTP logging of its request body. An endpoint that has
-        /// confidential bodies refuses the opt-in when its endpoints are built.
+        /// Opts the endpoint or route group in to HTTP logging of its request body. An endpoint that has confidential
+        /// bodies refuses the opt-in when its endpoints are built.
         /// </summary>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder WithRequestBodyLogging()
@@ -34,8 +34,8 @@ public static class HttpBodyLoggingEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Opts the endpoint or route group in to HTTP logging of its response body. An endpoint that has
-        /// confidential bodies refuses the opt-in when its endpoints are built.
+        /// Opts the endpoint or route group in to HTTP logging of its response body. An endpoint that has confidential
+        /// bodies refuses the opt-in when its endpoints are built.
         /// </summary>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder WithResponseBodyLogging()

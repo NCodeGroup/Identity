@@ -56,7 +56,8 @@ public abstract class OpenIdContext : IAsyncDisposable
     public abstract IMediator Mediator { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.
+    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current
+    /// instance or operation.
     /// </summary>
     /// <remarks>
     /// The default context's bag is a child of its tenant's bag: it reads every value the tenant holds, and its own

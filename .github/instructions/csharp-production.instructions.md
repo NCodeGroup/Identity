@@ -5,20 +5,21 @@ applyTo: "src/**/*.cs,hosts/**/*.cs,analyzers/**/*.cs"
 
 # NCode.Identity coding conventions (production)
 
-NCode.Identity's own production coding rules. The project template's
-[`csharp.instructions.md`](csharp.instructions.md) holds the general C# rules and applies to every `.cs` file; this
-file keeps what the family adds to them or decides differently, and a bullet that names a template rule links its
-section there. Where the two differ, this file wins. Test-project rules live in
-[`csharp-testing.instructions.md`](csharp-testing.instructions.md). The `.editorconfig`, CSharpier, and analyzers
-enforce the machine-checkable subset. When a family convention changes, change it **here** first. The _reasoning_
-behind a non-obvious rule or seam lives in an ADR under [`docs/decisions/`](../../docs/decisions/) — link to it rather
-than inlining the rationale.
+NCode.Identity's own production coding rules. The project template's [`csharp.instructions.md`](csharp.instructions.md)
+holds the general C# rules and applies to every `.cs` file; this file keeps what the family adds to them or decides
+differently, and a bullet that names a template rule links its section there. Where the two differ, this file wins.
+Test-project rules live in [`csharp-testing.instructions.md`](csharp-testing.instructions.md). The `.editorconfig`,
+CSharpier, and analyzers enforce the machine-checkable subset. When a family convention changes, change it **here**
+first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
+[`docs/decisions/`](../../docs/decisions/) — link to it rather than inlining the rationale.
 
 **Legend** — how each rule is enforced:
 
-- ✅ **Tool-enforced** — the build / [`build/dod.ps1`](../../build/dod.ps1) fails if broken (analyzer, CSharpier, or compiler).
+- ✅ **Tool-enforced** — the build / [`build/dod.ps1`](../../build/dod.ps1) fails if broken (analyzer, CSharpier, or
+  compiler).
 - 👁 **Review-only** — not yet machine-checkable; confirmed in code review.
-- ⏳ **Rolling out** — the tooling is wired but the existing surface is still being brought into compliance; treat as 👁 today.
+- ⏳ **Rolling out** — the tooling is wired but the existing surface is still being brought into compliance; treat as 👁
+  today.
 
 ---
 
@@ -29,24 +30,24 @@ than inlining the rationale.
   `Task<T>`
   ([ADR-1496](../../docs/decisions/1496-an-analyzer-reports-an-own-async-method-that-returns-task-or-lacks-a-trailing-cancellation-token.md)).
   A mediator handler whose contract returns `Task` is a framework boundary too.
-- ✅ **Every async method of ours takes a `CancellationToken`, even when none of its awaited calls takes one** — such
-  as one whose only asynchronous call is `IAuthorizationService.AuthorizeAsync`. The token is part of the method's
+- ✅ **Every async method of ours takes a `CancellationToken`, even when none of its awaited calls takes one** — such as
+  one whose only asynchronous call is `IAuthorizationService.AuthorizeAsync`. The token is part of the method's
   contract, so a call added later honors it; a root call site with no token in hand passes `CancellationToken.None`.
   `NCID0003` reports an async method whose last parameter is not a `CancellationToken`
   ([ADR-1496](../../docs/decisions/1496-an-analyzer-reports-an-own-async-method-that-returns-task-or-lacks-a-trailing-cancellation-token.md)).
-  The first exception is a method whose whole work follows a committed change and runs on its own bounded token
-  through `PostCommitWork`, such as every `IManagementAuditRecorder` and `IPostCommitSecurityEffects` method: it takes
-  no `CancellationToken`, so no caller can pass one that drops the effect
-  ([ADR-1351](../../docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
-  The second is a method an ADR makes uncancellable: its whole awaited work runs on `CancellationToken.None` because a
+  The first exception is a method whose whole work follows a committed change and runs on its own bounded token through
+  `PostCommitWork`, such as every `IManagementAuditRecorder` and `IPostCommitSecurityEffects` method: it takes no
+  `CancellationToken`, so no caller can pass one that drops the effect
+  ([ADR-1351](../../docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The
+  second is a method an ADR makes uncancellable: its whole awaited work runs on `CancellationToken.None` because a
   caller's abort must not drop it
   ([ADR-1291](../../docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
   [ADR-1293](../../docs/decisions/1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).
   It takes no token either, since a parameter it ignores would misstate its cancellation. Each such type or wrapper
-  carries a
-  `[SuppressMessage("Design", "NCID0003", Justification = "...")]` whose justification cites the ADR. The analyzer
-  skips, without a suppression, a method group handed to an ASP.NET Core API, an xUnit test method, a middleware
-  `Invoke`/`InvokeAsync`, an entry point, `DisposeAsyncCore` and an override or implementation of a foreign member.
+  carries a `[SuppressMessage("Design", "NCID0003", Justification = "...")]` whose justification cites the ADR. The
+  analyzer skips, without a suppression, a method group handed to an ASP.NET Core API, an xUnit test method, a
+  middleware `Invoke`/`InvokeAsync`, an entry point, `DisposeAsyncCore` and an override or implementation of a foreign
+  member.
 - ✅ **No sync-over-async** — template [Language and Async](csharp.instructions.md#language-and-async);
   [`build/BannedSymbols.txt`](../../build/BannedSymbols.txt) bans it in every project, tests included (`RS0030`).
 - 👁 **Fire-and-forget offloads use `Task.Run`, never `Task.Factory.StartNew` with an `async` delegate** — template
@@ -59,9 +60,9 @@ than inlining the rationale.
 - 👁 **A form body that cannot be read is the client's error.** `ReadFormAsync` throws `InvalidDataException` for a
   malformed body or one over the form limits, which the OpenID exception handler answers with `500`. An OpenID endpoint
   reads its form once, first — before client authentication — through `TryReadFormAsync` and answers
-  `UnreadableForm.CreateError` (`400 invalid_request`) when it returns `null`; a later reader gets the cached form. Every
-  package reads a form through that one method, `NCode.Identity.AspNetCore.FormRequestExtensions.TryReadFormAsync` (`null` for no
-  form or an unreadable one) — the OpenID endpoints and the BFF alike — never through a copy of its own
+  `UnreadableForm.CreateError` (`400 invalid_request`) when it returns `null`; a later reader gets the cached form.
+  Every package reads a form through that one method, `NCode.Identity.AspNetCore.FormRequestExtensions.TryReadFormAsync`
+  (`null` for no form or an unreadable one) — the OpenID endpoints and the BFF alike — never through a copy of its own
   ([ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 - 👁 **A background loop treats an `OperationCanceledException` as a failure unless its own stopping token is
   cancelled** — template [Language and Async](csharp.instructions.md#language-and-async) (`JobDispatchWorker`,
@@ -69,10 +70,10 @@ than inlining the rationale.
 - ✅ **Collection expressions** — template [Collection Expressions](csharp.instructions.md#collection-expressions).
 - ✅ **`const` for compile-time literal values** — template
   [Constants for Literals](csharp.instructions.md#constants-for-literals).
-- ✅ **UTF-8 string literals (`u8`)** — template [UTF-8 String Literals](csharp.instructions.md#utf-8-string-literals);
-  a fixed protocol label, such as an HKDF `info` or a hash prefix, is a `static ReadOnlySpan<byte>` property.
-- ✅ **Nullable reference types are on, nullable warnings are errors, and the null-forgiving operator (`!`) is
-  banned** — template [Nullability and Invariants](csharp.instructions.md#nullability-and-invariants).
+- ✅ **UTF-8 string literals (`u8`)** — template [UTF-8 String Literals](csharp.instructions.md#utf-8-string-literals); a
+  fixed protocol label, such as an HKDF `info` or a hash prefix, is a `static ReadOnlySpan<byte>` property.
+- ✅ **Nullable reference types are on, nullable warnings are errors, and the null-forgiving operator (`!`) is banned** —
+  template [Nullability and Invariants](csharp.instructions.md#nullability-and-invariants).
 - ⚠️ **`T?` under a `where T : notnull` constraint is not `Nullable<T>` for a value type** — template
   [Nullability and Invariants](csharp.instructions.md#nullability-and-invariants); it bit the settings lattice
   ([ADR-1010](../../docs/decisions/1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
@@ -85,9 +86,10 @@ than inlining the rationale.
   ([ADR-1203](../../docs/decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)).
 - ✅ **Auto-properties over fields, `private` members and a `Lock` included** — template
   [Members and Constructors](csharp.instructions.md#members-and-constructors). `NCID0001`, from
-  `analyzers/NCode.Identity.Analyzers`, fails the build of every project on a field that is not a `const`, a `ref` field, a
-  `volatile` or fixed-size buffer field, a field of a `[StructLayout]` or `[InlineArray]` struct, or a field the code
-  uses by reference (`ref`, `out` or `in`, `Interlocked`, `Volatile`, `&`, or an in-place call on a mutable struct)
+  `analyzers/NCode.Identity.Analyzers`, fails the build of every project on a field that is not a `const`, a `ref`
+  field, a `volatile` or fixed-size buffer field, a field of a `[StructLayout]` or `[InlineArray]` struct, or a field
+  the code uses by reference (`ref`, `out` or `in`, `Interlocked`, `Volatile`, `&`, or an in-place call on a mutable
+  struct)
   ([ADR-1486](../../docs/decisions/1486-the-repositorys-own-analyzer-project-fails-the-build-on-a-field-an-auto-property-could-replace.md)).
 - 👁 **The narrowest accessor shape** — template
   [Members and Constructors](csharp.instructions.md#members-and-constructors).
@@ -107,15 +109,15 @@ than inlining the rationale.
 - 👁 **Correct-by-default** — template [Security Defaults](csharp.instructions.md#security-defaults): no public API
   disables issuer, audience, signature, lifetime or algorithm validation.
 - 👁 **A policy that a replaceable public service must apply is itself a public seam** — template
-  [Public API](csharp.instructions.md#public-api): a replacement of `ITokenService` resolves
-  `IAccessTokenPolicyService` and `IClientJwtCredentialSelector`
+  [Public API](csharp.instructions.md#public-api): a replacement of `ITokenService` resolves `IAccessTokenPolicyService`
+  and `IClientJwtCredentialSelector`
   ([ADR-1158](../../docs/decisions/1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md),
   [ADR-1155](../../docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
 - 👁 **A token the server issued is validated only through `IIssuedTokenValidator`.** Never build
   `JwtValidationParameters` for an access token, ID token, or `id_token_hint` the tenant minted. The seam states the
   tenant's algorithm allow-lists, keys, `typ`, issuer, lifetime, and session check in one place, and hand-built copies
-  are how introspection came to report ID tokens as active access tokens and ignore revoked sessions. A caller adds
-  only what it owns — the audiences it requires and the decryption keys of the resource server it acts for — through
+  are how introspection came to report ID tokens as active access tokens and ignore revoked sessions. A caller adds only
+  what it owns — the audiences it requires and the decryption keys of the resource server it acts for — through
   `AccessTokenValidationOptions`. See
   [ADR-1167](../../docs/decisions/1167-the-server-validates-the-tokens-it-issued-under-one-policy.md).
 - 👁 **Restrict a caller to some endpoints with opt-in endpoint metadata that fails closed** — template
@@ -123,13 +125,15 @@ than inlining the rationale.
   `IOpenIdEndpointResourceServerClientMetadata`, which `DefaultOpenIdClientResolver` checks, and a request with no
   endpoint, such as background work, resolves no such client
   ([ADR-1168](../../docs/decisions/1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md)).
-- 👁 **Keep CORS off a front-channel endpoint with `WithFrontChannel()`, never CORS metadata.** An endpoint the
-  user agent navigates to (authorization, continue, end-session, the interactive surface) carries `NCode.Identity.AspNetCore`'s
-  `IFrontChannelEndpointMetadata`, and the CORS middleware is branched around it (`UseDeveloperCors`); the same call
-  routes a CORS preflight to the endpoint, which refuses it, since routing's own 405 endpoint has no marker, and a
-  preflight that selects no endpoint (an unmapped method) gets no policy either. Do not use `DisableCors()` /
-  `DisableCorsAttribute` or any other `ICorsMetadata`: the endpoint middleware throws for an endpoint carrying CORS
-  metadata when no CORS middleware ran, so it fails every request a production host without CORS serves. See [ADR-1256](../../docs/decisions/1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md).
+- 👁 **Keep CORS off a front-channel endpoint with `WithFrontChannel()`, never CORS metadata.** An endpoint the user
+  agent navigates to (authorization, continue, end-session, the interactive surface) carries
+  `NCode.Identity.AspNetCore`'s `IFrontChannelEndpointMetadata`, and the CORS middleware is branched around it
+  (`UseDeveloperCors`); the same call routes a CORS preflight to the endpoint, which refuses it, since routing's own 405
+  endpoint has no marker, and a preflight that selects no endpoint (an unmapped method) gets no policy either. Do not
+  use `DisableCors()` / `DisableCorsAttribute` or any other `ICorsMetadata`: the endpoint middleware throws for an
+  endpoint carrying CORS metadata when no CORS middleware ran, so it fails every request a production host without CORS
+  serves. See
+  [ADR-1256](../../docs/decisions/1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md).
 - 👁 **Extensibility is the default: a vocabulary is open unless it is provably closed.** The family exists to be
   extended — by consumers and by sibling packages — without editing it, so every set of named values (kinds, types,
   modes, scopes, formats, methods, reasons, statuses, plans) is **open** by default and modeled as:
@@ -137,11 +141,13 @@ than inlining the rationale.
       `OpenIdProtocol.GrantTypes`), compared ordinally and documented as the **known** values, never as all of them.
     - **Registered data or strategies**, when a member carries behavior or relationships (a rule, a parent, an
       implementation) — a descriptor contributed through `ICollectionDataSource<T>` or a strategy collection from DI
-      ([ADR-1001](../../docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)), resolved by name through a
-      catalog that validates the whole set when it is composed (duplicate names, dangling references, cycles) — the
-      pattern of `SettingDescriptor`, `SettingScopeDescriptor`, `ISecurityProfile`, and the client-authentication
-      handlers. Input naming an unregistered member is **rejected** (the vocabulary of _registered_ values is closed,
-      [ADR-1139](../../docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)), never ignored.
+      ([ADR-1001](../../docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)),
+      resolved by name through a catalog that validates the whole set when it is composed (duplicate names, dangling
+      references, cycles) — the pattern of `SettingDescriptor`, `SettingScopeDescriptor`, `ISecurityProfile`, and the
+      client-authentication handlers. Input naming an unregistered member is **rejected** (the vocabulary of
+      _registered_ values is closed,
+      [ADR-1139](../../docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)),
+      never ignored.
 
     An **`enum` is allowed only when the reviewer can state all three:** (1) the members are fixed by something that
     cannot grow without this library changing — a finite enumeration of an external spec that the library implements in
@@ -150,14 +156,15 @@ than inlining the rationale.
     sibling package could reasonably need another member — ask **"could a package that is not this one ever need to add
     one?"**, never "does this package own today's members?"; and (3) a new member would require a change to this library
     anyway. Whatever the representation:
-    - 🚫 **No `[Flags]` for a vocabulary that may grow** — its bit space and the meaning of every combination are closed.
+    - 🚫 **No `[Flags]` for a vocabulary that may grow** — its bit space and the meaning of every combination are
+      closed.
     - 🚫 **No relationships among members encoded in code.** A `switch`, a bit mask, or a hard-coded chain describing a
       vocabulary's hierarchy, compatibility, or order is lock-in even when the names are strings; make the relationship
       registered data and let the catalog derive it.
     - 🚫 **No exhaustive `switch` over an open vocabulary to choose behavior** — dispatch to the strategy registered for
       the name.
-    - 🚫 **No trait inferred from a member's name.** A suffix or prefix test such as `EndsWith(".jwt")` is a
-      hard-coded relationship too. The registered strategy declares the trait
+    - 🚫 **No trait inferred from a member's name.** A suffix or prefix test such as `EndsWith(".jwt")` is a hard-coded
+      relationship too. The registered strategy declares the trait
       (`IAuthorizationResponseModeHandler.SecuredResponseMode`), and the catalog validates it when composed
       ([ADR-1201](../../docs/decisions/1201-authorization-responses-are-delivered-by-registered-response-mode-handlers.md)).
     - A persisted or wire value is its string name, never an ordinal, so an older node that meets a newer member fails
@@ -173,8 +180,8 @@ than inlining the rationale.
 - 👁 **Data, options, context and event types are `sealed`**, with `init` or get-only members and concrete collections
   (`List<T>`, never `IList<T>`) — template [Types and Collections](csharp.instructions.md#types-and-collections).
 - 👁 **Seal by derivation intent, not by visibility** — template
-  [Types and Collections](csharp.instructions.md#types-and-collections). The Abstractions extension points
-  (`SecretKey`, `Algorithm`, `OpenIdContext`, `OpenIdClient`, `KnownParameter`) stay unsealed.
+  [Types and Collections](csharp.instructions.md#types-and-collections). The Abstractions extension points (`SecretKey`,
+  `Algorithm`, `OpenIdContext`, `OpenIdClient`, `KnownParameter`) stay unsealed.
 - 👁 **A `readonly record struct` for a small, immutable value** — template
   [Types and Collections](csharp.instructions.md#types-and-collections) (`SettingKey<T>`, `UriDescriptor`, the
   `*Command` and `*Disposition` types).
@@ -240,7 +247,8 @@ than inlining the rationale.
   _"This API supports the NCode.Identity infrastructure and is not intended to be used directly from your code."_
 - ⏳ The public surface is deliberate and tracked by `PublicApiAnalyzers` (`RS0016` / `RS0017` / `RS0024`): a public
   change not recorded in the sibling `PublicAPI.{Shipped,Unshipped}.txt` fails the build. A breaking change is a
-  **major** version bump. See [ADR-1025](../../docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md).
+  **major** version bump. See
+  [ADR-1025](../../docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md).
   After a large refactor (types moved/renamed, members added/removed), regenerate the entries with
   `dotnet format analyzers <project> --diagnostics RS0016 RS0017`; it reliably **adds** the missing entries (`RS0016`)
   but does **not** reliably remove the stale ones (`RS0017`), so delete by hand the entries for symbols that moved or
@@ -258,13 +266,14 @@ than inlining the rationale.
   [Public API](csharp.instructions.md#public-api).
 - 👁 **An evolving set of optional selection criteria is a DTO, not positional parameters** — template
   [Public API](csharp.instructions.md#public-api): `GrantFilter`, and the shared `PageRequest` that every store
-  `GetPageAsync` takes ([ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
+  `GetPageAsync` takes
+  ([ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
 - 👁 **Annotate a reflection-/DI-/serializer-consumed public type with `[PublicAPI]`** (JetBrains.Annotations) — the
   house pattern across the packages. Members of a public type touched only by the JSON serializer, the options binder,
   or the DI container have no in-repo call site, so the unused-member analyzers flag them; `[PublicAPI]` states the
   intent and silences the noise without a null-forgiving or pragma escape hatch. **Do not apply `[PublicAPI]` to an
-  internal type or to a member of one**, such as the extension member of a folder's internal `DefaultRegistration` —
-  an internal implementation is reached through in-assembly call sites (its interface, its DI registration, the
+  internal type or to a member of one**, such as the extension member of a folder's internal `DefaultRegistration` — an
+  internal implementation is reached through in-assembly call sites (its interface, its DI registration, the
   registration that composes it), so the analyzers do not flag it and the annotation would misstate it as public
   surface.
 
@@ -280,11 +289,10 @@ than inlining the rationale.
 - 👁 **A type's folder is decided by what the type is, organized by purpose** — template
   [File and Code Organization](csharp.instructions.md#file-and-code-organization). A single-purpose package (all
   abstractions) stays flat. Name a group for its purpose (`KeyTypes`, `Algorithms`, `Stores`, `Pkce`, `OutboundHttp`,
-  `ResourceServers`, `Cryptography`); a contract, its DTOs and its `Default*` implementation share one purpose
-  namespace across the `.Abstractions`/implementation pair, and that folder registers its own services
-  (`AddPkceServices()`). An endpoint's own replaceable services live at that endpoint's root namespace
-  (`…Endpoints.Registration`), and a service used by a single grant lives with that grant
-  (`…Endpoints.Token.TokenExchange`).
+  `ResourceServers`, `Cryptography`); a contract, its DTOs and its `Default*` implementation share one purpose namespace
+  across the `.Abstractions`/implementation pair, and that folder registers its own services (`AddPkceServices()`). An
+  endpoint's own replaceable services live at that endpoint's root namespace (`…Endpoints.Registration`), and a service
+  used by a single grant lives with that grant (`…Endpoints.Token.TokenExchange`).
 - ✅ **The public namespace is a stable contract and does not have to mirror folders** — template
   [File and Code Organization](csharp.instructions.md#file-and-code-organization). `IDE0130` is opted out in
   [`.editorconfig`](../../.editorconfig) and `RootNamespace` pins a package's base namespace; public options are the
@@ -298,8 +306,8 @@ than inlining the rationale.
   [DI Registration and Extension Methods](csharp.instructions.md#di-registration-and-extension-methods), and the
   most-repeated review miss here. Developer-only helpers for the OpenID server live beside their siblings in
   [`NCode.Identity.Server/DevelopmentEnvironment/`](../../src/NCode.Identity.Server/DevelopmentEnvironment)
-  (`AddDeveloperKeyPruning`/`GetDeveloperKeysOptions`, `AddDeveloperCors`/`UseDeveloperCors`) behind the server's turnkey
-  surface, the production signing key is a host input, and the host makes one
+  (`AddDeveloperKeyPruning`/`GetDeveloperKeysOptions`, `AddDeveloperCors`/`UseDeveloperCors`) behind the server's
+  turnkey surface, the production signing key is a host input, and the host makes one
   `ConfigureKestrel(k => k.ConfigureHttpsDefaults(...))` call that holds every HTTPS default, such as the reference
   host's `AllowAnyClientCertificate()` for mutual TLS
   ([ADR-1202](../../docs/decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
@@ -309,7 +317,9 @@ than inlining the rationale.
   leaves the end of the process to the runtime's crash path, which does not end a process that runs as PID 1 in its
   container, as the hosts' images run `dotnet`
   ([dotnet/runtime#112580](https://github.com/dotnet/runtime/issues/112580)), so a Job would run until its deadline.
-- 👁 **A host maps its probes with `MapHealthProbes()`** (`NCode.Identity.AspNetCore`), and a package tags a check a replica cannot serve without with `HealthCheckTags.Readiness` (`NCode.Identity.Registration`) ([ADR-1456](../../docs/decisions/1456-the-hosts-map-their-health-probes-through-one-general-helper.md)).
+- 👁 **A host maps its probes with `MapHealthProbes()`** (`NCode.Identity.AspNetCore`), and a package tags a check a
+  replica cannot serve without with `HealthCheckTags.Readiness` (`NCode.Identity.Registration`)
+  ([ADR-1456](../../docs/decisions/1456-the-hosts-map-their-health-probes-through-one-general-helper.md)).
 - 👁 **A host registers HTTP logging with `AddGuardedHttpLogging()` and calls `UseHttpLogging()` right after
   `UseRouting()`** (`NCode.Identity.AspNetCore`). Nothing sets a body, query or trailer field or allow-lists a
   credential header on `HttpLoggingOptions` (the host refuses to start); an endpoint opts in to its own body with
@@ -330,9 +340,9 @@ than inlining the rationale.
   [DI Registration and Extension Methods](csharp.instructions.md#di-registration-and-extension-methods).
 - 👁 **Choose the DI shape deliberately** — template
   [DI Registration and Extension Methods](csharp.instructions.md#di-registration-and-extension-methods) and
-  [ADR-1001](../../docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md). The mediator is
-  `NCode.Mediator`'s `ICommandHandler<T>`, and each built-in strategy of an open vocabulary is its own class (the
-  redirect URI kinds).
+  [ADR-1001](../../docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md).
+  The mediator is `NCode.Mediator`'s `ICommandHandler<T>`, and each built-in strategy of an open vocabulary is its own
+  class (the redirect URI kinds).
 - 👁 **A relationship between a client's settings is a registered coherence rule.** When a value a client registers must
   be permitted by another of its effective settings, or may require one, add an `IClientCoherenceRule` with
   `TryAddEnumerable`. The rule reads a `ClientCoherenceContext` (the client's registered and its effective settings; a
@@ -340,16 +350,17 @@ than inlining the rationale.
   `ClientCoherenceViolation.Missing`. Every entry point that stores a client, a configuration seeder through
   `SeededClientValidator` included, and every platform, team or tenant settings change checks it with
   `IClientCoherenceValidator.Validate(tenantSettings, clientSettings)`; never add the check to one caller
-  ([ADR-1206](../../docs/decisions/1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)). List a tenant's
-  incoherent clients, in a report or a background pass, only through `IClientCoherenceReporter`, which checks one page
-  under the tenant's scope and reports a document the rules cannot read as `IncoherentClient.DocumentError`
+  ([ADR-1206](../../docs/decisions/1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)).
+  List a tenant's incoherent clients, in a report or a background pass, only through `IClientCoherenceReporter`, which
+  checks one page under the tenant's scope and reports a document the rules cannot read as
+  `IncoherentClient.DocumentError`
   ([ADR-1245](../../docs/decisions/1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)).
   A value the client registers in a setting whose merge is a meet (`SettingDescriptor.HasMeetMerge`: `Min`, `And`,
   `Intersect`) must survive into its effective settings, so a ceiling that lowers it is a violation, never a silent
   clamp, while a join only raises a value to a parent's floor and is never reported
-  ([ADR-1206](../../docs/decisions/1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)). A settings write that walks
-  the stored clients logs and skips a document the settings vocabulary cannot honor and never counts it as a violation
-  the change introduces
+  ([ADR-1206](../../docs/decisions/1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)).
+  A settings write that walks the stored clients logs and skips a document the settings vocabulary cannot honor and
+  never counts it as a violation the change introduces
   ([ADR-1245](../../docs/decisions/1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)).
 - 👁 **Options validation never constructs a strategy that has dependencies.** `IOptions<OpenIdOptions>.Value` runs
   every `IValidateOptions<OpenIdOptions>`, which read the setting-descriptor catalog, so every setting data source, and
@@ -375,11 +386,11 @@ than inlining the rationale.
   commits that revision, the handler revalidates instead: it compares each entry's revision with the store's, evicts
   only what changed, and drops everything only when it cannot read the revisions
   ([ADR-1416](../../docs/decisions/1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md)).
-- 👁 **Work proportional to the deployment never runs inside a request.** A pass over every tenant or every client
-  reads a settings projection (`GetSettingsPageAsync`, untracked, no secrets) and skips when the change cannot affect
-  it. A pass that brings tenants or clients in line with their team's settings is a handler of
-  `ReconcileTeamSettingsCommand`, which `TeamSettingsReconciliationService` sends per team and one replica runs in the
-  background whenever the team's effective settings change
+- 👁 **Work proportional to the deployment never runs inside a request.** A pass over every tenant or every client reads
+  a settings projection (`GetSettingsPageAsync`, untracked, no secrets) and skips when the change cannot affect it. A
+  pass that brings tenants or clients in line with their team's settings is a handler of `ReconcileTeamSettingsCommand`,
+  which `TeamSettingsReconciliationService` sends per team and one replica runs in the background whenever the team's
+  effective settings change
   ([ADR-1412](../../docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md));
   walk the teams beneath a team only through `ITeamDescendantWalker`, which holds one page of child teams per level, and
   never read a whole subtree into memory
@@ -414,8 +425,8 @@ than inlining the rationale.
 - 👁 **Protocol endpoints are served under the tenant route.** The OpenID protocol group's prefix is the configured
   tenant route (`/{tenantId}`, a literal path, or empty), so an endpoint's own route is relative to the tenant; never
   hard-code an absolute protocol path into a published URL. Generate every URL that leaves the process with
-  `GetTenantUriByName`, which takes the authority from the tenant and carries the tenant route's values over. Never
-  hand the request's live `RouteValues` to a template binder — it consumes them; bind a copy. See
+  `GetTenantUriByName`, which takes the authority from the tenant and carries the tenant route's values over. Never hand
+  the request's live `RouteValues` to a template binder — it consumes them; bind a copy. See
   [ADR-1165](../../docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)
   and
   [ADR-1365](../../docs/decisions/1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md).
@@ -432,14 +443,16 @@ than inlining the rationale.
   `token_endpoint_auth_method` (RFC 7591 §2; `client_secret_basic` when none is registered) is the only method that
   authenticates a client at every endpoint that authenticates clients, and `token_endpoint_auth_methods_supported` is
   only the platform/team/tenant/profile **ceiling** over it — never a list of alternatives. Authenticate a client only
-  through `IClientAuthenticationService`, which enforces this; a new `IClientAuthenticationHandler` authenticates only a client
-  registered for its method (the `CommonClientAuthenticationHandler` base does). Anything that provisions a client
-  registers its method explicitly — a public client registers `none`. The authorization endpoint **identifies** the
-  client by `client_id` and never authenticates it, so a rule there reads the type the client is registered as —
+  through `IClientAuthenticationService`, which enforces this; a new `IClientAuthenticationHandler` authenticates only a
+  client registered for its method (the `CommonClientAuthenticationHandler` base does). Anything that provisions a
+  client registers its method explicitly — a public client registers `none`. The authorization endpoint **identifies**
+  the client by `client_id` and never authenticates it, so a rule there reads the type the client is registered as —
   `IsRegisteredAsConfidential` — and the same validation reads the same fact when it runs at the pushed authorization
   request endpoint; an endpoint that authenticated the client (the token endpoint redeeming a grant) reads
   `OpenIdClient.IsConfidential`, which agrees with it. Never treat a client registered as confidential as having
-  authenticated. See [ADR-1145](../../docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md) and
+  authenticated. See
+  [ADR-1145](../../docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)
+  and
   [ADR-1144](../../docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md).
 - 👁 **Bind configuration strictly and validate it when the host starts** — template
   [Configuration and Options](csharp.instructions.md#configuration-and-options). Bind through `NCode.Registration`'s
@@ -473,25 +486,24 @@ than inlining the rationale.
   [ADR-1139](../../docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md).
 - 👁 **A setting declares its domain, not only its type.** Give every descriptor whose type admits values the server
   would not honor a `Rule` (`SettingRules.OneOf`/`EmptyOr`/`AtLeast`/`Between`/`Each`/`Must`): an enumerated string is a
-  `OneOf`, a lifetime or interval is at least one second, a timeout is positive, a list applies `Each` to its values, and
-  a domain defined by registered strategies (security profiles, algorithms, client-authentication handlers) consults
+  `OneOf`, a lifetime or interval is at least one second, a timeout is positive, a list applies `Each` to its values,
+  and a domain defined by registered strategies (security profiles, algorithms, client-authentication handlers) consults
   them with a `Must` predicate or a `OneOf` built from their names. Check a shape the way the runtime uses the value (a
   URI written with its scheme, a host exactly as `Uri.Host` reports it). The rule is enforced at every entry point
   alongside the name and type — configuration, management writes, dynamic client registration and seeders (validate the
   document before storing it), and stored documents (fail closed); it is **not** checked by `ISettingCollection.Set`, so
-  a code-set value is trusted and a descriptor's `Default` must satisfy its own rule (a composed-server test pins it).
-  A protocol value whose parts are unordered — a `response_type` such as `code id_token` — is a **whole value** stored,
+  a code-set value is trusted and a descriptor's `Default` must satisfy its own rule (a composed-server test pins it). A
+  protocol value whose parts are unordered — a `response_type` such as `code id_token` — is a **whole value** stored,
   advertised, and compared in **one canonical form** (parts in ordinal order, single-space separated), which the rule
   enumerates; wire input is canonicalized at the protocol boundary before it is compared, never by a lenient setting
-  reader, and is never split back into its parts to be enforced piecewise.
-  See [ADR-1140](../../docs/decisions/1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) and
+  reader, and is never split back into its parts to be enforced piecewise. See
+  [ADR-1140](../../docs/decisions/1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) and
   [ADR-1141](../../docs/decisions/1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md).
 - 👁 **A security profile binds every scope below the one that selects it.** Outside the live providers, resolve a
-  scope's effective settings only through `IEffectiveSettingsResolver`. Use `Resolve(parent, scope, document)`,
-  the platform's committed one with `ResolvePlatformAsync`, and a team's effective settings with `ResolveTeamAsync`.
-  Never hand-merge a deserialized document, and never take platform settings from this replica's poll for a seed or a
-  check. Only the platform factory and the root settings source
-  call the catalog directly
+  scope's effective settings only through `IEffectiveSettingsResolver`. Use `Resolve(parent, scope, document)`, the
+  platform's committed one with `ResolvePlatformAsync`, and a team's effective settings with `ResolveTeamAsync`. Never
+  hand-merge a deserialized document, and never take platform settings from this replica's poll for a seed or a check.
+  Only the platform factory and the root settings source call the catalog directly
   ([ADR-1204](../../docs/decisions/1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md)).
   `security_profiles` accumulates down the cascade (`Union`), so enforcement evaluates the requirements of every profile
   in the effective settings and never picks "the" profile. A profile contributes its ceiling through
@@ -502,37 +514,35 @@ than inlining the rationale.
 - 👁 **A setting declares the scopes it applies to.** Every descriptor sets the required `AppliesTo` — the names of the
   scopes whose effective settings the runtime reads it from (`OpenIdSettingScopes.Tenant` for discovery and the
   tenant-wide services, `.Client` for the protocol endpoints, `.ResourceServer` for the bounds a resource server puts on
-  the access tokens issued for it; a discoverable setting always includes the tenant). Scopes are registered data, not a fixed set: a
-  `SettingScopeDescriptor` (a name and its parent) contributed through `ICollectionDataSource<SettingScopeDescriptor>`,
-  so a package that stores settings for an entity of its own registers that entity's scope beneath the scope it
-  inherits from and declares its settings for it. A document may carry a setting only at a scope that applies it or
-  cascades into one that does (`ISettingScopeCollection.AppliesWithin`), so every entry point passes the document's
-  scope name (`ISettingSerializer.ValidateSettings`/`DeserializeSettings` and `ISecurityProfileCatalog.Expand`), and a
-  management effective-settings preview shows only the settings that apply within its scope. **Read a per-client
-  control from the client's effective settings** (`openIdClient.Settings`), never from
-  `openIdContext.Tenant.SettingsProvider` — the tenant's collection ignores the client's narrowing and the ceilings of
-  the profiles the client selects. Adding a reader at a new scope widens `AppliesTo`; narrowing it ships with a data
+  the access tokens issued for it; a discoverable setting always includes the tenant). Scopes are registered data, not a
+  fixed set: a `SettingScopeDescriptor` (a name and its parent) contributed through
+  `ICollectionDataSource<SettingScopeDescriptor>`, so a package that stores settings for an entity of its own registers
+  that entity's scope beneath the scope it inherits from and declares its settings for it. A document may carry a
+  setting only at a scope that applies it or cascades into one that does (`ISettingScopeCollection.AppliesWithin`), so
+  every entry point passes the document's scope name (`ISettingSerializer.ValidateSettings`/`DeserializeSettings` and
+  `ISecurityProfileCatalog.Expand`), and a management effective-settings preview shows only the settings that apply
+  within its scope. **Read a per-client control from the client's effective settings** (`openIdClient.Settings`), never
+  from `openIdContext.Tenant.SettingsProvider` — the tenant's collection ignores the client's narrowing and the ceilings
+  of the profiles the client selects. Adding a reader at a new scope widens `AppliesTo`; narrowing it ships with a data
   migration that removes the setting from the documents of the scopes it leaves. See
   [ADR-1149](../../docs/decisions/1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md).
 - 👁 **A capability the server advertises and a requirement a client registers are two settings.** Advertised support
   never forces a client. The requirement is a client setting with an `Or` floor, and a coherence rule refuses it where
-  support is off (`tls_client_certificate_bound_access_tokens` and
-  `require_tls_client_certificate_bound_access_tokens`; `dpop_signing_alg_values_supported` and
-  `require_dpop_bound_access_tokens`). A requirement is named `require_` plus its RFC client metadata member
-  (`tls_client_certificate_bound_access_tokens`, `dpop_bound_access_tokens`). See
+  support is off (`tls_client_certificate_bound_access_tokens` and `require_tls_client_certificate_bound_access_tokens`;
+  `dpop_signing_alg_values_supported` and `require_dpop_bound_access_tokens`). A requirement is named `require_` plus
+  its RFC client metadata member (`tls_client_certificate_bound_access_tokens`, `dpop_bound_access_tokens`). See
   [ADR-1097](../../docs/decisions/1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md).
-- 👁 **A value nobody chose sits beneath a security profile's default.** At the platform root the descriptor defaults, the
-  computed `*_supported` values and the default-settings providers are the baseline passed to
+- 👁 **A value nobody chose sits beneath a security profile's default.** At the platform root the descriptor defaults,
+  the computed `*_supported` values and the default-settings providers are the baseline passed to
   `ISecurityProfileCatalog.Expand(scopeSettings, OpenIdSettingScopes.Platform, baselineSettings)`, and only the
-  configuration is the root's own settings, so a selected profile's default replaces the baseline and never a
-  configured value. Every `Expand` names its scope, and a default applies only to a setting that applies within that
-  scope. See
+  configuration is the root's own settings, so a selected profile's default replaces the baseline and never a configured
+  value. Every `Expand` names its scope, and a default applies only to a setting that applies within that scope. See
   [ADR-1148](../../docs/decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md).
 - 👁 **Sibling scopes combine; a cascade merges.** When two scopes that are not parent and child govern one operation —
   an access token is bound by its client **and** every resource server it targets — join their effective settings with
   `IReadOnlySettingCollection.Combine`, never `Merge`: it accepts only lattice merges, so the result binds both and does
-  not depend on order, and it throws on a projection. A setting that applies to resource servers therefore merges with
-  a lattice operation (a composed-server test pins it). Read every access-token setting from the token's governing
+  not depend on order, and it throws on a projection. A setting that applies to resource servers therefore merges with a
+  lattice operation (a composed-server test pins it). Read every access-token setting from the token's governing
   settings (`AccessTokenPolicy.Settings` from `IAccessTokenPolicyService`), never from `openIdClient.Settings` alone,
   which ignores the targeted resource servers' bounds; and never fall back to a weaker or different credential when the
   combined bounds cannot be met — refuse (`invalid_request` when the request can avoid it, `server_error` when the
@@ -557,20 +567,21 @@ than inlining the rationale.
   the local-account store owns `LocalAccountLibrary` (per
   [ADR-1051](../../docs/decisions/1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)):
   each store registration (`AddLocalAccountEntityFramework`, `AddAspNetIdentityLocalAccountStore`, a custom store)
-  registers under a store name and receives `IServiceBuilder<StoreManagerLibrary>` and **returns** `IServiceBuilder<LocalAccountLibrary>`, and the
-  account bolt-ons take it as a **required `IServiceBuilder<LocalAccountLibrary>` parameter** (their receiver stays the
-  OpenId library they extend), so a capability cannot even be written without a store (the accepted cost: a custom store
-  must mint/return it too). Pure contract/DTO abstractions, cross-library helpers, foundational marker-less
-  infrastructure, and **the interactive credential verifier** (registered after its surface, so there is no builder to
-  thread and a missing verifier surfaces at resolution) own **none** — a compile-time seam marker applies exactly when
-  the seam is registered **before** its dependent. A **larger package organized into subfolders** registers each folder
-  from its own `DefaultRegistration.cs` and may introduce **additional registration markers — most often `internal`,
-  though not required to be — to scope a nested folder**, created with `builder.NewBuilder<TChildMarker>()` (e.g.
-  `Endpoints` → `OpenIdAuthenticationEndpoints`). **The litmus for a naked `IServiceCollection` receiver is "would this
-  registration do the right thing registered alone?":** a registration that **replaces, hooks, or consumes another
-  marker-bearing library's services** is a bolt-on and **must** gate on that library's `IServiceBuilder<TMarker>` (e.g.
-  the dev-host `AddDeveloperKeyPruning` / `AddDeveloperInteractiveSeed`, which hook the server's command handlers,
-  extend `IServiceBuilder<IdentityServer>` — never the bare collection). Only a chain **root** with no prerequisite
+  registers under a store name and receives `IServiceBuilder<StoreManagerLibrary>` and **returns**
+  `IServiceBuilder<LocalAccountLibrary>`, and the account bolt-ons take it as a **required
+  `IServiceBuilder<LocalAccountLibrary>` parameter** (their receiver stays the OpenId library they extend), so a
+  capability cannot even be written without a store (the accepted cost: a custom store must mint/return it too). Pure
+  contract/DTO abstractions, cross-library helpers, foundational marker-less infrastructure, and **the interactive
+  credential verifier** (registered after its surface, so there is no builder to thread and a missing verifier surfaces
+  at resolution) own **none** — a compile-time seam marker applies exactly when the seam is registered **before** its
+  dependent. A **larger package organized into subfolders** registers each folder from its own `DefaultRegistration.cs`
+  and may introduce **additional registration markers — most often `internal`, though not required to be — to scope a
+  nested folder**, created with `builder.NewBuilder<TChildMarker>()` (e.g. `Endpoints` →
+  `OpenIdAuthenticationEndpoints`). **The litmus for a naked `IServiceCollection` receiver is "would this registration
+  do the right thing registered alone?":** a registration that **replaces, hooks, or consumes another marker-bearing
+  library's services** is a bolt-on and **must** gate on that library's `IServiceBuilder<TMarker>` (e.g. the dev-host
+  `AddDeveloperKeyPruning` / `AddDeveloperInteractiveSeed`, which hook the server's command handlers, extend
+  `IServiceBuilder<IdentityServer>` — never the bare collection). Only a chain **root** with no prerequisite
   (`AddSettingsLibrary`, `AddClaimsLibrary`, `AddCryptographyLibrary`, `AddSecretsLibrary`, `AddEventServices` which
   mints `EventsLibrary`, and the persistence-framework root `AddEntityFrameworkCorePersistence` which mints
   `StoreManagerLibrary`), a **generic utility helper**, or **foundational marker-less cross-cutting infrastructure**
@@ -612,8 +623,8 @@ than inlining the rationale.
 - 👁 **A hosted service that reads the store waits for the platform to be materialized.** It starts from
   `IMaterializedPlatformAccessor.GetPlatformAsync`, public so a package other than the core waits the same way, which
   completes once the replica materializes its platform: `TeamSettingsReconciliationService` materializes it when the
-  replica starts and, when that fails because the database may still be migrating, the replica's first request does.
-  An integration test that needs a persisted platform document sets `HostApplicationFactory.PersistedPlatformSettings`,
+  replica starts and, when that fails because the database may still be migrating, the replica's first request does. An
+  integration test that needs a persisted platform document sets `HostApplicationFactory.PersistedPlatformSettings`,
   which `PersistedPlatformSeedService` writes in `StartingAsync`, before any hosted service starts
   ([ADR-1412](../../docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)).
 - 👁 **A start check that needs the platform's protector is a hosted service after the warmup.** `ValidateOnStart` and
@@ -658,30 +669,29 @@ than inlining the rationale.
   every `ValidateSubjectAuthenticationCommand` includes, the interactive sign-in sends before it creates a session, and
   the authorization request answers with `access_denied` instead of a login challenge; a capability with its own reason
   to refuse an end user adds a `ValidateSubjectStandingCommand` handler with `TryAddEnumerable`. See
-  [ADR-1225](../../docs/decisions/1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)
-  and
+  [ADR-1225](../../docs/decisions/1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md) and
   [ADR-1229](../../docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md).
 - 👁 **A refresh-token rotation spends the presented token and stores its successor in one unit of work**
   (`ITokenService.RotateRefreshTokenAsync` over `IPersistedGrantService.ReplaceOnceOrDefault`), after every check and
   before any token is minted. A spend that loses to a spend or a revocation is answered as a reuse, and one that loses
   to a write that left the grant active reads the grant again. `RefreshTokenRotationRequirement` decides whether a token
   rotates. A successor stored in a later unit of work can escape the loser's lineage revocation. See
-  [ADR-1216](../../docs/decisions/1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md) and
+  [ADR-1216](../../docs/decisions/1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)
+  and
   [ADR-1217](../../docs/decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md).
 - 👁 **A store reports a lost optimistic-concurrency race as `StoreConcurrencyException`, never an Entity Framework
   type.** `IStoreManager.SaveChangesAsync` and a store's own concurrency-token check throw it, so no caller references
-  Entity Framework to handle a lost race, and a single-use spend that loses is answered as a second spend. A
-  management endpoint never catches it: the management route group's `StoreConcurrencyEndpointFilter` answers it
-  `412`. See
-  [ADR-1012](../../docs/decisions/1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md) and
-  [ADR-1483](../../docs/decisions/1483-every-management-error-is-a-problem-document-that-its-route-declares.md).
+  Entity Framework to handle a lost race, and a single-use spend that loses is answered as a second spend. A management
+  endpoint never catches it: the management route group's `StoreConcurrencyEndpointFilter` answers it `412`. See
+  [ADR-1012](../../docs/decisions/1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)
+  and [ADR-1483](../../docs/decisions/1483-every-management-error-is-a-problem-document-that-its-route-declares.md).
 - 👁 **A management route answers from what it read and declares every problem it answers.** A route answers `404` and
   `409` from the rows it loaded before the write — a secret's identifier with
   `BaseApiEndpointHandler.SecretIdConflictOrDefault`, an imported key's `kid` with `KeyIdConflictOrDefault`, a scope
   value or a system scope from the loaded resource server's scopes — and lets the store's `InvalidOperationException`
   propagate, so a store failure, such as an owner deleted after the read, is never reported as a conflict or a missing
-  resource, and a lost race is answered `412` by `StoreConcurrencyEndpointFilter`. Every error is a problem document,
-  a missing resource `ManagementProblems.ResourceNotFound()`, never a bare `TypedResults.NotFound()`. Each mapping
+  resource, and a lost race is answered `412` by `StoreConcurrencyEndpointFilter`. Every error is a problem document, a
+  missing resource `ManagementProblems.ResourceNotFound()`, never a bare `TypedResults.NotFound()`. Each mapping
   declares its handler's problems with `ProducesProblem` (`ProducesValidationProblem` for a validation problem), and
   `412` when it saves or checks `If-Match`; `ManagementRootGroup` declares the `409` and `503` of its filters on every
   route. `ManagementProblemResponseMiddleware`, which the management library adds through an `IStartupFilter`, answers
@@ -693,7 +703,8 @@ than inlining the rationale.
   `ManagementRequestBindingTests` and `ManagementOpenApiDocumentTests` pin them. See
   [ADR-1161](../../docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md),
   [ADR-1483](../../docs/decisions/1483-every-management-error-is-a-problem-document-that-its-route-declares.md),
-  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md) and
+  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)
+  and
   [ADR-1067](../../docs/decisions/1067-the-management-api-publishes-one-composable-capabilities-document-that-only-an-authenticated-management-caller-reads.md).
 - 👁 **A management route reads its caller only from what `ManagementCallerGate` published.** The gate answers `401`
   before the route binds its parameters to a request without a valid management access token, sets `HttpContext.User` to
@@ -726,35 +737,32 @@ than inlining the rationale.
   so the server retries it instead of answering `412`. See
   [ADR-1222](../../docs/decisions/1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md).
 - 👁 **Change a stored grant's payload with the read-modify-write
-  `IPersistedGrantService.UpdatePayloadAsync(…, update, …)`, never by writing a payload computed from an earlier
-  read.** The service applies `update` to the grant as stored under that read's concurrency token and again after a
-  lost race, so `update` decides from its argument and returns `null` when the stored grant does not need the change.
-  See [ADR-1222](../../docs/decisions/1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md).
+  `IPersistedGrantService.UpdatePayloadAsync(…, update, …)`, never by writing a payload computed from an earlier read.**
+  The service applies `update` to the grant as stored under that read's concurrency token and again after a lost race,
+  so `update` decides from its argument and returns `null` when the stored grant does not need the change. See
+  [ADR-1222](../../docs/decisions/1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md).
 - 👁 **When a request and a background pass can both act on one record, the caller whose write claims it acts.**
   `RevokeSessionOnceAsync` returns the session grant as this call revoked it, or `null` when another caller did, in the
   unit of work that also revokes the grants issued under it, so a failure after the claim leaves no token active, and
   only that caller terminates an ended session. See
-  [ADR-1223](../../docs/decisions/1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md). Every path that
-  terminates a named session goes through `ISessionService`, which claims the session this way before it dispatches
+  [ADR-1223](../../docs/decisions/1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md). Every path
+  that terminates a named session goes through `ISessionService`, which claims the session this way before it dispatches
   `OnSessionTerminatedCommand`; never dispatch the command for a named session yourself, and revoke a subject's grants
-  before a subject-wide dispatch. A termination notifies the
-  clients that the claimed grant lists, never the clients an earlier read listed, and a subject-wide termination claims
-  every unrevoked session, an ended one included
+  before a subject-wide dispatch. A termination notifies the clients that the claimed grant lists, never the clients an
+  earlier read listed, and a subject-wide termination claims every unrevoked session, an ended one included
   ([ADR-1112](../../docs/decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)).
 - 👁 **A security effect that follows a committed change — ending the sessions after a password change or reset, an
-  account disable or a principal block, or clearing the failed password attempts after an administrator sets a
-  password — runs through `IPostCommitSecurityEffects`.** Each effect runs on its own token bounded by
-  `PostCommitWork.Timeout`, so a client disconnect can't leave the change committed without its effect and a hung
-  store can't hold the response; a failure is logged, never thrown, and the audit record follows. A step that precedes
-  its commit keeps the request token. Likewise, once a
-  request wins a single-use lease (the BFF refresh lease), the guarded operation and its write-back run with
-  `CancellationToken.None`, bounded by the client's own timeout, and a logout removes the session before any outbound
-  call it makes. See
+  account disable or a principal block, or clearing the failed password attempts after an administrator sets a password
+  — runs through `IPostCommitSecurityEffects`.** Each effect runs on its own token bounded by `PostCommitWork.Timeout`,
+  so a client disconnect can't leave the change committed without its effect and a hung store can't hold the response; a
+  failure is logged, never thrown, and the audit record follows. A step that precedes its commit keeps the request
+  token. Likewise, once a request wins a single-use lease (the BFF refresh lease), the guarded operation and its
+  write-back run with `CancellationToken.None`, bounded by the client's own timeout, and a logout removes the session
+  before any outbound call it makes. See
   [ADR-1229](../../docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md),
   [ADR-1291](../../docs/decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
   [ADR-1293](../../docs/decisions/1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)
-  and
-  [ADR-1351](../../docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md).
+  and [ADR-1351](../../docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md).
 - 👁 **A cookie authentication handler authenticates only the endpoints its guard checked.** The BFF's handler
   authenticates the cookie on a guarded endpoint (an API, `/bff/user`, a page) and returns no result everywhere else, so
   a cookie the browser attaches to an unguarded endpoint is never a credential there. See
@@ -771,8 +779,8 @@ than inlining the rationale.
   [ADR-1253](../../docs/decisions/1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md).
 - 👁 **A content-hashed static file is served by a route group that resolves no tenant.**
   `InteractiveBundleAssetEndpointGroup` takes the tenant-route prefix and adds no `OpenIdEnvironmentEndpointFilter`. It
-  reads through `NCode.Identity.AspNetCore`'s `SinglePageBundle<InteractiveBundleShell>`, whose file provider is rooted at
-  `assets`, so nothing outside `assets`, the bundle's `index.html` included, is servable, and `ServeAsset` sends a
+  reads through `NCode.Identity.AspNetCore`'s `SinglePageBundle<InteractiveBundleShell>`, whose file provider is rooted
+  at `assets`, so nothing outside `assets`, the bundle's `index.html` included, is servable, and `ServeAsset` sends a
   served file `Cache-Control: public, max-age=31536000, immutable`. Every surface that serves a built bundle registers
   its own `SinglePageBundle<TIndex>`. See
   [ADR-1193](../../docs/decisions/1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md).
@@ -793,29 +801,29 @@ than inlining the rationale.
   [ADR-1223](../../docs/decisions/1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md).
 - ✅ **A query that reads across tenants says why, runs only in an unscoped scope, and its caller opens one.** Every
   `IgnoreQueryFilters()` call from `Microsoft.EntityFrameworkCore` carries a `// Cross-tenant: <why>` comment on the
-  line directly above the line that holds the call: above its statement, or above its `.IgnoreQueryFilters()` line in
-  a fluent chain. The public store method that holds the call first calls `OpenIdDbContext.EnsureUnscoped`, which
-  throws outside an unscoped scope, because row-level security filters the query by the session's tenant although it
-  ignores the query filter. Its caller opens `IAmbientTenantAccessor.BeginUnscoped(reason)` around exactly that call,
-  and around the save of a removal it stages, and a read that stays within one tenant runs in
-  `BeginScope(tenantId)` instead of ignoring the filter. `NCID0004`, from `analyzers/NCode.Identity.Analyzers`, fails
-  the build of every project on a call without that comment, and skips an assembly whose name ends in `.Tests` or
-  `.TestSupport`
+  line directly above the line that holds the call: above its statement, or above its `.IgnoreQueryFilters()` line in a
+  fluent chain. The public store method that holds the call first calls `OpenIdDbContext.EnsureUnscoped`, which throws
+  outside an unscoped scope, because row-level security filters the query by the session's tenant although it ignores
+  the query filter. Its caller opens `IAmbientTenantAccessor.BeginUnscoped(reason)` around exactly that call, and around
+  the save of a removal it stages, and a read that stays within one tenant runs in `BeginScope(tenantId)` instead of
+  ignoring the filter. `NCID0004`, from `analyzers/NCode.Identity.Analyzers`, fails the build of every project on a call
+  without that comment, and skips an assembly whose name ends in `.Tests` or `.TestSupport`
   ([ADR-1018](../../docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
-- ✅ **Every stored row is keyed by a UUIDv7 minted in-process, and the key never reaches a caller.** An entity's key
-  is a `Guid Id` marked `[Key, SurrogateKey]`, and every foreign key to it is a `Guid`, never a `long`, an `int` or a
-  database-generated key. A store mints a key with `BaseStore.NextId()`, a store outside `BaseStore` with its
-  injected `ISurrogateKeyGenerator`, and the `[SurrogateKey]` convention mints one for an entity added without it. A
-  keyset cursor carries a key only through `IPageCursorProtector` (`EncodeCursor` and `DecodeCursor` in `BaseStore`,
-  `ProtectKey` and `UnprotectKey` outside it). `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the build
-  on a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public
-  identifier by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
+- ✅ **Every stored row is keyed by a UUIDv7 minted in-process, and the key never reaches a caller.** An entity's key is
+  a `Guid Id` marked `[Key, SurrogateKey]`, and every foreign key to it is a `Guid`, never a `long`, an `int` or a
+  database-generated key. A store mints a key with `BaseStore.NextId()`, a store outside `BaseStore` with its injected
+  `ISurrogateKeyGenerator`, and the `[SurrogateKey]` convention mints one for an entity added without it. A keyset
+  cursor carries a key only through `IPageCursorProtector` (`EncodeCursor` and `DecodeCursor` in `BaseStore`,
+  `ProtectKey` and `UnprotectKey` outside it). `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the build on
+  a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public identifier
+  by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
   ([ADR-1517](../../docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 - 👁 **Read a stored grant's payload through `IPersistedGrantService` or `IGrantPayloadProtector`, never from
   `ProtectedPayload` directly.** A grant's `ProtectedPayload` is an `nce1.` envelope over the schema-versioned document
   (`$ver`, `$payload`), so reading it as the payload yields no members and throws for a `required` one; a session
   listing that did so failed for every stored session. See
-  [ADR-1220](../../docs/decisions/1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) and
+  [ADR-1220](../../docs/decisions/1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)
+  and
   [ADR-1235](../../docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md).
 - 👁 **A fetch of a URL a tenant or certificate supplies uses a named client whose primary handler has the
   `IOutboundHttpForgeryGuard` connect callback, and the platform `X509Chain` retrieves nothing.** Use
@@ -853,8 +861,7 @@ than inlining the rationale.
   name and email, and the password to `IPasswordPolicy.ValidateAsync` before the store hashes it, and answer a refusal
   with its description (management `400`) or its error code (the change page). Another password the policy must refuse
   is a registered `IPasswordBlocklist`, never a check in one caller, and a store's own password validators are not the
-  policy
-  ([ADR-1236](../../docs/decisions/1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)).
+  policy ([ADR-1236](../../docs/decisions/1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)).
 - 👁 **Every password verification goes through `IPasswordAttemptLimiter`, inside the store's one lookup.** Pass the
   `IsRefusedAsync` of a `PasswordAttemptGate`, which asks `IsLimitReachedAsync`, as the `isRefusedAsync` of
   `ILocalAccountStore.VerifyCredentialAsync`, which receives the account key (the found account's id, or the submitted
@@ -883,11 +890,12 @@ than inlining the rationale.
   [ADR-1239](../../docs/decisions/1239-a-password-is-verified-in-the-same-time-whether-or-not-its-account-exists.md)).
 - 👁 **A write that a background loop retries is idempotent** — template
   [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state): the usage ledger's per-replica
-  batch checkpoint ([ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)).
+  batch checkpoint
+  ([ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)).
 - 👁 **Deleting an owner removes what it owns, in the same unit of work, through the change tracker.** A client's
   removal takes its secrets, client grants, consents and grants; a client's or a resource server's removal also takes
-  the role assignments at its node, ownership included; a tenant's takes every `ISupportTenantEntity` row of
-  the model, so an entity a package contributes is erased with its tenant. Foreign keys stay `Restrict`. See
+  the role assignments at its node, ownership included; a tenant's takes every `ISupportTenantEntity` row of the model,
+  so an entity a package contributes is erased with its tenant. Foreign keys stay `Restrict`. See
   [ADR-1212](../../docs/decisions/1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md).
 - 👁 **An Entity Framework store issues no `ExecuteUpdate`/`ExecuteDelete`.** EF InMemory, the hermetic host's provider,
   does not support them, and they bypass the concurrency-token interceptor; a bulk removal stages a bounded batch and
@@ -911,16 +919,16 @@ than inlining the rationale.
   [ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)
   and
   [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md).
-- 👁 **A response that reveals a secret is marked `.WithNoStore()`.** Map every endpoint whose response can carry
-  secret material (a generated secret or key, an initial access token, a `client_secret` or
-  `registration_access_token`, or a one-time credential: a `request_uri`, a `device_code` and `user_code`, or an
-  `auth_req_id`) with `.WithNoStore()` (`NCode.Identity.AspNetCore`), which writes
-  `Cache-Control: no-store, no-cache, max-age=0` and `Pragma: no-cache` before the handler runs, so the mapping shows
-  which routes reveal a secret and no handler path can forget it. `HttpResponse.SetNoStore()` writes the same headers
-  where a response rather than a route carries the secret, as the authorization response writer does. Reference the
-  `NCode.Identity.AspNetCore` foundation package. See
+- 👁 **A response that reveals a secret is marked `.WithNoStore()`.** Map every endpoint whose response can carry secret
+  material (a generated secret or key, an initial access token, a `client_secret` or `registration_access_token`, or a
+  one-time credential: a `request_uri`, a `device_code` and `user_code`, or an `auth_req_id`) with `.WithNoStore()`
+  (`NCode.Identity.AspNetCore`), which writes `Cache-Control: no-store, no-cache, max-age=0` and `Pragma: no-cache`
+  before the handler runs, so the mapping shows which routes reveal a secret and no handler path can forget it.
+  `HttpResponse.SetNoStore()` writes the same headers where a response rather than a route carries the secret, as the
+  authorization response writer does. Reference the `NCode.Identity.AspNetCore` foundation package. See
   [ADR-1050](../../docs/decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md),
-  [ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) and
+  [ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  and
   [ADR-1256](../../docs/decisions/1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md).
 - 👁 **Name an `IServiceCollection` `serviceCollection`** (parameter, local, or extension receiver) and the builder
   property `ServiceCollection` — never `services` or `service`. The canonical `NCode.Registration` builder sets this
@@ -934,11 +942,11 @@ than inlining the rationale.
   **preview** `[with(args), …]` collection-expression-arguments form, which fails the build under `LangVersion=latest`
   (CS8652). The gate is `dotnet csharpier check .` and it accepts the constructor form; if `format` ever emits
   `[with(…)]`, revert to the constructor form. CSharpier 1.x formats XML too; generated output is excluded via
-  [`.csharpierignore`](../../.csharpierignore). The house style CSharpier enforces: **file-scoped namespaces**,
-  4-space indentation, and a **trailing comma** on every multi-line object / collection / enum member list. Line
-  endings are **LF** ([`.gitattributes`](../../.gitattributes), [`.editorconfig`](../../.editorconfig)), and the check
-  fails a file with CRLF endings ("different line endings than formatting it would result in") — which a file created
-  on Windows by a tool that ignores `.editorconfig` gets; `dotnet csharpier format <file>` fixes it.
+  [`.csharpierignore`](../../.csharpierignore). The house style CSharpier enforces: **file-scoped namespaces**, 4-space
+  indentation, and a **trailing comma** on every multi-line object / collection / enum member list. Line endings are
+  **LF** ([`.gitattributes`](../../.gitattributes), [`.editorconfig`](../../.editorconfig)), and the check fails a file
+  with CRLF endings ("different line endings than formatting it would result in") — which a file created on Windows by a
+  tool that ignores `.editorconfig` gets; `dotnet csharpier format <file>` fixes it.
 - ⏳ **Code-style analyzers run on build** — the template's build settings
   ([project-template ADR-0100](../../docs/decisions/project-template/0100-warnings-are-errors-in-every-project.md)); a
   rule [`.editorconfig`](../../.editorconfig) raises to `warning` fails the build.
@@ -1025,17 +1033,17 @@ than inlining the rationale.
   [Build](csharp.instructions.md#build); here they fail with `MSB4018` on Nerdbank.GitVersioning's
   `obj/<config>/<tfm>/<Project>.Version.cs.new`.
 - 👁 **Run the full `dod.ps1` before calling a structural change done** — template
-  [Build](csharp.instructions.md#build); a `git mv` of a file open in the editor can be undone by the editor
-  re-saving its stale buffer, leaving a duplicate type that only a clean Release build surfaces.
+  [Build](csharp.instructions.md#build); a `git mv` of a file open in the editor can be undone by the editor re-saving
+  its stale buffer, leaving a duplicate type that only a clean Release build surfaces.
 
 ## 6. Clean Code / Refactoring (review-only)
 
 Drawn from _Clean Code_ (R. C. Martin) and _Refactoring_ (Fowler / Beck). All 👁:
 
-The template's [Clean Code](csharp.instructions.md#clean-code) rules: small functions that do one thing, few
-parameters, command-query separation, no `null` where an empty form exists, intention-revealing names, typed exceptions
-and no empty `catch` or `async void`, comments that say why and no commented-out code, a type for a concept with
-invariants, and the Law of Demeter. The family adds:
+The template's [Clean Code](csharp.instructions.md#clean-code) rules: small functions that do one thing, few parameters,
+command-query separation, no `null` where an empty form exists, intention-revealing names, typed exceptions and no empty
+`catch` or `async void`, comments that say why and no commented-out code, a type for a concept with invariants, and the
+Law of Demeter. The family adds:
 
 - ✅ **No call, `await` or object creation nested in another call's arguments** — template
   [Clean Code](csharp.instructions.md#clean-code); hoist it into a named local first. `NCID0006`, from
@@ -1049,9 +1057,9 @@ invariants, and the Law of Demeter. The family adds:
   (`ClaimsIdentity(authenticationType, nameType, roleType)`) is acceptable, and a private single-call-site helper isn't
   worth a parameter object.
 - **Push store filtering into the DBMS** — template [Clean Code](csharp.instructions.md#clean-code) and
-  [ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md): an intent-named store method
-  (`FindEnabledByScopesAsync`, `GetEnabledIdentifiersAsync`), with `GetPageAsync` kept for genuine unfiltered
-  pagination.
+  [ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md):
+  an intent-named store method (`FindEnabledByScopesAsync`, `GetEnabledIdentifiersAsync`), with `GetPageAsync` kept for
+  genuine unfiltered pagination.
 - **No repeated magic string literals** — template [Clean Code](csharp.instructions.md#clean-code); a sentinel in
   `HttpContext.Items` or `AuthenticationProperties.Items` carries a package prefix.
 - 👁 **A value two members must agree on, and a helper two types share, each live in one place.** An offer's lifetime
@@ -1136,19 +1144,19 @@ invariants, and the Law of Demeter. The family adds:
   compress a JWT the server produces (RFC 8725 §3.6). Add a new kind of client-addressed JWT as a new
   `ClientJwtProtectionSettings` profile. See
   [ADR-1155](../../docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md).
-- 👁 **A key in a JOSE header carries only its public members.** An `epk` (RFC 7518 §4.6.1.1) or a DPoP `jwk`
-  (RFC 9449 §4.2) is written without any member its `JsonWebKeyTypeDescriptor.PrivateMembers` lists, and a received
-  one that carries such a member is refused: a header is readable by anyone holding the token, so an ephemeral private
-  key there discloses the content encryption key. A test that reads a private member back out of a produced token is
-  asserting the defect, not the behavior.
-- 👁 **Bring a client's key in through `IClientKeyImporter`, and read a client's keys through `IClientKeyResolver`.**
-  A client's public keys come from one source — the keys stored for it or the keys it publishes at its `jwks_uri`,
-  never both — and every entry point (dynamic registration, the `jwks_uri` fetch, the management API) imports a key
-  under one policy: a public key of a registered key type, no private or symmetric member, a `use` / `key_ops` / `alg`
-  that agree with each other and the key, and a `kid` unique among the client's keys. Never call `ISecretImporter`
-  directly for a client's key, never read `OpenIdClient.SecretKeys` for a client's public keys (it ignores the
-  `jwks_uri`), and never use a key's `kid` as its secret identifier: a `kid` is the owner's name for the key
-  (`PersistedSecret.KeyId`), while a secret identifier is globally unique. See
+- 👁 **A key in a JOSE header carries only its public members.** An `epk` (RFC 7518 §4.6.1.1) or a DPoP `jwk` (RFC 9449
+  §4.2) is written without any member its `JsonWebKeyTypeDescriptor.PrivateMembers` lists, and a received one that
+  carries such a member is refused: a header is readable by anyone holding the token, so an ephemeral private key there
+  discloses the content encryption key. A test that reads a private member back out of a produced token is asserting the
+  defect, not the behavior.
+- 👁 **Bring a client's key in through `IClientKeyImporter`, and read a client's keys through `IClientKeyResolver`.** A
+  client's public keys come from one source — the keys stored for it or the keys it publishes at its `jwks_uri`, never
+  both — and every entry point (dynamic registration, the `jwks_uri` fetch, the management API) imports a key under one
+  policy: a public key of a registered key type, no private or symmetric member, a `use` / `key_ops` / `alg` that agree
+  with each other and the key, and a `kid` unique among the client's keys. Never call `ISecretImporter` directly for a
+  client's key, never read `OpenIdClient.SecretKeys` for a client's public keys (it ignores the `jwks_uri`), and never
+  use a key's `kid` as its secret identifier: a `kid` is the owner's name for the key (`PersistedSecret.KeyId`), while a
+  secret identifier is globally unique. See
   [ADR-1161](../../docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md).
 - 👁 **Read and write every JSON Web Key through NCode.Jose's JSON Web Key projections.** Screen a key's JSON object
   with `IJsonWebKeyProjectionCatalog.ContainsPrivateKeyMaterial` before building it, then build it and match its key
@@ -1164,9 +1172,9 @@ invariants, and the Law of Demeter. The family adds:
 - 👁 **Read a client's certificate only through `IClientCertificateResolver`.** It is the one place that knows where the
   deployment's certificate comes from: the connection under direct TLS, and behind a proxy only the trusted forwarded
   header, decoded by the `IClientCertificateHeaderDecoder` registered for the configured format. Never read
-  `HttpContext.Connection.ClientCertificate` or a forwarded header directly — behind a proxy the connection's certificate
-  is the proxy's. A forwarded value that cannot be decoded is `invalid_request`, never an absent certificate: a
-  present-but-malformed credential fails visibly instead of looking like one that was never sent. See
+  `HttpContext.Connection.ClientCertificate` or a forwarded header directly — behind a proxy the connection's
+  certificate is the proxy's. A forwarded value that cannot be decoded is `invalid_request`, never an absent
+  certificate: a present-but-malformed credential fails visibly instead of looking like one that was never sent. See
   [ADR-1172](../../docs/decisions/1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md).
 - **Give a typed `Claim` its value in the declared type's XML Schema lexical form** — numbers via
   `value.ToString(CultureInfo.InvariantCulture)`, never culture-formatted (`"1,000"`). The JWT claim ⇄ JSON mapping
@@ -1190,13 +1198,13 @@ Production code **must** be unit-test-friendly. These are 👁 review-only excep
   `internal interface` and its `internal sealed` forwarding implementation live under a `Facades/` folder, and the
   passthrough implementation is `[ExcludeFromCodeCoverage]`.
 - 👁 **`internal virtual` is the sanctioned local override seam** — template
-  [Testability](csharp.instructions.md#testability), for a helper or a factory method that allocates an object handed
-  to a dependency; reach for an extracted interface when the seam is reused or substantial.
-- 👁 **Internal implementations stay unsealed so tests can mock them; public types are mocked through their
-  interface** — template [Testability](csharp.instructions.md#testability). `CA1852` doesn't ask to seal them: it skips
-  every assembly with `InternalsVisibleTo`, which each package grants its tests, and flags only internal types in an
-  assembly that grants none. Never reach for `public virtual` to make a public class mockable; `sealed` stays correct
-  for data, options and event types (§2) and facade implementations.
+  [Testability](csharp.instructions.md#testability), for a helper or a factory method that allocates an object handed to
+  a dependency; reach for an extracted interface when the seam is reused or substantial.
+- 👁 **Internal implementations stay unsealed so tests can mock them; public types are mocked through their interface**
+  — template [Testability](csharp.instructions.md#testability). `CA1852` doesn't ask to seal them: it skips every
+  assembly with `InternalsVisibleTo`, which each package grants its tests, and flags only internal types in an assembly
+  that grants none. Never reach for `public virtual` to make a public class mockable; `sealed` stays correct for data,
+  options and event types (§2) and facade implementations.
 - ✅/👁 **`internal` for test access** — the test template's
   [InternalsVisibleTo](csharp-tests.instructions.md#internalsvisibleto): each package grants its `.Tests` project and
   `DynamicProxyGenAssembly2`, and a package with a benchmark project also grants its `.Benchmarks` project
@@ -1217,10 +1225,11 @@ organization) live in [`csharp-testing.instructions.md`](csharp-testing.instruct
 - ✅ Versioning is stamped by **Nerdbank.GitVersioning** (single root [`version.json`](../../version.json)), **lockstep**
   across the family. `AssemblyVersion` is pinned to `major` precision so patches/minors are drop-in within a major.
   Every workflow that builds or tests a .NET project checks out the full history (`fetch-depth: 0`): the version is
-  computed from commit height, and the build fails on the shallow clone `actions/checkout` makes by default.
-  See [ADR-1003](../../docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md).
+  computed from commit height, and the build fails on the shallow clone `actions/checkout` makes by default. See
+  [ADR-1003](../../docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md).
 - ✅ Packages are **source-linked to GitHub** and ship a portable symbol package (`.snupkg`) so consumers can step into
-  the exact released source. See [ADR-1003](../../docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md).
+  the exact released source. See
+  [ADR-1003](../../docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md).
 - ✅ **Package versions live centrally** — template [Build](csharp.instructions.md#build).
 
 ## 9. Change intake (open source)
@@ -1246,18 +1255,18 @@ says for a pre-release project.
   120 columns on one line: the standard `<param name="cancellationToken">` sentence, which reads the same on every
   member, and a `<response>` element, whose text is the response description in the served OpenAPI document. The
   `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) runs
-  [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1), which fails a paragraph that a change adds or edits,
-  measured from its merge base, when a line runs past 120 columns or leaves room for the next line's first word; `-Fix`
-  reflows those paragraphs and `-All` lists the whole tree. See
-  [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-the-paragraphs-a-change-touches.md).
+  [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1) over the whole tree, which fails a paragraph when a
+  line runs past 120 columns or leaves room for the next line's first word; `-Fix` reflows them. See
+  [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - ✅ **A `//` comment fills its lines to 120 columns too.** A paragraph of `//` lines at one indent fills each line with
-  as many whole words as fit within 120 columns, and the `doc comment fill` stage checks the `//` paragraphs that a
-  change adds or edits under `src/`, `hosts/`, `analyzers/` and `tests/`; `-Fix` reflows them. A line whose text starts
-  with white space or holds two spaces in a row keeps its layout, as an aligned ASN.1 listing does, and so do the file
-  header, a `ReSharper` directive and a `// See ADR-NNNN.` citation line, which keeps its link on its line. A line
-  inside a raw string literal is no comment.
-- 👁 **Prose spells protocol terms the spec way, not the .NET-type way.** In `///` and `//` text write **"JSON Web
-  Token (JWT)"** (and likewise JSON/JOSE/OAuth/OpenID in their canonical casing); do not carry the `JsonWebToken` type's
+  as many whole words as fit within 120 columns, and the `doc comment fill` stage checks every `//` paragraph under
+  `src/`, `hosts/`, `analyzers/` and `tests/`; `-Fix` reflows them. A line whose text starts with white space or holds
+  two spaces in a row keeps its layout, as an aligned ASN.1 listing does, and so do the file header, a `ReSharper`
+  directive, a `// Cross-tenant: <why>` line, which the `NCID0004` analyzer reads on the line directly above an
+  `IgnoreQueryFilters()` call, and a `// See ADR-NNNN.` citation line, which keeps its link on its line. A line inside a
+  raw string literal is no comment.
+- 👁 **Prose spells protocol terms the spec way, not the .NET-type way.** In `///` and `//` text write **"JSON Web Token
+  (JWT)"** (and likewise JSON/JOSE/OAuth/OpenID in their canonical casing); do not carry the `JsonWebToken` type's
   Pascal casing into documentation. This applies only to prose — a `<see cref="JsonWebToken"/>` or an identifier keeps
   its real casing.
 - ✅ **No internal citations in `///` doc comments** — template
@@ -1271,8 +1280,8 @@ says for a pre-release project.
 - 👁 **A minimal-API handler's `///` reaches its OpenAPI operation only under specific conditions** — template
   [XML Documentation](csharp.instructions.md#xml-documentation).
 - 👁 **OpenAPI document contributions belong in the composition layer, not the host.** The document describes the
-  server's own endpoints, so register document transformers (security schemes, tag groups, request/response examples)
-  in the composition root's `AddOpenApi(...)`, and expose the document and the API-reference UI through the server's
+  server's own endpoints, so register document transformers (security schemes, tag groups, request/response examples) in
+  the composition root's `AddOpenApi(...)`, and expose the document and the API-reference UI through the server's
   turnkey map extension — a host never re-declares them. See
   [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md).
 - 👁 **Never embed secret material in a served OpenAPI document or renderer configuration.** A renderer may pre-fill
@@ -1281,20 +1290,21 @@ says for a pre-release project.
   flow itself (for example OAuth2 `client_credentials`) must be wired in **every** host so the deployment
   cold-start/bootstrap path works; only the secret pre-fill is gated by the switch (the host's convenience gate is
   `LocalDevelopment:Enabled`, never the Development environment). See
-  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md) and
-  [ADR-1050](../../docs/decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md).
-- 👁 **A renderer builds a `x-www-form-urlencoded` body from the schema, not from examples.** Optional schema
-  properties render unchecked and are omitted from the request, and a named `example` is not applied to form fields. To
-  make a field pre-checked and pre-filled, a document transformer marks it `required` and sets its schema `Default`;
-  the renderer's credential location must match the method the client is registered for (the bootstrap administrator
+  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)
+  and [ADR-1050](../../docs/decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md).
+- 👁 **A renderer builds a `x-www-form-urlencoded` body from the schema, not from examples.** Optional schema properties
+  render unchecked and are omitted from the request, and a named `example` is not applied to form fields. To make a
+  field pre-checked and pre-filled, a document transformer marks it `required` and sets its schema `Default`; the
+  renderer's credential location must match the method the client is registered for (the bootstrap administrator
   registers `client_secret_basic`, so its credentials go in the `Authorization` **header**). See
-  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md) and
+  [ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)
+  and
   [ADR-1145](../../docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md).
 - 👁 **Handle credential and secret bytes in a pinned, zeroed-on-return buffer.** Encode a password or secret into a
   `BufferFactory.Rent(…, isSensitive: true, out Memory<byte>)` rental via `SecureEncoding.UTF8` (`NCode.Buffers`) —
   never a raw `ArrayPool<byte>` + manual `CryptographicOperations.ZeroMemory`, never a bare
-  `SecureMemoryPool<byte>.Shared` rental, and never a plain `Encoding.UTF8.GetBytes` that leaves the plaintext
-  lingering on the GC heap. Encode/decode **once** at the earliest boundary and thread the sensitive payload as
+  `SecureMemoryPool<byte>.Shared` rental, and never a plain `Encoding.UTF8.GetBytes` that leaves the plaintext lingering
+  on the GC heap. Encode/decode **once** at the earliest boundary and thread the sensitive payload as
   `ReadOnlyMemory<byte>` through the (async) call chain rather than re-encoding a `string` in a leaf method. A secret
   that enters from configuration (already an unavoidable managed `string`) is supplied **pre-encoded** (Base64Url) and
   decoded straight into the secure buffer, so a raw process-memory snapshot does not expose the plaintext directly. See
@@ -1335,7 +1345,7 @@ says for a pre-release project.
   [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - 👁 **Prefer `Span<byte>` / `ReadOnlyMemory<byte>` / `IBufferWriter<byte>` over `byte[]` for binary and key material.**
   A producer writes into a caller-supplied writer — `void Export…<TWriter>(ref TWriter destination) where TWriter :
-IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivateKey` /
+  IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivateKey` /
   `AsymmetricSecretKey.ExportSubjectPublicKeyInfo`) — instead of returning a freshly-allocated `byte[]`; inputs are
   `ReadOnlySpan<byte>` / `ReadOnlyMemory<byte>`. Rent a pooled writer with
   `BufferFactory.CreateContiguousBufferWriter(isSensitive:)` when the data is read as one span, and
@@ -1344,16 +1354,17 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   `isSensitive: true` for secrets (pinned, zeroed `SecureMemoryPool`), `false` for non-secret bytes.
   `BufferFactory.CreateArrayBufferWriter()` is the writer for output that is never secret (public keys, wrapped keys, a
   user's own document). `BannedSymbols.Buffers.txt` fails the build (`RS0030`) on the bare pools, `ArrayBufferWriter<T>`
-  and `Sequence<T>` constructors in every project but the test projects. Read a multi-segment sequence segment by segment or with
-  `SequenceReader<byte>`, and take one contiguous span with `GetSpanLease(isSensitive:)` only when a consumer needs
-  it — never manual concatenation or `.ToArray()`. This is the general convention for all byte-array/memory/buffer
-  usage; existing `byte[]` surfaces migrate incrementally. See
+  and `Sequence<T>` constructors in every project but the test projects. Read a multi-segment sequence segment by
+  segment or with `SequenceReader<byte>`, and take one contiguous span with `GetSpanLease(isSensitive:)` only when a
+  consumer needs it — never manual concatenation or `.ToArray()`. This is the general convention for all
+  byte-array/memory/buffer usage; existing `byte[]` surfaces migrate incrementally. See
   [project-template ADR-0112](../../docs/decisions/project-template/0112-binary-data-uses-spans-pooled-buffers-and-cleared-secrets.md)
-  and [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
+  and
+  [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
 - 👁 **Allocate a `byte[]` only when an external API demands an array, and then rent or pin it.** A rented buffer
   (`BufferFactory.Rent(…, isSensitive:, out …)`, `CreatePooledBufferWriter(isSensitive:)`) or a small, fixed
-  `stackalloc` is the default for every transient; a secret held by an object or across an `await` is a sensitive
-  rental held as an `IDisposable` lease beside the `Memory<byte>` it returned
+  `stackalloc` is the default for every transient; a secret held by an object or across an `await` is a sensitive rental
+  held as an `IDisposable` lease beside the `Memory<byte>` it returned
   (`BufferFactory.Rent(…, isSensitive: true, out Memory<byte>)`, a pinned secure-pool array zeroed when returned),
   because `BufferFactory.CreatePinnedArray` returns a `ref struct` for synchronous, method-local use only; never a bare
   array or `GC.AllocateArray`. An API that needs an array gets one from a rental via `MemoryMarshal.TryGetArray`.
@@ -1361,15 +1372,15 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   request stream), over a rented or pinned array. An interface method's output is a `Span<T>`/`Memory<T>` with a
   returned count, or a generic `ref TWriter … allows ref struct` writer with a sizing method beside it
   (`IAesKeyWrap.WrapKey` with `GetEncryptedContentKeySizeBytes`); Moq proxies such methods. See
-  [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md). `BufferFactory.Rent`'s `out` span or
-  memory is exactly the requested length — never slice it back to that length — and the `out Span<T>` overload is the
-  default; take `out Memory<T>` only for a buffer stored in a field or used across an `await`. A writable `Span<T>` or
-  `Memory<T>` parameter is a destination whose size the caller knows before the call — a fixed size, a sizing member
-  beside it, or a length the caller chooses — and a method whose output can be shorter returns the count it wrote;
-  output whose size the caller cannot know goes to a `ref TWriter` writer. A helper that rents a buffer, fills it and
-  hands it to its caller returns the lease and a read-only view, `out ReadOnlySpan<T>`, or `out ReadOnlyMemory<T>`
-  across an `await`, as `CommonJoseEncoder.EncodeUtf8` does; only `BufferFactory.Rent` and the `BinaryTextEncoding`
-  rentals hand back a writable one.
+  [ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md).
+  `BufferFactory.Rent`'s `out` span or memory is exactly the requested length — never slice it back to that length — and
+  the `out Span<T>` overload is the default; take `out Memory<T>` only for a buffer stored in a field or used across an
+  `await`. A writable `Span<T>` or `Memory<T>` parameter is a destination whose size the caller knows before the call —
+  a fixed size, a sizing member beside it, or a length the caller chooses — and a method whose output can be shorter
+  returns the count it wrote; output whose size the caller cannot know goes to a `ref TWriter` writer. A helper that
+  rents a buffer, fills it and hands it to its caller returns the lease and a read-only view, `out ReadOnlySpan<T>`, or
+  `out ReadOnlyMemory<T>` across an `await`, as `CommonJoseEncoder.EncodeUtf8` does; only `BufferFactory.Rent` and the
+  `BinaryTextEncoding` rentals hand back a writable one.
 - 👁 **Parse a fixed-segment token (compact JWS or JWE) without allocating its parts.** Split it with
   `MemoryExtensions.Split` into a `stackalloc Range[segmentCount + 1]` — never `string.Split` — and reject any count but
   `segmentCount`: the spare slot makes extra segments count past it instead of folding into the last range. The JWS
@@ -1398,8 +1409,8 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   it only to `IPasswordPolicy` (`RevealMemory()`) or into a sensitive UTF-8 rental; a test matches it through a helper
   method, because a setup expression cannot hold the span `Reveal()` returns.
 - 👁 **Size a collection from a count you already know, and keep per-call paths free of avoidable allocations** —
-  template [Memory and Performance](csharp.instructions.md#memory-and-performance); test `Count == 0` before a
-  `foreach` over an interface, so its boxed enumerator is not created for nothing
+  template [Memory and Performance](csharp.instructions.md#memory-and-performance); test `Count == 0` before a `foreach`
+  over an interface, so its boxed enumerator is not created for nothing
   ([ADR-1266](../../docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)).
 - 👁 **Cryptographic and numeric hot-path primitives are optimized aggressively; readability is secondary there.** Inner
   loops of the math/crypto primitives (field, scalar, and group arithmetic; encoders; constant-time helpers) should use
@@ -1431,16 +1442,16 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   `Microsoft.Extensions.Http.Resilience` brings) or sets `DisableMicrosoftExtensionsLoggingSourceGenerator`; bound
   outbound calls with `Polly.Core` instead. See
   [ADR-1385](../../docs/decisions/1385-no-shipping-package-replaces-its-consumers-logging-generator-or-carries-microsoft-extensions-http-resilience.md).
-- 👁 **A message template is a constant with named placeholders** — template
-  [Logging](csharp.instructions.md#logging); a value that also feeds an error or a response is defined once (§6).
+- 👁 **A message template is a constant with named placeholders** — template [Logging](csharp.instructions.md#logging);
+  a value that also feeds an error or a response is defined once (§6).
 - 👁 **A log or exception message names a public identifier, never a surrogate key**: a `client_id`, a resource
   identifier or a tenant identifier, never an entity's `Id` or a foreign key
   ([ADR-1517](../../docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 - 👁 **Event IDs are named `const`s in a per-package `Logging/EventIds.cs`** — template
   [Logging](csharp.instructions.md#logging): an `internal static class EventIds` with a `private const int Base` set to
   the package's band (below) and one `public const int` per event, `Base + n`, named exactly as its `[LoggerMessage]`
-  method. An added constant carries a `///` summary that names the event it identifies ("Identifies the warning
-  that …") — template [XML Documentation](csharp.instructions.md#xml-documentation).
+  method. An added constant carries a `///` summary that names the event it identifies ("Identifies the warning that …")
+  — template [XML Documentation](csharp.instructions.md#xml-documentation).
 - 👁 **Every runtime package is pre-assigned a disjoint 1000-wide Event-ID band** in the registry below; a package
   starts using its band when it adds its first log. An `EventId` only has to be unique within an `ILogger<T>` category,
   but a family-wide band makes it **globally unique across packages**, so an operator's log filter or alert keys on a
@@ -1496,23 +1507,24 @@ IBufferWriter<byte>, allows ref struct` (as in `SymmetricSecretKey.ExportPrivate
   [ADR-1197](../../docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md):
   enrich `http.server.request.duration` through `IHttpMetricsTagsFeature`, count domain outcomes through the event
   seam's counter, and add a family instrument only for a mechanism such as rate limiting.
-- 👁 **Create meters through `IMeterFactory`** — template [Metrics and Traces](csharp.instructions.md#metrics-and-traces);
-  a package's instruments live in one internal `…Metrics` singleton, and a meter name starts with `NCode.Identity.`, so
-  the host's `AddOpenTelemetryMetrics` subscribes to it without a change.
+- 👁 **Create meters through `IMeterFactory`** — template
+  [Metrics and Traces](csharp.instructions.md#metrics-and-traces); a package's instruments live in one internal
+  `…Metrics` singleton, and a meter name starts with `NCode.Identity.`, so the host's `AddOpenTelemetryMetrics`
+  subscribes to it without a change.
 - 👁 **Only `NCode.Identity.AspNetCore.OpenTelemetry` references the OpenTelemetry SDK** — a library package records
   through `System.Diagnostics.Metrics` alone, and only a host references that opt-in package; the build fails any other
   shipping package whose references hold an OpenTelemetry package
   ([ADR-1197](../../docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
-- 👁 **An event adds metric dimensions by implementing `ISupportMetricAttributes`**, never through a counter at its
-  call site; an endpoint tags the request through `OpenIdMetricAttributes.Add`.
+- 👁 **An event adds metric dimensions by implementing `ISupportMetricAttributes`**, never through a counter at its call
+  site; an endpoint tags the request through `OpenIdMetricAttributes.Add`.
 - 👁 **Name instruments and attributes `ncode.identity.{area}.…`** — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces); counts use a `{noun}` unit.
 - 👁 **A metric attribute's value comes from a vocabulary the server controls** — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces); a tenant, client, subject or address is never one.
 - 👁 **Test every instrument with `MetricCollector<T>`** — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
-- 👁 **A new or renamed instrument or attribute updates [`docs/metrics.md`](../../docs/metrics.md)** in the same
-  change — template [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
+- 👁 **A new or renamed instrument or attribute updates [`docs/metrics.md`](../../docs/metrics.md)** in the same change
+  — template [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
 
 ### Traces
 

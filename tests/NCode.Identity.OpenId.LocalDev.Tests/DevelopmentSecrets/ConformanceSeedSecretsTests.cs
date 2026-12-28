@@ -122,8 +122,8 @@ public class ConformanceSeedSecretsTests : IDisposable
     {
         var environment = ConformanceSeedSecrets.GetEnvironment(Root);
 
-        // The names are the contract the host and the runner share, so they are written out rather than taken from
-        // the class under test.
+        // The names are the contract the host and the runner share, so they are written out rather than taken from the
+        // class under test.
         Assert.Equal(
             [
                 "ConformanceSeed__Clients__client-secret-post__ClientSecret",

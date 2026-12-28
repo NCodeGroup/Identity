@@ -43,8 +43,8 @@ of its code.**
   — the product's package boundary
 - [ADR-1502](1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md) —
   where a product's code and decisions live
-- [ADR-1545](1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md) — the
-  product's releases
+- [ADR-1545](1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md)
+  — the product's releases
 - [`Directory.Packages.props`](../../Directory.Packages.props) — the pins
 - [#1012](https://github.com/NCodeGroup/Identity/issues/1012) (this decision)
 - [#1047](https://github.com/NCodeGroup/Identity/issues/1047) (builds it)

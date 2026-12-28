@@ -90,8 +90,8 @@ internal class ClientSecretBasicClientAuthenticationHandler(
         OpenIdContext openIdContext
     )
     {
-        // The client authenticated via the HTTP Authorization header, so RFC 6749 §5.2 requires a 401 response
-        // with a WWW-Authenticate challenge matching the scheme the client used.
+        // The client authenticated via the HTTP Authorization header, so RFC 6749 §5.2 requires a 401 response with a
+        // WWW-Authenticate challenge matching the scheme the client used.
         var invalidClient = openIdContext
             .ErrorFactory.InvalidClient()
             .WithStatusCode(StatusCodes.Status401Unauthorized);
@@ -115,10 +115,10 @@ internal class ClientSecretBasicClientAuthenticationHandler(
             return ClientAuthenticationResult.Undefined;
 
         if (!AuthorizationHeader.TryReadCredentials(request, scheme, out var encodedCredentials))
-            // The client attempted Basic authentication but supplied no credentials; this is a failed
-            // authentication (invalid_client), which RFC 6749 §5.2 requires be answered with a 401 challenge. A header
-            // that carries no credential verifies nothing, so it is answered without a count against the limit of
-            // failed client authentications, as the two malformed shapes below are. See ADR-1399.
+            // The client attempted Basic authentication but supplied no credentials; this is a failed authentication
+            // (invalid_client), which RFC 6749 §5.2 requires be answered with a 401 challenge. A header that carries no
+            // credential verifies nothing, so it is answered without a count against the limit of failed client
+            // authentications, as the two malformed shapes below are. See ADR-1399.
             return CreateInvalidClientResult(openIdContext);
 
         return await AuthenticateCredentialsAsync(
@@ -134,8 +134,8 @@ internal class ClientSecretBasicClientAuthenticationHandler(
         CancellationToken cancellationToken
     )
     {
-        // RFC 7617 encodes the user-id/password with standard Base64 (padded), not Base64Url.
-        // The credentials are untrusted input, so a malformed header is a failed authentication per RFC 6749 §5.2.
+        // RFC 7617 encodes the user-id/password with standard Base64 (padded), not Base64Url. The credentials are
+        // untrusted input, so a malformed header is a failed authentication per RFC 6749 §5.2.
         using var base64Lease = TryRentDecodedCredentials(
             encodedCredentials.Span,
             out var base64Bytes

@@ -7,13 +7,13 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// An <see cref="IAuditEvent"/> that records a create, update, or delete to a managed resource. The
-/// common shape lets cross-cutting handlers observe every resource change through a single contract,
-/// while concrete events remain strongly typed per resource kind.
+/// An <see cref="IAuditEvent"/> that records a create, update, or delete to a managed resource. The common shape lets
+/// cross-cutting handlers observe every resource change through a single contract, while concrete events remain
+/// strongly typed per resource kind.
 /// </summary>
 /// <remarks>
-/// <see cref="ResourceValues"/> carries a non-sensitive snapshot of the resource and must never include
-/// secret material.
+/// <see cref="ResourceValues"/> carries a non-sensitive snapshot of the resource and must never include secret
+/// material.
 /// </remarks>
 [PublicAPI]
 public interface IResourceChangeAuditEvent : IAuditEvent
@@ -29,14 +29,13 @@ public interface IResourceChangeAuditEvent : IAuditEvent
     string? ResourceId { get; }
 
     /// <summary>
-    /// Gets the lifecycle transition that produced this event; one of the
-    /// <see cref="ResourceChangeTypes"/> values.
+    /// Gets the lifecycle transition that produced this event; one of the <see cref="ResourceChangeTypes"/> values.
     /// </summary>
     string ChangeType { get; }
 
     /// <summary>
-    /// Gets a non-sensitive snapshot of the resource's values at the time of the change, or <c>null</c>
-    /// when no snapshot is captured. Never contains secret material.
+    /// Gets a non-sensitive snapshot of the resource's values at the time of the change, or <c>null</c> when no
+    /// snapshot is captured. Never contains secret material.
     /// </summary>
     JsonElement? ResourceValues { get; }
 }

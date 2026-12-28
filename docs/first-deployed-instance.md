@@ -15,8 +15,8 @@ it
 
 ## The shape of a deployment
 
-A platform of one cell is one release of the host chart, which this guide walks through. A platform of more than one cell
-is three kinds of release
+A platform of one cell is one release of the host chart, which this guide walks through. A platform of more than one
+cell is three kinds of release
 ([ADR-1536](decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)):
 
 - **The directory**, the chart `ncode-identity-directory`, a release of its own with its own database. It issues the
@@ -42,15 +42,15 @@ section.
   runtime role, which must not own the tables, be a superuser or have `BYPASSRLS`: the host refuses to start when it
   does.
 - **A root key provider and a recovery key.** The host refuses the `ephemeral` root key provider unless
-  `LocalDevelopment:Enabled` is set, which a deployment never sets. Create the root key
-  and the recovery key pair before the first start, back up the root key, and keep the recovery private key offline:
-  losing the root key without a recovery key loses every stored secret. See
+  `LocalDevelopment:Enabled` is set, which a deployment never sets. Create the root key and the recovery key pair before
+  the first start, back up the root key, and keep the recovery private key offline: losing the root key without a
+  recovery key loses every stored secret. See
   [Secret protection](../charts/ncode-identity-host/README.md#secret-protection).
 - **Allowed hosts.** `AllowedHosts` (the chart's `allowedHosts`) lists the public host names. A missing value or `*` is
   refused.
 - **TLS.** The host serves HTTPS only, and the setup wizard answers 404 to a request that is not HTTPS (a deployment
-  never sets `LocalDevelopment:Enabled`, the only setting that admits plain HTTP from a loopback address).
-  Give the pods a serving certificate.
+  never sets `LocalDevelopment:Enabled`, the only setting that admits plain HTTP from a loopback address). Give the pods
+  a serving certificate.
 - **A coordination provider**, Valkey (`resp`) or PostgreSQL (`postgresql`), when the instance runs more than one
   replica, so replicas share their coordination state.
 
@@ -78,8 +78,7 @@ the rollout, and a failed migration stops the release
 ([ADR-1180](decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)). Without
 the chart, run `dotnet NCode.Identity.OpenId.Host.MigrationService.dll` from `/app/migrations` in the image with the
 schema owner's database settings and `HostDatabase__RuntimeRole`, or apply a generated idempotent script and grant the
-runtime role access. The instance has no administrator and no setup state
-until the schema exists.
+runtime role access. The instance has no administrator and no setup state until the schema exists.
 
 ## 4. Create the root administrator
 
@@ -118,8 +117,8 @@ issue a fresh one.
 Browse to `https://<host>/setup/#token=<token>`. The token sits in the URL fragment, so it reaches neither the server's
 logs nor a `Referer` header, and the wizard removes it from the address bar. The wizard also takes the token typed in.
 It asks for the root administrator's user name, email address and password, and creates the account. The password needs
-at least 15 characters and must satisfy the control-plane tenant's password policy. A third step optionally registers the
-management console's client in the same save, as [The management console's client](#the-management-consoles-client)
+at least 15 characters and must satisfy the control-plane tenant's password policy. A third step optionally registers
+the management console's client in the same save, as [The management console's client](#the-management-consoles-client)
 describes.
 
 A deployment that names its console in `Setup__Wizard__ManagementConsole__BaseUrl` and
@@ -134,9 +133,9 @@ host with forwarded headers, or every client shares the proxy's address and one 
 
 ### Headless
 
-The host's `setup` command creates the root administrator from configuration with no browser and needs no token,
-because running the image with the database connection is already full authority over the instance. Run the host image
-with `setup` as its first argument:
+The host's `setup` command creates the root administrator from configuration with no browser and needs no token, because
+running the image with the database connection is already full authority over the instance. Run the host image with
+`setup` as its first argument:
 
 ```sh
 dotnet NCode.Identity.OpenId.Host.dll setup
@@ -182,8 +181,8 @@ the chart's [Management console](../charts/ncode-identity-host/README.md#managem
 Derive the public JWK Set from the console's `mgmt-client.pem` key with `openssl`, `base64`, `tr`, `head` and `tail`.
 The set holds one ES256 signing key: its `kid` is the key file's name without its extension (`mgmt-client`), its `use`
 is `sig` and its `alg` is `ES256`, because the console signs its client assertions with that `kid`. The private key
-never appears in it. The last 65 bytes of a P-256 SubjectPublicKeyInfo are `04 || X || Y`, so the block cuts `x` and
-`y` from them:
+never appears in it. The last 65 bytes of a P-256 SubjectPublicKeyInfo are `04 || X || Y`, so the block cuts `x` and `y`
+from them:
 
 ```bash
 openssl pkey -in mgmt-client.pem -pubout -outform DER -out mgmt-client.pub.der
@@ -206,8 +205,8 @@ The wizard's console step is prefilled from two more settings, which the host re
 | `Setup__Wizard__ManagementConsole__BaseUrl`  | The console's public https origin with no path. The wizard proposes it and reads keys from it. |
 | `Setup__Wizard__ManagementConsole__ClientId` | The client ID the wizard proposes. The default is `mgmt-console`.                              |
 
-They only prefill the wizard and register nothing: the registration is the one the operator submits at the console
-step. With `managementConsole.enabled`, the chart sets them to `https://<managementConsole.host>` and
+They only prefill the wizard and register nothing: the registration is the one the operator submits at the console step.
+With `managementConsole.enabled`, the chart sets them to `https://<managementConsole.host>` and
 `setup.managementConsole.clientId`.
 
 ### The automation client
@@ -243,11 +242,10 @@ the chart's [Management console](../charts/ncode-identity-host/README.md#managem
 
 ## 6. Enable grants
 
-The platform's baseline grants are `authorization_code`, `refresh_token`,
-`urn:ietf:params:oauth:grant-type:device_code` and `urn:openid:params:grant-type:ciba`, and omit `client_credentials`.
-The `grant_types_enabled` setting adds its grants to the baseline, so name only the grants to add. With the chart, set
-`platform.grantTypesEnabled`; it renders one environment variable per grant,
-`OpenId__Platform__Settings__grant_types_enabled__<index>`:
+The platform's baseline grants are `authorization_code`, `refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`
+and `urn:openid:params:grant-type:ciba`, and omit `client_credentials`. The `grant_types_enabled` setting adds its
+grants to the baseline, so name only the grants to add. With the chart, set `platform.grantTypesEnabled`; it renders one
+environment variable per grant, `OpenId__Platform__Settings__grant_types_enabled__<index>`:
 
 ```yaml
 platform:
@@ -270,8 +268,8 @@ kubectl delete secret identity-setup-token identity-root-admin
 Remove `setup.token` and `setup.job` from the release's values before the rollout, so no pod or Job references a deleted
 Secret.
 
-A configured token has no lifetime, so removing it is the operator's step. A setup request after the root exists
-answers 404 whatever the token.
+A configured token has no lifetime, so removing it is the operator's step. A setup request after the root exists answers
+404 whatever the token.
 
 ## References
 

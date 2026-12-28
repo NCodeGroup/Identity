@@ -27,9 +27,9 @@ export type AppProps = {
 };
 
 /**
- * The interactive surface shell: it reads the return URL, the antiforgery token, and the error code from
- * the environment, then delegates to the declarative route table to render the matching surface. All
- * inputs are injectable so it is testable without the DOM globals.
+ * The interactive surface shell: it reads the return URL, the antiforgery token, and the error code from the
+ * environment, then delegates to the declarative route table to render the matching surface. All inputs are injectable
+ * so it is testable without the DOM globals.
  */
 export function App({
   pathname = window.location.pathname,

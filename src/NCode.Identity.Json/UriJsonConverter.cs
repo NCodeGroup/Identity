@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Json;
 
 /// <summary>
-/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize <see cref="Uri"/>
-/// instances to and from JSON.
+/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize <see cref="Uri"/> instances
+/// to and from JSON.
 /// </summary>
 [PublicAPI]
 public sealed class UriJsonConverter : JsonConverter<Uri>

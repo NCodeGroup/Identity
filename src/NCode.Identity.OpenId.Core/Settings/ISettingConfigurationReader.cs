@@ -9,9 +9,8 @@ namespace NCode.Identity.OpenId.Settings;
 /// <summary>
 /// Reads the settings carried by a configuration section, keyed by setting name, typing each one by its registered
 /// <see cref="SettingDescriptor"/>. Setting names are a closed vocabulary: a child with no registered descriptor, that
-/// does not apply within the scope whose settings the section carries, whose value does not convert to the
-/// descriptor's type, or whose value is outside the setting's domain cannot be honored and is reported rather than
-/// skipped.
+/// does not apply within the scope whose settings the section carries, whose value does not convert to the descriptor's
+/// type, or whose value is outside the setting's domain cannot be honored and is reported rather than skipped.
 /// </summary>
 internal interface ISettingConfigurationReader
 {

@@ -20,8 +20,8 @@ material needs its own path.
 
 The persisted form has two independent facts. The crypto family (`symmetric`, `rsa`, `ecc`, `okp`, `akp`) says what the
 key is. The stored container says how the bytes decode: a PKCS#8 private key, an SPKI public key or an X.509
-certificate. One discriminator cannot express both, and a certificate is a container of an `rsa` or `ecc` key, not a
-key type of its own.
+certificate. One discriminator cannot express both, and a certificate is a container of an `rsa` or `ecc` key, not a key
+type of its own.
 
 NCode.Secrets decides that a key type is one registered descriptor in one catalog and that stored key material is
 decoded by its encoding
@@ -37,26 +37,26 @@ is independent of the key type.**
    concerns: protecting generated private and symmetric material under the owner's master key, storing imported public
    material unprotected
    ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),
-   and assembling the `PersistedSecret`. `SecretType` is exactly the descriptor's key type. A certificate is an `rsa`
-   or `ecc` key stored with the `x509` encoding.
+   and assembling the `PersistedSecret`. `SecretType` is exactly the descriptor's key type. A certificate is an `rsa` or
+   `ecc` key stored with the `x509` encoding.
 
 2. **`ISecretImporter` turns supplied public material into a `PersistedSecret`.** `ImportSecret(SecretKeyImportRequest)`
    sits beside `ISecretGenerator` and takes public material in a named format. It derives the family and `KeySizeBits`
-   and selects the `spki` or `x509` encoding. The descriptor parses PEM and certificate material. An importer that
-   reads a public JWK, the `jwk` format of `SecretImportFormats`, as `IClientKeyImporter` and `IPublicJwksReader` do,
-   reads it through its key type's JSON Web Key projection, which NCode.Jose holds, into the SubjectPublicKeyInfo or
-   certificate the descriptor imports
+   and selects the `spki` or `x509` encoding. The descriptor parses PEM and certificate material. An importer that reads
+   a public JWK, the `jwk` format of `SecretImportFormats`, as `IClientKeyImporter` and `IPublicJwksReader` do, reads it
+   through its key type's JSON Web Key projection, which NCode.Jose holds, into the SubjectPublicKeyInfo or certificate
+   the descriptor imports
    ([NCodeGroup/Jose ADR-1592](https://github.com/NCodeGroup/Jose/blob/v0.9.0/docs/decisions/1592-the-key-model-is-the-product-ncode-secrets-in-a-repository-of-its-own-and-a-keys-json-web-key-form-is-ncode-joses.md)
    decision 4).
 
 3. **Import accepts public material only.** A JWK with `d`, a private PEM, a certificate with a private key and
-   symmetric material are refused. Private import is another threat model, and a symmetric secret leaves the server
-   only by its one-time reveal.
+   symmetric material are refused. Private import is another threat model, and a symmetric secret leaves the server only
+   by its one-time reveal.
 
 4. **Every secret owner can import.** `POST .../secrets/import` takes `ImportSecretRequest { SecretType, Format,
-   KeyMaterial, ... }` on every owner, answers the material-free `SecretResource` and records the owner's
-   secret-changed audit event. A client's and a dynamically registered client's keys are imported under the client-key
-   policy ([ADR-1161](1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
+   KeyMaterial, ... }` on every owner, answers the material-free `SecretResource` and records the owner's secret-changed
+   audit event. A client's and a dynamically registered client's keys are imported under the client-key policy
+   ([ADR-1161](1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
 
 ## Options considered
 

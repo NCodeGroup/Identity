@@ -1,7 +1,6 @@
 /**
- * TypeScript mirrors of the Management REST contracts
- * (NCode.Identity.OpenId.Management.Abstractions / Contracts). These are hand-modeled from the
- * server resources; keep them in sync with the C# contracts.
+ * TypeScript mirrors of the Management REST contracts (NCode.Identity.OpenId.Management.Abstractions / Contracts).
+ * These are hand-modeled from the server resources; keep them in sync with the C# contracts.
  */
 
 /** Mirror of `CollectionResource<T>`. */
@@ -45,8 +44,8 @@ export type TenantResource = {
 };
 
 /**
- * Mirror of `TenantEnvironmentResource`: a tenant's effective `environment_type` and `environment_name`. The
- * vocabulary of types is open, so tell production from every other environment by `isProduction`, not by the name.
+ * Mirror of `TenantEnvironmentResource`: a tenant's effective `environment_type` and `environment_name`. The vocabulary
+ * of types is open, so tell production from every other environment by `isProduction`, not by the name.
  */
 export type TenantEnvironmentResource = {
   readonly type: string;
@@ -70,10 +69,9 @@ export type CreateTenantRequest = {
 };
 
 /**
- * The mutable tenant metadata a JSON Patch may modify (mirror of `UpdateTenantRequest`). The store
- * turns this into a `replace`-only JSON Patch document; keys match the server's wire property names.
- * A `null` issuer or mTLS endpoint alias restores the one the server's tenant strategy derives for the
- * tenant.
+ * The mutable tenant metadata a JSON Patch may modify (mirror of `UpdateTenantRequest`). The store turns this into a
+ * `replace`-only JSON Patch document; keys match the server's wire property names. A `null` issuer or mTLS endpoint
+ * alias restores the one the server's tenant strategy derives for the tenant.
  */
 export type UpdateTenantFields = {
   readonly issuer: string | null;
@@ -90,8 +88,8 @@ export type TenantAddressFailure = {
 };
 
 /**
- * Mirror of `TenantAddressResource`: the preview of a tenant's address (its id, issuer, and mTLS
- * endpoint alias) before it is created or either changes, judged by the same rules as the write itself.
+ * Mirror of `TenantAddressResource`: the preview of a tenant's address (its id, issuer, and mTLS endpoint alias) before
+ * it is created or either changes, judged by the same rules as the write itself.
  */
 export type TenantAddressResource = {
   readonly tenantId: string;
@@ -177,8 +175,8 @@ export type PromoteTenantRequest = {
 };
 
 /**
- * Mirror of `TenantPromotionChangeResource`: one resource a promotion creates, updates or leaves unchanged. `action`
- * is one of `created`, `updated` or `unchanged`.
+ * Mirror of `TenantPromotionChangeResource`: one resource a promotion creates, updates or leaves unchanged. `action` is
+ * one of `created`, `updated` or `unchanged`.
  */
 export type TenantPromotionChange = {
   readonly resourceType: string;
@@ -187,9 +185,9 @@ export type TenantPromotionChange = {
 };
 
 /**
- * Mirror of `TenantPromotionNoteResource`: something to know about a promoted resource, such as a credential the
- * target must be given (`credential_required`), an environment-bound setting left unset
- * (`environment_setting_unset`) or a host-managed client the promotion leaves alone (`host_managed`).
+ * Mirror of `TenantPromotionNoteResource`: something to know about a promoted resource, such as a credential the target
+ * must be given (`credential_required`), an environment-bound setting left unset (`environment_setting_unset`) or a
+ * host-managed client the promotion leaves alone (`host_managed`).
  */
 export type TenantPromotionNote = {
   readonly resourceType: string;
@@ -363,8 +361,8 @@ export type AddRoleHolderRequest =
   | { readonly userName: string; readonly principalId?: never };
 
 /**
- * Mirror of `CallerResource`: where the signed-in caller holds authority (ADR-1465). `principalId` is
- * `null` when the caller resolves to no principal.
+ * Mirror of `CallerResource`: where the signed-in caller holds authority (ADR-1465). `principalId` is `null` when the
+ * caller resolves to no principal.
  */
 export type CallerResource = {
   readonly principalId: string | null;
@@ -375,8 +373,8 @@ export type CallerResource = {
 };
 
 /**
- * Mirror of `CreateTeamRequest`. The team id is chosen by its creator and cannot change. `settings` is
- * the initial JSON settings object (empty by default; settings have their own PATCH endpoint).
+ * Mirror of `CreateTeamRequest`. The team id is chosen by its creator and cannot change. `settings` is the initial JSON
+ * settings object (empty by default; settings have their own PATCH endpoint).
  */
 export type CreateTeamRequest = {
   readonly teamId: string;
@@ -386,8 +384,8 @@ export type CreateTeamRequest = {
 };
 
 /**
- * The mutable team metadata a JSON Patch may modify (mirror of `UpdateTeamRequest`). The store
- * turns this into a `replace`-only JSON Patch document; keys match the server's wire property names.
+ * The mutable team metadata a JSON Patch may modify (mirror of `UpdateTeamRequest`). The store turns this into a
+ * `replace`-only JSON Patch document; keys match the server's wire property names.
  */
 export type UpdateTeamFields = {
   readonly displayName: string;
@@ -395,9 +393,9 @@ export type UpdateTeamFields = {
 };
 
 /**
- * Mirror of `ClientResource`. A client has no display name; it is identified by id.
- * `resourceServerId` names the resource server the client acts for — its credential at the token
- * introspection endpoint, accepted nowhere else — or is `null` for an ordinary client.
+ * Mirror of `ClientResource`. A client has no display name; it is identified by id. `resourceServerId` names the
+ * resource server the client acts for — its credential at the token introspection endpoint, accepted nowhere else — or
+ * is `null` for an ordinary client.
  */
 export type ClientResource = {
   readonly clientId: string;
@@ -435,8 +433,8 @@ export type CreateClientRequest = {
 };
 
 /**
- * The mutable client metadata a JSON Patch may modify (mirror of `UpdateClientRequest`). The store
- * turns this into a `replace`-only JSON Patch document; keys match the server's wire property names.
+ * The mutable client metadata a JSON Patch may modify (mirror of `UpdateClientRequest`). The store turns this into a
+ * `replace`-only JSON Patch document; keys match the server's wire property names.
  */
 export type UpdateClientFields = {
   readonly isDisabled: boolean;
@@ -585,10 +583,10 @@ export type ScopeResource = {
 };
 
 /**
- * Mirror of `ResourceServerResource` (an API, in Auth0 terms; tenant scope). The server embeds the
- * owned {@link ScopeResource} list inline, so browsing resource servers already yields their scopes.
- * `isSystem` marks a reserved, system-owned resource server that cannot be deleted. The opaque
- * JSON `settings` object is managed through its own surface and is not modeled here.
+ * Mirror of `ResourceServerResource` (an API, in Auth0 terms; tenant scope). The server embeds the owned
+ * {@link ScopeResource} list inline, so browsing resource servers already yields their scopes. `isSystem` marks a
+ * reserved, system-owned resource server that cannot be deleted. The opaque JSON `settings` object is managed through
+ * its own surface and is not modeled here.
  */
 export type ResourceServerResource = {
   readonly tenantId: string;
@@ -602,9 +600,9 @@ export type ResourceServerResource = {
 };
 
 /**
- * Mirror of `CreateResourceServerRequest`. The resource-server id is server-generated (not supplied);
- * `identifier` is the operator-chosen audience and is immutable after creation. `settings` is the
- * initial JSON settings object (empty by default; settings have their own surface).
+ * Mirror of `CreateResourceServerRequest`. The resource-server id is server-generated (not supplied); `identifier` is
+ * the operator-chosen audience and is immutable after creation. `settings` is the initial JSON settings object (empty
+ * by default; settings have their own surface).
  */
 export type CreateResourceServerRequest = {
   readonly identifier: string;
@@ -614,9 +612,9 @@ export type CreateResourceServerRequest = {
 };
 
 /**
- * The mutable resource-server metadata a JSON Patch may modify (subset of `UpdateResourceServerRequest`;
- * `identifier` is immutable and `settings` is managed separately). The store turns this into a
- * `replace`-only JSON Patch document; keys match the server's wire property names.
+ * The mutable resource-server metadata a JSON Patch may modify (subset of `UpdateResourceServerRequest`; `identifier`
+ * is immutable and `settings` is managed separately). The store turns this into a `replace`-only JSON Patch document;
+ * keys match the server's wire property names.
  */
 export type UpdateResourceServerFields = {
   readonly name: string;
@@ -624,8 +622,8 @@ export type UpdateResourceServerFields = {
 };
 
 /**
- * Mirror of `CreateScopeRequest`. The scope `value` is the operator-chosen permission string and is
- * immutable after creation (it is the resource identifier on the wire).
+ * Mirror of `CreateScopeRequest`. The scope `value` is the operator-chosen permission string and is immutable after
+ * creation (it is the resource identifier on the wire).
  */
 export type CreateScopeRequest = {
   readonly value: string;
@@ -633,18 +631,18 @@ export type CreateScopeRequest = {
 };
 
 /**
- * Mirror of `UpdateScopeRequest`. The server binds scope updates as a whole-resource `PUT` (not a
- * JSON Patch), and the scope value is immutable, so only the description is sent.
+ * Mirror of `UpdateScopeRequest`. The server binds scope updates as a whole-resource `PUT` (not a JSON Patch), and the
+ * scope value is immutable, so only the description is sent.
  */
 export type UpdateScopeRequest = {
   readonly description: string | null;
 };
 
 /**
- * Mirror of `GrantResource` (tenant scope) — a metadata-only projection of a persisted grant. Sensitive
- * grant material (hashed keys, payload contents) is never exposed. Grants are read-only administratively:
- * the only mutation is revocation (a delete). `revokedWhen`/`consumedWhen`/`expiresWhen` are `null` until
- * the grant reaches that state. Timestamps are ISO-8601 strings on the wire.
+ * Mirror of `GrantResource` (tenant scope) — a metadata-only projection of a persisted grant. Sensitive grant material
+ * (hashed keys, payload contents) is never exposed. Grants are read-only administratively: the only mutation is
+ * revocation (a delete). `revokedWhen`/`consumedWhen`/`expiresWhen` are `null` until the grant reaches that state.
+ * Timestamps are ISO-8601 strings on the wire.
  */
 export type GrantResource = {
   readonly grantId: string;
@@ -664,9 +662,9 @@ export type GrantRevocationResult = {
 };
 
 /**
- * Mirror of `SecretResource` — metadata-only projection of a persisted secret. The key material is never
- * returned by a read path; only {@link CreatedSecretResource} carries it, once, at creation (ADR-1050).
- * Timestamps are ISO-8601 strings on the wire.
+ * Mirror of `SecretResource` — metadata-only projection of a persisted secret. The key material is never returned by a
+ * read path; only {@link CreatedSecretResource} carries it, once, at creation (ADR-1050). Timestamps are ISO-8601
+ * strings on the wire.
  */
 export type SecretResource = {
   readonly secretId: string;
@@ -698,15 +696,15 @@ export type SecretResource = {
   readonly isVerifier: boolean;
   // See ADR-1476.
   /**
-   * The remote key provider whose key management service holds the key's private half, such as `aws-kms`, or `null`
-   * for a key the server holds.
+   * The remote key provider whose key management service holds the key's private half, such as `aws-kms`, or `null` for
+   * a key the server holds.
    */
   readonly remoteKeyProvider: string | null;
 };
 
 /**
- * Mirror of a `*SecretsResource` wrapper (e.g. `ClientSecretsResource`). The owner embeds its secret list
- * inline along with the owner-level concurrency token.
+ * Mirror of a `*SecretsResource` wrapper (e.g. `ClientSecretsResource`). The owner embeds its secret list inline along
+ * with the owner-level concurrency token.
  */
 export type SecretsResource = {
   readonly concurrencyToken: string;
@@ -730,8 +728,8 @@ export type CreateSecretRequest = {
 /**
  * Mirror of `RotateSecretRequest`. The server adds a replacement of the rotated client secret's type, use, and
  * algorithm and keeps the rotated secret, so both authenticate while its holder switches. `expiresWhen` is the
- * replacement's ISO-8601 expiry and `rotatedExpiresWhen` the rotated secret's, never later than its current one.
- * See ADR-1320.
+ * replacement's ISO-8601 expiry and `rotatedExpiresWhen` the rotated secret's, never later than its current one. See
+ * ADR-1320.
  */
 export type RotateSecretRequest = {
   readonly expiresWhen: string;
@@ -773,19 +771,19 @@ export type ImportRemoteSecretRequest = {
 };
 
 /**
- * Mirror of `CreatedSecretResource` — the create response. It carries the same metadata as
- * {@link SecretResource} plus `secretMaterial`: the one-time, base64url-encoded key material revealed only
- * here and never again (`null` for asymmetric secrets, which have no externally-held material). See ADR-1050.
+ * Mirror of `CreatedSecretResource` — the create response. It carries the same metadata as {@link SecretResource} plus
+ * `secretMaterial`: the one-time, base64url-encoded key material revealed only here and never again (`null` for
+ * asymmetric secrets, which have no externally-held material). See ADR-1050.
  */
 export type CreatedSecretResource = SecretResource & {
   readonly secretMaterial: string | null;
 };
 
 /**
- * Mirror of `PublicKeyResource` — the public key material of an asymmetric secret, in two representations:
- * `jwk` (an RFC 7517 JSON Web Key carrying only the public members, the same shape the JWKS endpoint publishes)
- * and `pem` (a `SubjectPublicKeyInfo` PEM string). No private material is ever included; only asymmetric secrets
- * (`rsa`, `ecc`) expose this sub-resource. See ADR-1268.
+ * Mirror of `PublicKeyResource` — the public key material of an asymmetric secret, in two representations: `jwk` (an
+ * RFC 7517 JSON Web Key carrying only the public members, the same shape the JWKS endpoint publishes) and `pem` (a
+ * `SubjectPublicKeyInfo` PEM string). No private material is ever included; only asymmetric secrets (`rsa`, `ecc`)
+ * expose this sub-resource. See ADR-1268.
  */
 export type PublicKeyResource = {
   readonly secretId: string;
@@ -795,9 +793,9 @@ export type PublicKeyResource = {
 };
 
 /**
- * Mirror of `SecretTypeCapabilityResource` — one secret type the server understands and the capabilities it
- * exposes. Drives capability-based UI (for example which types expose an exportable public key) from server
- * discovery rather than hard-coded assumptions.
+ * Mirror of `SecretTypeCapabilityResource` — one secret type the server understands and the capabilities it exposes.
+ * Drives capability-based UI (for example which types expose an exportable public key) from server discovery rather
+ * than hard-coded assumptions.
  */
 export type SecretTypeCapability = {
   readonly secretType: string;
@@ -838,16 +836,16 @@ export type AlgorithmKeyTypeCapability = {
   readonly secretType: string;
   readonly keyBitSizes: readonly KeyBitSizes[];
   /**
-   * The curves keys of the secret type must be on for the algorithm, in its order of preference (e.g. `secp256k1`
-   * for `ES256K`), each with its key size; empty when the type has no curve.
+   * The curves keys of the secret type must be on for the algorithm, in its order of preference (e.g. `secp256k1` for
+   * `ES256K`), each with its key size; empty when the type has no curve.
    */
   readonly curves: readonly AlgorithmCurveCapability[];
 };
 
 /**
- * Mirror of `AlgorithmCapabilityResource` — one signature or key-management algorithm the server supports, with
- * its implied use and each compatible secret type with its legal key sizes and curves, so the create-secret form can
- * drive its algorithm, use, key-size and curve inputs from server discovery rather than hard-coded defaults.
+ * Mirror of `AlgorithmCapabilityResource` — one signature or key-management algorithm the server supports, with its
+ * implied use and each compatible secret type with its legal key sizes and curves, so the create-secret form can drive
+ * its algorithm, use, key-size and curve inputs from server discovery rather than hard-coded defaults.
  */
 export type AlgorithmCapability = {
   readonly code: string;
@@ -882,8 +880,8 @@ export type RemoteKeyProviderCapability = {
 };
 
 /**
- * Mirror of `ManagementCapabilitiesResource` — the server-wide management capabilities discovery document
- * returned by `GET /api/capabilities`. Intentionally extensible with additional capability sections over time.
+ * Mirror of `ManagementCapabilitiesResource` — the server-wide management capabilities discovery document returned by
+ * `GET /api/capabilities`. Intentionally extensible with additional capability sections over time.
  */
 export type ManagementCapabilitiesResource = {
   readonly secretTypes: readonly SecretTypeCapability[];
@@ -893,8 +891,8 @@ export type ManagementCapabilitiesResource = {
 };
 
 /**
- * Mirror of a `*SettingsResource` wrapper (e.g. `ClientSettingsResource`). `settings` is the opaque persisted
- * JSON settings object (a map of setting name to value); the owner-level `concurrencyToken` guards edits.
+ * Mirror of a `*SettingsResource` wrapper (e.g. `ClientSettingsResource`). `settings` is the opaque persisted JSON
+ * settings object (a map of setting name to value); the owner-level `concurrencyToken` guards edits.
  */
 export type SettingsResource = {
   readonly concurrencyToken: string;
@@ -940,8 +938,8 @@ export type TenantUsageResource = {
 };
 
 /**
- * Mirror of `TeamUsageEntry` — one row of a team's usage ledger: a tenant's `count` of a `meter` (an open
- * vocabulary, e.g. `requests` or `token_requests`) on a UTC calendar `day` (`YYYY-MM-DD` on the wire).
+ * Mirror of `TeamUsageEntry` — one row of a team's usage ledger: a tenant's `count` of a `meter` (an open vocabulary,
+ * e.g. `requests` or `token_requests`) on a UTC calendar `day` (`YYYY-MM-DD` on the wire).
  */
 export type TeamUsageEntry = {
   readonly teamId: string;

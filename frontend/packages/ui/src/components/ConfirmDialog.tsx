@@ -20,9 +20,9 @@ export type ConfirmDialogProps = {
 };
 
 /**
- * Stateless confirmation dialog reused by every destructive Management action (delete tenant/client/
- * secret, revoke grant). Holds no state: the container owns the open flag, busy state, and any server
- * error surfaced after a failed confirm.
+ * Stateless confirmation dialog reused by every destructive Management action (delete tenant/client/ secret, revoke
+ * grant). Holds no state: the container owns the open flag, busy state, and any server error surfaced after a failed
+ * confirm.
  */
 export function ConfirmDialog({
   open,

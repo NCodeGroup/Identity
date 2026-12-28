@@ -10,8 +10,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Tokens.Commands;
 
 /// <summary>
-/// Represents a mediator command that contributes claims to the JWT payload (body) of an ID token being issued.
-/// Each registered handler adds entries to the shared <paramref name="PayloadClaims"/> dictionary.
+/// Represents a mediator command that contributes claims to the JWT payload (body) of an ID token being issued. Each
+/// registered handler adds entries to the shared <paramref name="PayloadClaims"/> dictionary.
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The <see cref="OpenIdClient"/> the ID token is issued to.</param>

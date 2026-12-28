@@ -30,10 +30,10 @@ export type ScopeFormDialogProps = {
 export const emptyScopeFormValues: ScopeFormValues = { value: '', description: '' };
 
 /**
- * Stateless scope (permission) create/edit form rendered in a dialog. The scope value is immutable
- * after creation, so it is read-only when {@link ScopeFormDialogProps.valueEditable} is false. The
- * field state is local because it is intrinsic to the controlled inputs (it reseeds on the rising
- * edge of `open`), so the component still renders in isolation under Storybook/RTL.
+ * Stateless scope (permission) create/edit form rendered in a dialog. The scope value is immutable after creation, so
+ * it is read-only when {@link ScopeFormDialogProps.valueEditable} is false. The field state is local because it is
+ * intrinsic to the controlled inputs (it reseeds on the rising edge of `open`), so the component still renders in
+ * isolation under Storybook/RTL.
  */
 export function ScopeFormDialog({
   open,

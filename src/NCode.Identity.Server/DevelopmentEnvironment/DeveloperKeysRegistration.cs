@@ -12,13 +12,13 @@ using NCode.Registration;
 namespace NCode.Identity.Server;
 
 /// <summary>
-/// Provides the <strong>development-only</strong> signing-key convenience: persisted keys and the platform's master keys
-/// that heal themselves when the root key that wraps them is lost or changed.
+/// Provides the <strong>development-only</strong> signing-key convenience: persisted keys and the platform's master
+/// keys that heal themselves when the root key that wraps them is lost or changed.
 /// </summary>
 /// <remarks>
-/// It is not needed for a server to have keys: every tenant is provisioned with persisted keys. It changes
-/// only what development needs: keys are replaced rather than failing the tenant when the master key that protected them
-/// can no longer be unwrapped. It may not be used in production.
+/// It is not needed for a server to have keys: every tenant is provisioned with persisted keys. It changes only what
+/// development needs: keys are replaced rather than failing the tenant when the master key that protected them can no
+/// longer be unwrapped. It may not be used in production.
 /// </remarks>
 // See ADR-1169.
 [PublicAPI]
@@ -32,10 +32,10 @@ public static class DeveloperKeysRegistration
         /// tenant secret that can no longer be opened, because its master key was purged or the root key that wrapped
         /// the master key changed, is removed when the tenant is seeded, and key provisioning generates a fresh key in
         /// its place. When the host starts, a platform whose master keys cannot be unwrapped has them removed and every
-        /// Data Protection key revoked, and starts over with a new master key. The persisted keys are envelopes under the tenant's master key, so the host is responsible for
-        /// supplying a root key that stays the same across restarts for as long as its database does. Intended for local
-        /// development only; must not be used in production, where an undecryptable key fails the tenant instead of
-        /// being discarded.
+        /// Data Protection key revoked, and starts over with a new master key. The persisted keys are envelopes under
+        /// the tenant's master key, so the host is responsible for supplying a root key that stays the same across
+        /// restarts for as long as its database does. Intended for local development only; must not be used in
+        /// production, where an undecryptable key fails the tenant instead of being discarded.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<IdentityServer> AddDeveloperKeyPruning()

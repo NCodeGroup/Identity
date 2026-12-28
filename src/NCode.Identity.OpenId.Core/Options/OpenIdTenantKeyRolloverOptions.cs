@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId;
 
 /// <summary>
 /// Contains the options of the rollover of the keys every tenant is provisioned with: how often the background pass
-/// runs, and which settings name the lifetimes of the tokens a tenant protects with its keys. The lifetimes of the
-/// keys themselves are tenant settings (<c>tenant_key_lifetime</c>, <c>tenant_key_activation_delay</c> and
+/// runs, and which settings name the lifetimes of the tokens a tenant protects with its keys. The lifetimes of the keys
+/// themselves are tenant settings (<c>tenant_key_lifetime</c>, <c>tenant_key_activation_delay</c> and
 /// <c>tenant_key_retirement_grace</c>), and the pass runs only while key provisioning is enabled.
 /// </summary>
 // See ADR-1404.
@@ -39,9 +39,9 @@ public sealed class OpenIdTenantKeyRolloverOptions
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(1.0);
 
     /// <summary>
-    /// Gets or sets the names of the settings that hold the lifetimes of the tokens a tenant protects with its keys:
-    /// a retired key stays published, and verifies or decrypts, for at least the longest of them plus the tenant's
-    /// clock skew, whatever <c>tenant_key_retirement_grace</c> says, so no token outlives the key that verifies it.
+    /// Gets or sets the names of the settings that hold the lifetimes of the tokens a tenant protects with its keys: a
+    /// retired key stays published, and verifies or decrypts, for at least the longest of them plus the tenant's clock
+    /// skew, whatever <c>tenant_key_retirement_grace</c> says, so no token outlives the key that verifies it.
     /// </summary>
     /// <remarks>
     /// The list starts empty and holds <see cref="DefaultTokenLifetimeSettings"/> when configuration names none, so

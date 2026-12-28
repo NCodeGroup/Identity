@@ -55,8 +55,8 @@ public sealed class DefaultJwksEndpointHandlerTests : BaseTests, IAsyncLifetime
     public async Task HandleRouteAsync_PublishesEveryKeyInItsValidityWindowAndOmitsAnExpiredOne()
     {
         // A verifier must hold a successor before the first token it signs and a retired key until the last token it
-        // signed expires, so the upcoming and the retired key are published; an expired key verifies nothing a
-        // relying party could still accept, so it is not.
+        // signed expires, so the upcoming and the retired key are published; an expired key verifies nothing a relying
+        // party could still accept, so it is not.
         var upcoming = CreateKey("upcoming", activatesWhen: Now.AddDays(2));
         var active = CreateKey("active", activatesWhen: Now.AddDays(-30));
         var retired = CreateKey(

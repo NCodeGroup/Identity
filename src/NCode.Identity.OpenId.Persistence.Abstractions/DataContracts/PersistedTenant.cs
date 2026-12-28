@@ -28,8 +28,8 @@ public sealed class PersistedTenant : BasePersistedTenantResource
     /// <summary>
     /// Gets or sets the issuer identifier for this tenant — its request-independent identity, and therefore also the
     /// origin of every absolute URL the server publishes for it (the discovery endpoint URLs, the RFC 7592
-    /// <c>registration_client_uri</c>, the device <c>verification_uri</c>, the <c>check_session_iframe</c>). It is
-    /// also what the host-based tenant strategy routes on, via the host component.
+    /// <c>registration_client_uri</c>, the device <c>verification_uri</c>, the <c>check_session_iframe</c>). It is also
+    /// what the host-based tenant strategy routes on, via the host component.
     /// </summary>
     /// <remarks>
     /// <c>null</c> only for a tenant no strategy serves. Every write path gives a served tenant the issuer its strategy

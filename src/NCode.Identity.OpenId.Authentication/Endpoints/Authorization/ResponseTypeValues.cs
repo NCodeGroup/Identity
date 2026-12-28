@@ -32,7 +32,8 @@ internal static class ResponseTypeValues
     /// by single spaces (it has an empty name) is returned as written, so it matches no response type.
     /// </summary>
     /// <param name="value">The <c>response_type</c> value, its names in any order.</param>
-    /// <returns>The canonical form of <paramref name="value"/>, or <paramref name="value"/> when it is malformed.</returns>
+    /// <returns>The canonical form of <paramref name="value"/>, or <paramref name="value"/> when it is
+    /// malformed.</returns>
     public static string Canonicalize(string value)
     {
         var names = value.Split(OpenIdProtocol.ParameterSeparatorChar);

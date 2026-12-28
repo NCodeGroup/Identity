@@ -18,8 +18,8 @@ public interface ISessionEvictionPolicy
     /// <paramref name="maxConcurrentSessions"/> active sessions.
     /// </summary>
     /// <param name="existingSessions">The subject's current active sessions.</param>
-    /// <param name="maxConcurrentSessions">The maximum number of simultaneous sessions the subject may hold
-    /// (guaranteed greater than zero).</param>
+    /// <param name="maxConcurrentSessions">The maximum number of simultaneous sessions the subject may hold (guaranteed
+    /// greater than zero).</param>
     /// <returns>The sessions to evict; may be empty when the subject is below the limit.</returns>
     IEnumerable<SessionInfo> SelectSessionsToEvict(
         IReadOnlyList<SessionInfo> existingSessions,

@@ -17,8 +17,8 @@ namespace NCode.Identity.OpenId.Locales;
 /// <remarks>
 /// The registered set is validated when the catalog is composed: a locale whose tag is not a well-formed BCP 47
 /// language tag, or a tag registered more than once, is an error, never ignored, and one error names every such tag.
-/// The catalog reads only the registered locales, so the setting descriptors that name its domain can consult it
-/// inside options validation.
+/// The catalog reads only the registered locales, so the setting descriptors that name its domain can consult it inside
+/// options validation.
 /// </remarks>
 // See ADR-1402.
 internal sealed partial class DefaultUiLocaleCatalog : IUiLocaleCatalog
@@ -31,8 +31,8 @@ internal sealed partial class DefaultUiLocaleCatalog : IUiLocaleCatalog
     [GeneratedRegex("^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*\\z", RegexOptions.CultureInvariant)]
     private static partial Regex LanguageTagRegex();
 
-    // Every malformed or duplicate tag is reported in the one error, so a host with several misregistrations fixes
-    // them in one restart.
+    // Every malformed or duplicate tag is reported in the one error, so a host with several misregistrations fixes them
+    // in one restart.
     private static FrozenDictionary<string, IUiLocale> Index(ImmutableArray<IUiLocale> locales)
     {
         var localesByTag = new Dictionary<string, IUiLocale>(StringComparer.OrdinalIgnoreCase);
@@ -100,8 +100,8 @@ internal sealed partial class DefaultUiLocaleCatalog : IUiLocaleCatalog
     /// Initializes a new instance of the <see cref="DefaultUiLocaleCatalog"/> class.
     /// </summary>
     /// <param name="locales">The registered UI locales, in their registration order.</param>
-    /// <exception cref="InvalidOperationException">A registered locale's tag is not a well-formed BCP 47 language
-    /// tag, or a tag is registered more than once; the message names every such tag.</exception>
+    /// <exception cref="InvalidOperationException">A registered locale's tag is not a well-formed BCP 47 language tag,
+    /// or a tag is registered more than once; the message names every such tag.</exception>
     public DefaultUiLocaleCatalog(IEnumerable<IUiLocale> locales)
     {
         // The injected sequence is enumerated once, so the list and the index always hold the same locales.

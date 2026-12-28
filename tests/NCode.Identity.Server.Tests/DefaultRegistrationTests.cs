@@ -45,7 +45,8 @@ public sealed class DefaultRegistrationTests : BaseTests
     {
         var hostBuilder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
 
-        // The static tenant is served only beneath its issuer, and the host names its root key provider, so a host that starts must configure both.
+        // The static tenant is served only beneath its issuer, and the host names its root key provider, so a host that
+        // starts must configure both.
         hostBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -343,8 +344,8 @@ public sealed class DefaultRegistrationTests : BaseTests
     [Fact]
     public void AddIdentityServer_RegistersTheTeamSettingsReconciliationService()
     {
-        // Without this service a change to a team's effective settings, or to the platform's, reaches the team's tenants
-        // and clients only when each is next used (ADR-1412).
+        // Without this service a change to a team's effective settings, or to the platform's, reaches the team's
+        // tenants and clients only when each is next used (ADR-1412).
         using var host = BuildHost([]);
 
         Assert.Contains(
@@ -368,8 +369,8 @@ public sealed class DefaultRegistrationTests : BaseTests
     [Fact]
     public void AddIdentityServer_ResolvesTheMaterializedPlatformAccessorToTheRegistry()
     {
-        // Background work in another package waits for the replica's platform through the public accessor, which is
-        // the registry that the first request completes.
+        // Background work in another package waits for the replica's platform through the public accessor, which is the
+        // registry that the first request completes.
         using var host = BuildHost([]);
 
         Assert.Equal(
@@ -621,7 +622,8 @@ public sealed class DefaultRegistrationTests : BaseTests
     [Fact]
     public void AddIdentityServer_EveryDescriptorAppliesOnlyToRegisteredScopes()
     {
-        // A setting that names no registered scope could never be configured, and a misspelled scope name is never read.
+        // A setting that names no registered scope could never be configured, and a misspelled scope name is never
+        // read.
         using var host = BuildHost([]);
         var descriptors = host.Services.GetRequiredService<ISettingDescriptorCollectionProvider>();
         var scopes = host.Services.GetRequiredService<ISettingScopeCollectionProvider>().Collection;
@@ -816,8 +818,9 @@ public sealed class DefaultRegistrationTests : BaseTests
     [Fact]
     public void AddIdentityServer_EveryRegisteredSecurityProfileExpandsWithLatticeCeilings()
     {
-        // A profile's ceiling is set in code, so the composed server pins every registered profile: each ceiling names a
-        // registered setting that merges with a lattice operation, so it binds every scope below the one selecting it.
+        // A profile's ceiling is set in code, so the composed server pins every registered profile: each ceiling names
+        // a registered setting that merges with a lattice operation, so it binds every scope below the one selecting
+        // it.
         using var host = BuildHost([]);
         var profiles = host.Services.GetServices<ISecurityProfile>().ToList();
         var catalog = host.Services.GetRequiredService<ISecurityProfileCatalog>();
@@ -1338,7 +1341,8 @@ public sealed class DefaultRegistrationTests : BaseTests
     {
         RemoteKeyProviderDescriptor[] providers = [new() { Name = "test-kms" }];
         RemoteKeyAlgorithm[] algorithms = [];
-        // the descriptor source describes a provider that creates keys, so the deployment that scopes its keys is required
+        // the descriptor source describes a provider that creates keys, so the deployment that scopes its keys is
+        // required
         var descriptorSource = CreateStrictMock<IRemoteKeyDescriptorSource>();
         descriptorSource.Setup(x => x.Providers).Returns(providers).Verifiable();
         descriptorSource.Setup(x => x.Algorithms).Returns(algorithms).Verifiable();

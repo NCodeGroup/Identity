@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 
 /// <summary>
 /// Handles <see cref="OnSessionTerminatedCommand"/> by revoking the terminated session's grants (which includes the
-/// session grant itself, since it carries its own <c>sid</c>), or every grant the subject holds when the termination
-/// is subject-wide (such as a global sign-out). The revocation reads the grants again and retries when it loses a
+/// session grant itself, since it carries its own <c>sid</c>), or every grant the subject holds when the termination is
+/// subject-wide (such as a global sign-out). The revocation reads the grants again and retries when it loses a
 /// concurrency race. Runs at high priority so revocation happens before notification side effects.
 /// </summary>
 internal class DefaultRevokeGrantsOnSessionTerminatedHandler(

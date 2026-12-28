@@ -82,8 +82,8 @@ internal class PlatformSecretProtectorLoader(
         CancellationToken cancellationToken
     )
     {
-        // A ring this code cannot read names no key that the loader can load; the startup gate still checks every
-        // key through the key manager.
+        // A ring this code cannot read names no key that the loader can load; the startup gate still checks every key
+        // through the key manager.
         if (!KeyRingReader.TryRead(out var values))
             return [];
 

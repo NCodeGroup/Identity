@@ -849,8 +849,8 @@ public class ClientRegistrationEndpointTests
     [Fact]
     public async Task PutRegistration_WhenSwitchedFromAKeyMethodToASecretMethod_IssuesASecretAndKeepsTheKeys()
     {
-        // A client that held no shared secret is issued one when it moves to a method that verifies one; its
-        // registered public keys stay. See ADR-1391.
+        // A client that held no shared secret is issued one when it moves to a method that verifies one; its registered
+        // public keys stay. See ADR-1391.
         await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
@@ -897,9 +897,9 @@ public class ClientRegistrationEndpointTests
     public async Task PutRegistration_WhenTheClientCarriesALimit_KeepsTheLimit()
     {
         // The metadata of a registration update names no limit, and a limit changes only at the authority above the
-        // client's tenant, so the update keeps the limit its replaced document carries. See ADR-1418.
-        // The factory allows anonymous registration and configures the bootstrap administrator, which holds authority
-        // over a client's limits through the management API.
+        // client's tenant, so the update keeps the limit its replaced document carries. See ADR-1418. The factory
+        // allows anonymous registration and configures the bootstrap administrator, which holds authority over a
+        // client's limits through the management API.
         await using var factory = new BootstrapAdminApplicationFactory(
             new Dictionary<string, string?>
             {

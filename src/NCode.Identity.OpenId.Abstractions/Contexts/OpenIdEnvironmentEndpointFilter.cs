@@ -62,7 +62,8 @@ public sealed class OpenIdEnvironmentEndpointFilter(
         catch (HttpResultException exception)
         {
             // An unresolvable tenant (unknown host/path) is reported as its mapped result (typically 404). The ambient
-            // scope opens only below, so tenant/platform listings on central-admin surfaces are never tenant-restricted.
+            // scope opens only below, so tenant/platform listings on central-admin surfaces are never
+            // tenant-restricted.
             return exception.HttpResult;
         }
         catch (Exception exception)

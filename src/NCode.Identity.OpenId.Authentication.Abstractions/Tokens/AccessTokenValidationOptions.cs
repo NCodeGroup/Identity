@@ -9,7 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.Tokens;
 
 /// <summary>
 /// Contains what a reader of an access token adds to the policy <see cref="IIssuedTokenValidator"/> validates the token
-/// under: the audiences the reader requires, and the keys of the reader that may decrypt the token besides the tenant's.
+/// under: the audiences the reader requires, and the keys of the reader that may decrypt the token besides the
+/// tenant's.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

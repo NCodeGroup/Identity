@@ -11,8 +11,8 @@ using NCode.Identity.EndToEnd.TestSupport;
 namespace NCode.Identity.Bff.EndToEnd.Tests.Infrastructure;
 
 /// <summary>
-/// Serves a blank HTML page over HTTPS on loopback ports, which browsers use as the origin of a page that is
-/// not the backend-for-frontend (BFF).
+/// Serves a blank HTML page over HTTPS on loopback ports, which browsers use as the origin of a page that is not the
+/// backend-for-frontend (BFF).
 /// </summary>
 public sealed class OriginServer : IAsyncDisposable
 {

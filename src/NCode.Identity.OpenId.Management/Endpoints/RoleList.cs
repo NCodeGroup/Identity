@@ -10,8 +10,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// Describes one role list of a resource: the role whose holders the list names, the node of the resource hierarchy
-/// the role is assigned at, the operation that authorizes a grant or revoke there, and where the list is served.
+/// Describes one role list of a resource: the role whose holders the list names, the node of the resource hierarchy the
+/// role is assigned at, the operation that authorizes a grant or revoke there, and where the list is served.
 /// </summary>
 // See ADR-1465.
 [PublicAPI]

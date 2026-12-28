@@ -29,14 +29,14 @@ logout token
 through one core
 ([ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)),
 and the family maps JSON claims to `Claim`s once, in the JWT stack, typing each claim by its JSON value
-([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)). A UserInfo reader that copied
-either would drift from it.
+([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)).
+A UserInfo reader that copied either would drift from it.
 
 ## Decision
 
 **A client that registered UserInfo signing asks for, and accepts only, a JWT that it validates as it validates an ID
-token, under the algorithms it registered; a client that registered no UserInfo signing accepts only JSON. Either
-way the claims are mapped through the family's one claim mapping.**
+token, under the algorithms it registered; a client that registered no UserInfo signing accepts only JSON. Either way
+the claims are mapped through the family's one claim mapping.**
 
 1. **`IUserInfoClient`.** `GetUserInfoAsync(registration, UserInfoRequest)` sends a `GET` to `userinfo_endpoint`, or to
    its mTLS alias when the authenticator uses mutual TLS. A token whose `UserInfoRequest.DPoPJwkThumbprint` is set is
@@ -54,14 +54,15 @@ way the claims are mapped through the family's one claim mapping.**
    signed content, because anyone holding the client's public key can produce a JWE. A registration with UserInfo
    encryption and no UserInfo signing, or with content encryption algorithms and no key management algorithm, is a
    configuration error: `IUserInfoClient` throws `InvalidOperationException` before it sends a request.
-5. **A signed or Nested UserInfo JWT is validated through the shared core.** The signature algorithm must be
-   registered for UserInfo, asymmetric and, when the provider lists
-   `OpenIdProviderMetadata.UserInfoSigningAlgValuesSupported`, advertised. `iss` must be the provider's issuer, `aud`
-   must name the client, and `typ`, when present, must be `JWT`. `exp`, `nbf` and `iat` are honored when present but
-   not required, because §5.3.2 requires none of them. A failed check reports its `TokenValidationFailureCodes` value.
+5. **A signed or Nested UserInfo JWT is validated through the shared core.** The signature algorithm must be registered
+   for UserInfo, asymmetric and, when the provider lists `OpenIdProviderMetadata.UserInfoSigningAlgValuesSupported`,
+   advertised. `iss` must be the provider's issuer, `aud` must name the client, and `typ`, when present, must be `JWT`.
+   `exp`, `nbf` and `iat` are honored when present but not required, because §5.3.2 requires none of them. A failed
+   check reports its `TokenValidationFailureCodes` value.
 6. **One claim mapping.** A JSON object, or a validated JWT payload, whose `sub` equals
    `UserInfoRequest.ExpectedSubject` is a `UserInfoResult` with the claims and an `Identity` mapped through
-   `IClaimsIdentityFactory` ([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)),
+   `IClaimsIdentityFactory`
+   ([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)),
    so a UserInfo claim and an ID-token claim of the same JSON value are the same `Claim`.
 7. **Failures.** A `WWW-Authenticate` error (RFC 6750 §3), or an OAuth error body, is a `ProtocolError`. Any other
    failure is a `UserInfoFailureCodes` value (`subject_mismatch`, `invalid_issuer`, `invalid_response`,
@@ -74,17 +75,17 @@ way the claims are mapped through the family's one claim mapping.**
    UserInfo signing, and on encryption without `ClientAuthentication:KeyRing`, which holds the decryption keys.
 9. **The BFF merges UserInfo once, at login, when asked.** With `UserInfo:Load`, the callback requests UserInfo after
    the ID token validates and before the claim contributors and the login gates. Each UserInfo claim type replaces the
-   ID token's claims of that type, because UserInfo is the provider's current profile; `iss`, `sub`, `sid`,
-   `auth_time`, `acr`, `amr`, which anchor the session to the authentication, and the validation-only claims are never
-   taken from it. A UserInfo error ends the login with `userinfo_failed` and an unreachable provider with
-   `provider_unavailable` (`BffLoginFailureReasons`). UserInfo is not requested again at refresh; a session keeps the
-   claims it was created with.
+   ID token's claims of that type, because UserInfo is the provider's current profile; `iss`, `sub`, `sid`, `auth_time`,
+   `acr`, `amr`, which anchor the session to the authentication, and the validation-only claims are never taken from it.
+   A UserInfo error ends the login with `userinfo_failed` and an unreachable provider with `provider_unavailable`
+   (`BffLoginFailureReasons`). UserInfo is not requested again at refresh; a session keeps the claims it was created
+   with.
 
 ## Options considered
 
 - **Map UserInfo JSON separately in the client or the BFF.** Rejected: a second mapping drifts from the JWT stack's.
-- **Add UserInfo claims only when the ID token lacks the type.** Rejected: the ID token can carry a stale value, and
-  two values of `email` from two sources leave the app to guess which to trust.
+- **Add UserInfo claims only when the ID token lacks the type.** Rejected: the ID token can carry a stale value, and two
+  values of `email` from two sources leave the app to guess which to trust.
 - **Request UserInfo at every refresh.** Rejected: it costs a request per refresh, and a session's claims would change
   under the app between requests; the session claim contributors are the place for data that must be fresh.
 - **Accept an unverified signed response.** Rejected: an unverified JWT is no better than an unauthenticated document.
@@ -115,8 +116,8 @@ claims once.
 
 ## References
 
-- [OpenID Connect Core 1.0 §5.3](https://openid.net/specs/openid-connect-core-1_0.html#UserInfo), §5.3.2 — the
-  UserInfo endpoint and response
+- [OpenID Connect Core 1.0 §5.3](https://openid.net/specs/openid-connect-core-1_0.html#UserInfo), §5.3.2 — the UserInfo
+  endpoint and response
 - [OpenID Connect Dynamic Client Registration 1.0 §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)
   — `userinfo_signed_response_alg`, `userinfo_encrypted_response_alg`, `userinfo_encrypted_response_enc`
 - [OpenID Connect Discovery 1.0 §3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata) —
@@ -125,7 +126,8 @@ claims once.
 - [RFC 9449 §7, §9](https://www.rfc-editor.org/rfc/rfc9449#section-7) — DPoP-bound access tokens and resource nonces
 - [RFC 8705 §5](https://www.rfc-editor.org/rfc/rfc8705#section-5) — mTLS endpoint aliases
 - [RFC 8725 §3.1, §3.2](https://www.rfc-editor.org/rfc/rfc8725#section-3.1) — algorithm verification and selection
-- [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md) — claim mapping
+- [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)
+  — claim mapping
 - [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md):
   The protocol client validates and decrypts every provider-issued JWT through one core under registered algorithms —
   the shared validation core

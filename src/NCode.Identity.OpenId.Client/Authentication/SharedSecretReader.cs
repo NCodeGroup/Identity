@@ -17,7 +17,8 @@ internal static class SharedSecretReader
     /// </summary>
     /// <param name="keyRingProvider">The <see cref="IClientKeyRingProvider"/> that provides the key ring.</param>
     /// <param name="registration">The client whose secret to read.</param>
-    /// <exception cref="InvalidOperationException">The client has no key ring or the key ring has no symmetric key.</exception>
+    /// <exception cref="InvalidOperationException">The client has no key ring or the key ring has no symmetric
+    /// key.</exception>
     public static string ReadSecret(
         IClientKeyRingProvider keyRingProvider,
         ClientRegistration registration

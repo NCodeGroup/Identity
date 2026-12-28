@@ -14,9 +14,9 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Management.Endpoints.Tenants;
 
 /// <summary>
-/// Provides the default implementation of <see cref="ITenantValidator"/>. A tenant's identifier and issuer are judged by
-/// <see cref="ITenantResolver.ValidateTenantAsync"/>, the same rules the configured tenant strategy routes requests by,
-/// so a tenant can never be written with an address nothing is served under.
+/// Provides the default implementation of <see cref="ITenantValidator"/>. A tenant's identifier and issuer are judged
+/// by <see cref="ITenantResolver.ValidateTenantAsync"/>, the same rules the configured tenant strategy routes requests
+/// by, so a tenant can never be written with an address nothing is served under.
 /// </summary>
 // See ADR-1160 (a tenant's address is validated wherever it is written).
 internal class DefaultTenantValidator(
@@ -35,8 +35,8 @@ internal class DefaultTenantValidator(
         CancellationToken cancellationToken
     )
     {
-        // The team's node, named as the creation of a tenant, which a cell administrator is granted by a team that lists
-        // the cell (ADR-1536).
+        // The team's node, named as the creation of a tenant, which a cell administrator is granted by a team that
+        // lists the cell (ADR-1536).
         var node = TenantCreationNode.For(controlPlaneTenantId, teamId);
         return AuthorizeAsync(
             user,
@@ -195,8 +195,8 @@ internal class DefaultTenantValidator(
         CancellationToken cancellationToken
     )
     {
-        // Retired tenant identifiers are never reissued, so a deleted root or static tenant could never be recreated and
-        // every request needing it would fail.
+        // Retired tenant identifiers are never reissued, so a deleted root or static tenant could never be recreated
+        // and every request needing it would fail.
         if (TenantResolver.IsRequiredTenant(tenant.TenantId))
         {
             return new ManagementError

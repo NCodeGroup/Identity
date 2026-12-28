@@ -8,12 +8,12 @@ using NCode.Identity.Events.Logging;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A universal subscriber that emits one structured log entry for every published
-/// <see cref="IAuditEvent"/>. The entry's state is the flattened audit record (<c>audit.*</c> keys), so
-/// a log sink indexes the same fields the record declares, and its level follows the event's
-/// <see cref="IAuditEvent.Severity"/>: <see cref="AuditSeverities.Critical"/> at critical,
-/// <see cref="AuditSeverities.Warning"/> at warning and any other severity at information. The entry is
-/// written to the <see cref="CategoryName"/> category, so an operator can route the audit trail on its own.
+/// A universal subscriber that emits one structured log entry for every published <see cref="IAuditEvent"/>. The
+/// entry's state is the flattened audit record (<c>audit.*</c> keys), so a log sink indexes the same fields the record
+/// declares, and its level follows the event's <see cref="IAuditEvent.Severity"/>:
+/// <see cref="AuditSeverities.Critical"/> at critical, <see cref="AuditSeverities.Warning"/> at warning and any other
+/// severity at information. The entry is written to the <see cref="CategoryName"/> category, so an operator can route
+/// the audit trail on its own.
 /// </summary>
 internal class DefaultAuditLoggingHandler(ILoggerFactory loggerFactory)
     : IEventHandler<IAuditEvent>,
@@ -25,8 +25,8 @@ internal class DefaultAuditLoggingHandler(ILoggerFactory loggerFactory)
     internal const string CategoryName = "NCode.Identity.Audit";
 
     /// <summary>
-    /// The original-format template of every audit log entry, whose placeholders name the
-    /// <c>audit.*</c> keys of the entry's state.
+    /// The original-format template of every audit log entry, whose placeholders name the <c>audit.*</c> keys of the
+    /// entry's state.
     /// </summary>
     internal const string MessageTemplate = "Audit '{audit.event_name}' {audit.outcome}.";
 
@@ -50,8 +50,8 @@ internal class DefaultAuditLoggingHandler(ILoggerFactory loggerFactory)
 
         var message = $"Audit '{@event.EventName}' {@event.Outcome}.";
 
-        // The state is the record's per-event audit.* key set, which a [LoggerMessage] method cannot declare,
-        // so this logs through ILogger.Log directly (ADR-1283).
+        // The state is the record's per-event audit.* key set, which a [LoggerMessage] method cannot declare, so this
+        // logs through ILogger.Log directly (ADR-1283).
         var eventId = new EventId(EventIds.AuditRecorded, nameof(EventIds.AuditRecorded));
         Logger.Log(level, eventId, state, null, (_, _) => message);
 

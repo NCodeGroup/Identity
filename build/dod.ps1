@@ -87,8 +87,7 @@
     errors anywhere are caught. Composes with -Fast and -Filter.
 
 .PARAMETER Base
-    The commit-ish whose merge base with HEAD -Affected measures the changes from. The doc comment fill stage measures
-    from the same merge base. Defaults to origin/main.
+    The commit-ish whose merge base with HEAD -Affected measures the changes from. Defaults to origin/main.
 
 .EXAMPLE
     ./build/dod.ps1
@@ -277,13 +276,12 @@ try {
         $global:LASTEXITCODE = 0
     }
 
-    # Fill gate: a doc-comment, // comment or Markdown paragraph a change adds or edits fills its lines within 120
-    # columns (ADR-1515). Only the paragraphs the change touches since its merge base with -Base are checked, so the
-    # stage is as cheap as the change is small. Build-free, so it runs before the slow stages. Its fixture tests run
-    # first.
+    # Fill gate: every doc-comment, // comment and Markdown paragraph in scope fills its lines within 120 columns
+    # (ADR-1515). The script runs with -All, so it reads the whole working tree and needs no merge base. Build-free,
+    # so it runs before the slow stages. Its fixture tests run first.
     Invoke-Step 'doc comment fill' {
         & (Join-Path $PSScriptRoot 'tests\doc-comment-fill.tests.ps1')
-        $problems = @(& (Join-Path $PSScriptRoot 'doc-comment-fill.ps1') -Base $Base)
+        $problems = @(& (Join-Path $PSScriptRoot 'doc-comment-fill.ps1') -All)
         $problems | ForEach-Object { Write-Host $_ }
         if ($problems.Count -gt 0) { throw "doc comment fill found $($problems.Count) problem(s)." }
         $global:LASTEXITCODE = 0

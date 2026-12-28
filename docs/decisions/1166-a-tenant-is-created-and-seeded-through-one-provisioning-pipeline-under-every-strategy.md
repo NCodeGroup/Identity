@@ -28,8 +28,8 @@ patch at a time leaves several mechanisms doing one job, with these defects:
   created at runtime are seeded, that hands each of them a client whose tokens carry `GlobalAdmin`, a well-known
   administrator, or the conformance suite's credentials.
 - **A stale row after the seed.** Seed contributors write the tenant row: a seeded or rolled key adds secrets, and
-  development pruning removes them. The store issues a new secrets token for each write, and the interceptor
-  regenerates the row token on save
+  development pruning removes them. The store issues a new secrets token for each write, and the interceptor regenerates
+  the row token on save
   ([ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)).
   The tenant a seed reads before its contributors run carries the tokens of the row before the seed, yet the row token
   is what a replica compares after a missed announcement
@@ -107,10 +107,10 @@ The root tenant is the control-plane tenant the selected strategy names through
 root plane, so it holds the management resource server's control-plane families. Every other cell seeds its root tenant
 in the workload plane: that cell validates management tokens against the authority and keys it replicates from the
 control-plane cell and maps no platform or team route, and its root tenant serves as the context of its management
-requests and the tenant of its platform events. Under the host and path strategies
-`TenantResolution:Root` names it: `TenantId`, default `root`, `DisplayName`, default `Root Tenant`, `Issuer` and
-`MtlsEndpointAliasAuthority`. Under the static strategy its own tenant is the root tenant, and the host refuses those
-four settings at startup. `Root:TeamId` and `Root:TeamDisplayName` name the platform's team under every strategy.
+requests and the tenant of its platform events. Under the host and path strategies `TenantResolution:Root` names it:
+`TenantId`, default `root`, `DisplayName`, default `Root Tenant`, `Issuer` and `MtlsEndpointAliasAuthority`. Under the
+static strategy its own tenant is the root tenant, and the host refuses those four settings at startup. `Root:TeamId`
+and `Root:TeamDisplayName` name the platform's team under every strategy.
 
 A dynamic deployment boots from configuration alone: the first request to the root tenant's address creates and seeds
 it, including the bootstrap administrator, who creates every other tenant.
@@ -121,8 +121,8 @@ Contributors are idempotent and plane-aware, so a tenant may be seeded again and
 on their next seed:
 
 - `OpenIdIdentityResourceServerSeedHandler` seeds the OpenID identity resource server.
-- `ManagementResourceServerSeedHandler` seeds the management resource server, with the control-plane families only
-  when `Plane == Root`.
+- `ManagementResourceServerSeedHandler` seeds the management resource server, with the control-plane families only when
+  `Plane == Root`.
 - `TenantKeySeedHandler` provisions the tenant's keys
   ([ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
 - `BootstrapAdminSeedHandler` seeds the development bootstrap client.
@@ -136,7 +136,8 @@ Adding a contributor is one registered handler.
 seeder has something to seed, and the host refuses to start without them. Each seeds exactly that tenant, in either
 plane, because a multi-tenant platform's operators belong in the root tenant. The `GlobalAdmin` stamp is carried only by
 the development bootstrap client, in the bootstrap tenant; a deployed instance's root administrator holds a role
-assignment instead ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
+assignment instead
+([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 ## Options considered
 
@@ -176,23 +177,25 @@ assignment instead ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-tim
 - A freshly materialized tenant is current on a revalidation unless its row changed after its seed. A row that another
   writer changes between the commit and the read is returned as read, and that writer's announcement evicts the tenant.
 - A custom `ITenantProvisioner` returns the committed row.
-- Tests cover the coordinator, each contributor's idempotence and plane, the management create endpoint, and the
-  startup validation of the seeders' tenant settings.
+- Tests cover the coordinator, each contributor's idempotence and plane, the management create endpoint, and the startup
+  validation of the seeders' tenant settings.
 
 ## References
 
-- [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): the service and
-  mediator ladder.
+- [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): the service
+  and mediator ladder.
 - [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md):
   the interceptor-managed concurrency tokens.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the control plane and the root tenant; the team and the create
-  route.
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md): plane-aware resource-server
-  seeding.
-- [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md): the development bootstrap client.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the control plane and the root tenant; the team and the create route.
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md):
+  plane-aware resource-server seeding.
+- [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
+  the development bootstrap client.
 - [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md): the issuer
   judged on every write.
-- [ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md): the key seed handler.
+- [ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md): the key
+  seed handler.
 - [ADR-1416](1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md):
   revalidation after a missed announcement.
 - [#619](https://github.com/NCodeGroup/Identity/issues/619)

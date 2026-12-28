@@ -18,8 +18,8 @@ using NCode.PropertyBag;
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
-/// Provides the default implementation of the <see cref="IOpenIdTeamFactory"/> abstraction. A team's settings layer
-/// its document, read at the team scope, over its parent team's settings, or the platform's for a top-level team, and
+/// Provides the default implementation of the <see cref="IOpenIdTeamFactory"/> abstraction. A team's settings layer its
+/// document, read at the team scope, over its parent team's settings, or the platform's for a top-level team, and
 /// refresh periodically from the store.
 /// </summary>
 // See ADR-1411

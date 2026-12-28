@@ -7,8 +7,8 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 
 /// <summary>
-/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization request from the request
-/// object only.
+/// Contains the parameters for an <c>OAuth</c> or <c>OpenID Connect</c> authorization request from the request object
+/// only.
 /// </summary>
 [PublicAPI]
 public interface IAuthorizationRequestObject

@@ -14,8 +14,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Authentication.Usage;
 
 /// <summary>
-/// Adds the usage each replica recorded to the durable daily ledger every <see cref="TenantUsageOptions.FlushInterval"/>
-/// and once more on shutdown. Usage is added in numbered batches of up
+/// Adds the usage each replica recorded to the durable daily ledger every
+/// <see cref="TenantUsageOptions.FlushInterval"/> and once more on shutdown. Usage is added in numbered batches of up
 /// to <see cref="BatchSize"/> entries, each its own unit of work. A batch that cannot be added — the database is
 /// unreachable, or another replica updated one of its entries first — is held and retried under its number before any
 /// new usage is drained, so each batch is added to the ledger once.

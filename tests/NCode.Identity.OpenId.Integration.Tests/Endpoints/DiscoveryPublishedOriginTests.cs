@@ -15,10 +15,10 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 /// <c>Host</c> header of the request that asked for them.
 /// </summary>
 /// <remarks>
-/// Every URL in the discovery document tells a client where to send credentials. If the caller's <c>Host</c> chose
-/// that destination, a request carrying a foreign host would yield a document whose <c>issuer</c> is correct while its
-/// <c>token_endpoint</c> points elsewhere — and a conforming client would post its client secret and authorization
-/// code there.
+/// Every URL in the discovery document tells a client where to send credentials. If the caller's <c>Host</c> chose that
+/// destination, a request carrying a foreign host would yield a document whose <c>issuer</c> is correct while its
+/// <c>token_endpoint</c> points elsewhere — and a conforming client would post its client secret and authorization code
+/// there.
 /// </remarks>
 public class DiscoveryPublishedOriginTests(HostApplicationFactory factory)
     : IClassFixture<HostApplicationFactory>
@@ -67,8 +67,8 @@ public class DiscoveryPublishedOriginTests(HostApplicationFactory factory)
 
         Assert.Equal(ConfiguredIssuer, root.GetProperty("issuer").GetString());
 
-        // The issuer alone is not the property that matters: a correct issuer beside an attacker-hosted token
-        // endpoint is the dangerous shape, because that is the URL the client actually posts credentials to.
+        // The issuer alone is not the property that matters: a correct issuer beside an attacker-hosted token endpoint
+        // is the dangerous shape, because that is the URL the client actually posts credentials to.
         foreach (var endpointName in CredentialBearingEndpoints)
         {
             Assert.True(

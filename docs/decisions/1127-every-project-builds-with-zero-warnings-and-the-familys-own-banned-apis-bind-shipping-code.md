@@ -67,6 +67,16 @@ binds the projects that ship.**
    tracked public surface. The null-forgiving operator ban is
    [project-template ADR-0118](project-template/0118-the-null-forgiving-operator-is-banned-outside-tests.md)'s, and it
    exempts `*.Tests` projects.
+9. **`NCode.Registration.Analyzers` runs in every project.** `Directory.Packages.props` references it as a
+   `GlobalPackageReference` at the version of `NCode.Registration`, so every compilation that sees `NCode.Registration`,
+   directly or through another project, reports its registration smells, `NCR0001` to `NCR0010`, and the gate makes each
+   an error. A registration that a `TryAddEnumerable…` call of `NCode.Registration` makes is written as that call, such
+   as `TryAddEnumerableKeyedSingleton<TService, TImplementation>(key)`, since `NCID0006` hoists a hand-built descriptor
+   into a local, where `NCR0003` and `NCR0004` can't see it
+   ([ADR-1522](1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md)).
+   An options type composed from several sections suppresses `NCR0002` at its one registration, with a tight
+   `#pragma warning disable` and `restore` pair and its reason
+   ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
 
 ## Options considered
 

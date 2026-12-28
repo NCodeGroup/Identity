@@ -283,6 +283,9 @@ NCode.Identity.Secrets.Persistence.SharedSecretRequest.EntropyBits.init -> void
 NCode.Identity.Secrets.Persistence.SecretOrigins
 const NCode.Identity.Secrets.Persistence.SecretOrigins.Generated = "generated" -> string!
 const NCode.Identity.Secrets.Persistence.SecretOrigins.Supplied = "supplied" -> string!
+NCode.Identity.Secrets.Persistence.SecretManagers
+const NCode.Identity.Secrets.Persistence.SecretManagers.KeyRollover = "key_rollover" -> string!
+const NCode.Identity.Secrets.Persistence.SecretManagers.TenantKeyRollover = "tenant_key_rollover" -> string!
 const NCode.Identity.Secrets.Persistence.SecretMaxLengths.Origin = 100 -> int
 const NCode.Identity.Secrets.Persistence.SecretMaxLengths.ManagedBy = 100 -> int
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret.Origin.get -> string!

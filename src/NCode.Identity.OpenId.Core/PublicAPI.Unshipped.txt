@@ -121,8 +121,6 @@ NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEvent.WriteAuditDetails(System.
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEventNames
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyChanges
-NCode.Identity.OpenId.Tenants.Keys.SecretManagers
-const NCode.Identity.OpenId.Tenants.Keys.SecretManagers.TenantKeyRollover = "tenant_key_rollover" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEventNames.Prefix = "tenant.key" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons.CustodyChanged = "custody_changed" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons.Expired = "expired" -> string!
@@ -142,6 +140,7 @@ static NCode.Identity.OpenId.Tenants.Keys.TenantKeyAuditEventNames.For(string! c
 const NCode.Identity.OpenId.SecretProtection.MasterKeyChangeNotification.TopicName = "master-key-changed" -> string!
 NCode.Identity.OpenId.SecretProtection.MasterKeyChangeNotification
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons.Compromised = "compromised" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChangeReasons.Rotated = "rotated" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyChanges.Revoked = "revoked" -> string!
 NCode.Identity.OpenId.Coordination.IChangeNotificationHandler
 NCode.Identity.OpenId.Coordination.IChangeNotificationHandler.HandleAsync(string! message, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

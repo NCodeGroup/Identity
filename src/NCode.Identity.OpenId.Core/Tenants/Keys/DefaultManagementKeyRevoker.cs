@@ -284,6 +284,7 @@ internal sealed class DefaultManagementKeyRevoker(
             RetiresWhen = retiresWhen,
             ExpiresWhen = retiresWhen + lifetimes.RetirementGrace,
             Reason = TenantKeyChangeReasons.Compromised,
+            ManagedBy = SecretManagers.TenantKeyRollover,
         };
     }
 

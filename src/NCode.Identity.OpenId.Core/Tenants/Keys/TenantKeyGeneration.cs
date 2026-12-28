@@ -1,6 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Identity.Secrets.Persistence;
+using NCode.Identity.Secrets.Persistence.DataContracts;
+
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
@@ -34,4 +37,10 @@ internal readonly record struct TenantKeyGeneration
     /// Gets why the key is generated: one of the values in <see cref="TenantKeyChangeReasons"/>.
     /// </summary>
     public required string Reason { get; init; }
+
+    /// <summary>
+    /// Gets the component that manages the generated key's lifecycle: one of the values in <see cref="SecretManagers"/>,
+    /// written to <see cref="PersistedSecret.ManagedBy"/>.
+    /// </summary>
+    public required string ManagedBy { get; init; }
 }

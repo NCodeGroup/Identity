@@ -61,6 +61,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
                 RetiresWhen = Now.AddDays(92),
                 ExpiresWhen = Now.AddDays(99),
                 Reason = TenantKeyChangeReasons.Successor,
+                ManagedBy = SecretManagers.TenantKeyRollover,
             }
         );
         var requests = SetupGeneration();
@@ -99,6 +100,26 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(generated.ActivatesWhen, auditEvent.ActivatesWhen);
         Assert.Equal(generated.RetiresWhen, auditEvent.RetiresWhen);
         Assert.Equal(generated.ExpiresWhen, auditEvent.ExpiresWhen);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenTheGenerationNamesKeyRollover_GeneratesTheKeyWithThatManager()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateGeneration() with { ManagedBy = SecretManagers.KeyRollover });
+        var requests = SetupGeneration();
+        SetupAddSecret();
+
+        await Rollover.ApplyAsync(
+            MockTenantStore.Object,
+            TenantId,
+            [],
+            plan,
+            CancellationToken.None
+        );
+
+        var request = Assert.Single(requests);
+        Assert.Equal(SecretManagers.KeyRollover, request.ManagedBy);
     }
 
     [Fact]
@@ -503,6 +524,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
             RetiresWhen = Now.AddDays(90),
             ExpiresWhen = Now.AddDays(97),
             Reason = TenantKeyChangeReasons.NoActiveKey,
+            ManagedBy = SecretManagers.TenantKeyRollover,
         };
 
     private static TenantKeyGeneration CreateRemoteGeneration() =>

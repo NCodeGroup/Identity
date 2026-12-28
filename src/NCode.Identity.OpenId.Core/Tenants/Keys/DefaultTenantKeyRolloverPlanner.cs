@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Options;
+using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Settings;
 
@@ -66,6 +67,7 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
             RetiresWhen = retiresWhen,
             ExpiresWhen = retiresWhen + lifetimes.RetirementGrace,
             Reason = reason,
+            ManagedBy = SecretManagers.TenantKeyRollover,
         };
 
     // A key the rollover provisioned for the algorithm signs nothing the tenant's settings permit, so it retires now

@@ -15,15 +15,15 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Provides the default implementation of <see cref="ITenantKeyRollover"/>. A generated key is protected under the
-/// tenant's master key, which is loaded only when a local key is generated, and carries the rollover as the manager of
-/// its lifecycle; a key whose specification names a remote key provider is created in that provider's key management
-/// service instead, and no master key is loaded for it. An activated, retired or extended key keeps its material and
-/// changes only the instants of its lifecycle, which stay in order or the change is refused; a removed key leaves the
-/// store and is reported in the result, and the rollover destroys nothing. Each change to a key is applied to the key
-/// as the changes before it left it, so a plan that activates and extends one key keeps both. Every change is described
-/// by a <see cref="TenantKeyAuditEvent"/> with the <c>system</c> actor, because the server made it on its own, which
-/// the caller publishes once its unit of work has committed; the audit event is the one record of the change, so
-/// nothing is logged for a change the commit may yet discard.
+/// tenant's master key, which is loaded only when a local key is generated, and carries the manager its generation
+/// names as the manager of its lifecycle; a key whose specification names a remote key provider is created in that
+/// provider's key management service instead, and no master key is loaded for it. An activated, retired or extended
+/// key keeps its material and changes only the instants of its lifecycle, which stay in order or the change is
+/// refused; a removed key leaves the store and is reported in the result, and the rollover destroys nothing. Each
+/// change to a key is applied to the key as the changes before it left it, so a plan that activates and extends one
+/// key keeps both. Every change is described by a <see cref="TenantKeyAuditEvent"/> with the <c>system</c> actor,
+/// because the server made it on its own, which the caller publishes once its unit of work has committed; the audit
+/// event is the one record of the change, so nothing is logged for a change the commit may yet discard.
 /// </summary>
 // See ADR-1404.
 internal sealed class DefaultTenantKeyRollover(
@@ -214,7 +214,7 @@ internal sealed class DefaultTenantKeyRollover(
             ActivatesWhen = generation.ActivatesWhen,
             RetiresWhen = generation.RetiresWhen,
             ExpiresWhen = generation.ExpiresWhen,
-            ManagedBy = SecretManagers.TenantKeyRollover,
+            ManagedBy = generation.ManagedBy,
         };
         return await SecretGenerator.GenerateRemoteSecretAsync(request, cancellationToken);
     }
@@ -241,7 +241,7 @@ internal sealed class DefaultTenantKeyRollover(
             ActivatesWhen = generation.ActivatesWhen,
             RetiresWhen = generation.RetiresWhen,
             ExpiresWhen = generation.ExpiresWhen,
-            ManagedBy = SecretManagers.TenantKeyRollover,
+            ManagedBy = generation.ManagedBy,
         };
         using var generated = SecretGenerator.GenerateSecret(protector, request);
         return generated.Secret;

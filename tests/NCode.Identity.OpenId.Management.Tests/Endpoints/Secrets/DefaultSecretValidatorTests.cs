@@ -510,7 +510,7 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
         Assert.Equal(
-            "automaticRollover applies only to an asymmetric key bound to an algorithm.",
+            "automaticRollover applies only to an asymmetric key bound to an algorithm and a use.",
             error.Detail
         );
     }
@@ -532,7 +532,30 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
         Assert.Equal(
-            "automaticRollover applies only to an asymmetric key bound to an algorithm.",
+            "automaticRollover applies only to an asymmetric key bound to an algorithm and a use.",
+            error.Detail
+        );
+    }
+
+    [Fact]
+    public void ValidateCreate_WhenAutomaticRolloverNamesNoUse_ReturnsInvalid()
+    {
+        var request = new CreateSecretRequest
+        {
+            SecretType = "ecc",
+            KeySizeBits = 256,
+            Curve = "P-256",
+            Algorithm = "ES256",
+            ExpiresWhen = CreatedWhen.AddYears(1),
+            AutomaticRollover = true,
+        };
+
+        var error = CreateError(request);
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "automaticRollover applies only to an asymmetric key bound to an algorithm and a use.",
             error.Detail
         );
     }
@@ -546,6 +569,7 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
             KeySizeBits = 256,
             Curve = "P-256",
             Algorithm = "ES256",
+            Use = "sig",
             ExpiresWhen = CreatedWhen.AddYears(1),
             AutomaticRollover = true,
         };

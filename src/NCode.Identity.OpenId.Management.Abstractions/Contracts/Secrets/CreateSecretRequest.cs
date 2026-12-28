@@ -66,7 +66,7 @@ public sealed class CreateSecretRequest
 
     /// <summary>
     /// Gets a value indicating whether the key rolls over as itself: a successor like it is generated ahead of its
-    /// retirement. Only an asymmetric key bound to an algorithm opts in.
+    /// retirement. Only an asymmetric key bound to an algorithm and a use opts in.
     /// </summary>
     public bool AutomaticRollover { get; init; }
 }

@@ -119,10 +119,13 @@ internal sealed class DefaultSecretValidator(
             );
         }
 
-        if (request.AutomaticRollover && (!descriptor.IsAsymmetric || request.Algorithm is null))
+        if (
+            request.AutomaticRollover
+            && (!descriptor.IsAsymmetric || request.Algorithm is null || request.Use is null)
+        )
         {
             return Invalid(
-                "automaticRollover applies only to an asymmetric key bound to an algorithm."
+                "automaticRollover applies only to an asymmetric key bound to an algorithm and a use."
             );
         }
 

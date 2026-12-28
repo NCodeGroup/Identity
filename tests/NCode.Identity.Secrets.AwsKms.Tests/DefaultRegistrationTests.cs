@@ -88,11 +88,14 @@ public class DefaultRegistrationTests : BaseTests
         serviceCollection.AddSingleton(CreateStrictMock<IJoseSerializer>().Object);
         serviceCollection.AddSingleton(CreateStrictMock<IJsonWebKeyProjectionCatalog>().Object);
         serviceCollection.AddSingleton(CreateStrictMock<IAlgorithmCollectionProvider>().Object);
+        // The server's AddSecretProtection binds these two settings; this test sets them as it would.
         serviceCollection
             .AddOptions<SecretProtectionOptions>()
             .Configure(options =>
-                configuration.GetSection(SecretProtectionOptions.DefaultSectionName).Bind(options)
-            );
+            {
+                options.RootKeyProvider = KeyWrapperNames.AwsKms;
+                options.OwnerRootKeys.Providers = [KeyWrapperNames.AwsKms];
+            });
 
         await using var provider = serviceCollection.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }

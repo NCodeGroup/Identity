@@ -95,6 +95,64 @@ describe('SecretFormDialog', () => {
       use: '',
       algorithm: '',
       custody: '',
+      automaticRollover: false,
+      expiresWhen: '2027-01-01T00:00',
+    });
+  });
+
+  it('offers no automatic rollover unless the owner can opt in', () => {
+    render(
+      <SecretFormDialog
+        open
+        secretTypes={secretTypes}
+        algorithms={algorithms}
+        initialValues={{ ...initial, secretType: 'rsa', algorithm: 'RS256' }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
+  });
+
+  it('offers no automatic rollover while no algorithm is chosen', () => {
+    render(
+      <SecretFormDialog
+        open
+        offersAutomaticRollover
+        secretTypes={secretTypes}
+        algorithms={algorithms}
+        initialValues={{ ...initial, secretType: 'rsa' }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
+  });
+
+  it('submits the automatic rollover once it is ticked for a chosen algorithm', () => {
+    const onSubmit = vi.fn();
+    render(
+      <SecretFormDialog
+        open
+        offersAutomaticRollover
+        secretTypes={secretTypes}
+        algorithms={algorithms}
+        initialValues={{ ...initial, secretType: 'rsa', keySizeBits: 2048 }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByTestId('secret-algorithm'), { target: { value: 'RS256' } });
+    fireEvent.click(screen.getByTestId('secret-automatic-rollover'));
+    fireEvent.click(screen.getByTestId('secret-form-submit'));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+      secretType: 'rsa',
+      keySizeBits: 2048,
+      curve: '',
+      use: 'sig',
+      algorithm: 'RS256',
+      custody: '',
+      automaticRollover: true,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -135,6 +193,7 @@ describe('SecretFormDialog', () => {
       use: 'enc',
       algorithm: 'RSA-OAEP',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-06-01T08:30',
     });
   });
@@ -265,6 +324,7 @@ describe('SecretFormDialog', () => {
       use: 'sig',
       algorithm: 'ES384',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -501,6 +561,7 @@ describe('SecretFormDialog', () => {
       use: 'enc',
       algorithm: 'ECDH-ES',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -552,6 +613,7 @@ describe('SecretFormDialog', () => {
       use: 'sig',
       algorithm: 'EdDSA',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -628,6 +690,7 @@ describe('SecretFormDialog', () => {
       use: '',
       algorithm: '',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -674,6 +737,7 @@ describe('SecretFormDialog', () => {
       use: '',
       algorithm: '',
       custody: '',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -950,6 +1014,7 @@ describe('SecretFormDialog', () => {
       use: 'sig',
       algorithm: 'ES256',
       custody: 'aws-kms',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -980,6 +1045,7 @@ describe('SecretFormDialog', () => {
       use: 'enc',
       algorithm: 'RSA-OAEP-256',
       custody: 'aws-kms',
+      automaticRollover: false,
       expiresWhen: '2027-01-01T00:00',
     });
   });
@@ -1020,6 +1086,7 @@ describe('SecretFormDialog', () => {
       use: 'sig',
       algorithm: 'PS256',
       custody: 'gcp-kms',
+      automaticRollover: false,
       expiresWhen: '2027-06-01T08:30',
     });
   });

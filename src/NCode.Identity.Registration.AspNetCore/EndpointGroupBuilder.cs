@@ -31,8 +31,7 @@ internal sealed class EndpointGroupBuilder(IServiceBuilder serviceBuilder, strin
     >()
         where T : class, IEndpointProvider
     {
-        var descriptor = ServiceDescriptor.KeyedSingleton<IEndpointProvider, T>(groupName);
-        ServiceCollection.TryAddEnumerable(descriptor);
+        ServiceCollection.TryAddEnumerableKeyedSingleton<IEndpointProvider, T>(groupName);
     }
 
     /// <inheritdoc />

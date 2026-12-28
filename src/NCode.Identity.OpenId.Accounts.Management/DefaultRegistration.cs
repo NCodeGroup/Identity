@@ -49,20 +49,18 @@ public static class DefaultRegistration
 
             // Attach the endpoint to the existing tenant-plane group by registering it keyed under the group's name
             // (ADR-1086); the management route tree resolves keyed providers per group when it maps routes.
-            var endpointDescriptor = ServiceDescriptor.KeyedSingleton<
+            serviceCollection.TryAddEnumerableKeyedSingleton<
                 IEndpointProvider,
                 LocalAccountApiEndpointHandler
             >(ManagementEndpointGroups.Tenant);
-            serviceCollection.TryAddEnumerable(endpointDescriptor);
 
             // The platform routes name no tenant, so the root group serves them; the handler is shared with the tenant
             // routes.
             serviceCollection.TryAddSingleton<LocalAccountApiEndpointHandler>();
-            var platformEndpointDescriptor = ServiceDescriptor.KeyedSingleton<
+            serviceCollection.TryAddEnumerableKeyedSingleton<
                 IEndpointProvider,
                 PlatformLocalAccountEndpointProvider
             >(ManagementEndpointGroups.Root);
-            serviceCollection.TryAddEnumerable(platformEndpointDescriptor);
 
             serviceCollection.TryAddSingleton<
                 ILocalAccountValidator,

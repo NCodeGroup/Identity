@@ -10,10 +10,10 @@
 The family targets `net10.0`, the LTS release. A host runs on the `Microsoft.AspNetCore.App` 10 shared framework, which
 carries the Microsoft.Extensions assemblies of the 10.0 release. Microsoft.Extensions 11.0 packages carry a `net10.0`
 asset, while ASP.NET Core 11 and EF Core 11 packages target `net11.0` alone. A package above the shared framework's
-version wins over it and ships app-local, so the app runs one band's assemblies beside another's, a combination
-neither release tests, outside the runtime's servicing. A dependency's floor sets the version for every project that
-references it, so a dependency release built against a higher band lifts its band packages onto that band in every host
-that takes it; Dependabot's major group proposes the next band.
+version wins over it and ships app-local, so the app runs one band's assemblies beside another's, a combination neither
+release tests, outside the runtime's servicing. A dependency's floor sets the version for every project that references
+it, so a dependency release built against a higher band lifts its band packages onto that band in every host that takes
+it; Dependabot's major group proposes the next band.
 
 ## Decision
 

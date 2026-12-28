@@ -6,12 +6,11 @@
 
 ## Context
 
-An asymmetric secret has two halves. The private half is sensitive and never crosses the API boundary: every secret
-read path is metadata-only
-([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)). The public half is publishable,
-and the server already hands tenant signing keys to relying parties through the JWKS endpoint (RFC 7517). An operator
-inspecting or wiring up a key in an admin UI still needs one secret's public key to paste into a verifier, pin in a
-relying party or compare with a published JWKS entry.
+An asymmetric secret has two halves. The private half is sensitive and never crosses the API boundary: every secret read
+path is metadata-only ([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)). The
+public half is publishable, and the server already hands tenant signing keys to relying parties through the JWKS
+endpoint (RFC 7517). An operator inspecting or wiring up a key in an admin UI still needs one secret's public key to
+paste into a verifier, pin in a relying party or compare with a published JWKS entry.
 
 The forces in tension:
 
@@ -25,8 +24,7 @@ The forces in tension:
   ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),
   so a read of public data would load the owner's master keys, possibly reach the key management service, and hold
   private key material in memory.
-- The server already has one source of truth for turning a key into a public JWK: the key type's JSON Web Key
-  projection
+- The server already has one source of truth for turning a key into a public JWK: the key type's JSON Web Key projection
   ([NCodeGroup/Jose ADR-1592](https://github.com/NCodeGroup/Jose/blob/v0.9.0/docs/decisions/1592-the-key-model-is-the-product-ncode-secrets-in-a-repository-of-its-own-and-a-keys-json-web-key-form-is-ncode-joses.md)).
   A second serializer would drift from it in curve names and member encoding.
 
@@ -56,8 +54,8 @@ sub-resource of the secret that answers both JWK and PEM.**
 - `ISecretSerializer.DeserializePublicSecret` reads the public half of any secret that has one: its own material when
   the encoding is public, otherwise `PublicKey` read as `spki`. It throws `InvalidOperationException` when there is
   none.
-- `ISecretPublicKeyConverter.Convert(PersistedSecret)` needs no `ISecretProtector`, so a public read loads no master key,
-  reaches no key management service and holds no private material.
+- `ISecretPublicKeyConverter.Convert(PersistedSecret)` needs no `ISecretProtector`, so a public read loads no master
+  key, reaches no key management service and holds no private material.
 
 ### The endpoint
 
@@ -100,8 +98,8 @@ creation keeps its protector only to generate the client secret.
 
 ## Consequences
 
-- No public-key read, on any owner or in the registration response, acquires a protector or touches private key material.
-  The private-material invariant and the one-time symmetric reveal of
+- No public-key read, on any owner or in the registration response, acquires a protector or touches private key
+  material. The private-material invariant and the one-time symmetric reveal of
   [ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) hold.
 - An operator reads any asymmetric secret's public key as JWK for tooling and PEM for copy-paste.
 - The management JWK and the JWKS endpoint share the projection's export, so a new asymmetric key type lights up both
@@ -121,6 +119,6 @@ creation keeps its protector only to generate the client secret.
   key hierarchy a derive-on-read path would load.
 - [NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md):
   the descriptor seam that exports the public key.
-- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md): the remote
-  key whose service supplies its public key.
+- [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md): the remote key
+  whose service supplies its public key.
 - RFC 7517 (JSON Web Key), RFC 7468 (PEM), RFC 7591 and RFC 7592 (dynamic client registration).

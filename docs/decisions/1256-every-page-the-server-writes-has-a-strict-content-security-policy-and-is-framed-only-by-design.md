@@ -37,13 +37,15 @@ they are secured:
 and forbids framing, and lists only the sources it needs. Only the `check_session_iframe` may be framed by any origin,
 and the `form_post` response only by its client's origin.**
 
-1. **One model and one writer live in `NCode.Identity.AspNetCore`.** The foundation package
-   `NCode.Identity.AspNetCore` (namespace `NCode.Identity.AspNetCore`) holds the model and the writer, and every
-   package that writes a page references it ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)):
+1. **One model and one writer live in `NCode.Identity.AspNetCore`.** The foundation package `NCode.Identity.AspNetCore`
+   (namespace `NCode.Identity.AspNetCore`) holds the model and the writer, and every package that writes a page
+   references it
+   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)):
    - `ContentSecurityPolicyDirectives` names the known directives.
    - `ContentSecurityPolicySources` provides `None`, `Self`, `StrictDynamic`, `Nonce()`, `Sha256()`, `Origin()` and
      `CreateNonce()`. `Sha256()` hashes the UTF-8 bytes of a script with `SecureEncoding.UTF8`, so the hash matches the
-     script the browser runs ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)).
+     script the browser runs
+     ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)).
    - `ContentSecurityPolicyDirective` is a validated name plus its sources. A name is `[a-z0-9-]+`, and a source is one
      or more characters from `!` to `~` except `;` and `,` (the CSP Level 3 grammar), so no value can start another
      directive; the constructor throws `ArgumentException` for a name or a source outside the grammar.
@@ -99,10 +101,10 @@ and the `form_post` response only by its client's origin.**
    get no policy. A `text/html` write that does not call `SetHtmlPageSecurity` is a defect.
 5. **`form-action` is omitted where a submission can reach a client.** Only the interactive pages and the `form_post`
    response set `AllowsAnyFormAction`. Chrome and Safari check `form-action` against every redirect that follows a
-   submission (MDN; w3c/webappsec-csp#8). A login, consent or logout post redirects through the continue endpoint to
-   the client's `redirect_uri` and then wherever the client redirects, and the `form_post` page posts to the client,
-   which redirects anywhere. Those targets cannot be listed. A page with no form gets `form-action 'none'`. HTML
-   encoding of every rendered value, nonce-only scripts and `base-uri` keep an injected form out.
+   submission (MDN; w3c/webappsec-csp#8). A login, consent or logout post redirects through the continue endpoint to the
+   client's `redirect_uri` and then wherever the client redirects, and the `form_post` page posts to the client, which
+   redirects anywhere. Those targets cannot be listed. A page with no form gets `form-action 'none'`. HTML encoding of
+   every rendered value, nonce-only scripts and `base-uri` keep an injected form out.
 6. **The bundle carries the page's nonce.** `@ncodegroup/identity-vite-config`'s `defineBackendServedSurfaceConfig` sets
    Vite's `html.cspNonce` to `CSP_NONCE_PLACEHOLDER`, which is `__NCODE_CSP_NONCE__`, so the build writes
    `nonce="__NCODE_CSP_NONCE__"` on its module script, its modulepreload links and its stylesheet link, and a
@@ -139,11 +141,11 @@ and the `form_post` response only by its client's origin.**
 - **One middleware that stamps every `text/html` response.** Rejected: the pages need different policies, and one
   middleware would write the same policy on every HTML response. A page that states its own policy is read next to the
   markup that the policy describes.
-- **`script-src 'self'` with `style-src 'unsafe-inline'`.** Rejected: `'unsafe-inline'` admits every injected style,
-  and a policy that allows scripts by origin admits any script that the origin serves. A nonce on the bundle's scripts
-  and on emotion's styles admits exactly what the response carries.
-- **A `form-action` that lists the redirect targets.** Rejected (decision 5): the targets are the clients' redirect
-  URIs and wherever those redirect, which the server does not know.
+- **`script-src 'self'` with `style-src 'unsafe-inline'`.** Rejected: `'unsafe-inline'` admits every injected style, and
+  a policy that allows scripts by origin admits any script that the origin serves. A nonce on the bundle's scripts and
+  on emotion's styles admits exactly what the response carries.
+- **A `form-action` that lists the redirect targets.** Rejected (decision 5): the targets are the clients' redirect URIs
+  and wherever those redirect, which the server does not know.
 - **`Cross-Origin-Opener-Policy`.** Rejected (decision 7): it breaks the opener relationship of a pop-up sign-in.
 - **`Referrer-Policy: no-referrer`.** Rejected (decision 3): both policies send no referrer cross-origin, and
   `no-referrer` makes a same-origin form or fetch POST send `Origin: null`.
@@ -153,8 +155,9 @@ and the `form_post` response only by its client's origin.**
 - **The model in an Abstractions package.** Rejected: an `*.Abstractions` package holds contracts and data only (issue
   [#513](https://github.com/NCodeGroup/Identity/issues/513)), and these types hold logic.
 - **The model in an implementation package.** Rejected: `NCode.Identity.OpenId.Authentication.Interactive` also writes
-  pages, and [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) forbids an
-  implementation package to reference another.
+  pages, and
+  [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  forbids an implementation package to reference another.
 - **`Encoding.UTF8` for the script hash.** Rejected: it breaks the strict-encoding rule
   ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md))
   for a hash that must match the script the browser runs.
@@ -182,8 +185,8 @@ and the `form_post` response only by its client's origin.**
 
 ## References
 
-- RFC 9700 §4.16, clickjacking; Content Security Policy Level 3; Session Management 1.0; Front-Channel Logout 1.0;
-  FAPI 2.0 Security Profile §5.3.2.1.
+- RFC 9700 §4.16, clickjacking; Content Security Policy Level 3; Session Management 1.0; Front-Channel Logout 1.0; FAPI
+  2.0 Security Profile §5.3.2.1.
 - MDN, the `form-action` directive; <https://github.com/w3c/webappsec-csp/issues/8>; Vite `html.cspNonce`.
 - [project-template ADR-0121](project-template/0121-html-pages-have-a-strict-content-security-policy.md)
 - Code: `src/NCode.Identity.AspNetCore/` (`HtmlPageSecurityPolicy.cs`, `HtmlPageSecurityResponseExtensions.cs`,

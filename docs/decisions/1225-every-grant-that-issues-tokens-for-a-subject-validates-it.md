@@ -6,11 +6,11 @@
 
 ## Context
 
-A disabled or deleted account is refused wherever `ValidateSubjectAuthenticationCommand` is sent. The end user's standing is its own check,
-which every subject validation includes
-([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)). Every grant that
-issues tokens for an end user must therefore send the command: the authorization-code, refresh-token and password
-grants, and the device-code grant
+A disabled or deleted account is refused wherever `ValidateSubjectAuthenticationCommand` is sent. The end user's
+standing is its own check, which every subject validation includes
+([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)). Every
+grant that issues tokens for an end user must therefore send the command: the authorization-code, refresh-token and
+password grants, and the device-code grant
 ([ADR-1059](1059-the-device-authorization-grant-is-a-pending-request-in-the-grant-store-approved-out-of-band.md)), the
 CIBA grant ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) and token
 exchange ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
@@ -38,8 +38,8 @@ that client.**
    `DefaultValidateTokenExchangeGrantHandler`.
 2. **One helper validates the subject of every token grant.** `TokenGrantSubjectValidation.ValidateAsync` in
    `NCode.Identity.OpenId.Authentication.Endpoints.Token` takes the context, the client, the request, the
-   `SubjectAuthentication` and the cancellation token, sends the command and throws the refusal (`access_denied`,
-   status `400`). An approved device or CIBA payload with no `SubjectAuthentication` is `invalid_grant`.
+   `SubjectAuthentication` and the cancellation token, sends the command and throws the refusal (`access_denied`, status
+   `400`). An approved device or CIBA payload with no `SubjectAuthentication` is `invalid_grant`.
 3. **A refused request leaves the credential unspent.** The device-code and CIBA grants validate before
    `ConsumeOnceOrDefault`, so a credential is spent only after every check has passed
    ([ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
@@ -48,8 +48,8 @@ that client.**
    ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)).
 4. **A credential is redeemed only by the client it was issued to.** A device code and an `auth_req_id` that another
    client presents are `invalid_grant` ("The provided device code was issued to a different client." and "The provided
-   auth_req_id was issued to a different client."). The check follows the lookup of the grant, before the expiry,
-   status and poll checks (RFC 8628 §3.4, CIBA Core §11).
+   auth_req_id was issued to a different client."). The check follows the lookup of the grant, before the expiry, status
+   and poll checks (RFC 8628 §3.4, CIBA Core §11).
 5. **A CIBA approval validates the approving subject.** `DefaultCibaRequestService.ApproveAsync` validates the subject
    before it records the approval, for every delivery mode, because push delivery issues tokens at the approval. A
    refused subject denies the request (`DenyAsync`) and `ApproveAsync` returns `false`.
@@ -61,8 +61,7 @@ that client.**
    `AuthenticationProperties` of the subject (`OpenIdConstants.AuthenticationPropertyItems.TenantId`), because the
    subject token was validated as a token of this tenant and an ID token carries no `tid`. The actor is not validated as
    a subject: it is named in `act` and is not the subject the tokens are issued for, and `IIssuedTokenValidator`
-   validated its token. The allowed identity providers of the exchanging client apply to the `idp` of the subject
-   token.
+   validated its token. The allowed identity providers of the exchanging client apply to the `idp` of the subject token.
 8. **The device verification endpoint checks the session of its cookie.** On the cookie path of
    `AuthenticateSubjectCommand`, `DefaultAuthenticateSubjectHandler` validates the `sid` of the cookie with
    `ISessionService.ValidateAndTouchAsync`. A `false` result returns `Undefined()`, so the endpoint challenges for a new
@@ -93,20 +92,26 @@ that client.**
 - A CIBA approval callback passes a subject that carries its tenant and is authenticated, as a token request requires.
 - A denied CIBA request is delivered to a ping or push client
   ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)).
-- A device code or `auth_req_id` that another client presents is `invalid_grant`, and `DefaultAuthenticateSubjectHandler`
-  depends on `ISessionService`.
+- A device code or `auth_req_id` that another client presents is `invalid_grant`, and
+  `DefaultAuthenticateSubjectHandler` depends on `ISessionService`.
 - A grant that issues tokens for an end user, including one that another package registers, sends
   `ValidateSubjectAuthenticationCommand`; the grants of this package send it through
   `TokenGrantSubjectValidation.ValidateAsync`.
 
 ## References
 
-- [ADR-1059](1059-the-device-authorization-grant-is-a-pending-request-in-the-grant-store-approved-out-of-band.md) — the device authorization grant and its verification endpoint.
-- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md) — the CIBA grant and its delivery modes.
-- [ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md) — token exchange.
-- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the replay of an authorization code, which is why that grant spends its code first.
-- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md) — a credential is spent after every check has passed.
-- [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the account check that every grant shares; the end user's standing, which every subject validation includes.
+- [ADR-1059](1059-the-device-authorization-grant-is-a-pending-request-in-the-grant-store-approved-out-of-band.md) — the
+  device authorization grant and its verification endpoint.
+- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md) — the CIBA grant and
+  its delivery modes.
+- [ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md) — token
+  exchange.
+- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the
+  replay of an authorization code, which is why that grant spends its code first.
+- [ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)
+  — a credential is spent after every check has passed.
+- [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) — the
+  account check that every grant shares; the end user's standing, which every subject validation includes.
 - [RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628) §3.4–3.5 — the device access token request and response.
 - OpenID Connect CIBA Core 1.0 §10–11 — the token delivery modes and the token request:
   <https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html>

@@ -14,10 +14,10 @@ NCode Group holds `@ncodegroup`.
 
 [`NCodeGroup/identity-platform`](https://github.com/NCodeGroup/identity-platform) holds the hosted platform's
 infrastructure as code in a public repository of its own
-([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)). It is made from the same project template as
-this repository. The template makes each repository the home of its own decisions
-([project-template ADR-0010](project-template/0010-a-change-consumers-can-observe-is-decided-before-it-is-built.md))
-and pending work ([project-template ADR-0007](project-template/0007-pending-work-is-tracked-as-issues.md)), and its
+([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)). It is made
+from the same project template as this repository. The template makes each repository the home of its own decisions
+([project-template ADR-0010](project-template/0010-a-change-consumers-can-observe-is-decided-before-it-is-built.md)) and
+pending work ([project-template ADR-0007](project-template/0007-pending-work-is-tracked-as-issues.md)), and its
 merge-method record rules out squash merges
 ([project-template ADR-0013](project-template/0013-pull-requests-merge-with-a-merge-commit-or-by-rebasing.md)). The
 platform's decisions build on the product's and cite them, and its work is planned beside the product's.
@@ -54,8 +54,8 @@ platform.** Anything in the private repository that a self-hoster would want bel
 5. **Merge method.** `identity-platform`'s `main` takes only squash merges with linear history, for the reasons this
    repository squash-merges
    ([ADR-1261](1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)):
-   the pull request's conventional-commit title and description become the one commit, and agent attribution is
-   avoided in both ([project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md)).
+   the pull request's conventional-commit title and description become the one commit, and agent attribution is avoided
+   in both ([project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md)).
 6. **The managed offering.** `identity-cloud` keeps its private decisions and issues itself. A decision about a public
    contract it relies on is recorded in `Identity`, so a proprietary part consumes only `Identity`'s public contracts.
 7. **Naming.**
@@ -88,9 +88,11 @@ platform.** Anything in the private repository that a self-hoster would want bel
 ## Options considered
 
 - **A library-only repository, with the chart and images in `identity-platform`.** Rejected: every host configuration
-  change would span two repositories ([ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
+  change would span two repositories
+  ([ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
 - **One private repository for the managed offering.** Rejected: self-hosters need the components, and
-  [ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) makes the infrastructure public.
+  [ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) makes the
+  infrastructure public.
 - **Separate repositories for the packages and the frontend at the first stable release.** Rejected: the packages
   version in lockstep from one `version.json`, and the console image builds `frontend/`.
 - **Repository names that repeat the organization, such as `NCodeGroup/ncode-identity`.** Rejected: the organization
@@ -109,8 +111,8 @@ platform.** Anything in the private repository that a self-hoster would want bel
 - **Decisions and issues in `identity-platform`, as the template sets out.** Rejected: the platform's decisions build on
   the product's, so most records would link across repositories, and the work would be split across two queues that
   `/triage-issues` and `/run-issues` read separately.
-- **Decisions here and issues in `identity-platform`.** Rejected: every issue would link a record in another
-  repository, and a pull request here could not close the item it completes.
+- **Decisions here and issues in `identity-platform`.** Rejected: every issue would link a record in another repository,
+  and a pull request here could not close the item it completes.
 - **Decisions and issues both in `Identity` (chosen).** One index of decisions and one work queue for the product and
   the platform that hosts it.
 

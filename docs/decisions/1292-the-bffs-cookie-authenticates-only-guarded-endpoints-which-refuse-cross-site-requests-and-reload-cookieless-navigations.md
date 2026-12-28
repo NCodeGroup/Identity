@@ -24,16 +24,15 @@ Three kinds of caller reach the guarded endpoints:
   a custom header. ASP.NET Core's antiforgery token is what those frameworks already emit. An MVC controller or a
   minimal API validates it only when the endpoint opts in, so the guarantee would depend on every page's own opt-in;
 - a browser navigates to a page. A frontend's session cookie is `SameSite=Strict` by default, so the browser withholds
-  it on a top-level navigation that a cross-site page or a redirect chain starts: the return from the identity
-  provider, whose `302` from `/bff/callback` to the return URL arrives without the cookie the callback has just set, and
-  a link that another site offers. A page challenged on such a navigation redirects to login, the provider signs the
-  user in again without a prompt, and the return arrives without the cookie once more, so the browser loops. A signed-in
-  user who follows a link from another site is signed in again, and the session the browser withheld stays behind until
-  it expires.
+  it on a top-level navigation that a cross-site page or a redirect chain starts: the return from the identity provider,
+  whose `302` from `/bff/callback` to the return URL arrives without the cookie the callback has just set, and a link
+  that another site offers. A page challenged on such a navigation redirects to login, the provider signs the user in
+  again without a prompt, and the return arrives without the cookie once more, so the browser loops. A signed-in user
+  who follows a link from another site is signed in again, and the session the browser withheld stays behind until it
+  expires.
 
 Fetch Metadata cannot tell these navigations apart from the others: Chromium labels the return from the provider
-`Sec-Fetch-Site: cross-site` and Firefox labels it `none`, so a rule that keys on `Sec-Fetch-Site` fails in one of
-them.
+`Sec-Fetch-Site: cross-site` and Firefox labels it `none`, so a rule that keys on `Sec-Fetch-Site` fails in one of them.
 
 ## Decision
 
@@ -62,9 +61,9 @@ misordered pipeline fails every such request instead of serving it unguarded.**
 3. **The Fetch Metadata rule.** `Sec-Fetch-Site` absent (an older browser or a non-browser client), `same-origin` or
    `none` passes. `same-site` passes only when `Origin` equals an entry of the selected frontend's `TrustedOrigins`,
    compared ordinally, because a sibling subdomain is same-site and the BFF cannot read the application's CORS decision
-   ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) holds the per-frontend
-   settings). Every other value, or a repeated header, is refused. Startup validation requires each trusted origin to be
-   a bare origin, `https` unless `LocalDevelopment:Enabled` is set.
+   ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)
+   holds the per-frontend settings). Every other value, or a repeated header, is refused. Startup validation requires
+   each trusted origin to be a bare origin, `https` unless `LocalDevelopment:Enabled` is set.
 4. **Pages accept every method.** `GET`, `HEAD`, `OPTIONS` and `TRACE` pass, because a cross-site page cannot make them
    change anything. Any other method needs two checks: the Fetch Metadata rule of decision 3, then
    `IAntiforgery.IsRequestValidAsync` under the session's principal. `UseBff()` makes both, so the guarantee does not
@@ -76,13 +75,13 @@ misordered pipeline fails every such request instead of serving it unguarded.**
    still needs no key ring (design D2).
 6. **Problems.** Every refusal is `application/problem+json` with `type` from `BffProblemTypes`
    (`urn:ncode:identity:bff:<code>`), `title` and `status`, and `Cache-Control: no-store`: a missing or wrong header is
-   `403` `antiforgery_header_missing`, a cross-site request `403` `cross_site_request`, and an invalid token
-   `403` `antiforgery_token_invalid`. Each is audited as `bff.antiforgery.rejected`. A challenge on an API is `401`
+   `403` `antiforgery_header_missing`, a cross-site request `403` `cross_site_request`, and an invalid token `403`
+   `antiforgery_token_invalid`. Each is audited as `bff.antiforgery.rejected`. A challenge on an API is `401`
    `session_required`, and a forbid there is `403` `forbidden`. A challenge on a page redirects to
-   `/bff/login?returnUrl=<path and query>`, with the return URL replaced by `/` unless it is allow-listed. A challenge on
-   an unguarded endpoint throws `InvalidOperationException` that names the markers, because a redirect would loop: the
-   endpoint never sees the session, so the user would come back from login to the same challenge. `SignOutAsync` on the
-   `Bff` scheme requires an API endpoint, whose header and Fetch Metadata checks keep another site from ending the
+   `/bff/login?returnUrl=<path and query>`, with the return URL replaced by `/` unless it is allow-listed. A challenge
+   on an unguarded endpoint throws `InvalidOperationException` that names the markers, because a redirect would loop:
+   the endpoint never sees the session, so the user would come back from login to the same challenge. `SignOutAsync` on
+   the `Bff` scheme requires an API endpoint, whose header and Fetch Metadata checks keep another site from ending the
    session. The `Bff` scheme becomes the default scheme only when none is set.
 7. **The reload page.** A page challenge answers with a same-origin reload page, instead of the login redirect, when all
    of these hold:
@@ -97,8 +96,8 @@ misordered pipeline fails every such request instead of serving it unguarded.**
    The condition covers the provider's return and every cross-site link. Every other page challenge keeps the login
    redirect. A request that carries no Fetch Metadata header is treated as a navigation, and the marker bounds the
    reload.
-8. **The reload page's response.** It is `200` with `Content-Type: text/html; charset=utf-8` and the shared page-security
-   headers that every page the server writes carries
+8. **The reload page's response.** It is `200` with `Content-Type: text/html; charset=utf-8` and the shared
+   page-security headers that every page the server writes carries
    ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)),
    under a policy that lists no resource directive:
    `Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
@@ -113,9 +112,9 @@ misordered pipeline fails every such request instead of serving it unguarded.**
    return from the provider can reload once more. The marker is per frontend, so one frontend's reload does not affect
    another's. The callback's `302`, the session cookie's attributes, the `401` that an API or a hub answers, and a
    frontend whose session cookie is `Lax` keep the plain behavior.
-10. **Store and token failures.** `UseBff()` answers a `BffStoreUnavailableException` from anywhere later in the pipeline
-    with `503` `store_unavailable`, never `401`, so an outage never logs a user out or sends a frontend into a login
-    loop. It answers a `BffTokenUnavailableException` with its status, as `session_required` for `401` and
+10. **Store and token failures.** `UseBff()` answers a `BffStoreUnavailableException` from anywhere later in the
+    pipeline with `503` `store_unavailable`, never `401`, so an outage never logs a user out or sends a frontend into a
+    login loop. It answers a `BffTokenUnavailableException` with its status, as `session_required` for `401` and
     `token_unavailable` otherwise.
 11. **The pipeline fails closed per request.** The host cannot inspect the built pipeline at startup, so the checks run
     on every request instead:
@@ -171,9 +170,10 @@ misordered pipeline fails every such request instead of serving it unguarded.**
 - [Backend-for-frontend design](../backend-for-frontend.md) §5.3, §5.6, §5.7, §5.9, §5.14 and D3
 - [ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md) — the session
   record and its cookie
-- [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md) — the logout
-  form, a page form post
-- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — the frontends
+- [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md) —
+  the logout form, a page form post
+- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — the
+  frontends
 - [ADR-1435](1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md):
   Server-rendered and Blazor hosts use the BFF session through pages, hubs and opt-in packages — pages and hubs
 - [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md) —

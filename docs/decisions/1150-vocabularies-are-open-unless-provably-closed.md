@@ -6,12 +6,13 @@
 
 ## Context
 
-The family exists to be extended easily and without restriction. Its extension points are registrations: a package
-adds a strategy to a collection resolved from DI
-([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)),
-contributes descriptors through `ICollectionDataSource<T>` (settings,
-[ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)), or registers a named implementation (security profiles,
-client-authentication methods, PKCE transformations). The Auth0-parity-plus posture
+The family exists to be extended easily and without restriction. Its extension points are registrations: a package adds
+a strategy to a collection resolved from DI
+([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)), contributes
+descriptors through `ICollectionDataSource<T>` (settings,
+[ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)),
+or registers a named implementation (security profiles, client-authentication methods, PKCE transformations). The
+Auth0-parity-plus posture
 ([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)) asks
 for data-driven, flexible controls, which only holds when a deployment or sibling package can add what the library did
 not foresee.
@@ -33,20 +34,19 @@ relationships in a mask or a chain, closes the behavior and the topology even wh
 1. **An open vocabulary is names plus registrations.** Its members are `public const string` names in a static class,
    compared ordinally and documented as the known values, so a consumer, deployment or sibling package extends it by
    registering, never by editing the library. When a member carries behavior or relationships, it is registered data or
-   a strategy, contributed through `ICollectionDataSource<T>` or a DI strategy collection and resolved by name through
-   a catalog that validates the whole set when it is composed (duplicate names, dangling references, cycles). Input
-   naming an unregistered member is rejected, not ignored.
+   a strategy, contributed through `ICollectionDataSource<T>` or a DI strategy collection and resolved by name through a
+   catalog that validates the whole set when it is composed (duplicate names, dangling references, cycles). Input naming
+   an unregistered member is rejected, not ignored.
 2. **An `enum` needs a three-part justification.** The reviewer can state that:
     1. the members are fixed by something that cannot grow without this library changing: a finite enumeration of an
-       external specification the library implements in full, the outcome set of a library-owned operation, or a
-       mirror of a framework type;
+       external specification the library implements in full, the outcome set of a library-owned operation, or a mirror
+       of a framework type;
     2. no package other than this one could ever need another member, the question being "could a package that is not
        this one ever need to add one?"; and
     3. a new member would require a change to this library anyway.
 3. **Relationships and behavior are never encoded over a vocabulary.** No `[Flags]` over a vocabulary that may grow; no
    `switch`, mask or hard-coded chain for its hierarchy, compatibility or order; no exhaustive `switch` to choose
-   behavior. The catalog derives relationships from registered data, and behavior dispatches to the registered
-   strategy.
+   behavior. The catalog derives relationships from registered data, and behavior dispatches to the registered strategy.
 4. **A persisted or wire value is its name.** Never an ordinal, so a node that meets an unknown member fails closed by
    name instead of misreading a number.
 
@@ -62,8 +62,8 @@ These are open, and each stays open:
 - The framework's `HashAlgorithmName`, the hash algorithms `ICryptoService` computes
   ([ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md)).
 - Setting scopes: registered `SettingScopeDescriptor` data whose cascade a catalog derives
-  ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), so the settings framework serves any entity an
-  extension adds.
+  ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), so the
+  settings framework serves any entity an extension adds.
 
 ### Public enums that pass
 
@@ -123,8 +123,10 @@ The outcome sets of one library-owned operation each also pass: `PasswordVerific
   strategy collections and mediators, the registration seams an open vocabulary uses.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the
   pre-release, Auth0-parity-plus posture.
-- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md): registered setting names reject unregistered input.
-- [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the setting scopes, the case that motivated this rule.
+- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md):
+  registered setting names reject unregistered input.
+- [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the setting
+  scopes, the case that motivated this rule.
 - [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
   [NCodeGroup/Secrets ADR-1560](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md)
   and [ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md): the

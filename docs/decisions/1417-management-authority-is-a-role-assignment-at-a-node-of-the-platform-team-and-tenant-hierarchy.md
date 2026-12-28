@@ -6,11 +6,11 @@
 
 ## Context
 
-The management API needs one answer to "who may do this to that resource". The resources form a hierarchy: the
-platform, the teams beneath it (a team can nest beneath a parent team,
+The management API needs one answer to "who may do this to that resource". The resources form a hierarchy: the platform,
+the teams beneath it (a team can nest beneath a parent team,
 [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)), the tenants in a team
-([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)), and
-beneath a tenant its clients, resource servers and grants.
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)),
+and beneath a tenant its clients, resource servers and grants.
 
 A platform runs as independent cells under a global directory, and the platform and the teams are held by the
 control-plane cell while a tenant lives in one other cell or in that one. A tenant's cell must decide who may act on its
@@ -23,9 +23,9 @@ that cell and nothing beyond it.
 Two sources of authority could coexist: a role assignment at a node, inherited down that hierarchy, and a role claim in
 the caller's token matched against the tenant a node carries. The management API authenticates every caller against the
 control-plane tenant, so the `tid` of every token is that tenant's identifier, and the platform node and every team node
-carry the same identifier as their address. A tenant role claim matched by `tid` therefore reaches the platform and every
-team as well as the control-plane tenant's own tenant plane: a tenant role would administer the deployment. Such a claim
-also appears in no listing of who holds authority, and no endpoint grants or revokes it.
+carry the same identifier as their address. A tenant role claim matched by `tid` therefore reaches the platform and
+every team as well as the control-plane tenant's own tenant plane: a tenant role would administer the deployment. Such a
+claim also appears in no listing of who holds authority, and no endpoint grants or revokes it.
 
 Each of the platform, a team and a tenant needs an administrator role that confers its administration where it is
 assigned. A resource's owner manages that one instance but never creates anything beneath it, so it cannot be a tenant's
@@ -35,7 +35,8 @@ scopes on a resource server it can seed into every tenant.
 ## Decision
 
 **Authority is a persisted role assignment `(principal, role, node)`, inherited down the authority chain, and no role
-claim confers management authority except the development bootstrap client's `GlobalAdmin` stamp.** Roles and ownership are one mechanism.
+claim confers management authority except the development bootstrap client's `GlobalAdmin` stamp.** Roles and ownership
+are one mechanism.
 
 1. **The hierarchy and the roles.** An assignment at a node holds at the node and at everything beneath it: the chain
    runs from the platform node through every team above a tenant to the tenant, and on to a client, resource server or
@@ -52,17 +53,18 @@ claim confers management authority except the development bootstrap client's `Gl
    whose identifier those nodes carry only as their address. The administrators of every team above a tenant grant that
    tenant's administrators, and its owners cannot.
 3. **The record.** `PersistedRoleAssignment` (`RoleAssignmentEntity` in the Entity Framework store) sits behind
-   `IRoleAssignmentStore`. It has `TenantId`, a server-generated `AssignmentId`, `PrincipalId`, `RoleName` (a name, not a
-   foreign key), `ResourceType`, `ResourceId` and an interceptor-managed `ConcurrencyToken`, with a lookup index on
+   `IRoleAssignmentStore`. It has `TenantId`, a server-generated `AssignmentId`, `PrincipalId`, `RoleName` (a name, not
+   a foreign key), `ResourceType`, `ResourceId` and an interceptor-managed `ConcurrencyToken`, with a lookup index on
    tenant, resource type and resource id, and a unique index on tenant, principal, role, resource type and resource id
    holds each assignment once, so granting a principal a role it already holds at a node returns the existing
    assignment. Assignments at team and platform nodes live in the control-plane cell, under its control-plane tenant;
    one at a tenant node lives in the tenant's cell, under that tenant's identifier.
 4. **The handler.** `OwnershipHandler` resolves the caller's `PrincipalId` (`IPrincipalResolver`,
-   [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)) in the control-plane tenant's scope and succeeds
-   when one of its assignments of an authorizing role sits at the node or at an ancestor that `IAuthorityChainResolver`
-   derives from the resource. No parent pointers are stored. Platform, team and tenant nodes match on type and identifier
-   across tenants; any other node matches only an assignment of the node's tenant.
+   [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)) in
+   the control-plane tenant's scope and succeeds when one of its assignments of an authorizing role sits at the node or
+   at an ancestor that `IAuthorityChainResolver` derives from the resource. No parent pointers are stored. Platform,
+   team and tenant nodes match on type and identifier across tenants; any other node matches only an assignment of the
+   node's tenant.
 5. **Platform and team authority is read through `IControlPlaneAuthority`, and every cell holds it as a replicated
    document.** The port answers a caller's role names at the platform and team nodes and whether it is a global
    administrator (`IsGlobalAdmin`). Its local adapter, in the control-plane cell, reads the platform and team
@@ -85,12 +87,12 @@ claim confers management authority except the development bootstrap client's `Gl
    administrator that setup creates holds an assignment like every other administrator
    ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 7. **Creators and owners.** A resource's creator is assigned `Owner` in the same unit of work as the insert, unless it
-   cannot hold it ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)). A
-   resource keeps at least one owner: removing the last answers `409`, and the administrators above it can always
-   reassign.
-8. **Tenant administrators over HTTP.** `/api/tenants/{tenantId}/admins` (`GET`, `POST`, `DELETE …/{principalId}`) lists,
-   grants and revokes `TenantAdmin` as `/api/teams/{teamId}/admins` does `TeamAdmin`. Both need `Operations.Create` at
-   the node, so an `Owner` cannot.
+   cannot hold it
+   ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)). A resource
+   keeps at least one owner: removing the last answers `409`, and the administrators above it can always reassign.
+8. **Tenant administrators over HTTP.** `/api/tenants/{tenantId}/admins` (`GET`, `POST`, `DELETE …/{principalId}`)
+   lists, grants and revokes `TenantAdmin` as `/api/teams/{teamId}/admins` does `TeamAdmin`. Both need
+   `Operations.Create` at the node, so an `Owner` cannot.
 9. **The management scopes.** Scopes are `{verb}:{family}` (`ManagementScopes`) on the one reserved system resource
    server `urn:ncode:management`. `ManagementResourceServerSeedHandler` seeds it on the `SeedTenantCommand` fan-out into
    every tenant that lacks it, with `tenant_settings`, `tenant_secrets`, `encryption_keys`, `clients`, `client_secrets`,
@@ -126,8 +128,8 @@ claim confers management authority except the development bootstrap client's `Gl
 
 ## Consequences
 
-- Every management authority except the development bootstrap client's stamp is an assignment that the `admins` and `owners` endpoints list,
-  grant and revoke.
+- Every management authority except the development bootstrap client's stamp is an assignment that the `admins` and
+  `owners` endpoints list, grant and revoke.
 - Platform and team authority is revoked once, in the control-plane cell, and every cell sees the revocation within the
   publish latency plus one feed poll. Replicated authority is statically stable: a cell that cannot reach the directory
   or the control-plane cell keeps authorizing from what it last applied, and the emergency revocation of an
@@ -150,16 +152,18 @@ claim confers management authority except the development bootstrap client's `Gl
 
 - `src/NCode.Identity.OpenId.Management/BuiltInRoles.cs`, `ManagementScopes.cs`,
   `ResourceServers/ManagementResourceServerSeedHandler.cs`; `IControlPlaneAuthority`
-- [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md): principal resolution
+- [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md):
+  principal resolution
 - [ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
   management API authentication and the `GlobalAdmin` bootstrap
 - [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md):
   management tokens are issued by the control-plane cell and validated in every cell
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the
-  platform is a global directory over cells, with the control plane in one cell
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md): a route authorizes
-  at the node it names
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the platform is a global directory over cells, with the control plane in one cell
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
+  a route authorizes at the node it names
 - [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md): nested teams
-- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): machine clients
-- [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md): the
-  root administrator that setup creates
+- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): machine
+  clients
+- [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md):
+  the root administrator that setup creates

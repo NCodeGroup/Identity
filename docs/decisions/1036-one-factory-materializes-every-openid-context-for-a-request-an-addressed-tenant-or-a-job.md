@@ -11,23 +11,27 @@ settings, merged from the platform, its team or teams and the tenant, and its se
 handlers run. Protocol endpoints (authorize, token, userinfo, introspection, discovery) and the management API both need
 that environment. Per-tenant resolution knobs, setting validation and an "effective settings at this level" view
 ([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md),
-[ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)) need it on both surfaces.
+[ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)) need
+it on both surfaces.
 
 Three forces shape how it is built:
 
 - Tenant selection, tenant materialization (the settings-bearing `OpenIdTenant`) and the ambient tenant scope that the
-  persistence query filter reads ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md))
-  are one concern. They must be one flow, or the surfaces drift apart.
+  persistence query filter reads
+  ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)) are one
+  concern. They must be one flow, or the surfaces drift apart.
 - Tenant materialization is heavyweight: issuer, base address, merged settings provider, secret-key provider and
   periodic refresh wiring. It is cached by tenant identifier, so the warm path must not pay a tenant-store round-trip
   just to learn the identifier it already knows from the request.
 - Some callers act on a tenant the request does not address: the management API authenticates against the control-plane
   tenant whichever tenant its route names, an administrative operation drives protocol machinery for a route-addressed
   tenant, and a background job runs outside any request. The session revoke at `/api/tenants/{tenantId}/sessions`
-  delegates to `ISessionService`, which is bound to an `OpenIdContext`: it keys the session grant on the context's tenant
-  and dispatches the termination seam ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)) through its mediator, and
-  the back-channel logout handler signs the logout token with that tenant's issuer and keys. The request's own context
-  carries the management host's tenant, so using it would key grants and sign logout tokens in the wrong tenant.
+  delegates to `ISessionService`, which is bound to an `OpenIdContext`: it keys the session grant on the context's
+  tenant and dispatches the termination seam
+  ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md))
+  through its mediator, and the back-channel logout handler signs the logout token with that tenant's issuer and keys.
+  The request's own context carries the management host's tenant, so using it would key grants and sign logout tokens in
+  the wrong tenant.
 
 ## Decision
 
@@ -42,7 +46,8 @@ An OpenID request runs against an `OpenIdContext` that exposes `Http`, `Environm
 `EndpointName`. The abstractions (`OpenIdContext`, `OpenIdPlatform`, `OpenIdTeam`, `OpenIdTenant`,
 `IOpenIdContextFactory`, `IOpenIdTenantFactory`) live in `NCode.Identity.OpenId.Abstractions`. Their defaults live in
 `NCode.Identity.OpenId.Core` and are registered by `AddOpenIdCoreLibrary`. The platform and team rows are not
-tenant-scoped ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+tenant-scoped
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 
 `IOpenIdContextFactory` builds from an `HttpContext`, so the core slice takes the ASP.NET Core HTTP dependency. Every
 consumer of the environment is an HTTP surface, so the dependency belongs there, and the authentication slice does not
@@ -80,8 +85,9 @@ non-throwing probe that returns the tenant identifier when the strategy can know
 `DefaultOpenIdTenantFactory.CreateTenantForRequestAsync` probes `IOpenIdTenantCache` with that identifier before any
 store read. A hit serves the cached tenant. Only a miss, or a probe that declines, calls `ResolveTenantAsync`, which
 answers `404` for a missing or disabled tenant, and a disabled team answers `404` before the seed. A disabled tenant is
-therefore never cached. A miss seeds the tenant ([ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md))
-and caches it. `CreateControlPlaneTenantAsync` serves the control-plane tenant through the same cache.
+therefore never cached. A miss seeds the tenant
+([ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md)) and caches
+it. `CreateControlPlaneTenantAsync` serves the control-plane tenant through the same cache.
 
 A cached tenant lives at most `OpenIdTenantOptions.TenantCacheLifetime` (15 minutes, absolute). A committed change
 evicts it on every replica through the `tenant-changed` announcement
@@ -90,9 +96,9 @@ evicts it on every replica through the `tenant-changed` announcement
 
 ### The explicit path acts on the tenant as stored
 
-`CreateTenantByIdAsync` loads the addressed tenant straight from `ITenantStore` (`404` when it is missing or disabled, or
-its team is disabled) and materializes it under its own stored issuer. It does not seed the tenant, and it neither reads
-nor writes the tenant cache, so an administrative operation acts on the tenant as stored at that moment.
+`CreateTenantByIdAsync` loads the addressed tenant straight from `ITenantStore` (`404` when it is missing or disabled,
+or its team is disabled) and materializes it under its own stored issuer. It does not seed the tenant, and it neither
+reads nor writes the tenant cache, so an administrative operation acts on the tenant as stored at that moment.
 
 Management operations that drive protocol machinery for a route-addressed tenant use `CreateForTenantAsync`. The session
 revoke delegates to the context-bound `ISessionService`, so grant revocation, back-channel logout signed by that tenant
@@ -130,7 +136,8 @@ runs on the request's context under the route's tenant scope.
   context the same way.
 - Every explicit materialization loads the tenant fresh, which suits the infrequent administrative operations that use
   it.
-- A tenant needs an issuer to be materialized under its own identity ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+- A tenant needs an issuer to be materialized under its own identity
+  ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 - Smell: an endpoint that builds its own `OpenIdContext`, or a cache read or write on the explicit path, has stepped
   outside this decision.
 
@@ -142,14 +149,16 @@ runs on the request's context under the route's tenant scope.
   `NCode.Identity.OpenId.Core` (`DefaultOpenIdContextFactory`, `DefaultOpenIdTenantFactory`, `OpenIdTenantOptions`,
   `StaticSingleTenantStrategy`, `DynamicByPathTenantStrategy`, `DynamicByHostTenantStrategy`);
   `NCode.Identity.OpenId.Management` (`ManagementCallerGate`).
-- [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the ambient tenant scope
-  the persistence filter reads.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the control plane and the per-tenant planes.
-- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the data-driven,
-  per-tenant control philosophy.
-- [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md): the resolution and linking knobs that are tenant
-  settings.
-- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md): the session-termination seam the administrative surface drives.
+- [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the ambient
+  tenant scope the persistence filter reads.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the control plane and the per-tenant planes.
+- [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the
+  data-driven, per-tenant control philosophy.
+- [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md): the
+  resolution and linking knobs that are tenant settings.
+- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md): the
+  session-termination seam the administrative surface drives.
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): the service,
   strategy and mediator model the factory follows.
 - [#63](https://github.com/NCodeGroup/Identity/issues/63): the administrative sessions surface.

@@ -1,29 +1,27 @@
 # Architecture Decision Records
 
-This directory records the **architecturally significant decisions** made for the
-**NCode.Identity** library family and for the hosted platform's infrastructure in
+This directory records the **architecturally significant decisions** made for the **NCode.Identity** library family and
+for the hosted platform's infrastructure in
 [`NCodeGroup/identity-platform`](https://github.com/NCodeGroup/identity-platform), using lightweight
-[Architecture Decision Records (ADRs)](https://adr.github.io/).
-The private `NCodeGroup/identity-cloud` keeps its own decisions, and a decision about a public contract it relies on is
-recorded here ([ADR-1502](./1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md)).
+[Architecture Decision Records (ADRs)](https://adr.github.io/). The private `NCodeGroup/identity-cloud` keeps its own
+decisions, and a decision about a public contract it relies on is recorded here
+([ADR-1502](./1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md)).
 
-An ADR captures a single decision as it holds in the code: the context that forces it, the decision itself, the
-options weighed and the consequences. When a decision changes, its record is rewritten in place, and git history
-keeps what it said before; no record here supersedes, amends or overrides another, and each relates only to the
-project template's records
+An ADR captures a single decision as it holds in the code: the context that forces it, the decision itself, the options
+weighed and the consequences. When a decision changes, its record is rewritten in place, and git history keeps what it
+said before; no record here supersedes, amends or overrides another, and each relates only to the project template's
+records
 ([ADR-1508](./1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md)).
 
-An ADR records a decision **we** made; it is **not** a source of external authority. Where an
-authoritative standard governs — the OpenID Foundation specifications, the IETF OAuth/OIDC RFCs and
-the Security BCP ([RFC 9700](https://datatracker.ietf.org/doc/html/rfc9700)), and the OpenID
-Foundation conformance suite's pass/warn verdicts — **that external guidance is the authority**, and
-an ADR exists to record how we _apply_ it, not to override it. A self-authored ADR must never be
-cited as justification to deviate from current authoritative best practice: when an ADR and the
-authoritative guidance conflict, re-evaluate and **rewrite the ADR to align with the standard**
-rather than treating the ADR as having settled the question. This is a direct corollary of the
-greenfield posture ([ADR-1025](./1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)) — our own
-docs, code, and ADRs are point-in-time artifacts that may be wrong and are subordinate to the
-standards.
+An ADR records a decision **we** made; it is **not** a source of external authority. Where an authoritative standard
+governs — the OpenID Foundation specifications, the IETF OAuth/OIDC RFCs and the Security BCP
+([RFC 9700](https://datatracker.ietf.org/doc/html/rfc9700)), and the OpenID Foundation conformance suite's pass/warn
+verdicts — **that external guidance is the authority**, and an ADR exists to record how we _apply_ it, not to override
+it. A self-authored ADR must never be cited as justification to deviate from current authoritative best practice: when
+an ADR and the authoritative guidance conflict, re-evaluate and **rewrite the ADR to align with the standard** rather
+than treating the ADR as having settled the question. This is a direct corollary of the greenfield posture
+([ADR-1025](./1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)) —
+our own docs, code, and ADRs are point-in-time artifacts that may be wrong and are subordinate to the standards.
 
 ## Conventions
 
@@ -36,11 +34,11 @@ standards.
   `./build/dod.ps1` (`build/adr-index.ps1`) fails when a file is numbered below 1000, when two files share a number,
   when the index misses a file or links a missing one, or when a row's number is not its file's, so a collision that
   slips past a textual merge still fails the merge queue. It also fails when a tracked file names a `NNNN-<slug>.md`
-  record that is in neither this folder nor `project-template/`, or points a `docs/decisions/0NNN` path at this
-  folder, so a link that a rename or renumber breaks fails the gate too. It also fails when a tracked file
-  cites an ADR number that names no record in this folder (the project template's own files, which cite sample numbers,
-  are exempt), and when a family record carries a Status other than Accepted or Proposed, a header line other than
-  Status, Date, Deciders, Refines, Supersedes and Conflicts with, or a relation line that names a family record.
+  record that is in neither this folder nor `project-template/`, or points a `docs/decisions/0NNN` path at this folder,
+  so a link that a rename or renumber breaks fails the gate too. It also fails when a tracked file cites an ADR number
+  that names no record in this folder (the project template's own files, which cite sample numbers, are exempt), and
+  when a family record carries a Status other than Accepted or Proposed, a header line other than Status, Date,
+  Deciders, Refines, Supersedes and Conflicts with, or a relation line that names a family record.
 - Start a new ADR by copying [`0000-template.md`](./0000-template.md).
 - **Status** is `Proposed` or `Accepted`, with nothing after it. A record that builds on one of the project template's
   decisions says so on a metadata line under `**Deciders:**` (see [The template's decisions](#the-templates-decisions));
@@ -51,13 +49,11 @@ standards.
 - Name a pinned tool, package, action or template version by the file that pins it, such as a workflow,
   `Directory.Packages.props` or `.copier-answers.yml`, never by its version number, so a routine pin bump leaves the
   record true.
-- Keep ADRs short, concrete, and link to real code so future readers can verify the decision
-  against the current source.
-- Write each ADR as a **timeless, present-tense record** of the decision and its rationale — never a
-  narrative of the development process. Avoid development-timeline language (_"shipped"_, _"reversed
-  before release"_, _"the first cut"_, _"we built"_, _"now/originally/today"_): describe what the
-  decision **is** and why, so the record reads the same a year later. A changed decision is a rewrite of its record,
-  which reads as if the decision had always been so.
+- Keep ADRs short, concrete, and link to real code so future readers can verify the decision against the current source.
+- Write each ADR as a **timeless, present-tense record** of the decision and its rationale — never a narrative of the
+  development process. Avoid development-timeline language (_"shipped"_, _"reversed before release"_, _"the first cut"_,
+  _"we built"_, _"now/originally/today"_): describe what the decision **is** and why, so the record reads the same a
+  year later. A changed decision is a rewrite of its record, which reads as if the decision had always been so.
 
 ## The template's decisions
 
@@ -66,9 +62,9 @@ replace that folder. They are the source of truth for every rule they cover: cit
 linking `project-template/NNNN-<slug>.md`. A record here never restates one. When it adds NCode.Identity-specific
 decisions to one, it says `- **Refines:** project-template ADR-NNNN`, and where the two differ the template's holds.
 When it contradicts one, it says `- **Conflicts with:** project-template ADR-NNNN` with the issue that tracks bringing
-the two into line; until then the record describes what the code does. These three lines are the only relations a
-record here carries. To decide otherwise for good, write a record
-that says `- **Supersedes:** project-template ADR-NNNN` and list the override in [`AGENTS.md`](../../AGENTS.md).
+the two into line; until then the record describes what the code does. These three lines are the only relations a record
+here carries. To decide otherwise for good, write a record that says `- **Supersedes:** project-template ADR-NNNN` and
+list the override in [`AGENTS.md`](../../AGENTS.md).
 
 A record of another NCode repository is cited as `<owner>/<repo> ADR-NNNN` and linked at a release tag on the same line,
 so the citation names one record and the link one version of it. `build/adr-index.ps1` checks only this repository's

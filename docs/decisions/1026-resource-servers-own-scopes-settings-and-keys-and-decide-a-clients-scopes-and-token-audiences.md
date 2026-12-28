@@ -13,8 +13,8 @@ enforce all of it. Three questions follow from that.
 "Authorization Server") make a scope belong to exactly one API, the API is the audience, and a client is authorized to
 an API with a subset of its scopes. A flat scope catalog (Duende `ApiScope` and `ApiResource`, OpenIddict `Scope`) makes
 scopes top-level and reusable, and clients list allowed scope names. The same noun means different things in different
-APIs: `Invoice.Read` on a billing API is not `Invoice.Read` on a reporting API. A scope's meaning is defined by its
-API, so one API should own it.
+APIs: `Invoice.Read` on a billing API is not `Invoice.Read` on a reporting API. A scope's meaning is defined by its API,
+so one API should own it.
 
 **What decides a client's scopes.** A flat per-client or per-server `scopes_supported` list used as a ceiling would be a
 second source of truth beside the resource-server and client-grant model: a grant could authorize a scope the list
@@ -63,14 +63,15 @@ narrowed by any RFC 8707 `resource` the client names.** Auth0 vocabulary is used
 A resource server is a settings owner and a secret owner like a client, through `PersistedResourceServerSettings` and
 `PersistedResourceServerSecrets`. `ResourceServerApiEndpointHandler` serves `…/settings`, `…/settings/limits`,
 `…/effective-settings` and the secrets endpoints, with the one-time reveal of
-[ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) and optimistic concurrency, and audits each change. The
-endpoints sit under the scope families `resource_servers` and `resource_server_secrets`, and authorization flows through
-the ownership and admin handlers against the `resource_server` node
-([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)).
-The settings document holds only settings that apply within `resource_server`
+[ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md) and optimistic concurrency, and
+audits each change. The endpoints sit under the scope families `resource_servers` and `resource_server_secrets`, and
+authorization flows through the ownership and admin handlers against the `resource_server` node
+([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)). The
+settings document holds only settings that apply within `resource_server`
 ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), and the
 effective settings merge it onto the tenant's effective settings (platform, team, tenant). Runtime use of the stored
-material to protect a token is [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)'s.
+material to protect a token is
+[ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)'s.
 
 ### A client's allowed scopes
 
@@ -80,8 +81,8 @@ It is the union, over the tenant's enabled resource servers, of:
 - every scope of a system resource server, with no client grant required, so `openid`, `profile` and `offline_access`
   just work and any system resource server is implicitly available to every client; and
 - for each other resource server, the client grant's scopes intersected at read time with the resource server's current
-  scopes. A granted value that is not among the resource server's current scopes is ignored, so removing a scope narrows every grant
-  at once and a stale value is inert.
+  scopes. A granted value that is not among the resource server's current scopes is ignored, so removing a scope narrows
+  every grant at once and a stale value is inert.
 
 The authorization and token request validators refuse a scope outside that set with `invalid_scope`, comparing scope
 tokens case-sensitively (RFC 6749). No setting caps a client's scopes. Discovery's `scopes_supported` is the distinct
@@ -94,8 +95,8 @@ scope, and a refresh token is issued only when the client requests `offline_acce
 ### An access token's audience
 
 An access token's `aud` is the identifiers of the enabled resource servers that own its effective scopes, resolved by
-`IResourceServerCredentialResolver`. `IClientScopeService.ResolveAudiencesAsync` exposes the same mapping. The claim is a
-string for one audience and an array for several, and it is the client id for a scopeless token, so a token is never
+`IResourceServerCredentialResolver`. `IClientScopeService.ResolveAudiencesAsync` exposes the same mapping. The claim is
+a string for one audience and an array for several, and it is the client id for a scopeless token, so a token is never
 audience-less. An ID token's `aud` is always the client id, as OpenID Connect requires. A token carrying `openid` or
 `profile` is audienced to the system resource server's identifier, its UserInfo audience, by the same rule.
 
@@ -120,8 +121,7 @@ Every refusal is `invalid_target` (`OpenIdProtocol.ErrorCodes.InvalidTarget`, `I
 `CreateSecurityTokenRequest.Resources` carries the effective resources into `DefaultTokenService`, which threads them to
 the resolver so the emitted `aud` is the narrowed set. Without a `resource`, the audience is every scope-owning resource
 server. `IResourceServerStore.FindEnabledByScopesAsync` pushes both the scope filter and the identifier filter to the
-database
-([ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
+database ([ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
 
 ## Options considered
 

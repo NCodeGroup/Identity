@@ -9,24 +9,24 @@
 
 A management write commits first and then does follow-up work: it evicts caches, announces the change to the other
 replicas, terminates sessions, clears failed-attempt counters and records an audit event. The write has already
-succeeded when that work starts, so the work must not depend on the request, and a failed announcement, security
-effect or audit record must not turn the success into a failure.
+succeeded when that work starts, so the work must not depend on the request, and a failed announcement, security effect
+or audit record must not turn the success into a failure.
 
-- A client that disconnects after the commit cancels the request's token. Work that runs on that token skips an eviction,
-  an announcement, a security effect or an audit record, and the other replicas keep serving stale state, a blocked
-  principal keeps its sessions and a failed-attempt counter stays set.
-- A store or Valkey timeout that surfaces as a `TaskCanceledException` while the request's token is untouched would
-  fail a write that is already durable, and the caller would retry a change that happened.
+- A client that disconnects after the commit cancels the request's token. Work that runs on that token skips an
+  eviction, an announcement, a security effect or an audit record, and the other replicas keep serving stale state, a
+  blocked principal keeps its sessions and a failed-attempt counter stays set.
+- A store or Valkey timeout that surfaces as a `TaskCanceledException` while the request's token is untouched would fail
+  a write that is already durable, and the caller would retry a change that happened.
 - Unbounded work on `CancellationToken.None` lets a hung store hold the request open indefinitely.
 - A recorder or effect method that accepts a `CancellationToken` invites its caller to pass the request's token, which
   defeats the rule.
-- The directory change feed commits a mirrored team row and then announces the team and mirrors its owner root key.
-  Work that runs on the feed's token is skipped when the host stops after the commit, and a key service that hangs
-  holds the feed's pass.
+- The directory change feed commits a mirrored team row and then announces the team and mirrors its owner root key. Work
+  that runs on the feed's token is skipped when the host stops after the commit, and a key service that hangs holds the
+  feed's pass.
 
 [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md) decision 1 keeps
-such inline effects on `CancellationToken.None` with their own timeout. This record fixes that bound and the places
-that use it.
+such inline effects on `CancellationToken.None` with their own timeout. This record fixes that bound and the places that
+use it.
 
 ## Decision
 
@@ -75,12 +75,13 @@ Work that wholly follows a committed change runs on its own bounded token, never
    - an administrator's account create (clearing failed attempts);
    - a self-service password reset (`PasswordReset`, plus clearing failed attempts);
    - a self-service password change (`PasswordChanged`, other sessions).
-9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and
-   grant revoke routes, are not post-commit work and use the request's token. A failed termination is repeated by
-   repeating the idempotent request, which answers `204`.
+9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and grant
+   revoke routes, are not post-commit work and use the request's token. A failed termination is repeated by repeating
+   the idempotent request, which answers `204`.
 10. **The bound is fixed.** It is a backstop behind the store's and the Valkey client's own timeouts, and it equals the
     guarded client's default `TotalTimeout`
-    ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)). It is not an option.
+    ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
+    It is not an option.
 11. **The directory feed's team writes.** The directory change feed's token plays the request's part. Once
     `DefaultTeamDocumentApplier` commits a team document or a team's retirement, it sends `TeamChangedCommand` through
     `IPostCommitCommandSender` and then has `ITeamRootKeyMirror` bring the team's owner root key to the committed row;
@@ -98,8 +99,8 @@ Work that wholly follows a committed change runs on its own bounded token, never
 - **The request's token.** A disconnect after the commit skips the follow-up work, and a timeout fails a durable write.
   Rejected.
 - **Unbounded `CancellationToken.None`.** A hung store holds the request open indefinitely. Rejected.
-- **A configured option for the bound.** The bound is a backstop behind the dependencies' own timeouts; an option adds
-  a setting nobody has a reason to tune. Rejected.
+- **A configured option for the bound.** The bound is a backstop behind the dependencies' own timeouts; an option adds a
+  setting nobody has a reason to tune. Rejected.
 - **A bound and a catch at each call site.** Every site repeats the pattern and one forgets it. Rejected.
 - **A token parameter that the implementation ignores.** It invites callers to pass the request's token and misleads
   readers. Rejected.

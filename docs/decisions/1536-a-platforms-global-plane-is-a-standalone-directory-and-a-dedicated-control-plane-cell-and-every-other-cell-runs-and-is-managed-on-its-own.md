@@ -15,10 +15,9 @@ and the team root keys from the directory's change feed
 ([`DirectoryChangeFeedService`](../../src/NCode.Identity.OpenId.GlobalDirectory/DirectoryChangeFeedService.cs), polled
 every `Directory:PollInterval`, 30 seconds by default).
 
-Management and the directory must hold to the same rule. One cell, the control-plane cell (`Cell:IsControlPlane`),
-holds the platform and team authority, the platform and team settings, setup and the team root keys (ADR-1411,
-decision 4). If it also served customer tenants, or if any other cell called it at run time, it would be a single
-point of failure:
+Management and the directory must hold to the same rule. One cell, the control-plane cell (`Cell:IsControlPlane`), holds
+the platform and team authority, the platform and team settings, setup and the team root keys (ADR-1411, decision 4). If
+it also served customer tenants, or if any other cell called it at run time, it would be a single point of failure:
 
 - A cell that validates every management token against the control-plane tenant's issuer, fetching that issuer's
   discovery document and key set, or asks the control-plane cell who a caller is at the platform and team nodes, refuses
@@ -27,8 +26,8 @@ point of failure:
   decision 2;
   [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   decision 5).
-- A cell that obtains its directory token from the control-plane tenant, and a directory that accepts only that
-  tenant's tokens
+- A cell that obtains its directory token from the control-plane tenant, and a directory that accepts only that tenant's
+  tokens
   ([`DirectoryAuthenticationGate`](../../src/NCode.Identity.OpenId.GlobalDirectory.Server/DirectoryAuthenticationGate.cs)),
   leaves no cell able to reach the directory while the control-plane cell is down, which stops the creation, deletion
   and move of tenants and teams and the team feed platform-wide.
@@ -114,18 +113,18 @@ tokens with keys and authority replicated through the directory's change feed.**
    `DirectoryServer:ControlPlane:Kind` give its region and kind, `DirectoryServer:ControlPlane:TenantId` and
    `DirectoryServer:ControlPlane:Issuer` name its control-plane tenant and that tenant's issuer, and
    `DirectoryServer:ControlPlane:ClientJwks` holds the public keys of the control-plane cell's own machine client. The
-   directory's `DirectoryAnchorInitializer` initializes the anchor at startup, before it serves any request: in one serializable transaction, which
-   every start repeats and which changes nothing when the stored anchor already matches, it writes the control-plane
-   cell's record with those keys and the control-plane tenant's placement in that cell, as it already holds that tenant
-   (ADR-1411, decision 2). Until that transaction commits, the directory's readiness check fails and every route, the
-   token endpoint included, answers `503`, so the first request it serves, the control-plane cell's token request
-   against an empty database, finds the anchor's keys. A configuration that conflicts with the stored state, such as a
-   tenant identifier that another cell holds or retired, fails the start, and the directory never becomes ready. The
-   directory refuses every request that would register, move, retire or re-key either (`409`): the anchor changes only
-   by configuration, and the next start writes the configured keys into the anchor's record. Only the anchor cell writes
-   global state: it registers, updates and retires cells, publishes the team, platform, authority and key documents
-   (decision 7), retires any tenant and writes any tenant's record. Every other cell writes only its own cell descriptor
-   and the reservations and placements of the tenants it holds.
+   directory's `DirectoryAnchorInitializer` initializes the anchor at startup, before it serves any request: in one
+   serializable transaction, which every start repeats and which changes nothing when the stored anchor already matches,
+   it writes the control-plane cell's record with those keys and the control-plane tenant's placement in that cell, as
+   it already holds that tenant (ADR-1411, decision 2). Until that transaction commits, the directory's readiness check
+   fails and every route, the token endpoint included, answers `503`, so the first request it serves, the control-plane
+   cell's token request against an empty database, finds the anchor's keys. A configuration that conflicts with the
+   stored state, such as a tenant identifier that another cell holds or retired, fails the start, and the directory
+   never becomes ready. The directory refuses every request that would register, move, retire or re-key either (`409`):
+   the anchor changes only by configuration, and the next start writes the configured keys into the anchor's record.
+   Only the anchor cell writes global state: it registers, updates and retires cells, publishes the team, platform,
+   authority and key documents (decision 7), retires any tenant and writes any tenant's record. Every other cell writes
+   only its own cell descriptor and the reservations and placements of the tenants it holds.
 5. **The platform registers its cells.** A cell exists on the platform once a global administrator registers it through
    the control-plane cell's management API, `PUT /api/cells/{name}`, with its region, kind and the public keys of its
    machine client `cell-<name>` (the public half of its `Directory:KeyRing`, as the `directory-client-jwks` command of
@@ -133,8 +132,8 @@ tokens with keys and authority replicated through the directory's change feed.**
    `GET /api/cells/{name}` list and read the records, and `DELETE /api/cells/{name}` retires a cell that holds no
    tenant. The anchor writes them to the directory through `PUT /directory/v1/cells/{name}/registration` (region, kind
    and JWKS) and `DELETE /directory/v1/cells/{name}`, which answers `409` while the cell holds tenants and never
-   reissues a retired name. A cell whose record is missing or retired is refused at the token endpoint with `invalid_client` and keeps
-   retrying with backoff, as a cell's registration with the directory retries
+   reissues a retired name. A cell whose record is missing or retired is refused at the token endpoint with
+   `invalid_client` and keeps retrying with backoff, as a cell's registration with the directory retries
    ([`CellRegistrationService`](../../src/NCode.Identity.OpenId.GlobalDirectory/CellRegistrationService.cs)). Once
    authenticated, a cell reports its own descriptor (management URL, region, kind) through
    `PUT /directory/v1/cells/{name}`, and the directory refuses a descriptor whose region or kind differs from the
@@ -156,9 +155,9 @@ tokens with keys and authority replicated through the directory's change feed.**
    `IPersistedPayloadSerializer`; the directory relays it as an opaque value, a reader of content without the envelope
    throws, and the shapes below are each document's `$payload`:
    - The `platform-authority` document (key empty) lists every role assignment at the platform node and the enabled
-     clients of the control-plane tenant: `{ assignments: [{ principalId, roleName }], clients: [{ principalId,
-     clientId }] }`. The clients let a workload cell know, offline, whether a token's subject is a client acting for
-     itself, which is the audit actor, without calling the control-plane cell.
+     clients of the control-plane tenant: `{ assignments: [{ principalId, roleName }], clients: [{ principalId, clientId
+     }] }`. The clients let a workload cell know, offline, whether a token's subject is a client acting for itself,
+     which is the audit actor, without calling the control-plane cell.
    - The `team-authority` document (key is the team identifier) lists every role assignment at that team's node, with
      the platform document's `assignments` shape and no `clients`.
    - The `management-keys` document (key empty) holds the public keys of the control-plane tenant that verify management
@@ -172,8 +171,9 @@ tokens with keys and authority replicated through the directory's change feed.**
      in a row of its own, a concurrency token, so two transactions that change one document serialize. The revision
      rises by one in the transaction that changes what the document holds: the grant or revocation of an assignment at
      its node, a team's creation or retirement, a change of the control-plane tenant's clients, or a change of its key
-     set by the key rollover ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)),
-     which adds, activates and retires keys, or by a revocation.
+     set by the key rollover
+     ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)), which
+     adds, activates and retires keys, or by a revocation.
    - **A transactional outbox enforced in the persistence layer.** An Entity Framework Core `SaveChangesInterceptor`,
      `ReplicatedDocumentOutboxInterceptor`, runs only in the control-plane cell of a platform with a directory
      (`IDirectoryOutboxPolicy`, which reads `IPlatformTopology`). In `SavingChangesAsync` it finds the tracked changes
@@ -207,11 +207,11 @@ tokens with keys and authority replicated through the directory's change feed.**
    page limit, and each change carries its source revision. A retired team's authority document is retired with it.
    These documents hold opaque principal identifiers, role names, client identifiers, public keys and key identifiers,
    never a name, an email address or a credential, so the directory still holds no personal data of an end user. A cell
-   applies them in feed order into its own tables, under the checkpoint it already keeps: `ReplicatedDocuments` holds one
-   row per document with its revision, and `RevokedManagementKeys` holds each revoked key identifier, its revocation time
-   and its source. It applies a document only when its revision is higher than the one it holds and merges the revoked
-   identifiers, so no later document returns a revoked key. In the control-plane cell `RevokedManagementKeys` is the
-   source of the revoked list.
+   applies them in feed order into its own tables, under the checkpoint it already keeps: `ReplicatedDocuments` holds
+   one row per document with its revision, and `RevokedManagementKeys` holds each revoked key identifier, its revocation
+   time and its source. It applies a document only when its revision is higher than the one it holds and merges the
+   revoked identifiers, so no later document returns a revoked key. In the control-plane cell `RevokedManagementKeys` is
+   the source of the revoked list.
 8. **Every cell authenticates and authorizes management requests from its own data, and a management token is usable
    only at the cell it is presented to.** The remote `IManagementTokenValidator` validates a management token against
    the replicated management keys: issuer `Cell:ControlPlane:Issuer`, audience `urn:ncode:management`, and a key the
@@ -228,11 +228,10 @@ tokens with keys and authority replicated through the directory's change feed.**
    - **A proof names the cell it is sent to.** A management request carries one DPoP proof. The cell compares its `htu`
      with its own configured management URL (`Cell:ManagementUrl`; a control-plane cell, and a cell with a management
      tenant, checks at startup that its management URL has the origin of its root tenant's issuer and refuses to start
-     otherwise),
-     never with the request's `Host`, and accepts its `jti` once. A cell that receives a token therefore holds nothing
-     it can use at another cell: the proof it received names its own URL, and only the client holds the private key that
-     makes a proof for another cell's. Because the directory refuses two cells the same management URL (decision 5), no
-     two cells accept the same proof.
+     otherwise), never with the request's `Host`, and accepts its `jti` once. A cell that receives a token therefore
+     holds nothing it can use at another cell: the proof it received names its own URL, and only the client holds the
+     private key that makes a proof for another cell's. Because the directory refuses two cells the same management URL
+     (decision 5), no two cells accept the same proof.
    - **Every caller is a DPoP client.** The platform console and a cell console sign a proof for each cell they call, as
      ADR-1437 decision 6 describes the console's proofs, and an automation client, a machine client of the control-plane
      tenant or of a cell's management tenant, holds a DPoP key beside its client key. A cell's management tenant
@@ -240,14 +239,13 @@ tokens with keys and authority replicated through the directory's change feed.**
 
    The replicated `IControlPlaneAuthority` answers from the replicated platform and team authority, and a tenant's own
    assignments stay in the tenant's cell. No cell calls another cell to authorize a request: the control-plane cell maps
-   no authority endpoint, and no cell holds a token for the control-plane cell. A
-   cell whose replica holds no management keys yet refuses management tokens with `503`, and a cell with keys accepts
-   them whatever the control-plane cell's or the directory's state. A workload cell holds no control-plane user names,
-   because the directory holds no personal data, so its `IControlPlanePrincipalDirectory` names only the principals of
-   its own management tenant. A role holder from the control-plane tenant is listed by identifier and granted by
-   identifier, which the cell accepts without an existence check, and a username names a principal of the cell's own
-   management tenant. The platform console grants control-plane users by the identifier it resolves at the
-   control-plane cell.
+   no authority endpoint, and no cell holds a token for the control-plane cell. A cell whose replica holds no management
+   keys yet refuses management tokens with `503`, and a cell with keys accepts them whatever the control-plane cell's or
+   the directory's state. A workload cell holds no control-plane user names, because the directory holds no personal
+   data, so its `IControlPlanePrincipalDirectory` names only the principals of its own management tenant. A role holder
+   from the control-plane tenant is listed by identifier and granted by identifier, which the cell accepts without an
+   existence check, and a username names a principal of the cell's own management tenant. The platform console grants
+   control-plane users by the identifier it resolves at the control-plane cell.
 9. **Replicated authority is statically stable.** A cell authorizes from the authority and keys it last applied, with no
    staleness cutoff, and it never takes an unreachable directory for a grant or a revocation. A granted or revoked role
    reaches every cell within the publish latency plus one feed poll. The publish latency is the time until the directory
@@ -262,17 +260,16 @@ tokens with keys and authority replicated through the directory's change feed.**
    ([ADR-1537](1537-the-platform-console-reads-the-global-directorys-placements-moves-retired-names-and-feed-reads-through-the-control-plane-cell.md)).
 
    **Key custody is local.** A tenant's key custody, whether this cell may roll over and delete the secrets of its keys,
-   is a fence the cell keeps on the tenant's own row, never a read of the directory.
-   `PersistedTenant.KeyCustody` is `held`, `outgoing` or `incoming`, provably closed because a move has two sides, and
-   `KeyCustodyCell` names the other cell. Export sets `outgoing`, with the target cell, before it asks the directory for
-   the offer, and clears it when the offer is refused. Import inserts the tenant `incoming`, with the source cell, and
-   sets `held` once the directory confirms the move, and release-moved deletes the tenant. A fenced tenant is enabled
-   only after a live read finds it placed in this cell, which sets `held`: the read answers `503` when the directory
-   cannot be reached and `409` when the tenant is placed elsewhere. `DefaultTenantKeyCustodyGuard` reads only the local
-   row, so key rollover and secret deletion never read the directory and keep working through any directory outage.
-   `TenantKeyCustodyReconciler` runs every 15 minutes, on one replica per window, and sets `held` for an `incoming`
-   tenant that the directory places in this cell. `RootTenantRules.IsTrustAnchor`, the control-plane tenant of the
-   control-plane cell, is never fenced.
+   is a fence the cell keeps on the tenant's own row, never a read of the directory. `PersistedTenant.KeyCustody` is
+   `held`, `outgoing` or `incoming`, provably closed because a move has two sides, and `KeyCustodyCell` names the other
+   cell. Export sets `outgoing`, with the target cell, before it asks the directory for the offer, and clears it when
+   the offer is refused. Import inserts the tenant `incoming`, with the source cell, and sets `held` once the directory
+   confirms the move, and release-moved deletes the tenant. A fenced tenant is enabled only after a live read finds it
+   placed in this cell, which sets `held`: the read answers `503` when the directory cannot be reached and `409` when
+   the tenant is placed elsewhere. `DefaultTenantKeyCustodyGuard` reads only the local row, so key rollover and secret
+   deletion never read the directory and keep working through any directory outage. `TenantKeyCustodyReconciler` runs
+   every 15 minutes, on one replica per window, and sets `held` for an `incoming` tenant that the directory places in
+   this cell. `RootTenantRules.IsTrustAnchor`, the control-plane tenant of the control-plane cell, is never fenced.
 10. **Every workload cell has a management issuer of its own and creates the tenants its teams grant it.** On a platform
     with a directory, every workload cell serves its tenants through a dynamic tenant-resolution strategy
     (`DynamicByHost`, `DynamicByPath`) and has a management tenant: its root tenant, seeded in the workload plane with
@@ -377,14 +374,14 @@ tokens with keys and authority replicated through the directory's change feed.**
     - `recover-admin` creates or re-enables a local account in the anchor tenant from `Recovery:Admin:*` (`UserName`,
       `Password`, `Email`, `DisplayName`) and grants `GlobalAdmin` in the control-plane cell or `CellAdmin` in a
       workload cell, whose management tenant is its anchor tenant.
-    - `recover-sign-in` repairs a setting that blocks every sign-in. A settings descriptor is `IsSignInCritical` when
-      it can: `allowed_connections`, `default_connection`, `grant_types_enabled`, `password_min_length`,
+    - `recover-sign-in` repairs a setting that blocks every sign-in. A settings descriptor is `IsSignInCritical` when it
+      can: `allowed_connections`, `default_connection`, `grant_types_enabled`, `password_min_length`,
       `password_max_length`, `password_failed_attempts_limit`, `password_failed_attempts_window`, `email_mfa_required`,
       `require_dpop_bound_access_tokens` and `access_token_sender_constraint_required`. The command removes the anchor
       tenant's own values of those settings (the control-plane tenant, or a cell's management tenant) and, in the
-      control-plane cell, the platform's values too. It re-enables the tenant's default local connection, the
-      management console client and the management resource server, logs each change and records an audit event per
-      change. A workload cell's platform values arrive from the feed and are repaired at the control-plane cell.
+      control-plane cell, the platform's values too. It re-enables the tenant's default local connection, the management
+      console client and the management resource server, logs each change and records an audit event per change. A
+      workload cell's platform values arrive from the feed and are repaired at the control-plane cell.
 
     A test proves recovery by acquiring a token and calling the management API after a blocking setting.
 
@@ -548,8 +545,7 @@ tokens with keys and authority replicated through the directory's change feed.**
 - Key rollover and secret deletion keep working through any directory outage, because a tenant's key custody is a local
   fence ([#944](https://github.com/NCodeGroup/Identity/issues/944)). The work is
   [#940](https://github.com/NCodeGroup/Identity/issues/940).
-- The records and documents that describe the control plane in a shared cell are rewritten
-  in place to match it
+- The records and documents that describe the control plane in a shared cell are rewritten in place to match it
   ([ADR-1508](1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md)):
   ADR-1411 (decisions 2 to 5, 15 and 19, and its consequences), ADR-1417 (decision 5, its options and consequences),
   ADR-1191 (decision 2, its DPoP rule, its options and consequences), ADR-1437 (decision 6 and its options), ADR-1404

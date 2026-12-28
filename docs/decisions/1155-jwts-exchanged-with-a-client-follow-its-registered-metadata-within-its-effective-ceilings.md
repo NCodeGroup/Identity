@@ -71,8 +71,8 @@ never compresses.**
      the backstop.
 4. **One public selector protects every JWT addressed to a client.** `IClientJwtCredentialSelector`, the
    `ClientJwtCredentials` it returns and the `ClientJwtProtectionSettings` that describe each kind of JWT are public in
-   `NCode.Identity.OpenId.Authentication.Abstractions`, in the `NCode.Identity.OpenId.Authentication.Clients`
-   namespace, beside `ITokenService`.
+   `NCode.Identity.OpenId.Authentication.Abstractions`, in the `NCode.Identity.OpenId.Authentication.Clients` namespace,
+   beside `ITokenService`.
    - The selector returns the tenant key for the registered signature algorithm and an asymmetric public key from the
      client's `jwks` or `jwks_uri` (`IClientKeyResolver`) for the registered key-management and content-encryption
      algorithms. A token both signed and encrypted is a Nested JWT
@@ -115,9 +115,9 @@ never compresses.**
      can only be a removed one, and it must not widen acceptance to every algorithm a JOSE implementation registers.
 8. **Dynamic registration carries this metadata.** It carries the response and request-object metadata, the
    `token_endpoint_auth_signing_alg` and CIBA's (CIBA Core 1.0 §4): `backchannel_token_delivery_mode` is checked against
-   the tenant's `backchannel_token_delivery_modes_supported`; `backchannel_client_notification_endpoint` is stored as the
-   client's `client_notification_endpoint`, which `ping` and `push` require; and `backchannel_user_code_parameter` is
-   stored as the client's `backchannel_user_code_parameter_supported`, which the tenant's value bounds, so a client
+   the tenant's `backchannel_token_delivery_modes_supported`; `backchannel_client_notification_endpoint` is stored as
+   the client's `client_notification_endpoint`, which `ping` and `push` require; and `backchannel_user_code_parameter`
+   is stored as the client's `backchannel_user_code_parameter_supported`, which the tenant's value bounds, so a client
    claims the parameter only where the tenant supports it
    ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)).
 
@@ -170,8 +170,8 @@ never compresses.**
   [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) §2.4;
   [CIBA Core 1.0](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html) §4, §7.1.1;
   [RFC 9101](https://www.rfc-editor.org/rfc/rfc9101); [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) §3.2, §3.6.
-- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md) (the validator the
-  inbound policies configure),
+- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)
+  (the validator the inbound policies configure),
   [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md),
   [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md),
   [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md) (the
@@ -183,7 +183,8 @@ never compresses.**
   `NCode.Identity.OpenId.Authentication.Clients.Coherence.ResponseAlgorithmCoherenceRule`,
   `NCode.Identity.OpenId.Authentication.Settings.PermittedAlgorithmExtensions`,
   `NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.DefaultUserInfoEndpointProvider`,
-  `NCode.Identity.OpenId.Authentication.Subject.AuthenticateResourceRequestCommand`, `DefaultLoadAuthorizationRequestHandler`,
-  `DefaultLoadBackchannelAuthenticationRequestHandler`, `ClientAssertionClientAuthenticationHandler`,
-  `DefaultClientRegistrationEndpointHandler`, `DefaultTokenService`, `DefaultBackChannelLogoutNotifier`,
-  `NCode.Identity.OpenId.Settings.SettingAlgorithms` and `DefaultSettingDescriptorDataSource`.
+  `NCode.Identity.OpenId.Authentication.Subject.AuthenticateResourceRequestCommand`,
+  `DefaultLoadAuthorizationRequestHandler`, `DefaultLoadBackchannelAuthenticationRequestHandler`,
+  `ClientAssertionClientAuthenticationHandler`, `DefaultClientRegistrationEndpointHandler`, `DefaultTokenService`,
+  `DefaultBackChannelLogoutNotifier`, `NCode.Identity.OpenId.Settings.SettingAlgorithms` and
+  `DefaultSettingDescriptorDataSource`.

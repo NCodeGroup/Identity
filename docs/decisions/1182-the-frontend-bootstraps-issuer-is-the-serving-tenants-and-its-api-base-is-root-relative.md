@@ -8,9 +8,10 @@
 ## Context
 
 Every frontend surface reads its runtime coordinates from one host endpoint, `/config/bootstrap.json`
-([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)). The document names the `issuer` the bundle discovers its
-authorization server from (`${issuer}/.well-known/openid-configuration`) and the `apiBaseUrl` its management calls go
-to, carrying the user's access token.
+([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)). The
+document names the `issuer` the bundle discovers its authorization server from
+(`${issuer}/.well-known/openid-configuration`) and the `apiBaseUrl` its management calls go to, carrying the user's
+access token.
 
 Every served tenant's issuer is its stored, validated origin, and nothing else derives one from the request
 ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)). A bootstrap
@@ -18,12 +19,12 @@ document that took either value from the serving request's `scheme://host` would
 same value, and it would be wrong in two ways:
 
 - **It would trust the `Host`.** A forged or proxied `Host`, or a shared cache that keyed one host's response under
-  another, makes the bundle discover and send its user to sign in at an authority the operator never configured, or
-  send the user's access token to another origin.
+  another, makes the bundle discover and send its user to sign in at an authority the operator never configured, or send
+  the user's access token to another origin.
   [project-template ADR-0126](project-template/0126-published-urls-come-from-a-configured-origin.md) says the request
   contributes nothing to a URL the server publishes.
-- **It would name the wrong tenant.** Under `DynamicByHost` a surface served from a host that names no tenant signs
-  in against the root tenant, whose issuer is `https://auth.<apex>`; the request origin is neither.
+- **It would name the wrong tenant.** Under `DynamicByHost` a surface served from a host that names no tenant signs in
+  against the root tenant, whose issuer is `https://auth.<apex>`; the request origin is neither.
 
 ## Decision
 

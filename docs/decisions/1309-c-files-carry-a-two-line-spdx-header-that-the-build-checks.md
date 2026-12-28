@@ -11,9 +11,9 @@ Every C# file states its copyright and license in a header. A header that nothin
 layouts diverge, a missing header goes unnoticed and a year goes stale.
 
 The IDE0073 analyzer compares a file's header with the `file_header_template` that `.editorconfig` sets, and it is the
-build's way to enforce one. The template cannot hold the Apache boilerplate: Roslyn's `.editorconfig` parser ends a value
-at either `;` or `#` (its property pattern in `AnalyzerConfig.cs`), and the notice reads `(the "License");`, so the
-analyzer would compare a three-line header and never match. A template cannot vary a year either.
+build's way to enforce one. The template cannot hold the Apache boilerplate: Roslyn's `.editorconfig` parser ends a
+value at either `;` or `#` (its property pattern in `AnalyzerConfig.cs`), and the notice reads `(the "License");`, so
+the analyzer would compare a three-line header and never match. A template cannot vary a year either.
 
 The warnings-are-errors rule of
 [project-template ADR-0100](project-template/0100-warnings-are-errors-in-every-project.md) turns any analyzer at
@@ -46,8 +46,8 @@ Studio and the `IDE0073` fix write.
 The `file_header_template` value contains neither `;` nor `#`, because Roslyn's `.editorconfig` parser ends a value at
 either. The Apache boilerplate reads `(the "License");`, so it can never be the template.
 
-The full license text stays in `LICENSE.txt`. The SPDX identifier is the machine-readable form of the license that
-tools such as SPDX and REUSE read.
+The full license text stays in `LICENSE.txt`. The SPDX identifier is the machine-readable form of the license that tools
+such as SPDX and REUSE read.
 
 ## Options considered
 

@@ -12,10 +12,10 @@ The host never migrates on boot, in any environment
 A schema change is a deliberate step, and replicas that start at once must not race to apply it. Locally, the Aspire
 AppHost runs the migration worker `NCode.Identity.OpenId.Host.MigrationService` before the host; a Kubernetes deployment
 through the host's chart
-([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)) needs the same
-step. During a rolling update the previous and the next release run side by side, and a Helm rollback returns to the
-previous release without running a migration, because no hook runs on rollback and EF Core cannot safely reverse every
-migration. So a migration must leave the previous release working.
+([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md))
+needs the same step. During a rolling update the previous and the next release run side by side, and a Helm rollback
+returns to the previous release without running a migration, because no hook runs on rollback and EF Core cannot safely
+reverse every migration. So a migration must leave the previous release working.
 
 A cell's host has two database contexts, the OpenId context and the DeveloperDataProtection context, and the global
 directory's host has one, the directory context. Nothing is shipped, so no database exists that a migration chain must
@@ -42,8 +42,8 @@ A model change re-scaffolds the migration: delete the context's migration, desig
 dotnet ef migrations add InitialCreate --context <Context> --output-dir Migrations/<Name> --project hosts/NCode.Identity.OpenId.Host.Database --startup-project hosts/NCode.Identity.OpenId.Host.Database
 ```
 
-and strip the byte-order mark from the files it writes. The directory's context is scaffolded the same way, with its
-own host as both the project and the startup project:
+and strip the byte-order mark from the files it writes. The directory's context is scaffolded the same way, with its own
+host as both the project and the startup project:
 
 ```text
 dotnet ef migrations add InitialCreate --context DirectoryDbContext --output-dir Migrations/Directory --project hosts/NCode.Identity.OpenId.GlobalDirectory.Host --startup-project hosts/NCode.Identity.OpenId.GlobalDirectory.Host
@@ -64,19 +64,19 @@ narrowing a setting edits its descriptor, and a stored document that does not fi
 `MigrationRunner` first compares each context's recorded migration ids with the assembly's. When the history names a
 migration the assembly lacks, it applies nothing and throws, naming the context and `build/dev-db-reset.ps1`.
 
-The directory's `migrate` command refuses a database ahead of its host the same way: `DirectoryDatabase` applies
-nothing and throws, naming `DirectoryDbContext` and saying to drop and recreate the directory's database and run the
-command again. Both runners compare through `MigrationHistoryRules.FindUnknownMigrations`, which compares ordinally, and
-each writes its own recovery.
+The directory's `migrate` command refuses a database ahead of its host the same way: `DirectoryDatabase` applies nothing
+and throws, naming `DirectoryDbContext` and saying to drop and recreate the directory's database and run the command
+again. Both runners compare through `MigrationHistoryRules.FindUnknownMigrations`, which compares ordinally, and each
+writes its own recovery.
 
 ### The worker applies row-level security and grants after migrating
 
-After it applies both contexts' migrations, the worker applies row-level security to the OpenId context. The
-migrations do not hold it, because the statements come from the model
+After it applies both contexts' migrations, the worker applies row-level security to the OpenId context. The migrations
+do not hold it, because the statements come from the model
 ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)):
 
-- For every table of a tenant-bound entity, `RowLevelSecurity` generates `ENABLE` and `FORCE ROW LEVEL SECURITY` and
-  the `tenant_isolation` policy from the EF Core model, so a new tenant-bound entity is covered with no further step.
+- For every table of a tenant-bound entity, `RowLevelSecurity` generates `ENABLE` and `FORCE ROW LEVEL SECURITY` and the
+  `tenant_isolation` policy from the EF Core model, so a new tenant-bound entity is covered with no further step.
 - The worker applies them idempotently: it drops the policy when it exists, then creates it, so a run that repeats
   changes nothing.
 - It then grants the role named by `HostDatabase:RuntimeRole` the access that `RuntimeRoleGrants` creates: `USAGE` on
@@ -119,7 +119,8 @@ host's migrations reference, so a migration of either host carries them without 
 A marker needs a non-blank reason, no migration carries both, and a marker must be earned: a marker on a migration that
 needs none fails the test. `Check` returns one sentence per violation: an unmarked migration holds no contracting
 operation and no data change, an `[ExpandMigration]` migration holds a data change and no contracting operation, and a
-`[ContractMigration]` migration holds a contracting operation or a data change. The `InitialCreate` migrations pass unmarked, and synthetic migrations exercise the markers.
+`[ContractMigration]` migration holds a contracting operation or a data change. The `InitialCreate` migrations pass
+unmarked, and synthetic migrations exercise the markers.
 
 ### What the rule cannot see
 
@@ -132,8 +133,8 @@ A reviewer checks these by hand:
 ### The migration runs in the chart as a hook Job
 
 - The host image carries the worker at `/app/migrations`
-  ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)), so a release always
-  migrates to the schema its host reads and a separate migration image could never fall out of step.
+  ([ADR-1248](1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
+  so a release always migrates to the schema its host reads and a separate migration image could never fall out of step.
 - The chart runs the worker as a `pre-install` and `pre-upgrade` hook Job. Helm waits for it before it changes anything
   else, so a failed migration fails the release while the previous version serves and no pod is replaced.
 - The Job has `backoffLimit` 1 and `activeDeadlineSeconds` 600, and its delete policy is
@@ -141,8 +142,8 @@ A reviewer checks these by hand:
 - The Job is as restricted as the server: the image's non-root user, a read-only root filesystem, no capabilities and no
   service-account token. Its pod is labeled `app.kubernetes.io/component: migrations`, so neither the Service nor the
   PodDisruptionBudget selects it.
-- The Job uses the namespace's `default` service account unless `serviceAccount.create` is false, because the chart's own
-  account does not exist when a first install runs the hook.
+- The Job uses the namespace's `default` service account unless `serviceAccount.create` is false, because the chart's
+  own account does not exist when a first install runs the hook.
 - `migrations.database` names the schema owner's connection as a Secret, and the Job reads it as
   `ConnectionStrings:openiddb` or the `OpenIdDatabase` parts; `database` names the runtime role's connection, and the
   host reads it the same way. `database.runtimeRole` names the role for the grants, and the Job reads it as
@@ -172,8 +173,8 @@ states the rule for every migration author.
   classifying text is guesswork.
 - **Exempting a unique index on new columns.** Rejected: an index on a column the previous release does not know can
   still reject its writes.
-- **A restricting foreign key from a new table.** Rejected: once this release writes a dependent row, the previous release's delete of the row it
-  references fails.
+- **A restricting foreign key from a new table.** Rejected: once this release writes a dependent row, the previous
+  release's delete of the row it references fails.
 - **A chain of migrations, or a squash before the first release.** Rejected: nothing is shipped, so one migration per
   context is the schema.
 - **Dropping the gate, or `EnsureCreated`, until the release.** Rejected: the gate runs from the first commit and the

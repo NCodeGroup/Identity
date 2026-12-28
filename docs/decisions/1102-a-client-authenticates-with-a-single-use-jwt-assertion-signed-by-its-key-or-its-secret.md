@@ -26,28 +26,29 @@ assertion's signing-key family, verified against the client's keys, and accepted
 - **Two handlers, one base.** `PrivateKeyJwtClientAuthenticationHandler` and
   `ClientSecretJwtClientAuthenticationHandler` derive from `ClientAssertionClientAuthenticationHandler`. Each is one
   method with its own descriptor, so each is advertised independently.
-- **The base defers unless the assertion is a JWT bearer.** It reads `client_assertion` and `client_assertion_type`
-  from a form POST body and returns `Undefined` unless the type is `OpenIdProtocol.ClientAssertionTypes.JwtBearer`
+- **The base defers unless the assertion is a JWT bearer.** It reads `client_assertion` and `client_assertion_type` from
+  a form POST body and returns `Undefined` unless the type is `OpenIdProtocol.ClientAssertionTypes.JwtBearer`
   (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`).
 - **A handler owns an assertion only by algorithm family.** The assertion's `alg` must resolve through
   `IAlgorithmCollectionProvider` to a signature algorithm of the handler's family (`AcceptsOnly<AsymmetricSecretKey>()`
   or `AcceptsOnly<SymmetricSecretKey>()`). `none`, an unknown algorithm or the other family's algorithm is left to the
   sibling, so no handler authenticates it.
 - **The assertion identifies the client.** `iss` and `sub` must be present and equal, `sub` locates the client, the
-  client must be registered for the handler's method ([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)),
-  and the signature is verified against the keys `IClientKeyResolver` returns. No separate `client_id` parameter is
+  client must be registered for the handler's method
+  ([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)), and
+  the signature is verified against the keys `IClientKeyResolver` returns. No separate `client_id` parameter is
   required.
 - **`client_secret_jwt` is not FAPI-eligible.** It keys its HMAC from the client's reversible shared secret
-  ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)). FAPI deployments use
-  `private_key_jwt` or mutual TLS.
+  ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)). FAPI
+  deployments use `private_key_jwt` or mutual TLS.
 - **The `alg` is permitted by the client.** It must be in the client's effective
   `token_endpoint_auth_signing_alg_values_supported` (`GetPermittedAlgorithms`), narrowed to one value by a registered
   `token_endpoint_auth_signing_alg`. An unset list permits nothing
   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
 - **The audience is the tenant's issuer or the receiving endpoint's URL** under the tenant's published origins
   (`TenantRequestUri.GetPublishedUris`,
-  [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)). A security profile may
-  restrict it to the issuer only through `IssuerOnlyAssertionAudienceRequirement` (FAPI 2.0 §5.3.2.1), which
+  [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)). A security
+  profile may restrict it to the issuer only through `IssuerOnlyAssertionAudienceRequirement` (FAPI 2.0 §5.3.2.1), which
   `ISecurityProfileCatalog` evaluates after validation.
 - **Validation bounds the assertion's lifetime.** It applies the client's effective `clock_skew`, requires `exp`, caps
   the lifetime at `client_assertion_max_lifetime`

@@ -23,8 +23,8 @@ enforces the return and token shape in every project, production and tests alike
 - **A method group can reach the framework after its declaration.** A method that `MapGet` takes as a delegate has the
   delegate's shape, and the call that hands it over can sit in another file than the method.
 - **Some work must not be cancelled.** Work that follows a committed change
-  ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)) runs on its own
-  bounded token, so no caller can pass a token that drops it. Work a decision makes uncancellable runs on
+  ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)) runs on its own bounded
+  token, so no caller can pass a token that drops it. Work a decision makes uncancellable runs on
   `CancellationToken.None`, because a caller's abort must not drop it
   ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md),
   [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).
@@ -37,9 +37,9 @@ method that returns `Task` or `Task<T>` and with `NCID0003` on an own asynchrono
 
 1. **Two diagnostics report two shapes.** `NCID0002` reports a method that returns `Task` or `Task<T>`. `NCID0003`
    reports a method that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>`, or is `async`, and has no
-   `CancellationToken` as its last parameter. Both are errors in the Design category and carry the `CompilationEnd`
-   tag, because a method group that reaches an ASP.NET Core API can follow the declaration. They are separate so one
-   pass fixes a method that fails both, and a framework-fixed `Task` return can be exempt without the token rule.
+   `CancellationToken` as its last parameter. Both are errors in the Design category and carry the `CompilationEnd` tag,
+   because a method group that reaches an ASP.NET Core API can follow the declaration. They are separate so one pass
+   fixes a method that fails both, and a framework-fixed `Task` return can be exempt without the token rule.
 2. **The analyzer skips the shapes a framework fixes:**
    - constructors, accessors, lambdas and local functions, which are not ordinary methods;
    - entry points, `Main` and `<Main>$`;
@@ -98,9 +98,10 @@ method that returns `Task` or `Task<T>` and with `NCID0003` on an own asynchrono
 - [#744](https://github.com/NCodeGroup/Identity/issues/744)
 - [ADR-1486](1486-the-repositorys-own-analyzer-project-fails-the-build-on-a-field-an-auto-property-could-replace.md):
   the analyzer project
-- [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md): the post-commit
-  rule that the justifications cite
-- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md) and
-  [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md): the uncancellable work that
-  the justifications cite
+- [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md): the post-commit rule that the
+  justifications cite
+- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)
+  and
+  [ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md):
+  the uncancellable work that the justifications cite
 - `analyzers/NCode.Identity.Analyzers/AsyncMethodShapeAnalyzer.cs`

@@ -15,15 +15,15 @@ client authentication compares or keys from. The two are not interchangeable: UT
 so one generation path for both would hand a keying method the wrong key.
 
 What a server must keep of a client secret follows from how the client's authentication method uses it. A method that
-only compares the presented secret (`client_secret_basic`, `client_secret_post`) never needs the secret again, so storing
-it reversibly only adds a way to leak it. A method that keys from the secret (`client_secret_jwt`, which also verifies
-`HS256` request objects) needs the octets themselves. Project-template ADR-0146 says a secret that is only verified is
-stored as a hash and compared in constant time; this record applies that to client secrets and keeps the keying methods
-working.
+only compares the presented secret (`client_secret_basic`, `client_secret_post`) never needs the secret again, so
+storing it reversibly only adds a way to leak it. A method that keys from the secret (`client_secret_jwt`, which also
+verifies `HS256` request objects) needs the octets themselves. Project-template ADR-0146 says a secret that is only
+verified is stored as a hash and compared in constant time; this record applies that to client secrets and keeps the
+keying methods working.
 
 A work-factor hash costs CPU on every authentication, so verification is also a denial-of-service surface that needs a
-bound. RFC 6749 section 5.2 answers a failed client authentication with `invalid_client`; a server that cannot afford the
-check answers that it is temporarily unavailable, which is not a statement about the credential.
+bound. RFC 6749 section 5.2 answers a failed client authentication with `invalid_client`; a server that cannot afford
+the check answers that it is temporarily unavailable, which is not a statement about the credential.
 
 ## Decision
 
@@ -69,14 +69,14 @@ case it is stored as reversible octets.**
 
 - `ClientAuthenticationMethodDescriptor.RequiresClientSecret` and `UsesClientSecretAsKey` are `required`.
 - The catalog refuses a method that keys from a secret it does not require.
-- `ClientSecretKeyCoherenceRule` refuses a symmetric `request_object_signing_alg_values_supported` in the own settings of
-  a client whose method compares.
+- `ClientSecretKeyCoherenceRule` refuses a symmetric `request_object_signing_alg_values_supported` in the own settings
+  of a client whose method compares.
 
 ### Issuing
 
 `IClientSecretIssuer` resolves a client's effective `token_endpoint_auth_method` and issues a secret in that method's
-form; when the method cannot be resolved it issues a verifier. Its callers are management create (a symmetric secret;
-an asymmetric one goes to `GenerateSecret`), rotate and settings update, DCR register and update, the seeds, and the
+form; when the method cannot be resolved it issues a verifier. Its callers are management create (a symmetric secret; an
+asymmetric one goes to `GenerateSecret`), rotate and settings update, DCR register and update, the seeds, and the
 bootstrap administrator, whose secret is stored again on each start.
 
 Every stored client names its method in its own settings, and a server or tenant change never moves it.
@@ -84,8 +84,8 @@ Every stored client names its method in its own settings, and a server or tenant
 method. For a method that does not key from the secret, it converts reversible secrets to verifiers by their `Origin`.
 When the method requires a shared secret and none of the client's unexpired shared secrets can serve it, it issues one
 in the method's form that replaces every other shared secret, since a client authenticates only with its registered
-method; the DCR response or a management `200` `CreatedSecretResource` reveals it (`204` otherwise). It rewrites nothing when the method cannot be
-resolved. The management API's answer to a lost race is
+method; the DCR response or a management `200` `CreatedSecretResource` reveals it (`204` otherwise). It rewrites nothing
+when the method cannot be resolved. The management API's answer to a lost race is
 [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)'s.
 
 A rotated secret overlaps its replacement as
@@ -101,8 +101,7 @@ A rotated secret overlaps its replacement as
 - A `SecretVerifier` is `IDisposable` and holds its parameters, the PBKDF2 salt and derived key or the SHA-256 digest,
   in `Secret<byte>`, zeroed when it is disposed. Its reader owns it: `DeserializeVerifiers` disposes the verifiers it
   read when a later one fails, and `DefaultOpenIdClientResolver` registers each verifier it reads with the response of
-  the request that resolved the client (`HttpResponse.RegisterForDispose`), so it is zeroed when that request
-  completes.
+  the request that resolved the client (`HttpResponse.RegisterForDispose`), so it is zeroed when that request completes.
 
 ### Bounding the work factor
 
@@ -131,8 +130,7 @@ A rotated secret overlaps its replacement as
 - **A gate per scheme.** Rejected: the work-factor cost competes for the same processors, so one shared gate bounds it.
 - **Caching verification results.** Rejected: a cache of accepted secrets is a store of them.
 - **Closed schemes.** Rejected: another scheme, such as Argon2id or a FIPS-only one, is a member a package other than
-  this one could need, so the catalog is open
-  ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+  this one could need, so the catalog is open ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 - **Chosen:** a verifier unless the method keys from the octets, in open schemes, behind one shared gate.
 
 ## Consequences

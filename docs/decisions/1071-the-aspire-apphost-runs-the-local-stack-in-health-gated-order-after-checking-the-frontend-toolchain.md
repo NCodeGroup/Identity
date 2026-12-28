@@ -66,11 +66,11 @@ Aspire holds a dependent resource until the health check returns `200`, which re
 
 ### Fixed, un-proxied ports
 
-Ports are fixed. `api`, `conformanceapi` and `console` take theirs from their launch profiles, and the `playground`
-and `conformance` Vite servers pin 5174 and 5175 un-proxied (`IsProxied = false`) so the OAuth redirect callback
-resolves. The seeded redirect URIs, the developer CORS origins, the pinned issuers and the bootstrap document assume
-these ports, and a proxy that rewrites the request host would drift the OAuth cookies and the antiforgery binding away
-from the pinned origin. Aspire's dynamic port allocation is rejected for that reason.
+Ports are fixed. `api`, `conformanceapi` and `console` take theirs from their launch profiles, and the `playground` and
+`conformance` Vite servers pin 5174 and 5175 un-proxied (`IsProxied = false`) so the OAuth redirect callback resolves.
+The seeded redirect URIs, the developer CORS origins, the pinned issuers and the bootstrap document assume these ports,
+and a proxy that rewrites the request host would drift the OAuth cookies and the antiforgery binding away from the
+pinned origin. Aspire's dynamic port allocation is rejected for that reason.
 
 ### HTTPS everywhere
 
@@ -95,14 +95,14 @@ development consumes the real runtime bootstrap endpoint and cannot drift from p
 Every JS resource uses `WithPnpm(install: false)`. Aspire's default is to install per resource, but concurrent
 `pnpm install` runs against the shared, symlinked `node_modules` of a pnpm workspace collide (`ERR_PNPM_EBUSY`) and fail
 the losing installer and its dependent resource. `build/frontend-install.ps1` is therefore the single, serial installer
-and repair point: after its fast `--frozen-lockfile` install it probes every workspace package's directly declared
-links and force-reinstalls only when one is missing or broken. The AppHost never installs, and a per-app
-`pnpm install` is never the repair.
+and repair point: after its fast `--frozen-lockfile` install it probes every workspace package's directly declared links
+and force-reinstalls only when one is missing or broken. The AppHost never installs, and a per-app `pnpm install` is
+never the repair.
 
 ### The toolchain guard
 
-Before declaring any resource, the composition-only `Program.cs` calls `FrontendToolchainGuard.EnsureReady()`. The
-guard and its internal helpers `NvsNode`, `WorkspaceInstall` and `FrontendPins` live under `Frontend/`.
+Before declaring any resource, the composition-only `Program.cs` calls `FrontendToolchainGuard.EnsureReady()`. The guard
+and its internal helpers `NvsNode`, `WorkspaceInstall` and `FrontendPins` live under `Frontend/`.
 
 1. **Node.** The guard prepends to `PATH`, without duplicates, the directory that holds `node` in the newest numeric NVS
    install of the major in the repository root's `.node-version`. That directory is the machine's architecture folder
@@ -153,17 +153,17 @@ changes.
 
 ## Consequences
 
-- One launch starts the whole stack in the right order, and the dashboard shows each resource's health, logs and
-  traces. A new surface is one `AddViteApp` or `AddJavaScriptApp` line.
+- One launch starts the whole stack in the right order, and the dashboard shows each resource's health, logs and traces.
+  A new surface is one `AddViteApp` or `AddJavaScriptApp` line.
 - A developer re-runs `./build/frontend-install.ps1` after pulling a toolchain change, and the AppHost says so at
   startup instead of leaving four resources to fail in their logs. The check costs a few file reads and one
   `node --version`, needs no pnpm process, and a false positive is repaired by the same command.
 - The AppHost restores the Aspire SDK and hosting packages, needs a container runtime, and needs the pnpm workspace
-  installed once from the root with `build/frontend-install.ps1` before the first launch and again whenever
-  dependencies change.
-- You chose wrong smells: if the API is proxied through Aspire in a way that rewrites the request host, the
-  OAuth cookies and antiforgery binding drift from `localhost:5001`, which the pinned, un-proxied endpoints guard
-  against. If a per-app `pnpm install` appears in the AppHost, the `ERR_PNPM_EBUSY` collision returns.
+  installed once from the root with `build/frontend-install.ps1` before the first launch and again whenever dependencies
+  change.
+- You chose wrong smells: if the API is proxied through Aspire in a way that rewrites the request host, the OAuth
+  cookies and antiforgery binding drift from `localhost:5001`, which the pinned, un-proxied endpoints guard against. If
+  a per-app `pnpm install` appears in the AppHost, the `ERR_PNPM_EBUSY` collision returns.
 - The `hosts/` folder's `Directory.Build.props` turns packing off, so the AppHost contributes no shippable artifact.
 
 ## References
@@ -171,11 +171,14 @@ changes.
 - [`hosts/NCode.Identity.OpenId.LocalDev/Program.cs`](../../hosts/NCode.Identity.OpenId.LocalDev/Program.cs) and
   [`Frontend/`](../../hosts/NCode.Identity.OpenId.LocalDev/Frontend/)
 - [`build/frontend-install.ps1`](../../build/frontend-install.ps1) and [`.node-version`](../../.node-version)
-- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): the frontend presentation platform and runtime discovery.
-- [ADR-1152](1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md): the pinned Node and pnpm.
-- [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md): the Postgres database and the migration worker.
-- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md): the console BFF
-  host.
+- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): the
+  frontend presentation platform and runtime discovery.
+- [ADR-1152](1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md):
+  the pinned Node and pnpm.
+- [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md):
+  the Postgres database and the migration worker.
+- [ADR-1437](1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md): the
+  console BFF host.
 - [ADR-1003](1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md):
   lockstep versioning.
 - Aspire JavaScript hosting and resource health checks (`WithHttpHealthCheck`, `WaitFor`).

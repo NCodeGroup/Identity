@@ -18,8 +18,8 @@ published, but they are maintained code, and the xUnit analyzers report real def
 warnings that nobody reads hides the next real one.
 
 The family also has rules of its own that a template list cannot carry: the legacy `JwtSecurityTokenHandler` and
-`JwtSecurityToken` types and the throwing Unix-time conversions of `DateTimeOffset` have no place in shipping code. Tests
-legitimately use independent implementations as cross-validation oracles, so a ban on such types cannot bind them.
+`JwtSecurityToken` types and the throwing Unix-time conversions of `DateTimeOffset` have no place in shipping code.
+Tests legitimately use independent implementations as cross-validation oracles, so a ban on such types cannot bind them.
 
 ## Decision
 
@@ -41,8 +41,8 @@ binds the projects that ship.**
    `CA1869`. `CA1869` is off because `JsonSerializerOptions` becomes immutable on first use, so each test builds its own
    instance for isolation and per-test converters; the caching win is irrelevant in a test.
 4. **`IDE0005` is a warning in every C# file.** `[*.cs]` in `.editorconfig` raises it, as the template's global
-   configuration does. Roslyn evaluates the rule only when `GenerateDocumentationFile` is `true` and hard-errors when the
-   rule is raised while that property is `false`
+   configuration does. Roslyn evaluates the rule only when `GenerateDocumentationFile` is `true` and hard-errors when
+   the rule is raised while that property is `false`
    ([dotnet/roslyn#41640](https://github.com/dotnet/roslyn/issues/41640)). `tests/Directory.Build.props` therefore
    generates documentation and suppresses `CS1591` (missing XML comment on a public member); the XML is discarded
    because test assemblies are never packed.
@@ -73,8 +73,8 @@ binds the projects that ship.**
 - **Exempt test projects from the gate because they are never shipped.** Rejected: "never shipped" is not the
   repository's criterion, which is code the family maintains. The xUnit analyzers report real defects in tests, and the
   warnings that accumulate under an exemption go unread.
-- **Suppress rules wholesale for tests instead of fixing the code.** Rejected: fixing the code is the default remedy, and
-  a rule is turned off for tests only when it is legitimate on shipping code and noise in a test, with its reason
+- **Suppress rules wholesale for tests instead of fixing the code.** Rejected: fixing the code is the default remedy,
+  and a rule is turned off for tests only when it is legitimate on shipping code and noise in a test, with its reason
   recorded beside the entry.
 - **Apply the family's banned-API list to test projects too.** Rejected: tests use banned types as independent oracles,
   so the ban would defeat the cross-validation they exist for.
@@ -93,8 +93,9 @@ binds the projects that ship.**
 
 ## References
 
-- [`Directory.Build.props`](../../Directory.Build.props), [`tests/Directory.Build.props`](../../tests/Directory.Build.props)
-  and [`Directory.Build.targets`](../../Directory.Build.targets)
+- [`Directory.Build.props`](../../Directory.Build.props),
+  [`tests/Directory.Build.props`](../../tests/Directory.Build.props) and
+  [`Directory.Build.targets`](../../Directory.Build.targets)
 - [`.editorconfig`](../../.editorconfig), the `[*.cs]` and `[tests/**/*.cs]` blocks
 - [`BannedSymbols.txt`](../../BannedSymbols.txt) and [`BannedSymbols.Encoding.txt`](../../BannedSymbols.Encoding.txt)
 - [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md):

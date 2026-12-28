@@ -17,11 +17,11 @@ linking, dynamic registration policy, UserInfo) read a tenant's; the protocol en
 the client making the request; and access-token issuance reads a targeted resource server's
 ([ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)).
 
-If the vocabulary were the same for every scope, a document would accept any registered setting whether or not its
-scope ever read it, and the setting would be stored without effect, the silent failure that
+If the vocabulary were the same for every scope, a document would accept any registered setting whether or not its scope
+ever read it, and the setting would be stored without effect, the silent failure that
 [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)
-removes for names and
-[ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) for values:
+removes for names and [ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md) for
+values:
 
 - `security_profiles` on a resource server would be accepted and stored, but a resource-server document is merged
   unexpanded and every requirement is evaluated against a client's settings, so the profile would neither tighten nor
@@ -35,8 +35,8 @@ removes for names and
   if they governed it.
 
 A setting that is meaningful at a scope must also be read there. `token_endpoint_auth_signing_alg_values_supported`
-narrows the algorithms a client may sign its assertions with, so it is meaningful per client, and a security profile
-the client selects must bind it.
+narrows the algorithms a client may sign its assertions with, so it is meaningful per client, and a security profile the
+client selects must bind it.
 
 ## Decision
 
@@ -51,11 +51,12 @@ anywhere else is rejected at every entry point, exactly as an unregistered name 
    `ISettingScopeCollectionProvider`, validates the set when it is composed (unique names, registered parents, no
    cycles) and derives each scope's cascade.
 2. **The OpenID server registers its scopes.** `platform` is the root, `team` is beneath it, `tenant` is beneath the
-   team, and `client` and `resource_server` are beneath the tenant, named by the `OpenIdSettingScopes` constants.
-   Nested teams fold their lineage in the resolver
-   ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)). A package that stores settings for an entity of its own
-   registers that entity's scope beneath the scope it inherits from and declares its own settings for it; the settings
-   framework names no entity ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+   team, and `client` and `resource_server` are beneath the tenant, named by the `OpenIdSettingScopes` constants. Nested
+   teams fold their lineage in the resolver
+   ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)). A package that
+   stores settings for an entity of its own registers that entity's scope beneath the scope it inherits from and
+   declares its own settings for it; the settings framework names no entity
+   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 3. **The descriptor declares its scopes.** `SettingDescriptor.AppliesTo` is a required list of the scopes whose
    effective settings read the setting, to enforce it or to advertise it. The property is `required`, so no default
    means "everywhere", and a setting that names no registered scope applies nowhere. Discovery advertises a tenant's
@@ -64,9 +65,9 @@ anywhere else is rejected at every entry point, exactly as an unregistered name 
    setting applies to that scope or to a scope beneath it. A client setting is accepted in client, tenant, team and
    platform documents but not in a resource-server document. A descriptor states one fact and the registered topology
    decides the rest, so the two cannot contradict each other.
-5. **Every entry point passes a registered scope name.** `ISettingSerializer.DeserializeSettings` and `ValidateSettings`,
-   `ISecurityProfileCatalog.Expand` and `IEffectiveSettingsResolver` take the name of the registered scope whose
-   document they read, and an unregistered name is an argument error.
+5. **Every entry point passes a registered scope name.** `ISettingSerializer.DeserializeSettings` and
+   `ValidateSettings`, `ISecurityProfileCatalog.Expand` and `IEffectiveSettingsResolver` take the name of the registered
+   scope whose document they read, and an unregistered name is an argument error.
 6. **Each source validates at its own scope.** Configuration is read at the platform scope; management writes validate
    at the written resource's scope and answer `400`, keyed by setting name; dynamic client registration and the seeders
    validate at the client scope; stored documents fail closed when they load. The error names the scopes the setting
@@ -75,11 +76,11 @@ anywhere else is rejected at every entry point, exactly as an unregistered name 
    with a client: its ceilings bound the settings the client and discovery read, and its requirements run against a
    client's request. `security_profiles` is therefore rejected on a resource-server document. A resource server's
    constraints are its own settings, combined with the client's at issuance by their lattice merges
-   ([ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)), and every setting
-   that applies to resource servers merges with a lattice operation, which a test pins.
+   ([ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)), and
+   every setting that applies to resource servers merges with a lattice operation, which a test pins.
 8. **Examples.** The request-object, UserInfo and ID token algorithm lists apply to clients
-   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)); the access-token lifetime,
-   signing and sender-constraint settings apply to resource servers
+   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)); the
+   access-token lifetime, signing and sender-constraint settings apply to resource servers
    ([ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)).
 9. **Previews show what governs the scope.** A management effective-settings preview lists only the settings that apply
    within the previewed scope
@@ -115,8 +116,8 @@ anywhere else is rejected at every entry point, exactly as an unregistered name 
 
 ## Consequences
 
-- A setting configured at a scope that never reads it stops the host (configuration), returns `400` (management API),
-  is refused with `invalid_client_metadata` (dynamic client registration; a seeder stops naming the client), or fails the
+- A setting configured at a scope that never reads it stops the host (configuration), returns `400` (management API), is
+  refused with `invalid_client_metadata` (dynamic client registration; a seeder stops naming the client), or fails the
   request that loads it (stored document), with a message naming the scopes the setting applies to.
 - A descriptor author declares `AppliesTo` for every setting; the composed-server test fails a descriptor that leaves it
   empty or a discoverable one that omits tenants.
@@ -132,14 +133,15 @@ anywhere else is rejected at every entry point, exactly as an unregistered name 
   the same entry points.
 - [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md):
   security profiles, which a resource server does not select.
-- [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md): the settings a targeted resource server governs.
+- [ADR-1158](1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md): the
+  settings a targeted resource server governs.
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
   an unset list is unrestricted; a set one permits only what it names.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): vocabularies are open unless provably closed.
 - [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
-  [ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md) and
-  [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md): the settings that apply to clients and resource servers,
-  the previews, and nested teams.
+  [ADR-1204](1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md)
+  and [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md): the settings that
+  apply to clients and resource servers, the previews, and nested teams.
 - Code: `NCode.Identity.Settings.SettingScopeDescriptor`, `ISettingScopeCollection`, `ISettingScopeCollectionProvider`,
   `DefaultSettingScopeCollection`, `NCode.Identity.Settings.SettingDescriptor.AppliesTo`,
   `NCode.Identity.Settings.DefaultSettingSerializer`, `NCode.Identity.OpenId.Settings.OpenIdSettingScopes`,

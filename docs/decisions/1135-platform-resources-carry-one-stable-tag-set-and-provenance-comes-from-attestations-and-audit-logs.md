@@ -17,17 +17,17 @@ public, tag values are public too.
 Every deployed thing should also be traceable to the reviewed code and the pipeline run that produced it. The obvious
 place to record that, a `commit` or `pipeline_run` tag on every cloud resource, conflicts with stable tags: each apply
 would rewrite tags on every resource, plans would never report "no changes", scheduled drift detection would lose its
-signal, and a resource the apply did not otherwise touch would carry a SHA that says nothing about the code that
-defines it. The platform deploys two kinds of things through different paths: workloads (container images and Helm
-charts, rolled out by Flux) and infrastructure (cloud resources, applied by OpenTofu from GitHub Actions)
+signal, and a resource the apply did not otherwise touch would carry a SHA that says nothing about the code that defines
+it. The platform deploys two kinds of things through different paths: workloads (container images and Helm charts,
+rolled out by Flux) and infrastructure (cloud resources, applied by OpenTofu from GitHub Actions)
 ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md),
 [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)).
 
 ## Decision
 
 **Every taggable resource carries the same lowercase, snake_case keys, produced in one place and translated into each
-vendor's format. Workloads carry verifiable provenance; infrastructure carries stable ownership tags and gets its
-change provenance from audit trails.**
+vendor's format. Workloads carry verifiable provenance; infrastructure carries stable ownership tags and gets its change
+provenance from audit trails.**
 
 ### The tag set
 
@@ -47,8 +47,8 @@ change provenance from audit trails.**
 Keys are snake_case; values keep their natural form (kebab-case names, emails, paths). The environment is never a
 customer's tenant word such as `dev`, `test` or `staging`.
 
-1. **One producer.** A provider-free `tags` component validates the shared keys and outputs them as a map (AWS, OCI)
-   and as sorted `key:value` strings (Akamai). On AWS the map is applied only through the provider's `default_tags`, so
+1. **One producer.** A provider-free `tags` component validates the shared keys and outputs them as a map (AWS, OCI) and
+   as sorted `key:value` strings (Akamai). On AWS the map is applied only through the provider's `default_tags`, so
    nothing can be created untagged, and tags written by other systems are excluded with the provider's `ignore_tags`.
    Cloudflare's Free plan has no DNS record tags, so each record carries a comment of at most 100 characters naming
    `managed_by` and `source`.
@@ -116,14 +116,14 @@ customer's tenant word such as `dev`, `test` or `staging`.
   then the commit, instead of reading a tag.
 - `platform@ncodeid.com` must exist as an inbound Email Routing route.
 - A new required key is a change to the `tags` component and every root that calls it.
-- The workload build pipeline needs attestation, signing and Flux verification before the first production rollout;
-  the `aws-github-oidc` component carries the `sts:RoleSessionName` condition, and the deploy workflow sets the session
+- The workload build pipeline needs attestation, signing and Flux verification before the first production rollout; the
+  `aws-github-oidc` component carries the `sts:RoleSessionName` condition, and the deploy workflow sets the session
   name.
 
 ## References
 
-- [ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md): the
-  public infrastructure code and its vendors.
+- [ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md): the public
+  infrastructure code and its vendors.
 - [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md): component rules,
   signed OCI artifacts and the member rule.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md): operating principles.

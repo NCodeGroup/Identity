@@ -20,8 +20,8 @@ encrypts with additional authenticated data, and Google documents CRC32C checksu
 end-to-end integrity check. A Key Vault vault, Standard or Premium, holds no symmetric keys: it wraps keys with RSA
 keys, and its RSA-OAEP takes no associated data; only a Managed HSM adds AES keys. Their keyless credentials differ too:
 Microsoft Entra workload identity federation fetches the cluster issuer's discovery document and signing keys itself, so
-the issuer must be publicly discoverable, while a Google workload identity pool provider can hold the cluster's
-uploaded JWKS, so its issuer need not be public.
+the issuer must be publicly discoverable, while a Google workload identity pool provider can hold the cluster's uploaded
+JWKS, so its issuer need not be public.
 
 Each service's key wrapper is a package of its own, `NCode.Identity.Secrets.<Vendor>`, over the service's remote-key
 provider package, `NCode.Secrets.<Vendor>`
@@ -31,8 +31,8 @@ whose client it uses.
 
 ## Decision
 
-**A key wrapper is one open contract, `IKeyWrapper`, in the secrets abstractions, and each key management service has
-a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.**
+**A key wrapper is one open contract, `IKeyWrapper`, in the secrets abstractions, and each key management service has a
+key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.**
 
 1. **Contract and home.** `IKeyWrapper` (`Name`, `WrapAsync`, `UnwrapAsync`), the DTO `WrappedKey` (`WrapperName`,
    `KeyId`, `Ciphertext`), the name constants `KeyWrapperNames` and the decoder `WrappedKeyCiphertext` live in
@@ -64,8 +64,8 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
    in .NET takes no label) and throws `NotSupportedException` from `UnwrapAsync`, because its private key is offline. It
    is not registered as an `IKeyWrapper`, so it is never selected as the root.
 6. **JOSE stays separate.** The JOSE `KeyManagementAlgorithm` family is a synchronous algorithm over local key material
-   whose formats RFC 7518 fixes and which writes `iv`, `tag`, `epk` and `p2s` into the JWE header. A key wrapper holds or
-   reaches its key, is asynchronous because a KMS call is, and returns self-contained storable text whose format the
+   whose formats RFC 7518 fixes and which writes `iv`, `tag`, `epk` and `p2s` into the JWE header. A key wrapper holds
+   or reaches its key, is asynchronous because a KMS call is, and returns self-contained storable text whose format the
    stored master keys fix. They share only BCL one-liners, so no code is extracted.
 7. **One key-wrapper package per service.** The key wrappers are `NCode.Identity.Secrets.AwsKms`,
    `NCode.Identity.Secrets.AzureKeyVault` and `NCode.Identity.Secrets.GoogleCloudKms` (project, assembly, root namespace
@@ -75,10 +75,10 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
    A package that adds another service names itself the same way.
 8. **An adapter is inert until selected.** A registered adapter is used only when the root, an owner's root provider or
    a remote key provider selects it: its key configuration is checked only for a selected provider, by the wrapper's
-   `IKeyWrapper.GetConfigurationFailures` for the root and `IReferencedKeyWrapper.GetReferenceConfigurationFailures`
-   for an owner-selectable provider, which `DefaultKeyWrapperCatalog` collects as the host starts, with the messages
-   the adapter reports. No client or credential is created before the first wrap or unwrap, and credentials come only
-   from the SDK's keyless chain, never from configuration.
+   `IKeyWrapper.GetConfigurationFailures` for the root and `IReferencedKeyWrapper.GetReferenceConfigurationFailures` for
+   an owner-selectable provider, which `DefaultKeyWrapperCatalog` collects as the host starts, with the messages the
+   adapter reports. No client or credential is created before the first wrap or unwrap, and credentials come only from
+   the SDK's keyless chain, never from configuration.
 9. **AWS KMS** (`aws-kms`): the key is an ARN, and the region comes from it.
 10. **Google Cloud KMS** (`google-cloud-kms`; `Google.Cloud.Kms.V1`). `KeyName` is a crypto key resource name without a
     version. Encrypt names that key, so the service encrypts with its primary version, and sends the context as
@@ -94,8 +94,8 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
 11. **Azure Key Vault** (`azure-key-vault`; `Azure.Security.KeyVault.Keys`, `Azure.Identity`). `KeyId` is
     `https://<vault>/keys/<name>[/<version>]`. Wraps use `KeyWrapAlgorithm.RsaOaep256`, which every Key Vault tier
     supports, without associated data: the master key's key-check value binds the key to its owner and version. The
-    reported versioned key identifier is stored, and a result without a version is refused; unwrap names that version.
-    A wrap under 384 bytes, which an RSA modulus under 3072 bits produces, is refused, because the root protects master
+    reported versioned key identifier is stored, and a result without a version is refused; unwrap names that version. A
+    wrap under 384 bytes, which an RSA modulus under 3072 bits produces, is refused, because the root protects master
     keys for as long as their data lives. An unwrap that fails with HTTP 400 is a `CryptographicException`; everything
     else propagates. Plaintext arrays are pinned and zeroed after the call. `DefaultAzureCredential` is created once on
     first use; the chart sets `AZURE_TOKEN_CREDENTIALS=WorkloadIdentityCredential`, so a Production pod tries one
@@ -104,7 +104,8 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
 12. **Chart.** `secretProtection.azureKeyVault` and `secretProtection.googleCloudKms` configure the two adapters. A pod
     mounts a vendor's credentials only when that vendor is the root, a listed owner-root provider or an enabled remote
     provider, and a malformed key identifier, key name or workload identity pool provider is refused before the release
-    renders ([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
+    renders
+    ([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
 
 ## Options considered
 
@@ -124,7 +125,8 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
   clouds do, but it is a bespoke wrapped-key format for a binding the key-check value already gives, and one that Key
   Vault would never see or log. Rejected.
 - **A Managed HSM AES key as the Azure default.** Symmetric like the other cloud roots, but a Managed HSM costs about
-  $2.3k per month, far more than a key in a vault. Rejected as the default; a Managed HSM RSA key works with the adapter.
+  $2.3k per month, far more than a key in a vault. Rejected as the default; a Managed HSM RSA key works with the
+  adapter.
 - **Skipping the CRC32C checksums.** A plaintext corrupted on its way to the service would be wrapped and stored as is,
   and its master key would fail its key check only when loaded, after data has been protected under it. The checksums
   cost one CRC per buffer and no dependency. Rejected.
@@ -159,20 +161,20 @@ a key-wrapper package named for the service, `NCode.Identity.Secrets.<Vendor>`.*
 
 ## References
 
-- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) — the
-  key hierarchy and the root role.
+- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) —
+  the key hierarchy and the root role.
 - [ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md) and
   [NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)
   — the remote key provider of each service.
-- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md) —
-  the remote key providers that clients and BFFs select.
+- [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md) — the remote key
+  providers that clients and BFFs select.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — open vocabularies.
 - [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md) —
   the writer-based producer and its sizing method.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) — no long-lived
   credentials.
-- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md) — the
-  chart refuses a release that the host would refuse.
+- [ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md) —
+  the chart refuses a release that the host would refuse.
 - [`AzureKeyVaultKeyWrapper`](../../src/NCode.Identity.Secrets.AzureKeyVault/AzureKeyVaultKeyWrapper.cs),
   [`GoogleCloudKmsKeyWrapper`](../../src/NCode.Identity.Secrets.GoogleCloudKms/GoogleCloudKmsKeyWrapper.cs) and
   [`AwsKmsKeyWrapper`](../../src/NCode.Identity.Secrets.AwsKms/AwsKmsKeyWrapper.cs) — the adapters.

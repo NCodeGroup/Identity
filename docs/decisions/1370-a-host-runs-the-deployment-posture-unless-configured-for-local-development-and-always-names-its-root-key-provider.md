@@ -17,10 +17,10 @@ clusters, `Conformance` deployments), so the strict posture keys on an explicit 
 the name. The family's development conveniences are developer signing keys, the developer CORS policy, the developer
 interactive seed and the conformance seed. They are held to these forces:
 
-- A convenience that replaces the tenant factory intercepts the tenant's key read. What a local-development host runs
-  is then not what a deployment runs, and the runtime, the JWKS endpoint and the management API disagree about which
-  keys exist. An in-memory key also regenerates on every restart, differs across replicas and invalidates the tokens
-  issued before.
+- A convenience that replaces the tenant factory intercepts the tenant's key read. What a local-development host runs is
+  then not what a deployment runs, and the runtime, the JWKS endpoint and the management API disagree about which keys
+  exist. An in-memory key also regenerates on every restart, differs across replicas and invalidates the tokens issued
+  before.
 - A library that carries one host's identifiers, such as dev-server origins, client ids and redirect URIs, as defaults
   cannot be configured to drop them. The configuration binder appends configured entries to a collection that already
   holds some, so configuration can extend such a default but never replace it (issue
@@ -46,15 +46,15 @@ intercepts keys in memory, no root key provider is a default, and no development
 
 ### One explicit switch decides
 
-- **The switch.** `LocalDevelopmentOptions` in `NCode.Identity.AspNetCore` binds the `LocalDevelopment` section
-  strictly and validates it when the host starts. `Enabled` is `false` by default, so an absent section is the strict
-  posture. `AddLocalDevelopmentOptions(configuration)` registers it, and `IsLocalDevelopment()` reads it for the choices
-  a host makes while it registers services.
+- **The switch.** `LocalDevelopmentOptions` in `NCode.Identity.AspNetCore` binds the `LocalDevelopment` section strictly
+  and validates it when the host starts. `Enabled` is `false` by default, so an absent section is the strict posture.
+  `AddLocalDevelopmentOptions(configuration)` registers it, and `IsLocalDevelopment()` reads it for the choices a host
+  makes while it registers services.
 - **Fail-closed in both directions.** `LocalDevelopmentOptionsValidator` fails the start when `Enabled` is `true` and
   the host environment is `Production`, which catches a leaked variable. It is the one place that reads an environment
   name, and it only tightens.
-- **The name never relaxes anything.** Development without the switch, Staging, Conformance-named deployments and
-  custom names all run the strict posture.
+- **The name never relaxes anything.** Development without the switch, Staging, Conformance-named deployments and custom
+  names all run the strict posture.
 - **What it relaxes, and nothing else.**
   - The deployment gate and the Kestrel transport check are skipped
     ([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)).
@@ -71,18 +71,18 @@ intercepts keys in memory, no root key provider is a default, and no development
   - The bootstrap-token OpenAPI example and the API-reference secret pre-fill are served
     ([ADR-1481](1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)).
 - **Who sets it.** The repository's local profiles set it in configuration they own: `appsettings.Development.json` of
-  both reference hosts and `appsettings.Conformance.json` of the OpenID host, whose overlay runs an `ephemeral` root
-  key and `environment_type: testing`. The chart never sets it, and its `environment` value stays `Production`.
-  Neither reference host publishes its `appsettings.Development.json` or `appsettings.Conformance.json`, so an image
-  run under any environment name loads no overlay that sets the switch. A test host sets it in its own in-memory
-  configuration when it needs the relaxations, and a test of the strict posture runs a host that does not set it.
+  both reference hosts and `appsettings.Conformance.json` of the OpenID host, whose overlay runs an `ephemeral` root key
+  and `environment_type: testing`. The chart never sets it, and its `environment` value stays `Production`. Neither
+  reference host publishes its `appsettings.Development.json` or `appsettings.Conformance.json`, so an image run under
+  any environment name loads no overlay that sets the switch. A test host sets it in its own in-memory configuration
+  when it needs the relaxations, and a test of the strict posture runs a host that does not set it.
 
 ### Inert unless configured
 
 - `AddDevelopmentEnvironment(configuration)` has no environment check. Each convenience it composes registers nothing
   unless its section is present: `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` and the conformance seed.
-- `AddDeploymentSafety` is the one place that decides what a deployment refuses. In a host without the switch it
-  refuses every such section in one report that names each section.
+- `AddDeploymentSafety` is the one place that decides what a deployment refuses. In a host without the switch it refuses
+  every such section in one report that names each section.
 
 ### Every host lists its own host names
 
@@ -101,13 +101,14 @@ intercepts keys in memory, no root key provider is a default, and no development
 ### Keys come from the production path
 
 - Every host signs with the persisted keys that tenant provisioning creates through the store
-  ([ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)), read back through the production path. The
-  runtime, the JWKS endpoint and the management API's tenant secrets endpoints show the same keys.
+  ([ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)), read
+  back through the production path. The runtime, the JWKS endpoint and the management API's tenant secrets endpoints
+  show the same keys.
 - A test host stays hermetic through its own in-memory database and `ephemeral` root key. Tests provision RS256, PS256
   and ES256 keys per host.
 - `DeveloperKeys:PruneUnreadableKeys=true` registers `AddDeveloperKeyPruning()`. `DeveloperSecretPruningSeedHandler`
-  runs first on the `SeedTenantCommand` path and removes a tenant secret that cannot be read, and the tenant master
-  keys that cannot be unwrapped. Key provisioning then replaces them. It also heals the platform master keys
+  runs first on the `SeedTenantCommand` path and removes a tenant secret that cannot be read, and the tenant master keys
+  that cannot be unwrapped. Key provisioning then replaces them. It also heals the platform master keys
   ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
   An absent section registers nothing.
 - The host's launch profiles set `DeveloperKeys__PruneUnreadableKeys=true`, so a debugging session survives a change of
@@ -120,9 +121,9 @@ intercepts keys in memory, no root key provider is a default, and no development
   Conformance overlay lists `https://localhost:5175`.
 - The `Cors` section binds strictly into `DeveloperCorsOptions` and is validated when the host starts.
   `DeveloperCorsOptionsValidator` requires each `AllowedOrigins` entry to be an origin as a browser sends it in its
-  `Origin` header: an `http` or `https` scheme and a host with an optional port, without user information, path,
-  query, fragment or trailing slash. An entry that can never match a request stops the host with an error that names
-  its `Cors:AllowedOrigins:<index>` entry.
+  `Origin` header: an `http` or `https` scheme and a host with an optional port, without user information, path, query,
+  fragment or trailing slash. An entry that can never match a request stops the host with an error that names its
+  `Cors:AllowedOrigins:<index>` entry.
 - `DeveloperInteractiveSeedOptions.SpaClients` and `BffClients` start empty, and the seeder registers exactly what
   configuration declares. With nothing configured it registers none, which is the shape of the conformance seed's
   `Clients`. A host's identifiers are not a library default: the host's environment overlay declares the entries, and
@@ -150,8 +151,8 @@ intercepts keys in memory, no root key provider is a default, and no development
 - No development credential is committed. The LocalDev AppHost generates once per machine, under
   `LocalApplicationData/NCode.Identity/LocalDev` (`DevelopmentSecretFile`, `DevelopmentKeyFile` and
   `ConformanceSeedSecrets`), the `root-key`, `bootstrap-admin-secret`, `admin-password`, `mgmt-client.pem`,
-  `mgmt-dpop.pem` and the conformance seed secrets. It hands them to the hosts as environment variables with the
-  `local` root key provider.
+  `mgmt-dpop.pem` and the conformance seed secrets. It hands them to the hosts as environment variables with the `local`
+  root key provider.
 - A host run on its own reads them from its user secrets, and without them seeds neither administrator.
 
 ## Options considered
@@ -165,50 +166,52 @@ intercepts keys in memory, no root key provider is a default, and no development
   belongs to one host.
 - Keep an environment check in `AddDevelopmentEnvironment`. Rejected: two places then decide what a deployment refuses.
 - Key the posture on the host environment's name. Rejected: an environment name is a deploy-time label that operators
-  reuse freely, and a name-based default beside a setting is two sources of truth. An explicit setting fails closed
-  and opts in to the relaxations deliberately.
+  reuse freely, and a name-based default beside a setting is two sources of truth. An explicit setting fails closed and
+  opts in to the relaxations deliberately.
 - Keep a fallback root key provider in a host that is not local. Rejected: a Staging or self-hosted deployment then
   loses every secret on restart, silently.
-- Refuse `ephemeral` only by environment name. Rejected: a deployment under any name then starts with a root key that
-  is lost on restart. Tests and the conformance profile run with throwaway databases and set the switch.
+- Refuse `ephemeral` only by environment name. Rejected: a deployment under any name then starts with a root key that is
+  lost on restart. Tests and the conformance profile run with throwaway databases and set the switch.
 - Have the seeder generate and print the bootstrap secret. Rejected: a printed secret lands in logs, and both OP
   instances that share the database must agree on it.
 - Leave the `AllowedHosts` check to each BFF and directory host, as forwarded-header trust is left to it. Rejected: no
-  deployment serves every `Host` header, so the check takes no choice from the host, and a host that leaves the call
-  out answers a request for any host name.
+  deployment serves every `Host` header, so the check takes no choice from the host, and a host that leaves the call out
+  answers a request for any host name.
 - Do nothing unless configured, run through the production path, and name the provider. Chosen.
 
 ## Consequences
 
-- A host without `LocalDevelopment:Enabled` runs the deployment posture under every environment name, and the
-  Production environment refuses the switch.
+- A host without `LocalDevelopment:Enabled` runs the deployment posture under every environment name, and the Production
+  environment refuses the switch.
 - A host without `SecretProtection:RootKeyProvider` stops with an error naming it.
 - A BFF host, the management console among them, or the global directory without `LocalDevelopment:Enabled` stops at
   startup with an error naming `AllowedHosts` when that setting is empty or contains `*`.
-- A deployment that carries a `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` or conformance seed
-  section, or selects `ephemeral`, fails to start, and the report names each offender.
+- A deployment that carries a `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` or conformance seed section, or
+  selects `ephemeral`, fails to start, and the report names each offender.
 - A host that wants a frontend surface to sign in declares that surface's client under
   `DeveloperInteractiveSeed:SpaClients`. The reference host does, so F5, the Aspire stack and the integration tests
   agree.
 - Tests that compose the secret services select `ephemeral`.
-- Developers read the generated credentials from their files; `build/dev-db-reset.ps1` purges the rest of a
-  development database.
+- Developers read the generated credentials from their files; `build/dev-db-reset.ps1` purges the rest of a development
+  database.
 
 ## References
 
 - [`DeveloperKeysRegistration.cs`](../../src/NCode.Identity.Server/DevelopmentEnvironment/DeveloperKeysRegistration.cs),
   [`DeveloperCorsRegistration.cs`](../../src/NCode.Identity.Server/DevelopmentEnvironment/DeveloperCorsRegistration.cs),
   [`DevelopmentEnvironmentRegistration.cs`](../../src/NCode.Identity.Server/DevelopmentEnvironment/DevelopmentEnvironmentRegistration.cs)
-  and [`DeploymentSafetyRegistration.cs`](../../src/NCode.Identity.Server/DeploymentSafety/DeploymentSafetyRegistration.cs).
+  and
+  [`DeploymentSafetyRegistration.cs`](../../src/NCode.Identity.Server/DeploymentSafety/DeploymentSafetyRegistration.cs).
 - [`LocalDevelopmentOptions.cs`](../../src/NCode.Identity.AspNetCore/Options/LocalDevelopmentOptions.cs),
   [`LocalDevelopmentOptionsValidator.cs`](../../src/NCode.Identity.AspNetCore/Options/LocalDevelopmentOptionsValidator.cs)
   and [`LocalDevelopmentRegistration.cs`](../../src/NCode.Identity.AspNetCore/LocalDevelopmentRegistration.cs).
 - [`HostFilteringRegistration.cs`](../../src/NCode.Identity.AspNetCore/HostFilteringRegistration.cs),
-  [`HostFilteringOptionsValidator.cs`](../../src/NCode.Identity.AspNetCore/Options/HostFilteringOptionsValidator.cs)
-  and [`IdentityBffBuilder.cs`](../../src/NCode.Identity.Bff.Server/IdentityBffBuilder.cs).
+  [`HostFilteringOptionsValidator.cs`](../../src/NCode.Identity.AspNetCore/Options/HostFilteringOptionsValidator.cs) and
+  [`IdentityBffBuilder.cs`](../../src/NCode.Identity.Bff.Server/IdentityBffBuilder.cs).
 - [`SecretProtectionRegistration.cs`](../../src/NCode.Identity.Server/SecretProtection/SecretProtectionRegistration.cs),
   [`DefaultKeyWrapperCatalog.cs`](../../src/NCode.Identity.Secrets.Persistence/Protection/DefaultKeyWrapperCatalog.cs)
-  and [`DevelopmentSecretFile.cs`](../../hosts/NCode.Identity.OpenId.LocalDev/DevelopmentSecrets/DevelopmentSecretFile.cs).
+  and
+  [`DevelopmentSecretFile.cs`](../../hosts/NCode.Identity.OpenId.LocalDev/DevelopmentSecrets/DevelopmentSecretFile.cs).
 - `hosts/NCode.Identity.OpenId.Host/appsettings.Development.json` and
   `tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/DeveloperSpaClientSeedingTests.cs`.
 - [`NCode.Identity.OpenId.Host.csproj`](../../hosts/NCode.Identity.OpenId.Host/NCode.Identity.OpenId.Host.csproj) and

@@ -17,8 +17,8 @@ An inline `if (response is IOpenIdError && prefersHtml)` branch in `OpenIdResult
 (errors) and one alternate representation (HTML), and it would put the negotiation plumbing (Accept parsing, formatter
 lookup, JSON fallback) inside a `[PublicAPI]` result type of the lean `NCode.Identity.OpenId.Abstractions` package. The
 codebase already has the right shape for writing a particular kind of response to the `HttpResponse`: the
-`IResultExecutor<TResult>` seam, where the `IResult` lives in Abstractions and delegates to a DI-registered executor
-in Core (`OpenIdRedirectResult` delegating to `DefaultOpenIdRedirectResultExecutor`), and a buffer and stream stack
+`IResultExecutor<TResult>` seam, where the `IResult` lives in Abstractions and delegates to a DI-registered executor in
+Core (`OpenIdRedirectResult` delegating to `DefaultOpenIdRedirectResultExecutor`), and a buffer and stream stack
 (`NCode.Buffers` `SecureEncoding.UTF8`, `Sequence<char>`) that the HTML writer `DefaultAuthorizationResultExecutor`
 already uses.
 
@@ -32,37 +32,35 @@ chosen by server-driven content negotiation over an open `IOpenIdResponseFormatt
   the same pattern as `OpenIdRedirectResult`. No JSON serialization, Accept parsing or formatter lookup lives in
   Abstractions. The only contracts it holds for this are the extension seam `IOpenIdResponseFormatter` and its
   forward-compatible `OpenIdResponseFormatterContext`.
-- **Core owns the plumbing.** `DefaultOpenIdResultExecutor`, registered as `IResultExecutor<IOpenIdResult>`, applies
-  the status code and any `ISupportResponseHeaders`, negotiates over the registered `IOpenIdResponseFormatter`
-  collection, and lets the chosen formatter write the body.
-- **The default JSON representation is itself a formatter.** `DefaultJsonOpenIdResponseFormatter` handles every
-  response as `application/json` and is the final candidate, so the JSON body flows through the same pipeline as every
-  alternate rather than through a special-cased branch.
+- **Core owns the plumbing.** `DefaultOpenIdResultExecutor`, registered as `IResultExecutor<IOpenIdResult>`, applies the
+  status code and any `ISupportResponseHeaders`, negotiates over the registered `IOpenIdResponseFormatter` collection,
+  and lets the chosen formatter write the body.
+- **The default JSON representation is itself a formatter.** `DefaultJsonOpenIdResponseFormatter` handles every response
+  as `application/json` and is the final candidate, so the JSON body flows through the same pipeline as every alternate
+  rather than through a special-cased branch.
 - **The seam is open on both axes.** A formatter declares the media types it emits and a `CanFormat(IOpenIdResponse)`
   predicate, so a new representation for any response type (an HTML error page, a JARM `form_post`, an XML body) is a
   `TryAddEnumerable` registration, not a change to `OpenIdResult<T>`
   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 - **Wildcards never select a formatter.** Only an explicit `type/subtype` in `Accept`, such as a browser listing
-  `text/html`, selects a formatter. A wildcard-only `Accept` (`*/*`, curl's default) and programmatic callers get
-  JSON.
-- **The HTML error page reuses the interactive surface.** The `NCode.Identity.OpenId.Authentication.Interactive`
-  package registers `InteractiveOpenIdErrorResponseFormatter`, which renders a non-redirectable authorization error as
-  an HTML page through `InteractiveAuthenticationPageRenderer`, the markup and bundle seam of the sign-in and consent
-  pages, into a pooled `Sequence<char>`, and writes it through `InteractiveHtmlResult.WriteAsync`, which encodes it with
+  `text/html`, selects a formatter. A wildcard-only `Accept` (`*/*`, curl's default) and programmatic callers get JSON.
+- **The HTML error page reuses the interactive surface.** The `NCode.Identity.OpenId.Authentication.Interactive` package
+  registers `InteractiveOpenIdErrorResponseFormatter`, which renders a non-redirectable authorization error as an HTML
+  page through `InteractiveAuthenticationPageRenderer`, the markup and bundle seam of the sign-in and consent pages,
+  into a pooled `Sequence<char>`, and writes it through `InteractiveHtmlResult.WriteAsync`, which encodes it with
   `SecureEncoding.UTF8` into the response body under the page's security headers, as the sign-in and consent pages are
-  written. The page carries an `authorization-error` element with `data-error-code` that
-  the bundle redraws
-  ([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)). Without the
-  interactive package no such formatter is registered and every error is JSON.
-- **Hosts register the executor.** Hosts that compose the OpenID Core library get `DefaultOpenIdResultExecutor`
-  through `AddResultServices`.
+  written. The page carries an `authorization-error` element with `data-error-code` that the bundle redraws
+  ([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)).
+  Without the interactive package no such formatter is registered and every error is JSON.
+- **Hosts register the executor.** Hosts that compose the OpenID Core library get `DefaultOpenIdResultExecutor` through
+  `AddResultServices`.
 
 ## Options considered
 
-- **An inline `if (error && prefersHtml)` in `OpenIdResult<T>` (rejected).** It couples the result type to one
-  response type and one media type, and puts negotiation plumbing in the lean Abstractions package.
-- **An error-specific `IOpenIdErrorHtmlRenderer` seam (rejected).** It is still error-coupled and HTML-coupled; a
-  second alternate representation or a non-error HTML page would need yet another seam.
+- **An inline `if (error && prefersHtml)` in `OpenIdResult<T>` (rejected).** It couples the result type to one response
+  type and one media type, and puts negotiation plumbing in the lean Abstractions package.
+- **An error-specific `IOpenIdErrorHtmlRenderer` seam (rejected).** It is still error-coupled and HTML-coupled; a second
+  alternate representation or a non-error HTML page would need yet another seam.
 - **A new bespoke executor interface (rejected).** `IResultExecutor<IOpenIdResult>` already fits because
   `IOpenIdResult : IResult`, so the existing seam carries the delegation with no new abstraction.
 - **A response-formatter strategy collection behind `IResultExecutor<IOpenIdResult>` (chosen).** It keeps Abstractions

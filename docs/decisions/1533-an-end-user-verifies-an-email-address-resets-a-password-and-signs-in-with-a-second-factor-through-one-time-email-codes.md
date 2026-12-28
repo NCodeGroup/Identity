@@ -7,8 +7,8 @@
 ## Context
 
 A local account carries `Email` and `EmailVerified`
-([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)), and the interactive
-surface defers every credential operation to a seam that a backend implements
+([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)), and the
+interactive surface defers every credential operation to a seam that a backend implements
 ([ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md),
 [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)).
 Forces:
@@ -41,11 +41,11 @@ off until the tenant or the end user's connection turns it on.**
    code alone opens nothing. A code is also bound to the address it was mailed to and authorizes nothing once the
    account's address differs, so an administrator who changes the address while a code is outstanding leaves the old
    mailbox unable to verify the new address, reset the password or pass the second factor.
-3. **A reset is `password_reset_enabled`, off by default.** A tenant or a connection sets it, and the connection the
-   end user signs in through decides: the forgot-password page lists only the connections that enable it and is not
-   found when none does, and the form is not found for a connection that does not. The login page links "Forgot your
-   password?" for such a connection, and the form asks for the username. Whatever the username names, the next page is the same, and a code goes only to an enabled
-   account's verified address. The password policy judges the new password
+3. **A reset is `password_reset_enabled`, off by default.** A tenant or a connection sets it, and the connection the end
+   user signs in through decides: the forgot-password page lists only the connections that enable it and is not found
+   when none does, and the form is not found for a connection that does not. The login page links "Forgot your
+   password?" for such a connection, and the form asks for the username. Whatever the username names, the next page is
+   the same, and a code goes only to an enabled account's verified address. The password policy judges the new password
    ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)) before the code is spent. A reset sets
    the password, ends every session of the account's principal and revokes its grants
    ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md),
@@ -106,8 +106,8 @@ off until the tenant or the end user's connection turns it on.**
 
 - [ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md) —
   the event seam that audit specializes.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) — the local account
-  and its email address.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) — the local
+  account and its email address.
 - [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
   The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier — the interactive
   surface and its credential seams.

@@ -41,8 +41,8 @@ vocabularies and where each code is set.
    `InvalidReplicatedClaim`, and the codes of NCode.Jose's ID-token and logout-token profiles, `MissingRequiredClaim`,
    `ProhibitedClaim`, `InvalidAuthorizedParty`, `InvalidNonce`, `InvalidAuthTime`, `InvalidAccessTokenHash`,
    `InvalidCodeHash` and `InvalidEvents`. The client adds `subject_mismatch`, `invalid_s_hash` and `token_replayed`.
-3. **The client passes a JWT code through with no mapping table.** The one exception is an unverifiable signature,
-   which is `invalid_signature`, or `decryption_failed` when it arose before the signing keys were resolved
+3. **The client passes a JWT code through with no mapping table.** The one exception is an unverifiable signature, which
+   is `invalid_signature`, or `decryption_failed` when it arose before the signing keys were resolved
    ([ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)).
 4. **`IdTokenValidationResult` and `LogoutTokenValidationResult` carry the same `FailureCode`.** Their failure
    constructors take `(string failureCode, string failureReason)`, and `IsValid` is `FailureCode is null`.
@@ -67,8 +67,8 @@ vocabularies and where each code is set.
 - Code that acts on why a token failed reads `JwtValidationResult.FailureCode` or a result's `FailureCode`, never the
   message text.
 - `NCode.Identity.OpenId.Client.Abstractions` references `NCode.Jwt.Abstractions`.
-- The OP's validation reports codes too; a revoked session in `DefaultIssuedTokenValidator` reports `invalid_token`,
-  the exception default.
+- The OP's validation reports codes too; a revoked session in `DefaultIssuedTokenValidator` reports `invalid_token`, the
+  exception default.
 
 ## References
 

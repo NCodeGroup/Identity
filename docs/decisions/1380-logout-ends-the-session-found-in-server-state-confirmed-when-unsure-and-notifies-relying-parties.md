@@ -11,11 +11,12 @@ form sign the end user out (logout CSRF). OpenID Connect RP-Initiated Logout 1.0
 End-User this question if an id_token_hint was not provided or if the supplied ID Token does not belong to the current
 OP session with the RP and/or currently logged in End-User" ([#494](https://github.com/NCodeGroup/Identity/issues/494)).
 
-A pairwise subject ([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md))
-is a one-way, stateless projection of the stable `PrincipalId`, with no persisted mapping, the same property the grant
-store relies on when it keeps a sensitive key only as a one-way hash and matches a presented value forward. The
-`id_token_hint` of an RP-Initiated Logout request carries a `sub`, which for a pairwise client is a per-sector
-pseudonym, not the stable `PrincipalId`. Two consumers of the resolved subject need the stable value:
+A pairwise subject
+([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)) is a one-way,
+stateless projection of the stable `PrincipalId`, with no persisted mapping, the same property the grant store relies on
+when it keeps a sensitive key only as a one-way hash and matches a presented value forward. The `id_token_hint` of an
+RP-Initiated Logout request carries a `sub`, which for a pairwise client is a per-sector pseudonym, not the stable
+`PrincipalId`. Two consumers of the resolved subject need the stable value:
 
 - Server-side revocation keys grants by the `PrincipalId`, so a pseudonym matches no grant.
 - Back-channel logout projects the `PrincipalId` per participating client, so each relying party's `logout_token`
@@ -41,8 +42,8 @@ its form is the end user's confirmation.
 ### The subject comes from server state
 
 The hint is validated through the hint policy of `IIssuedTokenValidator`
-([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)), which skips the lifetime check and
-may decrypt with the tenant's keys. The hint contributes only its `sid` and its client (`azp`/`aud`). Its `sub` is never
+([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)), which skips the lifetime check and may
+decrypt with the tenant's keys. The hint contributes only its `sid` and its client (`azp`/`aud`). Its `sub` is never
 read, so a pairwise pseudonym is never reversed and no reverse map, table or entity exists.
 
 `DefaultResolveEndSessionSubjectHandler` resolves the session and the subject:
@@ -128,9 +129,9 @@ keeps a client's registration within what its tenant supports.
 - No core confirmation page. Rejected: an OP without the interactive surface would never ask.
 - A stored, reversible pairwise map from pseudonym to principal. Rejected: a store compromise re-links every pairwise
   `sub`, and it contradicts the one-way posture of the rest of the system.
-- Resolving the session from server state, asking when the request does not prove itself, and notifying through a
-  signed `logout_token`. Chosen: it ends exactly the session the login or the `sid` names, closes logout CSRF, and
-  reaches relying parties without the browser.
+- Resolving the session from server state, asking when the request does not prove itself, and notifying through a signed
+  `logout_token`. Chosen: it ends exactly the session the login or the `sid` names, closes logout CSRF, and reaches
+  relying parties without the browser.
 
 ## Consequences
 
@@ -145,8 +146,8 @@ keeps a client's registration within what its tenant supports.
 - Smells: a relying party that supports only front-channel logout, and a deployment that needs cross-relying-party
   session-change detection. Both are met by the opt-in mechanisms of
   [ADR-1088](1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md).
-- Tests cover the subject resolution, the parking, both confirmation handlers, the end-session handler and the
-  coherence rule.
+- Tests cover the subject resolution, the parking, both confirmation handlers, the end-session handler and the coherence
+  rule.
 
 ## References
 
@@ -158,7 +159,8 @@ keeps a client's registration within what its tenant supports.
   [`DefaultEndSessionHandler.cs`](../../src/NCode.Identity.OpenId.Authentication/Endpoints/EndSession/Handlers/DefaultEndSessionHandler.cs),
   [`DefaultEndSessionContinueProvider.cs`](../../src/NCode.Identity.OpenId.Authentication/Endpoints/EndSession/DefaultEndSessionContinueProvider.cs),
   [`DefaultBackChannelLogoutNotifier.cs`](../../src/NCode.Identity.OpenId.Authentication/Sessions/DefaultBackChannelLogoutNotifier.cs)
-  and [`LogoutChannelCoherenceRule.cs`](../../src/NCode.Identity.OpenId.Authentication/Clients/Coherence/LogoutChannelCoherenceRule.cs).
+  and
+  [`LogoutChannelCoherenceRule.cs`](../../src/NCode.Identity.OpenId.Authentication/Clients/Coherence/LogoutChannelCoherenceRule.cs).
 - [ADR-1314](1314-protocol-endpoints-keep-the-http-methods-their-specifications-require.md),
   [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) and
   [ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md).

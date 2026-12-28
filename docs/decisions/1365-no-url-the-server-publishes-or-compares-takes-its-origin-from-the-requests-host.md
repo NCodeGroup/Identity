@@ -14,10 +14,10 @@ configuration or from the tenant, never from the request:
 
 - The interactive surface's login redirect (`BuildLoginRedirectUri`).
 - The BFF's OAuth `redirect_uri` and `post_logout_redirect_uri`, which RFC 6749 §3.1.2 requires to be absolute.
-- The URL of the endpoint that receives a client's message, which two checks compare with what the client sent: a
-  client assertion's `aud` (OpenID Connect Core §9) and a DPoP proof's `htu` (RFC 9449 §4.3). A forged `Host` would
-  otherwise choose which `aud` and `htu` values the server accepts, so an assertion or a proof minted for another
-  server's endpoint would be accepted when the request named that server's host.
+- The URL of the endpoint that receives a client's message, which two checks compare with what the client sent: a client
+  assertion's `aud` (OpenID Connect Core §9) and a DPoP proof's `htu` (RFC 9449 §4.3). A forged `Host` would otherwise
+  choose which `aud` and `htu` values the server accepts, so an assertion or a proof minted for another server's
+  endpoint would be accepted when the request named that server's host.
 
 ## Decision
 
@@ -30,9 +30,8 @@ No URL the server publishes or compares takes its origin from the request's `Hos
 2. **Each BFF frontend has a required `Bff:Frontends:<name>:PublicOrigin`** (`BffFrontendOptions.PublicOrigin`), the
    absolute URL the frontend is published at: scheme, host, optional port and an optional path base, such as
    `https://example.com/app`. Startup validates it: absolute, `https` (`http` is accepted only when
-   `LocalDevelopment:Enabled` is set), no user
-   info, query, fragment or trailing `/`, and written in canonical form. A BFF without a valid `PublicOrigin` does not
-   start.
+   `LocalDevelopment:Enabled` is set), no user info, query, fragment or trailing `/`, and written in canonical form. A
+   BFF without a valid `PublicOrigin` does not start.
 3. **`BffNavigation` builds the BFF's URLs from it.** The `redirect_uri` is `PublicOrigin + PathPrefix + "/callback"`
    and the `post_logout_redirect_uri` is `PublicOrigin + returnUrl`. The BFF's local redirects stay relative under the
    request's path base. Every one goes through `BffNavigation.RedirectLocal`, which refuses a URL that
@@ -47,10 +46,10 @@ No URL the server publishes or compares takes its origin from the request's `Hos
 5. **A client assertion's `aud` may be** the tenant's issuer, the endpoint's URL under the base address, or its URL
    under the alias authority (`TenantRequestUri.GetPublishedUris`). A security profile may restrict it to the issuer
    only (FAPI).
-6. **A DPoP proof's `htu` is compared** by `DefaultProofOfPossessionService`, at the token endpoint and at the OP's
-   own protected resources, with the URL under the alias authority when the request was sent to that authority's host
-   and port, and otherwise the URL under the base address (`TenantRequestUri.GetPublishedUri`). The `Host` only
-   selects among the tenant's own origins and never adds one.
+6. **A DPoP proof's `htu` is compared** by `DefaultProofOfPossessionService`, at the token endpoint and at the OP's own
+   protected resources, with the URL under the alias authority when the request was sent to that authority's host and
+   port, and otherwise the URL under the base address (`TenantRequestUri.GetPublishedUri`). The `Host` only selects
+   among the tenant's own origins and never adds one.
 7. **A tenant without an issuer is not served**
    ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)), so the
    base address is always a configured origin.

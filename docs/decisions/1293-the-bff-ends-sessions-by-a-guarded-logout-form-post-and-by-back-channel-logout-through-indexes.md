@@ -27,9 +27,9 @@ so a per-session guard stands in for it.
 
 ## Decision
 
-**`POST /bff/logout` ends the session only when its form body carries the session's logout guard, then sends the
-browser to the provider's end-session endpoint; `POST /bff/backchannel-logout` finds the sessions a valid logout token
-names through the store's indexes, ends them, and only then records the token.**
+**`POST /bff/logout` ends the session only when its form body carries the session's logout guard, then sends the browser
+to the provider's end-session endpoint; `POST /bff/backchannel-logout` finds the sessions a valid logout token names
+through the store's indexes, ends them, and only then records the token.**
 
 1. **The logout guard.** Each session holds a random logout guard in its encrypted payload. `POST /bff/logout` is a form
    post whose `sid` field appears exactly once and equals the guard, compared with
@@ -61,8 +61,8 @@ names through the store's indexes, ends them, and only then records the token.**
    issuer, audience, `events` claim, the absence of `nonce`, and replay. It then looks the sessions up through the
    store's indexes: by `sid` when the token has one, and by `sub` otherwise. Each candidate must match the token's
    issuer, and its `sid` when the token has one, and must belong to the receiving frontend
-   ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)). It is then ended
-   (`backchannel_logout`) on every replica at once, because the record itself is removed.
+   ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
+   It is then ended (`backchannel_logout`) on every replica at once, because the record itself is removed.
 10. **`sid` is required by default.** `BackchannelLogoutSessionRequired` defaults to `true`, matching the
     `backchannel_logout_session_required` metadata the client registers, so a logout token without `sid` is rejected and
     one provider session never ends every BFF session of the user. Setting it to `false` accepts `sub`-only tokens and

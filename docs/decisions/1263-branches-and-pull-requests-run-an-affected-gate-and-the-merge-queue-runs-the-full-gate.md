@@ -94,8 +94,8 @@ merged result passed the full gate.
 ## Consequences
 
 - A pull request runs only the tests its change reaches, and a docs-only change runs none.
-- A merge waits in the merge queue for the full gate on the merged result. A dependency edge that `-Affected` misses,
-  or a pair of pull requests that break each other, fails the queue's full gate before it reaches `main`.
+- A merge waits in the merge queue for the full gate on the merged result. A dependency edge that `-Affected` misses, or
+  a pair of pull requests that break each other, fails the queue's full gate before it reaches `main`.
 - A pull request into `main` may skip its tests and its coverage report; its required check still reports, and Codecov
   shows only patch coverage.
 - A pull request into a release line runs the full gate and must be up to date with its line before it merges.

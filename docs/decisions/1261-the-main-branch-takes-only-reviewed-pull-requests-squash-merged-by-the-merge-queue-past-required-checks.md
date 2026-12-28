@@ -51,16 +51,16 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
    own workflow file changes.
 4. **A required check reports on every pull request.** A path-filtered workflow would leave its check pending, so
    Frontend CI decides inside its `Detect frontend changes` job whether `Lint, typecheck, test, build` runs, and a
-   skipped job reports success. A gating workflow added later joins the ruleset and reports on every pull request and
-   on `merge_group`.
-5. **Repository settings match the ruleset.** Merge commits are disabled; a squash commit takes the pull request's
-   title (`PR_TITLE`) and description (`PR_BODY`); head branches are deleted on merge; auto-merge and "update branch"
-   are enabled.
+   skipped job reports success. A gating workflow added later joins the ruleset and reports on every pull request and on
+   `merge_group`.
+5. **Repository settings match the ruleset.** Merge commits are disabled; a squash commit takes the pull request's title
+   (`PR_TITLE`) and description (`PR_BODY`); head branches are deleted on merge; auto-merge and "update branch" are
+   enabled.
 6. **The squash commit.** A pull request lands as one commit whose subject is the pull request title (a plan's
    conventional-commit title) and whose body is its description. A plan's `Plan step N` checkpoints stay on the pull
-   request's branch, and `git log` on `main` reads one conventional commit per pull request. GitHub copies the
-   co-author trailers of every branch commit into the squash commit, so a trailer a tool adds reaches `main`; nothing
-   checks for it ([project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md)).
+   request's branch, and `git log` on `main` reads one conventional commit per pull request. GitHub copies the co-author
+   trailers of every branch commit into the squash commit, so a trailer a tool adds reaches `main`; nothing checks for
+   it ([project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md)).
 7. **Drafts and landing.** An agent opens every pull request as a draft, and a draft cannot enter the merge queue.
    `AGENTS.md`'s Landing section says `merge: auto`: once a pull request is clean (every required check passes on the
    last push, NCode Review's approval of the last push is in, no blocker or should-fix finding is open, and every
@@ -74,9 +74,9 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
    pull request, and turning auto-merge off stops it. While the gate is incomplete, or for a pull request no landing
    command runs on, the author lands it by resolving every thread, clicking **Ready for review** and enabling auto-merge
    (`gh pr merge <number> --auto --squash`).
-8. **Threads are checked on entry only.** GitHub checks thread resolution when a pull request enters the merge queue
-   and not again before the queue merges it, so a pull request already in the queue is removed from it before it is
-   reviewed again or changed.
+8. **Threads are checked on entry only.** GitHub checks thread resolution when a pull request enters the merge queue and
+   not again before the queue merges it, so a pull request already in the queue is removed from it before it is reviewed
+   again or changed.
 9. **The required approval is NCode Review's.** The NCode Review Approver, an app that can write, submits it for a
    review that leaves no blocker or should-fix finding open, from the key the `code-review` environment holds, which
    only `main` can deploy to. A push dismisses it, so a `/review` comment after each push asks for the review again
@@ -123,8 +123,8 @@ opens it as a draft that lands through auto-merge once it is clean and the merge
 
 ## References
 
-- [ADR-1263](1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md) — the merge queue runs
-  the full gate.
+- [ADR-1263](1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md) — the merge
+  queue runs the full gate.
 - [ADR-1170](1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md) — the
   plan-and-execute workflow whose push protocol opens the pull request.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md) — the

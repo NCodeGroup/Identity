@@ -45,8 +45,8 @@ identifiers only.**
    the abstractions package because the two implementations that mint keys, the Entity Framework framework and the
    directory server, must not reference each other
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md),
-   decision 3), and the default is the form rule of the key. A key's time is the wall clock, so no `TimeProvider`
-   takes part. PostgreSQL 18's `uuidv7()` is not the generator.
+   decision 3), and the default is the form rule of the key. A key's time is the wall clock, so no `TimeProvider` takes
+   part. PostgreSQL 18's `uuidv7()` is not the generator.
 3. **Entity Framework mints through the seam.** The public `SurrogateKeyAttribute` marks a `Guid` key property. An
    internal `SurrogateKeyConvention`, added in `OpenIdDbContext.ConfigureConventions`, sets `ValueGenerated.Never` and a
    value generator from data annotation, and throws `InvalidOperationException` when the marked property is not `Guid`.
@@ -56,22 +56,22 @@ identifiers only.**
    `KeyGenerator.CreateKey()`.
 4. **Keys order by their bytes.** Queries keep `entity.Id > afterId` and `OrderBy(entity => entity.Id)` over `Guid`.
    .NET's `Guid.CompareTo`, Entity Framework InMemory, Entity Framework SQLite and PostgreSQL `uuid` all order UUIDv7
-   keys by their big-endian bytes, so the millisecond leads the order. Keys minted in one millisecond carry random
-   bits, so they are not in insertion order; the order is total and stable, which keyset paging needs. A test that
-   asserts insertion order uses a generator whose timestamp advances one millisecond per key.
+   keys by their big-endian bytes, so the millisecond leads the order. Keys minted in one millisecond carry random bits,
+   so they are not in insertion order; the order is total and stable, which keyset paging needs. A test that asserts
+   insertion order uses a generator whose timestamp advances one millisecond per key.
 5. **A cursor is encrypted and authenticated.** `IPageCursorProtector`, in `NCode.Identity.Persistence.Abstractions`,
    namespace `NCode.Identity.Persistence.Stores`, protects the position of a page as text with `Protect` and
    `TryUnprotect`, each taking the collection name. `TryUnprotect` writes the position into the caller's `Span<byte>`,
-   reports its length through `bytesWritten` and returns `false` when the cursor does not unprotect or the position
-   does not fit. Its extensions `ProtectKey` and `UnprotectKey` carry a `Guid` as 16 big-endian bytes, and
-   `UnprotectKey` returns `null` for a null or empty cursor, a failed unprotect or a position that is not 16 bytes.
-   `ProtectKey` and `UnprotectKey` are the form rule of a surrogate key's cursor position and live beside the
-   contract, in `PageCursorProtectorExtensions`. The default, `DefaultPageCursorProtector`, uses ASP.NET Core Data
-   Protection with the purpose `NCode.Identity.Persistence.PageCursor` and the collection name, base64url-encodes the
-   protected bytes and keeps one protector per collection. A collection name is the entity type name; `AuditRecordStore`
-   carries a 24-byte position, the 8-byte big-endian UTC ticks and then the 16-byte big-endian key. The framework
-   registers the protector with `TryAddSingleton` and never calls `AddDataProtection()`: the key ring is the host's,
-   shared by every replica and encrypted at rest under the platform master key
+   reports its length through `bytesWritten` and returns `false` when the cursor does not unprotect or the position does
+   not fit. Its extensions `ProtectKey` and `UnprotectKey` carry a `Guid` as 16 big-endian bytes, and `UnprotectKey`
+   returns `null` for a null or empty cursor, a failed unprotect or a position that is not 16 bytes. `ProtectKey` and
+   `UnprotectKey` are the form rule of a surrogate key's cursor position and live beside the contract, in
+   `PageCursorProtectorExtensions`. The default, `DefaultPageCursorProtector`, uses ASP.NET Core Data Protection with
+   the purpose `NCode.Identity.Persistence.PageCursor` and the collection name, base64url-encodes the protected bytes
+   and keeps one protector per collection. A collection name is the entity type name; `AuditRecordStore` carries a
+   24-byte position, the 8-byte big-endian UTC ticks and then the 16-byte big-endian key. The framework registers the
+   protector with `TryAddSingleton` and never calls `AddDataProtection()`: the key ring is the host's, shared by every
+   replica and encrypted at rest under the platform master key
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)),
    and a ring the framework created would differ per process. Data Protection is built for short-lived opaque payloads
    and rotates; the secret protector is asynchronous and owner-scoped for stored secrets. A cursor that is malformed,
@@ -132,8 +132,8 @@ identifiers only.**
   Framework persistence framework
 - [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md) —
   the key ring that protects cursors
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) —
-  an identifier is never a capability
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — an
+  identifier is never a capability
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
   Every package names one capability under the NCode.Identity prefix, as an abstractions and implementation pair
 - [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) — UUID version 7

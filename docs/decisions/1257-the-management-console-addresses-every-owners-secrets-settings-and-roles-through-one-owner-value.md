@@ -6,29 +6,30 @@
 
 ## Context
 
-The Management API serves the same secrets, settings, encryption-key and role operations for several kinds of owner:
-the platform, a team, a tenant, a client and a resource server. A console that addresses each owner through its own
-endpoints repeats the same code once per owner: one endpoint, one hook and one cache-tag scheme per owner and
-operation, and one copy of each tab. A fix to one copy, such as the cache tags that keep one scope's data apart from
-another's ([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)), reaches one owner and misses the others.
+The Management API serves the same secrets, settings, encryption-key and role operations for several kinds of owner: the
+platform, a team, a tenant, a client and a resource server. A console that addresses each owner through its own
+endpoints repeats the same code once per owner: one endpoint, one hook and one cache-tag scheme per owner and operation,
+and one copy of each tab. A fix to one copy, such as the cache tags that keep one scope's data apart from another's
+([ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)), reaches one
+owner and misses the others.
 
 The operations are the same for every owner except one: the Management API maps the rotation of a secret
 (`/secrets/{secretId}/rotate`) for clients alone, and a rotation keeps the rotated secret beside its replacement
 ([ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md)).
 
-The API serves the operations of a client, a resource server and their scopes only under `/api/tenants/{tenantId}`.
-The platform and team routes only create and list the machine clients they own
+The API serves the operations of a client, a resource server and their scopes only under `/api/tenants/{tenantId}`. The
+platform and team routes only create and list the machine clients they own
 ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)), and every
 client is registered in a tenant: a machine client in the control-plane tenant
 ([ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
-A console address that carries a platform or team scope for a client therefore names a route the API answers with
-`404`, and a type that accepts it hides the mistake until run time.
+A console address that carries a platform or team scope for a client therefore names a route the API answers with `404`,
+and a type that accepts it hides the mistake until run time.
 
 ## Decision
 
 **The console reaches the secrets, settings, encryption keys and roles of every owner through one endpoint per
-operation, each of which takes a `ManagementOwner`, and renders them through one set of owner containers. A client and
-a resource server are tenant resources, addressed by their tenant alone.**
+operation, each of which takes a `ManagementOwner`, and renders them through one set of owner containers. A client and a
+resource server are tenant resources, addressed by their tenant alone.**
 
 1. **A `ManagementOwner` names the owner.** `@ncodegroup/identity-api` defines it in `src/owner.ts` as one of five
    readonly shapes: `{ kind: 'platform' }`, `{ kind: 'team'; teamId }`, `{ kind: 'tenant'; tenantId }`,
@@ -77,8 +78,8 @@ a resource server are tenant resources, addressed by their tenant alone.**
 
 ## Consequences
 
-- A fix to the secrets, settings, encryption-key or role flow reaches every owner, because there is one endpoint and
-  one container for it.
+- A fix to the secrets, settings, encryption-key or role flow reaches every owner, because there is one endpoint and one
+  container for it.
 - A new owner kind is one `ManagementOwner` member and its cases in `owner.ts`; no endpoint or container changes. A
   platform-level client family would be a new owner kind with its own route, not a scope on an existing one.
 - An address outside a tenant for a client or resource server does not type-check, and a client or resource-server page
@@ -90,18 +91,19 @@ a resource server are tenant resources, addressed by their tenant alone.**
 
 ## References
 
-- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): a single cohesive frontend presentation platform; the scopes are
-  distinct browsing contexts.
-- [ADR-1255](1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md): the console's URL is its navigation state;
-  the scope derives from the route.
+- [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md): a single
+  cohesive frontend presentation platform; the scopes are distinct browsing contexts.
+- [ADR-1255](1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md):
+  the console's URL is its navigation state; the scope derives from the route.
 - [ADR-1191](1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md):
   the control-plane tenant and the route's tenant.
-- [ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md): a rotated
-  client secret stays beside its replacement.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the
-  platform and the team.
-- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): a machine client.
+- [ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md): a rotated client
+  secret stays beside its replacement.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the platform and the team.
+- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): a machine
+  client.
 - Code: `frontend/packages/api/src/owner.ts`, `frontend/packages/store/src/managementApi.ts` and
-  `frontend/apps/mgmt/src/containers/` (`OwnerSecretsTab.tsx`, `OwnerSettingsTab.tsx`,
-  `OwnerEncryptionKeysTab.tsx`, `OwnerAccessTab.tsx`).
+  `frontend/apps/mgmt/src/containers/` (`OwnerSecretsTab.tsx`, `OwnerSettingsTab.tsx`, `OwnerEncryptionKeysTab.tsx`,
+  `OwnerAccessTab.tsx`).
 - Issue [#568](https://github.com/NCodeGroup/Identity/issues/568).

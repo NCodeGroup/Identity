@@ -9,8 +9,8 @@
 A refresh token belongs to a rotation family (its lineage,
 [ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)): every
 token that rotation or a retry issues from one grant shares the family's `RefreshTokenLineageId`. The client setting
-`refresh_token_expiration_policy` is `absolute` or `sliding`, and `refresh_token_lifetime` is the validity window of
-the family. A public client's unbound token always rotates
+`refresh_token_expiration_policy` is `absolute` or `sliding`, and `refresh_token_lifetime` is the validity window of the
+family. A public client's unbound token always rotates
 ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)),
 so a window that each rotation renewed would let a family live for as long as it is used. That would contradict the
 documented meaning of `absolute` ("expire at a fixed point in time regardless of use"), and `sliding` promises an
@@ -18,25 +18,25 @@ extension "up to an absolute maximum" that would not exist. RFC 9700 §4.14.2 ex
 established platforms bound a family absolutely and bound idleness separately: Auth0's absolute and inactivity
 lifetimes, and IdentityServer's absolute and sliding lifetimes.
 
-A client also cannot see when its refresh token's family ends: OAuth 2.0 defines `expires_in` only for the access
-token. The de-facto `refresh_token_expires_in` member (sent by Microsoft Entra ID, among others) carries it. The BFF
-caps a session at it, and only shortens a session by it
-([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)), which is sound only
-when the value is a fixed horizon that never moves later within a family.
+A client also cannot see when its refresh token's family ends: OAuth 2.0 defines `expires_in` only for the access token.
+The de-facto `refresh_token_expires_in` member (sent by Microsoft Entra ID, among others) carries it. The BFF caps a
+session at it, and only shortens a session by it
+([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)),
+which is sound only when the value is a fixed horizon that never moves later within a family.
 
 ## Decision
 
-1. **A family has a fixed horizon.** A rotation family expires `refresh_token_lifetime` (clients, `Min`, default
-   30 days) after the grant that began it, however its tokens are used, rotated or retried.
+1. **A family has a fixed horizon.** A rotation family expires `refresh_token_lifetime` (clients, `Min`, default 30
+   days) after the grant that began it, however its tokens are used, rotated or retried.
    `RefreshTokenGrant.LineageCreatedWhen` records when the family began, in the payload rather than on the grant
    envelope because nothing queries it: a fresh issuance sets it to its own issuance time, and a rotation or a retry
    carries the presented token's value forward through `CreateSecurityTokenRequest.RefreshTokenLineageCreatedWhen`. A
-   refresh token issued by token exchange starts its family at the subject token's `auth_time`, not at the exchange,
-   and the exchange is refused with `invalid_grant` when the subject token carries no `auth_time` or the horizon
-   counted from it has passed, so exchange cannot renew a family.
+   refresh token issued by token exchange starts its family at the subject token's `auth_time`, not at the exchange, and
+   the exchange is refused with `invalid_grant` when the subject token carries no `auth_time` or the horizon counted
+   from it has passed, so exchange cannot renew a family.
 2. **The policies say how a token expires within its family.** Under `absolute`, every token of the family expires at
-   the family's horizon. Under `sliding`, a token expires `refresh_token_sliding_lifetime` (clients, `Min`, default
-   15 days) after it was issued or last used, never later than the family's horizon. `RefreshTokenExpiration` computes
+   the family's horizon. Under `sliding`, a token expires `refresh_token_sliding_lifetime` (clients, `Min`, default 15
+   days) after it was issued or last used, never later than the family's horizon. `RefreshTokenExpiration` computes
    both, for the token service and the refresh grant handler alike.
 3. **The horizon follows the setting.** The horizon is computed from the family's start and the client's current
    `refresh_token_lifetime`, so changing the lifetime changes every family: the refresh grant handler refuses a token
@@ -49,9 +49,9 @@ when the value is a fixed horizon that never moves later within a family.
    family's horizon. It is not the token's own expiry, which under `sliding` moves later with use; a client may bound a
    session by it. `ITokenService` returns an `IssuedRefreshToken` (the token and the family's `LineageExpiresWhen`) for
    every refresh token it issues.
-5. **The protocol client reads it leniently.** `TokenResponse.RefreshTokenExpiresIn` reads the member from the
-   extension data and ignores a value that is not a positive whole number, because the member is advisory and a
-   provider's odd value must not fail a token response. The BFF bounds its session by it
+5. **The protocol client reads it leniently.** `TokenResponse.RefreshTokenExpiresIn` reads the member from the extension
+   data and ignores a value that is not a positive whole number, because the member is advisory and a provider's odd
+   value must not fail a token response. The BFF bounds its session by it
    ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 6. **Introspection honors the horizon.** Introspection reports a refresh token whose family has passed its horizon as
    inactive, as the refresh grant refuses it with `invalid_grant`
@@ -59,10 +59,10 @@ when the value is a fixed horizon that never moves later within a family.
 
 ## Options considered
 
-- **Announce each token's own expiry.** Rejected: under `sliding` it moves later with every use, so a client that
-  bounds a session by it would end active sessions early, and under rotation it would not be the family's horizon.
-- **Renew the lifetime on rotation and add a separate maximum.** Rejected: `absolute` would still not mean absolute,
-  and one more setting would describe what `refresh_token_lifetime` should mean.
+- **Announce each token's own expiry.** Rejected: under `sliding` it moves later with every use, so a client that bounds
+  a session by it would end active sessions early, and under rotation it would not be the family's horizon.
+- **Renew the lifetime on rotation and add a separate maximum.** Rejected: `absolute` would still not mean absolute, and
+  one more setting would describe what `refresh_token_lifetime` should mean.
 - **Store the family's horizon rather than its start.** Rejected: a stored horizon would ignore a later change to
   `refresh_token_lifetime`, so shortening the lifetime would not end existing families until their horizon.
 - **A grant-envelope column for the family's start.** Rejected: the lineage id is on the envelope because the store
@@ -86,7 +86,11 @@ when the value is a fixed horizon that never moves later within a family.
 ## References
 
 - [RFC 9700 §4.14.2](https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2) — refresh token protection
-- [ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md) — when a refresh token is rotated
-- [ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md) — refresh token lineage and retries within a reuse interval
-- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md) — the BFF caps a session at `refresh_token_expires_in`
-- [ADR-1168](1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md) — introspection of an expired family
+- [ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md) —
+  when a refresh token is rotated
+- [ADR-1217](1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md) — refresh
+  token lineage and retries within a reuse interval
+- [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)
+  — the BFF caps a session at `refresh_token_expires_in`
+- [ADR-1168](1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md) — introspection of an
+  expired family

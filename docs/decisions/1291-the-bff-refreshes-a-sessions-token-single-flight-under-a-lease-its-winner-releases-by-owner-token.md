@@ -6,10 +6,11 @@
 
 ## Context
 
-A backend-for-frontend (BFF) session ([ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md))
-holds one refresh token, and a browser fires parallel API calls that may land on different replicas. When the access
-token is about to expire, each of them could refresh it. The NCode OP rotates a refresh token that is not
-sender-constrained ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)),
+A backend-for-frontend (BFF) session
+([ADR-1290](1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)) holds one
+refresh token, and a browser fires parallel API calls that may land on different replicas. When the access token is
+about to expire, each of them could refresh it. The NCode OP rotates a refresh token that is not sender-constrained
+([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)),
 and presenting a rotated token twice is reuse, which revokes the whole family (RFC 9700 §4.14.2). The design (§5.5, D6)
 chooses cluster-wide single-flight refresh in the BFF over a reuse grace window at the OP.
 
@@ -19,11 +20,11 @@ lost the race wait for an expiry although the refresh has ended.
 
 A BFF session belongs to a present user: it starts at a login at the OpenID Provider (OP), is bound to the OP's login
 session by the ID token's `sid`, and ends at the BFF's logout or at the OP's back-channel logout
-([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)). The
-`offline_access` scope asks for something else: OpenID Connect Core 1.0 §11 defines it as a refresh token that reaches
-the user's data "even when the End-User is not present (not logged in)", and Back-Channel Logout 1.0 §2.7 says such
-refresh tokens normally survive the user's logout. Keycloak, asked for `offline_access` at login, moves the client to
-an offline session and removes the login session, so ending the user's sessions there sends the BFF no back-channel
+([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).
+The `offline_access` scope asks for something else: OpenID Connect Core 1.0 §11 defines it as a refresh token that
+reaches the user's data "even when the End-User is not present (not logged in)", and Back-Channel Logout 1.0 §2.7 says
+such refresh tokens normally survive the user's logout. Keycloak, asked for `offline_access` at login, moves the client
+to an offline session and removes the login session, so ending the user's sessions there sends the BFF no back-channel
 logout token. Providers also differ in what a refresh token takes: Keycloak issues one to a confidential client's code
 exchange without `offline_access`, while the NCode OP
 ([ADR-1026](1026-resource-servers-own-scopes-settings-and-keys-and-decide-a-clients-scopes-and-token-audiences.md)) and
@@ -61,16 +62,17 @@ grant's owner token when it finishes.**
 5. **The lease duration.** `Bff:Tokens:RefreshLeaseDuration` is 40 s, within 10 s to 5 min.
    `BffRefreshLeaseStartupCheck` in `NCode.Identity.Bff.Server` refuses at start a lease shorter than twice
    `OpenIdClientOptions.TotalTimeout` plus 10 s, because a DPoP nonce retry sends the refresh request twice under one
-   lease ([ADR-1336](1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)).
+   lease
+   ([ADR-1336](1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)).
 6. **The losers.** A replica that cannot take the lease polls the session with backoff (50 ms, doubling to 800 ms) until
    a fresh token appears, and tries the lease for the refresh token it reads on each poll. It presents a refresh token
    only under a lease it won and the fence admitted, and it answers `503` (`refresh_wait_timeout`) at the lease
    duration.
 7. **The write-back.** Once the lease is won, the token request and the write-back run with `CancellationToken.None`,
    because a caller that aborted after the provider rotated the token would leave the old refresh token in the session
-   and the next refresh would present it again. The refreshed tokens are written with the session's read-modify-write;
-   a write that loses a version race (to an idle slide, for example) is merged onto the newer version and retried,
-   never dropped, because dropping it would lose the only copy of the rotated refresh token.
+   and the next refresh would present it again. The refreshed tokens are written with the session's read-modify-write; a
+   write that loses a version race (to an idle slide, for example) is merged onto the newer version and retried, never
+   dropped, because dropping it would lose the only copy of the rotated refresh token.
 8. **Failures.** `invalid_grant` ends the session (`refresh_failed`) and answers `401`. Any other OAuth error answers
    `502` (`provider_error`). An `OpenIdProviderException`, an `HttpRequestException` or a timeout answers `503`
    (`provider_unavailable`). A session that needs a token but holds no refresh token ends and answers `401`. Every
@@ -97,11 +99,10 @@ grant's owner token when it finishes.**
     the OP's logout reaches the BFF through back-channel logout. Against an OP that needs it, the BFF still ends its own
     session at its absolute lifetime, at its idle timeout and on every back-channel logout the OP sends.
 14. **Asking for a token.** `IBffTokenRequirement` is an open strategy collection
-    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
-    `IBffTokenAccessor.GetAccessTokenAsync` returns a `BffTokenResult` with the token or a status and reason, and
-    throws `InvalidOperationException` for an unknown requirement name, a configuration error.
-    `AddBffAccessTokenHandler(BffTokenRequest)` attaches the token to a named `HttpClient`; a failure there throws
-    `BffTokenUnavailableException`, which `UseBff()` answers as a problem.
+    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). `IBffTokenAccessor.GetAccessTokenAsync` returns
+    a `BffTokenResult` with the token or a status and reason, and throws `InvalidOperationException` for an unknown
+    requirement name, a configuration error. `AddBffAccessTokenHandler(BffTokenRequest)` attaches the token to a named
+    `HttpClient`; a failure there throws `BffTokenUnavailableException`, which `UseBff()` answers as a problem.
 
 ## Options considered
 
@@ -126,11 +127,11 @@ grant's owner token when it finishes.**
   semantics of every value. A lease needs identity, not order.
 - **Reading the value, then `DEL` without a script.** Rejected: another replica can take the lease between the two
   commands, so it is not atomic.
-- **Always requesting `offline_access`.** Rejected: it asks every OP for a grant that outlives the user's login
-  session, and an OP that keeps offline grants apart from login sessions, as Keycloak does, never tells the BFF that
-  the user logged out.
-- **Requesting `offline_access` when the OP's `scopes_supported` lists it.** Rejected: that says the OP knows the
-  scope, not whether a refresh token needs it, and Keycloak lists it.
+- **Always requesting `offline_access`.** Rejected: it asks every OP for a grant that outlives the user's login session,
+  and an OP that keeps offline grants apart from login sessions, as Keycloak does, never tells the BFF that the user
+  logged out.
+- **Requesting `offline_access` when the OP's `scopes_supported` lists it.** Rejected: that says the OP knows the scope,
+  not whether a refresh token needs it, and Keycloak lists it.
 - **Listing `offline_access` in the frontend's `Scopes` when the OP needs it.** Chosen: the deployment knows its OP, the
   default asks for the least the session needs, and the setting exists.
 
@@ -139,9 +140,9 @@ grant's owner token when it finishes.**
 - Concurrent refreshes from two replicas never trip reuse detection; an end-to-end test drives eight parallel calls
   across two replicas against the NCode OP and asserts it.
 - A winner frees its lease as soon as it finishes, and a lease another replica took after expiry is never removed.
-- A refresh blocked by a dead winner, or a store outage during the release, costs the losers at most one lease
-  duration, then `503`; a release failure never turns a refresh whose tokens were written into a failure and never
-  hides the refresh's own failure.
+- A refresh blocked by a dead winner, or a store outage during the release, costs the losers at most one lease duration,
+  then `503`; a release failure never turns a refresh whose tokens were written into a failure and never hides the
+  refresh's own failure.
 - A stale winner never presents once a newer one holds the lease or has passed the fence. One that stalls longer than
   the lease between renewing and sending still can, as the OP checks no fencing token; item 5 bounds that stall.
 - Every host that adds the BFF composes NCode.Coordination (`AddIdentityCoordination`).

@@ -29,8 +29,8 @@ NCode.Secrets key model, and no package of NCode.Secrets or NCode.Jose reference
 
 1. **Secrets management.** `NCode.Identity.Secrets.Abstractions` keeps `KeyWrapping/`, `Verifiers/` and
    `Options/KeyResidencyOptions` in the namespaces `NCode.Identity.Secrets.KeyWrapping`, `.Verifiers` and `.Options`,
-   and references `NCode.Secrets.Abstractions`. Its implementations stay in `NCode.Identity.Secrets.Persistence` and
-   the KMS key wrappers: a contracts package whose implementation is named for its technology, as
+   and references `NCode.Secrets.Abstractions`. Its implementations stay in `NCode.Identity.Secrets.Persistence` and the
+   KMS key wrappers: a contracts package whose implementation is named for its technology, as
    `NCode.Identity.OpenId.Persistence.Abstractions` is
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
    decision 2).

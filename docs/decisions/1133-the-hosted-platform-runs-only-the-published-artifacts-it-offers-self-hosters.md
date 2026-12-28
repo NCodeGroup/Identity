@@ -8,7 +8,8 @@
 
 NCode.Identity is both an open-source library family with a deployable host
 ([ADR-1501](1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)) and a hosted platform
-([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)) whose infrastructure code is public
+([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md))
+whose infrastructure code is public
 ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)). That
 raises a recurring question: does the platform run on private, platform-only deployment code, or on the same artifacts a
 self-hoster would use?
@@ -47,8 +48,8 @@ small components composed into opinionated stacks, and the supported set is limi
    | Stacks (composition roots) | `stacks/`, `kubernetes/stacks/` | Per-vendor composition roots that wire components together |
    | Live configuration | `live/`, `clusters/` | The platform's own instances |
 
-   **Component rules:** a component owns one concern. It declares `required_providers` but configures no provider and
-   no backend. It takes its dependencies as inputs and exposes what others need as outputs, with no cross-component
+   **Component rules:** a component owns one concern. It declares `required_providers` but configures no provider and no
+   backend. It takes its dependencies as inputs and exposes what others need as outputs, with no cross-component
    lookups. It is secure by default. It ships a README, an example and `tofu test` tests with mocked providers. Its
    variables and outputs are its public API.
 3. **Versioning.**
@@ -80,8 +81,8 @@ small components composed into opinionated stacks, and the supported set is limi
   Rejected in favor of supporting only what the platform runs.
 - **One monolithic stack per vendor.** Simplest to build, but all-or-nothing: a user with a cluster or a database cannot
   reuse the rest. Rejected in favor of components composed by stacks.
-- **Per-component tags.** Precise, but many release trains and a compatibility matrix for a small team. Rejected in favor
-  of one lockstep tag.
+- **Per-component tags.** Precise, but many release trains and a compatibility matrix for a small team. Rejected in
+  favor of one lockstep tag.
 - **`helm_release` resources for in-cluster components.** One tool end to end, but it puts in-cluster state in OpenTofu
   instead of GitOps; Kustomize bases stay usable with any GitOps tool. Rejected.
 - **A separate components repository.** Cleaner history for consumers, but double the repository overhead for a small
@@ -96,8 +97,8 @@ small components composed into opinionated stacks, and the supported set is limi
 - Every platform deployment exercises the published artifacts, so platform incidents improve what self-hosters run.
 - Components are written generically from the start, with inputs instead of hard-coded values, tests and a release
   process; stacks stay thin wiring over them.
-- Self-hosting documentation is part of the product, and issues from other environments are triaged within the
-  supported tiers.
+- Self-hosting documentation is part of the product, and issues from other environments are triaged within the supported
+  tiers.
 - Each release publishes the images, the charts and the OpenAPI document to GHCR
   ([ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md));
   publishing the rest of the artifacts is tracked in [#87](https://github.com/NCodeGroup/Identity/issues/87).

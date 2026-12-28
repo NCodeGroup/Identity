@@ -8,10 +8,11 @@
 
 The OP's cookie-independent logout mechanisms are RP-Initiated Logout (`end_session_endpoint`) and Back-Channel Logout
 (the signed `logout_token` POST), built on the end-user session model of
-[ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md). Two browser-mediated mechanisms remain:
+[ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md).
+Two browser-mediated mechanisms remain:
 
-- **Front-Channel Logout 1.0**: the OP renders one hidden `<iframe>` per relying party so each one clears its own
-  cookie in the user agent.
+- **Front-Channel Logout 1.0**: the OP renders one hidden `<iframe>` per relying party so each one clears its own cookie
+  in the user agent.
 - **Session Management 1.0** (`check_session_iframe` and `session_state`): a relying party polls an OP-hosted iframe
   through `postMessage` to detect a change of session state.
 
@@ -27,9 +28,9 @@ through a discovery setting whose value the operator controls, as with `backchan
 
 ## Decision
 
-**Front-Channel Logout 1.0 and Session Management 1.0 are implemented in full, and each is off until an operator
-enables it.** A stock OP advertises neither mechanism and sets no browser-state cookie. A deployment that needs either
-one enables the corresponding setting with no code change.
+**Front-Channel Logout 1.0 and Session Management 1.0 are implemented in full, and each is off until an operator enables
+it.** A stock OP advertises neither mechanism and sets no browser-state cookie. A deployment that needs either one
+enables the corresponding setting with no code change.
 
 **Front-channel logout rides the end-session pipeline.**
 
@@ -41,9 +42,9 @@ one enables the corresponding setting with no code change.
   `frontchannel_logout_supported` is false, or that requires the session while `frontchannel_logout_session_supported`
   is false, so what the OP does always matches what it advertises.
 - When front-channel logout is enabled, the end-session endpoint collects the participating clients' URIs through
-  `IFrontChannelLogoutService` into the `EndSessionDisposition` and renders one hidden iframe per URI. It appends
-  `iss` and `sid` only while `frontchannel_logout_session_supported` is true. It then performs the validated
-  post-logout redirect or shows a confirmation.
+  `IFrontChannelLogoutService` into the `EndSessionDisposition` and renders one hidden iframe per URI. It appends `iss`
+  and `sid` only while `frontchannel_logout_session_supported` is true. It then performs the validated post-logout
+  redirect or shows a confirmation.
 - Back-Channel Logout stays the preferred mechanism. Front-channel logout is an additional best-effort layer.
 
 **Session management is gated by one setting and emits `session_state`.**
@@ -51,8 +52,8 @@ one enables the corresponding setting with no code change.
 - `session_management_supported` defaults to `false` and is not discoverable. The `check_session_iframe` URL is the
   discovery signal.
 - When it is enabled, the authorization ticket handler stamps the `session_state` response parameter.
-  `ISessionStateService` computes it as a salted SHA-256 digest over the client id, the origin of the client's
-  redirect URI and an opaque OP browser state.
+  `ISessionStateService` computes it as a salted SHA-256 digest over the client id, the origin of the client's redirect
+  URI and an opaque OP browser state.
 - The browser state lives in a non-`HttpOnly` cookie with `SameSite=None; Secure`, so the iframe script can read it.
   Logout deletes the cookie.
 - Discovery advertises the OP-hosted `check_session_iframe` endpoint, whose script recomputes `session_state` and
@@ -69,9 +70,9 @@ cascade root
 
 ## Options considered
 
-- **Decline both mechanisms.** The OP stays cookie-independent, but a deployment with a front-channel-only relying
-  party must fork the library or bolt the mechanism on through the mediator seam by hand. Rejected: both are
-  well-specified and cheap to carry behind an off-by-default setting.
+- **Decline both mechanisms.** The OP stays cookie-independent, but a deployment with a front-channel-only relying party
+  must fork the library or bolt the mechanism on through the mediator seam by hand. Rejected: both are well-specified
+  and cheap to carry behind an off-by-default setting.
 - **Implement both and enable them by default.** Rejected: a stock OP would depend on third-party cookies the browser
   platform is removing, advertise mechanisms that degrade to unreliable, and set a non-`HttpOnly` browser-state cookie
   for every deployment. The secure default must remain the cookie-independent pair.
@@ -82,8 +83,7 @@ cascade root
 ## Consequences
 
 - A deployment with a front-channel-only or session-management-dependent relying party enables a setting instead of
-  forking. The implementation reuses the session model and end-session pipeline, so there is no new table or
-  migration.
+  forking. The implementation reuses the session model and end-session pipeline, so there is no new table or migration.
 - Both mechanisms are best-effort and fragile by construction: they work only where the browser still delivers
   third-party cookies in an iframe.
 - A deployment that enables session management must ensure its security headers do not forbid framing of the
@@ -91,18 +91,17 @@ cascade root
   model.
 - The `session_state` origin comes from the client's redirect URI, so a relying party hosts its check-session iframe on
   that origin.
-- A background session termination
-  ([ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md)) is invisible to
-  `check_session_iframe`.
-- Smells that the choice was wrong: enabling these as a substitute for Back-Channel Logout, which they supplement and
-  do not replace, and relying on them in a browser that has already removed third-party cookies.
+- A background session termination ([ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md))
+  is invisible to `check_session_iframe`.
+- Smells that the choice was wrong: enabling these as a substitute for Back-Channel Logout, which they supplement and do
+  not replace, and relying on them in a browser that has already removed third-party cookies.
 
 ## References
 
 - Front-Channel Logout 1.0: <https://openid.net/specs/openid-connect-frontchannel-1_0.html>
 - Session Management 1.0: <https://openid.net/specs/openid-connect-session-1_0.html>
-- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md): the end-user session model and the two cookie-independent logout
-  mechanisms.
+- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md):
+  the end-user session model and the two cookie-independent logout mechanisms.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md):
   greenfield, best-long-term-design posture.
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
@@ -111,5 +110,5 @@ cascade root
   endpoints self-register and self-advertise.
 - [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md),
   [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md) and
-  [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the
-  framing, background termination and settings-root records this one relies on.
+  [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the framing, background termination and settings-root records this one relies on.

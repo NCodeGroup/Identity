@@ -33,12 +33,12 @@ twice.
 2. **Four options, validated when the host starts.** `OpenIdClientOptions.TotalTimeout` (15 seconds) bounds the whole
    request, the read of the response body included; `AttemptTimeout` (10 seconds), `MaxRetryAttempts` (2) and
    `RetryDelay` (1 second) bound its attempts. The timeouts are between 10 milliseconds and 5 minutes, `AttemptTimeout`
-   is not greater than `TotalTimeout`, the retries are between 0 and 10, and the delay is between 0 and 5 minutes.
-   These bounds lie inside the range every timer accepts (`NCode.Identity.Time.TimerPeriod`,
-   [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)), so a value the
-   validator accepts is always a valid timer period; the validator checks the tighter bounds directly, and the client
-   package does not take a dependency on `NCode.Identity.Time` for a check they already imply. The names match
-   `OutboundHttpOptions`, so the family has one vocabulary. The default `TotalTimeout` is 15 seconds, so the BFF's
+   is not greater than `TotalTimeout`, the retries are between 0 and 10, and the delay is between 0 and 5 minutes. These
+   bounds lie inside the range every timer accepts (`NCode.Identity.Time.TimerPeriod`,
+   [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)),
+   so a value the validator accepts is always a valid timer period; the validator checks the tighter bounds directly,
+   and the client package does not take a dependency on `NCode.Identity.Time` for a check they already imply. The names
+   match `OutboundHttpOptions`, so the family has one vocabulary. The default `TotalTimeout` is 15 seconds, so the BFF's
    40-second refresh lease covers two attempts of 15 seconds and 10 seconds
    ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 
@@ -65,8 +65,7 @@ twice.
    ([ADR-1385](1385-no-shipping-package-replaces-its-consumers-logging-generator-or-carries-microsoft-extensions-http-resilience.md)).
 
 7. **Metrics.** `ProviderMetrics` records the counters `ncode.identity.openid_client.retries` and
-   `ncode.identity.openid_client.timeouts` on the `NCode.Identity.OpenId.Client` meter, created through
-   `IMeterFactory`.
+   `ncode.identity.openid_client.timeouts` on the `NCode.Identity.OpenId.Client` meter, created through `IMeterFactory`.
 
 ## Options considered
 

@@ -12,10 +12,10 @@ Setting names are a closed vocabulary and every value converts to its descriptor
 A value of the right type can still be one the server does not honor, and it is then accepted without effect, the same
 silent failure that an unregistered name would be:
 
-- **A name that matches no registered strategy.** A security profile name is a string, and a typo of `fapi2` is a
-  string too. If it were loaded, the security-profile catalog would find no profile for it and apply none, and the
-  client would run without the FAPI 2.0 ceiling and requirements it was configured for. `token_endpoint_auth_method`
-  names a client-authentication handler, and an unknown method matches no handler.
+- **A name that matches no registered strategy.** A security profile name is a string, and a typo of `fapi2` is a string
+  too. If it were loaded, the security-profile catalog would find no profile for it and apply none, and the client would
+  run without the FAPI 2.0 ceiling and requirements it was configured for. `token_endpoint_auth_method` names a
+  client-authentication handler, and an unknown method matches no handler.
 - **An enumerated value outside its vocabulary.** `subject_type`, `backchannel_token_delivery_mode`,
   `refresh_token_expiration_policy`, `refresh_token_rotation_policy`, `access_token_type` and the protocol lists
   (`response_types_supported`, `prompt_values_supported`, `code_challenge_methods_supported`, and the like) would accept
@@ -25,15 +25,14 @@ silent failure that an unregistered name would be:
   guessable, and one of `int.MaxValue` exhausts memory.
 - **An algorithm the setting cannot use.** The signing lists for tokens that cross a trust boundary could name a
   symmetric algorithm, and every algorithm list could name `none` and `dir`, which the server never offers.
-- **A URI or identity the runtime cannot use.** A `jwks_uri` that is not https is never fetched, a host allow-list
-  entry written as `10.0.0` never equals the host of a parsed URI, and a redirect URI written as a path is not
-  absolute.
+- **A URI or identity the runtime cannot use.** A `jwks_uri` that is not https is never fetched, a host allow-list entry
+  written as `10.0.0` never equals the host of a parsed URI, and a redirect URI written as a path is not absolute.
 
 ## Decision
 
-**Every setting declares its domain, and a value outside it is rejected wherever a setting enters the system, exactly
-as an unregistered name or a value of the wrong type is.** Name, type and domain are checked together at every entry
-point with the same outcome.
+**Every setting declares its domain, and a value outside it is rejected wherever a setting enters the system, exactly as
+an unregistered name or a value of the wrong type is.** Name, type and domain are checked together at every entry point
+with the same outcome.
 
 1. **The descriptor carries the rule.** `SettingDescriptor<TValue>.Rule` is a `SettingRule<TValue>`: a description of
    the accepted values and a `TryValidate` that returns a failure phrase. `SettingDescriptor.TryValidate` evaluates it,
@@ -59,11 +58,12 @@ point with the same outcome.
      `refresh_token`) or an absolute URI (RFC 6749 §4.5), so an extension grant needs no catalog change.
 3. **Fixed vocabularies are enumerated.** Subject types, CIBA delivery modes, response modes, prompt and display values
    and claim types (of which only `normal` is implemented) are enumerated. Response types are whole canonical values
-   ([ADR-1141](1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)). PKCE methods are the registered `ICodeChallengeMethod`
-   transformations, without `plain`
-   ([ADR-1144](1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)). `access_token_type` is `at+jwt` with or
-   without its `application/` prefix. `refresh_token_expiration_policy` is `absolute` or `sliding`, so a refresh token
-   always expires (RFC 9700 §4.14.2), and `refresh_token_rotation_policy` is `unbound` or `always`.
+   ([ADR-1141](1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)). PKCE
+   methods are the registered `ICodeChallengeMethod` transformations, without `plain`
+   ([ADR-1144](1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)).
+   `access_token_type` is `at+jwt` with or without its `application/` prefix. `refresh_token_expiration_policy` is
+   `absolute` or `sliding`, so a refresh token always expires (RFC 9700 §4.14.2), and `refresh_token_rotation_policy` is
+   `unbound` or `always`.
 4. **Shapes are checked as the runtime uses the value.**
    - A URI has a scheme and no whitespace.
    - `jwks_uri` and `sector_identifier_uri` are https. `client_notification_endpoint` is empty by default or an https
@@ -87,10 +87,10 @@ point with the same outcome.
      otherwise.
    - The conformance and developer seeders stop with an error naming the client.
    - A list that contains `null` does not conform.
-7. **Values set in code are not checked when they are set.** Descriptor defaults, profile ceilings and
-   default-settings providers are code, not input, and a ceiling may name a value outside the live domain, as an
-   `Intersect` ceiling naming `Ed25519` without the EdDSA package does. A test pins every registered default to its own
-   rule, and the profile catalog throws for an unregistered profile name instead of applying none.
+7. **Values set in code are not checked when they are set.** Descriptor defaults, profile ceilings and default-settings
+   providers are code, not input, and a ceiling may name a value outside the live domain, as an `Intersect` ceiling
+   naming `Ed25519` without the EdDSA package does. A test pins every registered default to its own rule, and the
+   profile catalog throws for an unregistered profile name instead of applying none.
 
 ## Options considered
 
@@ -98,13 +98,13 @@ point with the same outcome.
   that follows registered strategies.
 - **Validate in `Set`.** Rejected: code-set values are deliberately allowed outside the live domain, and `Set` already
   guards the name and type.
-- **Validate only the enumerated scalars.** Rejected: a misspelled ceiling value is still configuration accepted
-  without effect, and it narrows a capability without a signal.
+- **Validate only the enumerated scalars.** Rejected: a misspelled ceiling value is still configuration accepted without
+  effect, and it narrows a capability without a signal.
 - **A grant domain from the grant handlers.** Rejected: resolving every handler to validate the catalog couples it to
   the construction graph of the whole token pipeline, and RFC 6749 already defines the domain while leaving extension
   grants open.
-- **Widenable symmetric signing at a trust boundary.** Rejected: a shared key does not authenticate the issuer to
-  anyone holding it, and RFC 9449 forbids it for DPoP proofs.
+- **Widenable symmetric signing at a trust boundary.** Rejected: a shared key does not authenticate the issuer to anyone
+  holding it, and RFC 9449 forbids it for DPoP proofs.
 - **A never-expiring refresh-token policy.** Rejected: RFC 9700 §4.14.2 expects refresh tokens to expire.
 - **Chosen: a rule on every descriptor, enforced at every entry point.**
 
@@ -130,5 +130,6 @@ point with the same outcome.
 - Code: `NCode.Identity.Settings.SettingRule<TValue>`, `NCode.Identity.Settings.SettingRules`,
   `NCode.Identity.OpenId.Settings.OpenIdSettingRules`, `NCode.Identity.OpenId.Settings.SettingAlgorithms`,
   `NCode.Identity.OpenId.Settings.DefaultSettingDescriptorDataSource`,
-  `NCode.Identity.Settings.DefaultSettingSerializer`, `NCode.Identity.OpenId.Settings.DefaultSettingConfigurationReader`,
+  `NCode.Identity.Settings.DefaultSettingSerializer`,
+  `NCode.Identity.OpenId.Settings.DefaultSettingConfigurationReader`,
   `NCode.Identity.OpenId.Settings.DefaultSecurityProfileCatalog`.

@@ -96,8 +96,8 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
 9. **The hosts.** The host chart's `mail.smtp` values set the `Mail:Smtp` section, with its credentials from a Secret,
    and refuse `None`; its `mail.amazonSes` values set the `Mail:AmazonSes` section; and it refuses both set together.
    `aws.webIdentity` gives the AWS role that AWS KMS and Amazon SES use to the pods that use AWS KMS and to the host's
-   Deployment, the one pod that sends mail; without a role, the transport signs in with the pod's ambient identity,
-   such as EKS Pod Identity. The local stack sends to Mailpit.
+   Deployment, the one pod that sends mail; without a role, the transport signs in with the pod's ambient identity, such
+   as EKS Pod Identity. The local stack sends to Mailpit.
 
 ## Options considered
 
@@ -113,8 +113,8 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
   exists.
 - **A mail outbox table.** Rejected: the durable dispatcher is the one durable queue for every job
   ([#25](https://github.com/NCodeGroup/Identity/issues/25)).
-- **A static MIME builder.** Rejected: a transport can't take it by injection, a host can't replace it, and it reads
-  the wall clock for a message's date.
+- **A static MIME builder.** Rejected: a transport can't take it by injection, a host can't replace it, and it reads the
+  wall clock for a message's date.
 - **A delivery job typed by its model.** Rejected: the dispatcher finds a job's handlers by the job's type, so each
   model would need a handler registered for it, which a capability that references only
   `NCode.Identity.Mail.Abstractions` can't register without the implementation reference that
@@ -146,10 +146,10 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
   telemetry attributes
 - [ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md) —
   the job dispatcher
-- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md) —
-  the deployment posture and local development
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) —
-  package pairs and the layered references
+- [ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)
+  — the deployment posture and local development
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  — package pairs and the layered references
 - [ADR-1528](1528-the-hosted-platform-sends-its-mail-through-amazon-ses-in-each-cells-region-from-mail-ncodeid-net.md) —
   the hosted platform's mail provider
 - [RFC 2156](https://www.rfc-editor.org/rfc/rfc2156) — `Priority` and `Importance`

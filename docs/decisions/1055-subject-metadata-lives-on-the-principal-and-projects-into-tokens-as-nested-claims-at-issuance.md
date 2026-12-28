@@ -24,8 +24,8 @@ hazard. The three stores therefore stay distinct in storage and unify only at th
 
 In Auth0, metadata belongs to the normalized user: present for every connection type and surfaced on every issuance. In
 this model the actor is the `FederatedPrincipal`
-([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)),
-the single per-human entity that every connection resolves to. A local account exists only for a local connection, and an
+([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)), the
+single per-human entity that every connection resolves to. A local account exists only for a local connection, and an
 external-IdP connection has none, so metadata kept on the account would leave a human who signs in only through an
 external IdP with nowhere to hold it. Metadata stamped at one authentication site, such as the password grant's subject
 builder, would reach only that flow: interactive login and refresh read the principal elsewhere and never see it.
@@ -54,10 +54,10 @@ projection is enabled.
 By issuance every subject has resolved to a durable `PrincipalId`, carried as `sub`
 ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
 `IPrincipalMetadataProvider.GetMetadataAsync(OpenIdContext, principalId, ct)` returns a `PrincipalMetadata`, a readonly
-record struct with an `Empty` value. The default `DefaultPrincipalMetadataProvider` opens its own store manager and reads
-`IFederatedPrincipalStore` by the `PrincipalId`. Nothing is stamped at authentication, so the password grant,
-interactive login (local or external IdP) and refresh all project identically, and a host replaces the provider to source
-metadata from anywhere.
+record struct with an `Empty` value. The default `DefaultPrincipalMetadataProvider` opens its own store manager and
+reads `IFederatedPrincipalStore` by the `PrincipalId`. Nothing is stamped at authentication, so the password grant,
+interactive login (local or external IdP) and refresh all project identically, and a host replaces the provider to
+source metadata from anywhere.
 
 ### Projection through the subject-claims pipeline
 
@@ -70,22 +70,22 @@ Projection is three ordinary command handlers on the mediator pipeline that ever
 | `DefaultGetIdTokenMetadataClaimsHandler`     | `GetIdTokenSubjectClaimsCommand`     |
 | `DefaultGetUserInfoMetadataClaimsHandler`    | `GetUserInfoClaimsCommand`           |
 
-Six opt-in settings gate them, each defaulting to `false`: `send_{profile,system}_metadata_in_{access_token,id_token,user_info}`.
-Opt-in by default matches Auth0, where nothing is in a token until it is surfaced, and avoids leaking personal or
-authorization data by accident.
+Six opt-in settings gate them, each defaulting to `false`:
+`send_{profile,system}_metadata_in_{access_token,id_token,user_info}`. Opt-in by default matches Auth0, where nothing is
+in a token until it is surfaced, and avoids leaking personal or authorization data by accident.
 
 ### Whole-bag nesting, never flattening
 
 An enabled bag is emitted as one `JsonClaimValueTypes.Json` claim under `SubjectMetadataClaimTypes.ProfileMetadata` or
 `SystemMetadata`, whose types are `profile_metadata` and `system_metadata` (namespace `NCode.Identity.OpenId.Principals`
-in `NCode.Identity.OpenId.Abstractions`). The claim re-serializes as a nested object in the JWT and in UserInfo. An empty
-bag is not emitted, and a claim type that another handler already supplied is not duplicated.
+in `NCode.Identity.OpenId.Abstractions`). The claim re-serializes as a nested object in the JWT and in UserInfo. An
+empty bag is not emitted, and a claim type that another handler already supplied is not duplicated.
 
 A bag is never spread into top-level claims, for three reasons:
 
 - **Security.** `ProfileMetadata` is end-user-writable. Flattening its keys would let a user inject claims such as
-  `{"role":"admin"}` or `{"email_verified":true}` that a resource server may trust, and a stray `SystemMetadata` key such
-  as `sub` or `aud` would shadow a registered claim. Nesting under a reserved claim lets a consumer know that
+  `{"role":"admin"}` or `{"email_verified":true}` that a resource server may trust, and a stray `SystemMetadata` key
+  such as `sub` or `aud` would shadow a registered claim. Nesting under a reserved claim lets a consumer know that
   `profile_metadata.*` is user-asserted.
 - **Provenance.** Two delimited objects keep the trust boundary visible on the wire: a verifier can treat
   `system_metadata.*` as server-vouched and `profile_metadata.*` as user-asserted.
@@ -100,8 +100,8 @@ one and finds nothing.
 
 A host registers an `ICommandHandler` on the same commands to emit, transform or drop claims, the equivalent of Auth0
 Actions. Per-key flattening is a deliberate, namespaced act that belongs in such a handler, and it never surfaces
-owner-writable keys as top-level claims. A custom handler reads the structured bags from `IPrincipalMetadataProvider`
-by the subject's `PrincipalId`, as the default projection handlers do.
+owner-writable keys as top-level claims. A custom handler reads the structured bags from `IPrincipalMetadataProvider` by
+the subject's `PrincipalId`, as the default projection handlers do.
 
 ### Always fresh
 
@@ -129,8 +129,8 @@ metadata endpoints
   payloads.
 - **Stamp the bags onto the subject at authentication.** It requires hooking every principal-resolution point, which
   differs by flow, and persisting metadata into the grant. Resolving once at issuance is simpler and flow-agnostic.
-- **Configurable claim names.** A silent-correlation hazard across the tenant and client scope split; custom names are
-  a handler concern.
+- **Configurable claim names.** A silent-correlation hazard across the tenant and client scope split; custom names are a
+  handler concern.
 - **One destination-list setting per bag.** It introduces a new value shape and merge semantics; six booleans match the
   established `send_id_claims_in_access_token` pattern.
 - **A per-node `IMemoryCache` in the provider.** It serves one node a stale snapshot while another reloads, so the same
@@ -140,8 +140,8 @@ metadata endpoints
 
 ## Consequences
 
-- External-IdP connections and the interactive and refresh flows hold and project server-owned metadata exactly as
-  local accounts do through the password grant.
+- External-IdP connections and the interactive and refresh flows hold and project server-owned metadata exactly as local
+  accounts do through the password grant.
 - Metadata is opt-in and, when enabled, a nested object that cannot collide with a registered claim and that preserves
   the owner-versus-server boundary on the wire.
 - Every token and UserInfo response that enables a bag costs one store read; with all six settings off, it costs
@@ -153,10 +153,10 @@ metadata endpoints
 - `NCode.Identity.OpenId.Abstractions`: `IPrincipalMetadataProvider`, `PrincipalMetadata`, `SubjectMetadataClaimTypes`.
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md): the
   `FederatedPrincipal` actor whose `PrincipalId` keys the provider.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the local account
-  that holds `Claims`.
-- [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md): the management endpoints that write
-  `SystemMetadata`.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the local
+  account that holds `Claims`.
+- [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md):
+  the management endpoints that write `SystemMetadata`.
 - [ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md):
   the UserInfo endpoint that one projection handler extends.
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): the mediator

@@ -14,8 +14,9 @@ analyzer and a pnpm workspace share one folder, the folder hides whether a proje
 Names carry the same signal. `NCode.Identity.Server`, the deployable host and the local-dev orchestrator can read as
 synonyms, although one is a library that ships, one is a process that is deployed and one is a developer-only tool.
 `AppHost` is Aspire's own jargon and sounds like the host of the application, while Aspire is local-development only
-([ADR-1071](1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md)). A name such as "playground" on something internet-facing invites the
-reasoning that leaves ephemeral signing keys, a wildcard `AllowedHosts` and development seeding switched on.
+([ADR-1071](1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md)).
+A name such as "playground" on something internet-facing invites the reasoning that leaves ephemeral signing keys, a
+wildcard `AllowedHosts` and development seeding switched on.
 
 ## Decision
 
@@ -52,11 +53,12 @@ live under `src/`.
    `hosts/`, `analyzers/` and `frontend/`, the four project folders of the image builds' context.
 8. **Names distinguish role.** `NCode.Identity.Server` is the shipping library whose entry point is
    `AddIdentityServer()`. `…Host` is the deployable, and the `Host.` prefix groups the projects that travel with it: its
-   EF migrations (`.Database`, host-owned, per [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md))
+   EF migrations (`.Database`, host-owned, per
+   [ADR-1073](1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md))
    and its migration worker (`.MigrationService`).
 9. **The Aspire local-dev orchestrator is `NCode.Identity.OpenId.LocalDev`,** named for its purpose because it is never
-   deployed. Aspire finds it through `<IsAspireHost>true</IsAspireHost>` and `Aspire.AppHost.Sdk`, not by name. "AppHost"
-   appears only as Aspire's vocabulary, such as in `Aspire.Hosting.AppHost`.
+   deployed. Aspire finds it through `<IsAspireHost>true</IsAspireHost>` and `Aspire.AppHost.Sdk`, not by name.
+   "AppHost" appears only as Aspire's vocabulary, such as in `Aspire.Hosting.AppHost`.
 10. **A deployable's name never suggests a toy.** A "playground" name invites unsafe defaults in something
     internet-facing.
 11. **The frontend flow explorer `apps/playground` (`@ncodegroup/identity-app-playground`) keeps its name,** with its

@@ -6,11 +6,12 @@
 
 ## Context
 
-The stack authenticates an end-user by delegating to an ASP.NET Core authentication scheme at the
-subject-authentication seam ([ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md)):
+The stack authenticates an end-user by delegating to an ASP.NET Core authentication scheme at the subject-authentication
+seam
+([ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md)):
 the host presents a `ClaimsPrincipal`, and the runtime resolves it to a durable `PrincipalId`
-([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
-That is sufficient when another authority has already authenticated the user, but it leaves three capabilities with no
+([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)). That
+is sufficient when another authority has already authenticated the user, but it leaves three capabilities with no
 first-class shape:
 
 - **Credential validation.** The server needs a place to verify a user name or email and a password, for the interactive
@@ -19,18 +20,18 @@ first-class shape:
 - **Profile claims.** The id_token and UserInfo claims enrichers need a server-held profile to source `email`, `name`
   and the like from.
 
-A `Principal` is deliberately contentless: a server-owned opaque join key that aggregates one human and many
-identities, the persisted twin of `ClaimsPrincipal`. A `FederatedIdentity` is the persisted twin of a `ClaimsIdentity`:
-one connection and one subject, `(connection, subject) -> principal`
-([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)). Neither holds
-a credential or a server-owned profile, because every such identity is authenticated by an external authority. What a
-tenant also needs is the server's own kind of authority, a local connection, where this server holds the credential, the
-profile and the status. It is Auth0's "database connection" beside a social or enterprise connection.
+A `Principal` is deliberately contentless: a server-owned opaque join key that aggregates one human and many identities,
+the persisted twin of `ClaimsPrincipal`. A `FederatedIdentity` is the persisted twin of a `ClaimsIdentity`: one
+connection and one subject, `(connection, subject) -> principal`
+([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)). Neither
+holds a credential or a server-owned profile, because every such identity is authenticated by an external authority.
+What a tenant also needs is the server's own kind of authority, a local connection, where this server holds the
+credential, the profile and the status. It is Auth0's "database connection" beside a social or enterprise connection.
 
 The forces:
 
-- The local account must not be an opinionated model baked into the core. End-user storage is a host concern, and a
-  host that already runs ASP.NET Core Identity (`IdentityUser`, `UserManager<TUser>`) must be able to plug it in.
+- The local account must not be an opinionated model baked into the core. End-user storage is a host concern, and a host
+  that already runs ASP.NET Core Identity (`IdentityUser`, `UserManager<TUser>`) must be able to plug it in.
 - A tenant keeps several groups of local users, each behind a store of its choice, so a store is selected by name and a
   user name or an email is unique within one group only.
 - Credential handling differs by backend, so a seam that exposes a raw hash field leaks hashing semantics and makes
@@ -80,9 +81,8 @@ Credentials are first-class operations, and the contract exposes no password has
   and rotates the security stamp.
 - `VerifyCredentialAsync(identifier, password, isRefusedAsync, cancellationToken)`, where the identifier is a
   `LocalAccountSignInIdentifier` that carries the `ConnectionId` and that the `local_account_identifier` setting allows
-  to be an email, a user name or either.
-  The store performs the comparison, may upgrade a stored hash on success, and returns a
-  `LocalAccountVerificationResult`
+  to be an email, a user name or either. The store performs the comparison, may upgrade a stored hash on success, and
+  returns a `LocalAccountVerificationResult`
   ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md)).
 - `GetByUserNameOrDefaultAsync`, `GetByEmailOrDefaultAsync` and `GetPageAsync`, each taking the connection id, because
   those lookups are scoped to one connection.
@@ -91,8 +91,8 @@ Credentials are first-class operations, and the contract exposes no password has
 
 A password crosses the seam as `ReadOnlyMemory<byte>`, never as a managed `string`: callers encode it with
 `SecureEncoding.UTF8` into a pinned, zeroing `SecureMemoryPool<byte>` buffer they own, so the raw password does not
-linger on the GC heap. The seam is asynchronous, so a `ReadOnlySpan<byte>` cannot cross it. A stored hash is a
-`string`: a one-way derivation held at rest, not the secret.
+linger on the GC heap. The seam is asynchronous, so a `ReadOnlySpan<byte>` cannot cross it. A stored hash is a `string`:
+a one-way derivation held at rest, not the secret.
 
 `IPasswordHasher` (namespace `NCode.Identity.OpenId.Accounts.Credentials`) is the hashing facade. Its internal default,
 `DefaultPasswordHasher` (`NCode.Identity.OpenId.Accounts`), is PBKDF2-HMAC-SHA256 over `Rfc2898DeriveBytes.Pbkdf2` with
@@ -143,8 +143,8 @@ Any other store (LDAP, a bespoke table, an external API) is a third implementati
 ### Registration proves a store exists
 
 Every store registration returns `IServiceBuilder<LocalAccountLibrary>`. `AddLocalAccountAuthentication`,
-`AddLocalAccountInteractiveAuthentication` and `AddLocalAccountManagement` take that builder as a required parameter,
-so a capability without a store is a compile error; a custom store returns the marker too.
+`AddLocalAccountInteractiveAuthentication` and `AddLocalAccountManagement` take that builder as a required parameter, so
+a capability without a store is a compile error; a custom store returns the marker too.
 
 ### The password grant is dependency-inverted
 
@@ -162,8 +162,8 @@ connection's settings for the password limits. The failed-attempt limit keys on 
 `AddLocalAccountAuthentication` and `AddLocalAccountInteractiveAuthentication` each register, once through
 `TryAddEnumerable`, the account-sourced UserInfo enricher `DefaultGetLocalAccountUserInfoClaimsHandler` (OpenID Connect
 Core section 5.4) and `DefaultValidateLocalAccountSubjectHandler`
-([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), which refuses a
-subject whose account is disabled or gone.
+([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), which
+refuses a subject whose account is disabled or gone.
 
 ### A local account has a display name
 
@@ -182,14 +182,15 @@ plus its identity in the connection.
 
 ## Options considered
 
-- **Credentials on the `Principal`.** Rejected: it recontents the deliberately contentless join key, and a human has
-  one principal but may hold several credentials across connections, so "the principal's password" is ill-defined.
+- **Credentials on the `Principal`.** Rejected: it recontents the deliberately contentless join key, and a human has one
+  principal but may hold several credentials across connections, so "the principal's password" is ill-defined.
 - **An account that owns a `PrincipalId` behind a second resolver path.** Rejected: it forks resolution. Hanging the
   payload off an identity of a local connection keeps one linkage and one resolution path.
 - **Sparse credential columns on the identity.** Rejected: external, lookup-only identities would carry password and
   profile columns that are always null.
 - **A standalone account model independent of the principal and identity.** Rejected: it reintroduces the
-  duplicate-human hazard ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md))
+  duplicate-human hazard
+  ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md))
   exists to prevent.
 - **A `ConnectionIdentity` name for the linkage.** Rejected: it splits the `Federated*` family into mixed vocabulary
   with no clean pair, since `Identity` collides with `ClaimsIdentity` and the product name. The prefix already means
@@ -200,12 +201,12 @@ plus its identity in the connection.
 - **A source, provisioner and store split.** Rejected: every operation reads or writes the same account row, so the
   split multiplies the backend author's work and leaks the hash onto the public contract.
 - **The password grant in the authentication package, or in the accounts package.** Rejected: the first keeps an
-  unwanted dependency and ships the grant to hosts that do not want it; the second makes the accounts package depend
-  on authentication internals.
+  unwanted dependency and ships the grant to hosts that do not want it; the second makes the accounts package depend on
+  authentication internals.
 - **Adopting `IdentityUser` wholesale.** Rejected for the duplicate-human conflation above.
 - **One `ILocalAccountStore` with first-class credential operations, selected by name per local connection, a 1:1
-  payload on the connection's identity, and the grant in an opt-in package.** Chosen: one seam to implement and register,
-  an encapsulated hash, one resolution path and a composable grant.
+  payload on the connection's identity, and the grant in an opt-in package.** Chosen: one seam to implement and
+  register, an encapsulated hash, one resolution path and a composable grant.
 
 ## Consequences
 
@@ -216,8 +217,8 @@ plus its identity in the connection.
 - `sub` for a local login is the resolved `PrincipalId`, so relying parties see one durable subject per human.
 - A tenant keeps several groups of local users, each with its own store, identifier rule and password policy, and the
   same email can belong to an account in each.
-- `NCode.Identity.OpenId.Authentication(.Abstractions)` reference no account abstractions, so the dependency points
-  from the accounts stack to authentication only.
+- `NCode.Identity.OpenId.Authentication(.Abstractions)` reference no account abstractions, so the dependency points from
+  the accounts stack to authentication only.
 - An ASP.NET Core Identity host brings Microsoft's EF-backed user store, or any `IUserStore<TUser>`, with no core
   change.
 - The abstraction stays on the BCL `ReadOnlyMemory<byte>`; only the implementation packages take the `NCode.Buffers`
@@ -225,8 +226,8 @@ plus its identity in the connection.
 
 ## References
 
-- [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md):
-  connections, the `local` strategy and the connection-keyed identity.
+- [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md): connections,
+  the `local` strategy and the connection-keyed identity.
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md):
   principals and federated identities.
 - [ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md):
@@ -239,9 +240,10 @@ plus its identity in the connection.
   model under which the default handlers delegate to `ILocalAccountStore`.
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md): the
   pre-release, Auth0-parity-plus posture.
-- [ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md): marker builders.
+- [ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md): marker
+  builders.
 - [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md),
-  [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md): credential verification, refusal and
-  disabled accounts.
+  [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md):
+  credential verification, refusal and disabled accounts.
 - ASP.NET Core Identity (`Microsoft.AspNetCore.Identity`): prior art for store segregation, `SecurityStamp` and the
   hasher shape.

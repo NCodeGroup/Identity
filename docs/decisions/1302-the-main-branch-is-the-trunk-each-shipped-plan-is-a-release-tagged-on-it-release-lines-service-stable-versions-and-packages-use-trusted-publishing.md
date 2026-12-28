@@ -10,8 +10,9 @@
 
 [project-template ADR-0004](project-template/0004-trunk-based-development-on-the-default-branch.md) makes the default
 branch the one trunk and leaves release lines to a decision of each project. The family publishes NuGet packages in
-lockstep ([ADR-1003](1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md));
-a consumer pins a `major.minor` and expects patches for it while `main` moves on.
+lockstep
+([ADR-1003](1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)); a
+consumer pins a `major.minor` and expects patches for it while `main` moves on.
 
 Nerdbank.GitVersioning stamps a clean version, with no `-g<commit>` suffix, only on the refs that `publicReleaseRefSpec`
 in [`version.json`](../../version.json) matches: `main`, the `release/vX.Y` lines and `v*` tags. project-template tags

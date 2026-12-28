@@ -7,8 +7,8 @@
 ## Context
 
 Tenancy exists so that one running server hosts many tenants without their data bleeding across. The question is how
-strong that isolation must be, where logical isolation (one deployment, one database, tenants separated by scoping)
-ends and physical isolation (separate storage and infrastructure) begins, and how a platform grows past one deployment
+strong that isolation must be, where logical isolation (one deployment, one database, tenants separated by scoping) ends
+and physical isolation (separate storage and infrastructure) begins, and how a platform grows past one deployment
 without giving up one namespace of identifiers. Inside one deployment everything lives in one `OpenIdDbContext` behind a
 single connection: the tenants and every tenant's clients, resource servers, scopes and grants, joined by foreign keys.
 
@@ -58,29 +58,29 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
    identifiers platform-wide and retires them when their owners are deleted, places each tenant in one cell, records the
    cells, and publishes the documents that every cell replicates: team documents (name, settings and per-region root-key
    references), the platform document, the platform and team authority documents and the control-plane tenant's
-   management keys. It holds identifiers, placements, cells and those documents, and nothing about a person. Creating a tenant reserves its identifier and, when
-   it has one, its issuer, in its team or, for a tenant of the platform's own team, in no team (decision 11), places the
-   tenant in its cell and then inserts it, so a tenant's row never exists unplaced, and a placement whose row is not yet
-   written serves nothing, because serving never calls the directory. A placement that does not take effect releases the
-   reservation on its own bounded token, and a release that fails is logged, so the failure that ended the creation
-   surfaces. A failure after the placement releases nothing, because the directory never frees a placed tenant: another
-   creator of the same tenant in the same cell holds the same placement and may still write its row. The identifier then
-   stays placed in that cell, and creating the tenant again there with the same issuer and team completes it; creation
-   fails closed with `503` when the directory is unreachable. A tenant a cell creates on demand that a strategy serves
-   at an address (one with an issuer), a static strategy's own tenant or the root tenant of a cell that is not the
-   control plane when `TenantResolution:Root:Issuer` gives it one, is reserved, placed and inserted the same way when
-   the cell first creates it, and the cell does not create it while the directory refuses it or cannot be reached; a
-   tenant a cell creates on demand without an issuer has no address on the platform and is created in its cell alone.
-   The directory holds the control-plane tenant from its own configuration: `DirectoryServer:ControlPlane:TenantId` and
-   `DirectoryServer:ControlPlane:Issuer` name it, and the directory's `DirectoryAnchorInitializer` writes its record,
-   placed in the control-plane cell and in no team, in a transaction that commits before the directory serves any
-   request, so no other cell reserves its identifier or its issuer. The directory refuses an offer or a move of that
-   tenant (`409`), because it places it in the control-plane cell from its own configuration, so it never leaves that
-   cell. A configuration that names an identifier another cell holds, or an issuer another tenant holds, fails the
-   start. Creating a team reserves its identifier, inserts the team and then publishes
-   its document, and a failure after the insert removes the inserted team and then releases the reservation. The
-   directory authorizes a tenant write against the stored record in the transaction that writes it: a cell writes the
-   tenants it holds, and the control-plane cell writes any tenant. A tenant with no record is retired only by the
+   management keys. It holds identifiers, placements, cells and those documents, and nothing about a person. Creating a
+   tenant reserves its identifier and, when it has one, its issuer, in its team or, for a tenant of the platform's own
+   team, in no team (decision 11), places the tenant in its cell and then inserts it, so a tenant's row never exists
+   unplaced, and a placement whose row is not yet written serves nothing, because serving never calls the directory. A
+   placement that does not take effect releases the reservation on its own bounded token, and a release that fails is
+   logged, so the failure that ended the creation surfaces. A failure after the placement releases nothing, because the
+   directory never frees a placed tenant: another creator of the same tenant in the same cell holds the same placement
+   and may still write its row. The identifier then stays placed in that cell, and creating the tenant again there with
+   the same issuer and team completes it; creation fails closed with `503` when the directory is unreachable. A tenant a
+   cell creates on demand that a strategy serves at an address (one with an issuer), a static strategy's own tenant or
+   the root tenant of a cell that is not the control plane when `TenantResolution:Root:Issuer` gives it one, is
+   reserved, placed and inserted the same way when the cell first creates it, and the cell does not create it while the
+   directory refuses it or cannot be reached; a tenant a cell creates on demand without an issuer has no address on the
+   platform and is created in its cell alone. The directory holds the control-plane tenant from its own configuration:
+   `DirectoryServer:ControlPlane:TenantId` and `DirectoryServer:ControlPlane:Issuer` name it, and the directory's
+   `DirectoryAnchorInitializer` writes its record, placed in the control-plane cell and in no team, in a transaction
+   that commits before the directory serves any request, so no other cell reserves its identifier or its issuer. The
+   directory refuses an offer or a move of that tenant (`409`), because it places it in the control-plane cell from its
+   own configuration, so it never leaves that cell. A configuration that names an identifier another cell holds, or an
+   issuer another tenant holds, fails the start. Creating a team reserves its identifier, inserts the team and then
+   publishes its document, and a failure after the insert removes the inserted team and then releases the reservation.
+   The directory authorizes a tenant write against the stored record in the transaction that writes it: a cell writes
+   the tenants it holds, and the control-plane cell writes any tenant. A tenant with no record is retired only by the
    control-plane cell, and a release of an unknown tenant writes nothing. Retirement and an issuer change retire the
    stored issuer, and an issuer change names the issuer the tenant holds. Each write of the directory runs again when
    the acknowledgement of its commit is lost, so a write that runs again recognizes its own committed result: a tenant
@@ -96,10 +96,10 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
    `private_key_jwt` as the machine client `cell-<name>` and receives a five-minute token that only the directory
    accepts, so no cell's availability decides whether another cell can reach the directory
    ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
-   decisions 2 and 3). The directory accepts those unbound bearer tokens only and answers `401` to a token that carries a
-   `cnf` claim, because it checks no proof of possession. A cell that sets `Directory:Url` refuses to start unless
-   `Directory:ClientId` is `cell-` followed by `Cell:Name` and `Cell:ManagementUrl` is set, because the directory knows a
-   cell by that machine client and the cell reports its management URL to the directory. A global administrator
+   decisions 2 and 3). The directory accepts those unbound bearer tokens only and answers `401` to a token that carries
+   a `cnf` claim, because it checks no proof of possession. A cell that sets `Directory:Url` refuses to start unless
+   `Directory:ClientId` is `cell-` followed by `Cell:Name` and `Cell:ManagementUrl` is set, because the directory knows
+   a cell by that machine client and the cell reports its management URL to the directory. A global administrator
    registers each cell, with its region, kind and the public keys of its machine client, through the control-plane
    cell's management API, and the directory refuses a cell it has no record of.
 4. **The control plane lives in one control-plane cell, which is the platform's trust anchor.** The platform and team
@@ -126,27 +126,26 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
    other cell mirrors team documents into its team rows from the directory's change feed and evicts the caches the
    change touches, so the settings cascade resolves the same way in every cell. The feed also carries the platform
    document and the authority and management-key documents of decision 4, each applied into the cell's own tables only
-   when its revision is higher than the one the cell holds. A tenant never moves between teams. The
-   directory numbers its changes from a counter row that each change-writing transaction increments, so the writers
-   serialize on the row, the commit order equals the sequence order, and a reader that has seen a sequence never misses
-   a smaller one. The feed holds each team's, the platform's and each replicated document's latest change, each carrying
-   the whole document or the retire, so it stays bounded by the number of teams, and a cell reading from the start reads
-   every current document.
-   A cell keeps the highest feed sequence it applied in its `DirectoryFeedCheckpoint` row and reads after it, so a
-   retirement that leaves no row behind is not listed again. A change that loses a concurrency race is applied again, up
-   to three attempts, and a retirement records its sequence on the disabled team row, so a retirement the directory
-   delivers again changes nothing. A team document always carries its settings and its root keys, and the platform
-   document its settings, which are an empty object or map when there are none. The directory refuses a document that
-   lacks one with `400`, a stored document that lacks one fails its read, and a cell's remote adapter fails closed on a
-   document that lacks one, so a missing member never reads as no settings, no tenant limit or no root key. A team's
-   change always follows the latest change of each of its ancestors: each publish of a team lists every published team
-   beneath it again, in path order with each parent before its children, with a new sequence and its document unchanged,
-   in the publish's transaction, so a team published before its parent is listed again after the parent. A cell that
-   reads a team whose parent team it does not mirror writes nothing, logs it and counts the change as applied, and
-   applies the team when the directory lists it again after its parent. The directory refuses with `422` a team or
-   platform document whose JSON is larger than 64 KiB (`DirectoryLimits.MaxDocumentBytes`), and fills a page of changes
-   until the next change would take the page's documents past 768 KiB (`DirectoryLimits.MaxChangePageBytes`), with at
-   least one change, so a page fits the 1 MiB that a cell reads from one response.
+   when its revision is higher than the one the cell holds. A tenant never moves between teams. The directory numbers
+   its changes from a counter row that each change-writing transaction increments, so the writers serialize on the row,
+   the commit order equals the sequence order, and a reader that has seen a sequence never misses a smaller one. The
+   feed holds each team's, the platform's and each replicated document's latest change, each carrying the whole document
+   or the retire, so it stays bounded by the number of teams, and a cell reading from the start reads every current
+   document. A cell keeps the highest feed sequence it applied in its `DirectoryFeedCheckpoint` row and reads after it,
+   so a retirement that leaves no row behind is not listed again. A change that loses a concurrency race is applied
+   again, up to three attempts, and a retirement records its sequence on the disabled team row, so a retirement the
+   directory delivers again changes nothing. A team document always carries its settings and its root keys, and the
+   platform document its settings, which are an empty object or map when there are none. The directory refuses a
+   document that lacks one with `400`, a stored document that lacks one fails its read, and a cell's remote adapter
+   fails closed on a document that lacks one, so a missing member never reads as no settings, no tenant limit or no root
+   key. A team's change always follows the latest change of each of its ancestors: each publish of a team lists every
+   published team beneath it again, in path order with each parent before its children, with a new sequence and its
+   document unchanged, in the publish's transaction, so a team published before its parent is listed again after the
+   parent. A cell that reads a team whose parent team it does not mirror writes nothing, logs it and counts the change
+   as applied, and applies the team when the directory lists it again after its parent. The directory refuses with `422`
+   a team or platform document whose JSON is larger than 64 KiB (`DirectoryLimits.MaxDocumentBytes`), and fills a page
+   of changes until the next change would take the page's documents past 768 KiB (`DirectoryLimits.MaxChangePageBytes`),
+   with at least one change, so a page fits the 1 MiB that a cell reads from one response.
 6. **Tenant scoping fails closed inside a cell.** The ambient tenant has three states: unset, a tenant, and unscoped
    with a stated reason. The global query filter matches a tenant-bound row only when the scope is unscoped or names the
    row's tenant, so a query with no scope matches nothing, and every caller that reads across tenants opens an explicit,
@@ -159,41 +158,40 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
    `// Cross-tenant: <why>` comment, so every read across tenants is a reviewed, reasoned exception.
 9. **The platform is the one root of the settings cascade.** It is the host configuration (`OpenId:Platform:Settings`),
    one persisted settings document at `/api/platform/settings`, the master key of the Data Protection key ring
-   ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)) at
-   `/api/platform/encryption-keys`
+   ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md))
+   at `/api/platform/encryption-keys`
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md))
    and the authority node `(platform, platform)`. It has no identifier, list, create, delete or secrets, because there
    is exactly one, and the control-plane cell serves its management routes.
 10. **A team is a persisted grouping of tenants.** Its creator names it in the tenant-identifier form
-    ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)); it has a display
-    name, an `isDisabled` flag and a settings document. Every tenant belongs to exactly one team. A team may sit beneath
-    a parent team
+    ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)); it has a
+    display name, an `isDisabled` flag and a settings document. Every tenant belongs to exactly one team. A team may sit
+    beneath a parent team
     ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)).
 11. **The platform's own team.** `TenantResolution:Root:TeamId` (default `platform`) names the team that holds the root
     tenant and every tenant a tenant-resolution strategy creates. It is top-level, holds no teams, and can be neither
     disabled nor deleted. The directory holds no record of it, because each cell creates it for itself, so a tenant of
     the platform's own team is reserved in no team and no team limit applies to it.
-12. **The cascade.** Settings resolve through host configuration and the platform, the team or teams, the tenant, and the
-    client or resource server, with the registered setting scopes `platform`, `team`, `tenant`, `client` and
+12. **The cascade.** Settings resolve through host configuration and the platform, the team or teams, the tenant, and
+    the client or resource server, with the registered setting scopes `platform`, `team`, `tenant`, `client` and
     `resource_server`. A team document carries every setting that applies beneath it, so the security profiles and
     ceilings a team selects bind its tenants in every cell. A package extends the cascade by registering a setting
     ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 13. **The tenant limit.** `max_tenants` applies to the team scope, is not discoverable, and merges with `Min`. The
     directory enforces it when it reserves a tenant identifier, and a creation past it answers `409`. The ceiling is
     never serialized on the team row, so two creations that race may overshoot it by one. Teams' normalized paths use
-    the `C` collation, so the index on them serves the subtree prefix match that counts a team's tenants.
-    The global directory stores only settings that are a JSON object, as every cell does
+    the `C` collation, so the index on them serves the subtree prefix match that counts a team's tenants. The global
+    directory stores only settings that are a JSON object, as every cell does
     ([ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)),
     so its check takes stored settings of any other kind, `null` among them, as unreadable and refuses the reservation,
-    and so does the check of a cell that runs on its own.
-    Both checks read a stored settings document's `max_tenants` and a team's limit through one rule, `TenantLimitRules`
-    in the directory abstractions, so the global directory and a cell judge a reservation alike.
+    and so does the check of a cell that runs on its own. Both checks read a stored settings document's `max_tenants`
+    and a team's limit through one rule, `TenantLimitRules` in the directory abstractions, so the global directory and a
+    cell judge a reservation alike.
 14. **Authority runs platform, team, tenant, leaf.** `TeamAdmin` at a team creates its tenants and manages everything
     beneath it; `Owner` never creates. Granting or revoking `TeamAdmin` is `Operations.Create` at the team node, so an
-    `Owner` can neither mint nor revoke it. `GlobalAdmin` acts across the platform. Platform, team and tenant nodes
-    have globally unique, retired identifiers, so an assignment matches them on type and identifier; any other node
-    counts an assignment only within its tenant, because client and resource-server identifiers are unique only within a
-    tenant.
+    `Owner` can neither mint nor revoke it. `GlobalAdmin` acts across the platform. Platform, team and tenant nodes have
+    globally unique, retired identifiers, so an assignment matches them on type and identifier; any other node counts an
+    assignment only within its tenant, because client and resource-server identifiers are unique only within a tenant.
 15. **Tenant routes.** Tenants are created and listed under `/api/teams/{teamId}/tenants`. The control-plane cell's root
     tenant holds the `platform_settings`, `platform_encryption_keys`, `teams`, `team_settings` and `tenants` scope
     families, and team, platform and cell-registry management routes (`/api/platform`, `/api/teams`, `/api/cells`) are
@@ -222,8 +220,8 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
 ## Options considered
 
 - **One deployment per platform, with a second deployment for physical isolation and nothing global.** Rejected: it
-  gives no platform-wide identifier namespace, no placement, no region for a tenant's data, and no way for a team to span
-  deployments.
+  gives no platform-wide identifier namespace, no placement, no region for a tenant's data, and no way for a team to
+  span deployments.
 - **Per-tenant databases with a control and tenant split and connection routing inside one deployment.** Rejected: it
   forces a bootstrap and registry split, cross-database reads when materializing a tenant, and a connection-routing
   seam, to put database-level isolation inside a deployment when a separate cell gives the same isolation far more
@@ -241,11 +239,11 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   reviewed. A filter that matches nothing, plus explicit reasoned unscoped scopes, fails closed.
 - **The query filter alone.** Rejected: a query that escapes the filter reads other tenants' rows. Row-level security
   under a runtime role that cannot bypass it makes the database enforce the same rule.
-- **Name the grouping `organization`.** Rejected: it collides with the in-tenant B2B vocabulary and with the
-  ecosystem's use of the word.
+- **Name the grouping `organization`.** Rejected: it collides with the in-tenant B2B vocabulary and with the ecosystem's
+  use of the word.
 - **Name it `customer`.** Rejected: it is ambiguous for a consumer whose own customers are organizations.
-- **Name it `tenant group`.** Rejected: it names the container by its contents, implies a many-to-many relationship,
-  and collides with user groups.
+- **Name it `tenant group`.** Rejected: it names the container by its contents, implies a many-to-many relationship, and
+  collides with user groups.
 - **A global directory over independent cells, with fail-closed scoping inside each cell (chosen).** A platform of one
   cell needs no extra service, a platform of many cells shares one identifier namespace and one team document, personal
   data stays in the cell and region of its tenant, and the graph inside a cell stays plain foreign keys.
@@ -269,12 +267,12 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   ([ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)).
   A stored document that is not an envelope is malformed: reading it fails, and the tenant-limit check that reads it
   refuses the reservation.
-- The directory's team, platform and change rows hold each envelope as text in their `DocumentJson` columns, unlike
-  the `JsonElement` columns of a cell's `OpenIdDbContext`. The store writes one text to a change and to the row whose
-  document it carries, and parses it only in the reads of the document. A load that never reads the document, such as
-  a publish, a retire or the re-pathing of a subtree, parses nothing, so a stored text that does not parse fails only
-  the reads of its document, and the next publish repairs it. A `JsonElement` column would parse the text at every
-  load of its row and fail that publish too.
+- The directory's team, platform and change rows hold each envelope as text in their `DocumentJson` columns, unlike the
+  `JsonElement` columns of a cell's `OpenIdDbContext`. The store writes one text to a change and to the row whose
+  document it carries, and parses it only in the reads of the document. A load that never reads the document, such as a
+  publish, a retire or the re-pathing of a subtree, parses nothing, so a stored text that does not parse fails only the
+  reads of its document, and the next publish repairs it. A `JsonElement` column would parse the text at every load of
+  its row and fail that publish too.
 - The directory runs `replicaCount` replicas
   ([ADR-1510](1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)): one with
   the `Recreate` strategy on the in-process coordination provider, an accepted exception to points 4 and 5 of
@@ -282,8 +280,8 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   whose replicas share their coordination state on a networked provider. Serving never calls the directory (its point
   13), so while a single replica restarts only creating, deleting and moving tenants and teams answer `503`.
 - No cell calls another cell at run time. A workload cell authenticates and authorizes management requests from the
-  authority and keys it replicated into its own database, so an outage of the control-plane cell or the directory
-  leaves its management available; a change to authority reaches it within the publish latency plus one feed poll
+  authority and keys it replicated into its own database, so an outage of the control-plane cell or the directory leaves
+  its management available; a change to authority reaches it within the publish latency plus one feed poll
   ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
 - A path that reads across tenants must say so with an unscoped scope and a reason. An unscoped path that forgets one
   returns nothing instead of leaking rows, and a missing `// Cross-tenant:` comment fails the build.
@@ -307,7 +305,8 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   `TenantResolution:Root:TeamId` and `OpenId:Platform:Settings` options
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) — the
   ambient-tenant query filter and fail-closed scoping
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — roles and ownership
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) —
+  roles and ownership
 - [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md):
   Setting names are a closed vocabulary changed outright, and settings the server cannot honor fail loudly — a stored
   settings document is a JSON object
@@ -321,19 +320,23 @@ customer's tenants and spans cells, and a tenant lives in exactly one cell.**
   retired identifiers
 - [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — tenant
   provisioning and seeding
-- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) — the key hierarchy
+- [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) —
+  the key hierarchy
 - [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md) —
   the platform master key
 - [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
   A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and
   is managed on its own — the standalone directory, the dedicated control-plane cell and self-managed cells
-- [ADR-1255](1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md) — console addresses
+- [ADR-1255](1255-the-management-consoles-url-is-its-navigation-state-and-every-scopes-surface-has-its-own-address.md) —
+  console addresses
 - [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md):
   Grant payloads have one versioned serializer, and a stored record missing written members fails closed — the
   schema-versioned envelope of stored payloads
 - [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — nested teams
-- [ADR-1465](1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md) — the caller's home
-- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md) — machine clients
+- [ADR-1465](1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md) —
+  the caller's home
+- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md) — machine
+  clients
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
   The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain —
   platform environments and regional hostnames

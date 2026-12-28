@@ -36,8 +36,8 @@ state.
 1. **`Format` sends a strong tag.** `ManagementEntityTags.Format(concurrencyToken)` returns the token between double
    quotes, such as `"abc"`, and validates it as an entity tag, so an invalid token throws. Every `ETag` the API sends is
    strong.
-2. **`If-None-Match` is compared weakly.** `ManagementEntityTags.MatchesIfNoneMatch` returns true when the header is
-   `*` or lists the current tag under weak comparison (RFC 9110 §13.1.2), and a read then answers `304`. A missing or
+2. **`If-None-Match` is compared weakly.** `ManagementEntityTags.MatchesIfNoneMatch` returns true when the header is `*`
+   or lists the current tag under weak comparison (RFC 9110 §13.1.2), and a read then answers `304`. A missing or
    malformed header does not match. The header takes only the RFC forms.
 3. **`If-Match` accepts three forms.** `ManagementEntityTags.GetIfMatchErrorOrDefault(ifMatch, concurrencyToken,
    resource)` returns no error when the header is absent or empty, when it is `*`, when a strong tag in a list equals
@@ -48,10 +48,9 @@ state.
    the API sends is strong, so the helper does not strip a `W/` prefix.
 5. **A failed or malformed `If-Match` is answered `412`.** A bare token that differs, or a tag list with no strong
    match, gets the detail "The supplied If-Match entity tag does not match the current {resource}." A value that is
-   neither a bare token nor a parseable tag list gets the detail
-   ``The If-Match header must be "*", a list of entity tags such as
-   "\"<concurrency token>\"", or the resource's concurrencyToken.``, which names the accepted forms and never echoes
-   the caller's value. The error is a `ManagementError`, and a handler or a validator answers it through
+   neither a bare token nor a parseable tag list gets the detail ``The If-Match header must be "*", a list of entity
+   tags such as "\"<concurrency token>\"", or the resource's concurrencyToken.``, which names the accepted forms and
+   never echoes the caller's value. The error is a `ManagementError`, and a handler or a validator answers it through
    `ToErrorResult`, so a handler and a validator share one path.
 6. **The OpenAPI document describes the accepted forms.** The `If-Match` parameter of a route that reads it says that it
    accepts a quoted strong entity tag, a list of them, `*` or the bare `concurrencyToken`.
@@ -62,9 +61,8 @@ state.
   sends it bare, so a caller would have to quote a value the API gave unquoted.
 - **Accept `W/` tags in `If-Match`.** Rejected: RFC 9110 §13.1.1 requires strong comparison, and the API sends no weak
   tag, so a weak tag in `If-Match` did not come from the API.
-- **Accept a bare token in `If-None-Match`.** Rejected: a cache revalidates with the quoted `ETag` it received
-  (RFC 9110 §8.8.3 and §13.1.2), and a read that misses a `304` only sends the body again, so the header needs no
-  non-RFC form.
+- **Accept a bare token in `If-None-Match`.** Rejected: a cache revalidates with the quoted `ETag` it received (RFC 9110
+  §8.8.3 and §13.1.2), and a read that misses a `304` only sends the body again, so the header needs no non-RFC form.
 - **Answer a malformed `If-Match` with `400`.** Rejected: every route that reads `If-Match` declares `412`
   ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)), and the precondition is
   what fails.

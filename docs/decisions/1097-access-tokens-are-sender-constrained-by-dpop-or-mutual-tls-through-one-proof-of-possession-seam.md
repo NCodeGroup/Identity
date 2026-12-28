@@ -21,9 +21,9 @@ holds. Two standardized mechanisms exist:
   (`x5t#S256`, the certificate's SHA-256 thumbprint), and the `token_type` stays `Bearer`.
 
 The hard part is the deployment reality of mutual TLS rather than the cryptography. In production TLS almost always
-terminates at a reverse proxy, load balancer or service mesh, so the application never sees the client certificate on its
-own connection. The certificate arrives as a forwarded header whose name and encoding differ per platform, and trusting
-that header from anywhere but the trusted proxy is a binding-bypass vulnerability.
+terminates at a reverse proxy, load balancer or service mesh, so the application never sees the client certificate on
+its own connection. The certificate arrives as a forwarded header whose name and encoding differ per platform, and
+trusting that header from anywhere but the trusted proxy is a binding-bypass vulnerability.
 
 Every grant must bind its tokens alike, and a new grant must not be able to forget to. A client must be able to require
 binding, and a server must be able to say whether it supports it, as two separate facts.
@@ -46,8 +46,8 @@ a capability called for an answer.
 
 The binding is passed explicitly to `ITokenGrantHandler.HandleAsync` and carried on
 `CreateSecurityTokenRequest.Confirmation`. The access-token payload-claims handler reads the confirmation and emits the
-`cnf` claim (`jkt` or `x5t#S256`). The binding travels on the request objects that already flow end to end, never through
-ambient state, so every grant binds alike.
+`cnf` claim (`jkt` or `x5t#S256`). The binding travels on the request objects that already flow end to end, never
+through ambient state, so every grant binds alike.
 
 ### DPoP proofs
 
@@ -79,14 +79,16 @@ coordination keyspace. The hosts' coordination package implements both over coor
 
 `IClientCertificateResolver`, configured by `MutualTlsForwardingOptions`, reads the certificate that a forwarded header
 carries through the registered format decoders
-([ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md)). Behind a proxy the header is the
-only certificate source. Trust is the operator's responsibility: the operator ensures that only the trusted proxy sets
-the header, because otherwise a client could spoof it. The binding logic is identical for every mechanism.
+([ADR-1172](1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md)). Behind a proxy
+the header is the only certificate source. Trust is the operator's responsibility: the operator ensures that only the
+trusted proxy sets the header, because otherwise a client could spoof it. The binding logic is identical for every
+mechanism.
 
 ### Support and requirement are separate settings
 
-- `tls_client_certificate_bound_access_tokens` is the server's support ([RFC 8705](https://www.rfc-editor.org/rfc/rfc8705)
-  §3.3). It applies to tenants, merges by `Replace`, defaults to `false` and is discoverable.
+- `tls_client_certificate_bound_access_tokens` is the server's support
+  ([RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) §3.3). It applies to tenants, merges by `Replace`, defaults to
+  `false` and is discoverable.
 - `require_tls_client_certificate_bound_access_tokens` is a client's requirement. It applies to clients, and a platform
   or tenant may set it as a default for every client. It merges by `Or`, so a child cannot lift what a parent requires.
   It defaults to `false` and is not discoverable.
@@ -96,8 +98,8 @@ the header, because otherwise a client could spoof it. The binding logic is iden
   `dpop_bound_access_tokens` ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) §5.2) to the two requirements, and the
   registration response reports each requirement under its member name.
 - A certificate binds a token only when the client's requirement is `true`. Advertised support never forces a client to
-  bind, and a certificate presented only for `tls_client_auth` does not bind. A client that requires binding and presents
-  no certificate is answered `invalid_request`.
+  bind, and a certificate presented only for `tls_client_auth` does not bind. A client that requires binding and
+  presents no certificate is answered `invalid_request`.
 - `CertificateBoundAccessTokenCoherenceRule` and `DPoPBoundAccessTokenCoherenceRule`
   ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md))
   refuse a requirement without effective support. The runtime does not consult the support.
@@ -129,8 +131,8 @@ codes are `invalid_dpop_proof` and `use_dpop_nonce`.
 - **Keep bearer tokens.** Rejected: a leaked token is replayable by anyone, and FAPI requires sender-constrained tokens.
 - **Offer only DPoP or only mutual TLS.** Rejected: DPoP suits browsers and public deployments, mutual TLS suits
   service-to-service and regulated deployments, and FAPI 1.0 Advanced requires mutual TLS
-  ([ADR-1202](1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)) while
-  FAPI 2.0 accepts either.
+  ([ADR-1202](1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)) while FAPI
+  2.0 accepts either.
 - **Evaluate binding inside each grant handler.** Rejected: each grant would repeat the evaluation, and a new grant
   could forget it. One evaluation at the token endpoint, passed to every handler, makes the binding uniform.
 - **Carry the binding in an ambient property bag.** Rejected: the explicit parameter and request field are visible to
@@ -159,8 +161,8 @@ codes are `invalid_dpop_proof` and `use_dpop_nonce`.
 
 ## References
 
-- [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) (DPoP), [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705)
-  (mutual TLS), [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) (JWK thumbprint) and
+- [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) (DPoP), [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) (mutual
+  TLS), [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) (JWK thumbprint) and
   [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) (Security BCP).
 - Issue [#54](https://github.com/NCodeGroup/Identity/issues/54) (FAPI) and issue
   [#256](https://github.com/NCodeGroup/Identity/issues/256) (the DPoP requirement setting).

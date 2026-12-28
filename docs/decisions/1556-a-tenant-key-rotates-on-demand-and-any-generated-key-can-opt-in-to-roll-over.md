@@ -95,7 +95,7 @@ and the background pass then generates its successors as it does a provisioned k
   replacement key.
 - A tenant whose deployment brings its own keys can still have them roll over, key by key.
 - A resource server's key that rolls over is useful only to the server, so the opt-in is the operator's choice per key.
-- The console's Secrets tab rotates a tenant's key and offers the opt-in on its create form.
+- The console's Secrets tab rotates a tenant's key and offers the opt-in for an asymmetric key on its create form.
 
 ## References
 

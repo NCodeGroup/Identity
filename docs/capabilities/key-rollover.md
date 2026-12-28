@@ -165,7 +165,7 @@ or a resource server can roll over on its own, as a provisioned key does.
   `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and `412`
   when another change wins the race. The rotation is recorded as the successor's `tenant.secret` creation and an update
   of the rotated key and of each pending key it retired, with the `administrator` actor. The console's Secrets tab
-  rotates a tenant's key, at once to answer a compromise, and its create form offers the opt-in.
+  rotates a tenant's key, at once to answer a compromise, and its create form offers the opt-in for an asymmetric key.
 - **Answering a compromise.** Rotate the key with `activatesWhen` now, so its successor signs at once, then delete it,
   so it neither verifies nor decrypts.
 - **Opting a key in.** `automaticRollover: true` on `CreateSecretRequest`, for a tenant's or a resource server's key, or

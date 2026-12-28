@@ -2,24 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
-/// Defines the names of the stages at which the server judges the <see cref="RateLimitDescriptor"/> instances that
-/// registered for them. A stage is an open name: a package that judges a stage of its own names it in the
-/// <see cref="RateLimitDescriptor.Stage"/> of its descriptors and passes the same name when it asks the request rate
-/// limiter to judge it.
+/// Defines the names of the rate-limit stages that the OpenID protocol endpoints judge once a confidential client has
+/// authenticated, besides the <see cref="RateLimitStages"/> every surface shares.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]
-public static class RateLimitStages
+public static class OpenIdRateLimitStages
 {
-    /// <summary>
-    /// Every request to the OpenID endpoint group, judged before its endpoint runs.
-    /// </summary>
-    public const string Request = "request";
-
     /// <summary>
     /// A request from a confidential client, judged once the client has authenticated.
     /// </summary>

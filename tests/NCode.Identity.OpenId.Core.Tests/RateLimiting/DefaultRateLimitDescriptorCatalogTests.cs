@@ -2,11 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Primitives;
-using Moq;
-using NCode.Identity.OpenId.Authentication.RateLimiting;
-using NCode.Identity.OpenId.Persistence;
-using NCode.Identity.OpenId.Settings;
-using NCode.Identity.Settings;
+using NCode.Identity.RateLimiting;
 using NCode.LiveCollections;
 using Xunit;
 
@@ -14,71 +10,32 @@ namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
 
 public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
 {
+    private const string Surface = "surface";
+
     private const string Stage = "test";
-
-    private Mock<ISettingDescriptorCollection> MockSettingDescriptors { get; }
-
-    public DefaultRateLimitDescriptorCatalogTests()
-    {
-        MockSettingDescriptors = CreateStrictMock<ISettingDescriptorCollection>();
-    }
 
     #region Scaffolding
 
-    private DefaultRateLimitDescriptorCatalog CreateCatalog(
+    private static DefaultRateLimitDescriptorCatalog CreateCatalog(
         params IEnumerable<RateLimitDescriptor>[] dataSources
-    )
-    {
-        var mockProvider = CreateStrictMock<ISettingDescriptorCollectionProvider>();
-        mockProvider.Setup(x => x.Collection).Returns(MockSettingDescriptors.Object).Verifiable();
-
-        return new DefaultRateLimitDescriptorCatalog(
-            [.. dataSources.Select(items => new StaticDataSource<RateLimitDescriptor>(items))],
-            mockProvider.Object
-        );
-    }
-
-    private void RegisterSetting(SettingKey<int> key, bool isRegistered = true)
-    {
-        SettingDescriptor<int>? descriptor = isRegistered
-            ? new SettingDescriptor<int>
-            {
-                Name = key.SettingName,
-                AppliesTo = [OpenIdSettingScopes.Tenant],
-            }
-            : null;
-
-        MockSettingDescriptors
-            .Setup(x => x.TryGet(key, out descriptor))
-            .Returns(isRegistered)
-            .Verifiable();
-    }
-
-    private static SettingKey<int> GetLimitKey(string name) => new($"{name}_limit");
-
-    private static SettingKey<int> GetOverageKey(string name) => new($"{name}_overage");
+    ) => new([.. dataSources.Select(items => new StaticDataSource<RateLimitDescriptor>(items))]);
 
     private static RateLimitDescriptor CreateDescriptor(
         string name,
         string stage = Stage,
         int order = 0,
         TimeSpan? window = null,
-        bool isSliding = false,
-        SettingKey<int>? overageKey = null,
-        string? usageMeter = null,
-        string? overageUsageMeter = null
+        string[]? surfaces = null,
+        int? defaultLimit = null
     ) =>
         new()
         {
             Name = name,
+            Surfaces = [.. surfaces ?? [Surface]],
             Stage = stage,
             Order = order,
             Window = window ?? TimeSpan.FromMinutes(1),
-            IsSliding = isSliding,
-            LimitKey = GetLimitKey(name),
-            OverageKey = overageKey,
-            UsageMeter = usageMeter,
-            OverageUsageMeter = overageUsageMeter,
+            DefaultLimit = defaultLimit,
             PartitionValueSelector = static _ => string.Empty,
         };
 
@@ -96,25 +53,36 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
             CreateDescriptor("other", stage: "other_stage", order: 50),
             CreateDescriptor("a", order: 200),
             CreateDescriptor("B", order: 200),
+            CreateDescriptor("elsewhere", order: 50, surfaces: ["other_surface"]),
         };
-        foreach (var descriptor in descriptors)
-            RegisterSetting(descriptor.LimitKey);
 
         var catalog = CreateCatalog(descriptors[..2], descriptors[2..]);
 
-        var actual = catalog.GetStage(Stage);
+        var actual = catalog.GetStage(Surface, Stage);
 
         Assert.Equal(["c", "B", "a", "b"], actual.Select(descriptor => descriptor.Name));
+    }
+
+    [Fact]
+    public void GetStage_WhenADescriptorCountsSeveralSurfaces_ReturnsItForEach()
+    {
+        var descriptor = CreateDescriptor("shared", surfaces: [Surface, "other_surface"]);
+        var catalog = CreateCatalog([descriptor]);
+
+        var first = catalog.GetStage(Surface, Stage);
+        var second = catalog.GetStage("other_surface", Stage);
+
+        Assert.Same(descriptor, Assert.Single(first));
+        Assert.Same(descriptor, Assert.Single(second));
     }
 
     [Fact]
     public void GetStage_WhenNothingIsRegisteredForTheStage_ReturnsEmpty()
     {
         var descriptor = CreateDescriptor("other", stage: "other_stage");
-        RegisterSetting(descriptor.LimitKey);
         var catalog = CreateCatalog([descriptor]);
 
-        var actual = catalog.GetStage(Stage);
+        var actual = catalog.GetStage(Surface, Stage);
 
         Assert.True(actual.IsEmpty);
     }
@@ -127,7 +95,6 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
     public void Constructor_WhenTwoDescriptorsShareAName_Throws()
     {
         var first = CreateDescriptor("shared");
-        RegisterSetting(first.LimitKey);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             CreateCatalog([first], [CreateDescriptor("shared", order: 1)])
@@ -137,38 +104,13 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
     }
 
     [Fact]
-    public void Constructor_WhenTheLimitSettingIsNotRegistered_Throws()
+    public void Constructor_WhenADescriptorNamesNoSurface_Throws()
     {
-        var descriptor = CreateDescriptor("unregistered");
-        RegisterSetting(descriptor.LimitKey, isRegistered: false);
+        var descriptor = CreateDescriptor("nowhere", surfaces: []);
 
         var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog([descriptor]));
 
-        Assert.Contains("'unregistered'", exception.Message);
-    }
-
-    [Fact]
-    public void Constructor_WhenASlidingWindowHasAnOverage_Throws()
-    {
-        var overageKey = GetOverageKey("sliding");
-        var descriptor = CreateDescriptor("sliding", isSliding: true, overageKey: overageKey);
-        RegisterSetting(descriptor.LimitKey);
-        RegisterSetting(overageKey);
-
-        var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog([descriptor]));
-
-        Assert.Contains("'sliding'", exception.Message);
-    }
-
-    [Fact]
-    public void Constructor_WhenAnOverageMeterHasNoOverageSetting_Throws()
-    {
-        var descriptor = CreateDescriptor("meter", overageUsageMeter: "meter_overage");
-        RegisterSetting(descriptor.LimitKey);
-
-        var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog([descriptor]));
-
-        Assert.Contains("'meter'", exception.Message);
+        Assert.Contains("'nowhere'", exception.Message);
     }
 
     [Theory]
@@ -184,15 +126,13 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
     }
 
     [Fact]
-    public void Constructor_WhenAUsageMeterIsTooLong_Throws()
+    public void Constructor_WhenTheDefaultLimitIsBelowOne_Throws()
     {
-        var meter = new string('m', OpenIdMaxLengths.UsageMeter + 1);
-        var descriptor = CreateDescriptor("long", usageMeter: meter);
-        RegisterSetting(descriptor.LimitKey);
+        var descriptor = CreateDescriptor("zero", defaultLimit: 0);
 
         var exception = Assert.Throws<InvalidOperationException>(() => CreateCatalog([descriptor]));
 
-        Assert.Contains("'long'", exception.Message);
+        Assert.Contains("'zero'", exception.Message);
     }
 
     #endregion

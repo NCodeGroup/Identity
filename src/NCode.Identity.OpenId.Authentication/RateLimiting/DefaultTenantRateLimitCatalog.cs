@@ -1,0 +1,129 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
+using NCode.Identity.OpenId.Persistence;
+using NCode.Identity.RateLimiting;
+using NCode.Identity.Settings;
+using NCode.LiveCollections;
+
+namespace NCode.Identity.OpenId.Authentication.RateLimiting;
+
+/// <summary>
+/// Provides the default implementation of <see cref="ITenantRateLimitCatalog"/> over the registered
+/// <see cref="TenantRateLimit"/> data sources.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The tenant limits are static, so the constructor reads each data source once and does not watch its change token.
+/// </para>
+/// <para>
+/// The constructor throws an <see cref="InvalidOperationException"/> that names the tenant limit when the registered
+/// tenant limits are inconsistent: a name names no registered rate-limit descriptor, two tenant limits share a name, a
+/// limit or overage key does not name a registered <c>int</c> setting, a sliding window has an overage, an overage
+/// meter has no overage setting, or a usage meter is empty or longer than <see cref="OpenIdMaxLengths.UsageMeter"/>
+/// characters.
+/// </para>
+/// </remarks>
+// See ADR-1246.
+internal sealed class DefaultTenantRateLimitCatalog : ITenantRateLimitCatalog
+{
+    private FrozenDictionary<string, TenantRateLimit> TenantRateLimits { get; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DefaultTenantRateLimitCatalog"/> class.
+    /// </summary>
+    /// <param name="dataSources">The data sources that contribute the tenant limits.</param>
+    /// <param name="descriptorDataSources">The data sources that contribute the rate-limit descriptors.</param>
+    /// <param name="settingDescriptorCollectionProvider">The provider of the registered setting descriptors.</param>
+    public DefaultTenantRateLimitCatalog(
+        IEnumerable<ICollectionDataSource<TenantRateLimit>> dataSources,
+        IEnumerable<ICollectionDataSource<RateLimitDescriptor>> descriptorDataSources,
+        ISettingDescriptorCollectionProvider settingDescriptorCollectionProvider
+    )
+    {
+        var descriptors = new Dictionary<string, RateLimitDescriptor>(StringComparer.Ordinal);
+        foreach (var descriptorDataSource in descriptorDataSources)
+        {
+            foreach (var descriptor in descriptorDataSource.Collection)
+                descriptors.TryAdd(descriptor.Name, descriptor);
+        }
+
+        var settingDescriptors = settingDescriptorCollectionProvider.Collection;
+        var tenantRateLimits = new Dictionary<string, TenantRateLimit>(StringComparer.Ordinal);
+        foreach (var dataSource in dataSources)
+        {
+            foreach (var tenantRateLimit in dataSource.Collection)
+            {
+                var name = tenantRateLimit.Name;
+                if (!descriptors.TryGetValue(name, out var descriptor))
+                    throw new InvalidOperationException(
+                        $"The tenant limit '{name}' names no registered rate-limit descriptor."
+                    );
+
+                if (!tenantRateLimits.TryAdd(name, tenantRateLimit))
+                    throw new InvalidOperationException(
+                        $"More than one tenant limit is named '{name}'."
+                    );
+
+                Validate(tenantRateLimit, descriptor, settingDescriptors);
+            }
+        }
+
+        TenantRateLimits = tenantRateLimits.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc />
+    public bool TryGet(string name, [NotNullWhen(true)] out TenantRateLimit? tenantRateLimit) =>
+        TenantRateLimits.TryGetValue(name, out tenantRateLimit);
+
+    private static void Validate(
+        TenantRateLimit tenantRateLimit,
+        RateLimitDescriptor descriptor,
+        ISettingDescriptorCollection settingDescriptors
+    )
+    {
+        var name = tenantRateLimit.Name;
+        if (!settingDescriptors.TryGet(tenantRateLimit.LimitKey, out _))
+            throw new InvalidOperationException(
+                $"The rate limit '{name}' names the limit setting '{tenantRateLimit.LimitKey.SettingName}', which is not a registered int setting."
+            );
+
+        if (
+            tenantRateLimit.OverageKey is { } overageKey
+            && !settingDescriptors.TryGet(overageKey, out _)
+        )
+            throw new InvalidOperationException(
+                $"The rate limit '{name}' names the overage setting '{overageKey.SettingName}', which is not a registered int setting."
+            );
+
+        if (descriptor.IsSliding && tenantRateLimit.OverageKey is not null)
+            throw new InvalidOperationException(
+                $"The rate limit '{name}' has a sliding window, so it cannot have an overage."
+            );
+
+        if (tenantRateLimit.OverageUsageMeter is not null && tenantRateLimit.OverageKey is null)
+            throw new InvalidOperationException(
+                $"The rate limit '{name}' has an overage usage meter but no overage setting."
+            );
+
+        ValidateUsageMeter(name, nameof(TenantRateLimit.UsageMeter), tenantRateLimit.UsageMeter);
+        ValidateUsageMeter(
+            name,
+            nameof(TenantRateLimit.OverageUsageMeter),
+            tenantRateLimit.OverageUsageMeter
+        );
+    }
+
+    private static void ValidateUsageMeter(string name, string property, string? meter)
+    {
+        if (meter is null)
+            return;
+
+        if (meter.Length is 0 or > OpenIdMaxLengths.UsageMeter)
+            throw new InvalidOperationException(
+                $"The {property} of the rate limit '{name}' must have between 1 and {OpenIdMaxLengths.UsageMeter} characters."
+            );
+    }
+}

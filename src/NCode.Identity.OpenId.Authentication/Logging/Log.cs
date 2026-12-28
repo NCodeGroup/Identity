@@ -470,26 +470,6 @@ internal static partial class Log
     );
 
     [LoggerMessage(
-        EventId = EventIds.RateLimitStoreUnavailable,
-        Level = LogLevel.Warning,
-        Message = "The rate-limit counter store did not answer while judging the '{Stage}' limits of tenant '{TenantId}'; rate limits and quotas are not enforced, and every request is admitted, until it answers again. It is tried again every {RetryInterval}."
-    )]
-    internal static partial void RateLimitStoreUnavailable(
-        this ILogger logger,
-        string tenantId,
-        string stage,
-        TimeSpan retryInterval,
-        Exception exception
-    );
-
-    [LoggerMessage(
-        EventId = EventIds.RateLimitStoreRecovered,
-        Level = LogLevel.Information,
-        Message = "The rate-limit counter store answers again; rate limits and quotas are enforced."
-    )]
-    internal static partial void RateLimitStoreRecovered(this ILogger logger);
-
-    [LoggerMessage(
         EventId = EventIds.TenantUsageFlushFailed,
         Level = LogLevel.Warning,
         Message = "The usage of {EntryCount} tenant-day meters could not be added to the usage ledger; it is kept in memory and added by the next flush."

@@ -10,6 +10,7 @@ using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
@@ -19,7 +20,7 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
     private const string TenantId = "tenant-1";
     private const string TeamPath = "/team-1/";
 
-    private Mock<IRequestRateLimiter> MockRateLimiter { get; }
+    private Mock<ITenantRateLimiter> MockRateLimiter { get; }
 
     private Mock<ITenantUsageRecorder> MockUsageRecorder { get; }
 
@@ -31,7 +32,7 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
 
     public RateLimitEndpointFilterTests()
     {
-        MockRateLimiter = CreateStrictMock<IRequestRateLimiter>();
+        MockRateLimiter = CreateStrictMock<ITenantRateLimiter>();
         MockUsageRecorder = CreateStrictMock<ITenantUsageRecorder>();
         MockContext = CreateStrictMock<OpenIdContext>();
         Filter = new RateLimitEndpointFilter(MockRateLimiter.Object, MockUsageRecorder.Object);
@@ -62,9 +63,8 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
             .Setup(x =>
                 x.AcquireAsync(
                     RateLimitStages.Request,
-                    It.Is<RateLimitContext>(context =>
-                        context.OpenIdContext == MockContext.Object && context.Client == null
-                    ),
+                    MockContext.Object,
+                    null,
                     HttpContext.RequestAborted
                 )
             )

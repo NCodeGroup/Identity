@@ -4,11 +4,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Endpoints;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
-using NCode.Identity.OpenId.Authentication.Usage;
-using NCode.Identity.OpenId.Contexts;
-using NCode.Identity.OpenId.Settings;
-using NCode.Identity.Settings;
+using NCode.Identity.RateLimiting;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
@@ -22,43 +20,50 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
     private static RateLimitDescriptor GetDescriptor(string name) =>
         Assert.Single(CreateDataSource().Collection, descriptor => descriptor.Name == name);
 
-    private RateLimitContext CreateAddressContext(string? remoteAddress)
+    private static RateLimitContext CreateContext(
+        HttpContext? httpContext = null,
+        OpenIdClient? client = null
+    ) =>
+        new()
+        {
+            HttpContext = httpContext ?? new DefaultHttpContext(),
+            Surface = OpenIdRateLimitSurfaces.OpenId,
+            Subject = client,
+        };
+
+    private static RateLimitContext CreateAddressContext(string? remoteAddress)
     {
         var httpContext = new DefaultHttpContext();
         httpContext.Connection.RemoteIpAddress = remoteAddress is null
             ? null
             : IPAddress.Parse(remoteAddress);
-
-        var mockContext = CreateStrictMock<OpenIdContext>();
-        mockContext.Setup(x => x.Http).Returns(httpContext).Verifiable();
-        return new RateLimitContext { OpenIdContext = mockContext.Object };
+        return CreateContext(httpContext);
     }
 
-    private RateLimitContext CreateClientContext(OpenIdClient? client) =>
-        new() { OpenIdContext = CreateStrictMock<OpenIdContext>().Object, Client = client };
+    private static RateLimitContext CreateMeteredContext(bool isMetered)
+    {
+        var metadata = new DefaultOpenIdEndpointMeteredMetadata { IsMetered = isMetered };
+        var endpointMetadata = new EndpointMetadataCollection(metadata);
+        var endpoint = new Endpoint(null, endpointMetadata, "endpoint");
+        var httpContext = new DefaultHttpContext();
+        httpContext.SetEndpoint(endpoint);
+        return CreateContext(httpContext);
+    }
 
     private static void AssertDescriptor(
         RateLimitDescriptor actual,
         string stage,
         int order,
         TimeSpan window,
-        bool isSliding,
-        SettingKey<int> limitKey,
-        SettingKey<int>? overageKey,
-        bool isMeteredOnly,
-        string? usageMeter,
-        string? overageUsageMeter
+        bool isSliding
     )
     {
+        Assert.Equal(OpenIdRateLimitSurfaces.OpenId, Assert.Single(actual.Surfaces));
         Assert.Equal(stage, actual.Stage);
         Assert.Equal(order, actual.Order);
         Assert.Equal(window, actual.Window);
         Assert.Equal(isSliding, actual.IsSliding);
-        Assert.Equal(limitKey, actual.LimitKey);
-        Assert.Equal(overageKey, actual.OverageKey);
-        Assert.Equal(isMeteredOnly, actual.IsMeteredOnly);
-        Assert.Equal(usageMeter, actual.UsageMeter);
-        Assert.Equal(overageUsageMeter, actual.OverageUsageMeter);
+        Assert.Null(actual.DefaultLimit);
     }
 
     #region Collection Property Tests
@@ -85,64 +90,39 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
             stage: RateLimitStages.Request,
             order: 100,
             window: TimeSpan.FromMinutes(1),
-            isSliding: true,
-            limitKey: OpenIdSettingKeys.RateLimitAddressPerMinute,
-            overageKey: null,
-            isMeteredOnly: false,
-            usageMeter: null,
-            overageUsageMeter: null
+            isSliding: true
         );
         AssertDescriptor(
             descriptors[1],
             stage: RateLimitStages.Request,
             order: 200,
             window: TimeSpan.FromMinutes(1),
-            isSliding: true,
-            limitKey: OpenIdSettingKeys.RateLimitTenantPerMinute,
-            overageKey: null,
-            isMeteredOnly: false,
-            usageMeter: null,
-            overageUsageMeter: null
+            isSliding: true
         );
         AssertDescriptor(
             descriptors[2],
             stage: RateLimitStages.Request,
             order: 300,
             window: TimeSpan.FromDays(1),
-            isSliding: false,
-            limitKey: OpenIdSettingKeys.QuotaTenantRequestsPerDay,
-            overageKey: OpenIdSettingKeys.QuotaTenantRequestsOveragePerDay,
-            isMeteredOnly: true,
-            usageMeter: TenantUsageMeters.Requests,
-            overageUsageMeter: TenantUsageMeters.RequestsOverage
+            isSliding: false
         );
         AssertDescriptor(
             descriptors[3],
-            stage: RateLimitStages.ClientAuthentication,
+            stage: OpenIdRateLimitStages.ClientAuthentication,
             order: 100,
             window: TimeSpan.FromMinutes(1),
-            isSliding: true,
-            limitKey: OpenIdSettingKeys.RateLimitClientPerMinute,
-            overageKey: null,
-            isMeteredOnly: false,
-            usageMeter: null,
-            overageUsageMeter: null
+            isSliding: true
         );
         AssertDescriptor(
             descriptors[4],
-            stage: RateLimitStages.TokenRequest,
+            stage: OpenIdRateLimitStages.TokenRequest,
             order: 100,
             window: TimeSpan.FromDays(1),
-            isSliding: false,
-            limitKey: OpenIdSettingKeys.QuotaTenantTokenRequestsPerDay,
-            overageKey: OpenIdSettingKeys.QuotaTenantTokenRequestsOveragePerDay,
-            isMeteredOnly: false,
-            usageMeter: TenantUsageMeters.TokenRequests,
-            overageUsageMeter: TenantUsageMeters.TokenRequestsOverage
+            isSliding: false
         );
-        Assert.Equal(string.Empty, descriptors[1].PartitionValueSelector(default));
-        Assert.Equal(string.Empty, descriptors[2].PartitionValueSelector(default));
-        Assert.Equal(string.Empty, descriptors[4].PartitionValueSelector(default));
+        Assert.Equal(string.Empty, descriptors[1].PartitionValueSelector(CreateContext()));
+        Assert.Equal(string.Empty, descriptors[2].PartitionValueSelector(CreateContext()));
+        Assert.Equal(string.Empty, descriptors[4].PartitionValueSelector(CreateContext()));
     }
 
     [Fact]
@@ -184,7 +164,7 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         var descriptor = GetDescriptor(RateLimitPartitions.Client);
         var mockClient = CreateStrictMock<OpenIdClient>();
         mockClient.Setup(x => x.ClientId).Returns(ClientId).Verifiable();
-        var context = CreateClientContext(mockClient.Object);
+        var context = CreateContext(client: mockClient.Object);
 
         var actual = descriptor.PartitionValueSelector(context);
 
@@ -195,7 +175,29 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
     public void Collection_ClientSelector_WithoutAClient_ReturnsNull()
     {
         var descriptor = GetDescriptor(RateLimitPartitions.Client);
-        var context = CreateClientContext(client: null);
+        var context = CreateContext();
+
+        var actual = descriptor.PartitionValueSelector(context);
+
+        Assert.Null(actual);
+    }
+
+    [Fact]
+    public void Collection_DailyRequestsSelector_WhenTheEndpointIsMetered_CountsTheRequest()
+    {
+        var descriptor = GetDescriptor(RateLimitPartitions.DailyRequests);
+        var context = CreateMeteredContext(isMetered: true);
+
+        var actual = descriptor.PartitionValueSelector(context);
+
+        Assert.Equal(string.Empty, actual);
+    }
+
+    [Fact]
+    public void Collection_DailyRequestsSelector_WhenTheEndpointIsNotMetered_ReturnsNull()
+    {
+        var descriptor = GetDescriptor(RateLimitPartitions.DailyRequests);
+        var context = CreateMeteredContext(isMetered: false);
 
         var actual = descriptor.PartitionValueSelector(context);
 

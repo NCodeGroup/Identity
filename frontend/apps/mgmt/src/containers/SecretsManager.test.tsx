@@ -478,6 +478,32 @@ describe('SecretsManager', () => {
       expect(secretId).toBe('s-rsa');
       expect(Math.abs(Date.parse(body.activatesWhen ?? '') - Date.now())).toBeLessThan(60_000);
     });
+
+    it('discards the rotate-key dialog on cancel without rotating', async () => {
+      const onRotateKey = vi.fn<NonNullable<SecretsManagerProps['onRotateKey']>>();
+      await renderManager({ onRotateKey });
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Rotate key' })).not.toBeInTheDocument(),
+      );
+      expect(onRotateKey).not.toHaveBeenCalled();
+    });
+
+    it('closes the rotate-key dialog on Escape without rotating', async () => {
+      const onRotateKey = vi.fn<NonNullable<SecretsManagerProps['onRotateKey']>>();
+      await renderManager({ onRotateKey });
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      fireEvent.keyDown(screen.getByRole('dialog', { name: 'Rotate key' }), { key: 'Escape' });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Rotate key' })).not.toBeInTheDocument(),
+      );
+      expect(onRotateKey).not.toHaveBeenCalled();
+    });
   });
 
   describe('public-key export', () => {

@@ -10,10 +10,12 @@ seconds.
 
 ## Registration
 
-`services.AddRateLimitingServices()` registers the request rate limiter and the catalog of the registered descriptors,
-and returns the `IServiceBuilder<RateLimitingLibrary>` for chaining. The limiter counts through the `ICounterService`
-that the host's `AddIdentityCoordination()` registers. `services.AddIdentityServer()` from `NCode.Identity.Server` makes
-this call for you.
+`builder.Services.AddRateLimitingServices()` registers the request rate limiter and the catalog of the registered
+descriptors, and returns the `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges
+takes as the proof that the limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)`
+from `NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's
+`AddIdentityCoordination()` registers. `builder.Services.AddIdentityServer()` from `NCode.Identity.Server` makes this
+call for you.
 
 ## Related Packages
 

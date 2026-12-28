@@ -92,7 +92,7 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
         // The request rate limiter judges the limits every endpoint group registers, in the shared coordination
         // counters (ADR-1246).
-        serviceCollection.AddRateLimitingServices();
+        var rateLimitingLibraryBuilder = serviceCollection.AddRateLimitingServices();
 
         DataProtectionBuilder = serviceCollection.AddDataProtection();
         SecretsLibraryBuilder = serviceCollection.AddSecretsLibrary();
@@ -111,7 +111,10 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
             CryptographyLibraryBuilder
         );
         OpenIdAuthenticationLibraryBuilder =
-            OpenIdCoreLibraryBuilder.AddOpenIdAuthenticationLibrary(JoseLibraryBuilder);
+            OpenIdCoreLibraryBuilder.AddOpenIdAuthenticationLibrary(
+                JoseLibraryBuilder,
+                rateLimitingLibraryBuilder
+            );
         OpenIdManagementLibraryBuilder = OpenIdCoreLibraryBuilder.AddOpenIdManagementLibrary();
 
         // Every configuration seeder checks the clients it creates with this validator before it stores them.

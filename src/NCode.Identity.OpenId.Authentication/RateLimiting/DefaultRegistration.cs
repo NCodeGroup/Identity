@@ -24,11 +24,17 @@ internal static class DefaultRegistration
         /// Configures the OpenID provider's rate limits on the <c>openid</c> surface: their descriptors, the tenant
         /// limits and rate-limit setting descriptors that set them, and the tenant rate limiter that judges them in the
         /// tenant's scope; the OpenID endpoint group installs its endpoint filter. The judging is the request rate
-        /// limiter's, which the composition root registers with <c>AddRateLimitingServices()</c>.
+        /// limiter's, which the rate-limiting library registers.
         /// </summary>
+        /// <param name="rateLimitingBuilder">The <see cref="RateLimitingLibrary"/> builder, the compile-time proof that
+        /// the request rate limiter the tenant rate limiter judges through is registered.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
-        public IServiceBuilder<OpenIdAuthenticationLibrary> AddRateLimitingServices()
+        public IServiceBuilder<OpenIdAuthenticationLibrary> AddRateLimitingServices(
+            IServiceBuilder<RateLimitingLibrary> rateLimitingBuilder
+        )
         {
+            ArgumentNullException.ThrowIfNull(rateLimitingBuilder);
+
             var serviceCollection = builder.ServiceCollection;
 
             serviceCollection.AddMetrics();

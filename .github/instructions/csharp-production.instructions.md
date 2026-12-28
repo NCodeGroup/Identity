@@ -1258,7 +1258,7 @@ says for a pre-release project.
   [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1), which fails a paragraph that a change adds or edits,
   measured from its merge base, when a line runs past 120 columns or leaves room for the next line's first word; `-Fix`
   reflows those paragraphs and `-All` lists the whole tree. See
-  [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-the-paragraphs-a-change-touches.md).
+  [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - ✅ **A `//` comment fills its lines to 120 columns too.** A paragraph of `//` lines at one indent fills each line with
   as many whole words as fit within 120 columns, and the `doc comment fill` stage checks the `//` paragraphs that a
   change adds or edits under `src/`, `hosts/`, `analyzers/` and `tests/`; `-Fix` reflows them. A line whose text starts

@@ -7,13 +7,14 @@ This repository includes the third-party material below under the terms shown wi
 `src/NCode.Identity.OpenId.Authentication/Passwords/common-passwords.txt`, the list of common passwords that the
 password policy refuses, is derived from `Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt` of SecLists
 (<https://github.com/danielmiessler/SecLists>) at commit `1a7bb9127eca9e6ff2fc0301c597fe6e16a0cb56`. It contains the
-entries of at least eight characters, lower-cased and without duplicates, as `build/Update-CommonPasswords.ps1`
-produces them.
+entries of at least eight characters, lower-cased and without duplicates, as `build/Update-CommonPasswords.ps1` produces
+them.
 
 The source is the UK National Cyber Security Centre's list of the 100,000 most common passwords in Have I Been Pwned's
 Pwned Passwords (<https://haveibeenpwned.com/Passwords>), which is free and open source for everyone to use.
 
 Contains public sector information licensed under the Open Government Licence v3.0.
+
 See <https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/>.
 
 SecLists is distributed under the following license:
@@ -44,9 +45,9 @@ SOFTWARE.
 
 ## Inter
 
-The wordmark "NCode Identity" and the descriptor line under it, in the lockups under `brand/lockup/`, on the cards
-under `brand/github/` and `brand/social/` and as path data in `brand/outlines.json`, are set in Inter Display Medium
-and Inter Display Regular of Inter 4.1 (<https://github.com/rsms/inter>) and converted to outlines. NCodeGroup/brand
+The wordmark "NCode Identity" and the descriptor line under it, in the lockups under `brand/lockup/`, on the cards under
+`brand/github/` and `brand/social/` and as path data in `brand/outlines.json`, are set in Inter Display Medium and Inter
+Display Regular of Inter 4.1 (<https://github.com/rsms/inter>) and converted to outlines. NCodeGroup/brand
 (<https://github.com/NCodeGroup/brand>) produces them from the release's `Inter-4.1.zip`, whose SHA-256 its kit's source
 pins, and `brand/` vendors them from one of its releases.
 

@@ -30,6 +30,12 @@ public sealed class TenantKeyRotationResult
     public PersistedSecret? Rotated { get; init; }
 
     /// <summary>
+    /// Gets the other keys the rotation retired at once: the rotated key's pending successors, as the rotation left
+    /// them; empty when it retired none or the key was not rotated.
+    /// </summary>
+    public IReadOnlyList<PersistedSecret> Retired { get; init; } = [];
+
+    /// <summary>
     /// Gets a sentence that says why the key was not rotated, for a <see cref="TenantKeyRotationStatus.NotRotatable"/>
     /// or <see cref="TenantKeyRotationStatus.InvalidInstants"/> outcome, or <see langword="null"/> otherwise.
     /// </summary>

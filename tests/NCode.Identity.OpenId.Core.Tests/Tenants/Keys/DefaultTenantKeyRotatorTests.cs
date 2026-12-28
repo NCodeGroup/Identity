@@ -30,6 +30,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     private Mock<ITenantKeyRollover> MockRollover { get; }
     private Mock<IEffectiveSettingsResolver> MockEffectiveSettingsResolver { get; }
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
+    private Mock<IRemoteSecretDestroyer> MockRemoteSecretDestroyer { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<IReadOnlySettingCollection> MockSettings { get; }
@@ -43,6 +44,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
         MockRollover = CreateStrictMock<ITenantKeyRollover>();
         MockEffectiveSettingsResolver = CreateStrictMock<IEffectiveSettingsResolver>();
         MockStoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
+        MockRemoteSecretDestroyer = CreateStrictMock<IRemoteSecretDestroyer>();
         MockStoreManager = CreateStrictMock<IStoreManager>();
         MockTenantStore = CreateStrictMock<ITenantStore>();
         MockSettings = CreateLooseMock<IReadOnlySettingCollection>();
@@ -76,6 +78,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             MockRollover.Object,
             MockEffectiveSettingsResolver.Object,
             MockStoreManagerFactory.Object,
+            MockRemoteSecretDestroyer.Object,
             new FakeTimeProvider(Now)
         );
     }
@@ -133,9 +136,9 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             .Verifiable();
     }
 
-    private void SetupPlan()
+    private void SetupPlan(TenantKeyRolloverPlan? plan = null)
     {
-        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan ??= new TenantKeyRolloverPlan { Now = Now };
         MockPlanner
             .Setup(x =>
                 x.PlanRotation(
@@ -174,6 +177,18 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
                     RemovedSecrets = [],
                 }
             )
+            .Verifiable();
+
+    private void SetupDestroy(params PersistedSecret[] expected) =>
+        MockRemoteSecretDestroyer
+            .Setup(x =>
+                x.DestroyAsync(
+                    It.Is<IReadOnlyCollection<PersistedSecret>>(secrets =>
+                        secrets.SequenceEqual(expected)
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
     private void SetupSave(Exception? failure = null)
@@ -335,9 +350,77 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
         SetupPlan();
         SetupApply(old);
         SetupSave(new StoreConcurrencyException());
+        SetupDestroy();
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
         Assert.Equal(TenantKeyRotationStatus.Conflict, result.Status);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheSaveLosesTheRace_DestroysTheSuccessor()
+    {
+        var old = CreateSecret("old");
+        var successor = CreateSecret("next");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, successor);
+        SetupSave(new StoreConcurrencyException());
+        SetupDestroy(successor);
+
+        var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.Equal(TenantKeyRotationStatus.Conflict, result.Status);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheSaveFails_DestroysTheSuccessorAndThrows()
+    {
+        var old = CreateSecret("old");
+        var successor = CreateSecret("next");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, successor);
+        SetupSave(new InvalidOperationException("save failed"));
+        SetupDestroy(successor);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Rotator.RotateAsync(CreateRequest(), CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenThePlanRetiresAPendingKey_ReportsItAsRetired()
+    {
+        var old = CreateSecret("old");
+        var pending = CreateSecret("pending");
+        var successor = CreateSecret("next");
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Retirements.Add(
+            new TenantKeyRetirement
+            {
+                Secret = pending,
+                ActivatesWhen = pending.ActivatesWhen,
+                RetiresWhen = Now,
+                ExpiresWhen = Now.AddDays(7),
+                Reason = TenantKeyChangeReasons.Rotated,
+            }
+        );
+        SetupTenant(secrets: [old, pending]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan(plan);
+        SetupApply(old, pending, successor);
+        SetupSave();
+
+        var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(successor, result.Successor);
+        Assert.Equal([pending], result.Retired);
     }
 }

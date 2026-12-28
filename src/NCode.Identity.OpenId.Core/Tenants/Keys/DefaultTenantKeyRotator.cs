@@ -14,9 +14,18 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// <summary>
 /// Provides the default implementation of <see cref="ITenantKeyRotator"/>. In one unit of work it plans the rotation
 /// through the rollover planner, applies it through the rollover, so the successor is generated as the rollover
-/// generates keys, local or remote, and saves. It publishes no audit event and announces nothing: the caller records
-/// the operator's change and announces the tenant.
+/// generates keys, local or remote, and saves. A save that does not commit destroys the successor's key in its key
+/// management service. It publishes no audit event and announces nothing: the caller records the operator's change and
+/// announces the tenant.
 /// </summary>
+/// <param name="optionsAccessor">The accessor of the OpenID options, which hold the rollover's token lifetimes.</param>
+/// <param name="tenantKeyPolicy">The policy that describes the specification a held key was generated as.</param>
+/// <param name="planner">The planner that plans the rotation.</param>
+/// <param name="rollover">The rollover that applies the plan and generates the successor.</param>
+/// <param name="effectiveSettingsResolver">The resolver of the tenant's effective settings.</param>
+/// <param name="storeManagerFactory">The factory of the unit of work the rotation runs in.</param>
+/// <param name="remoteSecretDestroyer">The destroyer of the successor's key when the save does not commit.</param>
+/// <param name="timeProvider">The provider of the current time.</param>
 // See ADR-1556.
 internal sealed class DefaultTenantKeyRotator(
     IOptions<OpenIdOptions> optionsAccessor,
@@ -25,6 +34,7 @@ internal sealed class DefaultTenantKeyRotator(
     ITenantKeyRollover rollover,
     IEffectiveSettingsResolver effectiveSettingsResolver,
     IStoreManagerFactory storeManagerFactory,
+    IRemoteSecretDestroyer remoteSecretDestroyer,
     TimeProvider timeProvider
 ) : ITenantKeyRotator
 {
@@ -41,13 +51,27 @@ internal sealed class DefaultTenantKeyRotator(
     private IEffectiveSettingsResolver EffectiveSettingsResolver { get; } =
         effectiveSettingsResolver;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+    private IRemoteSecretDestroyer RemoteSecretDestroyer { get; } = remoteSecretDestroyer;
     private TimeProvider TimeProvider { get; } = timeProvider;
 
+    /// <summary>
+    /// Creates the result of a rotation that did not rotate the key.
+    /// </summary>
+    /// <param name="status">The outcome of the rotation.</param>
+    /// <param name="problem">The sentence that says why the key was not rotated, if any.</param>
+    /// <returns>The result that carries <paramref name="status"/> and <paramref name="problem"/>.</returns>
     private static TenantKeyRotationResult Fail(
         TenantKeyRotationStatus status,
         string? problem = null
     ) => new() { Status = status, Problem = problem };
 
+    /// <summary>
+    /// Gets the manager of the successor: omitted keeps the rotated key's manager, <see langword="true"/> gives
+    /// <see cref="SecretManagers.KeyRollover"/> and <see langword="false"/> gives none.
+    /// </summary>
+    /// <param name="secret">The key being rotated.</param>
+    /// <param name="automaticRollover">Whether the successor opts in to rollover, or <see langword="null"/>.</param>
+    /// <returns>The manager of the successor, or <see langword="null"/> for none.</returns>
     private static string? GetSuccessorManager(PersistedSecret secret, bool? automaticRollover) =>
         automaticRollover switch
         {
@@ -72,9 +96,7 @@ internal sealed class DefaultTenantKeyRotator(
             return Fail(TenantKeyRotationStatus.NotFound);
 
         var held = tenant.Secrets.Value;
-        var secret = held.FirstOrDefault(candidate =>
-            string.Equals(candidate.SecretId, request.SecretId, StringComparison.Ordinal)
-        );
+        var secret = FindSecret(held, request.SecretId);
         if (secret is null)
             return Fail(TenantKeyRotationStatus.NotFound);
 
@@ -139,28 +161,73 @@ internal sealed class DefaultTenantKeyRotator(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (StoreConcurrencyException)
+        catch (Exception exception)
         {
-            return Fail(TenantKeyRotationStatus.Conflict);
+            // The successor's key exists in its key management service before the save, and a save that does not
+            // commit leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556).
+            var generated = new List<PersistedSecret>();
+            foreach (var candidate in result.Secrets)
+            {
+                if (FindSecret(held, candidate.SecretId) is null)
+                    generated.Add(candidate);
+            }
+
+            await RemoteSecretDestroyer.DestroyAsync(generated);
+
+            if (exception is StoreConcurrencyException)
+                return Fail(TenantKeyRotationStatus.Conflict);
+
+            throw;
         }
 
-        var heldIds = held.Select(candidate => candidate.SecretId)
-            .ToHashSet(StringComparer.Ordinal);
-        var successor = result.Secrets.FirstOrDefault(candidate =>
-            !heldIds.Contains(candidate.SecretId)
-        );
-        var rotated =
-            result.Secrets.FirstOrDefault(candidate =>
-                string.Equals(candidate.SecretId, secret.SecretId, StringComparison.Ordinal)
-            ) ?? secret;
+        PersistedSecret? successor = null;
+        PersistedSecret rotated = secret;
+        var retired = new List<PersistedSecret>();
+        var retiredIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var retirement in plan.Retirements)
+        {
+            retiredIds.Add(retirement.Secret.SecretId);
+        }
+
+        foreach (var candidate in result.Secrets)
+        {
+            if (string.Equals(candidate.SecretId, secret.SecretId, StringComparison.Ordinal))
+                rotated = candidate;
+            else if (FindSecret(held, candidate.SecretId) is null)
+                successor ??= candidate;
+            else if (retiredIds.Contains(candidate.SecretId))
+                retired.Add(candidate);
+        }
+
         return new TenantKeyRotationResult
         {
             Status = TenantKeyRotationStatus.Rotated,
             Successor = successor,
             Rotated = rotated,
+            Retired = retired,
         };
     }
 
+    private static PersistedSecret? FindSecret(
+        IReadOnlyCollection<PersistedSecret> secrets,
+        string secretId
+    )
+    {
+        foreach (var candidate in secrets)
+        {
+            if (string.Equals(candidate.SecretId, secretId, StringComparison.Ordinal))
+                return candidate;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the activation delay, lifetime and retirement grace of the tenant's keys from its effective settings.
+    /// </summary>
+    /// <param name="tenant">The tenant that holds the key.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The lifetimes of the tenant's keys.</returns>
     private async ValueTask<TenantKeyLifetimes> ReadLifetimesAsync(
         PersistedTenant tenant,
         CancellationToken cancellationToken

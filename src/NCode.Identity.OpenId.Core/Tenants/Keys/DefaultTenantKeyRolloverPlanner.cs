@@ -290,6 +290,15 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
         );
     }
 
+    /// <summary>
+    /// Plans the successors of the chains of opted-in keys that no provisioned specification carries.
+    /// </summary>
+    /// <param name="plan">The plan that receives the successors' generations.</param>
+    /// <param name="specifications">The specifications the tenant is provisioned with.</param>
+    /// <param name="held">The keys the owner holds, which is the tenant's own or one resource server's.</param>
+    /// <param name="settings">The effective settings of the owner.</param>
+    /// <param name="lifetimes">The key lifetimes the settings give.</param>
+    /// <param name="horizon">The instant until which every chain is kept covered.</param>
     // A key that opted in to roll over as itself has no provisioned specification: it is read as the specification it
     // was generated as, and its chain continues while the keys of that specification sign. A provisioned key the tenant
     // uses that already serves the specification carries the chain, so a second chain would double the keys.

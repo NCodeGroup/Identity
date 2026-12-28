@@ -247,6 +247,22 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
     }
 
     [Fact]
+    public async Task RevokeAsync_WhenItGeneratesAReplacement_ManagesItByTheRollover()
+    {
+        var revoked = CreateSecret("old", Now.AddDays(-30));
+        var generated = CreateSecret("fresh", Now);
+        SetupTenant(revoked);
+        SetupGeneration();
+        SetupRollover(generated);
+
+        await Revoker.RevokeAsync("old", CancellationToken.None);
+
+        Assert.NotNull(AppliedPlan);
+        var generation = Assert.Single(AppliedPlan.Generations);
+        Assert.Equal(SecretManagers.TenantKeyRollover, generation.ManagedBy);
+    }
+
+    [Fact]
     public async Task RevokeAsync_WhenTheOtherKeyHasExpired_ReturnsTheGeneratedKeyAsTheReplacement()
     {
         var revoked = CreateSecret("old", Now.AddDays(-30));

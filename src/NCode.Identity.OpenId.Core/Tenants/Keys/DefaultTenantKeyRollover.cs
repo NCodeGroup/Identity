@@ -90,6 +90,20 @@ internal sealed class DefaultTenantKeyRollover(
         );
     }
 
+    /// <summary>
+    /// Applies a plan to the keys of one owner and audits each change.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that holds the keys.</param>
+    /// <param name="resourceServerId">
+    /// The identifier of the resource server that holds the keys, or <see langword="null"/> for the tenant's own keys.
+    /// </param>
+    /// <param name="held">The keys the owner holds.</param>
+    /// <param name="plan">The plan to apply.</param>
+    /// <param name="addSecretAsync">Adds a generated key to the owner's store.</param>
+    /// <param name="updateSecretAsync">Updates a key in the owner's store.</param>
+    /// <param name="removeSecretAsync">Removes a key from the owner's store and reports whether it existed.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The outcome of the changes the plan made.</returns>
     private async ValueTask<TenantKeyRolloverResult> ApplyCoreAsync(
         string tenantId,
         string? resourceServerId,

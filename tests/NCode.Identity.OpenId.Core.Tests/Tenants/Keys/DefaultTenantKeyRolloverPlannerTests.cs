@@ -1006,6 +1006,25 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     }
 
     [Fact]
+    public void PlanRotation_WhenTheKeyExpiresBeforeTheGraceEnds_KeepsItsOwnExpiry()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60),
+            expiresWhen: Now.AddDays(8)
+        );
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime);
+        Assert.True(key.ExpiresWhen < handOver + RetirementGrace);
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        var retirement = Assert.Single(plan.Retirements);
+        Assert.Equal(key.ExpiresWhen, retirement.ExpiresWhen);
+    }
+
+    [Fact]
     public void PlanRotation_WhenTheKeyRetiresBeforeTheHandOver_LeavesItsRetirement()
     {
         var handOver = Now.AddDays(5);

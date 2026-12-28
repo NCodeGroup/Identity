@@ -3,7 +3,7 @@
   <Import Project="$(MSBuildThisFileDirectory)build/ProjectTemplate.props" />
 
   <PropertyGroup>
-    <PackageProjectUrl>https://github.com/NCodeGroup/Identity</PackageProjectUrl>
+    <PackageProjectUrl>https://identity.ncode.io/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/NCodeGroup/Identity</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

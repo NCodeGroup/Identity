@@ -740,8 +740,8 @@ export type RotateSecretRequest = {
 
 /**
  * Mirror of `RotateTenantKeyRequest`. `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` adds the successor of a
- * tenant's key: `activatesWhen` is when it takes over, `retiresWhen` when it retires and `automaticRollover` whether
- * it rolls over as itself, each omitted for the tenant's default (ADR-1556).
+ * tenant's key: `activatesWhen` is when it takes over, `retiresWhen` when it retires and `automaticRollover` whether it
+ * rolls over as itself, each omitted for the tenant's default (ADR-1556).
  */
 export type RotateTenantKeyRequest = {
   readonly activatesWhen?: string | null;
@@ -751,8 +751,8 @@ export type RotateTenantKeyRequest = {
 
 /**
  * Mirror of `CreateRemoteSecretRequest`. `POST /api/tenants/{tenantId}/secrets/remote` creates the key in the
- * provider's key management service (KMS), which keeps its private half, and reveals nothing. `automaticRollover`
- * opts an asymmetric key bound to an algorithm in to roll over as itself (ADR-1556).
+ * provider's key management service (KMS), which keeps its private half, and reveals nothing. `automaticRollover` opts
+ * an asymmetric key bound to an algorithm in to roll over as itself (ADR-1556).
  */
 // See ADR-1476 and ADR-1471.
 export type CreateRemoteSecretRequest = {

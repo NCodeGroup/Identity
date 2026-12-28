@@ -347,8 +347,8 @@ internal sealed class TenantKeyRolloverService(
         // The persistence layer scopes a resource server read to the ambient tenant.
         using var tenantScope = AmbientTenantAccessor.BeginScope(tenantId);
 
-        // The pass reads one page of each served tenant's resource servers each interval, on the one replica that claims
-        // it, as it reads each tenant's own keys, and changes only a resource server that holds an opted-in key.
+        // The pass reads one page of each served tenant's resource servers each interval, on the one replica that
+        // claims it, as it reads each tenant's own keys, and changes only a resource server that holds an opted-in key.
         var page = new PageRequest { Limit = ResourceServerPageSize };
         do
         {

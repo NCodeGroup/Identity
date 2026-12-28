@@ -163,8 +163,9 @@ or a resource server can roll over on its own, as a provisioned key does.
   like it that would activate later retire at once, so one key of its kind signs. Only an asymmetric key the server
   generated, bound to an algorithm and not yet retired, rotates; any other answers `400`. The route needs `Create` and
   `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and `412`
-  when another change wins the race. The rotation is recorded as the successor's `tenant.secret` creation and the
-  rotated key's update, with the `administrator` actor.
+  when another change wins the race. The rotation is recorded as the successor's `tenant.secret` creation and an update
+  of the rotated key and of each pending key it retired, with the `administrator` actor. The console's Secrets tab
+  rotates a tenant's key, at once to answer a compromise, and its create form offers the opt-in.
 - **Answering a compromise.** Rotate the key with `activatesWhen` now, so its successor signs at once, then delete it,
   so it neither verifies nor decrypts.
 - **Opting a key in.** `automaticRollover: true` on `CreateSecretRequest`, for a tenant's or a resource server's key, or
@@ -196,8 +197,6 @@ See [audit records](../audit-records.md).
 
 ## Limits and roadmap
 
-- **The console offers neither rotation nor the opt-in.** The management API rotates a tenant's key and opts a key in;
-  the console shows the result, whether the server manages the key, and nothing more.
 - **A resource server's successor is the server's alone.** A resource server that decrypts its own tokens holds its
   key's material, and the server never shows a successor's, so its keys stay the operator's to replace.
 - **A short lifetime means many published keys.** A tenant whose key lifetime is shorter than its activation delay plus

@@ -163,8 +163,8 @@ internal sealed class DefaultTenantKeyRotator(
         }
         catch (Exception exception)
         {
-            // The successor's key exists in its key management service before the save, and a save that does not
-            // commit leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556).
+            // The successor's key exists in its key management service before the save, and a save that does not commit
+            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556).
             var generated = new List<PersistedSecret>();
             foreach (var candidate in result.Secrets)
             {
@@ -208,6 +208,12 @@ internal sealed class DefaultTenantKeyRotator(
         };
     }
 
+    /// <summary>
+    /// Finds the secret with the given identifier among the held secrets.
+    /// </summary>
+    /// <param name="secrets">The secrets the tenant holds.</param>
+    /// <param name="secretId">The identifier of the secret to find.</param>
+    /// <returns>The matching secret, or <see langword="null"/> when none matches.</returns>
     private static PersistedSecret? FindSecret(
         IReadOnlyCollection<PersistedSecret> secrets,
         string secretId

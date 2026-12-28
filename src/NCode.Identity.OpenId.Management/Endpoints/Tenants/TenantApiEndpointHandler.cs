@@ -2764,7 +2764,8 @@ internal class TenantApiEndpointHandler(
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="successor">The key the rotation created, recorded as created.</param>
     /// <param name="rotated">The key the rotation retired, recorded as updated.</param>
-    /// <param name="retired">The other keys the rotation retired, each recorded as updated after the rotated key.</param>
+    /// <param name="retired">The other keys the rotation retired, each recorded as updated after the rotated
+    /// key.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <c>201 Created</c> result that carries the successor key.</returns>
     private async ValueTask<IResult> RecordRotationAsync(

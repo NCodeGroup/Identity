@@ -52,7 +52,8 @@ and the background pass then generates its successors as it does a provisioned k
    algorithm and not yet retired; an imported key, a bound key management service key, a shared secret and a key bound
    to no algorithm answer `400`, because the server cannot generate their holder's successor. The route needs `Create`
    and `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and
-   `412` when another change to the tenant's keys wins the race. To retire a compromised key's tokens at once, an
+   `412` when another change to the tenant's keys wins the race. The rotation is recorded as the successor's creation
+   and an update of the rotated key and of each pending key it retired. To retire a compromised key's tokens at once, an
    operator rotates it with `activatesWhen` now and then deletes it.
 5. **A generated key opts in to roll over as itself.** `automaticRollover: true` on `CreateSecretRequest`, for a
    tenant's or a resource server's key, and on `CreateRemoteSecretRequest`, for a tenant's key in a key management
@@ -94,7 +95,7 @@ and the background pass then generates its successors as it does a provisioned k
   replacement key.
 - A tenant whose deployment brings its own keys can still have them roll over, key by key.
 - A resource server's key that rolls over is useful only to the server, so the opt-in is the operator's choice per key.
-- The console offers neither rotation nor the opt-in yet; the management API does.
+- The console's Secrets tab rotates a tenant's key and offers the opt-in on its create form.
 
 ## References
 

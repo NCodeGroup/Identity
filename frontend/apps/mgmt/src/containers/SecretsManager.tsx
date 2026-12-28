@@ -194,6 +194,11 @@ export function SecretsManager({
     .filter((capability) => capability.isAsymmetric === rotatesKeys)
     .map((capability) => capability.secretType);
 
+  // The server refuses the opt-in to roll over as itself for a key that is not asymmetric (ADR-1556).
+  const rolloverSecretTypes = (capabilities?.secretTypes ?? [])
+    .filter((capability) => capability.isAsymmetric)
+    .map((capability) => capability.secretType);
+
   const openDelete = (secretId: string) => {
     const secret = secrets.find((s) => s.secretId === secretId);
     if (!secret) {
@@ -385,6 +390,7 @@ export function SecretsManager({
         eccCurves={eccCurves}
         algorithms={algorithms}
         offersAutomaticRollover={offersAutomaticRollover}
+        rolloverSecretTypes={rolloverSecretTypes}
         remoteKeyProviders={
           onCreateRemote ? remoteKeyProviders.filter((provider) => provider.createsKeys) : []
         }

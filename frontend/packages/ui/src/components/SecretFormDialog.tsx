@@ -162,6 +162,11 @@ export type SecretFormDialogProps = {
   readonly remoteKeyProviders?: readonly RemoteKeyProviderOption[];
   /** Whether the owner's keys can opt in to roll over as themselves; the opt-in is offered only when it is. */
   readonly offersAutomaticRollover?: boolean;
+  /**
+   * The secret types that can roll over as themselves, which the server limits to asymmetric keys; the opt-in is
+   * offered for any type when omitted.
+   */
+  readonly rolloverSecretTypes?: readonly string[];
   readonly onSubmit: (values: SecretFormValues) => void;
   readonly onCancel: () => void;
 };
@@ -195,6 +200,7 @@ export function SecretFormDialog({
   algorithms,
   remoteKeyProviders,
   offersAutomaticRollover = false,
+  rolloverSecretTypes,
   onSubmit,
   onCancel,
 }: SecretFormDialogProps) {
@@ -259,7 +265,11 @@ export function SecretFormDialog({
       values.expiresWhen.trim().length > 0 &&
       !isSubmitting;
 
-  const showsAutomaticRollover = offersAutomaticRollover && values.algorithm.trim().length > 0;
+  const rolloverType = isRemote ? (selectedRemoteKey?.secretType ?? '') : secretType;
+  const showsAutomaticRollover =
+    offersAutomaticRollover &&
+    values.algorithm.trim().length > 0 &&
+    (rolloverSecretTypes === undefined || rolloverSecretTypes.includes(rolloverType));
 
   const handleSubmit = () => {
     if (!canSubmit) {

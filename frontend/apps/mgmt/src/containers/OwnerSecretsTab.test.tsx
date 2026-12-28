@@ -141,6 +141,7 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
     await renderTab(c.key, c.owner);
 
     fireEvent.click(screen.getByTestId('create-secret'));
+    fireEvent.change(screen.getByTestId('secret-type'), { target: { value: 'rsa' } });
     fireEvent.change(screen.getByTestId('secret-algorithm'), { target: { value: 'RS256' } });
 
     expect(screen.queryByTestId('secret-automatic-rollover') !== null).toBe(c.offersRollover);

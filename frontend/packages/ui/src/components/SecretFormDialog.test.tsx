@@ -129,6 +129,33 @@ describe('SecretFormDialog', () => {
     expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
   });
 
+  it('offers no automatic rollover for a secret type that is not asymmetric', () => {
+    const hs256: AlgorithmOption = {
+      code: 'HS256',
+      use: 'sig',
+      keyTypes: [
+        {
+          secretType: 'symmetric',
+          keyBitSizes: [{ minBits: 256, maxBits: 512, skipBits: 8 }],
+          curves: [],
+        },
+      ],
+    };
+    render(
+      <SecretFormDialog
+        open
+        offersAutomaticRollover
+        rolloverSecretTypes={['rsa', 'ecc']}
+        secretTypes={secretTypes}
+        algorithms={[hs256, ...algorithms]}
+        initialValues={{ ...initial, algorithm: 'HS256', use: 'sig' }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
+  });
+
   it('submits the automatic rollover once it is ticked for a chosen algorithm', () => {
     const onSubmit = vi.fn();
     render(

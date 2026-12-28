@@ -2780,6 +2780,36 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task RotateSecretAsync_WhenTheRequestHandsOverNow_PassesItToTheRotator()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupTenantSecretChangedAudit();
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        rotator
+            .Setup(x =>
+                x.RotateAsync(
+                    It.Is<TenantKeyRotationRequest>(r => r.HandOverNow && r.ActivatesWhen == null),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(CreateRotatedResult())
+            .Verifiable();
+        var request = new RotateTenantKeyRequest { HandOverNow = true };
+
+        var result = await Handler.RotateSecretAsync(
+            CreateHttpContext(authenticated: true, rotator.Object),
+            TenantId,
+            "secret-1",
+            request,
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.IsType<Created<SecretResource>>(result);
+    }
+
+    [Fact]
     public async Task RotateSecretAsync_WhenTheRotationRetiresAPendingKey_RecordsItsUpdate()
     {
         SetupTenantChangedAnnouncement();

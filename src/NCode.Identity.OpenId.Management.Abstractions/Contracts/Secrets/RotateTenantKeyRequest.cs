@@ -16,9 +16,16 @@ public sealed class RotateTenantKeyRequest
 {
     /// <summary>
     /// Gets the <see cref="DateTimeOffset"/> when the successor takes over, or <see langword="null"/> to hand over
-    /// after the tenant's key activation delay. Never before the rotation.
+    /// after the tenant's key activation delay. Never before the rotation, though an instant within the tenant's clock
+    /// skew before the server's is taken as now.
     /// </summary>
     public DateTimeOffset? ActivatesWhen { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the successor takes over at once, at the server's instant, as a compromise
+    /// answer needs; it excludes <see cref="ActivatesWhen"/>.
+    /// </summary>
+    public bool HandOverNow { get; init; }
 
     /// <summary>
     /// Gets the <see cref="DateTimeOffset"/> when the successor stops signing or encrypting, or <see langword="null"/>

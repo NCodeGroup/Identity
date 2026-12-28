@@ -2711,6 +2711,7 @@ internal class TenantApiEndpointHandler(
             SecretId = secretId,
             ConcurrencyToken = concurrencyToken,
             ActivatesWhen = request.ActivatesWhen,
+            HandOverNow = request.HandOverNow,
             RetiresWhen = request.RetiresWhen,
             AutomaticRollover = request.AutomaticRollover,
         };

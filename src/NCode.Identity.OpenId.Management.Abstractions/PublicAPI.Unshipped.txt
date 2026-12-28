@@ -1691,6 +1691,8 @@ NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.Activa
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.ActivatesWhen.init -> void
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.get -> bool?
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.HandOverNow.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.HandOverNow.init -> void
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.get -> System.DateTimeOffset?
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.init -> void
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RotateTenantKeyRequest() -> void

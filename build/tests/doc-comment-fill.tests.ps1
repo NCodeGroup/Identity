@@ -678,7 +678,7 @@ try {
     $underFilledMarkdown = New-Text @('A short first line.', 'A second line that continues it.')
     # One path for each alternative of $unjudgedMarkdown in build/doc-comment-fill.ps1, then one in a vendor folder.
     foreach ($relative in @(
-            '.claude/agents/planner.md', '.claude/commands/plan.md',
+            '.claude/agents/planner.md', '.claude/commands/plan.md', '.claude/command-parts/plan/part-1.md',
             '.github/agents/planner.agent.md', '.github/prompts/plan.prompt.md', '.github/skills/plan/SKILL.md',
             '.template/README.md', 'docs/decisions/project-template/0001-a.md', 'CLAUDE.md', 'changelog.d/README.md',
             '.claude/rules/csharp.md', '.claude/rules/csharp-tests.md',

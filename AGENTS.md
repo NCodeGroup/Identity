@@ -389,7 +389,7 @@ command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hand
   squash-merges, so the plan's own commits never reach `main`: the command asks `gh` for the branch's merged pull
   request, accepts it when its merge commit is on `main` and its head matches the branch, and deletes the branch with
   `git branch -D`. Without `gh`, or without such a pull request, it stops to ask.
-- The agents, prompts and skills under `.github/`, the commands under `.claude/commands/`,
+- The agents, prompts and skills under `.github/`, the commands under `.claude/commands/` and `.claude/command-parts/`,
   `.claude/agents/plan-executor.md` and `CLAUDE.md` **come from the project template**
   ([`NCodeGroup/project-template`](https://github.com/NCodeGroup/project-template); the version is in
   [`.copier-answers.yml`](.copier-answers.yml)), which owns them: never hand-edit them. Change the workflow in
@@ -412,8 +412,8 @@ command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hand
 [`.github/prompts/`](.github/prompts/) and a Copilot adapter under [`.github/skills/`](.github/skills/). Local supports
 prompt-specific agent/model/tool selection; Copilot uses skills and the session's selected model. Both copies appearing
 in Local's slash menu is expected, not unfinished migration work. Claude Code reads its own copies of the same workflows
-from `.claude/commands/`, which the template generates from the same sources, so the customization check does not
-compare them.
+from `.claude/commands/` and `.claude/command-parts/`, which the template generates from the same sources, so the
+customization check does not compare them.
 
 The [customization check](build/agent-customizations.ps1) enforces matching command names, descriptions and ordered
 workflow bodies, allowing only the argument syntax and relative-link depth differences between formats. A skill the

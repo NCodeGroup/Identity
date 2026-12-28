@@ -89,6 +89,11 @@
 .PARAMETER Base
     The commit-ish whose merge base with HEAD -Affected measures the changes from. Defaults to origin/main.
 
+.PARAMETER Serial
+    Runs the selected test projects one after another instead of all at once, for test projects that can't share the
+    machine. Every selected project runs, also after one that fails, and the test stage then fails, naming each project
+    that did. Composes with -Fast, -Filter and -Affected.
+
 .EXAMPLE
     ./build/dod.ps1
 
@@ -101,6 +106,7 @@
 .EXAMPLE
     ./build/dod.ps1 -Fast -Affected
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Serial', Justification = 'The test stage, a nested script block, reads it.')]
 [CmdletBinding()]
 param(
     [string]$Configuration = 'Release',
@@ -108,7 +114,8 @@ param(
     [switch]$Fast,
     [string]$Filter,
     [switch]$Affected,
-    [string]$Base = 'origin/main'
+    [string]$Base = 'origin/main',
+    [switch]$Serial
 )
 
 Set-StrictMode -Version Latest
@@ -495,7 +502,23 @@ try {
             # Test assemblies run in parallel across cores in every mode (RunConfiguration.MaxCpuCount=0); xUnit already
             # parallelizes collections within each assembly.
             $testArguments += '--', 'RunConfiguration.MaxCpuCount=0'
-            dotnet test @testArguments
+            if ($Serial) {
+                $failedProjects = @()
+                $projectArguments = $testArguments[1..($testArguments.Count - 1)]
+                foreach ($project in $projects) {
+                    dotnet test (Join-Path $repoRoot $project) @projectArguments
+                    if ($LASTEXITCODE) {
+                        $failedProjects += $project
+                    }
+                }
+                if ($failedProjects) {
+                    Write-Host "$($failedProjects.Count) of $($projects.Count) test projects failed: $($failedProjects -join ', ')"
+                }
+                $global:LASTEXITCODE = [int]($failedProjects.Count -gt 0)
+            }
+            else {
+                dotnet test @testArguments
+            }
 
             # Report whatever ran — failures are exactly when the digest and annotations matter — then let the test
             # run's own exit code decide the stage.

@@ -178,7 +178,7 @@ foreach ($match in Find-TrackedText 'docs/decisions/0[0-9]{3}[a-z0-9.-]*') {
 # line links into that repository; any other prefix (and/or ADR-1003) is not a repository, so the number is checked.
 $familyNumbers = @($onDisk | ForEach-Object { $_.Substring(0, 4) })
 $fileLines = @{}
-$templateOwned = ':(exclude).claude/agents/*', ':(exclude).claude/commands/*', ':(exclude).github/agents/*', ':(exclude).github/prompts/*', ':(exclude).github/skills/*', ':(exclude).template/*', ':(exclude)docs/decisions/project-template/*'
+$templateOwned = ':(exclude).claude/agents/*', ':(exclude).claude/command-parts/*', ':(exclude).claude/commands/*', ':(exclude).github/agents/*', ':(exclude).github/prompts/*', ':(exclude).github/skills/*', ':(exclude).template/*', ':(exclude)docs/decisions/project-template/*'
 foreach ($match in Find-TrackedText '([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+ )?ADR-1[0-9]{3}' $templateOwned) {
     $space = $match.Text.IndexOf(' ')
     if ($space -ge 0) {

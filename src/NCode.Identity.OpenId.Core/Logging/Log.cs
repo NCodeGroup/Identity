@@ -121,6 +121,28 @@ internal static partial class Log
     internal static partial void TenantKeyRolloverLostRace(this ILogger logger, string tenantId);
 
     [LoggerMessage(
+        EventId = EventIds.ResourceServerKeyRolloverFailed,
+        Level = LogLevel.Warning,
+        Message = "Rolling over the keys of the resource servers of the tenant '{TenantId}' failed; the pass goes on to the next tenant"
+    )]
+    internal static partial void ResourceServerKeyRolloverFailed(
+        this ILogger logger,
+        string tenantId,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.ResourceServerKeyRolloverLostRace,
+        Level = LogLevel.Information,
+        Message = "Another writer changed the keys of the resource server '{ResourceServerId}' of the tenant '{TenantId}' first; the rollover pass leaves them to it"
+    )]
+    internal static partial void ResourceServerKeyRolloverLostRace(
+        this ILogger logger,
+        string tenantId,
+        string resourceServerId
+    );
+
+    [LoggerMessage(
         EventId = EventIds.TenantKeyReseedFailed,
         Level = LogLevel.Warning,
         Message = "Re-seeding the tenant '{TenantId}' after a platform settings change failed; it is seeded again when it is next materialized"

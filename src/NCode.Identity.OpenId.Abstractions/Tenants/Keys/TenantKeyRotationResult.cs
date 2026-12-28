@@ -1,0 +1,37 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using JetBrains.Annotations;
+using NCode.Identity.Secrets.Persistence.DataContracts;
+
+namespace NCode.Identity.OpenId.Tenants.Keys;
+
+/// <summary>
+/// The outcome of a rotation of a tenant's key: its status and, for a rotated key, the successor and the rotated key as
+/// the rotation left them.
+/// </summary>
+// See ADR-1556.
+[PublicAPI]
+public sealed class TenantKeyRotationResult
+{
+    /// <summary>
+    /// Gets the outcome of the rotation.
+    /// </summary>
+    public required TenantKeyRotationStatus Status { get; init; }
+
+    /// <summary>
+    /// Gets the generated successor, or <see langword="null"/> when the key was not rotated.
+    /// </summary>
+    public PersistedSecret? Successor { get; init; }
+
+    /// <summary>
+    /// Gets the rotated key as the rotation left it, or <see langword="null"/> when the key was not rotated.
+    /// </summary>
+    public PersistedSecret? Rotated { get; init; }
+
+    /// <summary>
+    /// Gets a sentence that says why the key was not rotated, for a <see cref="TenantKeyRotationStatus.NotRotatable"/>
+    /// or <see cref="TenantKeyRotationStatus.InvalidInstants"/> outcome, or <see langword="null"/> otherwise.
+    /// </summary>
+    public string? Problem { get; init; }
+}

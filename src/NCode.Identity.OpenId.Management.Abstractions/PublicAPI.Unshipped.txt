@@ -1682,3 +1682,15 @@ NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResour
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.TenantMoveOfferResource() -> void
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.ToCell.get -> string!
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.ToCell.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateRemoteSecretRequest.AutomaticRollover.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateRemoteSecretRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateSecretRequest.AutomaticRollover.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateSecretRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.ActivatesWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.ActivatesWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.get -> bool?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RotateTenantKeyRequest() -> void

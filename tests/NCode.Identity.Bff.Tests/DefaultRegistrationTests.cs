@@ -370,5 +370,33 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
         Assert.Equal(["admin", "web"], catalog.Frontends.Select(frontend => frontend.Name));
     }
 
+    [Fact]
+    public void AddBffConfiguration_ReloadWithUnknownKey_KeepsTheOptionsAndTheFrontends()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Bff:Frontends:web:Authority"] = "https://op.example",
+                    ["Bff:Frontends:web:PublicOrigin"] = "https://orders.example",
+                    ["Bff:Frontends:web:ClientId"] = "orders-web",
+                    ["Bff:Frontends:web:ReturnUrls:0"] = "/",
+                }
+            )
+            .Build();
+        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        var provider = BuildProvider();
+        var catalog = provider.GetRequiredService<BffFrontendCatalog>();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<BffOptions>>();
+        var options = monitor.CurrentValue;
+        Assert.Equal(["web"], catalog.Frontends.Select(frontend => frontend.Name));
+
+        configuration["Bff:NoSuchKey"] = "x";
+        configuration.Reload();
+
+        Assert.Same(options, monitor.CurrentValue);
+        Assert.Equal(["web"], catalog.Frontends.Select(frontend => frontend.Name));
+    }
+
     #endregion
 }

@@ -215,13 +215,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   `ConfigureServices(IEndpointGroupBuilder)` that registers its endpoints (`AddEndpoint<T>()`), child groups
   (`AddGroup<T>()`) and the services those endpoints depend on, including `AddMessageFactory<T>()`, through one
   registration surface, because `IEndpointGroupBuilder` is an `IServiceBuilder`. Registering one root group
-  (`AddEndpointGroup<TRoot>()`) registers its whole subtree; the route builder materializes each group with its prefix
-  and filters, maps its endpoints and recurses into its children, and each endpoint family registers its own provider
-  and services once, so no endpoint is listed twice. The management surface is the hierarchy `api` (`/api`) →
-  `api/tenant` (`/tenants/{tenantId}`) → `api/tenant/client` (`/clients/{clientId}`), so tenant-bound families (clients,
-  grants, resource servers, client grants) nest under the tenant and map only their relative sub-routes, and the
-  protocol surface is a single `openid` group
-  ([ADR-1086](docs/decisions/1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md),
+  (`AddEndpointGroup<TRoot>()`) registers its whole subtree, and a group of one type is registered once under its
+  parent; the route builder materializes each group with its prefix and filters, maps its endpoints and recurses into
+  its children, and each endpoint family registers its own provider and services once, so no endpoint is listed twice.
+  The management surface is the hierarchy `api` (`/api`) → `api/tenant` (`/tenants/{tenantId}`) → `api/tenant/client`
+  (`/clients/{clientId}`), so tenant-bound families (clients, grants, resource servers, client grants) nest under the
+  tenant and map only their relative sub-routes, and the protocol surface is a single `openid` group
+  ([#1261](https://github.com/NCodeGroup/Identity/issues/1261),
+  [ADR-1086](docs/decisions/1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md),
   [ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
 
 - **Every package names one capability under the `NCode.Identity` prefix.** Each capability publishes its contracts in
@@ -2845,13 +2846,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   metadata limit an endpoint to frontends ([#396](https://github.com/NCodeGroup/Identity/issues/396),
   [ADR-1442](docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
 
-- **BFF frontends follow their configuration without a restart.** When the `Bff` section reloads, `BffFrontendCatalog`
-  validates the whole candidate set (the options validators, the selection rules, each frontend's client-authentication
-  method, and the checks that `MapBffRemoteApi()` and `MapBffRemoteApis()` add) and only then replaces the frontends,
-  `Bff:Antiforgery` and `Bff:Tokens` at once; an invalid change keeps the last valid set and is logged (events 19011 and
-  19012). The endpoints of `MapBffEndpoints()` and `MapBffRemoteApis()` follow the set with the conventions added to
-  their route group, the endpoint check runs again, and each frontend's security headers and client-credential tokens
-  belong to the frontend as built for the set ([#602](https://github.com/NCodeGroup/Identity/issues/602),
+- **BFF frontends follow their configuration without a restart.** When the `Bff` section reloads, a change that binds
+  strictly and passes the options validators reaches `BffFrontendCatalog`, which validates the whole candidate set (the
+  selection rules, each frontend's client-authentication method, and the checks that `MapBffRemoteApi()` and
+  `MapBffRemoteApis()` add) and only then replaces the frontends, `Bff:Antiforgery` and `Bff:Tokens` at once. An invalid
+  change keeps the last valid options and set and is logged at `Error`, as event 1001 of
+  `NCode.Registration.StrictOptions` when the options don't bind or validate and as event 19012 when the set fails a
+  check; a change that takes effect is logged as event 19011. The endpoints of `MapBffEndpoints()` and
+  `MapBffRemoteApis()` follow the set with the conventions added to their route group, the endpoint check runs again,
+  and each frontend's security headers and client-credential tokens belong to the frontend as built for the set
+  ([#602](https://github.com/NCodeGroup/Identity/issues/602),
+  [#1260](https://github.com/NCodeGroup/Identity/issues/1260),
   [ADR-1442](docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
 
 - **Blazor hosts use the BFF session.** The opt-in `NCode.Identity.Bff.Blazor` package (`AddBffBlazorLibrary`,

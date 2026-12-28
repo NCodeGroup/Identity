@@ -476,7 +476,22 @@ describe('SecretsManager', () => {
       expect(onRotateKey).toHaveBeenCalledTimes(1);
       const [secretId, body] = onRotateKey.mock.calls[0]!;
       expect(secretId).toBe('s-rsa');
-      expect(Math.abs(Date.parse(body.activatesWhen ?? '') - Date.now())).toBeLessThan(60_000);
+      expect(body).toEqual({ handOverNow: true });
+    });
+
+    it('rotates with an empty body when the operator confirms without the compromise option', async () => {
+      const onRotateKey = vi
+        .fn<NonNullable<SecretsManagerProps['onRotateKey']>>()
+        .mockResolvedValue(rsaSecret);
+      await renderManager({ onRotateKey });
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      fireEvent.click(screen.getByTestId('rotate-key-confirm'));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Rotate key' })).not.toBeInTheDocument(),
+      );
+      expect(onRotateKey).toHaveBeenCalledWith('s-rsa', {});
     });
 
     it('discards the rotate-key dialog on cancel without rotating', async () => {

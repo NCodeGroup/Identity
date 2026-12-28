@@ -741,9 +741,11 @@ export type RotateSecretRequest = {
 /**
  * Mirror of `RotateTenantKeyRequest`. `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` adds the successor of a
  * tenant's key: `activatesWhen` is when it takes over, `retiresWhen` when it retires and `automaticRollover` whether it
- * rolls over as itself, each omitted for the tenant's default (ADR-1556).
+ * rolls over as itself, each omitted for the tenant's default (ADR-1556). `handOverNow` hands the key over at the
+ * server's instant.
  */
 export type RotateTenantKeyRequest = {
+  readonly handOverNow?: boolean;
   readonly activatesWhen?: string | null;
   readonly retiresWhen?: string | null;
   readonly automaticRollover?: boolean | null;

@@ -301,9 +301,7 @@ export function SecretsManager({
     setRotateError(undefined);
     try {
       // The successor holds no material to reveal, so the dialog simply closes.
-      await onRotateKey(dialog.secret.secretId, {
-        activatesWhen: handOverNow ? new Date().toISOString() : null,
-      });
+      await onRotateKey(dialog.secret.secretId, handOverNow ? { handOverNow: true } : {});
       setDialog(closed);
     } catch (rotateFailure) {
       setRotateError(apiErrorMessage(rotateFailure as ApiError));

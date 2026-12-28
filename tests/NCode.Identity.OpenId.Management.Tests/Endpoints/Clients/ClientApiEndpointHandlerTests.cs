@@ -3859,6 +3859,38 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateSecretAsync_WhenAutomaticRollover_ReturnsBadRequest()
+    {
+        SetupClientNodeAuthorization(AuthorizationResult.Success());
+        SetupStore();
+        MockClientStore
+            .Setup(x => x.GetOrDefaultAsync(ClientId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateClient("client-ct"))
+            .Verifiable();
+        var request = new CreateSecretRequest
+        {
+            SecretType = SecretTypes.Rsa,
+            KeySizeBits = 2048,
+            Use = "sig",
+            Algorithm = "RS256",
+            ExpiresWhen = DateTimeOffset.UnixEpoch.AddYears(1),
+            AutomaticRollover = true,
+        };
+
+        // Strict mocks: no validator setup, so validating the request would fail the test.
+        var result = await Handler.CreateSecretAsync(
+            CreateHttpContext(authenticated: true),
+            TenantId,
+            ClientId,
+            request,
+            CancellationToken.None
+        );
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateSecretAsync_WhenValidationFails_ReturnsBadRequest()
     {
         SetupSecretCreateValidation();

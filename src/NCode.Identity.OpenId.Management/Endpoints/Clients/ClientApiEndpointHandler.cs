@@ -1801,6 +1801,14 @@ internal class ClientApiEndpointHandler(
         }
 
         var createdWhen = TimeProvider.GetUtcNow();
+        if (request.AutomaticRollover)
+        {
+            return TypedResults.Problem(
+                detail: "A client's secret does not roll over automatically: the client holds its material.",
+                statusCode: StatusCodes.Status400BadRequest
+            );
+        }
+
         var validation = SecretValidator.ValidateCreate(request, createdWhen);
         if (!validation.IsValid)
         {

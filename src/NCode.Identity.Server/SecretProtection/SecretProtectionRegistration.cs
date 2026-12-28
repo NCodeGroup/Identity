@@ -83,7 +83,9 @@ internal static class SecretProtectionRegistration
         var serviceCollection = builder.ServiceCollection;
 
         // ValidateOnStart materializes each options instance as the host starts, so a strict-binding failure stops the
-        // host before it accepts traffic rather than on the first request that reads the option (ADR-1137).
+        // host before it accepts traffic rather than on the first request that reads the option (ADR-1137). NCR0002
+        // advises AddStrictOptions, which binds one section; SecretProtectionOptions composes four subsections.
+#pragma warning disable NCR0002
         serviceCollection
             .AddOptions<SecretProtectionOptions>()
             .Configure(options =>
@@ -95,6 +97,7 @@ internal static class SecretProtectionRegistration
                 remoteKeysSection.BindStrictly(options.RemoteKeys);
             })
             .ValidateOnStart();
+#pragma warning restore NCR0002
 
         serviceCollection.AddOptionsValidator<
             SecretProtectionOptions,

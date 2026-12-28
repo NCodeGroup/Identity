@@ -155,6 +155,31 @@ The `End-to-end` CI check runs `./build/e2e.ps1`: with `-Affected` on a pull req
 Definition of Done never runs the suites, while a bare `dotnet test` runs them and so needs Docker and the built bundles
 ([ADR-1430](docs/decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).
 
+## Documentation site
+
+The documentation site at [identity.ncode.io](https://identity.ncode.io/) is built from the pages in `docs/site/` by the
+[NCodeGroup/docs](https://github.com/NCodeGroup/docs) toolchain, on its product master page, and publishes one section
+at a time
+([ADR-1547](docs/decisions/1547-the-documentation-sites-sections-are-start-guides-concepts-deploy-packages-and-reference-in-that-order.md),
+[ADR-1548](docs/decisions/1548-the-documentation-site-is-served-at-identity-ncode-io.md),
+[ADR-1549](docs/decisions/1549-the-documentation-site-is-published-from-main-from-the-change-that-stands-it-up-and-each-section-joins-with-its-pages.md)).
+The `Documentation site` workflow, [`.github/workflows/docs.yml`](.github/workflows/docs.yml), builds the site on every
+pull request, runs the toolchain's layout check on it and deploys it from `main`. It calls the toolchain at a release's
+commit, and Dependabot moves that pin to each new release.
+
+To build the site on your machine, clone NCodeGroup/docs beside this repository and run `pnpm install --frozen-lockfile`
+there once. Then run the launcher [`build/site.mjs`](build/site.mjs) from this repository's folder or from any worktree
+of it; it finds the toolchain beside the main checkout:
+
+```pwsh
+node build/site.mjs dev                      # serves the site at http://localhost:4321/ and follows edits to its pages
+node build/site.mjs build --out <folder>     # builds the site as CI does, into a folder outside the repository
+node build/site.mjs check --out <folder>     # loads that built site in a browser and runs the layout check
+```
+
+`check` uses the browser that `pnpm run browser` installs in the toolchain's folder, or a Chromium-based browser that
+`--browser <path>` names.
+
 ## Coding standards
 
 **The coding-convention instruction files are the authoritative checklist**, auto-applied by scope: the project
@@ -288,11 +313,11 @@ newest release needs a higher band stays at its newest release on this band, hel
 
 [`.github/dependabot.yml`](.github/dependabot.yml) groups updates per ecosystem (NuGet minor/patch, NuGet majors,
 frontend dev toolchain, frontend production, GitHub Actions, the .NET SDK floor, base images). CI gates them like any
-other change, so a green Dependabot PR can be merged as-is. **Weekly version updates are paused** while the family is
-refactored ahead of its first release (issue [#36](https://github.com/NCodeGroup/Identity/issues/36)): every other
-ecosystem sets `open-pull-requests-limit: 0`. Security updates still arrive as pull requests (one group per ecosystem)
-whenever a published advisory affects a dependency. The docker and dotnet-sdk ecosystems keep their limit of 5 and run
-during the pause: a digest pin and the SDK floor in `global.json` follow their upstream releases
+other change, so a green Dependabot PR can be merged as-is. Version updates arrive weekly, with at most five pull
+requests open per entry, and security updates arrive as pull requests (one group per ecosystem) whenever a published
+advisory affects a dependency. An update that can't land yet is held back by an `ignore` rule whose comment names the
+issue or decision that tracks it. A digest pin and the SDK floor in `global.json` follow their upstream releases through
+the same weekly updates
 ([ADR-1248](docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md),
 [ADR-1493](docs/decisions/1493-global-json-requires-the-newest-net-sdk-release-past-the-cooldown.md)).
 

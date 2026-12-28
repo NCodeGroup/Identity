@@ -560,8 +560,11 @@ We'd rather say what this doesn't do yet:
   opts in to ([Remote Keys](./remote-keys.md)), narrows that for the tenant's signing and encryption keys: the replica
   can ask the KMS to sign or unwrap a content key while it runs but never holds the private key. The rollover of a
   tenant's keys ([Key Rollover](./key-rollover.md)) bounds how long a key it took stays in use.
-- **Backups outlive crypto-shredding.** A backup that still holds a deleted tenant's wrapped master key stays readable
-  with the root key until the backup expires.
+- **Backups outlive crypto-shredding for as long as they are kept.** A backup that still holds a deleted tenant's
+  wrapped master key stays readable with the root key until the backup expires. The hosted platform keeps every backup
+  for at most 14 days, so a deleted tenant stays recoverable from its backups for at most 14 days
+  ([ADR-1557](../decisions/1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)); a self-hosted deployment's
+  bound is the backup retention its operator configures. No rewrap or destruction of the root key reaches a backup.
 - **Azure Key Vault doesn't bind or log the owner context.** Only the key-check value catches a master key presented for
   the wrong owner, and that RSA root isn't quantum-resistant (post-quantum recovery wrap:
   [#178](https://github.com/NCodeGroup/Identity/issues/178)).
@@ -587,6 +590,8 @@ We'd rather say what this doesn't do yet:
   an offline host command rewraps every master key under the configured root and recovery keys
 - [ADR-1414](../decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): a tenant can wrap its
   master keys under a root key it controls; a key wrapper can wrap under a key the caller names
+- [ADR-1557](../decisions/1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md): the hosted platform keeps
+  backups for at most 14 days, so a deleted tenant stays recoverable from them for at most 14 days
 - [ADR-1266](../decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md):
   spans, pooled writers and secure lifetimes
 - [ADR-1050](../decisions/1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md): secret material

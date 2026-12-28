@@ -1,0 +1,62 @@
+---
+title: Quick start
+description: Run the local stack of NCode Identity from a clone of the repository and sign in to the management console.
+---
+
+The local stack runs the reference server, its PostgreSQL database, the management console and the frontend apps on
+your machine, started in order by the .NET Aspire host `hosts/NCode.Identity.OpenId.LocalDev`.
+
+## Before you start
+
+Install these once:
+
+- The .NET SDK that the repository's `global.json` names: 10.0.405, or a later 10.0 SDK.
+- PowerShell 7.6 or later (`pwsh`).
+- Docker or Podman, which runs the PostgreSQL, Valkey and Mailpit containers.
+- Node.js, the release the repository's `.node-version` names. `./.template/Initialize-Nvs.ps1` installs it through nvs.
+
+Then trust the ASP.NET Core development certificate, which every local site serves HTTPS with:
+
+```shell
+dotnet dev-certs https --trust
+```
+
+A GitHub Codespace or the repository's dev container has the SDK, PowerShell, Node.js and pnpm already.
+
+## Run the stack
+
+```shell
+git clone https://github.com/NCodeGroup/Identity.git
+cd Identity
+dotnet tool restore
+./build/frontend-install.ps1
+dotnet run --project hosts/NCode.Identity.OpenId.LocalDev
+```
+
+`./build/frontend-install.ps1` installs the pinned pnpm and the frontend's packages; run it again when they change. The
+Aspire host prints the address of its dashboard, which shows each resource as it starts. Once they are healthy:
+
+| Address | What it is |
+| --- | --- |
+| `https://localhost:5001` | The reference OpenID provider |
+| `https://localhost:5005` | The management console |
+| `https://localhost:5174` | The playground, which runs an authorization code flow with PKCE against the provider |
+| `https://localhost:5175` | The conformance dashboard, which reads a second provider's discovery document |
+
+## Sign in
+
+The first run writes the development credentials to the folder `NCode.Identity/LocalDev` under the local application
+data folder: `%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux and `~/Library/Application Support` on macOS. No
+credential is in the repository. Print the administrator's password:
+
+```shell
+pwsh -c "Get-Content (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'NCode.Identity/LocalDev/admin-password')"
+```
+
+Open `https://localhost:5005`. The console sends you to the provider's sign-in page; sign in as `admin` with that
+password, and the provider sends you back to the console.
+
+## Next
+
+- Read [what NCode Identity is and is not](/start/what-it-is-and-is-not/).
+- Start over with an empty database: stop the stack and run `./build/dev-db-reset.ps1`.

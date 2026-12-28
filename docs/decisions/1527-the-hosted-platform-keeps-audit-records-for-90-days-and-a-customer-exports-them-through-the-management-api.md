@@ -17,7 +17,7 @@ own history. Forces:
 - **Each cell's audit store keeps a record for `OpenId:AuditRecords:Retention`, 90 days by default,** and prunes it in
   batches ([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)).
 - **The records also reach the cell's logs,** whose retention is the Grafana Cloud plan's.
-- **The nightly encrypted dump is kept as 14 daily and 12 monthly copies under Object Lock in compliance mode**
+- **The nightly encrypted dump is kept as 14 daily copies under Object Lock in compliance mode**
   ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
 - **`GET api/tenants/{tenantId}/audit-records` pages a tenant's records by time range, newest first**
   ([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)).
@@ -27,7 +27,7 @@ own history. Forces:
 ## Decision
 
 **The hosted platform keeps each cell's audit records for 90 days in its audit store, for the Grafana Cloud plan's log
-retention in its logs, and for up to 13 months in its encrypted backups; a customer exports its tenants' records through
+retention in its logs, and for up to 14 days in its encrypted backups; a customer exports its tenants' records through
 the management API.**
 
 1. **One retention.** `OpenId:AuditRecords:Retention` stays at its 90-day default in every cell and for every plan. One
@@ -36,8 +36,9 @@ the management API.**
    30 days on Pro
    ([ADR-1525](1525-each-cluster-and-cell-keeps-its-metrics-within-a-series-budget-on-grafana-cloud-free-then-pro.md)).
    They serve the operator, never the customer.
-3. **Backups.** A backup holds the store as it was that night. Object Lock keeps a copy for up to 13 months and nothing
-   can shorten that, so the DPA states it. A restored store prunes what is past retention at its next prune.
+3. **Backups.** A backup holds the store as it was that night. Object Lock keeps a copy for 14 days, the bound on every
+   backup of the hosted platform ([ADR-1557](1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)), and
+   nothing can shorten that, so the DPA states it. A restored store prunes what is past retention at its next prune.
 4. **Export.** A client the customer authorizes for the tenant pages `GET api/tenants/{tenantId}/audit-records` with
    `startTime` and `endTime`, passing each page's `continuationToken` back as `cursor` until a page has none. It runs on
    a schedule shorter than 90 days and deduplicates by `eventId`. The console reads the same lookup.
@@ -61,7 +62,7 @@ the management API.**
 
 ## Consequences
 
-- The DPA states 90 days, the log retention and the backups' 13 months.
+- The DPA states 90 days, the log retention and the backups' 14 days.
 - A customer that needs a longer or searchable history runs the export.
 - A deleted tenant's records expire on schedule.
 

@@ -5,6 +5,9 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 
+# The documentation site's pages are text with LF line endings, as Markdown is.
+*.mdx text eol=lf
+
 # Binary files.
 *.png binary
 *.jpg binary

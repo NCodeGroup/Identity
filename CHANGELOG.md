@@ -5022,13 +5022,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#1165](https://github.com/NCodeGroup/Identity/issues/1165),
   [ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
 
-- **Dependabot raises security updates, and version updates are held.** The `nuget` and `npm` ecosystems in
-  `.github/dependabot.yml` set `open-pull-requests-limit: 0`, GitHub's documented way to hold version updates while
-  keeping their configuration, and `github-actions` allows only the NCode Review pin (issue
-  [#36](https://github.com/NCodeGroup/Identity/issues/36)); the `docker` stream runs, because a digest pin receives its
-  fixes only through it. Dependabot security updates are on for the repository, with one group per ecosystem, so an
-  advisory that affects a dependency produces a fix pull request automatically, and every entry waits a three-day
-  cooldown before it offers a version.
+- **Dependabot raises version and security updates for every ecosystem.** Each entry in `.github/dependabot.yml` keeps
+  up to five version-update pull requests open, grouped per ecosystem, and holds an update back only through an `ignore`
+  rule whose comment names the issue or decision that tracks it. Dependabot security updates are on for the repository,
+  with one group per ecosystem, so an advisory that affects a dependency produces a fix pull request automatically, and
+  every entry waits a three-day cooldown before it offers a version
+  ([#36](https://github.com/NCodeGroup/Identity/issues/36)).
 
 - **Every Microsoft.Extensions, ASP.NET Core and EF Core package is on the target framework's release band.** The family
   resolves them, the Npgsql EF Core provider and the .NET release's System packages at major version 10, one patch,

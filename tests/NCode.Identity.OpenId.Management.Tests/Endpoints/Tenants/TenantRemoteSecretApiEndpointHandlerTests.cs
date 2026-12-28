@@ -365,6 +365,61 @@ public sealed class TenantRemoteSecretApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateRemoteSecretAsync_WhenAutomaticRollover_CreatesTheKeyWithKeyRollover()
+    {
+        SetupAuthorization(Operations.Create, AuthorizationResult.Success());
+        SetupStore();
+        SetupTenant(CreateTenant());
+        SetupValidCreateRemoteValidation();
+        SetupResourceId();
+
+        var secret = CreateRemoteSecret();
+        GenerateRemoteSecretRequest? generateRequest = null;
+        MockSecretGenerator
+            .Setup(x =>
+                x.GenerateRemoteSecretAsync(
+                    It.IsAny<GenerateRemoteSecretRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (GenerateRemoteSecretRequest request, CancellationToken _) =>
+                    generateRequest = request
+            )
+            .ReturnsAsync(secret)
+            .Verifiable();
+        MockTenantStore
+            .Setup(x => x.AddSecretAsync(TenantId, secret, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSave();
+        SetupTenantSecretChangedAudit();
+        SetupTenantChangedAnnouncement();
+
+        var request = new CreateRemoteSecretRequest
+        {
+            RemoteKeyProvider = Provider,
+            SecretType = SecretTypes.Ecc,
+            KeySizeBits = 256,
+            Algorithm = "ES256",
+            ExpiresWhen = DateTimeOffset.UnixEpoch.AddYears(1),
+            AutomaticRollover = true,
+        };
+
+        var result = await CreateHandler()
+            .CreateRemoteSecretAsync(
+                CreateHttpContext(),
+                TenantId,
+                request,
+                CancellationToken.None
+            );
+
+        Assert.IsType<Created<SecretResource>>(result);
+        Assert.NotNull(generateRequest);
+        Assert.Equal(SecretManagers.KeyRollover, generateRequest.ManagedBy);
+    }
+
+    [Fact]
     public async Task CreateRemoteSecretAsync_WhenForbidden_ReturnsForbiddenWithoutReadingTheTenant()
     {
         SetupAuthorization(Operations.Create, AuthorizationResult.Failed());

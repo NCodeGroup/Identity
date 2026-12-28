@@ -499,7 +499,8 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
         {
             SecretType = "symmetric",
             KeySizeBits = 256,
-            Algorithm = "HS256",
+            Curve = "P-256",
+            Algorithm = "ES256",
             ExpiresWhen = CreatedWhen.AddYears(1),
             AutomaticRollover = true,
         };
@@ -508,6 +509,10 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
 
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "automaticRollover applies only to an asymmetric key bound to an algorithm.",
+            error.Detail
+        );
     }
 
     [Fact]
@@ -526,6 +531,10 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
 
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "automaticRollover applies only to an asymmetric key bound to an algorithm.",
+            error.Detail
+        );
     }
 
     [Fact]

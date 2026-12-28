@@ -32,12 +32,11 @@ using NCode.Identity.Server.Recovery;
 // arguments it returns, none for a command, whose own arguments a command-line configuration provider would read as
 // configuration. 'secret-protection rewrap|rewrap-recovery' rewraps the master keys (ADR-1408), 'setup' creates the
 // root administrator of an uninitialized instance from the 'Setup:Root' configuration (ADR-1512),
-// 'revoke-management-key
-// <kid>' refuses a management key in a workload cell, 'recover-admin' creates or restores the control-plane cell's
-// administrator from the 'Recovery:Admin' configuration and 'recover-sign-in' repairs a sign-in that a setting blocks,
-// each exiting without serving, for a one-off Job that runs this image. 'directory-client-jwks [--key-ring <name>]'
-// writes a key ring's public JWK Set to standard output (ADR-1536); it needs only a key ring, so it runs in a host of
-// its own, before the deployment's settings exist, and is dispatched first.
+// 'revoke-management-key <kid>' refuses a management key in a workload cell, 'recover-admin' creates or restores the
+// control-plane cell's administrator from the 'Recovery:Admin' configuration and 'recover-sign-in' repairs a sign-in
+// that a setting blocks, each exiting without serving, for a one-off Job that runs this image. 'directory-client-jwks
+// [--key-ring <name>]' writes a key ring's public JWK Set to standard output (ADR-1536); it needs only a key ring, so
+// it runs in a host of its own, before the deployment's settings exist, and is dispatched first.
 if (DirectoryClientJwksCommandLine.Parse(args) is not null)
 {
     return await DirectoryClientJwksCommandLine.RunStandaloneAsync(

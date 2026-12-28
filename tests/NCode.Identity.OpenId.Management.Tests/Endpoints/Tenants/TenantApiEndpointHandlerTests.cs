@@ -36,6 +36,7 @@ using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.OpenId.Tenants.Keys;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
@@ -687,18 +688,26 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         );
     }
 
-    private HttpContext CreateHttpContext(bool authenticated)
+    private HttpContext CreateHttpContext(
+        bool authenticated,
+        ITenantKeyRotator? tenantKeyRotator = null
+    )
     {
         var identity = authenticated
             ? new ClaimsIdentity(authenticationType: "test")
             : new ClaimsIdentity();
+        var services = new ServiceCollection()
+            .AddSingleton(MockTenantProvisioner.Object)
+            .AddSingleton(MockMediator.Object);
+        if (tenantKeyRotator is not null)
+        {
+            services.AddSingleton(tenantKeyRotator);
+        }
+
         var httpContext = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(identity),
-            RequestServices = new ServiceCollection()
-                .AddSingleton(MockTenantProvisioner.Object)
-                .AddSingleton(MockMediator.Object)
-                .BuildServiceProvider(),
+            RequestServices = services.BuildServiceProvider(),
         };
         // The management caller gate publishes the context in the pipeline; emulate it for direct handler calls.
         httpContext.Features.Set<IOpenIdContextFeature>(
@@ -2489,6 +2498,229 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(92), generateRequest.RetiresWhen);
         Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(99), generateRequest.ExpiresWhen);
     }
+
+    [Fact]
+    public async Task CreateSecretAsync_WhenAutomaticRollover_StoresTheKeyWithKeyRollover()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupSecretCreateValidation();
+        SetupTenantSecretChangedAudit();
+        SetupStore();
+        MockTenantStore
+            .Setup(x => x.GetOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateTenant("tenant-ct"))
+            .Verifiable();
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupResourceId();
+
+        var protector = SetupCreateSecretProtector();
+        var generated = CreatePersistedSecret();
+        GenerateSecretRequest? generateRequest = null;
+        MockSecretGenerator
+            .Setup(x => x.GenerateSecret(protector, It.IsAny<GenerateSecretRequest>()))
+            .Callback(
+                (ISecretProtector _, GenerateSecretRequest request) => generateRequest = request
+            )
+            .Returns(new GeneratedSecret { Secret = generated, SecretMaterial = null })
+            .Verifiable();
+        MockTenantStore
+            .Setup(x => x.AddSecretAsync(TenantId, generated, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var request = new CreateSecretRequest
+        {
+            SecretType = SecretTypes.Rsa,
+            KeySizeBits = 2048,
+            Use = "sig",
+            Algorithm = "RS256",
+            ExpiresWhen = DateTimeOffset.UnixEpoch.AddDays(99),
+            AutomaticRollover = true,
+        };
+
+        var result = await Handler.CreateSecretAsync(
+            CreateHttpContext(authenticated: true),
+            TenantId,
+            request,
+            CancellationToken.None
+        );
+
+        Assert.IsType<Created<SecretResource>>(result);
+        Assert.NotNull(generateRequest);
+        Assert.Equal(SecretManagers.KeyRollover, generateRequest.ManagedBy);
+    }
+
+    #region RotateSecretAsync Tests
+
+    private static RotateTenantKeyRequest CreateRotateRequest() => new();
+
+    private static TenantKeyRotationResult CreateRotatedResult() =>
+        new()
+        {
+            Status = TenantKeyRotationStatus.Rotated,
+            Successor = CreatePersistedSecret("secret-2", "successor-ct"),
+            Rotated = CreatePersistedSecret("secret-1", "rotated-ct"),
+        };
+
+    private static void SetupRotation(
+        Mock<ITenantKeyRotator> rotator,
+        TenantKeyRotationResult result,
+        string expectedToken = "secret-ct"
+    ) =>
+        rotator
+            .Setup(x =>
+                x.RotateAsync(
+                    It.Is<TenantKeyRotationRequest>(r =>
+                        r.TenantId == TenantId
+                        && r.SecretId == "secret-1"
+                        && r.ConcurrencyToken == expectedToken
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+
+    private void SetupRotatableSecret()
+    {
+        SetupStore();
+        MockTenantStore
+            .Setup(x =>
+                x.GetSecretOrDefaultAsync(TenantId, "secret-1", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(CreatePersistedSecret())
+            .Verifiable();
+        SetupAuthorization(AuthorizationResult.Success());
+    }
+
+    private async ValueTask<IResult> RotateAsync(
+        Mock<ITenantKeyRotator> rotator,
+        string? ifMatch,
+        CancellationToken cancellationToken
+    ) =>
+        await Handler.RotateSecretAsync(
+            CreateHttpContext(authenticated: true, rotator.Object),
+            TenantId,
+            "secret-1",
+            CreateRotateRequest(),
+            ifMatch,
+            cancellationToken
+        );
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenRotated_ReturnsCreatedWithTheSuccessor()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupTenantSecretChangedAudit();
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(rotator, CreateRotatedResult());
+        var httpContext = CreateHttpContext(authenticated: true, rotator.Object);
+
+        var result = await Handler.RotateSecretAsync(
+            httpContext,
+            TenantId,
+            "secret-1",
+            CreateRotateRequest(),
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        var created = Assert.IsType<Created<SecretResource>>(result);
+        Assert.Equal("secret-2", created.Value?.SecretId);
+        Assert.Equal($"/tenants/{TenantId}/secrets/secret-2", created.Location);
+        Assert.Equal("\"successor-ct\"", httpContext.Response.Headers.ETag);
+        VerifyTenantChanged(settingsChanged: false);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheSecretIsMissing_ReturnsNotFound()
+    {
+        SetupStore();
+        MockTenantStore
+            .Setup(x =>
+                x.GetSecretOrDefaultAsync(TenantId, "secret-1", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((PersistedSecret?)null)
+            .Verifiable();
+        SetupAuthorization(AuthorizationResult.Success());
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenIfMatchDiffers_ReturnsPreconditionFailed()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+
+        var result = await RotateAsync(rotator, "stale", CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenFenced_ReturnsConflict()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatus.Fenced }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenNotRotatable_ReturnsBadRequest()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult
+            {
+                Status = TenantKeyRotationStatus.NotRotatable,
+                Problem = "Only an asymmetric key rotates.",
+            }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal("Only an asymmetric key rotates.", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheRotatorLosesTheRace_ReturnsPreconditionFailed()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatus.Conflict }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
+    }
+
+    #endregion
 
     [Fact]
     public async Task ImportSecretAsync_WhenTheRequestNamesALifecycle_ImportsTheKeyWithIt()

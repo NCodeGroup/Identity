@@ -4,12 +4,12 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 
@@ -31,9 +31,10 @@ internal static class TestOpenIdDbContextSetup
         );
         serviceCollection.AddSingleton<IPageCursorProtector>(TestPageCursorProtector.Instance);
         serviceCollection.AddEntityFrameworkCorePersistence<OpenIdDbContext>();
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IOpenIdModelContributor, LocalAccountModelContributor>()
-        );
+        serviceCollection.TryAddEnumerableSingleton<
+            IOpenIdModelContributor,
+            LocalAccountModelContributor
+        >();
         serviceCollection.AddSingleton<TestAmbientTenantAccessor>();
         serviceCollection.AddSingleton<IAmbientTenantAccessor>(serviceProvider =>
             serviceProvider.GetRequiredService<TestAmbientTenantAccessor>()

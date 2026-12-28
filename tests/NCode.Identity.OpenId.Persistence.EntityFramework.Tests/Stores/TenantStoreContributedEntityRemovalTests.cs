@@ -5,10 +5,10 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Entities;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
@@ -30,9 +30,10 @@ public sealed class TenantStoreContributedEntityRemovalTests : IAsyncLifetime
         Connection.Open();
 
         var serviceCollection = new ServiceCollection();
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IOpenIdModelContributor, TestTenantNoteModelContributor>()
-        );
+        serviceCollection.TryAddEnumerableSingleton<
+            IOpenIdModelContributor,
+            TestTenantNoteModelContributor
+        >();
         serviceCollection.AddTestOpenIdDbContext(options =>
             options.UseSqlite(Connection).EnableServiceProviderCaching(false)
         );

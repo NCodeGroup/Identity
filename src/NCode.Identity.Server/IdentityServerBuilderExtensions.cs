@@ -193,6 +193,9 @@ public static class IdentityServerBuilderExtensions
 
             // ValidateOnStart materializes each options instance as the host starts, so a strict-binding failure stops
             // the host before it accepts traffic rather than on the first request that reads the option (ADR-1137).
+            // NCR0002 advises AddStrictOptions, which binds one section; OpenIdOptions composes three subsections, so
+            // the suppression stays while it does (ADR-1127 decision 9).
+#pragma warning disable NCR0002
             serviceCollection
                 .AddOptions<OpenIdOptions>()
                 .Configure(options =>
@@ -207,6 +210,7 @@ public static class IdentityServerBuilderExtensions
                     options.Platform.Settings ??= platformSettingsSection;
                 })
                 .ValidateOnStart();
+#pragma warning restore NCR0002
 
             serviceCollection.AddStrictOptions<TenantResolutionOptions>(tenantResolutionSection);
 

@@ -13,6 +13,7 @@ using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Protection;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework;
 
@@ -33,15 +34,14 @@ internal static class TestOpenIdDbContextSetup
             new SequentialSurrogateKeyGenerator()
         );
         serviceCollection.AddSingleton<IPageCursorProtector>(TestPageCursorProtector.Instance);
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IOpenIdModelContributor, CoreModelContributor>()
-        );
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<
-                IOpenIdSaveChangesInterceptor,
-                ReplicatedDocumentOutboxInterceptor
-            >()
-        );
+        serviceCollection.TryAddEnumerableSingleton<
+            IOpenIdModelContributor,
+            CoreModelContributor
+        >();
+        serviceCollection.TryAddEnumerableSingleton<
+            IOpenIdSaveChangesInterceptor,
+            ReplicatedDocumentOutboxInterceptor
+        >();
         serviceCollection.TryAddSingleton<IDirectoryOutboxPolicy, NoOpDirectoryOutboxPolicy>();
         serviceCollection.TryAddSingleton<IDirectoryOutboxNotifier, NoOpDirectoryOutboxNotifier>();
         serviceCollection.AddPersistedPayloadSerializer();

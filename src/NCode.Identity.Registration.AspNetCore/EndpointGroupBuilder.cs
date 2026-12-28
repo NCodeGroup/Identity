@@ -3,7 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.Registration.AspNetCore;
@@ -31,8 +30,7 @@ internal sealed class EndpointGroupBuilder(IServiceBuilder serviceBuilder, strin
     >()
         where T : class, IEndpointProvider
     {
-        var descriptor = ServiceDescriptor.KeyedSingleton<IEndpointProvider, T>(groupName);
-        ServiceCollection.TryAddEnumerable(descriptor);
+        ServiceCollection.TryAddEnumerableKeyedSingleton<IEndpointProvider, T>(groupName);
     }
 
     /// <inheritdoc />
@@ -41,9 +39,11 @@ internal sealed class EndpointGroupBuilder(IServiceBuilder serviceBuilder, strin
     >()
         where T : class, IEndpointGroup, new()
     {
+        if (EndpointGroupRegistrations.IsRegistered<T>(ServiceCollection, groupName))
+            return;
+
         var child = new T();
-        var descriptor = ServiceDescriptor.KeyedSingleton<IEndpointGroup>(groupName, child);
-        ServiceCollection.TryAddEnumerable(descriptor);
+        ServiceCollection.AddKeyedSingleton<IEndpointGroup>(groupName, child);
         var childBuilder = new EndpointGroupBuilder(serviceBuilder, child.Name);
         child.ConfigureServices(childBuilder);
     }

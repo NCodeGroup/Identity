@@ -47,6 +47,10 @@ public static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
+            // NCR0002 advises AddStrictOptions, which binds the section onto the options as they are; these options
+            // empty a configured list before the bind, so the suppression stays while they do (ADR-1127 decision 9),
+            // and ValidateOnStart binds them as the host starts.
+#pragma warning disable NCR0002
             serviceCollection
                 .AddOptions<AzureKeyVaultKeyWrapperOptions>()
                 .Configure(options =>
@@ -71,6 +75,7 @@ public static class DefaultRegistration
                     section.BindStrictly(options);
                 })
                 .ValidateOnStart();
+#pragma warning restore NCR0002
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<

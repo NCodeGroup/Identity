@@ -14,6 +14,7 @@ using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.JsonWebKeys;
+using NCode.Registration;
 using NCode.Secrets;
 using NCode.Secrets.AwsKms;
 using NCode.Secrets.AwsKms.Facades;
@@ -77,8 +78,7 @@ public class DefaultRegistrationTests : BaseTests
         var clientFactory = CreateStrictMock<IAwsKmsKeyAccessClientFactory>();
         var configuration = CreateConfiguration(
             ("SecretProtection:RootKeyProvider", KeyWrapperNames.AwsKms),
-            ("SecretProtection:OwnerRootKeys:Providers:0", KeyWrapperNames.AwsKms),
-            ("SecretProtection:RootKeyProviders:AwsKms:KeyArn", KeyArn)
+            ("SecretProtection:OwnerRootKeys:Providers:0", KeyWrapperNames.AwsKms)
         );
         var serviceCollection = AddAwsKms(configuration, clientFactory.Object);
 
@@ -88,11 +88,11 @@ public class DefaultRegistrationTests : BaseTests
         serviceCollection.AddSingleton(CreateStrictMock<IJoseSerializer>().Object);
         serviceCollection.AddSingleton(CreateStrictMock<IJsonWebKeyProjectionCatalog>().Object);
         serviceCollection.AddSingleton(CreateStrictMock<IAlgorithmCollectionProvider>().Object);
-        serviceCollection
-            .AddOptions<SecretProtectionOptions>()
-            .Configure(options =>
-                configuration.GetSection(SecretProtectionOptions.DefaultSectionName).Bind(options)
-            );
+        // The configuration holds only the two settings the test asserts, so one strict binding takes the whole
+        // section, which the server's AddSecretProtection binds beside the root key providers' own sections.
+        serviceCollection.AddStrictOptions<SecretProtectionOptions>(
+            configuration.GetSection(SecretProtectionOptions.DefaultSectionName)
+        );
 
         await using var provider = serviceCollection.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }

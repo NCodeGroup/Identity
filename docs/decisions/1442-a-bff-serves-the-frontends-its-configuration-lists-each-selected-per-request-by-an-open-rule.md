@@ -96,10 +96,14 @@ effect only when the whole set is valid.**
    the strict defaults of `BffSecurityHeadersOptions` for a request that selects no frontend. `/bff/jwks` publishes the
    keys of the request's frontend.
 10. **The set follows the configuration.** `BffFrontendCatalog` holds one immutable `BffFrontendSet` (the validated
-    `BffOptions` and the frontends built from them). `AddBffConfiguration` registers the section's
-    `IOptionsChangeTokenSource<BffOptions>`; when its change tokens fire, the catalog creates a candidate through
-    `IOptionsFactory<BffOptions>` (strict binding and every `IValidateOptions<BffOptions>`), builds the frontends (each
-    selection rule must be registered), runs every `IBffFrontendSetCheck` and replaces the set atomically, logging the
+    `BffOptions` and the frontends built from them). `AddBffConfiguration` registers `BffOptions` with
+    `AddStrictOptions`, whose change token fires only for a reload that binds strictly and passes every
+    `IValidateOptions<BffOptions>`; any other reload is logged at `Error` as event 1001 of the
+    `NCode.Registration.StrictOptions` category, and the options and the set keep their values, as every options type
+    the family binds from one section does
+    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
+    When the token fires, the catalog creates a candidate through `IOptionsFactory<BffOptions>`, builds the frontends
+    (each selection rule must be registered), runs every `IBffFrontendSetCheck` and replaces the set atomically, logging
     event 19011. A candidate that fails never takes effect: the catalog keeps the last valid set and logs every failure
     at `Error` as event 19012. `BffStartupCheck` builds the first set the same way when the host starts, and a failure
     stops the host.

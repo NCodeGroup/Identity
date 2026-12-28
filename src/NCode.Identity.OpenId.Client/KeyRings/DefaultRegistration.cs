@@ -69,6 +69,10 @@ public static class DefaultRegistration
                     registeredInCode.Add(name);
             }
 
+            // NCR0002 advises AddStrictOptions, which binds a whole section to the options; these options bind the
+            // section into KeyRings beside values the section doesn't hold, so the suppression stays while they do
+            // (ADR-1127 decision 9), and ValidateOnStart binds them as the host starts.
+#pragma warning disable NCR0002
             serviceCollection
                 .AddOptions<ClientKeyRingsOptions>()
                 .Configure(options =>
@@ -78,6 +82,7 @@ public static class DefaultRegistration
                     options.RegisteredInCode.UnionWith(registeredInCode);
                 })
                 .ValidateOnStart();
+#pragma warning restore NCR0002
             serviceCollection.AddOptionsValidator<
                 ClientKeyRingsOptions,
                 ClientKeyRingsOptionsValidator

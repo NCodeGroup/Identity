@@ -942,15 +942,17 @@ matches requests. A rule takes no constructor dependencies: options validation r
   same `PublicOrigin` and `PathPrefix`, because each frontend needs its own callback.
 - **Ambiguity.** Frontends of different rules can still select one request, such as a host-selected and a path-selected
   frontend. That request fails closed with `InvalidOperationException` (`500`) instead of picking one.
-- **Reload.** The frontends follow the `Bff` section. When its configuration source reloads, `BffFrontendCatalog` builds
-  the whole candidate set (the options validators, the selection rules, each frontend's client-authentication method and
-  key rings, and the checks that `MapBffRemoteApi()` and `MapBffRemoteApis()` add) and replaces the frontends,
-  `Antiforgery` and `Tokens` at once only when it passes. An invalid change keeps the last valid set and is logged at
-  `Error` (event 19012). The endpoints of `MapBffEndpoints()` and `MapBffRemoteApis()` follow the set, with the
-  conventions added to their route group, and the endpoint check runs again. A source that never reloads, such as
-  options configured in code, fixes the frontends for the host's life. `KeyRings` entries are registered when
-  `AddIdentityBff` is called and load when the host starts, and a change does not re-read them, so a frontend added by a
-  change must name a key ring that the host already has, or the change is refused
+- **Reload.** The frontends follow the `Bff` section. When its configuration source reloads, `AddStrictOptions` binds
+  the section and runs the options validators, and a change that fails them is logged at `Error` (event 1001 of
+  `NCode.Registration.StrictOptions`) and never reaches the frontends. `BffFrontendCatalog` then builds the whole
+  candidate set (the selection rules, each frontend's client-authentication method and key rings, and the checks that
+  `MapBffRemoteApi()` and `MapBffRemoteApis()` add) and replaces the frontends, `Antiforgery` and `Tokens` at once only
+  when it passes; a set that fails is logged at `Error` (event 19012) and the last valid set stays. The endpoints of
+  `MapBffEndpoints()` and `MapBffRemoteApis()` follow the set, with the conventions added to their route group, and the
+  endpoint check runs again. A source that never reloads, such as options configured in code, fixes the frontends for
+  the host's life. `KeyRings` entries are registered when `AddIdentityBff` is called and load when the host starts, and
+  a change does not re-read them, so a frontend added by a change must name a key ring that the host already has, or the
+  change is refused
   ([ADR-1442](decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md),
   [ADR-1439](decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md),
   [ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).

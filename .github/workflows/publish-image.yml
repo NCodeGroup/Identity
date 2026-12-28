@@ -523,7 +523,7 @@ jobs:
           gh attestation verify "oci://$($env:IMAGE)@$($env:DIGEST)" --repo $env:GH_REPO --predicate-type https://spdx.dev/Document/v2.3
           "sbom-attested=$(if ($LASTEXITCODE) { 'false' } else { 'true' })" >> $env:GITHUB_OUTPUT
           exit 0
-      - uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.sbom.outputs.sbom-attested != 'true'
         with:
           subject-name: ${{ matrix.image }}
@@ -533,7 +533,7 @@ jobs:
           create-storage-record: false
       # The index gets each platform's SBOM, so a consumer verifies the version's tag; a rerun may add a duplicate,
       # which verifies the same.
-      - uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ matrix.image }}
           subject-digest: ${{ env.INDEX_DIGEST }}

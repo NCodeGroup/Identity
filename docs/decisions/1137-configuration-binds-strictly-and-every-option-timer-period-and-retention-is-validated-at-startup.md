@@ -46,10 +46,13 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
    that names the section, the options type and the key. An options type bound from one section is registered with
    `AddStrictOptions`, which binds it this way, validates it as the host starts and follows the section's reloads: a
    reload reaches `IOptionsMonitor<T>` only once it binds and passes every validator, and any other reload is logged at
-   `Error` while the options keep their values. An options type composed from several sections, such as `OpenIdOptions`
-   and `SecretProtectionOptions`, binds each with `BindStrictly` in one `Configure` followed by `ValidateOnStart`.
-   `NCode.Registration.Analyzers` fails the build on a `Bind` call (`NCR0001`) and on any other `Configure` that calls
-   `BindStrictly` (`NCR0002`)
+   `Error` while the options keep their values. An options type that one `AddStrictOptions` call can't bind as it is
+   binds with `BindStrictly` in one `Configure` followed by `ValidateOnStart`: one composed from several sections, such
+   as `OpenIdOptions` and `SecretProtectionOptions`, binds each of them there, and one whose registration changes the
+   options around the bind, such as `AzureKeyVaultKeyWrapperOptions`, which empties a configured list before it, and
+   `ClientKeyRingsOptions`, which binds its section into `KeyRings` beside values the section doesn't hold, binds its
+   section there. `NCode.Registration.Analyzers` fails the build on a `Bind` call (`NCR0001`) and on any other
+   `Configure` that calls `BindStrictly` (`NCR0002`)
    ([ADR-1127](1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md)).
 2. **Every section a package binds is covered.** Strict binding covers the OpenID section and every other section a
    package binds, among them `BootstrapAdmin`, `Frontend` (`FrontendBootstrapOptions`), `ConformanceSeed`,

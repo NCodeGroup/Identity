@@ -74,8 +74,10 @@ binds the projects that ship.**
    as `TryAddEnumerableKeyedSingleton<TService, TImplementation>(key)`, since `NCID0006` hoists a hand-built descriptor
    into a local, where `NCR0003` and `NCR0004` can't see it
    ([ADR-1522](1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md)).
-   An options type composed from several sections suppresses `NCR0002` at its one registration, with a tight
-   `#pragma warning disable` and `restore` pair and its reason
+   An options type that one `AddStrictOptions` call can't bind as it is suppresses `NCR0002` at its one registration,
+   with a tight `#pragma warning disable` and `restore` pair and its reason: one composed from several sections, or one
+   whose registration changes the options around the bind, such as by emptying a configured list before it or by binding
+   the section into one of the options' properties beside values the section doesn't hold
    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
 
 ## Options considered

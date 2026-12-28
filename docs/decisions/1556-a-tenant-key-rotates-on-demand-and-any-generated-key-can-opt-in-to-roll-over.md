@@ -35,8 +35,10 @@ and the background pass then generates its successors as it does a provisioned k
 1. **The rotation route.** `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` takes a `RotateTenantKeyRequest` and
    answers `201` with the successor's `SecretResource`.
    - `activatesWhen` is the hand-over, when the successor starts to sign or encrypt and the rotated key stops: the
-     request's instant, never earlier than now, or now plus the tenant's `tenant_key_activation_delay` when it is
-     omitted. An instant of now answers a compromise.
+     request's instant, never earlier than now less the tenant's clock skew, an instant within it taken as now, or now
+     plus the tenant's `tenant_key_activation_delay` when it is omitted.
+   - `handOverNow` hands over at the server's own instant, which no client clock can make late, and excludes
+     `activatesWhen`; it answers a compromise.
    - `retiresWhen` is the successor's retirement: later than `activatesWhen`, or `activatesWhen` plus the tenant's
      `tenant_key_lifetime` when it is omitted. The successor expires at its retirement plus the retirement grace.
    - `automaticRollover` picks the successor's manager: omitted keeps the rotated key's, `true` opts the successor in to
@@ -52,13 +54,16 @@ and the background pass then generates its successors as it does a provisioned k
    algorithm and not yet retired; an imported key, a bound key management service key, a shared secret and a key bound
    to no algorithm answer `400`, because the server cannot generate their holder's successor. The route needs `Create`
    and `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and
-   `412` when another change to the tenant's keys wins the race. The rotation is recorded as the successor's creation
-   and an update of the rotated key and of each pending key it retired. To retire a compromised key's tokens at once, an
-   operator rotates it with `activatesWhen` now and then deletes it.
+   `412` when another change to the tenant's keys wins the race, a lost race the shared filter answers. The rotation is
+   recorded as the successor's creation and an update of the rotated key and of each pending key it retired. To retire a
+   compromised key's tokens at once, an operator rotates it with `handOverNow` and then deletes it.
 5. **A generated key opts in to roll over as itself.** `automaticRollover: true` on `CreateSecretRequest`, for a
    tenant's or a resource server's key, and on `CreateRemoteSecretRequest`, for a tenant's key in a key management
    service, stores the key with `managedBy` `key_rollover` (`SecretManagers.KeyRollover`). Only an asymmetric key bound
-   to an algorithm opts in; a client's secret never does, because the client holds its material.
+   to an algorithm and a use opts in. Every owner's create route takes the one `CreateSecretRequest`, as the console
+   addresses every owner's secrets through one contract
+   ([ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md));
+   a client's route refuses `automaticRollover` with `400`, since the client holds its material.
 6. **A key that rolls over as itself.** The planner of
    [ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md) treats the keys
    like one another, of one type, size, curve, algorithm, use and custody, as one chain: while the chain's last key
@@ -86,6 +91,8 @@ and the background pass then generates its successors as it does a provisioned k
   the operator picks, and changing the manager of a key mid-life lets its chain start or end without a hand-over.
 - **Reveal a resource server's successor to the resource server.** Rejected: a generated key's material is revealed
   once, in the response that creates it, and a background pass answers no one.
+- **A create request of its own for the owners that opt in.** Rejected: it splits the one create contract every owner's
+  route takes, and the client route's refusal states the one owner that cannot honor the field.
 - **Chosen: the decision above.** Rotation and opt-in reuse the rollover's planner, generator and audit trail, and one
   key of a kind signs at every instant.
 

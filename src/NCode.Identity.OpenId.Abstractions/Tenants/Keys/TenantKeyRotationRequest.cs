@@ -37,8 +37,7 @@ public sealed class TenantKeyRotationRequest
 
     /// <summary>
     /// Gets a value indicating whether the successor takes over at once, at the server's own instant, as a compromise
-    /// answer needs. It names no instant, so no client clock can make it late; it excludes
-    /// <see cref="ActivatesWhen"/>.
+    /// answer needs. It names no instant, so no client clock can make it late; it excludes <see cref="ActivatesWhen"/>.
     /// </summary>
     public bool HandOverNow { get; init; }
 

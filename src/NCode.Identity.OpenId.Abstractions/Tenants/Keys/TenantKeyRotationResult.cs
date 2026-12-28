@@ -37,8 +37,9 @@ public sealed class TenantKeyRotationResult
     public IReadOnlyList<PersistedSecret> Retired { get; init; } = [];
 
     /// <summary>
-    /// Gets a sentence that says why the key was not rotated, for a <see cref="TenantKeyRotationStatuses.NotRotatable"/>
-    /// or <see cref="TenantKeyRotationStatuses.InvalidInstants"/> outcome, or <see langword="null"/> otherwise.
+    /// Gets a sentence that says why the key was not rotated, for a
+    /// <see cref="TenantKeyRotationStatuses.NotRotatable"/> or <see cref="TenantKeyRotationStatuses.InvalidInstants"/>
+    /// outcome, or <see langword="null"/> otherwise.
     /// </summary>
     public string? Problem { get; init; }
 }

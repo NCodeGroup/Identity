@@ -155,23 +155,26 @@ or a resource server can roll over on its own, as a provisioned key does.
 
 - **Rotating a key.** `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` takes a `RotateTenantKeyRequest` and
   answers `201` with the successor's `SecretResource`. `activatesWhen` is the hand-over, now or later, and defaults to
-  now plus `tenant_key_activation_delay`; `retiresWhen` is the successor's retirement, after the hand-over, and defaults
-  to the hand-over plus `tenant_key_lifetime`; `automaticRollover` picks the successor's manager: omitted keeps the
-  rotated key's, `true` opts the successor in and `false` leaves it the operator's. The successor has the rotated key's
-  type, size, curve, algorithm, use and custody, and expires at its retirement plus the grace. The rotated key retires
-  at the hand-over and expires at the hand-over plus the grace, never later than its own expiry, and the published keys
-  like it that would activate later retire at once, so one key of its kind signs. Only an asymmetric key the server
-  generated, bound to an algorithm and not yet retired, rotates; any other answers `400`. The route needs `Create` and
-  `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and `412`
-  when another change wins the race. The rotation is recorded as the successor's `tenant.secret` creation and an update
-  of the rotated key and of each pending key it retired, with the `administrator` actor. The console's Secrets tab
-  rotates a tenant's key, at once to answer a compromise, and its create form offers the opt-in for an asymmetric key.
-- **Answering a compromise.** Rotate the key with `activatesWhen` now, so its successor signs at once, then delete it,
+  now plus `tenant_key_activation_delay`. `handOverNow: true` hands over at the server's own instant, and an
+  `activatesWhen` within the tenant's clock skew before the server's instant is taken as now. `retiresWhen` is the
+  successor's retirement, after the hand-over, and defaults to the hand-over plus `tenant_key_lifetime`;
+  `automaticRollover` picks the successor's manager: omitted keeps the rotated key's, `true` opts the successor in and
+  `false` leaves it the operator's. The successor has the rotated key's type, size, curve, algorithm, use and custody,
+  and expires at its retirement plus the grace. The rotated key retires at the hand-over and expires at the hand-over
+  plus the grace, never later than its own expiry, and the published keys like it that would activate later retire at
+  once, so one key of its kind signs. Only an asymmetric key the server generated, bound to an algorithm and not yet
+  retired, rotates; any other answers `400`. The route needs `Create` and `Update` authority at the tenant, honors
+  `If-Match`, answers `409` while a move fences the tenant's keys and `412` when another change wins the race. The
+  rotation is recorded as the successor's `tenant.secret` creation and an update of the rotated key and of each pending
+  key it retired, with the `administrator` actor. The console's Secrets tab rotates a tenant's key, at once to answer a
+  compromise, and its create form offers the opt-in for an asymmetric key.
+- **Answering a compromise.** Rotate the key with `handOverNow: true`, so its successor signs at once, then delete it,
   so it neither verifies nor decrypts.
 - **Opting a key in.** `automaticRollover: true` on `CreateSecretRequest`, for a tenant's or a resource server's key, or
   on `CreateRemoteSecretRequest`, for a tenant's key in a key management service, stores the key with `managedBy`
-  `key_rollover`. Only an asymmetric key bound to an algorithm opts in, and a client's secret never does. A live key
-  opts in by a rotation with `automaticRollover` `true`, and opts out by one with `false`.
+  `key_rollover`. Only an asymmetric key bound to an algorithm and a use opts in, and a client's secret never does. A
+  rotation's `automaticRollover` sets only its successor's manager: `true` opts the successor in and `false` leaves it
+  the operator's, while the rotated key keeps its own and retires at the hand-over.
 - **A key that rolls over as itself.** The planner keeps a chain of keys like one another: while its last key retires
   within the activation delay plus the pass interval, a successor like it is generated, published now and activating at
   that retirement; its expiry moves with a raised grace, and it leaves the store once it has expired. It is never

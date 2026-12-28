@@ -185,8 +185,9 @@ internal sealed class DefaultTenantKeyRotator(
         catch
         {
             // The successor's key exists in its key management service before the save, and a save that does not commit
-            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is rethrown, a lost race included, so the
-            // route group's StoreConcurrencyEndpointFilter answers it with its 412.
+            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is
+            // rethrown, a lost race included, so the route group's StoreConcurrencyEndpointFilter answers it with its
+            // 412.
             var generated = new List<PersistedSecret>();
             foreach (var candidate in result.Secrets)
             {

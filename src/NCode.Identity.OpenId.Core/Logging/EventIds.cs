@@ -186,7 +186,7 @@ internal static class EventIds
     public const int ChangeNotificationHandlerFailed = Base + 60;
 
     /// <summary>
-    /// Identifies the warning that the rollover pass failed to roll over the keys of a tenant's resource servers.
+    /// Identifies the warning that the rollover pass failed to roll over the keys of a resource server.
     /// </summary>
     public const int ResourceServerKeyRolloverFailed = Base + 61;
 
@@ -194,4 +194,9 @@ internal static class EventIds
     /// Identifies the debug message that another writer changed a resource server's keys before the rollover pass.
     /// </summary>
     public const int ResourceServerKeyRolloverLostRace = Base + 62;
+
+    /// <summary>
+    /// Identifies the warning that the rollover pass failed to read the resource servers of a tenant.
+    /// </summary>
+    public const int ResourceServerListingFailed = Base + 63;
 }

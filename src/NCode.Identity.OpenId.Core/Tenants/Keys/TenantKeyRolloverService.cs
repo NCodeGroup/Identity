@@ -70,6 +70,10 @@ internal sealed class TenantKeyRolloverService(
     // The tenants are read in pages, so the pass never holds every tenant's settings at once.
     private const int TenantPageSize = 100;
     private const int TeamPageSize = 100;
+
+    /// <summary>
+    /// The number of resource servers read in one page.
+    /// </summary>
     private const int ResourceServerPageSize = 100;
 
     private IMaterializedPlatformAccessor MaterializedPlatformAccessor { get; } =
@@ -306,7 +310,7 @@ internal sealed class TenantKeyRolloverService(
                 {
                     // The tenant's own keys are done whatever became of its resource servers, and the next tenant still
                     // needs its keys rolled over.
-                    Logger.ResourceServerKeyRolloverFailed(tenantSettings.TenantId, exception);
+                    Logger.ResourceServerListingFailed(tenantSettings.TenantId, exception);
                 }
             }
 
@@ -314,8 +318,14 @@ internal sealed class TenantKeyRolloverService(
         } while (page.Cursor is not null);
     }
 
-    // Rolls over the keys that opted in to roll over as themselves in each of the tenant's resource servers, under the
-    // tenant's effective settings and custody fence, each resource server in its own unit of work.
+    /// <summary>
+    /// Rolls over the keys that opted in to roll over as themselves in each of the tenant's resource servers, under the
+    /// tenant's effective settings and custody fence, each resource server in its own unit of work.
+    /// </summary>
+    /// <param name="tenantSettings">The settings of the tenant whose resource servers are rolled over.</param>
+    /// <param name="parentSettings">The effective settings of the tenant's team.</param>
+    /// <param name="cancellationToken">The token that stops the pass.</param>
+    /// <returns>A task that completes once every resource server of the tenant has been handled.</returns>
     private async ValueTask RollOverResourceServersAsync(
         PersistedTenantSettings tenantSettings,
         IReadOnlySettingCollection parentSettings,
@@ -337,6 +347,8 @@ internal sealed class TenantKeyRolloverService(
         // The persistence layer scopes a resource server read to the ambient tenant.
         using var tenantScope = AmbientTenantAccessor.BeginScope(tenantId);
 
+        // The pass reads one page of each served tenant's resource servers each interval, on the one replica that claims
+        // it, as it reads each tenant's own keys, and changes only a resource server that holds an opted-in key.
         var page = new PageRequest { Limit = ResourceServerPageSize };
         do
         {
@@ -354,15 +366,28 @@ internal sealed class TenantKeyRolloverService(
                 if (resourceServer.IsSystem || !HoldsOptedInKey(resourceServer))
                     continue;
 
-                var committed = await RollOverResourceServerAsync(
-                    tenantId,
-                    resourceServer.ResourceServerId,
-                    settings,
-                    cancellationToken
-                );
-                if (committed is not null)
+                try
                 {
-                    await RunAfterResourceServerCommitAsync(tenantId, committed);
+                    var committed = await RollOverResourceServerAsync(
+                        tenantId,
+                        resourceServer.ResourceServerId,
+                        settings,
+                        cancellationToken
+                    );
+                    if (committed is not null)
+                    {
+                        await RunAfterResourceServerCommitAsync(tenantId, committed);
+                    }
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // One resource server that cannot be handled must not stop the pass: the tenant's other resource
+                    // servers still need their keys rolled over.
+                    Logger.ResourceServerKeyRolloverFailed(
+                        tenantId,
+                        resourceServer.ResourceServerId,
+                        exception
+                    );
                 }
             }
 
@@ -370,6 +395,11 @@ internal sealed class TenantKeyRolloverService(
         } while (page.Cursor is not null);
     }
 
+    /// <summary>
+    /// Determines whether a resource server holds a key that opted in to roll over as itself.
+    /// </summary>
+    /// <param name="resourceServer">The resource server to inspect.</param>
+    /// <returns><see langword="true"/> when one of its secrets is managed by the key rollover.</returns>
     private static bool HoldsOptedInKey(PersistedResourceServer resourceServer)
     {
         foreach (var secret in resourceServer.Secrets.Value)
@@ -387,8 +417,14 @@ internal sealed class TenantKeyRolloverService(
         return false;
     }
 
-    // Changes one resource server's keys in its own unit of work and returns the committed result, or null when nothing
-    // was committed.
+    /// <summary>
+    /// Changes one resource server's keys in its own unit of work.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that owns the resource server.</param>
+    /// <param name="resourceServerId">The identifier of the resource server.</param>
+    /// <param name="settings">The tenant's effective settings.</param>
+    /// <param name="cancellationToken">The token that stops the pass.</param>
+    /// <returns>The committed result, or <see langword="null"/> when nothing was committed.</returns>
     private async ValueTask<TenantKeyRolloverResult?> RollOverResourceServerAsync(
         string tenantId,
         string resourceServerId,

@@ -123,9 +123,21 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.ResourceServerKeyRolloverFailed,
         Level = LogLevel.Warning,
-        Message = "Rolling over the keys of the resource servers of the tenant '{TenantId}' failed; the pass goes on to the next tenant"
+        Message = "Rolling over the keys of the resource server '{ResourceServerId}' of the tenant '{TenantId}' failed; the pass goes on to the next resource server"
     )]
     internal static partial void ResourceServerKeyRolloverFailed(
+        this ILogger logger,
+        string tenantId,
+        string resourceServerId,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.ResourceServerListingFailed,
+        Level = LogLevel.Warning,
+        Message = "Reading the resource servers of the tenant '{TenantId}' failed; the pass goes on to the next tenant"
+    )]
+    internal static partial void ResourceServerListingFailed(
         this ILogger logger,
         string tenantId,
         Exception exception
@@ -133,7 +145,7 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = EventIds.ResourceServerKeyRolloverLostRace,
-        Level = LogLevel.Information,
+        Level = LogLevel.Debug,
         Message = "Another writer changed the keys of the resource server '{ResourceServerId}' of the tenant '{TenantId}' first; the rollover pass leaves them to it"
     )]
     internal static partial void ResourceServerKeyRolloverLostRace(

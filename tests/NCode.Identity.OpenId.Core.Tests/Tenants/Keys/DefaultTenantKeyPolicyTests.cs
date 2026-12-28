@@ -6,7 +6,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Primitives;
 using Moq;
 using NCode.Buffers;
@@ -21,6 +20,7 @@ using NCode.Jose.Algorithms;
 using NCode.Jose.EdDsa;
 using NCode.Jose.EdDsa.Keys;
 using NCode.LiveCollections;
+using NCode.Registration;
 using NCode.Secrets;
 using NCode.Secrets.Keys;
 using NCode.Secrets.KeyTypes;
@@ -81,15 +81,11 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 HashAlgorithmName = HashAlgorithmName.SHA256,
             }
         );
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<
-                ICollectionDataSource<Algorithm>,
-                UntypedKeyAlgorithmDataSource
-            >()
-        );
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IEcdhKeyAgreement, RsaKeyTypeAgreementStub>()
-        );
+        serviceCollection.TryAddEnumerableSingleton<
+            ICollectionDataSource<Algorithm>,
+            UntypedKeyAlgorithmDataSource
+        >();
+        serviceCollection.TryAddEnumerableSingleton<IEcdhKeyAgreement, RsaKeyTypeAgreementStub>();
         ServiceProvider = serviceCollection.BuildServiceProvider();
 
         Policy = CreatePolicy(
@@ -483,9 +479,10 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var secrets = serviceCollection.AddSecretsLibrary();
         secrets.AddJoseLibrary();
         secrets.AddPersistenceLibrary();
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IEcdhKeyAgreement, UnregisteredCurveAgreementStub>()
-        );
+        serviceCollection.TryAddEnumerableSingleton<
+            IEcdhKeyAgreement,
+            UnregisteredCurveAgreementStub
+        >();
         await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var resolution = CreatePolicy(serviceProvider)
@@ -734,9 +731,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         secrets.AddJoseLibrary().AddEdDsa();
         secrets.AddPersistenceLibrary();
         serviceCollection.AddSingleton(Brainpool256);
-        serviceCollection.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IEcdhKeyAgreement, BrainpoolAgreementStub>()
-        );
+        serviceCollection.TryAddEnumerableSingleton<IEcdhKeyAgreement, BrainpoolAgreementStub>();
         return serviceCollection.BuildServiceProvider();
     }
 

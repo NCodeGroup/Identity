@@ -12,10 +12,10 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Verifies client authentication at the token endpoint: a client authenticates only with the method it is registered to
-/// use (RFC 7591 §2), within the platform's <c>token_endpoint_auth_methods_supported</c>; and, per RFC 6749 §5.2, a client
-/// that authenticates via the HTTP <c>Authorization</c> request header (<c>client_secret_basic</c>) and fails gets
-/// <c>401 Unauthorized</c> with a matching <c>WWW-Authenticate</c> challenge, while failures via the request body
+/// Verifies client authentication at the token endpoint: a client authenticates only with the method it is registered
+/// to use (RFC 7591 §2), within the platform's <c>token_endpoint_auth_methods_supported</c>; and, per RFC 6749 §5.2, a
+/// client that authenticates via the HTTP <c>Authorization</c> request header (<c>client_secret_basic</c>) and fails
+/// gets <c>401 Unauthorized</c> with a matching <c>WWW-Authenticate</c> challenge, while failures via the request body
 /// (<c>client_secret_post</c>) stay <c>400</c>.
 /// </summary>
 public class TokenEndpointClientAuthenticationTests

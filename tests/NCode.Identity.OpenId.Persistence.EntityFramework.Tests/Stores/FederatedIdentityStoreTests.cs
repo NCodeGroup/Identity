@@ -132,8 +132,8 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
             cancellationToken
         );
 
-        // The principal must be persisted before its identities are added (an in-memory query does not observe
-        // unsaved inserts).
+        // The principal must be persisted before its identities are added (an in-memory query does not observe unsaved
+        // inserts).
         await DbContext.SaveChangesAsync(cancellationToken);
     }
 

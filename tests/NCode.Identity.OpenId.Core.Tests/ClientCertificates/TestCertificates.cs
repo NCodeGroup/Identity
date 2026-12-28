@@ -8,8 +8,8 @@ using NCode.Buffers;
 namespace NCode.Identity.OpenId.Core.Tests.ClientCertificates;
 
 /// <summary>
-/// Creates the certificates the client-certificate tests present: certificate authorities, the client certificates
-/// they issue, and self-signed certificates. Every key is an ECDSA P-256 key, which is fast to generate.
+/// Creates the certificates the client-certificate tests present: certificate authorities, the client certificates they
+/// issue, and self-signed certificates. Every key is an ECDSA P-256 key, which is fast to generate.
 /// </summary>
 internal static class TestCertificates
 {

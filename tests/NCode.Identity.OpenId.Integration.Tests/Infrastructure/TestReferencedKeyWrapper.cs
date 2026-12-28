@@ -65,8 +65,7 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
     public IReadOnlyList<string> Bindings => [.. SeenBindings];
 
     /// <summary>
-    /// Denies the deployment's own identity on a key, so that wrapping and unwrapping without an access identity
-    /// fails.
+    /// Denies the deployment's own identity on a key, so that wrapping and unwrapping without an access identity fails.
     /// </summary>
     /// <param name="keyReference">The reference to the key.</param>
     public void DenyDeploymentIdentity(string keyReference) =>

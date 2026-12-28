@@ -125,8 +125,8 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     [Fact]
     public async Task ApplyAsync_WhenThePlanGeneratesARemoteKey_GeneratesItThroughTheRemoteSeamAndNeverLoadsTheProtector()
     {
-        // The protector provider and the local generator are strict with no setup: a remote key is created in its
-        // key management service and never touches the master key ring.
+        // The protector provider and the local generator are strict with no setup: a remote key is created in its key
+        // management service and never touches the master key ring.
         var plan = new TenantKeyRolloverPlan { Now = Now };
         plan.Generations.Add(CreateRemoteGeneration());
         var requests = SetupRemoteGeneration();
@@ -365,8 +365,8 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     [Fact]
     public async Task ApplyAsync_WhenThePlanActivatesAndExtendsOneKey_KeepsTheActivationInTheExtension()
     {
-        // The extension is written after the activation, from the key as the activation left it: one written from
-        // the record the plan read would put the future activation back and leave the algorithm without a key.
+        // The extension is written after the activation, from the key as the activation left it: one written from the
+        // record the plan read would put the future activation back and leave the algorithm without a key.
         var held = CreateSecret(
             "held",
             Now.AddDays(1),

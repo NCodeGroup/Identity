@@ -31,8 +31,8 @@ internal static class DevelopmentKeyFile
     /// <remarks>
     /// The key stays out of the repository: the first AppHost run on a machine writes a new key, as a PKCS#8 PEM, to
     /// <paramref name="directory"/> and every later run reuses it. The key is written to a temporary file and moved
-    /// into place, so a crash never leaves a partial key under the final name; an empty file left by an interrupted
-    /// run is replaced. While it is generated, the PEM exists only in a sensitive buffer, zeroed once written.
+    /// into place, so a crash never leaves a partial key under the final name; an empty file left by an interrupted run
+    /// is replaced. While it is generated, the PEM exists only in a sensitive buffer, zeroed once written.
     /// </remarks>
     /// <param name="directory">The directory that holds the file, created when missing.</param>
     /// <param name="fileName">The name of the file within <paramref name="directory"/>.</param>

@@ -616,8 +616,8 @@ public class DefaultEffectiveSettingsResolverTests : BaseTests
         IReadOnlySettingCollection? parentSettings = null
     )
     {
-        // Each list holds a distinct setting so that Moq, which matches collection arguments by their elements,
-        // tells the expansions of different documents apart.
+        // Each list holds a distinct setting so that Moq, which matches collection arguments by their elements, tells
+        // the expansions of different documents apart.
         IReadOnlyCollection<Setting> deserialized = new List<Setting>
         {
             CreateMarkerSetting(scopeName, propertyName),

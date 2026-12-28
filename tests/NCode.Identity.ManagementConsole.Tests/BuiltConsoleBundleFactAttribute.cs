@@ -23,7 +23,8 @@ public sealed class BuiltConsoleBundleFactAttribute : FactAttribute
     public static string? IndexPath => Environment.GetEnvironmentVariable(IndexPathVariable);
 
     /// <summary>
-    /// Gets the reason a test against the built bundle is skipped, or <c>null</c> when the environment names the built bundle.
+    /// Gets the reason a test against the built bundle is skipped, or <c>null</c> when the environment names the built
+    /// bundle.
     /// </summary>
     internal static string? SkipReason =>
         string.IsNullOrEmpty(IndexPath)
@@ -32,8 +33,8 @@ public sealed class BuiltConsoleBundleFactAttribute : FactAttribute
             : null;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BuiltConsoleBundleFactAttribute"/> class, which skips the fact
-    /// when the environment names no built bundle.
+    /// Initializes a new instance of the <see cref="BuiltConsoleBundleFactAttribute"/> class, which skips the fact when
+    /// the environment names no built bundle.
     /// </summary>
     public BuiltConsoleBundleFactAttribute()
     {

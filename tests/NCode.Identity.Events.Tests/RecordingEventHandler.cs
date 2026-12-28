@@ -4,8 +4,8 @@
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A test event handler that records the events it observes, appends its name to a shared invocation
-/// order, and can be configured with a priority and to throw.
+/// A test event handler that records the events it observes, appends its name to a shared invocation order, and can be
+/// configured with a priority and to throw.
 /// </summary>
 internal class RecordingEventHandler<TEvent>(
     string name,

@@ -33,8 +33,8 @@ public class DefaultValidateRefreshTokenGrantHandlerTests : BaseTests
 
     #region Scaffolding
 
-    // The allowed-scopes resolver is consulted only on paths past the extra-scopes check; the client-id
-    // and extra-scopes checks throw before it is reached.
+    // The allowed-scopes resolver is consulted only on paths past the extra-scopes check; the client-id and
+    // extra-scopes checks throw before it is reached.
     private (
         ValidateTokenGrantCommand<RefreshTokenGrant> command,
         Mock<ITokenRequest> tokenRequest

@@ -120,8 +120,7 @@ public class MutualTlsClientEndToEndTests
     }
 
     /// <summary>
-    /// Forwards the client certificate in the header the test host trusts, because <c>TestServer</c> terminates no
-    /// TLS.
+    /// Forwards the client certificate in the header the test host trusts, because <c>TestServer</c> terminates no TLS.
     /// </summary>
     private sealed class ForwardedClientCertificateHandler(byte[] rawData) : DelegatingHandler
     {

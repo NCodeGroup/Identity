@@ -4,9 +4,9 @@
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
 /// <summary>
-/// Locales of the tests' own, so a test of a component that renders or selects a locale proves how the component
-/// treats a locale rather than the shipped wording, which <see cref="InteractiveLocalesTests"/> covers. The accented
-/// text of <see cref="Xx"/> proves a renderer encodes a message.
+/// Locales of the tests' own, so a test of a component that renders or selects a locale proves how the component treats
+/// a locale rather than the shipped wording, which <see cref="InteractiveLocalesTests"/> covers. The accented text of
+/// <see cref="Xx"/> proves a renderer encodes a message.
 /// </summary>
 internal static class TestLocales
 {

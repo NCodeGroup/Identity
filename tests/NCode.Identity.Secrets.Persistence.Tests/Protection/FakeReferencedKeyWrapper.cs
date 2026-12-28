@@ -12,7 +12,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
 /// An in-memory key wrapper that wraps under a key the caller names, with AES-GCM and one random key per reference. A
-/// revoked reference fails to wrap and to unwrap. It counts its calls and records the access of its last wrap and unwrap.
+/// revoked reference fails to wrap and to unwrap. It counts its calls and records the access of its last wrap and
+/// unwrap.
 /// </summary>
 public sealed class FakeReferencedKeyWrapper(string name = "fake-kms") : IReferencedKeyWrapper
 {

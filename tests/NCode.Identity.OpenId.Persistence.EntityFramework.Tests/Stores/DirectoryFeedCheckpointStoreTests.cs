@@ -8,8 +8,8 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
-// Uses SQLite because the EF InMemory provider does not enforce concurrency tokens, which keep a raise from a stale read
-// from overwriting a higher checkpoint.
+// Uses SQLite because the EF InMemory provider does not enforce concurrency tokens, which keep a raise from a stale
+// read from overwriting a higher checkpoint.
 public sealed class DirectoryFeedCheckpointStoreTests : IAsyncLifetime
 {
     private SqliteConnection Connection { get; }

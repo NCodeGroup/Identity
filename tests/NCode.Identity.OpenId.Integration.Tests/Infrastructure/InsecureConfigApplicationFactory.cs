@@ -7,15 +7,15 @@ using Microsoft.Extensions.Configuration;
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// A <see cref="HostApplicationFactory"/> that re-enables — purely through host configuration — the
-/// not-recommended capabilities the library omits from its secure defaults: the implicit/hybrid response types and
-/// <c>implicit</c> grant. Symmetric signing of a token that crosses a trust boundary is outside the signing settings'
-/// domain, and PKCE <c>plain</c> is not a registered transformation, so neither can be re-enabled.
+/// A <see cref="HostApplicationFactory"/> that re-enables — purely through host configuration — the not-recommended
+/// capabilities the library omits from its secure defaults: the implicit/hybrid response types and <c>implicit</c>
+/// grant. Symmetric signing of a token that crosses a trust boundary is outside the signing settings' domain, and PKCE
+/// <c>plain</c> is not a registered transformation, so neither can be re-enabled.
 /// </summary>
 /// <remarks>
 /// Platform settings read from <c>OpenId:Platform:Settings</c> are applied last and overwrite the baseline, so an
-/// operator widens a ceiling simply by configuring it — this fixture proves that operator override path and that
-/// the widened values are then advertised in discovery and accepted by the authorization endpoint.
+/// operator widens a ceiling simply by configuring it — this fixture proves that operator override path and that the
+/// widened values are then advertised in discovery and accepted by the authorization endpoint.
 /// </remarks>
 // See ADR-1010, ADR-1140 and ADR-1144.
 public sealed class InsecureConfigApplicationFactory : HostApplicationFactory
@@ -30,8 +30,8 @@ public sealed class InsecureConfigApplicationFactory : HostApplicationFactory
             configurationBuilder.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    // Re-add an implicit and a hybrid response type. The setting lists whole response_type values,
-                    // so exactly these are advertised and accepted.
+                    // Re-add an implicit and a hybrid response type. The setting lists whole response_type values, so
+                    // exactly these are advertised and accepted.
                     ["OpenId:Platform:Settings:response_types_supported:0"] = OpenIdProtocol
                         .ResponseTypes
                         .Code,

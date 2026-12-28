@@ -45,7 +45,8 @@ public class TenantKeyProvisioningTests
     private static BootstrapAdminApplicationFactory CreateDynamicFactory() =>
         CreateDynamicFactory(new Dictionary<string, string?>());
 
-    // The platform settings are configuration keys beneath OpenId:Platform:Settings, merged into the dynamic configuration.
+    // The platform settings are configuration keys beneath OpenId:Platform:Settings, merged into the dynamic
+    // configuration.
     private static BootstrapAdminApplicationFactory CreateDynamicFactory(
         IReadOnlyDictionary<string, string?> platformSettings
     )
@@ -309,7 +310,8 @@ public class TenantKeyProvisioningTests
     [Fact]
     public async Task ReloadPlatformConfiguration_WhenItPermitsAConfiguredAlgorithm_ProvisionsItsKeyForEveryTenant()
     {
-        // The platform's configuration lists RS256 and PS256 only, so a tenant created now is provisioned without ES256.
+        // The platform's configuration lists RS256 and PS256 only, so a tenant created now is provisioned without
+        // ES256.
         var platformSettings = new Dictionary<string, string?>();
         foreach (var name in SigningListNames)
         {
@@ -466,8 +468,8 @@ public class TenantKeyProvisioningTests
         Assert.True(response.StatusCode == HttpStatusCode.NoContent, body);
     }
 
-    // A change of the platform's settings reconciles every team in the background, so the keys of the other
-    // tenants arrive after the change that permits them returns.
+    // A change of the platform's settings reconciles every team in the background, so the keys of the other tenants
+    // arrive after the change that permits them returns.
     private static async ValueTask<List<string>> WaitForSecretIdsAsync(
         HostApplicationFactory factory,
         string tenantId,

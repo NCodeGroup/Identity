@@ -74,8 +74,8 @@ public class DefaultAuthorizeHandlerTests : BaseTests
         mockAuthRequest.SetupGet(x => x.IsContinuation).Returns(isContinuation).Verifiable();
         mockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(mockError.Object);
 
-        // A request whose subject is valid checks consent, which is disabled by default; individual tests opt in. Only a
-        // request that resolves the subject's consent reads the client id.
+        // A request whose subject is valid checks consent, which is disabled by default; individual tests opt in. Only
+        // a request that resolves the subject's consent reads the client id.
         if (checksConsent || resolvesConsent)
         {
             mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();

@@ -8,8 +8,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Provides tests proving that the BFF paths the instance setup registers for the management console's client match
-/// the paths the BFF maps.
+/// Provides tests proving that the BFF paths the instance setup registers for the management console's client match the
+/// paths the BFF maps.
 /// </summary>
 public class InstanceSetupBffPathTests
 {

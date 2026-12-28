@@ -20,8 +20,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Proves that every page the server writes carries its Content-Security-Policy and security headers, and that only
-/// the <c>check_session_iframe</c> may be framed.
+/// Proves that every page the server writes carries its Content-Security-Policy and security headers, and that only the
+/// <c>check_session_iframe</c> may be framed.
 /// </summary>
 // See ADR-1256.
 public class HtmlPageSecurityTests

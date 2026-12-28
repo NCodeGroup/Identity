@@ -23,7 +23,8 @@ public sealed class BuiltAuthBundleFactAttribute : FactAttribute
     public static string? IndexPath => Environment.GetEnvironmentVariable(IndexPathVariable);
 
     /// <summary>
-    /// Gets the reason a test against the built bundle is skipped, or <c>null</c> when the environment names the built bundle.
+    /// Gets the reason a test against the built bundle is skipped, or <c>null</c> when the environment names the built
+    /// bundle.
     /// </summary>
     internal static string? SkipReason =>
         string.IsNullOrEmpty(IndexPath)

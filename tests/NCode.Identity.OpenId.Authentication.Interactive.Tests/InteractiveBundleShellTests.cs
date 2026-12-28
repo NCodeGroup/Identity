@@ -192,8 +192,8 @@ public class InteractiveBundleShellTests
             StringComparison.Ordinal
         );
 
-        // The build keeps the language placeholder in the html element's lang attribute, which the host replaces
-        // with the selected locale's tag, so the bundle reads the page's language from the document.
+        // The build keeps the language placeholder in the html element's lang attribute, which the host replaces with
+        // the selected locale's tag, so the bundle reads the page's language from the document.
         Assert.Contains("<html lang=\"xx\">", html, StringComparison.Ordinal);
         Assert.DoesNotContain(
             InteractiveBundleShell.LanguagePlaceholder,
@@ -261,8 +261,8 @@ public class InteractiveBundleShellTests
     [Fact]
     public void LanguagePlaceholder_Always_IsTheLangAttributeOfTheBundlesIndex()
     {
-        // The bundle's source index.html and the host agree on the placeholder, so a page the host serves never
-        // keeps the raw placeholder as its language; the bundle's own tests hold its side of the contract.
+        // The bundle's source index.html and the host agree on the placeholder, so a page the host serves never keeps
+        // the raw placeholder as its language; the bundle's own tests hold its side of the contract.
         var indexPath = Path.Combine(AppContext.BaseDirectory, "auth-index.html");
         var indexHtml = File.ReadAllText(indexPath, SecureEncoding.UTF8);
 

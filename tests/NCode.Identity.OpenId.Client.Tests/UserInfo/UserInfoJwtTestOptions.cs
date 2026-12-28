@@ -37,8 +37,8 @@ internal sealed class UserInfoJwtTestOptions
     public string TokenType { get; init; } = JoseTokenTypes.Jwt;
 
     /// <summary>
-    /// Gets the key that signs the UserInfo response, or <see langword="null"/> for the signing key of the provider
-    /// in the tests.
+    /// Gets the key that signs the UserInfo response, or <see langword="null"/> for the signing key of the provider in
+    /// the tests.
     /// </summary>
     public SecretKey? SigningKey { get; init; }
 

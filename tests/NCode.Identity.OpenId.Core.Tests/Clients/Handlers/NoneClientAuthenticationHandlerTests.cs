@@ -111,8 +111,8 @@ public class NoneClientAuthenticationHandlerTests : ClientAuthenticationHandlerT
     [Fact]
     public async Task AuthenticateClientAsync_WhenTheClientIsRegisteredForAnotherMethod_ReturnsUndefined()
     {
-        // A confidential client that omits its credentials, or a mutual-TLS client whose credential is its
-        // certificate, never authenticates as public.
+        // A confidential client that omits its credentials, or a mutual-TLS client whose credential is its certificate,
+        // never authenticates as public.
         SetupClientIdForm();
         var client = CreateClient(
             OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,

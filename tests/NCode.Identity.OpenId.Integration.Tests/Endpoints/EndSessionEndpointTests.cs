@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 /// Exercises the OpenID Connect RP-Initiated Logout <c>end_session_endpoint</c> end-to-end: an interactive login
 /// establishes an OP session cookie, and a <c>GET</c> to the end-session endpoint without a valid <c>id_token_hint</c>
 /// asks the end-user to confirm. Once confirmed, the resumed logout runs the full logout pipeline (resolve
-/// subject/session from the cookie, clear the OP login, revoke the session's grants, and — since no relying
-/// party participated — skip back-channel notification), rendering the logged-out confirmation.
+/// subject/session from the cookie, clear the OP login, revoke the session's grants, and — since no relying party
+/// participated — skip back-channel notification), rendering the logged-out confirmation.
 /// </summary>
 public class EndSessionEndpointTests
 {

@@ -192,8 +192,8 @@ public class ClientSecretStorageTests
             CancellationToken.None
         );
 
-        // The client keeps its secret, which the server cannot read back: its octets are replaced by the
-        // verifier that fits a generated secret, and a presented copy of it authenticates the client.
+        // The client keeps its secret, which the server cannot read back: its octets are replaced by the verifier that
+        // fits a generated secret, and a presented copy of it authenticates the client.
         Assert.Null(issued);
         var secrets = await factory.GetClientSecretsAsync(clientId, CancellationToken.None);
         var stored = Assert.Single(secrets);

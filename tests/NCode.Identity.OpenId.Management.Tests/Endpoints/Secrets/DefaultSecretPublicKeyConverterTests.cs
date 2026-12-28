@@ -31,9 +31,9 @@ public sealed class DefaultSecretPublicKeyConverterTests : IAsyncLifetime
         MockRepository = new MockRepository(MockBehavior.Strict);
         MockSecretSerializer = MockRepository.Create<ISecretSerializer>();
 
-        // Resolve the real key factory, key type catalog and JSON Web Key projection catalog, so the converter
-        // exports the PEM through the descriptors and the JWK through the projections the server registers; only the
-        // serializer is mocked.
+        // Resolve the real key factory, key type catalog and JSON Web Key projection catalog, so the converter exports
+        // the PEM through the descriptors and the JWK through the projections the server registers; only the serializer
+        // is mocked.
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
         serviceCollection.AddSecretsLibrary().AddJoseLibrary();

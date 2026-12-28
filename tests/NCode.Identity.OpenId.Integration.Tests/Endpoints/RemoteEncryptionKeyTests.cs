@@ -22,9 +22,9 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Drives a host whose tenants keep their encryption keys in a key management service: the key is stored as a
-/// reference to the service, the key set publishes its stored public half, the service unwraps the content key of each
-/// JWE sent to the tenant, and binding a key the service holds first proves that it decrypts.
+/// Drives a host whose tenants keep their encryption keys in a key management service: the key is stored as a reference
+/// to the service, the key set publishes its stored public half, the service unwraps the content key of each JWE sent
+/// to the tenant, and binding a key the service holds first proves that it decrypts.
 /// </summary>
 public class RemoteEncryptionKeyTests
 {

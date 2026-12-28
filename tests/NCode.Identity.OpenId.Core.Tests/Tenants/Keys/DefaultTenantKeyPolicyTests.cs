@@ -71,7 +71,8 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         var secrets = serviceCollection.AddSecretsLibrary();
         secrets.AddJoseLibrary();
         secrets.AddPersistenceLibrary();
-        // A second 256-bit curve and an ECDSA algorithm bound to it, as the opt-in secp256k1 package contributes ES256K.
+        // A second 256-bit curve and an ECDSA algorithm bound to it, as the opt-in secp256k1 package contributes
+        // ES256K.
         serviceCollection.AddSingleton(Brainpool256);
         serviceCollection.AddSingleton(
             new EccSignatureAlgorithmSpecification

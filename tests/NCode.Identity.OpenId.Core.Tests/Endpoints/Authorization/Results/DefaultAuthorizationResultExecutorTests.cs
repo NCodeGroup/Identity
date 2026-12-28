@@ -60,8 +60,8 @@ public class DefaultAuthorizationResultExecutorTests : BaseTests
 
     private IParameter CreateInternalParameter()
     {
-        // A strict parser with no GetStringValues setup: if the executor ever tries to
-        // serialize this internal ($-prefixed) parameter, the strict mock throws.
+        // A strict parser with no GetStringValues setup: if the executor ever tries to serialize this internal
+        // ($-prefixed) parameter, the strict mock throws.
         var mockParser = CreateStrictMock<ParameterParser<string>>();
         var knownParameter = new KnownParameter<string>(InternalName, mockParser.Object)
         {

@@ -941,8 +941,8 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
         var writer = new ArrayBufferWriter<byte>();
         secretKey.ExportPrivateKey(ref writer);
 
-        // The core contract (ADR-1391): client_secret_jwt keys its HMAC from the UTF-8 bytes of the presented secret, so
-        // the stored material must be exactly the UTF-8 bytes of the revealed opaque string.
+        // The core contract (ADR-1391): client_secret_jwt keys its HMAC from the UTF-8 bytes of the presented secret,
+        // so the stored material must be exactly the UTF-8 bytes of the revealed opaque string.
         var revealed = Reveal(generated);
         var expected = SecureEncoding.UTF8.GetBytes(revealed);
         Assert.Equal(expected, writer.WrittenSpan.ToArray());

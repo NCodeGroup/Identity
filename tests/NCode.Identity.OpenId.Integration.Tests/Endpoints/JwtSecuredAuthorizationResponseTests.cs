@@ -413,7 +413,8 @@ public class JwtSecuredAuthorizationResponseTests
         var responseJwt = parameters["response"];
         Assert.False(string.IsNullOrEmpty(responseJwt));
 
-        // Signed by the tenant, then encrypted (a Nested JWT) to the client's key: only the client's private key opens it.
+        // Signed by the tenant, then encrypted (a Nested JWT) to the client's key: only the client's private key opens
+        // it.
         var joseSerializer = factory.Services.GetRequiredService<IJoseSerializer>();
         var clientKey = factory
             .Services.GetRequiredService<ISecretKeyFactory>()

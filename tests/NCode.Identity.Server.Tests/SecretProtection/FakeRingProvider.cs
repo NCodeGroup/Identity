@@ -9,8 +9,8 @@ namespace NCode.Identity.Server.Tests;
 
 /// <summary>
 /// A hand-written <see cref="ISecretProtectorProvider"/> for tests of the key ring services, because a mock cannot set
-/// up a method that takes a span. A value reads <c>k:&lt;key id&gt;|payload</c>; only the keys passed to the constructor
-/// load.
+/// up a method that takes a span. A value reads <c>k:&lt;key id&gt;|payload</c>; only the keys passed to the
+/// constructor load.
 /// </summary>
 internal sealed class FakeRingProvider(params Guid[] loadableKeys) : ISecretProtectorProvider
 {

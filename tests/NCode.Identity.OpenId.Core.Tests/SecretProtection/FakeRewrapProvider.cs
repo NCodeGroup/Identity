@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Core.SecretProtection;
 
 /// <summary>
 /// A hand-written <see cref="ISecretProtectorProvider"/> for the value-source tests, because a mock cannot set up a
-/// method that takes a span. A value reads <c>k:&lt;key id&gt;|payload</c>, and a rewrap swaps the key id for the active
-/// one.
+/// method that takes a span. A value reads <c>k:&lt;key id&gt;|payload</c>, and a rewrap swaps the key id for the
+/// active one.
 /// </summary>
 internal sealed class FakeRewrapProvider(Guid activeKeyId) : ISecretProtectorProvider
 {
@@ -26,8 +26,8 @@ internal sealed class FakeRewrapProvider(Guid activeKeyId) : ISecretProtectorPro
     public HashSet<string> Unrewrappable { get; } = [];
 
     /// <summary>
-    /// Gets or sets a value that makes <see cref="GetProtectorAsync"/> throw a <see cref="CryptographicException"/>,
-    /// as a master key that a value names but that is gone does.
+    /// Gets or sets a value that makes <see cref="GetProtectorAsync"/> throw a <see cref="CryptographicException"/>, as
+    /// a master key that a value names but that is gone does.
     /// </summary>
     public bool KeysMissing { get; set; }
 

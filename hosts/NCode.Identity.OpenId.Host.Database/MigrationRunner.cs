@@ -113,8 +113,8 @@ public static class MigrationRunner
     }
 
     /// <summary>
-    /// Throws when <paramref name="appliedMigrations"/> holds an identifier that <paramref name="migrations"/> does not,
-    /// so the migration worker stops with a message that says how to recover instead of a provider error from a
+    /// Throws when <paramref name="appliedMigrations"/> holds an identifier that <paramref name="migrations"/> does
+    /// not, so the migration worker stops with a message that says how to recover instead of a provider error from a
     /// <c>CREATE TABLE</c> over a schema another <c>InitialCreate</c> created.
     /// </summary>
     /// <param name="contextName">The name of the context whose migrations are compared.</param>

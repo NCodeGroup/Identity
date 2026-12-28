@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// An <see cref="IHost"/> whose entry point awaits <c>RunAsync</c>, which stops the host when the application stops and
-/// then disposes it. This host stops it that way, once, and leaves disposal to the run loop. Stopping it from the factory
-/// as well stops every hosted service a second time, concurrently, and races that disposal.
+/// then disposes it. This host stops it that way, once, and leaves disposal to the run loop. Stopping it from the
+/// factory as well stops every hosted service a second time, concurrently, and races that disposal.
 /// </summary>
 /// <param name="host">The started host that the entry point runs.</param>
 internal sealed class ApplicationRunLoopHost(IHost host) : IHost

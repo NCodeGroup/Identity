@@ -34,8 +34,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
         OpenIdOptions.Tenant.KeyRollover.Interval = Interval;
         OpenIdOptions.Tenant.KeyRollover.TokenLifetimeSettings = [.. TokenLifetimeSettings];
         MockPolicy = CreateStrictMock<ITenantKeyPolicy>();
-        // Leaves the provisioned keys as they are, so a test passes the custody it plans for; the setup is not
-        // verified because only Plan reads it. A test that has the policy choose the custody sets it up again.
+        // Leaves the provisioned keys as they are, so a test passes the custody it plans for; the setup is not verified
+        // because only Plan reads it. A test that has the policy choose the custody sets it up again.
         MockPolicy
             .Setup(x =>
                 x.ForTenant(
@@ -157,8 +157,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenNoKeyIsActiveAndOneIsPublishedAhead_ActivatesThePublishedKeyAtOnce()
     {
-        // The active key was deleted; the successor is published already, so activating it is the least disruptive
-        // way to sign again, and no key is generated.
+        // The active key was deleted; the successor is published already, so activating it is the least disruptive way
+        // to sign again, and no key is generated.
         SetupUsed("RS256");
         SetupLifetimes();
         var later = CreateKey("later", activatesWhen: Now.AddDays(3), retiresWhen: Now.AddDays(93));
@@ -226,8 +226,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenAnExpiredKeyIsNotTheRollovers_KeepsItForItsCreator()
     {
-        // A key an operator generated or imported through the management API has the same origin as a provisioned
-        // one; only the manager of its lifecycle tells them apart.
+        // A key an operator generated or imported through the management API has the same origin as a provisioned one;
+        // only the manager of its lifecycle tells them apart.
         SetupUsed("RS256");
         SetupLifetimes();
         var active = CreateKey(
@@ -309,8 +309,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenAnUnusedKeyIsPublishedAhead_RetiresItWithItsActivationAtTheSameInstant()
     {
-        // The key never signed, but a client may have encrypted to it, so it stays published for the grace; its
-        // active window collapses so its instants stay in order.
+        // The key never signed, but a client may have encrypted to it, so it stays published for the grace; its active
+        // window collapses so its instants stay in order.
         SetupUsed("ES256");
         SetupLifetimes();
         var upcoming = CreateKey(
@@ -448,9 +448,9 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenTheRetirementGraceWasRaisedSinceAKeyWasGenerated_ExtendsItsExpiry()
     {
-        // The key was generated under a seven-day grace; an access token that lives thirty days outlives it unless
-        // its expiry follows the grace. The upcoming key and the retired key need the same, and a key the rollover
-        // did not provision keeps the expiry its creator gave it.
+        // The key was generated under a seven-day grace; an access token that lives thirty days outlives it unless its
+        // expiry follows the grace. The upcoming key and the retired key need the same, and a key the rollover did not
+        // provision keeps the expiry its creator gave it.
         SetupUsed("RS256");
         SetupLifetimes(tokenLifetimes: [TimeSpan.FromDays(30)]);
         var active = CreateKey(
@@ -511,8 +511,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenNoKeyIsActiveAndTheGraceWasRaised_ActivatesAndExtendsThePublishedKey()
     {
-        // Both changes name the same key; the rollover applies the extension to the key as the activation left it,
-        // so the activation is kept.
+        // Both changes name the same key; the rollover applies the extension to the key as the activation left it, so
+        // the activation is kept.
         SetupUsed("RS256");
         SetupLifetimes(tokenLifetimes: [TimeSpan.FromDays(30)]);
         var upcoming = CreateKey(
@@ -678,8 +678,8 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
     [Fact]
     public void Plan_WhenTheHandOverIsPublishedAndNotYetDue_ActivatesAndChangesNothing()
     {
-        // The pass after the one that opted in: the remote key is published for the delay, and the local key signs until
-        // then, so the remote key is not activated early and the local key is not retired a second time.
+        // The pass after the one that opted in: the remote key is published for the delay, and the local key signs
+        // until then, so the remote key is not activated early and the local key is not retired a second time.
         SetupUsed("RS256");
         SetupLifetimes();
         var handOver = Now.AddDays(1);

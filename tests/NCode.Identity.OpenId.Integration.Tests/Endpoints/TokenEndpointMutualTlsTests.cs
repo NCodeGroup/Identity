@@ -18,8 +18,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 /// Verifies mutual-TLS client authentication (RFC 8705 §2): <c>self_signed_tls_client_auth</c> matches the presented
 /// certificate against the client's registered certificate by thumbprint, and <c>tls_client_auth</c> validates its
 /// chain to the client's configured trust anchors and matches its subject distinguished name against the client's
-/// registered metadata. The TestServer terminates no TLS, so the
-/// certificate is forwarded in a header (the reverse-proxy path the default resolver supports).
+/// registered metadata. The TestServer terminates no TLS, so the certificate is forwarded in a header (the
+/// reverse-proxy path the default resolver supports).
 /// </summary>
 public class TokenEndpointMutualTlsTests
 {

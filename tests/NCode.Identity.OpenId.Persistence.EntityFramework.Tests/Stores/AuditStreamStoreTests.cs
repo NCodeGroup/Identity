@@ -155,8 +155,8 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         );
     }
 
-    // Stores a record of the tenant at the given stored time, as the audit record store stamps it, and returns its event
-    // identifier.
+    // Stores a record of the tenant at the given stored time, as the audit record store stamps it, and returns its
+    // event identifier.
     private async ValueTask<Guid> AddRecordAsync(
         string tenantId,
         DateTimeOffset storedTime,

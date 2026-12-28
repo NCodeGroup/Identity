@@ -141,8 +141,8 @@ public class AuthorizationRequestClientEndToEndTests
         return push;
     }
 
-    // Follows the authorization URL as the signed-in end-user's browser, then
-    // redeems the code with the client and the verifier of the request.
+    // Follows the authorization URL as the signed-in end-user's browser, then redeems the code with the client and the
+    // verifier of the request.
     private static async ValueTask AssertCodeFlowCompletesAsync(
         HostApplicationFactory factory,
         ServiceProvider provider,

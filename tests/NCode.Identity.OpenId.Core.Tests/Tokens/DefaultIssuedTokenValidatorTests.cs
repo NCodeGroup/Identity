@@ -432,7 +432,8 @@ public class DefaultIssuedTokenValidatorTests : BaseTests
             CancellationToken.None
         );
 
-        // A relying party may re-encrypt the hint to the server, under the tenant's advertised ID-token encryption lists.
+        // A relying party may re-encrypt the hint to the server, under the tenant's advertised ID-token encryption
+        // lists.
         Assert.True(result.IsValid);
         var parameters = AssertCaptured();
         Assert.Equal([TenantKey], parameters.DecryptionKeys);

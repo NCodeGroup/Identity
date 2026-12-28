@@ -13,10 +13,10 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// The interactive surface renders in the first of the authorization or end-session request's <c>ui_locales</c> that
-/// it serves and the tenant's <c>ui_locales_supported</c> lists, otherwise in the tenant's default language, a
-/// preference it cannot honor never fails the request (OpenID Connect Core 1.0 §3.1.2.1, RP-Initiated Logout 1.0 §2),
-/// and every page the surface redirects to renders in the locale the form or the request carried.
+/// The interactive surface renders in the first of the authorization or end-session request's <c>ui_locales</c> that it
+/// serves and the tenant's <c>ui_locales_supported</c> lists, otherwise in the tenant's default language, a preference
+/// it cannot honor never fails the request (OpenID Connect Core 1.0 §3.1.2.1, RP-Initiated Logout 1.0 §2), and every
+/// page the surface redirects to renders in the locale the form or the request carried.
 /// </summary>
 // See ADR-1402.
 public class InteractiveUiLocalesTests

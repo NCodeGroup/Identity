@@ -61,7 +61,8 @@ public class SecretProtectionRegistrationTests : BaseTests
     [Fact]
     public void AddSecretProtection_UnknownChild_Throws()
     {
-        // The builder is never touched: the strict mock rejects any access, so the check runs before anything is registered.
+        // The builder is never touched: the strict mock rejects any access, so the check runs before anything is
+        // registered.
         var builder = CreateStrictMock<IIdentityServerBuilder>();
         var configuration = CreateConfiguration(
             new Dictionary<string, string?> { ["SecretProtection:Provider"] = "local" }
@@ -131,7 +132,8 @@ public class SecretProtectionRegistrationTests : BaseTests
     [Fact]
     public void AddSecretProtection_UnknownChildBesideRemoteKeyProviders_ThrowsNamingOnlyTheUnknownChild()
     {
-        // The builder is never touched: the strict mock rejects any access, so the check runs before anything is registered.
+        // The builder is never touched: the strict mock rejects any access, so the check runs before anything is
+        // registered.
         var builder = CreateStrictMock<IIdentityServerBuilder>();
         var configuration = CreateConfiguration(
             new Dictionary<string, string?>

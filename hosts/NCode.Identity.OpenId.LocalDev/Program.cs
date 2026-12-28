@@ -7,11 +7,10 @@ using NCode.Identity.OpenId.LocalDev.Database;
 using NCode.Identity.OpenId.LocalDev.DevelopmentSecrets;
 using NCode.Identity.OpenId.LocalDev.Frontend;
 
-// ASPIRE ORCHESTRATION-ONLY HOST (ADR-1071): a flat resource graph that is the single one-stop entry to build, run,
-// and debug the whole local stack (the OpenID host + the frontend apps) with deterministic startup ordering.
-// This is a SIBLING of the host, not nested inside it — the host stays a single reference OP process.
-// Keep this file declarative (Add*/With*/WaitFor): coverage excludes it as Aspire resource wiring, so logic it needs
-// belongs in a tested member.
+// ASPIRE ORCHESTRATION-ONLY HOST (ADR-1071): a flat resource graph that is the single one-stop entry to build, run, and
+// debug the whole local stack (the OpenID host + the frontend apps) with deterministic startup ordering. This is a
+// SIBLING of the host, not nested inside it — the host stays a single reference OP process. Keep this file declarative
+// (Add*/With*/WaitFor): coverage excludes it as Aspire resource wiring, so logic it needs belongs in a tested member.
 
 // Aspire spawns pnpm/node for the frontend resources and discovers them on PATH. When Node is NVS-managed and not
 // globally linked, the AppHost (launched by VS Code) does not inherit it, so the frontend resources fail to start.
@@ -75,13 +74,12 @@ var conformanceSeedEnvironment = ConformanceSeedSecrets.GetEnvironment(developme
 // on-demand purge. Aspire auto-detects the container runtime (Docker or Podman), so the graph is portable across dev
 // machines. `openiddb` is the single database holding the OpenID data, the seeded signing key, the developer
 // DataProtection key ring, and the tenants' master keys — one purge resets all of them together. The master keys are
-// wrapped by the per-machine development root key above, which lives outside the database, so the reset keeps it and
-// a fresh database simply gets new master keys under it.
-// The server has two credentials (ADR-1018). The Aspire-generated `postgres` login owns the schema: the `migrations`
-// resource connects with it through the `openiddb` reference. The runtime role (LocalDatabase.RuntimeRole) is created
-// idempotently when the server is ready, before any resource that waits for `postgres` starts, so it exists when the
-// migration worker grants it access. The database keeps Aspire's default creation script, which runs as one command
-// where CREATE DATABASE cannot run beside other statements.
+// wrapped by the per-machine development root key above, which lives outside the database, so the reset keeps it and a
+// fresh database simply gets new master keys under it. The server has two credentials (ADR-1018). The Aspire-generated
+// `postgres` login owns the schema: the `migrations` resource connects with it through the `openiddb` reference. The
+// runtime role (LocalDatabase.RuntimeRole) is created idempotently when the server is ready, before any resource that
+// waits for `postgres` starts, so it exists when the migration worker grants it access. The database keeps Aspire's
+// default creation script, which runs as one command where CREATE DATABASE cannot run beside other statements.
 var postgres = builder
     .AddPostgres("postgres")
     .WithDataVolume("ncode-identity-openiddb-data")
@@ -146,19 +144,19 @@ var api = builder
     .WaitForCompletion(migrations)
     .WithExternalHttpEndpoints();
 
-// A SECOND, conformance-only OP instance: the same host project launched under the Conformance environment
-// (the ConformanceAspire launch profile, ASPNETCORE_ENVIRONMENT=Conformance) on its own ports
-// (https://localhost:5003, http://localhost:5002), sharing the one Postgres. Its appsettings.Conformance.json overlay
-// defines its own OpenId:Platform:Settings root ceiling that advertises the available-but-off-by-default capabilities
-// (Session Management, Front-Channel Logout, the client_credentials grant — ADR-1088) so the conformance dashboard
-// reports them, while the `api` above stays the locked-down secure default. The same overlay sets Cors:AllowedOrigins
-// (the CORS policy follows the Cors section, and AddDeveloperCors registers nothing without one) so the 5175 dashboard
-// can read its discovery cross-origin, and serves its own `conformance` tenant: every tenant is published under its own
-// stored issuer (ADR-1165), so the two instances cannot share the `default` tenant in the shared database — the launch
-// profile pins this one's issuer to https://localhost:5003. WaitForCompletion(migrations) holds it until the shared
-// schema is applied. It opens the database as the same runtime role as the `api`. It gets the same development root
-// key as the `api`, because both unwrap the master keys in the one database, and the per-machine credentials of the
-// conformance seed, which the overlay lists without them.
+// A SECOND, conformance-only OP instance: the same host project launched under the Conformance environment (the
+// ConformanceAspire launch profile, ASPNETCORE_ENVIRONMENT=Conformance) on its own ports (https://localhost:5003,
+// http://localhost:5002), sharing the one Postgres. Its appsettings.Conformance.json overlay defines its own
+// OpenId:Platform:Settings root ceiling that advertises the available-but-off-by-default capabilities (Session
+// Management, Front-Channel Logout, the client_credentials grant — ADR-1088) so the conformance dashboard reports them,
+// while the `api` above stays the locked-down secure default. The same overlay sets Cors:AllowedOrigins (the CORS
+// policy follows the Cors section, and AddDeveloperCors registers nothing without one) so the 5175 dashboard can read
+// its discovery cross-origin, and serves its own `conformance` tenant: every tenant is published under its own stored
+// issuer (ADR-1165), so the two instances cannot share the `default` tenant in the shared database — the launch profile
+// pins this one's issuer to https://localhost:5003. WaitForCompletion(migrations) holds it until the shared schema is
+// applied. It opens the database as the same runtime role as the `api`. It gets the same development root key as the
+// `api`, because both unwrap the master keys in the one database, and the per-machine credentials of the conformance
+// seed, which the overlay lists without them.
 var conformanceApi = builder
     .AddProject<Projects.NCode_Identity_OpenId_Host>(
         "conformanceapi",
@@ -175,12 +173,11 @@ var conformanceApi = builder
     .WithExternalHttpEndpoints();
 
 // The interactive login/consent surface (apps/auth) is a BACKEND-SERVED bundle: its `dev` script is `vite build
-// --watch`, which continuously rebuilds `dist` for the host to serve under /account/* (ADR-1062). It is a
-// build-watcher with no HTTP endpoint of its own, so it is modeled as a plain JavaScript app resource, not a Vite dev
-// server. The host serves whatever `dist` exists; on a cold start give the first build a moment to finish.
-// `install: false` — the pnpm workspace is installed ONCE out-of-band by build/frontend-install.ps1; letting each app
-// auto-install would run two `pnpm install` processes concurrently against the shared, symlinked node_modules and
-// collide (ERR_PNPM_EBUSY).
+// --watch`, which continuously rebuilds `dist` for the host to serve under /account/* (ADR-1062). It is a build-watcher
+// with no HTTP endpoint of its own, so it is modeled as a plain JavaScript app resource, not a Vite dev server. The
+// host serves whatever `dist` exists; on a cold start give the first build a moment to finish. `install: false` — the
+// pnpm workspace is installed ONCE out-of-band by build/frontend-install.ps1; letting each app auto-install would run
+// two `pnpm install` processes concurrently against the shared, symlinked node_modules and collide (ERR_PNPM_EBUSY).
 builder.AddJavaScriptApp("auth", "../../frontend/apps/auth").WithPnpm(install: false);
 
 // The management console bundle (apps/mgmt) is a BFF-SERVED bundle, like `auth`: its `dev` script is `vite build
@@ -190,8 +187,8 @@ builder.AddJavaScriptApp("auth", "../../frontend/apps/auth").WithPnpm(install: f
 builder.AddJavaScriptApp("mgmt", "../../frontend/apps/mgmt").WithPnpm(install: false);
 
 // The setup wizard bundle (apps/setup) is a BACKEND-SERVED bundle, like `auth`: its `dev` script is `vite build
-// --watch`, which continuously rebuilds `dist` for the host to serve under /setup (ADR-1512). It is a build-watcher with
-// no HTTP endpoint of its own, so it is a plain JavaScript app resource.
+// --watch`, which continuously rebuilds `dist` for the host to serve under /setup (ADR-1512). It is a build-watcher
+// with no HTTP endpoint of its own, so it is a plain JavaScript app resource.
 builder.AddJavaScriptApp("setup", "../../frontend/apps/setup").WithPnpm(install: false);
 
 // The management console's BFF host (`console`) is a confidential client of the `api` on https://localhost:5005 (the

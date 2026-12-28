@@ -309,8 +309,8 @@ public class ClientSecretPostClientAuthenticationHandlerTests : ClientAuthentica
     [Fact]
     public async Task AuthenticateClientAsync_WhenAVerifierWithoutAWorkFactorMatches_SkipsTheCostlyVerifiers()
     {
-        // The verifiers without a work factor run first, so a generated secret costs no derivation, whatever the storage
-        // order. See ADR-1391.
+        // The verifiers without a work factor run first, so a generated secret costs no derivation, whatever the
+        // storage order. See ADR-1391.
         SetupCredentialsForm();
         var costly = new FakeSecretVerifier("verifier-1", "presented-secret", hasWorkFactor: true);
         var client = CreateRegisteredClient(

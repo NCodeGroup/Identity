@@ -100,8 +100,8 @@ public sealed class PlatformApiEndpointHandlerTests : IDisposable
             Options.Create(new CellOptions { IsControlPlane = isControlPlane })
         );
 
-    // Only a request that changes the resource records it. A saved change is published to the directory unless the
-    // test sets up its own publish.
+    // Only a request that changes the resource records it. A saved change is published to the directory unless the test
+    // sets up its own publish.
     private void SetupPlatformChangedAudit(bool publishes = true)
     {
         MockManagementAuditRecorder
@@ -646,8 +646,8 @@ public sealed class PlatformApiEndpointHandlerTests : IDisposable
 
     private void SetupClientCoherenceCheck(params SettingError[] errors)
     {
-        // The patch adds "foo", so the proposed document has it and the committed one does not. The coherence
-        // validator reports that the change touches a setting a rule reads, so the teams are checked.
+        // The patch adds "foo", so the proposed document has it and the committed one does not. The coherence validator
+        // reports that the change touches a setting a rule reads, so the teams are checked.
         var currentPlatform = CreateSettingCollection();
         var newPlatform = CreateSettingCollection();
         MockEffectiveSettingsResolver
@@ -762,7 +762,8 @@ public sealed class PlatformApiEndpointHandlerTests : IDisposable
 
         var httpContext = CreateHttpContext(authenticated: true);
 
-        // Strict mocks: no tenant-store or FindIntroducedViolationsAsync setup, so walking the tenants would fail the test.
+        // Strict mocks: no tenant-store or FindIntroducedViolationsAsync setup, so walking the tenants would fail the
+        // test.
         var result = await Handler.UpdateSettingsAsync(
             httpContext,
             CreateAddPatch("foo", "bar"),
@@ -1112,8 +1113,8 @@ public sealed class PlatformApiEndpointHandlerTests : IDisposable
             .Returns(true)
             .Verifiable();
 
-        // Strict mocks: only the top-level team is resolved onto the platform and checked, so resolving or checking
-        // the team beneath it would fail the test.
+        // Strict mocks: only the top-level team is resolved onto the platform and checked, so resolving or checking the
+        // team beneath it would fail the test.
         var topLevelTeam = CreateTeam("team-top", EmptyObject());
         var childTeam = CreateTeam("team-child", EmptyObject(), parentTeamId: "team-top");
         var currentTeam = CreateSettingCollection();

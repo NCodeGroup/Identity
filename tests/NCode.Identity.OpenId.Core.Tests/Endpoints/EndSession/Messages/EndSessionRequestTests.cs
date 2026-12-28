@@ -20,8 +20,8 @@ public class EndSessionRequestTests : BaseTests
         MockOpenIdEnvironment = CreateStrictMock<OpenIdEnvironment>();
     }
 
-    // The common parameters describe how each value a request carries is parsed, ui_locales as a space-separated
-    // list; a clone copies the parsed parameters and consults nothing.
+    // The common parameters describe how each value a request carries is parsed, ui_locales as a space-separated list;
+    // a clone copies the parsed parameters and consults nothing.
     private void SetupKnownParameters()
     {
         var dataSource = new DefaultCommonParameterDataSource();

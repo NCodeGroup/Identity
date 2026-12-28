@@ -22,10 +22,10 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Drives teams through the management API of a multi-tenant (host-routed) deployment: a team holds tenants, its settings
-/// document sits between the platform's and its tenants' and reaches them at once, disabling it silences them, it caps
-/// how many it holds, it cannot be deleted while it holds any, and its usage lists each tenant's counts. A team can nest
-/// beneath a parent team, which then supplies its settings, authority, limits, quota and usage.
+/// Drives teams through the management API of a multi-tenant (host-routed) deployment: a team holds tenants, its
+/// settings document sits between the platform's and its tenants' and reaches them at once, disabling it silences them,
+/// it caps how many it holds, it cannot be deleted while it holds any, and its usage lists each tenant's counts. A team
+/// can nest beneath a parent team, which then supplies its settings, authority, limits, quota and usage.
 /// </summary>
 public class TeamManagementTests
 {
@@ -223,9 +223,9 @@ public class TeamManagementTests
             )
             .Sum(entry => entry.GetProperty("count").GetInt64());
 
-    // Seeds an end-user of the root tenant (a local account with a password, its principal and its identity in the local connection)
-    // and the public console client, grants the user the role at the team, and returns a client that calls the
-    // management API with the user's access token.
+    // Seeds an end-user of the root tenant (a local account with a password, its principal and its identity in the
+    // local connection) and the public console client, grants the user the role at the team, and returns a client that
+    // calls the management API with the user's access token.
     private static async ValueTask<HttpClient> CreateTeamUserClientAsync(
         HostApplicationFactory factory,
         HttpClient administrator,

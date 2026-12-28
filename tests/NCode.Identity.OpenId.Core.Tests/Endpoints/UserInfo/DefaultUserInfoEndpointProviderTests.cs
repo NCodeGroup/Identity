@@ -119,8 +119,8 @@ public class DefaultUserInfoEndpointProviderTests : BaseTests
             .Verifiable();
     }
 
-    // Every response reads whether the client's settings audit the access; only a signed response reads the client's
-    // id and token lifetime and the tenant's issuer.
+    // Every response reads whether the client's settings audit the access; only a signed response reads the client's id
+    // and token lifetime and the tenant's issuer.
     private OpenIdClient SetupClient(bool signsResponse = false, bool auditsAccess = false)
     {
         var mockClient = CreateStrictMock<OpenIdClient>();

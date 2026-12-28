@@ -11,9 +11,9 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Confirms that an operator can re-enable the not-recommended capabilities the library omits from its secure
-/// defaults purely through configuration, and that the widened values are then both advertised in
-/// discovery and accepted by the authorization endpoint.
+/// Confirms that an operator can re-enable the not-recommended capabilities the library omits from its secure defaults
+/// purely through configuration, and that the widened values are then both advertised in discovery and accepted by the
+/// authorization endpoint.
 /// </summary>
 // See ADR-1010.
 public class DiscoveryInsecureOverrideTests(InsecureConfigApplicationFactory factory)
@@ -71,8 +71,8 @@ public class DiscoveryInsecureOverrideTests(InsecureConfigApplicationFactory fac
         using var response = await CreateClient().GetAsync("/oauth2/authorize" + query);
 
         // The widened ceiling accepts the implicit 'token' response type: the request passes supported-values
-        // validation and, with no end-user session, proceeds to the interactive challenge (a redirect that is
-        // NOT the error-to-client redirect the secure default would return).
+        // validation and, with no end-user session, proceeds to the interactive challenge (a redirect that is NOT the
+        // error-to-client redirect the secure default would return).
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var location = response.Headers.Location;
         Assert.NotNull(location);

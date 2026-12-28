@@ -232,8 +232,8 @@ public sealed class DefaultConsentServiceTests : IDisposable
     {
         var context = CreateContext();
         SetupStore();
-        // Previously decided {openid, email, address}, all granted; now re-consent to {openid, email}
-        // revoking email, while the prior {address} grant outside this request is preserved.
+        // Previously decided {openid, email, address}, all granted; now re-consent to {openid, email} revoking email,
+        // while the prior {address} grant outside this request is preserved.
         MockConsentStore
             .Setup(x => x.GetOrDefaultAsync(ClientId, SubjectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Consent(["openid", "email", "address"], ["openid", "email", "address"]))

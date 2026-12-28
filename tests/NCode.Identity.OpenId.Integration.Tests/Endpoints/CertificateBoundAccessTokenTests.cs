@@ -10,8 +10,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Verifies that a server's support for certificate-bound access tokens (RFC 8705 §3.3) is advertised in discovery
-/// and never forces a client to bind: only a client that requires binding (RFC 8705 §3.4) has its tokens bound.
+/// Verifies that a server's support for certificate-bound access tokens (RFC 8705 §3.3) is advertised in discovery and
+/// never forces a client to bind: only a client that requires binding (RFC 8705 §3.4) has its tokens bound.
 /// </summary>
 public class CertificateBoundAccessTokenTests
 {

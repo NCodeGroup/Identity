@@ -123,8 +123,7 @@ app.UseHttpLogging();
 
 app.MapDirectory();
 
-// Liveness runs no checks, so a dependency outage never restarts a replica.
-// Readiness runs the checks tagged ready.
+// Liveness runs no checks, so a dependency outage never restarts a replica. Readiness runs the checks tagged ready.
 app.MapHealthProbes();
 
 await app.RunAsync();

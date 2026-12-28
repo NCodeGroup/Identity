@@ -42,8 +42,8 @@ public static class HostDatabaseConnection
     /// <exception cref="ArgumentNullException"><paramref name="configuration"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
     /// Both forms are configured, the section holds a key that is not one of the parts, a required part is missing, or
-    /// the port is not a number from 1 to 65535. The message names the configuration paths and never holds a
-    /// configured value.
+    /// the port is not a number from 1 to 65535. The message names the configuration paths and never holds a configured
+    /// value.
     /// </exception>
     public static string? Resolve(IConfiguration configuration)
     {

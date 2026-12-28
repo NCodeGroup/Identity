@@ -6,9 +6,9 @@ using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
 
-// WORKER: a one-shot Aspire resource that applies the host Postgres migrations, then stops. It registers only
-// what constructing the contexts needs (the OpenID persistence slices and their model contributors); it does not boot
-// the web host. See ADR-1073.
+// WORKER: a one-shot Aspire resource that applies the host Postgres migrations, then stops. It registers only what
+// constructing the contexts needs (the OpenID persistence slices and their model contributors); it does not boot the
+// web host. See ADR-1073.
 var builder = Host.CreateApplicationBuilder(args);
 
 // Logs go to standard output on every platform: the console provider writes them, and the EventSource provider hands

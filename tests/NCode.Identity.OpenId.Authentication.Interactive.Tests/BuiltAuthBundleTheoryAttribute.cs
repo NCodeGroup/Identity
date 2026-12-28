@@ -7,8 +7,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
 /// <summary>
 /// A theory that runs against the built <c>apps/auth</c> bundle, which the .NET gate never builds. The theory is
-/// skipped unless the <see cref="BuiltAuthBundleFactAttribute.IndexPathVariable"/> environment variable names the
-/// built bundle's <c>index.html</c>.
+/// skipped unless the <see cref="BuiltAuthBundleFactAttribute.IndexPathVariable"/> environment variable names the built
+/// bundle's <c>index.html</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class BuiltAuthBundleTheoryAttribute : TheoryAttribute

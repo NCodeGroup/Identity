@@ -7,8 +7,8 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A concrete audit event used by tests that sets every member of the audit record, including the
-/// event-specific <c>details</c>.
+/// A concrete audit event used by tests that sets every member of the audit record, including the event-specific
+/// <c>details</c>.
 /// </summary>
 internal sealed record TestDetailedAuditEvent : AuditEvent, ISupportAuditDetails
 {

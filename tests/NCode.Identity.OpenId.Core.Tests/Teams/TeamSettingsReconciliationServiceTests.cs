@@ -25,10 +25,14 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     private const string OtherTeamId = "globex";
     private const string ChildTeamId = "acme-web";
 
-    private static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(5);
+    // Bounds each wait on a signal, so a broken test fails instead of hanging; no lease passes in real time.
+    private static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(30);
 
     private OpenIdOptions OpenIdOptions { get; } =
-        new() { Team = { ReconciliationLeaseDuration = TimeSpan.FromMilliseconds(20) } };
+        new() { Team = { ReconciliationLeaseDuration = TimeSpan.FromMinutes(1) } };
+
+    // The service's clock: a lease passes only when a test advances it.
+    private LeaseClock Clock { get; } = new();
 
     private Mock<IMaterializedPlatformRegistry> MockRegistry { get; }
     private Mock<IOpenIdPlatformProvider> MockPlatformProvider { get; }
@@ -99,7 +103,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
             MockWalker.Object,
             Queue,
             Options.Create(OpenIdOptions),
-            TimeProvider.System,
+            Clock,
             CreateLooseMock<ILogger<TeamSettingsReconciliationService>>().Object
         );
     }
@@ -299,6 +303,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         await Service.StartAsync(CancellationToken.None);
         await listed.Task.WaitAsync(Deadline);
         Trigger.Trigger(TeamId);
+        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await secondWalk.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -315,6 +320,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupDescendants();
 
         await Service.StartAsync(CancellationToken.None);
+        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await DescendantsRead.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -323,9 +329,6 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     [Fact]
     public async Task ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline()
     {
-        var timeProvider = new FakeTimeProvider(
-            new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero)
-        );
         var lease = OpenIdOptions.Team.ReconciliationLeaseDuration;
         var reconciled = Channel.CreateUnbounded<string>();
         var acmeCalls = 0;
@@ -338,7 +341,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
                     // wait's timer is gone and before it reads the clock again, so the fourth pass ends exactly at the
                     // deadline.
                     if (teamId == OtherTeamId)
-                        timeProvider.Advance(lease / 4);
+                        Clock.Advance(lease / 4);
                     var settled = teamId != TeamId || Interlocked.Increment(ref acmeCalls) > 1;
                     reconciled.Writer.TryWrite(teamId);
                     return ValueTask.FromResult(settled);
@@ -348,21 +351,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupPlatform();
         SetupTeams(TeamId);
         SetupDescendants();
-        using var service = new TeamSettingsReconciliationService(
-            MockRegistry.Object,
-            MockPlatformProvider.Object,
-            MockEnvironmentProvider.Object,
-            MockStoreManagerFactory.Object,
-            MockAmbientTenantAccessor.Object,
-            MockReconciler.Object,
-            MockWalker.Object,
-            Queue,
-            Options.Create(OpenIdOptions),
-            timeProvider,
-            CreateLooseMock<ILogger<TeamSettingsReconciliationService>>().Object
-        );
 
-        await service.StartAsync(CancellationToken.None);
+        await Service.StartAsync(CancellationToken.None);
         Assert.Equal(TeamId, await reconciled.Reader.ReadAsync().AsTask().WaitAsync(Deadline));
 
         // Each trigger arrives within the lease, and the clock reaches the deadline as the fourth trigger's pass ends.
@@ -377,7 +367,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
 
         // The deadline has passed, so the unsettled team is attempted again whatever the triggers did.
         var next = await reconciled.Reader.ReadAsync().AsTask().WaitAsync(Deadline);
-        await service.StopAsync(CancellationToken.None);
+        await Service.StopAsync(CancellationToken.None);
 
         Assert.Equal(TeamId, next);
     }
@@ -442,6 +432,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupDescendants();
 
         await Service.StartAsync(CancellationToken.None);
+        await PassTheLeaseAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await DescendantsRead.Task.WaitAsync(Deadline);
         await Service.StopAsync(CancellationToken.None);
@@ -644,6 +635,40 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
 
     private static PersistedTeam CreateTeam(string teamId) =>
         new PersistedTeamBuilder { TeamId = teamId }.Build();
+
+    // Waits until the service waits out the lease of an unsettled reconciliation, then moves the clock to its end, so
+    // the retry needs no wait in real time.
+    private async ValueTask PassTheLeaseAsync(CancellationToken cancellationToken)
+    {
+        var dueTime = await Clock
+            .WaitForTimerAsync(cancellationToken)
+            .AsTask()
+            .WaitAsync(Deadline, cancellationToken);
+        Assert.Equal(OpenIdOptions.Team.ReconciliationLeaseDuration, dueTime);
+        Clock.Advance(dueTime);
+    }
+
+    // A fake clock that reports each timer the service creates, so a test moves it only once the service waits.
+    private sealed class LeaseClock()
+        : FakeTimeProvider(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero))
+    {
+        private Channel<TimeSpan> Timers { get; } = Channel.CreateUnbounded<TimeSpan>();
+
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period
+        )
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Timers.Writer.TryWrite(dueTime);
+            return timer;
+        }
+
+        public ValueTask<TimeSpan> WaitForTimerAsync(CancellationToken cancellationToken) =>
+            Timers.Reader.ReadAsync(cancellationToken);
+    }
 
     #endregion
 }

@@ -27,8 +27,7 @@ public static class OpenIdAuditEventNames
     public const string RefreshTokenReplay = "token.refresh.replay";
 
     /// <summary>
-    /// A rotated refresh token was presented again within its reuse interval and answered as a retry of its
-    /// rotation.
+    /// A rotated refresh token was presented again within its reuse interval and answered as a retry of its rotation.
     /// </summary>
     public const string RefreshTokenRetry = "token.refresh.retry";
 

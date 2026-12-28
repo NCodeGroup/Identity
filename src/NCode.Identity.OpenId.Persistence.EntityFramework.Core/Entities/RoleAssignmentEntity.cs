@@ -11,9 +11,9 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for a resource-scoped role assignment: a grant of a role to a
-/// principal at a node of the resource hierarchy (<see cref="ResourceType"/> + <see cref="ResourceId"/>). Ownership is
-/// an <c>Owner</c> assignment at a specific instance. The complimentary DTO for this entity is
+/// Represents an entity framework data contract for a resource-scoped role assignment: a grant of a role to a principal
+/// at a node of the resource hierarchy (<see cref="ResourceType"/> + <see cref="ResourceId"/>). Ownership is an
+/// <c>Owner</c> assignment at a specific instance. The complimentary DTO for this entity is
 /// <c>PersistedRoleAssignment</c>.
 /// </summary>
 [Index(nameof(TenantId), nameof(NormalizedAssignmentId), IsUnique = true)]
@@ -40,8 +40,8 @@ public sealed class RoleAssignmentEntity : ISupportTenantEntity, ISupportConcurr
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

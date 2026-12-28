@@ -11,13 +11,13 @@ using NCode.Identity.Events.Logging;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IEventPublisher"/> that dispatches an event to
-/// every handler registered for its runtime type and for any event type it derives from or implements,
-/// ordered by priority and invoked with fault isolation.
+/// Provides the default implementation of <see cref="IEventPublisher"/> that dispatches an event to every handler
+/// registered for its runtime type and for any event type it derives from or implements, ordered by priority and
+/// invoked with fault isolation.
 /// </summary>
 /// <remarks>
-/// Hierarchical dispatch resolves handlers via reflection (<see cref="Type.MakeGenericType"/>), which
-/// is not compatible with ahead-of-time compilation or trimming.
+/// Hierarchical dispatch resolves handlers via reflection (<see cref="Type.MakeGenericType"/>), which is not compatible
+/// with ahead-of-time compilation or trimming.
 /// </remarks>
 // Reflection-based hierarchical dispatch is a deliberate trade-off; see ADR-1047.
 internal class DefaultEventPublisher(
@@ -31,14 +31,14 @@ internal class DefaultEventPublisher(
     private IServiceProviderIsService ServiceProviderIsService { get; } = serviceProviderIsService;
     private ILogger<DefaultEventPublisher> Logger { get; } = logger;
 
-    // Optional: present only when background delivery has been enabled. When absent, handlers marked
-    // for background delivery run inline (graceful degradation).
+    // Optional: present only when background delivery has been enabled. When absent, handlers marked for background
+    // delivery run inline (graceful degradation).
     private IBackgroundEventQueue? BackgroundEventQueue { get; } =
         backgroundEventQueues.FirstOrDefault();
 
-    // Cached per runtime event type: the closed IEventHandler<> service types to resolve plus the
-    // delegate that invokes each. Only the type-plan is cached; handler instances are resolved per
-    // publish from a fresh scope so scoped dependencies bind correctly.
+    // Cached per runtime event type: the closed IEventHandler<> service types to resolve plus the delegate that invokes
+    // each. Only the type-plan is cached; handler instances are resolved per publish from a fresh scope so scoped
+    // dependencies bind correctly.
     private ConcurrentDictionary<Type, EventHandlerBinding[]> PlanCache { get; } = new();
 
     private static ConcurrentDictionary<Type, EventHandlerInvoker> InvokerCache { get; } = new();
@@ -195,8 +195,8 @@ internal class DefaultEventPublisher(
             }
         );
 
-    // Every type in the event's hierarchy that is itself an event contract: the runtime type, its base
-    // types, and its implemented interfaces, filtered to those assignable to IEvent.
+    // Every type in the event's hierarchy that is itself an event contract: the runtime type, its base types, and its
+    // implemented interfaces, filtered to those assignable to IEvent.
     private static HashSet<Type> EventTypeHierarchy(Type eventType)
     {
         var contracts = new HashSet<Type>();

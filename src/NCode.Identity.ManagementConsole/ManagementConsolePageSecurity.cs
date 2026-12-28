@@ -25,7 +25,8 @@ internal readonly record struct ManagementConsolePageSecurity(
     /// </summary>
     /// <param name="authority">The authority that the console's BFF signs users in with.</param>
     /// <param name="logoUrl">The branding's logo URL, or <see langword="null"/> when the console has none.</param>
-    /// <param name="faviconUrl">The branding's tab icon URL, or <see langword="null"/> when the console has none.</param>
+    /// <param name="faviconUrl">The branding's tab icon URL, or <see langword="null"/> when the console has
+    /// none.</param>
     /// <returns>The nonce and the policy of the response.</returns>
     public static ManagementConsolePageSecurity Create(
         Uri authority,

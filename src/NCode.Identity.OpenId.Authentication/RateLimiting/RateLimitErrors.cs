@@ -11,8 +11,8 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
-/// Builds the error a request refused by a rate limit is answered with: <c>429 Too Many Requests</c> (RFC 6585 §4)
-/// with the <c>temporarily_unavailable</c> error code, a <c>Retry-After</c> in whole seconds (RFC 9110 §10.2.3), and
+/// Builds the error a request refused by a rate limit is answered with: <c>429 Too Many Requests</c> (RFC 6585 §4) with
+/// the <c>temporarily_unavailable</c> error code, a <c>Retry-After</c> in whole seconds (RFC 9110 §10.2.3), and
 /// <c>Cache-Control: no-store</c>. A client authentication refused at the limit of failed client authentications is
 /// answered the same way.
 /// </summary>

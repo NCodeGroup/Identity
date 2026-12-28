@@ -89,17 +89,18 @@ public static class IdentityServerBuilderExtensions
         /// <list type="bullet">
         /// <item><description><c>Platform</c> — <see cref="OpenIdPlatformOptions"/>, including the platform's
         /// <c>Settings</c>.</description></item>
-        /// <item><description><c>Tenant</c> — <see cref="OpenIdTenantOptions"/>: how a resolved tenant is
-        /// materialized and cached, and which keys every tenant is provisioned with.</description></item>
+        /// <item><description><c>Tenant</c> — <see cref="OpenIdTenantOptions"/>: how a resolved tenant is materialized
+        /// and cached, and which keys every tenant is provisioned with.</description></item>
         /// <item><description><c>Team</c> — <see cref="OpenIdTeamOptions"/>: how a team is materialized and cached, and
         /// how long one replica holds the right to reconcile a team's settings.</description></item>
         /// <item><description><c>TenantResolution</c> —<see cref="TenantResolutionOptions"/>: which tenant a request
         /// selects, and the route the tenant is served under.</description></item>
         /// <item><description><c>MutualTls</c> — <see cref="MutualTlsForwardingOptions"/>: how a forwarded mutual-TLS
         /// client certificate is read.</description></item>
-        /// <item><description><c>ClientCertificateRevocation</c> — <see cref="ClientCertificateRevocationOptions"/>: which
-        /// sources of revocation information a mutual-TLS client certificate is checked against and in what order, and
-        /// how the OCSP responses and revocation lists it names are retrieved and cached.</description></item>
+        /// <item><description><c>ClientCertificateRevocation</c> — <see cref="ClientCertificateRevocationOptions"/>:
+        /// which sources of revocation information a mutual-TLS client certificate is checked against and in what
+        /// order, and how the OCSP responses and revocation lists it names are retrieved and
+        /// cached.</description></item>
         /// <item><description><c>OutboundHttp</c> — <see cref="OutboundHttpOptions"/>: how long a call to a
         /// caller-supplied URL may take, how often it is retried, and how long a failed <c>jwks_uri</c> fetch is
         /// remembered.</description></item>
@@ -135,20 +136,20 @@ public static class IdentityServerBuilderExtensions
         /// <remarks>
         /// Binding is strict and checked when the host starts: a key that maps to no option — a misspelling, or a
         /// setting placed in the wrong subsection — stops the host with an error naming the key, rather than leaving
-        /// the option at its default without any sign that the setting was ignored. The <c>SecretProtection</c>
-        /// section is also checked immediately: a direct child other than <c>RootKeyProvider</c>, <c>Recovery</c>,
+        /// the option at its default without any sign that the setting was ignored. The <c>SecretProtection</c> section
+        /// is also checked immediately: a direct child other than <c>RootKeyProvider</c>, <c>Recovery</c>,
         /// <c>MasterKeys</c>, <c>OwnerRootKeys</c>, <c>RemoteKeys</c>, <c>RootKeyProviders</c> and
         /// <c>RemoteKeyProviders</c> stops the host during composition. An unset or blank
         /// <c>SecretProtection:RootKeyProvider</c> stops the host when it starts: no root key provider is selected by
         /// default.
         /// </remarks>
         /// <param name="configuration">The <see cref="IConfiguration"/> to bind the options from.</param>
-        /// <param name="sectionName">The configuration section name that holds the OpenID options, or <c>null</c> to use
-        /// <see cref="OpenIdOptions.DefaultSectionName"/>.</param>
+        /// <param name="sectionName">The configuration section name that holds the OpenID options, or <c>null</c> to
+        /// use <see cref="OpenIdOptions.DefaultSectionName"/>.</param>
         /// <returns>The same <see cref="IIdentityServerBuilder"/> instance for method chaining.</returns>
         /// <exception cref="InvalidOperationException">The <c>SecretProtection</c> section has a direct child other
-        /// than <c>RootKeyProvider</c>, <c>Recovery</c>, <c>MasterKeys</c>, <c>OwnerRootKeys</c>,
-        /// <c>RemoteKeys</c>, <c>RootKeyProviders</c> and <c>RemoteKeyProviders</c>.</exception>
+        /// than <c>RootKeyProvider</c>, <c>Recovery</c>, <c>MasterKeys</c>, <c>OwnerRootKeys</c>, <c>RemoteKeys</c>,
+        /// <c>RootKeyProviders</c> and <c>RemoteKeyProviders</c>.</exception>
         public IIdentityServerBuilder AddConfiguration(
             IConfiguration configuration,
             string? sectionName = null
@@ -273,7 +274,8 @@ public static class IdentityServerBuilderExtensions
                             : null
                 );
 
-            // Stored secrets and the Data Protection key ring are protected under a root key held outside the database (ADR-1235).
+            // Stored secrets and the Data Protection key ring are protected under a root key held outside the database
+            // (ADR-1235).
             SecretProtectionRegistration.AddSecretProtection(builder, configuration);
 
             // The key management services wrap the root key and hold remote keys, each when configured (ADR-1542).
@@ -288,15 +290,14 @@ public static class IdentityServerBuilderExtensions
         }
 
         /// <summary>
-        /// Binds the <see cref="FrontendBootstrapOptions"/> that back the frontend runtime bootstrap document
-        /// from the specified <paramref name="configuration"/> section, optionally applies a code-first
-        /// override, and registers the endpoint that publishes the document so the host's single
-        /// <c>MapEndpointGroups</c> call maps it alongside every other endpoint. The tier-agnostic frontend bundles
-        /// fetch this document from the serving host at boot to discover their deployment coordinates (API base,
-        /// issuer, client id, scopes, feature flags, branding); when the issuer is left unconfigured the published
-        /// document carries the issuer of the tenant that serves the surface, and when the API base is left
-        /// unconfigured it carries the host's root-relative path base, never the request's origin, so a host needs no
-        /// configuration.
+        /// Binds the <see cref="FrontendBootstrapOptions"/> that back the frontend runtime bootstrap document from the
+        /// specified <paramref name="configuration"/> section, optionally applies a code-first override, and registers
+        /// the endpoint that publishes the document so the host's single <c>MapEndpointGroups</c> call maps it
+        /// alongside every other endpoint. The tier-agnostic frontend bundles fetch this document from the serving host
+        /// at boot to discover their deployment coordinates (API base, issuer, client id, scopes, feature flags,
+        /// branding); when the issuer is left unconfigured the published document carries the issuer of the tenant that
+        /// serves the surface, and when the API base is left unconfigured it carries the host's root-relative path
+        /// base, never the request's origin, so a host needs no configuration.
         /// </summary>
         /// <remarks>
         /// Binding is strict and checked when the host starts: a key that maps to no option stops the host with an

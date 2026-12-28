@@ -9,10 +9,10 @@ using NCode.Identity.OpenId;
 namespace NCode.Identity.Server.OpenApi;
 
 /// <summary>
-/// Describes the token endpoint's <c>application/x-www-form-urlencoded</c> request body and attaches a named example per
-/// legitimate grant flow (<c>client_credentials</c>, <c>authorization_code</c>, <c>refresh_token</c>), so a renderer
-/// such as Scalar shows the form fields and lets the caller pick a pre-filled example. The .NET OpenAPI generator does
-/// not reflect the endpoint's form metadata into the document, so the body is set here explicitly.
+/// Describes the token endpoint's <c>application/x-www-form-urlencoded</c> request body and attaches a named example
+/// per legitimate grant flow (<c>client_credentials</c>, <c>authorization_code</c>, <c>refresh_token</c>), so a
+/// renderer such as Scalar shows the form fields and lets the caller pick a pre-filled example. The .NET OpenAPI
+/// generator does not reflect the endpoint's form metadata into the document, so the body is set here explicitly.
 /// </summary>
 internal sealed class TokenEndpointExamplesDocumentTransformer : IOpenApiDocumentTransformer
 {

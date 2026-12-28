@@ -26,8 +26,8 @@ public static partial class OpenIdProtocol
         public const string FormPost = "form_post";
 
         /// <summary>
-        /// Contains the <c>response_mode</c> parameter value for <c>query.jwt</c>: the response parameters travel as one
-        /// signed (and optionally encrypted) JWT in the <c>response</c> query parameter (JARM §2.3.1).
+        /// Contains the <c>response_mode</c> parameter value for <c>query.jwt</c>: the response parameters travel as
+        /// one signed (and optionally encrypted) JWT in the <c>response</c> query parameter (JARM §2.3.1).
         /// </summary>
         public const string QueryJwt = "query.jwt";
 

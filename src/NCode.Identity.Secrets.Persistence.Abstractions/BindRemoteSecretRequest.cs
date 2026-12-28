@@ -60,16 +60,16 @@ public sealed class BindRemoteSecretRequest
     public required DateTimeOffset CreatedWhen { get; init; }
 
     /// <summary>
-    /// Gets the <see cref="DateTimeOffset"/> when the bound secret starts to sign or encrypt, or <c>null</c> to activate it
-    /// when it is created. A key published ahead of its use names a later instant. Never before
+    /// Gets the <see cref="DateTimeOffset"/> when the bound secret starts to sign or encrypt, or <c>null</c> to
+    /// activate it when it is created. A key published ahead of its use names a later instant. Never before
     /// <see cref="CreatedWhen"/>.
     /// </summary>
     // See ADR-1403.
     public DateTimeOffset? ActivatesWhen { get; init; }
 
     /// <summary>
-    /// Gets the <see cref="DateTimeOffset"/> when the bound secret stops signing or encrypting while it still verifies or decrypts, or
-    /// <c>null</c> to retire it when it expires. Never before <see cref="ActivatesWhen"/>, never after
+    /// Gets the <see cref="DateTimeOffset"/> when the bound secret stops signing or encrypting while it still verifies
+    /// or decrypts, or <c>null</c> to retire it when it expires. Never before <see cref="ActivatesWhen"/>, never after
     /// <see cref="ExpiresWhen"/>.
     /// </summary>
     // See ADR-1403.

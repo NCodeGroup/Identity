@@ -19,7 +19,8 @@ public interface IConsentService
     /// Resolves the subject's recorded consent against the requested scopes: whether every requested scope has already
     /// been decided (so the consent surface can be skipped) and the granted subset that is actually issued.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="clientId">The natural identifier of the client.</param>
     /// <param name="subjectId">The identifier of the subject.</param>
     /// <param name="requestedScopes">The scopes the current authorization request is asking for.</param>
@@ -39,7 +40,8 @@ public interface IConsentService
     /// universe the subject decided on (grown monotonically) and <paramref name="grantedScopes"/> (a subset) the scopes
     /// the subject allowed, replacing any earlier decision for those same requested scopes in place.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="clientId">The natural identifier of the client.</param>
     /// <param name="subjectId">The identifier of the subject.</param>
     /// <param name="requestedScopes">The scopes the subject was presented with and decided on.</param>
@@ -59,7 +61,8 @@ public interface IConsentService
     /// Removes the subject's consent to the client, if present (used by the self-service "authorized applications"
     /// surface).
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="clientId">The natural identifier of the client.</param>
     /// <param name="subjectId">The identifier of the subject.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -76,7 +79,8 @@ public interface IConsentService
     /// the granted scopes (with friendly descriptions when available), for the self-service "authorized applications"
     /// surface.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="subjectId">The identifier of the subject.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the subject's
@@ -92,12 +96,16 @@ public interface IConsentService
     /// the local return URL the consent page was redirected to, enriched with the client's friendly display name and
     /// the requested scopes' friendly descriptions and already-granted state.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
-    /// <param name="subjectId">The identifier of the signed-in subject (so already-granted scopes can be pre-selected).</param>
-    /// <param name="returnUrl">The local return URL carrying the parked continuation (its <c>state</c> grant key).</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="subjectId">The identifier of the signed-in subject (so already-granted scopes can be
+    /// pre-selected).</param>
+    /// <param name="returnUrl">The local return URL carrying the parked continuation (its <c>state</c> grant
+    /// key).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the pending consent
-    /// details when the continuation resolves to an active authorization request; otherwise <see langword="null"/>.</returns>
+    /// details when the continuation resolves to an active authorization request; otherwise
+    /// <see langword="null"/>.</returns>
     ValueTask<PendingConsent?> ResolvePendingConsentAsync(
         OpenIdContext openIdContext,
         string subjectId,

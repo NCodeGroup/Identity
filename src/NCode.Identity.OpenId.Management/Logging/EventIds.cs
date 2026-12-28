@@ -7,8 +7,8 @@ namespace NCode.Identity.OpenId.Management.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.OpenId.Management</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>3000</c>–<c>3999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
+/// This package reserves the <c>3000</c>–<c>3999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
 /// </remarks>
 internal static class EventIds
 {

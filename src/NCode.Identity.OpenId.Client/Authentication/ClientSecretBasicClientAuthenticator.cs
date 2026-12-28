@@ -8,8 +8,8 @@ using NCode.Buffers;
 namespace NCode.Identity.OpenId.Client.Authentication;
 
 /// <summary>
-/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>client_secret_basic</c> method, which sends
-/// the client's credentials in the HTTP <c>Authorization</c> header.
+/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>client_secret_basic</c> method, which
+/// sends the client's credentials in the HTTP <c>Authorization</c> header.
 /// </summary>
 internal class ClientSecretBasicClientAuthenticator(IClientKeyRingProvider keyRingProvider)
     : IClientAuthenticator

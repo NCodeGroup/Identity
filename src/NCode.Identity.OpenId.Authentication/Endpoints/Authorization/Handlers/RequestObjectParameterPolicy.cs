@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Handlers;
 /// them, and validates a request object against that table (RFC 9101 §5, §6.3).
 /// </summary>
 /// <remarks>
-/// Only the request object's parameters are used (RFC 9101 §6.3). A parameter whose outer copy must match is
-/// compared in a single comparable form, as ordinal strings.
+/// Only the request object's parameters are used (RFC 9101 §6.3). A parameter whose outer copy must match is compared
+/// in a single comparable form, as ordinal strings.
 /// </remarks>
 // See ADR-1202.
 internal static class RequestObjectParameterPolicy

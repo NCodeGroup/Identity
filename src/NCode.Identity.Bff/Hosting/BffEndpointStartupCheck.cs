@@ -16,14 +16,14 @@ namespace NCode.Identity.Bff.Hosting;
 
 /// <summary>
 /// Fails startup when the BFF metadata of an endpoint is incomplete: a YARP route that names a token requirement
-/// without <c>AsBffRemoteApis()</c>, a YARP route mapped without <c>AddBffTransforms()</c>, or an endpoint that names
-/// a frontend the BFF does not configure, or an endpoint whose <see cref="IBffEndpointStartupRequirement"/> metadata
+/// without <c>AsBffRemoteApis()</c>, a YARP route mapped without <c>AddBffTransforms()</c>, or an endpoint that names a
+/// frontend the BFF does not configure, or an endpoint whose <see cref="IBffEndpointStartupRequirement"/> metadata
 /// reports a failure.
 /// </summary>
 /// <remarks>
 /// Endpoints are complete only once the pipeline is built, so the check runs at <see cref="StartedAsync"/>. After
-/// startup a change of the endpoints or of the frontends is checked again and only logged; the request-time refusals
-/// (a <c>502</c> from the token accessor, a <c>404</c> from routing) stay the backstop.
+/// startup a change of the endpoints or of the frontends is checked again and only logged; the request-time refusals (a
+/// <c>502</c> from the token accessor, a <c>404</c> from routing) stay the backstop.
 /// </remarks>
 // See ADR-1433 and ADR-1442.
 internal sealed class BffEndpointStartupCheck(
@@ -39,7 +39,8 @@ internal sealed class BffEndpointStartupCheck(
     /// </summary>
     /// <param name="endpoints">The endpoints to check.</param>
     /// <param name="frontends">The frontends that the BFF serves.</param>
-    /// <param name="services">The application's services, which the endpoints' requirements are checked against.</param>
+    /// <param name="services">The application's services, which the endpoints' requirements are checked
+    /// against.</param>
     /// <param name="hasBffTransforms">Whether the BFF's YARP transforms are registered.</param>
     /// <returns>A message for each failure, or an empty list when the metadata is complete.</returns>
     internal static IReadOnlyList<string> FindFailures(

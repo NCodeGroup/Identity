@@ -14,11 +14,12 @@ namespace NCode.Identity.OpenId.Authentication.Subject;
 /// </summary>
 /// <param name="AuthenticationScheme">The authentication scheme that authenticated the subject.</param>
 /// <param name="AuthenticationProperties">The <see cref="AuthenticationProperties"/> from the authentication.</param>
-/// <param name="Subject">The raw authenticated <see cref="ClaimsPrincipal"/> — the credential/identity-provider material
-/// the authentication produced. Its claims are inputs; the authoritative subject identifier is <paramref name="PrincipalId"/>.</param>
-/// <param name="PrincipalId">The stable, server-owned principal identifier resolved for the subject.
-/// This single value — not the principal's raw <c>sub</c> claim — is what grants, consent, sessions, and revocation key
-/// on, and what every token's <c>sub</c> is projected from, regardless of how the subject authenticated.</param>
+/// <param name="Subject">The raw authenticated <see cref="ClaimsPrincipal"/> — the credential/identity-provider
+/// material the authentication produced. Its claims are inputs; the authoritative subject identifier is
+/// <paramref name="PrincipalId"/>.</param>
+/// <param name="PrincipalId">The stable, server-owned principal identifier resolved for the subject. This single value
+/// — not the principal's raw <c>sub</c> claim — is what grants, consent, sessions, and revocation key on, and what
+/// every token's <c>sub</c> is projected from, regardless of how the subject authenticated.</param>
 // See ADR-1035.
 [PublicAPI]
 public readonly record struct SubjectAuthentication(
@@ -44,11 +45,12 @@ public readonly record struct SubjectAuthentication(
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant-aware
     /// <see cref="OpenIdContext.NormalizeSubjectId"/> seam rewrites the subject claims.</param>
     /// <param name="authenticationScheme">The authentication scheme that authenticated the subject.</param>
-    /// <param name="authenticationProperties">The <see cref="AuthenticationProperties"/> from the authentication.</param>
+    /// <param name="authenticationProperties">The <see cref="AuthenticationProperties"/> from the
+    /// authentication.</param>
     /// <param name="subject">The raw authenticated <see cref="ClaimsPrincipal"/> produced by the credential.</param>
     /// <param name="principalId">The stable, server-owned principal identifier resolved for the subject.</param>
-    /// <returns>A <see cref="SubjectAuthentication"/> whose <see cref="Subject"/> carries <paramref name="principalId"/>
-    /// as its subject claim.</returns>
+    /// <returns>A <see cref="SubjectAuthentication"/> whose <see cref="Subject"/> carries
+    /// <paramref name="principalId"/> as its subject claim.</returns>
     // See ADR-1035.
     public static SubjectAuthentication Create(
         OpenIdContext openIdContext,

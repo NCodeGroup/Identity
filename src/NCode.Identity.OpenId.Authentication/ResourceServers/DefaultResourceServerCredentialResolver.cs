@@ -188,8 +188,8 @@ internal class DefaultResourceServerCredentialResolver(
         return new ResourceServerCredentialResolution { ResourceServers = [resolved] };
     }
 
-    // A resource server's effective settings are the tenant's merged with its own, and its keys are its own secrets. Its
-    // document is read like every scope's (ADR-1204), and it selects no profile.
+    // A resource server's effective settings are the tenant's merged with its own, and its keys are its own secrets.
+    // Its document is read like every scope's (ADR-1204), and it selects no profile.
     private ResolvedResourceServer CreateResolvedResourceServer(
         OpenIdContext openIdContext,
         PersistedResourceServer resourceServer,

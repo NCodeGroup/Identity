@@ -9,9 +9,8 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// The one place that resolves a scope's effective settings outside a materialized tenant or client: the platform's
-/// settings, then each team's from the top-level team down, then the tenant's, then the client's or resource
-/// server's, each merged onto the one before it with every
-/// selected security profile's ceilings and defaults applied.
+/// settings, then each team's from the top-level team down, then the tenant's, then the client's or resource server's,
+/// each merged onto the one before it with every selected security profile's ceilings and defaults applied.
 /// </summary>
 /// <remarks>
 /// Every one-shot merge uses this resolver instead of building the merge by hand, so a selected security profile is
@@ -28,8 +27,8 @@ public interface IEffectiveSettingsResolver
     /// </summary>
     /// <param name="parentSettings">The effective settings of the scope's parent (the platform for a tenant, the tenant
     /// for a client or resource server).</param>
-    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settings"/>
-    /// is; a setting that does not apply within it fails the read.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settings"/> is;
+    /// a setting that does not apply within it fails the read.</param>
     /// <param name="settings">The scope's own settings as a JSON document.</param>
     /// <returns>The deserialized, profile-expanded settings of the scope, not yet merged onto its parent.</returns>
     /// <exception cref="JsonException">The document cannot be honored, including a <c>security_profiles</c> value that
@@ -69,8 +68,8 @@ public interface IEffectiveSettingsResolver
     /// <param name="ownerId">The identifier of the tenant, client or resource server that owns the document.</param>
     /// <param name="settings">The owner's settings document as the store holds it.</param>
     /// <returns>The effective settings of the owner.</returns>
-    /// <exception cref="UnreadableSettingsException">The document cannot be honored; the exception names the scope
-    /// and the owner.</exception>
+    /// <exception cref="UnreadableSettingsException">The document cannot be honored; the exception names the scope and
+    /// the owner.</exception>
     // See ADR-1245.
     IReadOnlySettingCollection ResolveStored(
         IReadOnlySettingCollection parentSettings,
@@ -94,8 +93,8 @@ public interface IEffectiveSettingsResolver
     );
 
     /// <summary>
-    /// Resolves the platform's committed settings: the platform's configured settings merged with the platform's settings
-    /// document that the store holds now, rather than the document this replica last polled.
+    /// Resolves the platform's committed settings: the platform's configured settings merged with the platform's
+    /// settings document that the store holds now, rather than the document this replica last polled.
     /// </summary>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
     /// <returns>The effective settings of the platform as committed.</returns>

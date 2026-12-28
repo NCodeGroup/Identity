@@ -6,9 +6,9 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Provides the <see cref="ISecurityProfileCeilingBuilder"/> handed to one profile while its ceiling is built: it writes
-/// each value through the setting's registered descriptor and rejects a setting that does not merge with a lattice
-/// operation.
+/// Provides the <see cref="ISecurityProfileCeilingBuilder"/> handed to one profile while its ceiling is built: it
+/// writes each value through the setting's registered descriptor and rejects a setting that does not merge with a
+/// lattice operation.
 /// </summary>
 /// <param name="profileName">The name of the profile whose ceiling is built, used to name it in an error.</param>
 /// <param name="ceiling">The collection that receives the profile's ceiling settings.</param>

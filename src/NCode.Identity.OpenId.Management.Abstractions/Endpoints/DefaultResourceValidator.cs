@@ -9,9 +9,9 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// Provides shared functionality for the default management validators, including resource-based authorization
-/// mapped to a <see cref="ManagementError"/>. Public so capability packages that plug into the management slice (for
-/// example, local accounts) can derive their own validators.
+/// Provides shared functionality for the default management validators, including resource-based authorization mapped
+/// to a <see cref="ManagementError"/>. Public so capability packages that plug into the management slice (for example,
+/// local accounts) can derive their own validators.
 /// </summary>
 [PublicAPI]
 public abstract class DefaultResourceValidator(IAuthorizationService authorizationService)

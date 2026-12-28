@@ -7,17 +7,17 @@ using NCode.Identity.OpenId.Contexts;
 namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
-/// Selects the credentials that protect a JWT the server addresses to a client — an ID token, a logout token, a UserInfo
-/// response, or a JWT introspection response. The JWT is signed with the tenant's key using the signature algorithm the
-/// client registers and encrypted to the client's public key using the encryption algorithms the client registers; each
-/// registered algorithm must be permitted by the client's effective settings, which carry the tenant's lists and the
-/// ceiling of every security profile the client selects.
+/// Selects the credentials that protect a JWT the server addresses to a client — an ID token, a logout token, a
+/// UserInfo response, or a JWT introspection response. The JWT is signed with the tenant's key using the signature
+/// algorithm the client registers and encrypted to the client's public key using the encryption algorithms the client
+/// registers; each registered algorithm must be permitted by the client's effective settings, which carry the tenant's
+/// lists and the ceiling of every security profile the client selects.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Every issuer of a client-addressed JWT resolves this service, so an implementation that replaces
-/// <see cref="NCode.Identity.OpenId.Authentication.Tokens.ITokenService"/> protects its ID tokens through it rather than
-/// reproduce the policy or skip it.
+/// <see cref="NCode.Identity.OpenId.Authentication.Tokens.ITokenService"/> protects its ID tokens through it rather
+/// than reproduce the policy or skip it.
 /// </para>
 /// <para>
 /// Register a custom implementation to extend the selection — for example, to choose among the client's keys by a
@@ -38,9 +38,9 @@ public interface IClientJwtCredentialSelector
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the credentials; a
     /// response the client registered no algorithm for is unprotected.</returns>
     /// <exception cref="NCode.Identity.OpenId.Exceptions.OpenIdException">A <c>server_error</c> when the client's
-    /// registration cannot be honored: a registered algorithm its effective settings do not permit, an encryption policy
-    /// it registered no algorithm for, or no key for a registered algorithm. The response is never sent with weaker
-    /// protection than the client registered.</exception>
+    /// registration cannot be honored: a registered algorithm its effective settings do not permit, an encryption
+    /// policy it registered no algorithm for, or no key for a registered algorithm. The response is never sent with
+    /// weaker protection than the client registered.</exception>
     ValueTask<ClientJwtCredentials> SelectCredentialsAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

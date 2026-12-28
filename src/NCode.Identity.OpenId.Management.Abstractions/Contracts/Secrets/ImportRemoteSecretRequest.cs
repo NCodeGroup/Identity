@@ -31,8 +31,8 @@ public sealed class ImportRemoteSecretRequest
     public required string RemoteKeyId { get; init; }
 
     /// <summary>
-    /// Gets the type of the key the key management service holds: a type a key management service can hold,
-    /// <c>rsa</c> or <c>ecc</c>.
+    /// Gets the type of the key the key management service holds: a type a key management service can hold, <c>rsa</c>
+    /// or <c>ecc</c>.
     /// </summary>
     public required string SecretType { get; init; }
 

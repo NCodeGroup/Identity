@@ -29,9 +29,10 @@ public interface IClientCertificateResolver
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="PresentedClientCertificate"/>, or <see langword="null"/> when none was presented.</returns>
-    /// <exception cref="OpenIdException">Thrown with <c>invalid_request</c> when the trusted forwarded header
-    /// carries a value the configured format cannot decode.</exception>
+    /// <returns>The <see cref="PresentedClientCertificate"/>, or <see langword="null"/> when none was
+    /// presented.</returns>
+    /// <exception cref="OpenIdException">Thrown with <c>invalid_request</c> when the trusted forwarded header carries a
+    /// value the configured format cannot decode.</exception>
     ValueTask<PresentedClientCertificate?> ResolveCertificateAsync(
         OpenIdContext openIdContext,
         CancellationToken cancellationToken

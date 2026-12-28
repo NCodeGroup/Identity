@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
 /// Represents an entity framework data contract for an <c>OAuth</c> resource server (an API, in Auth0 terms). A
-/// resource server owns its scopes and is identified by its audience <see cref="Identifier"/>.
-/// The complimentary DTO for this entity is <c>PersistedResourceServer</c>.
+/// resource server owns its scopes and is identified by its audience <see cref="Identifier"/>. The complimentary DTO
+/// for this entity is <c>PersistedResourceServer</c>.
 /// </summary>
 [Index(nameof(TenantId), nameof(NormalizedResourceServerId), IsUnique = true)]
 [Index(nameof(TenantId), nameof(NormalizedIdentifier), IsUnique = true)]
@@ -32,8 +32,8 @@ public sealed class ResourceServerEntity : ISupportTenantEntity, ISupportConcurr
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

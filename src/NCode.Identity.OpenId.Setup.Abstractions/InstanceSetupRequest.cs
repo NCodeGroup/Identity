@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
-/// Describes what <see cref="IInstanceSetupService"/> creates in one setup: the root administrator and, optionally,
-/// the management console's client and the automation client.
+/// Describes what <see cref="IInstanceSetupService"/> creates in one setup: the root administrator and, optionally, the
+/// management console's client and the automation client.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

@@ -22,9 +22,9 @@ public abstract class SettingDescriptor
     /// Gets the names of the scopes the setting applies to: the registered <see cref="SettingScopeDescriptor"/> scopes
     /// whose effective settings the server reads the setting from, whether to enforce it or to advertise it. A settings
     /// document may carry the setting only at a scope that applies it or that cascades into one that does
-    /// (<see cref="ISettingScopeCollection.AppliesWithin(SettingDescriptor, string)"/>); anywhere else the setting would
-    /// be accepted without being honored, so every entry point that accepts a settings document rejects it there. A
-    /// setting that names no registered scope applies nowhere.
+    /// (<see cref="ISettingScopeCollection.AppliesWithin(SettingDescriptor, string)"/>); anywhere else the setting
+    /// would be accepted without being honored, so every entry point that accepts a settings document rejects it there.
+    /// A setting that names no registered scope applies nowhere.
     /// </summary>
     // See ADR-1149.
     public required ImmutableArray<string> AppliesTo { get; init; }
@@ -55,8 +55,8 @@ public abstract class SettingDescriptor
 
     /// <summary>
     /// Gets a value indicating whether the setting's value belongs to the environment its owner serves, such as a
-    /// redirect URI on that environment's host, so copying an owner's settings to another environment never carries
-    /// it: the other environment keeps its own value.
+    /// redirect URI on that environment's host, so copying an owner's settings to another environment never carries it:
+    /// the other environment keeps its own value.
     /// </summary>
     // See ADR-1425.
     public bool IsEnvironmentBound { get; init; }
@@ -116,15 +116,16 @@ public abstract class SettingDescriptor
     public abstract object Format(Setting setting);
 
     /// <summary>
-    /// Determines whether a value is in the setting's domain: beyond conforming to <see cref="ValueType"/>, it satisfies
-    /// the rule the descriptor declares. A value outside the domain is one the server would accept without honoring, so
-    /// every entry point that accepts a setting — configuration, management writes, and stored documents when they are
-    /// read — rejects it. The <paramref name="value"/> must be castable to <see cref="ValueType"/>.
+    /// Determines whether a value is in the setting's domain: beyond conforming to <see cref="ValueType"/>, it
+    /// satisfies the rule the descriptor declares. A value outside the domain is one the server would accept without
+    /// honoring, so every entry point that accepts a setting — configuration, management writes, and stored documents
+    /// when they are read — rejects it. The <paramref name="value"/> must be castable to <see cref="ValueType"/>.
     /// </summary>
     /// <param name="value">The value to validate.</param>
     /// <param name="failure">When this method returns <see langword="false"/>, a phrase that states why the value is
     /// rejected, written to follow the name of the setting; otherwise, <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when the value is in the setting's domain; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value is in the setting's domain; otherwise,
+    /// <see langword="false"/>.</returns>
     public abstract bool TryValidate(object value, [NotNullWhen(false)] out string? failure);
 }
 
@@ -173,7 +174,8 @@ public class SettingDescriptor<TValue> : SettingDescriptor
     }
 
     /// <summary>
-    /// Gets the default value for the setting or throws an <see cref="InvalidOperationException"/> if the default value is not set.
+    /// Gets the default value for the setting or throws an <see cref="InvalidOperationException"/> if the default value
+    /// is not set.
     /// </summary>
     public TValue Default
     {
@@ -185,21 +187,21 @@ public class SettingDescriptor<TValue> : SettingDescriptor
     }
 
     /// <summary>
-    /// Gets the factory method used to create a new <see cref="Setting{TValue}"/> instance with the specified <paramref name="value"/>.
-    /// The default implementation calls the <see cref="Setting{TValue}"/> constructor.
+    /// Gets the factory method used to create a new <see cref="Setting{TValue}"/> instance with the specified
+    /// <paramref name="value"/>. The default implementation calls the <see cref="Setting{TValue}"/> constructor.
     /// </summary>
     public Func<SettingDescriptor<TValue>, TValue, Setting<TValue>> OnCreate { get; init; } =
         (descriptor, value) => new Setting<TValue>(descriptor, value);
 
     /// <summary>
-    /// Gets the function that is used to merge two <see cref="Setting{TValue}"/> instances into a new <see cref="Setting{TValue}"/> instance.
-    /// The default implementation always returns the other value.
+    /// Gets the function that is used to merge two <see cref="Setting{TValue}"/> instances into a new
+    /// <see cref="Setting{TValue}"/> instance. The default implementation always returns the other value.
     /// </summary>
     public Func<TValue, TValue, TValue> OnMerge { get; init; } = (_, other) => other;
 
     /// <summary>
-    /// Gets the function that is used to format the setting's value to be returned in the discovery document.
-    /// The default implementation returns the value as-is.
+    /// Gets the function that is used to format the setting's value to be returned in the discovery document. The
+    /// default implementation returns the value as-is.
     /// </summary>
     public Func<Setting<TValue>, object> OnFormat { get; init; } = setting => setting.Value;
 
@@ -222,8 +224,8 @@ public class SettingDescriptor<TValue> : SettingDescriptor
         HasDefault ? Create(Default) : throw new InvalidOperationException();
 
     /// <summary>
-    /// Factory method used to create a new <see cref="Setting{TValue}"/> instance with the specified <paramref name="value"/>.
-    /// The default implementation calls the <see cref="OnCreate"/> function.
+    /// Factory method used to create a new <see cref="Setting{TValue}"/> instance with the specified
+    /// <paramref name="value"/>. The default implementation calls the <see cref="OnCreate"/> function.
     /// </summary>
     /// <param name="value">The value for the setting.</param>
     /// <returns>The newly created <see cref="Setting{TValue}"/> instance.</returns>
@@ -234,8 +236,8 @@ public class SettingDescriptor<TValue> : SettingDescriptor
         Merge((Setting<TValue>)current, (Setting<TValue>)other);
 
     /// <summary>
-    /// Used to merge two <see cref="Setting{TValue}"/> instances into a new <see cref="Setting{TValue}"/> instance.
-    /// The default implementation calls the <see cref="OnMerge"/> function.
+    /// Used to merge two <see cref="Setting{TValue}"/> instances into a new <see cref="Setting{TValue}"/> instance. The
+    /// default implementation calls the <see cref="OnMerge"/> function.
     /// </summary>
     /// <param name="current">The current <see cref="Setting{TValue}"/> instance to merge.</param>
     /// <param name="other">The other <see cref="Setting{TValue}"/> instance to merge.</param>
@@ -250,8 +252,8 @@ public class SettingDescriptor<TValue> : SettingDescriptor
     public override object Format(Setting setting) => Format((Setting<TValue>)setting);
 
     /// <summary>
-    /// Used to format the setting's value to be returned in the discovery document.
-    /// The default implementation calls the <see cref="OnFormat"/> function.
+    /// Used to format the setting's value to be returned in the discovery document. The default implementation calls
+    /// the <see cref="OnFormat"/> function.
     /// </summary>
     /// <param name="setting">The <see cref="Setting"/> to format.</param>
     /// <returns>The setting's formatted value.</returns>
@@ -262,18 +264,20 @@ public class SettingDescriptor<TValue> : SettingDescriptor
         TryValidate((TValue)value, out failure);
 
     /// <summary>
-    /// Determines whether a value is in the setting's domain.
-    /// The default implementation evaluates the <see cref="Rule"/>.
+    /// Determines whether a value is in the setting's domain. The default implementation evaluates the
+    /// <see cref="Rule"/>.
     /// </summary>
     /// <param name="value">The value to validate.</param>
     /// <param name="failure">When this method returns <see langword="false"/>, a phrase that states why the value is
     /// rejected, written to follow the name of the setting; otherwise, <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when the value is in the setting's domain; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value is in the setting's domain; otherwise,
+    /// <see langword="false"/>.</returns>
     public virtual bool TryValidate(TValue value, [NotNullWhen(false)] out string? failure) =>
         Rule.TryValidate(value, out failure);
 
     /// <summary>
-    /// Operator overload to convert a <see cref="SettingDescriptor{TValue}"/> instance to a <see cref="SettingKey{TValue}"/> instance.
+    /// Operator overload to convert a <see cref="SettingDescriptor{TValue}"/> instance to a
+    /// <see cref="SettingKey{TValue}"/> instance.
     /// </summary>
     /// <param name="descriptor">The <see cref="SettingDescriptor{TValue}"/> instance.</param>
     /// <returns>The <see cref="SettingKey{TValue}"/> instance.</returns>

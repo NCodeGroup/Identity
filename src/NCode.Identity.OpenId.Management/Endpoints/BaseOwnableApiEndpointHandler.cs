@@ -17,9 +17,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// Provides common functionality for management API endpoint handlers whose resources hold role lists: listing a
-/// role's holders with whether the caller may change them, granting and revoking any role, and the one-owner
-/// invariant.
+/// Provides common functionality for management API endpoint handlers whose resources hold role lists: listing a role's
+/// holders with whether the caller may change them, granting and revoking any role, and the one-owner invariant.
 /// </summary>
 internal abstract class BaseOwnableApiEndpointHandler : BaseApiEndpointHandler
 {
@@ -207,8 +206,8 @@ internal abstract class BaseOwnableApiEndpointHandler : BaseApiEndpointHandler
     /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
     /// </param>
     /// <returns>
-    /// A <see cref="ValueTask{TResult}"/> whose result is <c>true</c> when the caller holds the operation at the
-    /// node; otherwise, <c>false</c>.
+    /// A <see cref="ValueTask{TResult}"/> whose result is <c>true</c> when the caller holds the operation at the node;
+    /// otherwise, <c>false</c>.
     /// </returns>
     // See ADR-1465.
     protected internal virtual async ValueTask<bool> HoldsAuthorityAsync(
@@ -390,8 +389,8 @@ internal abstract class BaseOwnableApiEndpointHandler : BaseApiEndpointHandler
             var describedSummary = described.GetValueOrDefault(requestedName);
 
             // A directory that does not describe every principal holds no control-plane principal names, so an
-            // identifier it cannot describe may name a control-plane principal, which is granted without an
-            // existence check and answered without a summary, as the list answers it.
+            // identifier it cannot describe may name a control-plane principal, which is granted without an existence
+            // check and answered without a summary, as the list answers it.
             if (describedSummary is null && !ControlPlanePrincipalDirectory.DescribesEveryPrincipal)
             {
                 summary = null;
@@ -504,9 +503,9 @@ internal abstract class BaseOwnableApiEndpointHandler : BaseApiEndpointHandler
     }
 
     /// <summary>
-    /// Processes an HTTP <c>DELETE</c> that revokes a principal's ownership of a resource: authorizes the caller
-    /// to update the resource node, then removes the owner and records each removed assignment. Responds <c>403</c>
-    /// when the caller lacks the operation, <c>409</c> when the removal would orphan the resource, <c>404</c> when the
+    /// Processes an HTTP <c>DELETE</c> that revokes a principal's ownership of a resource: authorizes the caller to
+    /// update the resource node, then removes the owner and records each removed assignment. Responds <c>403</c> when
+    /// the caller lacks the operation, <c>409</c> when the removal would orphan the resource, <c>404</c> when the
     /// principal is not an owner, and <c>204</c> when the owner is removed.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>

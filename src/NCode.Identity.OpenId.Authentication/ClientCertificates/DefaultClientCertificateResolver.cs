@@ -14,9 +14,9 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
 /// Provides the default implementation of the <see cref="IClientCertificateResolver"/> abstraction. When a trusted
-/// forwarded header is configured through <see cref="MutualTlsForwardingOptions"/>, that header is the only source:
-/// its value is decoded by the <see cref="IClientCertificateHeaderDecoder"/> registered for the configured format, and
-/// a value it cannot decode fails the request. Otherwise the certificate negotiated directly on the connection is used,
+/// forwarded header is configured through <see cref="MutualTlsForwardingOptions"/>, that header is the only source: its
+/// value is decoded by the <see cref="IClientCertificateHeaderDecoder"/> registered for the configured format, and a
+/// value it cannot decode fails the request. Otherwise the certificate negotiated directly on the connection is used,
 /// except on a connection that carries <see cref="IProxyClientCertificateFeature"/>, whose certificate is the reverse
 /// proxy's and is never read as an end client's. The result is resolved once per request, and the certificates decoded
 /// from a header are disposed with the request.

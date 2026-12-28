@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
-/// Configures how the default <see cref="IClientCertificateResolver"/> reads the mutual-TLS client certificate when
-/// TLS terminates at a reverse proxy, load balancer, or service mesh rather than on the application's own connection.
-/// Bound from the <c>MutualTls</c> subsection of the OpenID configuration section (<c>OpenId:MutualTls</c> by default).
+/// Configures how the default <see cref="IClientCertificateResolver"/> reads the mutual-TLS client certificate when TLS
+/// terminates at a reverse proxy, load balancer, or service mesh rather than on the application's own connection. Bound
+/// from the <c>MutualTls</c> subsection of the OpenID configuration section (<c>OpenId:MutualTls</c> by default).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,8 +17,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// a client could spoof the header and present an arbitrary certificate.
 /// </para>
 /// <para>
-/// When the header is configured it is the only certificate source: a request without it presented no certificate,
-/// and the certificate negotiated on the connection — at most the proxy's own — is never read. A header whose value the
+/// When the header is configured it is the only certificate source: a request without it presented no certificate, and
+/// the certificate negotiated on the connection — at most the proxy's own — is never read. A header whose value the
 /// configured <see cref="Format"/> cannot decode fails the request with <c>invalid_request</c> rather than reading as
 /// no certificate. When the header is unset, the resolver reads the certificate negotiated directly on the connection
 /// (direct-TLS deployments). When the host requires the proxy's certificate (<c>ProxyClientCertificate</c>), the

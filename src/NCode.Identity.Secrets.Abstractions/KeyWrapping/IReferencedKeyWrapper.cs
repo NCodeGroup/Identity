@@ -34,8 +34,8 @@ public interface IReferencedKeyWrapper : IKeyWrapper
     /// </summary>
     /// <param name="keyReference">The reference to the key encryption key, such as a key identifier or an ARN.</param>
     /// <param name="failure">
-    /// When this method returns <see langword="false"/>, a phrase that follows the name of the field, such as
-    /// "must be the ARN of a KMS key"; otherwise <see langword="null"/>.
+    /// When this method returns <see langword="false"/>, a phrase that follows the name of the field, such as "must be
+    /// the ARN of a KMS key"; otherwise <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> when the reference is well formed; otherwise, <see langword="false"/>.</returns>
     bool TryValidateKeyReference(string keyReference, [NotNullWhen(false)] out string? failure);
@@ -44,12 +44,12 @@ public interface IReferencedKeyWrapper : IKeyWrapper
     /// Checks the syntax of an access identity, without reaching the key management service.
     /// </summary>
     /// <param name="accessIdentity">
-    /// The identity that the wrapper takes on to reach the key, such as an IAM role ARN, a service account email address
-    /// or a Microsoft Entra tenant ID.
+    /// The identity that the wrapper takes on to reach the key, such as an IAM role ARN, a service account email
+    /// address or a Microsoft Entra tenant ID.
     /// </param>
     /// <param name="failure">
-    /// When this method returns <see langword="false"/>, a phrase that follows the name of the field, such as
-    /// "must be the ARN of an IAM role"; otherwise <see langword="null"/>.
+    /// When this method returns <see langword="false"/>, a phrase that follows the name of the field, such as "must be
+    /// the ARN of an IAM role"; otherwise <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> when the identity is well formed; otherwise, <see langword="false"/>.</returns>
     bool TryValidateAccessIdentity(string accessIdentity, [NotNullWhen(false)] out string? failure);
@@ -60,19 +60,20 @@ public interface IReferencedKeyWrapper : IKeyWrapper
     /// <see langword="null"/>, with the same binding, checks and error mapping as
     /// <see cref="IKeyWrapper.WrapAsync(ReadOnlyMemory{byte}, ReadOnlyMemory{byte}, CancellationToken)"/>.
     /// </summary>
-    /// <param name="referencedKey">The reference to the key encryption key and the optional identity that reaches it.</param>
+    /// <param name="referencedKey">The reference to the key encryption key and the optional identity that reaches
+    /// it.</param>
     /// <param name="key">The key to wrap.</param>
     /// <param name="context">The associated data that the wrapper binds to the wrapped key.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>
-    /// The wrapped key. Its <see cref="WrappedKey.KeyId"/> is the identifier that
-    /// <see cref="IKeyWrapper.UnwrapAsync"/> and
+    /// The wrapped key. Its <see cref="WrappedKey.KeyId"/> is the identifier that <see cref="IKeyWrapper.UnwrapAsync"/>
+    /// and
     /// <see cref="UnwrapAsync(WrappedKey, KeyAccess, ReadOnlyMemory{byte}, IBufferWriter{byte}, CancellationToken)"/>
     /// need to address the key without any configuration.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// Thrown when the key reference of <paramref name="referencedKey"/> fails <see cref="TryValidateKeyReference"/>, or
-    /// its access identity is set and fails <see cref="TryValidateAccessIdentity"/>.
+    /// Thrown when the key reference of <paramref name="referencedKey"/> fails <see cref="TryValidateKeyReference"/>,
+    /// or its access identity is set and fails <see cref="TryValidateAccessIdentity"/>.
     /// </exception>
     ValueTask<WrappedKey> WrapAsync(
         ReferencedKey referencedKey,
@@ -91,7 +92,8 @@ public interface IReferencedKeyWrapper : IKeyWrapper
     /// <param name="destination">The writer that receives the unwrapped key.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <exception cref="CryptographicException">
-    /// Thrown when the key cannot be unwrapped, for example because it was altered or because the context does not match.
+    /// Thrown when the key cannot be unwrapped, for example because it was altered or because the context does not
+    /// match.
     /// </exception>
     ValueTask UnwrapAsync(
         WrappedKey wrappedKey,

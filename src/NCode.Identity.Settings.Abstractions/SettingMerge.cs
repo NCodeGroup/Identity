@@ -19,7 +19,8 @@ namespace NCode.Identity.Settings;
 /// <item><description>Ordered values: <see cref="Min{T}"/> / <see cref="Max{T}"/>.</description></item>
 /// <item><description>Booleans: <see cref="And"/> / <see cref="Or"/>.</description></item>
 /// <item><description>Collections: <see cref="Intersect{T}"/> / <see cref="Union{T}"/>.</description></item>
-/// <item><description>Projections: <see cref="Keep{T}"/> (parent wins) / <see cref="Replace{T}"/> (child wins).</description></item>
+/// <item><description>Projections: <see cref="Keep{T}"/> (parent wins) / <see cref="Replace{T}"/> (child
+/// wins).</description></item>
 /// </list>
 /// </remarks>
 [PublicAPI]

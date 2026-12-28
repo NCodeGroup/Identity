@@ -17,10 +17,10 @@ using NCode.Identity.OpenId.Results;
 namespace NCode.Identity.OpenId.Authentication.Endpoints;
 
 /// <summary>
-/// An endpoint filter, installed once on the OpenID endpoint group, that renders exceptions thrown by
-/// OpenID endpoints as standard OpenID error responses. The handler is resolved per-request: an endpoint's
-/// own <see cref="IOpenIdEndpointExceptionHandlerMetadata"/> takes precedence, otherwise the globally
-/// registered <see cref="IOpenIdExceptionHandler"/> is used.
+/// An endpoint filter, installed once on the OpenID endpoint group, that renders exceptions thrown by OpenID endpoints
+/// as standard OpenID error responses. The handler is resolved per-request: an endpoint's own
+/// <see cref="IOpenIdEndpointExceptionHandlerMetadata"/> takes precedence, otherwise the globally registered
+/// <see cref="IOpenIdExceptionHandler"/> is used.
 /// </summary>
 internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
 {
@@ -42,15 +42,15 @@ internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
         }
         catch (OperationCanceledException) when (httpContext.RequestAborted.IsCancellationRequested)
         {
-            // A client-aborted request is a normal disconnect, not a protocol error: do not render or audit
-            // it (the connection is gone and the request-aborted token is already cancelled). Let the
-            // framework abandon the request.
+            // A client-aborted request is a normal disconnect, not a protocol error: do not render or audit it (the
+            // connection is gone and the request-aborted token is already cancelled). Let the framework abandon the
+            // request.
             throw;
         }
         catch (Exception exception)
         {
-            // The OpenId context (environment + mediator) is published on the request by the context factory.
-            // If it is absent the request never entered the OpenId pipeline, so let the framework handle it.
+            // The OpenId context (environment + mediator) is published on the request by the context factory. If it is
+            // absent the request never entered the OpenId pipeline, so let the framework handle it.
             var feature = httpContext.Features.Get<IOpenIdContextFeature>();
             if (feature is null)
                 throw;
@@ -59,8 +59,8 @@ internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
             var openIdContext = feature.OpenIdContext;
             var openIdEnvironment = openIdContext.Environment;
 
-            // An exception that a package owns is mapped to its protocol error before auditing and handler
-            // selection, so every handler sees a protocol exception.
+            // An exception that a package owns is mapped to its protocol error before auditing and handler selection,
+            // so every handler sees a protocol exception.
             // See ADR-1428.
             if (
                 exception is not OpenIdException
@@ -72,8 +72,8 @@ internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
                 exception = new OpenIdException(translatedError, exception);
             }
 
-            // A protocol exception already carries its error; audit it before rendering so the record
-            // survives even if the handler throws. The sentinel de-dupes the disposition publish below.
+            // A protocol exception already carries its error; audit it before rendering so the record survives even if
+            // the handler throws. The sentinel de-dupes the disposition publish below.
             if (exception is OpenIdException openIdException)
                 await PublishErrorAsync(
                     httpContext,
@@ -103,8 +103,8 @@ internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
         }
     }
 
-    // Audits an OpenID error response from the single funnel, covering both the direct-return and thrown
-    // paths. Error-ness of an OpenIdResult is a property of its wrapped response value, not its type.
+    // Audits an OpenID error response from the single funnel, covering both the direct-return and thrown paths.
+    // Error-ness of an OpenIdResult is a property of its wrapped response value, not its type.
     private static ValueTask TryPublishErrorAsync(
         HttpContext httpContext,
         object? result,
@@ -154,8 +154,8 @@ internal sealed class OpenIdExceptionEndpointFilter : IEndpointFilter
         }
     }
 
-    // Logs the exception that triggered an OpenID error so a swallowed fault is observable: an unexpected
-    // server_error at Error, any other (protocol-level) error that carries an exception at Debug.
+    // Logs the exception that triggered an OpenID error so a swallowed fault is observable: an unexpected server_error
+    // at Error, any other (protocol-level) error that carries an exception at Debug.
     private static void LogErrorException(HttpContext httpContext, IOpenIdError error)
     {
         if (error.Exception is not { } exception)

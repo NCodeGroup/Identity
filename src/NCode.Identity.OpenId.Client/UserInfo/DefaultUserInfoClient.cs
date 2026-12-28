@@ -66,7 +66,8 @@ internal class DefaultUserInfoClient(
                 $"The OpenID Provider '{registration.Authority}' does not advertise a UserInfo endpoint."
             );
 
-        // The registration says which format the response takes, so a misconfigured registration fails before a request.
+        // The registration says which format the response takes, so a misconfigured registration fails before a
+        // request.
         var profile = ProviderJwtProfile.ForUserInfo(registration, metadata);
         var signed = profile.SigningAlgorithms is { Count: > 0 };
 

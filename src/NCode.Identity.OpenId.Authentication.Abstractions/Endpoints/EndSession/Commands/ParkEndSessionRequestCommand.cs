@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="Request">The <see cref="IEndSessionRequest"/> to park.</param>
-/// <param name="Subject">The resolved <see cref="EndSessionSubject"/> whose session the continuation is bound to.</param>
+/// <param name="Subject">The resolved <see cref="EndSessionSubject"/> whose session the continuation is bound
+/// to.</param>
 // See ADR-1380.
 [PublicAPI]
 public readonly record struct ParkEndSessionRequestCommand(

@@ -13,8 +13,8 @@ public static partial class OpenIdProtocol
     {
         /// <summary>
         /// The <c>application/json</c> media type — the default OAuth 2.0 / OpenID Connect response representation
-        /// (<see href="https://datatracker.ietf.org/doc/html/rfc6749#section-5.1">RFC 6749 §5.1</see> requires token and
-        /// error responses be <c>application/json</c>).
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc6749#section-5.1">RFC 6749 §5.1</see> requires token
+        /// and error responses be <c>application/json</c>).
         /// </summary>
         public const string Json = "application/json";
 
@@ -25,7 +25,8 @@ public static partial class OpenIdProtocol
         public const string Html = "text/html";
 
         /// <summary>
-        /// Contains the <c>application/x-www-form-urlencoded</c> content type used by <c>OAuth</c> and <c>OpenID Connect</c> requests.
+        /// Contains the <c>application/x-www-form-urlencoded</c> content type used by <c>OAuth</c> and
+        /// <c>OpenID Connect</c> requests.
         /// </summary>
         public const string FormUrlEncoded = "application/x-www-form-urlencoded";
 

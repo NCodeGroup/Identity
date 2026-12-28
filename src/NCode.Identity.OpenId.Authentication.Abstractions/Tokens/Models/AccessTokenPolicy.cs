@@ -28,8 +28,8 @@ public sealed class AccessTokenPolicy
     public required JoseSigningCredentials SigningCredentials { get; init; }
 
     /// <summary>
-    /// Gets the credentials the access token is encrypted with, or <see langword="null"/> when its settings do not require
-    /// encryption.
+    /// Gets the credentials the access token is encrypted with, or <see langword="null"/> when its settings do not
+    /// require encryption.
     /// </summary>
     public JoseEncryptionCredentials? EncryptionCredentials { get; init; }
 }

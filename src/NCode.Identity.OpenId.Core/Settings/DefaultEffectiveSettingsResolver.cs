@@ -13,8 +13,8 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IEffectiveSettingsResolver"/>. A scope's document is read
-/// with the environment's JSON options, given the security profiles its environment type implies by the
+/// Provides the default implementation of <see cref="IEffectiveSettingsResolver"/>. A scope's document is read with the
+/// environment's JSON options, given the security profiles its environment type implies by the
 /// <see cref="ITenantEnvironmentCatalog"/>, and expanded by the <see cref="ISecurityProfileCatalog"/>, then merged onto
 /// its parent's effective settings. The platform's committed document is read from the store at call time, so the
 /// result never depends on this replica's last poll.

@@ -18,9 +18,8 @@ using NCode.Jose.Time;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Ciba;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>CIBA</c> grant type
-/// (OpenID Connect Client-Initiated Backchannel Authentication §10–11), polled by the client with its
-/// <c>auth_req_id</c>.
+/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>CIBA</c> grant type (OpenID
+/// Connect Client-Initiated Backchannel Authentication §10–11), polled by the client with its <c>auth_req_id</c>.
 /// </summary>
 internal class DefaultCibaGrantHandler(
     TimeProvider timeProvider,

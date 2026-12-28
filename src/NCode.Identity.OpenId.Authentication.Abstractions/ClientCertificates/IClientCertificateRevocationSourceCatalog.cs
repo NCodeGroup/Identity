@@ -29,7 +29,8 @@ public interface IClientCertificateRevocationSourceCatalog
     /// Attempts to get the descriptor of the registered source with the specified name.
     /// </summary>
     /// <param name="sourceName">The name of the source.</param>
-    /// <param name="descriptor">When this method returns <c>true</c>, the descriptor of the source; otherwise, <c>null</c>.</param>
+    /// <param name="descriptor">When this method returns <c>true</c>, the descriptor of the source; otherwise,
+    /// <c>null</c>.</param>
     /// <returns><c>true</c> if a source with the specified name is registered; otherwise, <c>false</c>.</returns>
     bool TryGet(
         string sourceName,

@@ -29,7 +29,8 @@ public abstract class OpenIdEnvironment
     public abstract IDataProtector DataProtector { get; }
 
     /// <summary>
-    /// Gets an ephemeral <see cref="IDataProtector"/> whose protected data is only valid for the lifetime of the current process.
+    /// Gets an ephemeral <see cref="IDataProtector"/> whose protected data is only valid for the lifetime of the
+    /// current process.
     /// </summary>
     public abstract IDataProtector EphemeralDataProtector { get; }
 
@@ -44,7 +45,8 @@ public abstract class OpenIdEnvironment
     public abstract IOpenIdErrorFactory ErrorFactory { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.
+    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current
+    /// instance or operation.
     /// </summary>
     /// <remarks>
     /// The default environment's bag is a <c>ConcurrentPropertyBagDictionary</c>, safe to use from several threads, and
@@ -89,7 +91,8 @@ public abstract class OpenIdEnvironment
     /// Extracts the primary <see cref="ClaimsIdentity"/> from a <see cref="ClaimsPrincipal"/> using the host-configured
     /// extraction logic.
     /// </summary>
-    /// <param name="subject">The <see cref="ClaimsPrincipal"/> to extract the <see cref="ClaimsIdentity"/> from.</param>
+    /// <param name="subject">The <see cref="ClaimsPrincipal"/> to extract the <see cref="ClaimsIdentity"/>
+    /// from.</param>
     /// <returns>The primary <see cref="ClaimsIdentity"/> from the <see cref="ClaimsPrincipal"/>.</returns>
     public abstract ClaimsIdentity GetSubjectIdentity(ClaimsPrincipal subject);
 
@@ -108,10 +111,11 @@ public abstract class OpenIdEnvironment
     public abstract IOpenIdError CreateError(string errorCode);
 
     /// <summary>
-    /// Creates a new <see cref="IOpenIdMessage"/> instance using the specified <paramref name="typeDiscriminator"/>
-    /// and <paramref name="parameters"/>.
+    /// Creates a new <see cref="IOpenIdMessage"/> instance using the specified <paramref name="typeDiscriminator"/> and
+    /// <paramref name="parameters"/>.
     /// </summary>
-    /// <param name="typeDiscriminator">A <see cref="string"/> value that is used to discriminate the message type.</param>
+    /// <param name="typeDiscriminator">A <see cref="string"/> value that is used to discriminate the message
+    /// type.</param>
     /// <param name="parameters">The collection of parameters to be used to initialize the new message.</param>
     /// <returns>The newly created <see cref="IOpenIdMessage"/> instance.</returns>
     public abstract IOpenIdMessage CreateMessage(

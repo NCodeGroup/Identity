@@ -38,8 +38,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints;
 /// <see cref="OpenIdEnvironmentEndpointFilter"/> that materializes the request environment (and opens the resolved
 /// tenant's ambient scope) and the <see cref="OpenIdExceptionEndpointFilter"/> that renders exceptions as standard
 /// OpenID error responses. The group declares the protocol endpoints it contains by invoking each endpoint family's own
-/// registration, which adds the endpoint provider and the services it depends on.
-/// Its endpoints have confidential bodies, so HTTP logging never writes their request or response bodies.
+/// registration, which adds the endpoint provider and the services it depends on. Its endpoints have confidential
+/// bodies, so HTTP logging never writes their request or response bodies.
 /// </summary>
 internal sealed class OpenIdEndpointGroup : IEndpointGroup
 {

@@ -27,7 +27,8 @@ internal static class EndSessionHttpResults
     /// Creates the response for a completed logout.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
-    /// <param name="disposition">The <see cref="EndSessionDisposition"/> that describes where the user agent goes.</param>
+    /// <param name="disposition">The <see cref="EndSessionDisposition"/> that describes where the user agent
+    /// goes.</param>
     public static IResult Create(HttpContext httpContext, EndSessionDisposition disposition)
     {
         // When front-channel logout URIs are present, the OP must render a page that loads each one in a hidden iframe
@@ -79,8 +80,8 @@ internal static class EndSessionHttpResults
 
         if (!string.IsNullOrEmpty(redirectUri))
         {
-            // Redirect only after the iframes have had a chance to load; the target is read from a DOM attribute so
-            // the validated URI is never interpolated into an inline script literal.
+            // Redirect only after the iframes have had a chance to load; the target is read from a DOM attribute so the
+            // validated URI is never interpolated into an inline script literal.
             var encodedRedirectUri = encoder.Encode(redirectUri);
             builder
                 .Append("<a id=\"pl\" data-url=\"")

@@ -14,8 +14,8 @@ internal sealed record ManagementConsolePage(string Html)
     private string HtmlWithoutIcons { get; } = HtmlIconLinks.Remove(Html);
 
     /// <summary>
-    /// Replaces every nonce placeholder of the page with a nonce and, when a tab icon is configured,
-    /// links it in place of the bundle's own icons.
+    /// Replaces every nonce placeholder of the page with a nonce and, when a tab icon is configured, links it in place
+    /// of the bundle's own icons.
     /// </summary>
     /// <param name="nonce">The nonce of the response's Content-Security-Policy.</param>
     /// <param name="faviconUrl">

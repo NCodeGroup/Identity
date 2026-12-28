@@ -11,8 +11,8 @@ namespace NCode.Identity.Bff.Frontends;
 /// Keeps only the candidate endpoints that serve the frontend that a request selects.
 /// </summary>
 /// <remarks>
-/// An endpoint that carries <see cref="BffFrontendAttribute"/> metadata is a candidate only for the frontends it
-/// names. An endpoint without that metadata serves whichever frontend the request selects.
+/// An endpoint that carries <see cref="BffFrontendAttribute"/> metadata is a candidate only for the frontends it names.
+/// An endpoint without that metadata serves whichever frontend the request selects.
 /// </remarks>
 internal sealed class BffFrontendMatcherPolicy(BffFrontendCatalog frontends)
     : MatcherPolicy,

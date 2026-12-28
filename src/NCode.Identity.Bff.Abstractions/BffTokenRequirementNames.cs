@@ -31,8 +31,8 @@ public static class BffTokenRequirementNames
     public const string UserOrClient = "user_or_client";
 
     /// <summary>
-    /// An access token that the provider issues for the signed-in user's token through token exchange (RFC 8693),
-    /// for a resource the user's own token is not issued for.
+    /// An access token that the provider issues for the signed-in user's token through token exchange (RFC 8693), for a
+    /// resource the user's own token is not issued for.
     /// </summary>
     public const string Exchange = "exchange";
 

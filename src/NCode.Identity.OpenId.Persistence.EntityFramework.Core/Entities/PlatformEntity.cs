@@ -11,8 +11,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> platform.
-/// The complimentary DTO for this entity is <see cref="PersistedPlatform"/>.
+/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> platform. The
+/// complimentary DTO for this entity is <see cref="PersistedPlatform"/>.
 /// </summary>
 [Index(nameof(Key), IsUnique = true)]
 public sealed class PlatformEntity : ISupportConcurrencyToken

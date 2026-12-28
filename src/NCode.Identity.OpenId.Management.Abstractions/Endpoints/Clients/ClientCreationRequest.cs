@@ -35,8 +35,8 @@ public sealed class ClientCreationRequest
     public string? ResourceServerId { get; init; }
 
     /// <summary>
-    /// Gets the resource type of the node that owns the client, or <c>null</c> unless the client is a machine client.
-    /// A machine client is limited to the <c>client_credentials</c> grant.
+    /// Gets the resource type of the node that owns the client, or <c>null</c> unless the client is a machine client. A
+    /// machine client is limited to the <c>client_credentials</c> grant.
     /// </summary>
     public string? OwningNodeType { get; init; }
 

@@ -12,7 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// <param name="AuthTime">The time of authentication as a Unix timestamp in seconds, or <see langword="null"/> when
 /// unknown.</param>
 /// <param name="Amr">The authentication method references (<c>amr</c>) of the session.</param>
-/// <param name="Idp">The identity provider (<c>idp</c>) that authenticated the end-user, or <see langword="null"/>.</param>
+/// <param name="Idp">The identity provider (<c>idp</c>) that authenticated the end-user, or
+/// <see langword="null"/>.</param>
 /// <param name="SessionId">The opaque server-side session identifier (<c>sid</c>), or <see langword="null"/>.</param>
 /// <param name="EmailVerification">Whether the tenant lets the end user verify the account's email address.</param>
 internal sealed record AccountMeResponse(

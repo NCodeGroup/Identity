@@ -7,8 +7,9 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// The outcome of applying a <see cref="TenantKeyRolloverPlan"/> to a tenant's keys in the caller's unit of work: the
-/// keys the tenant holds once the plan is applied, the keys the plan removed, and the audit event of each change, which the caller publishes once
-/// the unit of work has committed, so the audit trail never records a change a lost race discarded.
+/// keys the tenant holds once the plan is applied, the keys the plan removed, and the audit event of each change, which
+/// the caller publishes once the unit of work has committed, so the audit trail never records a change a lost race
+/// discarded.
 /// </summary>
 // See ADR-1404.
 internal sealed class TenantKeyRolloverResult

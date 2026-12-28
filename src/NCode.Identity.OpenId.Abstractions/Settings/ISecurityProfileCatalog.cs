@@ -37,7 +37,8 @@ public interface ISecurityProfileCatalog
     /// several profiles once. A requirement throws to reject the request; this method does nothing when the settings
     /// select no profile or no selected profile imposes a requirement for the phase.
     /// </summary>
-    /// <typeparam name="TContext">The phase-specific evaluation context type, which selects the applicable requirements.</typeparam>
+    /// <typeparam name="TContext">The phase-specific evaluation context type, which selects the applicable
+    /// requirements.</typeparam>
     /// <param name="settings">The effective settings of the scope (typically a client) to evaluate.</param>
     /// <param name="context">The phase-specific evaluation context passed to each requirement.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
@@ -60,8 +61,8 @@ public interface ISecurityProfileCatalog
     /// itself or to a scope below it.
     /// </remarks>
     /// <param name="scopeSettings">The scope's own (not-yet-cascaded) settings.</param>
-    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/>
-    /// are; a profile's default applies only to a setting that applies within it.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/> are; a
+    /// profile's default applies only to a setting that applies within it.</param>
     /// <returns>The expanded settings.</returns>
     /// <exception cref="ArgumentException"><paramref name="scopeName"/> is not a registered scope.</exception>
     /// <exception cref="InvalidOperationException">The settings declare a profile that is not registered.</exception>
@@ -84,8 +85,8 @@ public interface ISecurityProfileCatalog
     /// configuration as the scope's settings.
     /// </remarks>
     /// <param name="scopeSettings">The scope's own (not-yet-cascaded) settings.</param>
-    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/>
-    /// are; a profile's default applies only to a setting that applies within it.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings <paramref name="scopeSettings"/> are; a
+    /// profile's default applies only to a setting that applies within it.</param>
     /// <param name="baselineSettings">The values beneath the scope's own settings and its profiles' defaults.</param>
     /// <returns>The expanded settings.</returns>
     /// <exception cref="ArgumentException"><paramref name="scopeName"/> is not a registered scope.</exception>

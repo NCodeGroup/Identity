@@ -29,8 +29,7 @@ internal static class MasterKeyXmlFormat
     public static XName EncryptedSecretName { get; } = Namespace + "encryptedSecret";
 
     /// <summary>
-    /// Gets the name of the attribute of the encrypted element that names the owner whose master key protected the
-    /// key.
+    /// Gets the name of the attribute of the encrypted element that names the owner whose master key protected the key.
     /// </summary>
     public static XName OwnerName { get; } = XName.Get("owner");
 

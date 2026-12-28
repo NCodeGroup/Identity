@@ -6,8 +6,8 @@ using System.Collections.Concurrent;
 namespace NCode.Identity.OpenId.Client.Caching;
 
 /// <summary>
-/// A per-key cache that refreshes values on an interval, collapses concurrent fetches into one,
-/// and serves the last good value for a while when a refresh fails.
+/// A per-key cache that refreshes values on an interval, collapses concurrent fetches into one, and serves the last
+/// good value for a while when a refresh fails.
 /// </summary>
 internal sealed class RefreshingCache<TValue>(TimeProvider timeProvider)
     where TValue : class

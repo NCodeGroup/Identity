@@ -21,8 +21,8 @@ public sealed class GrantRetentionOptions
     public TimeSpan Retention { get; set; } = TimeSpan.FromDays(14);
 
     /// <summary>
-    /// Gets or sets how often each replica removes the grants that ended before the retention. The default is one
-    /// hour. It is at least one millisecond and at most about 49.7 days, the periods a timer accepts.
+    /// Gets or sets how often each replica removes the grants that ended before the retention. The default is one hour.
+    /// It is at least one millisecond and at most about 49.7 days, the periods a timer accepts.
     /// </summary>
     public TimeSpan PruneInterval { get; set; } = TimeSpan.FromHours(1);
 }

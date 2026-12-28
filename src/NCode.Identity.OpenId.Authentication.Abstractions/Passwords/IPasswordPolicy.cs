@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Passwords;
 
 /// <summary>
-/// Judges a password that is being set for an account, whether created or reset by an administrator, changed by the
-/// end user, or created by a seeder. The default policy requires the length the tenant's settings set and refuses a
+/// Judges a password that is being set for an account, whether created or reset by an administrator, changed by the end
+/// user, or created by a seeder. The default policy requires the length the tenant's settings set and refuses a
 /// password that any registered <see cref="IPasswordBlocklist"/> lists; it imposes no composition rules.
 /// </summary>
 // See ADR-1236.

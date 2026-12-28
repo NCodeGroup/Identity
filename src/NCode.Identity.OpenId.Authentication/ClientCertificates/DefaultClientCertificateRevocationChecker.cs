@@ -10,11 +10,11 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// Provides the default implementation of <see cref="IClientCertificateRevocationChecker"/>. It asks the sources that
 /// <see cref="ClientCertificateRevocationOptions.Sources"/> names, in that order, or every registered
 /// <see cref="IClientCertificateRevocationSource"/> in the default order of the source catalog when the option names
-/// none, and returns the first answer that is not <see cref="ClientCertificateRevocationStatus.Unknown"/>; the status is
-/// <see cref="ClientCertificateRevocationStatus.Unknown"/> when every selected source is inconclusive. The constructor
-/// throws an <see cref="InvalidOperationException"/> unless every registered source has a
-/// <see cref="ClientCertificateRevocationSourceDescriptor"/>, no two sources share a name, and every described source is
-/// registered; <see cref="ClientCertificateRevocationCheckerWarmup"/> resolves it as the host starts, so such a
+/// none, and returns the first answer that is not <see cref="ClientCertificateRevocationStatus.Unknown"/>; the status
+/// is <see cref="ClientCertificateRevocationStatus.Unknown"/> when every selected source is inconclusive. The
+/// constructor throws an <see cref="InvalidOperationException"/> unless every registered source has a
+/// <see cref="ClientCertificateRevocationSourceDescriptor"/>, no two sources share a name, and every described source
+/// is registered; <see cref="ClientCertificateRevocationCheckerWarmup"/> resolves it as the host starts, so such a
 /// registration stops the host.
 /// </summary>
 // See ADR-1259 and ADR-1400.

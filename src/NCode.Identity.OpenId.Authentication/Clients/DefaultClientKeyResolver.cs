@@ -78,10 +78,10 @@ internal sealed class DefaultClientKeyResolver(
 
         var jwksKeys = await ResolveJwksKeysAsync(openIdClient, jwksUri, cancellationToken);
 
-        // The keys published at the jwks_uri replace any public key stored for the client (OpenID Connect Dynamic Client
-        // Registration 1.0 §2), so only the secrets it shares with the server are kept beside them. A new non-owning
-        // collection: neither the stored keys (owned by the client) nor the jwks_uri keys (owned by the cache) are
-        // disposed by it.
+        // The keys published at the jwks_uri replace any public key stored for the client (OpenID Connect Dynamic
+        // Client Registration 1.0 §2), so only the secrets it shares with the server are kept beside them. A new
+        // non-owning collection: neither the stored keys (owned by the client) nor the jwks_uri keys (owned by the
+        // cache) are disposed by it.
         var sharedKeys = openIdClient.SecretKeys.Where(secretKey =>
             secretKey is not AsymmetricSecretKey
         );

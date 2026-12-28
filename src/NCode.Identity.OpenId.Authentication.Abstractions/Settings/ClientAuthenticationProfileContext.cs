@@ -12,7 +12,8 @@ namespace NCode.Identity.OpenId.Settings;
 /// The context supplied to an <see cref="IClientAuthenticationProfileRequirement"/> after a client has authenticated
 /// with a signed assertion.
 /// </summary>
-/// <param name="OpenIdContext">The ambient <see cref="OpenIdContext"/> (environment, error factory, tenant, services).</param>
+/// <param name="OpenIdContext">The ambient <see cref="OpenIdContext"/> (environment, error factory, tenant,
+/// services).</param>
 /// <param name="Client">The client that presented the assertion.</param>
 /// <param name="AssertionPayload">The validated <c>client_assertion</c> JWT payload.</param>
 [PublicAPI]

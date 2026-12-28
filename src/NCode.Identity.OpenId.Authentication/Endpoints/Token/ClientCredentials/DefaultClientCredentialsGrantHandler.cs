@@ -17,7 +17,8 @@ using NCode.Jose.Time;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.ClientCredentials;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Client Credentials</c> grant type.
+/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Client Credentials</c> grant
+/// type.
 /// </summary>
 internal class DefaultClientCredentialsGrantHandler(
     TimeProvider timeProvider,

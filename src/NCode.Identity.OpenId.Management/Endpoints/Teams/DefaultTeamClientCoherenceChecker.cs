@@ -61,8 +61,8 @@ internal sealed class DefaultTeamClientCoherenceChecker(
         );
         errors.AddRange(teamViolations);
 
-        // The walk visits each parent before its children and returns to a shallower team after a deeper branch, so
-        // the settings of the teams on the path from the changed team to the visited team are all that is kept.
+        // The walk visits each parent before its children and returns to a shallower team after a deeper branch, so the
+        // settings of the teams on the path from the changed team to the visited team are all that is kept.
         var path = new List<(string TeamId, TeamSettingsChange Settings)>
         {
             (teamId, teamSettings),

@@ -26,7 +26,8 @@ internal interface IGrantPayloadProtector
     /// Serializes and protects the payload of a grant.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant that owns the grant.</param>
-    /// <param name="hashedKey">The hashed key of the grant, which binds the protected payload to its lookup row.</param>
+    /// <param name="hashedKey">The hashed key of the grant, which binds the protected payload to its lookup
+    /// row.</param>
     /// <param name="payload">The payload to protect.</param>
     /// <param name="jsonOptions">The options to serialize the payload.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

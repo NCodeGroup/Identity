@@ -125,7 +125,8 @@ public sealed class TenantPromotionContext
     /// </summary>
     /// <param name="resourceType">The type of the resource.</param>
     /// <param name="resourceId">The identifier of the resource in the target tenant.</param>
-    /// <returns>The first matching entry's settings, or <see langword="null"/> when the request supplies none.</returns>
+    /// <returns>The first matching entry's settings, or <see langword="null"/> when the request supplies
+    /// none.</returns>
     public JsonElement? GetEnvironmentSettingsOrDefault(string resourceType, string resourceId)
     {
         foreach (var entry in EnvironmentSettings)
@@ -242,7 +243,8 @@ public sealed class TenantPromotionContext
     /// </summary>
     /// <param name="resourceType">The type of the resource.</param>
     /// <param name="sourceId">The identifier of the resource in the source tenant.</param>
-    /// <param name="targetId">When this method returns <see langword="true"/>, the identifier in the target tenant.</param>
+    /// <param name="targetId">When this method returns <see langword="true"/>, the identifier in the target
+    /// tenant.</param>
     /// <returns><see langword="true"/> when the identifier is mapped; otherwise, <see langword="false"/>.</returns>
     public bool TryGetTargetIdentifier(
         string resourceType,

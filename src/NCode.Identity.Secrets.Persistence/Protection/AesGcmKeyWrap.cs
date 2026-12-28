@@ -9,18 +9,18 @@ using NCode.Identity.Secrets.KeyWrapping;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Wraps and unwraps a key with a root key that is held in memory, using AES-GCM. The key wrappers that keep
-/// their root key in the process share this implementation.
+/// Wraps and unwraps a key with a root key that is held in memory, using AES-GCM. The key wrappers that keep their root
+/// key in the process share this implementation.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A wrapped key is the base64url encoding of a random 12-byte nonce, the encrypted key, which is as long as the
-/// key, and the 16-byte authentication tag. The context is the associated data, so a wrapped key can only be
-/// unwrapped with the context that it was wrapped with.
+/// A wrapped key is the base64url encoding of a random 12-byte nonce, the encrypted key, which is as long as the key,
+/// and the 16-byte authentication tag. The context is the associated data, so a wrapped key can only be unwrapped with
+/// the context that it was wrapped with.
 /// </para>
 /// <para>
-/// The identifier of a root key is a fingerprint, which is the base64url encoding of the SHA-256 hash of the root
-/// key. The fingerprint of a random 256-bit key reveals nothing about the key.
+/// The identifier of a root key is a fingerprint, which is the base64url encoding of the SHA-256 hash of the root key.
+/// The fingerprint of a random 256-bit key reveals nothing about the key.
 /// </para>
 /// </remarks>
 // See ADR-1235.
@@ -167,8 +167,8 @@ internal static class AesGcmKeyWrap
     }
 
     /// <summary>
-    /// Computes the fingerprint of a root key, which is the identifier that a wrapped key records for the root key
-    /// that wrapped it.
+    /// Computes the fingerprint of a root key, which is the identifier that a wrapped key records for the root key that
+    /// wrapped it.
     /// </summary>
     /// <param name="rootKey">The root key.</param>
     /// <returns>

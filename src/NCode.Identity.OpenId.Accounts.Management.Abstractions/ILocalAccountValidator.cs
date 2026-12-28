@@ -25,7 +25,8 @@ public interface ILocalAccountValidator
     /// <param name="user">The <see cref="ClaimsPrincipal"/> for the current caller.</param>
     /// <param name="tenantId">The identifier of the tenant the account is created in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is authorized.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is
+    /// authorized.</returns>
     ValueTask<ManagementError?> AuthorizeCreateAsync(
         ClaimsPrincipal user,
         string tenantId,
@@ -38,7 +39,8 @@ public interface ILocalAccountValidator
     /// <param name="user">The <see cref="ClaimsPrincipal"/> for the current caller.</param>
     /// <param name="tenantId">The identifier of the tenant the account belongs to.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is authorized.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is
+    /// authorized.</returns>
     ValueTask<ManagementError?> AuthorizeUpdateAsync(
         ClaimsPrincipal user,
         string tenantId,
@@ -51,7 +53,8 @@ public interface ILocalAccountValidator
     /// <param name="user">The <see cref="ClaimsPrincipal"/> for the current caller.</param>
     /// <param name="tenantId">The identifier of the tenant the account belongs to.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is authorized.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the caller is
+    /// authorized.</returns>
     ValueTask<ManagementError?> AuthorizeDeleteAsync(
         ClaimsPrincipal user,
         string tenantId,
@@ -73,7 +76,8 @@ public interface ILocalAccountValidator
     /// and trimmed.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when valid.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when
+    /// valid.</returns>
     ValueTask<ManagementError?> ValidateCreateAsync(
         PersistedConnection connection,
         PersistedLocalAccount account,
@@ -94,10 +98,12 @@ public interface ILocalAccountValidator
     /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
     /// <param name="account">The current <see cref="PersistedLocalAccount"/> being updated.</param>
     /// <param name="model">The proposed (patched) profile, its display name trimmed.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> precondition: <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare concurrency token.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> precondition: <c>*</c>, a quoted strong entity tag or a
+    /// comma-separated list of them, or the bare concurrency token.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when valid.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when
+    /// valid.</returns>
     ValueTask<ManagementError?> ValidateUpdateAsync(
         PersistedConnection connection,
         PersistedLocalAccount account,
@@ -113,7 +119,8 @@ public interface ILocalAccountValidator
     /// <param name="account">The current <see cref="PersistedLocalAccount"/> being deleted.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when valid.</returns>
+    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when
+    /// valid.</returns>
     ValueTask<ManagementError?> ValidateDeleteAsync(
         PersistedLocalAccount account,
         IStoreManager storeManager,

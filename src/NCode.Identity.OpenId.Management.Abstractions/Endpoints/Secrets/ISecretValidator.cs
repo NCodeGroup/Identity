@@ -10,13 +10,12 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Secrets;
 
 /// <summary>
 /// Validates the intrinsic coherence of a secret-create, import, or update request — the <c>secretType</c>,
-/// <c>keySizeBits</c>, <c>use</c>, and <c>algorithm</c> parameters must form a compatible combination.
-/// Register a custom implementation to replace or extend the default validation.
+/// <c>keySizeBits</c>, <c>use</c>, and <c>algorithm</c> parameters must form a compatible combination. Register a
+/// custom implementation to replace or extend the default validation.
 /// </summary>
 /// <remarks>
-/// This validator asserts only the parameter-level coherence that is independent of the owning
-/// tenant, client or resource server; authorization and existence preconditions remain the responsibility of the
-/// calling endpoint.
+/// This validator asserts only the parameter-level coherence that is independent of the owning tenant, client or
+/// resource server; authorization and existence preconditions remain the responsibility of the calling endpoint.
 /// </remarks>
 [PublicAPI]
 public interface ISecretValidator
@@ -38,8 +37,8 @@ public interface ISecretValidator
     /// <summary>
     /// Validates that the specified <see cref="ImportSecretRequest"/> describes a coherent public-key import. The
     /// supplied key material itself is parsed and validated by the importer; this check asserts only the
-    /// parameter-level coherence (recognized <c>format</c>, non-empty material, supported <c>use</c>, and the instants of
-    /// the key's lifecycle in order).
+    /// parameter-level coherence (recognized <c>format</c>, non-empty material, supported <c>use</c>, and the instants
+    /// of the key's lifecycle in order).
     /// </summary>
     /// <param name="request">The <see cref="ImportSecretRequest"/> to validate.</param>
     /// <param name="createdWhen">The instant the secret is created at, which its activation cannot precede.</param>
@@ -48,11 +47,10 @@ public interface ISecretValidator
 
     /// <summary>
     /// Validates that the specified <see cref="CreateRemoteSecretRequest"/> describes a key a registered remote key
-    /// provider can create, and resolves the parameters the key is generated with. Everything is checked before the
-    /// key management service is called: the lifecycle, a key type a key management service can hold, a registered
-    /// provider, the generation parameters the algorithm resolves, and a row of the provider's mapping
-    /// vocabulary for the provider, algorithm, type, size and curve. The key is checked by
-    /// <see cref="ValidateRemoteKey"/>.
+    /// provider can create, and resolves the parameters the key is generated with. Everything is checked before the key
+    /// management service is called: the lifecycle, a key type a key management service can hold, a registered
+    /// provider, the generation parameters the algorithm resolves, and a row of the provider's mapping vocabulary for
+    /// the provider, algorithm, type, size and curve. The key is checked by <see cref="ValidateRemoteKey"/>.
     /// </summary>
     /// <param name="request">The <see cref="CreateRemoteSecretRequest"/> to validate.</param>
     /// <param name="createdWhen">The instant the secret is created at, which its activation cannot precede.</param>
@@ -72,8 +70,7 @@ public interface ISecretValidator
     /// </summary>
     /// <param name="request">The <see cref="ImportRemoteSecretRequest"/> to validate.</param>
     /// <param name="createdWhen">The instant the secret is created at, which its activation cannot precede.</param>
-    /// <returns>The resolved size and curve of the key, or the error that describes the first failed
-    /// check.</returns>
+    /// <returns>The resolved size and curve of the key, or the error that describes the first failed check.</returns>
     SecretCreateValidation ValidateImportRemote(
         ImportRemoteSecretRequest request,
         DateTimeOffset createdWhen
@@ -87,8 +84,7 @@ public interface ISecretValidator
     /// row holds keys for the use the algorithm implies.
     /// </summary>
     /// <param name="selector">The provider, algorithm, secret type, key size and curve of the key.</param>
-    /// <returns>The resolved size and curve of the key, or the error that describes the first failed
-    /// check.</returns>
+    /// <returns>The resolved size and curve of the key, or the error that describes the first failed check.</returns>
     // See ADR-1476.
     // See ADR-1471.
     SecretCreateValidation ValidateRemoteKey(RemoteKeyAlgorithmSelector selector);

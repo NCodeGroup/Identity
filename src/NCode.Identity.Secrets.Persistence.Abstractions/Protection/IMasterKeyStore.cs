@@ -46,7 +46,8 @@ public interface IMasterKeyStore : IStore<PersistedMasterKey>
     /// identifier is in the set. An identifier that does not name a master key of the owner is ignored, so the result
     /// may be smaller than the set. No ordering is guaranteed.
     /// </remarks>
-    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to retrieve.</param>
+    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to
+    /// retrieve.</param>
     /// <param name="keyIds">The identifiers of the <see cref="PersistedMasterKey"/> instances to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the matching
@@ -76,10 +77,11 @@ public interface IMasterKeyStore : IStore<PersistedMasterKey>
     /// </summary>
     /// <remarks>
     /// The owner is matched without regard to case. This query returns every master key of the owner, so it is meant
-    /// for administration. The read path loads only the rows that it needs through
-    /// <see cref="FindActiveAsync"/> and <see cref="FindByKeyIdsAsync"/>.
+    /// for administration. The read path loads only the rows that it needs through <see cref="FindActiveAsync"/> and
+    /// <see cref="FindByKeyIdsAsync"/>.
     /// </remarks>
-    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to retrieve.</param>
+    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to
+    /// retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// <see cref="PersistedMasterKey"/> instances of the owner, or an empty list when the owner has none.</returns>
@@ -92,10 +94,11 @@ public interface IMasterKeyStore : IStore<PersistedMasterKey>
     /// Removes every <see cref="PersistedMasterKey"/> instance of the specified owner from the store.
     /// </summary>
     /// <remarks>
-    /// The owner is matched without regard to case. The values that the removed master keys protected can no longer
-    /// be read once the removal is saved.
+    /// The owner is matched without regard to case. The values that the removed master keys protected can no longer be
+    /// read once the removal is saved.
     /// </remarks>
-    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to remove.</param>
+    /// <param name="owner">The <see cref="SecretOwner"/> of the <see cref="PersistedMasterKey"/> instances to
+    /// remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the number of
     /// <see cref="PersistedMasterKey"/> instances that were removed.</returns>
@@ -166,9 +169,9 @@ public interface IMasterKeyStore : IStore<PersistedMasterKey>
     );
 
     /// <summary>
-    /// Gets a page of the owners that have retired master keys, read from the retired rows in an opaque row order.
-    /// Only the owner of each row leaves the store, never its key material; an owner with several retired keys can
-    /// appear on more than one page.
+    /// Gets a page of the owners that have retired master keys, read from the retired rows in an opaque row order. Only
+    /// the owner of each row leaves the store, never its key material; an owner with several retired keys can appear on
+    /// more than one page.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> that selects the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

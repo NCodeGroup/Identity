@@ -8,8 +8,8 @@ namespace NCode.Identity.Server;
 /// <summary>
 /// Binds the <c>ApiReference</c> configuration section that controls what <c>MapIdentityServerApiReference</c> maps.
 /// The OpenAPI document is served at <c>/openapi/v1.json</c> and the Scalar API reference page at
-/// <see cref="PagePath"/>. Both are off unless configured. The page renders the document this host serves, so it requires
-/// <see cref="DocumentEnabled"/>.
+/// <see cref="PagePath"/>. Both are off unless configured. The page renders the document this host serves, so it
+/// requires <see cref="DocumentEnabled"/>.
 /// </summary>
 [PublicAPI]
 public sealed class IdentityServerApiReferenceOptions
@@ -30,15 +30,15 @@ public sealed class IdentityServerApiReferenceOptions
     public const string PagePath = PagePrefix + "/v1";
 
     /// <summary>
-    /// Gets or sets a value indicating whether the OpenAPI document is served at <c>/openapi/v1.json</c>.
-    /// Defaults to <see langword="false"/>.
+    /// Gets or sets a value indicating whether the OpenAPI document is served at <c>/openapi/v1.json</c>. Defaults to
+    /// <see langword="false"/>.
     /// </summary>
     public bool DocumentEnabled { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the Scalar API reference page is served at <see cref="PagePath"/>.
-    /// The page renders the document this host serves, so it requires <see cref="DocumentEnabled"/>.
-    /// Defaults to <see langword="false"/>.
+    /// Gets or sets a value indicating whether the Scalar API reference page is served at <see cref="PagePath"/>. The
+    /// page renders the document this host serves, so it requires <see cref="DocumentEnabled"/>. Defaults to
+    /// <see langword="false"/>.
     /// </summary>
     public bool PageEnabled { get; set; }
 }

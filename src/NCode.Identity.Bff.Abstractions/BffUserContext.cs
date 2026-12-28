@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// The context in which the <see cref="IBffUserContributor"/> strategies add fields to the <c>/bff/user</c> response.
-/// A field may not use one of the <see cref="ReservedFieldNames"/>, which the BFF writes itself, nor a name another
+/// The context in which the <see cref="IBffUserContributor"/> strategies add fields to the <c>/bff/user</c> response. A
+/// field may not use one of the <see cref="ReservedFieldNames"/>, which the BFF writes itself, nor a name another
 /// contributor already used.
 /// </summary>
 // See ADR-1290.

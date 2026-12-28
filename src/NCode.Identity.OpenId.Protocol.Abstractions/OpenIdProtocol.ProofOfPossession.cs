@@ -17,8 +17,8 @@ public static partial class OpenIdProtocol
         public const string HeaderName = "DPoP";
 
         /// <summary>
-        /// Contains the name of the <c>DPoP-Nonce</c> HTTP response header the server uses to supply a nonce the
-        /// client must echo in a subsequent DPoP proof.
+        /// Contains the name of the <c>DPoP-Nonce</c> HTTP response header the server uses to supply a nonce the client
+        /// must echo in a subsequent DPoP proof.
         /// </summary>
         public const string NonceHeaderName = "DPoP-Nonce";
     }
@@ -31,8 +31,8 @@ public static partial class OpenIdProtocol
     {
         /// <summary>
         /// Contains the name of the <c>jkt</c> confirmation member: the base64url-encoded SHA-256 JWK thumbprint
-        /// (<see href="https://datatracker.ietf.org/doc/html/rfc7638">RFC 7638</see>) of the DPoP public key the
-        /// access token is bound to (<see href="https://datatracker.ietf.org/doc/html/rfc9449#section-6">RFC 9449 §6</see>).
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc7638">RFC 7638</see>) of the DPoP public key the access
+        /// token is bound to (<see href="https://datatracker.ietf.org/doc/html/rfc9449#section-6">RFC 9449 §6</see>).
         /// </summary>
         public const string JwkThumbprint = "jkt";
 

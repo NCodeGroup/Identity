@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Management.Contracts.Secrets;
 
 /// <summary>
 /// Represents the REST resource returned when a client secret is created. It carries the same metadata as
-/// <see cref="SecretResource"/> plus the one-time unprotected key material. The material is revealed only in
-/// this create response and is never returned by any read path.
+/// <see cref="SecretResource"/> plus the one-time unprotected key material. The material is revealed only in this
+/// create response and is never returned by any read path.
 /// </summary>
 // See ADR-1050.
 [PublicAPI]
@@ -61,9 +61,9 @@ public sealed class CreatedSecretResource
 
     /// <summary>
     /// Gets whether the server holds only a one-way verifier of the shared secret: it authenticates a
-    /// client-authentication method that compares the secret, such as <c>client_secret_basic</c>, and never one that uses
-    /// the secret as a key, such as <c>client_secret_jwt</c> or an <c>HS256</c> request object. A client switched to such
-    /// a method needs a new secret, issued while it is registered for that method.
+    /// client-authentication method that compares the secret, such as <c>client_secret_basic</c>, and never one that
+    /// uses the secret as a key, such as <c>client_secret_jwt</c> or an <c>HS256</c> request object. A client switched
+    /// to such a method needs a new secret, issued while it is registered for that method.
     /// </summary>
     public required bool IsVerifier { get; init; }
 
@@ -75,8 +75,8 @@ public sealed class CreatedSecretResource
 
     /// <summary>
     /// Gets the one-time unprotected key material, base64url-encoded, or <c>null</c> when the secret has no
-    /// externally-held material to reveal (asymmetric secrets). This value appears only in this create response
-    /// and is never persisted, logged, audited, or returned by any read path.
+    /// externally-held material to reveal (asymmetric secrets). This value appears only in this create response and is
+    /// never persisted, logged, audited, or returned by any read path.
     /// </summary>
     [JsonConverter(typeof(RevealedSecretJsonConverter))]
     public required Secret<char>? SecretMaterial { get; init; }

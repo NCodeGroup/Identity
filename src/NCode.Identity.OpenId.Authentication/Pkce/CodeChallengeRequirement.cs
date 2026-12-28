@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Pkce;
 /// Decides whether an authorization code must be bound to a PKCE code challenge (RFC 7636). A code is always bound,
 /// except where all of the conditions of OAuth 2.1 §7.5.1.1 hold: the deployment has relaxed <c>require_pkce</c>; the
 /// client is confidential and attested by <c>pkce_nonce_exemption</c> to implement the OpenID Connect nonce mechanism
-/// correctly; and the request uses that mechanism — it requests the <c>openid</c> scope and carries a <c>nonce</c>.
-/// A public client is therefore always bound, and so is any request that relies on neither mechanism.
+/// correctly; and the request uses that mechanism — it requests the <c>openid</c> scope and carries a <c>nonce</c>. A
+/// public client is therefore always bound, and so is any request that relies on neither mechanism.
 /// </summary>
 // See ADR-1144.
 internal static class CodeChallengeRequirement

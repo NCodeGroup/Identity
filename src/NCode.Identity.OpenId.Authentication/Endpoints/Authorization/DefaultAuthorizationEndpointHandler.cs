@@ -95,8 +95,8 @@ internal class DefaultAuthorizationEndpointHandler(
             cancellationToken
         );
 
-        // for errors, before we redirect, we must validate the client_id and redirect_uri
-        // otherwise we must return a failure HTTP status code
+        // for errors, before we redirect, we must validate the client_id and redirect_uri otherwise we must return a
+        // failure HTTP status code
 
         if (!TryGetClientId(openIdContext, requestValues, out var clientId, out var clientIdError))
         {
@@ -125,7 +125,8 @@ internal class DefaultAuthorizationEndpointHandler(
             cancellationToken
         );
 
-        // An outer redirect_uri is checked before any request object is verified, so a later error can be delivered there (ADR-1202).
+        // An outer redirect_uri is checked before any request object is verified, so a later error can be delivered
+        // there (ADR-1202).
         var checkedDelivery = requestValues.ContainsKey(OpenIdProtocol.Parameters.RedirectUri)
             ? await DeliveryResolver.ResolveAsync(
                 openIdContext,
@@ -143,7 +144,8 @@ internal class DefaultAuthorizationEndpointHandler(
             LoadAuthorizationRequestCommand,
             IAuthorizationRequest
         >(loadAuthorizationRequestCommand, cancellationToken);
-        // RFC 9101 §6.3: a verified request object's response mode and state apply, delivered to the target already checked.
+        // RFC 9101 §6.3: a verified request object's response mode and state apply, delivered to the target already
+        // checked.
         var delivery =
             checkedDelivery is null
                 ? await DeliveryResolver.ResolveAsync(

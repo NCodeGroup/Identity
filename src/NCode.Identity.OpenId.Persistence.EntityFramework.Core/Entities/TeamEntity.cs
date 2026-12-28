@@ -36,8 +36,8 @@ public sealed class TeamEntity : ISupportConcurrencyToken
     public required string TeamId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="TeamId"/> in uppercase so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="TeamId"/> in uppercase so that lookups can be sargable for DBMS engines that don't
+    /// support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

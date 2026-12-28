@@ -7,7 +7,8 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// Obtains an access token for a request by dispatching to the <see cref="IBffTokenRequirement"/> that the request names.
+/// Obtains an access token for a request by dispatching to the <see cref="IBffTokenRequirement"/> that the request
+/// names.
 /// </summary>
 [PublicAPI]
 public interface IBffTokenAccessor

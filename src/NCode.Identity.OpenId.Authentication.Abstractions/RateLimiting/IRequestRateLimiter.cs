@@ -6,9 +6,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
-/// Judges a request against the rate limits and quotas registered for a named stage. The server judges the stages
-/// named by <see cref="RateLimitStages"/>; a package that registers <see cref="RateLimitDescriptor"/> instances for a
-/// stage of its own judges that stage by calling <see cref="AcquireAsync"/> with the stage's name. Each call counts the
+/// Judges a request against the rate limits and quotas registered for a named stage. The server judges the stages named
+/// by <see cref="RateLimitStages"/>; a package that registers <see cref="RateLimitDescriptor"/> instances for a stage
+/// of its own judges that stage by calling <see cref="AcquireAsync"/> with the stage's name. Each call counts the
 /// request in every limit it judges, so a refused request still counts.
 /// </summary>
 // See ADR-1246.
@@ -17,10 +17,10 @@ public interface IRequestRateLimiter
 {
     /// <summary>
     /// Judges every limit registered for a stage in one counter-store call, in the order of their descriptors, and
-    /// stops at the first that refuses the request, so a request one limit refuses is not counted against the next.
-    /// The limiter marks a refused request on the request's rate-limit state, so the request is not billed as the
-    /// tenant's usage. An admitted request has the usage meters of the stage added to that state, for the endpoint
-    /// filter to record once the endpoint has run.
+    /// stops at the first that refuses the request, so a request one limit refuses is not counted against the next. The
+    /// limiter marks a refused request on the request's rate-limit state, so the request is not billed as the tenant's
+    /// usage. An admitted request has the usage meters of the stage added to that state, for the endpoint filter to
+    /// record once the endpoint has run.
     /// </summary>
     /// <param name="stage">The name of the stage to judge, such as one of the <see cref="RateLimitStages"/>.</param>
     /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>

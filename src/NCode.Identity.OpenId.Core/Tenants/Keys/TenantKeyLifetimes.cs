@@ -7,10 +7,10 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
-/// The durations that shape the lifecycle of a key the server provisions for a tenant, read from the tenant's
-/// effective settings: how long the key signs or encrypts, how long it is published before it does, and how long it
-/// stays published after it stops. The grace is never shorter than the longest lifetime of the tokens the tenant
-/// protects with its keys plus its clock skew, so no token outlives the key that verifies it.
+/// The durations that shape the lifecycle of a key the server provisions for a tenant, read from the tenant's effective
+/// settings: how long the key signs or encrypts, how long it is published before it does, and how long it stays
+/// published after it stops. The grace is never shorter than the longest lifetime of the tokens the tenant protects
+/// with its keys plus its clock skew, so no token outlives the key that verifies it.
 /// </summary>
 // See ADR-1404.
 internal readonly record struct TenantKeyLifetimes

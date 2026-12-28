@@ -23,9 +23,9 @@ public sealed class SettingScopeDescriptor
     public required string Name { get; init; }
 
     /// <summary>
-    /// Gets the name of the scope whose effective settings cascade into this scope's, or <see langword="null"/> when this
-    /// scope is a root of the cascade. A document at the parent scope may carry every setting that applies within this
-    /// scope, because the parent's settings are merged into this scope's effective settings.
+    /// Gets the name of the scope whose effective settings cascade into this scope's, or <see langword="null"/> when
+    /// this scope is a root of the cascade. A document at the parent scope may carry every setting that applies within
+    /// this scope, because the parent's settings are merged into this scope's effective settings.
     /// </summary>
     public string? ParentName { get; init; }
 }

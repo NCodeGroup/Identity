@@ -67,7 +67,8 @@ internal sealed class RemoteKeyProviderCapabilitiesProvider(
         return ValueTask.CompletedTask;
     }
 
-    // A row the secret validator refuses, such as one whose algorithm no package registers or whose size the algorithm does not accept, is not offered: the capabilities offer exactly what a create or bind accepts.
+    // A row the secret validator refuses, such as one whose algorithm no package registers or whose size the algorithm
+    // does not accept, is not offered: the capabilities offer exactly what a create or bind accepts.
     private bool IsAccepted(RemoteKeyAlgorithm row) =>
         SecretValidator.ValidateRemoteKey(row.Selector).IsValid;
 }

@@ -31,7 +31,8 @@ internal class BffLoginTransactionService(BffInstrumentedSessionStore store)
     /// <param name="transaction">The transaction to store.</param>
     /// <param name="expiresWhen">The instant after which the transaction is gone.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <exception cref="InvalidOperationException">The state is not valid or a transaction already exists for it.</exception>
+    /// <exception cref="InvalidOperationException">The state is not valid or a transaction already exists for
+    /// it.</exception>
     public virtual async ValueTask StoreAsync(
         string state,
         string initiatorSecret,
@@ -106,8 +107,10 @@ internal class BffLoginTransactionService(BffInstrumentedSessionStore store)
     /// <param name="initiatorSecret">The secret that the key is derived from.</param>
     /// <param name="key">The store key of the transaction.</param>
     /// <param name="transaction">The transaction to encrypt.</param>
-    /// <param name="protectedTransaction">The encrypted transaction, which is valid until the returned rental is disposed.</param>
-    /// <returns>The rental that owns <paramref name="protectedTransaction"/>; dispose it after the store has taken the value.</returns>
+    /// <param name="protectedTransaction">The encrypted transaction, which is valid until the returned rental is
+    /// disposed.</param>
+    /// <returns>The rental that owns <paramref name="protectedTransaction"/>; dispose it after the store has taken the
+    /// value.</returns>
     private static IDisposable Protect(
         string initiatorSecret,
         string key,

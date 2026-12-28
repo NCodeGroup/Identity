@@ -16,10 +16,10 @@ public static class BffHttpClientBuilderExtensions
     extension(IHttpClientBuilder builder)
     {
         /// <summary>
-        /// Adds a handler that attaches the token of the requirement named by <paramref name="request"/>, and its DPoP proof
-        /// when the token is DPoP-bound, to every outbound request, and retries a resource server's DPoP nonce challenge
-        /// once. A failure to obtain the token surfaces as a <see cref="BffTokenUnavailableException"/>, which
-        /// <c>UseBff()</c> answers.
+        /// Adds a handler that attaches the token of the requirement named by <paramref name="request"/>, and its DPoP
+        /// proof when the token is DPoP-bound, to every outbound request, and retries a resource server's DPoP nonce
+        /// challenge once. A failure to obtain the token surfaces as a <see cref="BffTokenUnavailableException"/>,
+        /// which <c>UseBff()</c> answers.
         /// </summary>
         /// <param name="request">The <see cref="BffTokenRequest"/> that names the token requirement.</param>
         /// <returns>The <see cref="IHttpClientBuilder"/> so that additional calls can be chained.</returns>

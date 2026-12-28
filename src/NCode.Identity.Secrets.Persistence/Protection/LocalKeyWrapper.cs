@@ -16,20 +16,20 @@ using LoadedKeys = (
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Provides an implementation of <see cref="IKeyWrapper"/> that reads its root keys from the configuration or
-/// from local files, such as a secret that the hosting environment mounts into the process.
+/// Provides an implementation of <see cref="IKeyWrapper"/> that reads its root keys from the configuration or from
+/// local files, such as a secret that the hosting environment mounts into the process.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The keys are loaded once, on the first call to <see cref="WrapAsync"/> or <see cref="UnwrapAsync"/>, so a key wrapper
-/// that is not selected and is not configured never fails. A failure to load the keys is cached until the process
-/// restarts, because a configuration error is fixed by deploying the corrected configuration.
+/// The keys are loaded once, on the first call to <see cref="WrapAsync"/> or <see cref="UnwrapAsync"/>, so a key
+/// wrapper that is not selected and is not configured never fails. A failure to load the keys is cached until the
+/// process restarts, because a configuration error is fixed by deploying the corrected configuration.
 /// </para>
 /// <para>
 /// Keys wrap with the current key. Keys that an older root key wrapped unwrap when the file of that root key is listed
 /// in the previous key paths. Each key lives in a pinned buffer from the secure memory pool so that the garbage
-/// collector never copies it, and the keys are zeroed when the key wrapper is disposed. A key file is read as bytes and a
-/// key is never held as text, except for the inline key, which the configuration supplies as a <see cref="string"/>.
+/// collector never copies it, and the keys are zeroed when the key wrapper is disposed. A key file is read as bytes and
+/// a key is never held as text, except for the inline key, which the configuration supplies as a <see cref="string"/>.
 /// </para>
 /// </remarks>
 // See ADR-1235.

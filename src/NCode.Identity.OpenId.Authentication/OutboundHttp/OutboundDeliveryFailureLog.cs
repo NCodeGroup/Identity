@@ -14,8 +14,8 @@ internal static class OutboundDeliveryFailureLog
     /// <param name="uri">The URI that the delivery targeted.</param>
     /// <param name="exception">The exception that failed the delivery.</param>
     /// <param name="log">
-    /// The caller's log call. It receives the URI without its user information, query or fragment, then the
-    /// reason that names the cause of the failure.
+    /// The caller's log call. It receives the URI without its user information, query or fragment, then the reason that
+    /// names the cause of the failure.
     /// </param>
     public static void Report(string uri, Exception exception, Action<string, string> log)
     {

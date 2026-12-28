@@ -39,8 +39,8 @@ internal class DefaultSubjectTokenValidator(IIssuedTokenValidator issuedTokenVal
     {
         var errorFactory = openIdContext.ErrorFactory;
 
-        // No audience constraint here: the requester-entitlement rule (RFC 8693) is enforced by the grant handler
-        // after validation, which is a token-exchange-specific policy rather than a check of the token itself.
+        // No audience constraint here: the requester-entitlement rule (RFC 8693) is enforced by the grant handler after
+        // validation, which is a token-exchange-specific policy rather than a check of the token itself.
         JwtValidationResult validateResult;
         if (IsTokenType(tokenTypeIdentifier, OpenIdProtocol.TokenTypeIdentifiers.AccessToken))
         {

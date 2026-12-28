@@ -24,8 +24,8 @@ public static class SecretOrigins
     public const string Generated = "generated";
 
     /// <summary>
-    /// Indicates that a caller supplied the secret's material, such as a configured <c>client_secret</c> or an
-    /// imported key, so its entropy is not known.
+    /// Indicates that a caller supplied the secret's material, such as a configured <c>client_secret</c> or an imported
+    /// key, so its entropy is not known.
     /// </summary>
     public const string Supplied = "supplied";
 }

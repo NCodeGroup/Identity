@@ -15,11 +15,11 @@ using NCode.Identity.OpenId.Setup.Contracts;
 namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
-/// Answers the setup page's three API calls: the status of an uninitialized instance, the check of the setup token
-/// and the creation of its root administrator. All answer <c>404</c> once the instance is initialized, and when the
-/// request is not HTTPS (unless <c>LocalDevelopment:Enabled</c> admits a loopback request), so the surface does not
-/// exist for any. Checking the token and creating the root are limited per client address, need the setup token, and
-/// never write the token, the password or any other part of the request to a log.
+/// Answers the setup page's three API calls: the status of an uninitialized instance, the check of the setup token and
+/// the creation of its root administrator. All answer <c>404</c> once the instance is initialized, and when the request
+/// is not HTTPS (unless <c>LocalDevelopment:Enabled</c> admits a loopback request), so the surface does not exist for
+/// any. Checking the token and creating the root are limited per client address, need the setup token, and never write
+/// the token, the password or any other part of the request to a log.
 /// </summary>
 internal sealed class SetupApiHandler(
     IInstanceSetupService instanceSetupService,
@@ -72,15 +72,14 @@ internal sealed class SetupApiHandler(
 
     /// <summary>
     /// Checks the setup token and answers the management console that the deployment names for the wizard's console
-    /// step. The handler reads the <see cref="CheckSetupTokenRequest"/> from the request body only after it checks
-    /// that the surface is served, so the request is refused with <c>404</c> when the surface is not served whatever
-    /// the body, <c>429</c> when the client address has used its attempts of the current minute, <c>400</c> when the
-    /// body is not a JSON <see cref="CheckSetupTokenRequest"/>, and <c>403</c> when the setup token is not the
-    /// current one. The hint is shown only to a holder of the token, so the deployment's layout is shown only to the
-    /// operator.
+    /// step. The handler reads the <see cref="CheckSetupTokenRequest"/> from the request body only after it checks that
+    /// the surface is served, so the request is refused with <c>404</c> when the surface is not served whatever the
+    /// body, <c>429</c> when the client address has used its attempts of the current minute, <c>400</c> when the body
+    /// is not a JSON <see cref="CheckSetupTokenRequest"/>, and <c>403</c> when the setup token is not the current one.
+    /// The hint is shown only to a holder of the token, so the deployment's layout is shown only to the operator.
     /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the
-    /// setup token.</param>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the setup
+    /// token.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns><c>200</c> with the <see cref="CheckSetupTokenResponse"/>, or the problem that refuses the
     /// request.</returns>
@@ -143,10 +142,11 @@ internal sealed class SetupApiHandler(
     /// console that breaks <see cref="SetupManagementConsoleRules"/> is refused with <c>400</c> listing each broken
     /// rule in the wizard's terms, and a failed precondition of the setup is answered with its own status.
     /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the
-    /// setup token and the root administrator.</param>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the setup
+    /// token and the root administrator.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><c>201</c> with the <see cref="CreateRootResponse"/>, or the problem that refuses the request.</returns>
+    /// <returns><c>201</c> with the <see cref="CreateRootResponse"/>, or the problem that refuses the
+    /// request.</returns>
     public async ValueTask<IResult> CreateRootAsync(
         HttpContext httpContext,
         CancellationToken cancellationToken

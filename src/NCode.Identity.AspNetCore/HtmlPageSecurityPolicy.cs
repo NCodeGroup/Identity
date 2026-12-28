@@ -43,10 +43,10 @@ public sealed class HtmlPageSecurityPolicy
     public ImmutableArray<string> FrameAncestors { get; init; } = [];
 
     /// <summary>
-    /// Creates the value of the <c>Content-Security-Policy</c> header: <c>default-src 'none'</c>, the page's
-    /// directives in order, then the strict defaults for <c>base-uri</c> and <c>form-action</c> that the page did not
-    /// replace or open, and <c>frame-ancestors</c>, which lists the page's frame ancestors or is <c>'none'</c> unless
-    /// the page allows framing.
+    /// Creates the value of the <c>Content-Security-Policy</c> header: <c>default-src 'none'</c>, the page's directives
+    /// in order, then the strict defaults for <c>base-uri</c> and <c>form-action</c> that the page did not replace or
+    /// open, and <c>frame-ancestors</c>, which lists the page's frame ancestors or is <c>'none'</c> unless the page
+    /// allows framing.
     /// </summary>
     /// <returns>The policy as a header value.</returns>
     /// <exception cref="InvalidOperationException">

@@ -8,8 +8,8 @@ namespace NCode.Identity.Secrets.Persistence.Options;
 
 /// <summary>
 /// Validates <see cref="SharedSecretVerifierOptions"/> as the host starts: each scheme it names is registered in the
-/// <see cref="ISecretVerifierSchemeCatalog"/>. A scheme reads its own options only when it makes or reads a verifier, so
-/// the validator reads none of them.
+/// <see cref="ISecretVerifierSchemeCatalog"/>. A scheme reads its own options only when it makes or reads a verifier,
+/// so the validator reads none of them.
 /// </summary>
 // See ADR-1391.
 internal sealed class SharedSecretVerifierOptionsValidator(

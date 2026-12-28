@@ -15,7 +15,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Revocation.Commands;
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The authenticated <see cref="OpenIdClient"/> requesting the revocation.</param>
-/// <param name="TokenRevocationRequest">The <see cref="ITokenRevocationRequest"/> identifying the token to revoke.</param>
+/// <param name="TokenRevocationRequest">The <see cref="ITokenRevocationRequest"/> identifying the token to
+/// revoke.</param>
 [PublicAPI]
 public readonly record struct RevokeTokenCommand(
     OpenIdContext OpenIdContext,

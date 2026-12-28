@@ -30,15 +30,15 @@ public sealed class PersistedRoleAssignment : ISupportTenantId, ISupportConcurre
     public required string AssignmentId { get; init; }
 
     /// <summary>
-    /// Gets the server-generated opaque identifier of the principal that is granted the role (a federated
-    /// principal today, a service principal later).
+    /// Gets the server-generated opaque identifier of the principal that is granted the role (a federated principal
+    /// today, a service principal later).
     /// </summary>
     [MaxLength(OpenIdMaxLengths.PrincipalId)]
     public required string PrincipalId { get; init; }
 
     /// <summary>
-    /// Gets the name of the role that is granted (a built-in role such as <c>Owner</c>, or an operator-defined
-    /// custom role).
+    /// Gets the name of the role that is granted (a built-in role such as <c>Owner</c>, or an operator-defined custom
+    /// role).
     /// </summary>
     [MaxLength(OpenIdMaxLengths.RoleName)]
     public required string RoleName { get; init; }
@@ -51,8 +51,8 @@ public sealed class PersistedRoleAssignment : ISupportTenantId, ISupportConcurre
     public required string ResourceType { get; init; }
 
     /// <summary>
-    /// Gets the identifier of the resource node the role is granted at. Authority at this node is inherited by
-    /// every resource beneath it.
+    /// Gets the identifier of the resource node the role is granted at. Authority at this node is inherited by every
+    /// resource beneath it.
     /// </summary>
     [MaxLength(MaxLengths.ResourceId)]
     public required string ResourceId { get; init; }

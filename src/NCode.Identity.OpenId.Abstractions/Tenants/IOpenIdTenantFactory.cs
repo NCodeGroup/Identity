@@ -20,11 +20,15 @@ public interface IOpenIdTenantFactory
     /// Creates a new <see cref="OpenIdTenant"/> instance for the tenant resolved from the current HTTP request.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> instance associated with the current request.</param>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
-    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current request.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// request.</param>
+    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current
+    /// request.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information
+    /// about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created <see cref="OpenIdTenant"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created
+    /// <see cref="OpenIdTenant"/> instance.</returns>
     ValueTask<AsyncSharedReferenceLease<OpenIdTenant>> CreateTenantForRequestAsync(
         HttpContext httpContext,
         OpenIdEnvironment openIdEnvironment,
@@ -36,14 +40,19 @@ public interface IOpenIdTenantFactory
     /// <summary>
     /// Creates a new <see cref="OpenIdTenant"/> instance for the control-plane tenant, which
     /// <see cref="ITenantResolver.ResolveControlPlaneTenantAsync"/> resolves whatever tenant the current HTTP request
-    /// addresses. Like the request's own tenant, it is seeded when it is materialized and shared through the tenant cache.
+    /// addresses. Like the request's own tenant, it is seeded when it is materialized and shared through the tenant
+    /// cache.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> instance associated with the current request.</param>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
-    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current request.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// request.</param>
+    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current
+    /// request.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information
+    /// about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created <see cref="OpenIdTenant"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created
+    /// <see cref="OpenIdTenant"/> instance.</returns>
     ValueTask<AsyncSharedReferenceLease<OpenIdTenant>> CreateControlPlaneTenantAsync(
         HttpContext httpContext,
         OpenIdEnvironment openIdEnvironment,
@@ -61,12 +70,16 @@ public interface IOpenIdTenantFactory
     /// tenant must have one.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> instance associated with the current request.</param>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
-    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current request.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// request.</param>
+    /// <param name="openIdPlatform">The <see cref="OpenIdPlatform"/> instance associated with the current
+    /// request.</param>
     /// <param name="tenantId">The identifier of the tenant to materialize.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> that can provide additional user-defined information
+    /// about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created <see cref="OpenIdTenant"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly created
+    /// <see cref="OpenIdTenant"/> instance.</returns>
     ValueTask<AsyncSharedReferenceLease<OpenIdTenant>> CreateTenantByIdAsync(
         HttpContext httpContext,
         OpenIdEnvironment openIdEnvironment,

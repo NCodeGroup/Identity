@@ -30,9 +30,9 @@ internal class DefaultChallengeHandler
 
         var httpContext = openIdContext.Http;
 
-        // the default is "Identity.Application" which is compatible with Microsoft.AspNetCore.Identity
-        // this scheme returns the local application user identity but still allows SSO logins from external identity providers
-        // do not use the "Identity.External" scheme as it is only for external identity providers
+        // the default is "Identity.Application" which is compatible with Microsoft.AspNetCore.Identity this scheme
+        // returns the local application user identity but still allows SSO logins from external identity providers do
+        // not use the "Identity.External" scheme as it is only for external identity providers
         var challengeSchemeName = openIdClient.Settings.GetValue(
             OpenIdSettingKeys.AuthorizationChallengeScheme
         );

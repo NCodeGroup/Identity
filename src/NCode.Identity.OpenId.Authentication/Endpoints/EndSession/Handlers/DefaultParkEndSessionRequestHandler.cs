@@ -9,9 +9,9 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Handlers;
 
 /// <summary>
 /// Provides the default handler for the <see cref="ParkEndSessionRequestCommand"/> message. It parks the request's
-/// <c>id_token_hint</c>, <c>client_id</c>, <c>post_logout_redirect_uri</c> and <c>state</c>, with the session the logout
-/// was asked for, as a ten-minute continuation that no client owns, because the request's <c>client_id</c> is not
-/// authenticated.
+/// <c>id_token_hint</c>, <c>client_id</c>, <c>post_logout_redirect_uri</c> and <c>state</c>, with the session the
+/// logout was asked for, as a ten-minute continuation that no client owns, because the request's <c>client_id</c> is
+/// not authenticated.
 /// </summary>
 // See ADR-1380.
 internal class DefaultParkEndSessionRequestHandler(IContinueService continueService)

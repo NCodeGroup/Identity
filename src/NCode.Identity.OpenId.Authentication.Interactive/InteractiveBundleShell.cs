@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// <summary>
 /// The single-page bundle's <c>index.html</c> split once at the end of its <c>&lt;head&gt;</c> start tag and at its
 /// empty <c>#root</c> mount point, so a served page is written as the prelude, the document's <c>&lt;base&gt;</c>, the
-/// head, the page's markup, and the tail without composing the document as one string. It also holds the head with every
-/// icon link removed, for a page whose tenant sets its own tab icon.
+/// head, the page's markup, and the tail without composing the document as one string. It also holds the head with
+/// every icon link removed, for a page whose tenant sets its own tab icon.
 /// </summary>
 /// <param name="Prelude">The document up to and including the <c>&lt;head&gt;</c> start tag.</param>
 /// <param name="Head">The document from the end of the <c>&lt;head&gt;</c> start tag up to and including the mount
@@ -32,9 +32,9 @@ internal sealed record InteractiveBundleShell(
     public const string NoncePlaceholder = "__NCODE_CSP_NONCE__";
 
     /// <summary>
-    /// The value that the bundle's <c>index.html</c> carries in the <c>lang</c> attribute of its <c>html</c> element.
-    /// A served page carries the language tag of the locale it renders in in its place, which the bundle reads to
-    /// render in the same locale.
+    /// The value that the bundle's <c>index.html</c> carries in the <c>lang</c> attribute of its <c>html</c> element. A
+    /// served page carries the language tag of the locale it renders in in its place, which the bundle reads to render
+    /// in the same locale.
     /// </summary>
     // See ADR-1402.
     public const string LanguagePlaceholder = "__NCODE_LANG__";

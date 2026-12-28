@@ -10,8 +10,8 @@ namespace NCode.Identity.Events;
 /// <see cref="ISupportBackgroundDelivery"/>.
 /// </summary>
 /// <remarks>
-/// Enqueuing never blocks the caller. The queue is best-effort: when it is full an event is dropped
-/// (and the drop is logged) rather than stalling the publishing path.
+/// Enqueuing never blocks the caller. The queue is best-effort: when it is full an event is dropped (and the drop is
+/// logged) rather than stalling the publishing path.
 /// </remarks>
 [PublicAPI]
 public interface IBackgroundEventQueue

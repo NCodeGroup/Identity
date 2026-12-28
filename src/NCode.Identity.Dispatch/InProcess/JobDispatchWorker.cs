@@ -35,7 +35,8 @@ internal sealed class JobDispatchWorker(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Each consumer runs one job at a time, so a job that waits holds one consumer while the others drain the queue.
+        // Each consumer runs one job at a time, so a job that waits holds one consumer while the others drain the
+        // queue.
         var consumers = new Task[OptionsAccessor.Value.MaxConcurrentJobs];
         for (var index = 0; index < consumers.Length; index++)
         {
@@ -122,7 +123,8 @@ internal sealed class JobDispatchWorker(
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
-                // A handler's own timeout fails the attempt like any other failure; only the host stopping ends the job.
+                // A handler's own timeout fails the attempt like any other failure; only the host stopping ends the
+                // job.
                 failure ??= exception;
             }
         }

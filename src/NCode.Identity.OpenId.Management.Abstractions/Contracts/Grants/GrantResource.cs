@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Grants;
 
 /// <summary>
-/// Represents a grant resource. This is a metadata-only projection; sensitive grant material, such as hashed
-/// keys and payload contents, is never exposed.
+/// Represents a grant resource. This is a metadata-only projection; sensitive grant material, such as hashed keys and
+/// payload contents, is never exposed.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
@@ -40,8 +40,8 @@ public sealed class GrantResource
     public required string? SubjectId { get; init; }
 
     /// <summary>
-    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> when the
-    /// grant is not tied to a session.
+    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> when the grant is
+    /// not tied to a session.
     /// </summary>
     public required string? SessionId { get; init; }
 

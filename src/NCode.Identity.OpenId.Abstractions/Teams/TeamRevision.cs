@@ -10,7 +10,8 @@ namespace NCode.Identity.OpenId.Teams;
 /// team it was materialized from.
 /// </summary>
 /// <param name="TeamId">The identifier of the team.</param>
-/// <param name="ConcurrencyToken">The concurrency token of the persisted team the cached team was materialized from.</param>
+/// <param name="ConcurrencyToken">The concurrency token of the persisted team the cached team was materialized
+/// from.</param>
 // See ADR-1416.
 [PublicAPI]
 public readonly record struct TeamRevision(string TeamId, string ConcurrencyToken);

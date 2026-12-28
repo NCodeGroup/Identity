@@ -36,7 +36,8 @@ public static class DefaultRegistration
         /// from configuration. It also limits the remote key provider of <c>NCode.Secrets.GoogleCloudKms</c> to the key
         /// residency.
         /// </summary>
-        /// <param name="configuration">The <see cref="IConfiguration"/> holding the <c>SecretProtection:RootKeyProviders:GoogleCloudKms</c> section.</param>
+        /// <param name="configuration">The <see cref="IConfiguration"/> holding the
+        /// <c>SecretProtection:RootKeyProviders:GoogleCloudKms</c> section.</param>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> so that calls can be chained.</returns>
         [PublicAPI]
         public IServiceBuilder<SecretPersistenceLibrary> AddGoogleCloudKmsKeyWrapper(

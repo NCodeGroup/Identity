@@ -59,8 +59,8 @@ public sealed class OwnerRootKeyEntity : ISupportConcurrencyToken
     public required string OwnerId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="OwnerId"/> in a normalized form so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="OwnerId"/> in a normalized form so that lookups can be sargable for DBMS engines
+    /// that don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

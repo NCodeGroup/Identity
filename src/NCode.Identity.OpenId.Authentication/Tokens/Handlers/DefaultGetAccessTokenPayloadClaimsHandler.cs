@@ -43,10 +43,9 @@ internal class DefaultGetAccessTokenPayloadClaimsHandler(ICryptoService cryptoSe
         payloadClaims[JoseClaimNames.Payload.Tid] = tenant.TenantId;
         payloadClaims[JoseClaimNames.Payload.ClientId] = openIdClient.ClientId;
 
-        // scope
-        // https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3
-        // The 'offline_access' scope is only meaningful when an end-user (subject) is present since it
-        // controls the issuance of a refresh token bound to that user; omit it otherwise.
+        // scope https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3 The 'offline_access' scope is only
+        // meaningful when an end-user (subject) is present since it controls the issuance of a refresh token bound to
+        // that user; omit it otherwise.
         var hasSubject = tokenRequest.SubjectAuthentication.HasValue;
         var scopesToInclude = hasSubject
             ? tokenRequest.EffectiveScopes
@@ -64,8 +63,8 @@ internal class DefaultGetAccessTokenPayloadClaimsHandler(ICryptoService cryptoSe
             payloadClaims[JoseClaimNames.Payload.Scope] = scopeValue;
         }
 
-        // cnf: bind the access token to the request's proof-of-possession key (DPoP jkt / mutual-TLS x5t#S256)
-        // when one was established for the request (RFC 9449 §6, RFC 8705 §3.1).
+        // cnf: bind the access token to the request's proof-of-possession key (DPoP jkt / mutual-TLS x5t#S256) when one
+        // was established for the request (RFC 9449 §6, RFC 8705 §3.1).
         if (!payloadClaims.ContainsKey(JoseClaimNames.Payload.Cnf))
         {
             var confirmation = tokenRequest.Confirmation.ToClaimValueOrNull();

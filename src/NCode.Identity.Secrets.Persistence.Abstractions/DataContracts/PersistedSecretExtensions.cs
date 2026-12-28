@@ -36,7 +36,8 @@ public static class PersistedSecretExtensions
         /// metadata judges the stored secret, so the two never disagree.
         /// </summary>
         /// <param name="now">The instant to judge the secret at.</param>
-        /// <returns><c>true</c> when the secret signs or encrypts at <paramref name="now"/>; otherwise, <c>false</c>.</returns>
+        /// <returns><c>true</c> when the secret signs or encrypts at <paramref name="now"/>; otherwise,
+        /// <c>false</c>.</returns>
         // See ADR-1403.
         [PublicAPI]
         public bool IsActive(DateTimeOffset now)
@@ -56,7 +57,8 @@ public static class PersistedSecretExtensions
         /// neither verifies nor decrypts, is not published, and does not authenticate.
         /// </summary>
         /// <param name="now">The instant to judge the secret at.</param>
-        /// <returns><c>true</c> when the secret has expired at <paramref name="now"/>; otherwise, <c>false</c>.</returns>
+        /// <returns><c>true</c> when the secret has expired at <paramref name="now"/>; otherwise,
+        /// <c>false</c>.</returns>
         // See ADR-1403.
         [PublicAPI]
         public bool IsExpired(DateTimeOffset now)

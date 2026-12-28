@@ -26,8 +26,8 @@ public sealed class BffFrontendOptions
 
     /// <summary>
     /// Gets or sets the absolute URL the BFF is published at — scheme, host, optional port and path base, such as
-    /// <c>https://app.example.com</c> or <c>https://example.com/app</c>. The BFF builds the <c>redirect_uri</c> and
-    /// the <c>post_logout_redirect_uri</c> from it, never from the request. The configuration key is
+    /// <c>https://app.example.com</c> or <c>https://example.com/app</c>. The BFF builds the <c>redirect_uri</c> and the
+    /// <c>post_logout_redirect_uri</c> from it, never from the request. The configuration key is
     /// <c>Bff:Frontends:{name}:PublicOrigin</c>.
     /// </summary>
     public string PublicOrigin { get; set; } = string.Empty;
@@ -46,9 +46,9 @@ public sealed class BffFrontendOptions
 
     /// <summary>
     /// Gets or sets the scopes that the BFF requests at login, after <c>openid</c>. The configuration key is
-    /// <c>Bff:Frontends:{name}:Scopes</c>. List <c>offline_access</c> only for an OpenID Provider that issues a
-    /// refresh token for that scope alone: an offline grant outlives the provider's login session, so such a provider
-    /// can end that session without sending the BFF a back-channel logout request.
+    /// <c>Bff:Frontends:{name}:Scopes</c>. List <c>offline_access</c> only for an OpenID Provider that issues a refresh
+    /// token for that scope alone: an offline grant outlives the provider's login session, so such a provider can end
+    /// that session without sending the BFF a back-channel logout request.
     /// </summary>
     public List<string> Scopes { get; set; } = [];
 

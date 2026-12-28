@@ -14,16 +14,16 @@ using NCode.Identity.Secrets.Persistence.Options;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Provides the default implementation of <see cref="ISecretProtectorProvider"/>, which keeps the unwrapped master
-/// keys of every owner in memory, loads them from the <see cref="IMasterKeyStore"/> on demand, and creates the first
-/// master key of an owner when the owner has none.
+/// Provides the default implementation of <see cref="ISecretProtectorProvider"/>, which keeps the unwrapped master keys
+/// of every owner in memory, loads them from the <see cref="IMasterKeyStore"/> on demand, and creates the first master
+/// key of an owner when the owner has none.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Owners are matched without regard to case. The loading of the master keys of one owner is serialized, so
-/// concurrent callers for the same owner unwrap each master key once, while different owners load in parallel. When
-/// several nodes create the first master key of the same owner at the same time, the node whose key is stored first
-/// wins, and the other nodes use the stored key and discard their own.
+/// Owners are matched without regard to case. The loading of the master keys of one owner is serialized, so concurrent
+/// callers for the same owner unwrap each master key once, while different owners load in parallel. When several nodes
+/// create the first master key of the same owner at the same time, the node whose key is stored first wins, and the
+/// other nodes use the stored key and discard their own.
 /// </para>
 /// <para>
 /// A cached entry is used for at most <see cref="MasterKeyOptions.RefreshInterval"/>. After that the next call reads
@@ -39,8 +39,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// reference that unwrapped keep the material the entry holds. A load that fails for such an owner removes the entry
 /// and refuses the owner for <see cref="OwnerRootKeyOptions.RetryInterval"/> with an
 /// <see cref="OwnerRootKeyUnavailableException"/>, without calling the store or the key. Every failure of an
-/// owner-rooted load fails the owner closed for that interval, because the ring cannot tell an outage from a
-/// revocation and must never serve material it could not validate again.
+/// owner-rooted load fails the owner closed for that interval, because the ring cannot tell an outage from a revocation
+/// and must never serve material it could not validate again.
 /// </para>
 /// <para>
 /// The ring owns the unwrapped master keys that it caches and zeroes them when it is disposed. Evicting an owner does
@@ -52,7 +52,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// <param name="nearestRootKeyResolver">
 /// The resolver that finds the root key that wraps the master keys of an owner.
 /// </param>
-/// <param name="storeManagerFactory">The factory that creates the unit of work that reads and writes master keys.</param>
+/// <param name="storeManagerFactory">The factory that creates the unit of work that reads and writes master
+/// keys.</param>
 /// <param name="recovery">The wrapper that reports whether master keys are wrapped under a recovery key.</param>
 /// <param name="options">The options whose master key refresh interval bounds how long an entry is used.</param>
 /// <param name="timeProvider">The clock that ages the cached entries.</param>
@@ -157,9 +158,9 @@ internal class DefaultMasterKeyRing(
             }
             catch (OwnerRootKeyUnavailableException exception)
             {
-                // The load reports every failure of an owner-rooted load this way. Whatever the failure was, the
-                // owner cannot be served through its root key: it fails closed, and the cached material of the owner
-                // is dropped. A refusal is recorded only when no eviction ran during the load, which is the test that
+                // The load reports every failure of an owner-rooted load this way. Whatever the failure was, the owner
+                // cannot be served through its root key: it fails closed, and the cached material of the owner is
+                // dropped. A refusal is recorded only when no eviction ran during the load, which is the test that
                 // publishes an entry.
                 Entries.TryRemove(key, out _);
                 if (Volatile.Read(ref _evictionCount) == evictionsBefore)
@@ -499,9 +500,9 @@ internal class DefaultMasterKeyRing(
         }
     }
 
-    // Reads the active row and the required rows that are not cached through one store manager, and creates the
-    // active row if the owner has none. The result reports whether the load involves an owner root key, which makes a
-    // failure of the load a failure of that key.
+    // Reads the active row and the required rows that are not cached through one store manager, and creates the active
+    // row if the owner has none. The result reports whether the load involves an owner root key, which makes a failure
+    // of the load a failure of that key.
     private async ValueTask<(
         PersistedMasterKey ActiveRow,
         MasterKey? CreatedKey,

@@ -9,10 +9,10 @@ using NCode.Identity.Time;
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
-/// Validates the options of the tenant key rollover when the host starts: the pass interval is one a timer accepts,
-/// and every token lifetime setting names a registered setting whose value is a duration and that a tenant's
-/// effective settings read, so the retirement grace covers the lifetime it names rather than silently ignoring a
-/// name that matches no setting.
+/// Validates the options of the tenant key rollover when the host starts: the pass interval is one a timer accepts, and
+/// every token lifetime setting names a registered setting whose value is a duration and that a tenant's effective
+/// settings read, so the retirement grace covers the lifetime it names rather than silently ignoring a name that
+/// matches no setting.
 /// </summary>
 // See ADR-1137 (configuration is validated at startup), ADR-1149 (a setting applies within the scopes its own
 // cascade into) and ADR-1404.

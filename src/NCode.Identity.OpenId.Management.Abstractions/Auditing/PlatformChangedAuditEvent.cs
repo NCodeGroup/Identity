@@ -12,8 +12,7 @@ namespace NCode.Identity.OpenId.Management.Auditing;
 /// </summary>
 /// <remarks>
 /// The platform is the one deployment root, so <see cref="IResourceChangeAuditEvent.ResourceId"/> is always
-/// <c>platform</c>; <see cref="IAuditEvent.TenantId"/> is the tenant the request runs
-/// under.
+/// <c>platform</c>; <see cref="IAuditEvent.TenantId"/> is the tenant the request runs under.
 /// </remarks>
 [PublicAPI]
 public sealed record PlatformChangedAuditEvent : ResourceChangeAuditEvent

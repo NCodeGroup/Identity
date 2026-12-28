@@ -8,8 +8,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
-/// Represents a mediator command that brings everything derived from a team's effective settings in line with them.
-/// One replica sends it in the background whenever the team's effective settings differ from the ones they were last
+/// Represents a mediator command that brings everything derived from a team's effective settings in line with them. One
+/// replica sends it in the background whenever the team's effective settings differ from the ones they were last
 /// reconciled against: after a change to the team's or the platform's settings document, a configuration reload, or a
 /// deployment. Every registered handler runs; the default handlers act on the team's tenants that the change from
 /// <see cref="PreviousSettings"/> affects: they seed a tenant that lacks a key its settings use and report the stored
@@ -27,9 +27,9 @@ public readonly record struct ReconcileTeamSettingsCommand(
 ) : ICommand
 {
     /// <summary>
-    /// Gets the team's effective settings that everything derived from them was last reconciled against, or
-    /// <c>null</c> when they are unknown. A handler compares them with <see cref="Settings"/> and skips what the
-    /// change cannot affect; with <c>null</c> it reconciles everything.
+    /// Gets the team's effective settings that everything derived from them was last reconciled against, or <c>null</c>
+    /// when they are unknown. A handler compares them with <see cref="Settings"/> and skips what the change cannot
+    /// affect; with <c>null</c> it reconciles everything.
     /// </summary>
     public IReadOnlySettingCollection? PreviousSettings { get; init; }
 }

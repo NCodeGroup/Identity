@@ -8,8 +8,10 @@ namespace NCode.Identity.AspNetCore.TransportSecurity;
 /// <summary>
 /// The outcome of probing an HTTPS endpoint for the certificate it serves.
 /// </summary>
-/// <param name="Certificate">The certificate the endpoint serves, or <see langword="null"/> when no handshake completed. The caller owns the certificate.</param>
-/// <param name="FailureReason">Why no handshake completed, or <see langword="null"/> when the endpoint served a certificate.</param>
+/// <param name="Certificate">The certificate the endpoint serves, or <see langword="null"/> when no handshake
+/// completed. The caller owns the certificate.</param>
+/// <param name="FailureReason">Why no handshake completed, or <see langword="null"/> when the endpoint served a
+/// certificate.</param>
 internal sealed record TransportCertificateProbeResult(
     X509Certificate2? Certificate,
     string? FailureReason

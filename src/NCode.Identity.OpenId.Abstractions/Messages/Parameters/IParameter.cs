@@ -22,7 +22,8 @@ public interface IParameter
     /// <summary>
     /// Gets the formatted (<c>openid</c>) representation of this parameter.
     /// </summary>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> to use while formatting the parameter.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> to use while formatting the
+    /// parameter.</param>
     public StringValues GetStringValues(OpenIdEnvironment openIdEnvironment);
 
     /// <summary>

@@ -1001,9 +1001,8 @@ internal sealed class AspNetIdentityLocalAccountStore<TUser>(
             var created = await userManager.CreateAsync(user);
             ThrowIfFailed(created, "import the local account");
 
-            // Creating a user issues a new security stamp, so the stamp and the lockout state of the record are
-            // applied after it, together with the claims, which the claim store stages on the context the user
-            // manager saves.
+            // Creating a user issues a new security stamp, so the stamp and the lockout state of the record are applied
+            // after it, together with the claims, which the claim store stages on the context the user manager saves.
             user.SecurityStamp = record.SecurityStamp;
             if (userManager.SupportsUserLockout)
             {

@@ -26,6 +26,7 @@ public interface IOwnerRootKeyPolicy
     /// When this method returns <see langword="false"/>, a sentence that describes why the owner cannot bring a root
     /// key; otherwise <see langword="null"/>.
     /// </param>
-    /// <returns><see langword="true"/> when the owner can bring a root key; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the owner can bring a root key; otherwise,
+    /// <see langword="false"/>.</returns>
     bool CanBringRootKey(SecretOwner owner, [NotNullWhen(false)] out string? reason);
 }

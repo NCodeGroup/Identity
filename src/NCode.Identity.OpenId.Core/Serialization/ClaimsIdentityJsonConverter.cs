@@ -9,8 +9,8 @@ using NCode.Identity.Claims;
 namespace NCode.Identity.OpenId.Serialization;
 
 /// <summary>
-/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize <see cref="ClaimsIdentity"/>
-/// instances to and from JSON.
+/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize
+/// <see cref="ClaimsIdentity"/> instances to and from JSON.
 /// </summary>
 internal class ClaimsIdentityJsonConverter(IClaimsSerializer serializer)
     : JsonConverter<ClaimsIdentity>

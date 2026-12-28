@@ -9,9 +9,9 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for the last batch of usage that one replica added to the ledger.
-/// A replica numbers its batches in the order it adds them, so a batch numbered at or below
-/// <see cref="LastBatchNumber"/> was added before and is skipped when the replica retries it.
+/// Represents an entity framework data contract for the last batch of usage that one replica added to the ledger. A
+/// replica numbers its batches in the order it adds them, so a batch numbered at or below <see cref="LastBatchNumber"/>
+/// was added before and is skipped when the replica retries it.
 /// </summary>
 // See ADR-1199.
 [Index(nameof(ReplicaId), IsUnique = true)]
@@ -36,8 +36,8 @@ public sealed class TenantUsageCheckpointEntity : ISupportConcurrencyToken
     public required long LastBatchNumber { get; set; }
 
     /// <summary>
-    /// Gets or sets the latest UTC calendar day of the usage the replica added; the checkpoint is removed with the
-    /// days the ledger no longer keeps.
+    /// Gets or sets the latest UTC calendar day of the usage the replica added; the checkpoint is removed with the days
+    /// the ledger no longer keeps.
     /// </summary>
     public required DateOnly LastDay { get; set; }
 

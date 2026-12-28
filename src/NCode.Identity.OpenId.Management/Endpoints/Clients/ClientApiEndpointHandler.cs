@@ -128,8 +128,8 @@ internal class ClientApiEndpointHandler(
             : ResourceNode.For(client.TenantId, ResourceNodeTypes.Tenant, client.TenantId);
 
     /// <summary>
-    /// Flattens the per-setting errors of a <see cref="ClientCreation"/> into <see cref="SettingError"/> values, in
-    /// the order the settings and their messages appear.
+    /// Flattens the per-setting errors of a <see cref="ClientCreation"/> into <see cref="SettingError"/> values, in the
+    /// order the settings and their messages appear.
     /// </summary>
     private static IReadOnlyList<SettingError> FlattenSettingErrors(
         IReadOnlyDictionary<string, string[]>? settingErrors
@@ -156,8 +156,8 @@ internal class ClientApiEndpointHandler(
         left > right ? left : right;
 
     /// <summary>
-    /// Refuses a create request that names an activation or a retirement for a shared secret, which has no lifecycle
-    /// of its own: it is active for its whole validity, so an instant it cannot honor is refused rather than dropped.
+    /// Refuses a create request that names an activation or a retirement for a shared secret, which has no lifecycle of
+    /// its own: it is active for its whole validity, so an instant it cannot honor is refused rather than dropped.
     /// </summary>
     // See ADR-1403.
     private static ProblemHttpResult? ValidateSharedSecretLifecycle(CreateSecretRequest request) =>
@@ -512,7 +512,8 @@ internal class ClientApiEndpointHandler(
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="resourceServerId">The identifier of a resource server, to list only the clients that act for it; or
     /// <c>null</c> to list every client.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of clients to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of clients.</response>
@@ -558,7 +559,8 @@ internal class ClientApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the team.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of clients to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of the machine clients the team owns.</response>
@@ -586,7 +588,8 @@ internal class ClientApiEndpointHandler(
     /// Lists the machine clients of the platform.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of clients to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of the machine clients the platform owns.</response>
@@ -614,10 +617,12 @@ internal class ClientApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="owningNode">The platform or team node that owns the machine clients.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of clients to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The result carrying a page of the machine clients the node owns, or the error that refused it.</returns>
+    /// <returns>The result carrying a page of the machine clients the node owns, or the error that refused
+    /// it.</returns>
     // See ADR-1466.
     internal virtual async ValueTask<IResult> ListMachineClientsAsync(
         HttpContext httpContext,
@@ -662,7 +667,8 @@ internal class ClientApiEndpointHandler(
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of clients to check on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of incoherent clients.</response>
@@ -746,8 +752,8 @@ internal class ClientApiEndpointHandler(
     }
 
     /// <summary>
-    /// Creates a client. The stored settings document names the method the client is registered for, its tenant's
-    /// when the request names none.
+    /// Creates a client. The stored settings document names the method the client is registered for, its tenant's when
+    /// the request names none.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
@@ -1086,7 +1092,9 @@ internal class ClientApiEndpointHandler(
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="clientId">The identifier of the OpenID Client.</param>
     /// <param name="request">The JSON Patch document to apply to the client metadata.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current client. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current client. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The client was updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the client.</response>
@@ -1134,8 +1142,7 @@ internal class ClientApiEndpointHandler(
             return ManagementProblems.PatchNotApplied();
         }
 
-        // The core precondition (If-Match) is asserted by the validator against the hydrated
-        // model (ADR-1424).
+        // The core precondition (If-Match) is asserted by the validator against the hydrated model (ADR-1424).
         var error = await ClientValidator.ValidateUpdateAsync(
             client,
             model,
@@ -1358,8 +1365,8 @@ internal class ClientApiEndpointHandler(
         var node = ResourceNode.For(tenantId, ResourceNodeTypes.Client, clientId);
 
         // The settings are resolved only after authorization, so a caller who may not read them learns nothing about a
-        // document that cannot be honored, and the stored document's token is not the effective view's.
-        // A null read is the absent client or the absent tenant, answered 404. See ADR-1245.
+        // document that cannot be honored, and the stored document's token is not the effective view's. A null read is
+        // the absent client or the absent tenant, answered 404. See ADR-1245.
         return await ProcessGetAsync(
             httpContext,
             node,
@@ -1403,7 +1410,9 @@ internal class ClientApiEndpointHandler(
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="clientId">The identifier of the OpenID Client.</param>
     /// <param name="request">The JSON Patch document to apply to the settings.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">The client's settings were updated, and the client was issued the secret in the body, whose
     /// material is revealed only here.</response>
@@ -2143,7 +2152,9 @@ internal class ClientApiEndpointHandler(
     /// <param name="clientId">The identifier of the OpenID Client.</param>
     /// <param name="secretId">The identifier of the secret.</param>
     /// <param name="request">The <see cref="UpdateSecretRequest"/> with the new metadata.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current secret. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current secret. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The secret was updated.</response>
     /// <response code="400">The new metadata is not valid for the secret: an unsupported use or algorithm, a key management service's key whose algorithm changes, or an incoherent lifecycle.</response>
@@ -2337,7 +2348,9 @@ internal class ClientApiEndpointHandler(
     /// <param name="clientId">The identifier of the OpenID Client.</param>
     /// <param name="secretId">The identifier of the secret to rotate.</param>
     /// <param name="request">The <see cref="RotateSecretRequest"/> describing the replacement.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the rotated secret. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the rotated secret. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="201">The replacement secret.</response>
     /// <response code="400">The secret is not a shared secret or the replacement could not be generated from its parameters.</response>
@@ -2776,8 +2789,8 @@ internal class ClientApiEndpointHandler(
         await storeManager.GetStore<IClientStore>().GetOrDefaultAsync(clientId, cancellationToken)
             is not null;
 
-    // A client's public keys come from one source, the keys registered for it or the keys it publishes at its
-    // jwks_uri (OpenID Connect Dynamic Client Registration 1.0 §2). See ADR-1161.
+    // A client's public keys come from one source, the keys registered for it or the keys it publishes at its jwks_uri
+    // (OpenID Connect Dynamic Client Registration 1.0 §2). See ADR-1161.
     private static ProblemHttpResult KeySourceConflict() =>
         TypedResults.Problem(
             detail: "A client's public keys come from one source: the keys registered for it or the keys it "

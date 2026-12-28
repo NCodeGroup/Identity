@@ -7,9 +7,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Persistence;
 
 /// <summary>
-/// Provides the ability to check for optimistic concurrency violations by using a random value that compared to
-/// the existing value in a database. The random value is automatically generated every time a row is inserted or
-/// updated in the database.
+/// Provides the ability to check for optimistic concurrency violations by using a random value that compared to the
+/// existing value in a database. The random value is automatically generated every time a row is inserted or updated in
+/// the database.
 /// </summary>
 [PublicAPI]
 public interface ISupportConcurrencyToken

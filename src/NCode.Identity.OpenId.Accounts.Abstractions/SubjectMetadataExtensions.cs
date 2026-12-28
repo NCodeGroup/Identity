@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Accounts;
 /// Provides extension methods for reading an account's metadata bags back off a subject <see cref="ClaimsPrincipal"/>
 /// in their original structured form. The bags are carried on the principal as single JSON-object claims (see
 /// <see cref="SubjectMetadataClaimTypes.ProfileMetadata"/> and <see cref="SubjectMetadataClaimTypes.SystemMetadata"/>),
-/// which is the lossless carrier that survives every grant flow; these helpers let a claims-pipeline handler consume the
-/// structured value rather than hand-parsing the claim.
+/// which is the lossless carrier that survives every grant flow; these helpers let a claims-pipeline handler consume
+/// the structured value rather than hand-parsing the claim.
 /// </summary>
 [PublicAPI]
 public static class SubjectMetadataExtensions

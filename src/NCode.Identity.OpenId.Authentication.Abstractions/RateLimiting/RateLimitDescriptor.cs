@@ -31,8 +31,8 @@ public sealed class RateLimitDescriptor
     public required string Stage { get; init; }
 
     /// <summary>
-    /// Gets the position of the limit among the descriptors of its stage; the lowest is judged first. A request that
-    /// an earlier limit refuses is not counted against a later one.
+    /// Gets the position of the limit among the descriptors of its stage; the lowest is judged first. A request that an
+    /// earlier limit refuses is not counted against a later one.
     /// </summary>
     public int Order { get; init; }
 
@@ -44,14 +44,14 @@ public sealed class RateLimitDescriptor
 
     /// <summary>
     /// Gets a value indicating whether the window slides. A sliding window estimates the count of the last
-    /// <see cref="Window"/> from the current and the previous fixed window. A fixed window counts exactly, so it is
-    /// the only kind that may carry an <see cref="OverageKey"/>.
+    /// <see cref="Window"/> from the current and the previous fixed window. A fixed window counts exactly, so it is the
+    /// only kind that may carry an <see cref="OverageKey"/>.
     /// </summary>
     public bool IsSliding { get; init; }
 
     /// <summary>
-    /// Gets the key of the setting that holds the most requests the limit admits in one window. A tenant or client
-    /// that does not set it is not limited.
+    /// Gets the key of the setting that holds the most requests the limit admits in one window. A tenant or client that
+    /// does not set it is not limited.
     /// </summary>
     public required SettingKey<int> LimitKey { get; init; }
 
@@ -81,8 +81,8 @@ public sealed class RateLimitDescriptor
 
     /// <summary>
     /// Gets the function that selects the partition of the limit a request counts in, such as its remote address or its
-    /// client. It returns <see langword="null"/> when the limit does not apply to the request, and an empty string
-    /// when the limit counts every request in one partition.
+    /// client. It returns <see langword="null"/> when the limit does not apply to the request, and an empty string when
+    /// the limit counts every request in one partition.
     /// </summary>
     public required Func<RateLimitContext, string?> PartitionValueSelector { get; init; }
 }

@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
 /// Limits the setup attempts of each client address, token checks and root creations together, to
-/// <see cref="SetupDefaults.SetupAttemptsPerMinute"/> in a fixed one-minute window, so a setup token cannot be
-/// guessed by brute force. A request refused by the limit is not queued.
+/// <see cref="SetupDefaults.SetupAttemptsPerMinute"/> in a fixed one-minute window, so a setup token cannot be guessed
+/// by brute force. A request refused by the limit is not queued.
 /// </summary>
 internal sealed class SetupRateLimiter : IDisposable
 {
@@ -49,9 +49,9 @@ internal sealed class SetupRateLimiter : IDisposable
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><c>null</c> if the attempt is within the limit; otherwise, the delay after which the client address
-    /// has attempts again, because it has used its attempts of the current window. The delay is the one the limiter
-    /// names, or the whole window when it names none.</returns>
+    /// <returns><c>null</c> if the attempt is within the limit; otherwise, the delay after which the client address has
+    /// attempts again, because it has used its attempts of the current window. The delay is the one the limiter names,
+    /// or the whole window when it names none.</returns>
     public async ValueTask<TimeSpan?> AcquireAsync(
         HttpContext httpContext,
         CancellationToken cancellationToken

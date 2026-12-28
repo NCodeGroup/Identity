@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Messages.Parsers;
 public abstract class ParameterLoader : IParameterLoader
 {
     /// <summary>
-    /// Gets the default <see cref="ParameterLoader"/> instance that can be used to load and parse unknown parameter types.
+    /// Gets the default <see cref="ParameterLoader"/> instance that can be used to load and parse unknown parameter
+    /// types.
     /// </summary>
     public static ParameterLoader Default => CommonParameterParsers.StringValues;
 

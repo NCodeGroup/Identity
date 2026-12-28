@@ -26,8 +26,8 @@ public class OpenIdDbContext(
 {
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
-    // Stateless singletons: the model is built once and cached, and the context factory (AddDbContextFactory)
-    // creates a context per use.
+    // Stateless singletons: the model is built once and cached, and the context factory (AddDbContextFactory) creates a
+    // context per use.
     private IEnumerable<IOpenIdModelContributor> ModelContributors { get; } = modelContributors;
 
     private IEnumerable<IOpenIdSaveChangesInterceptor> SaveChangesInterceptors { get; } =
@@ -72,9 +72,9 @@ public class OpenIdDbContext(
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Satellite packages contribute their entities to the shared model so their data participates in this
-        // context's unit of work and transactions; contributing first lets the relationship and tenant-scoping passes
-        // below cover the added entities too.
+        // Satellite packages contribute their entities to the shared model so their data participates in this context's
+        // unit of work and transactions; contributing first lets the relationship and tenant-scoping passes below cover
+        // the added entities too.
         foreach (var contributor in ModelContributors)
         {
             contributor.Configure(modelBuilder);
@@ -93,10 +93,9 @@ public class OpenIdDbContext(
         // ambient tenant of the scoped, per-request context, so a cross-tenant row is never materialized. The filter
         // fails closed: with no scope set it matches no tenant-bound row, and only an explicit unscoped scope
         // (IsUnscoped) matches every tenant. EF Core reads IsUnscoped and NormalizedAmbientTenantId on each query.
-        // Applying it by interface keeps a newly-added tenant-child entity scoped automatically. The tenant root
-        // itself has no owning-tenant foreign key, so it is not ISupportTenantEntity and stays unscoped
-        // (discoverable by id during resolution); its secrets, however, ARE tenant-scoped like every other
-        // tenant-owned row.
+        // Applying it by interface keeps a newly-added tenant-child entity scoped automatically. The tenant root itself
+        // has no owning-tenant foreign key, so it is not ISupportTenantEntity and stays unscoped (discoverable by id
+        // during resolution); its secrets, however, ARE tenant-scoped like every other tenant-owned row.
         var applyTenantScopeFilter =
             typeof(OpenIdDbContext).GetMethod(
                 nameof(ApplyTenantScopeFilter),
@@ -120,9 +119,10 @@ public class OpenIdDbContext(
 
     /// <summary>
     /// Applies the tenant-scoping global query filter to a single tenant-child entity type, scoping by the owning
-    /// tenant's normalized identifier denormalized onto the entity (<see cref="ISupportTenantEntity.NormalizedTenantId"/>).
-    /// Comparing a single indexed column keeps the filter a navigation-free predicate and keeps the framework decoupled
-    /// from any concrete tenant entity type. Invoked per entity type via reflection from <see cref="OnModelCreating"/>.
+    /// tenant's normalized identifier denormalized onto the entity
+    /// (<see cref="ISupportTenantEntity.NormalizedTenantId"/>). Comparing a single indexed column keeps the filter a
+    /// navigation-free predicate and keeps the framework decoupled from any concrete tenant entity type. Invoked per
+    /// entity type via reflection from <see cref="OnModelCreating"/>.
     /// </summary>
     [UsedImplicitly]
     private void ApplyTenantScopeFilter<TEntity>(ModelBuilder modelBuilder)

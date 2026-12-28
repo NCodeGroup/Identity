@@ -13,8 +13,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> client.
-/// The complimentary DTO for this entity is <see cref="PersistedClient"/>.
+/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> client. The complimentary
+/// DTO for this entity is <see cref="PersistedClient"/>.
 /// </summary>
 [Index(nameof(TenantId), nameof(NormalizedClientId), IsUnique = true)]
 [Index(nameof(NormalizedPrincipalId), IsUnique = true)]
@@ -33,8 +33,8 @@ public sealed class ClientEntity : ISupportTenantEntity, ISupportConcurrencyToke
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -48,8 +48,8 @@ public sealed class ClientEntity : ISupportTenantEntity, ISupportConcurrencyToke
     public required string ClientId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="ClientId"/> in uppercase so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="ClientId"/> in uppercase so that lookups can be sargable for DBMS engines that
+    /// don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]

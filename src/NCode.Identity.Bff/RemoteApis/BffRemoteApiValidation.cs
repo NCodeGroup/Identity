@@ -8,15 +8,15 @@ using NCode.Identity.OpenId;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// The checks that a remote API's options must pass, shared by the options validator and by
-/// <c>MapBffRemoteApi</c>.
+/// The checks that a remote API's options must pass, shared by the options validator and by <c>MapBffRemoteApi</c>.
 /// </summary>
 internal static class BffRemoteApiValidation
 {
     /// <summary>
     /// Validates one remote API's options.
     /// </summary>
-    /// <param name="key">The configuration key that failure messages name, such as <c>Bff:Frontends:web:RemoteApis:orders</c>.</param>
+    /// <param name="key">The configuration key that failure messages name, such as
+    /// <c>Bff:Frontends:web:RemoteApis:orders</c>.</param>
     /// <param name="api">The options to validate.</param>
     /// <param name="isLocalDevelopment">
     /// Whether the host is configured for local development (<c>LocalDevelopment:Enabled</c>), which allows an

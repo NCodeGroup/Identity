@@ -5,8 +5,8 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// The production guardrail profile, defined in one place: it removes the development conveniences that a production
-/// tenant must not keep, namely plain <c>http</c> redirect URIs and anonymous dynamic client registration, and turns
-/// on deletion protection by default.
+/// tenant must not keep, namely plain <c>http</c> redirect URIs and anonymous dynamic client registration, and turns on
+/// deletion protection by default.
 /// </summary>
 // See ADR-1289.
 internal sealed class ProductionSecurityProfile : ISecurityProfile

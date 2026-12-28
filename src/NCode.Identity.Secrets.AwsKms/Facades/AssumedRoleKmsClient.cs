@@ -11,8 +11,8 @@ using NCode.Secrets.AwsKms.Facades;
 namespace NCode.Identity.Secrets.AwsKms.Facades;
 
 /// <summary>
-/// Owns an <see cref="AmazonKeyManagementServiceClient"/> that calls AWS Key Management Service with the credentials
-/// of an assumed IAM role, together with those credentials, so that both are disposed together.
+/// Owns an <see cref="AmazonKeyManagementServiceClient"/> that calls AWS Key Management Service with the credentials of
+/// an assumed IAM role, together with those credentials, so that both are disposed together.
 /// </summary>
 /// <remarks>
 /// The credentials of the role come from STS AssumeRole with the binding as the external ID, are cached and refreshed
@@ -42,7 +42,8 @@ internal sealed class AssumedRoleKmsClient(
     /// Creates a client that assumes the IAM role of an access.
     /// </summary>
     /// <param name="region">The system name of the AWS region, such as <c>us-west-2</c>.</param>
-    /// <param name="access">The IAM role to assume, as its ARN in <see cref="KeyAccess.Identity"/>, and the external ID to assume it with, in <see cref="KeyAccess.Binding"/>.</param>
+    /// <param name="access">The IAM role to assume, as its ARN in <see cref="KeyAccess.Identity"/>, and the external ID
+    /// to assume it with, in <see cref="KeyAccess.Binding"/>.</param>
     /// <returns>The client with the credentials of the role.</returns>
     public static AssumedRoleKmsClient Create(string region, KeyAccess access)
     {

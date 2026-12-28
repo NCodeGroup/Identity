@@ -11,7 +11,8 @@ using NCode.Identity.OpenId.Contexts;
 namespace NCode.Identity.OpenId.Authentication.Tokens;
 
 /// <summary>
-/// Provides the ability for the authorization server to generate authorization codes in response to authorization requests.
+/// Provides the ability for the authorization server to generate authorization codes in response to authorization
+/// requests.
 /// </summary>
 [PublicAPI]
 public interface IAuthorizationCodeService
@@ -21,10 +22,13 @@ public interface IAuthorizationCodeService
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that represents the client application.</param>
-    /// <param name="authorizationRequest">The <see cref="IAuthorizationRequest"/> that represents the authorization request.</param>
-    /// <param name="subjectAuthentication">The <see cref="SubjectAuthentication"/> that represents the authenticated user identity.</param>
+    /// <param name="authorizationRequest">The <see cref="IAuthorizationRequest"/> that represents the authorization
+    /// request.</param>
+    /// <param name="subjectAuthentication">The <see cref="SubjectAuthentication"/> that represents the authenticated
+    /// user identity.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="SecurityToken"/> newly generated authorization code.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="SecurityToken"/> newly generated authorization code.</returns>
     ValueTask<SecurityToken> CreateAuthorizationCodeAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

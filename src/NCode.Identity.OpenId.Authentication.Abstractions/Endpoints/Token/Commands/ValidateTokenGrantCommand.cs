@@ -14,7 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 /// current token request — confirming it is active, unexpired, bound to this client, and otherwise redeemable. A
 /// handler reports a validation failure as an OpenID error; a successful validation completes without a result.
 /// </summary>
-/// <typeparam name="TGrant">The type of grant being validated (for example, an authorization-code or refresh-token grant).</typeparam>
+/// <typeparam name="TGrant">The type of grant being validated (for example, an authorization-code or refresh-token
+/// grant).</typeparam>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The authenticated <see cref="OpenIdClient"/> making the token request.</param>
 /// <param name="TokenRequest">The <see cref="ITokenRequest"/> redeeming the grant.</param>

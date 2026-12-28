@@ -8,8 +8,8 @@ using NCode.Identity.OpenId.Environments;
 namespace NCode.Identity.OpenId.Messages;
 
 /// <summary>
-/// Provides a <see cref="JsonConverterFactory"/> implementation that can serialize and deserialize <see cref="IOpenIdMessage"/>
-/// instances to and from JSON.
+/// Provides a <see cref="JsonConverterFactory"/> implementation that can serialize and deserialize
+/// <see cref="IOpenIdMessage"/> instances to and from JSON.
 /// </summary>
 internal class OpenIdMessageJsonConverterFactory(OpenIdEnvironment openIdEnvironment)
     : JsonConverterFactory

@@ -54,8 +54,8 @@ internal static class OpenIdLinkGeneratorExtensions
             // The path still comes from routing (which includes any PathBase the host is mounted under); only the
             // authority is taken from the tenant, because that is the part the caller could otherwise dictate. The
             // request's route values are supplied as ambient values so a parameter of the tenant route the endpoints
-            // are mounted under (for example {tenantId}) carries over into the URL; generating by name alone would
-            // drop it, and an ambient value never becomes a query parameter.
+            // are mounted under (for example {tenantId}) carries over into the URL; generating by name alone would drop
+            // it, and an ambient value never becomes a query parameter.
             return linkGenerator.GetUriByAddress(
                 httpContext,
                 endpointName,

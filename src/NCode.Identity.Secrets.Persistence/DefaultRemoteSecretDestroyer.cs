@@ -13,9 +13,9 @@ namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
 /// Provides a default implementation of the <see cref="IRemoteSecretDestroyer"/> abstraction that destroys the key of
-/// each removed remote secret that the server generated, through the <see cref="IRemoteKeyProvider"/> that the
-/// secret's reference names. Each destruction runs on a bounded token of its own through
-/// <see cref="PostCommitWork"/>, and a failure is logged with the secret identifier and the provider name only.
+/// each removed remote secret that the server generated, through the <see cref="IRemoteKeyProvider"/> that the secret's
+/// reference names. Each destruction runs on a bounded token of its own through <see cref="PostCommitWork"/>, and a
+/// failure is logged with the secret identifier and the provider name only.
 /// </summary>
 // See ADR-1351 and ADR-1471.
 [SuppressMessage(

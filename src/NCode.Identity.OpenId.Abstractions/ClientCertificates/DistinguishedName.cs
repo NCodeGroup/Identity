@@ -11,9 +11,9 @@ namespace NCode.Identity.OpenId.ClientCertificates;
 
 /// <summary>
 /// Represents an X.500 distinguished name that is compared the way RFC 4517 <c>distinguishedNameMatch</c> compares
-/// names: the relative distinguished names must be equal in number and order, the attributes of a multi-valued
-/// relative distinguished name are a set, and string values are compared without regard to case or whitespace and
-/// independently of the string encoding.
+/// names: the relative distinguished names must be equal in number and order, the attributes of a multi-valued relative
+/// distinguished name are a set, and string values are compared without regard to case or whitespace and independently
+/// of the string encoding.
 /// </summary>
 [PublicAPI]
 public sealed class DistinguishedName
@@ -34,7 +34,8 @@ public sealed class DistinguishedName
     /// Creates a distinguished name from an encoded X.500 name, such as the subject or the issuer of a certificate.
     /// </summary>
     /// <param name="name">The encoded X.500 name.</param>
-    /// <exception cref="CryptographicException">The <paramref name="name"/> is not a valid encoded X.500 distinguished name.</exception>
+    /// <exception cref="CryptographicException">The <paramref name="name"/> is not a valid encoded X.500 distinguished
+    /// name.</exception>
     public static DistinguishedName FromX500(X500DistinguishedName name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -104,8 +105,8 @@ public sealed class DistinguishedName
 
     /// <summary>
     /// Determines whether this distinguished name is equal to another one according to RFC 4517
-    /// <c>distinguishedNameMatch</c>: string values are compared without regard to case or whitespace and
-    /// independently of the string encoding.
+    /// <c>distinguishedNameMatch</c>: string values are compared without regard to case or whitespace and independently
+    /// of the string encoding.
     /// </summary>
     /// <param name="other">The distinguished name to compare with.</param>
     public bool Matches(DistinguishedName other)

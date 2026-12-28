@@ -46,7 +46,9 @@ public interface ISecretEnvelopeStore : IStore
     /// <param name="value">The value to write, carrying the concurrency token it was read with.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing
-    /// <see langword="true"/> when the value was written, or <see langword="false"/> when the secret does not exist.</returns>
-    /// <exception cref="StoreConcurrencyException">Thrown when the secret was modified since the value was read.</exception>
+    /// <see langword="true"/> when the value was written, or <see langword="false"/> when the secret does not
+    /// exist.</returns>
+    /// <exception cref="StoreConcurrencyException">Thrown when the secret was modified since the value was
+    /// read.</exception>
     ValueTask<bool> UpdateAsync(PersistedProtectedValue value, CancellationToken cancellationToken);
 }

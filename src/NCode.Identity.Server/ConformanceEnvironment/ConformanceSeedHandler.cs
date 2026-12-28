@@ -25,10 +25,10 @@ namespace NCode.Identity.Server.ConformanceEnvironment;
 
 /// <summary>
 /// A <strong>conformance-only</strong> seed handler that provisions the confidential clients — authenticated by a
-/// secret or by the public keys they register — and the deterministic
-/// test user that the OpenID Foundation conformance suite drives, into the one tenant its options name, so a launched
-/// OpenID host always exposes the same identities with no manual API calls. It is idempotent and inert unless its
-/// inputs are configured. It must not be used in production.
+/// secret or by the public keys they register — and the deterministic test user that the OpenID Foundation conformance
+/// suite drives, into the one tenant its options name, so a launched OpenID host always exposes the same identities
+/// with no manual API calls. It is idempotent and inert unless its inputs are configured. It must not be used in
+/// production.
 /// </summary>
 /// <remarks>
 /// A seeded client's settings come from configuration, so the document is validated against the registered setting

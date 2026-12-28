@@ -8,8 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Provides the request-pipeline counterpart to <see cref="TransportSecurityRegistration"/>: applies the HTTPS
-/// redirect only to a local inner-loop host that can bind a plain-HTTP endpoint.
+/// Provides the request-pipeline counterpart to <see cref="TransportSecurityRegistration"/>: applies the HTTPS redirect
+/// only to a local inner-loop host that can bind a plain-HTTP endpoint.
 /// </summary>
 // See ADR-1504.
 [PublicAPI]

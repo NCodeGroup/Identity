@@ -12,9 +12,9 @@ namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
 
 /// <summary>
 /// Provides an implementation of <see cref="IClientAuthenticationHandler"/> for the <c>private_key_jwt</c> client
-/// authentication method (OpenID Connect Core §9,
-/// <see href="https://datatracker.ietf.org/doc/html/rfc7523">RFC 7523</see>): the client presents a
-/// <c>client_assertion</c> JWT signed with its private key, verified against the client's registered asymmetric keys.
+/// authentication method (OpenID Connect Core §9, <see href="https://datatracker.ietf.org/doc/html/rfc7523">RFC
+/// 7523</see>): the client presents a <c>client_assertion</c> JWT signed with its private key, verified against the
+/// client's registered asymmetric keys.
 /// </summary>
 internal sealed class PrivateKeyJwtClientAuthenticationHandler(
     IOpenIdClientResolver clientResolver,

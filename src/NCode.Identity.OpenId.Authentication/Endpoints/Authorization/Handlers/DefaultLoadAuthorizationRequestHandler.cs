@@ -280,7 +280,8 @@ internal class DefaultLoadAuthorizationRequestHandler(
         var settings = openIdClient.Settings;
 
         // The OP fetches this client-supplied URL, so it must be https and (when configured) pass the host allow-list;
-        // the always-on private/loopback/link-local address block in DefaultOutboundHttpForgeryGuard applies regardless.
+        // the always-on private/loopback/link-local address block in DefaultOutboundHttpForgeryGuard applies
+        // regardless.
         if (!string.Equals(requestUri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
             throw errorFactory
                 .InvalidRequestUri("The 'request_uri' must be an absolute https URI.")

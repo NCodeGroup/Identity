@@ -40,7 +40,8 @@ internal class PlatformStore(
     /// </summary>
     /// <param name="platformEntity">The <see cref="PlatformEntity"/> instance to map.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly mapped <see cref="PersistedPlatformSettings"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly mapped
+    /// <see cref="PersistedPlatformSettings"/> instance.</returns>
     protected internal virtual ValueTask<PersistedPlatformSettings> MapSettingsAsync(
         PlatformEntity platformEntity,
         CancellationToken cancellationToken
@@ -82,7 +83,8 @@ internal class PlatformStore(
     /// Attempts to get the platform's entity from the store.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if it exists.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if it
+    /// exists.</returns>
     private async ValueTask<PlatformEntity?> GetPlatformEntityOrDefaultAsync(
         CancellationToken cancellationToken
     )
@@ -97,7 +99,8 @@ internal class PlatformStore(
     /// Gets the platform's entity from the store.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// entity.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the platform is not in the store.</exception>
     private async ValueTask<PlatformEntity> GetPlatformEntityAsync(
         CancellationToken cancellationToken
@@ -161,8 +164,8 @@ internal class PlatformStore(
         CancellationToken cancellationToken
     )
     {
-        // Assign the row token up front so create can return it without a re-read; the interceptor leaves a
-        // pre-seeded insert token intact (ADR-1012). The sub-resource version columns stay manual.
+        // Assign the row token up front so create can return it without a re-read; the interceptor leaves a pre-seeded
+        // insert token intact (ADR-1012). The sub-resource version columns stay manual.
         persistedPlatform.ConcurrencyToken = NextConcurrencyToken();
         persistedPlatform.Settings.ConcurrencyToken = NextConcurrencyToken();
 

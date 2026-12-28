@@ -28,8 +28,8 @@ public sealed class PersistedGrant : ISupportConcurrencyToken
     public required string HashedKey { get; init; }
 
     /// <summary>
-    /// Gets the opaque, server-generated public identifier for this grant. It is assigned by the store when the
-    /// grant is persisted and is used by the management API to address a grant; it is distinct from the internal
+    /// Gets the opaque, server-generated public identifier for this grant. It is assigned by the store when the grant
+    /// is persisted and is used by the management API to address a grant; it is distinct from the internal
     /// <see cref="HashedKey"/> used for runtime token lookup.
     /// </summary>
     [MaxLength(MaxLengths.ResourceId)]
@@ -53,25 +53,25 @@ public sealed class PersistedGrant : ISupportConcurrencyToken
 
     /// <summary>
     /// Gets the subject identifier this grant belongs to: the stable, server-owned principal identifier resolved for
-    /// the end-user, not the raw upstream/local subject. This is the single value grant enumeration and
-    /// subject-wide revocation key on, so a user's grants are findable regardless of how they authenticated.
+    /// the end-user, not the raw upstream/local subject. This is the single value grant enumeration and subject-wide
+    /// revocation key on, so a user's grants are findable regardless of how they authenticated.
     /// </summary>
     // See ADR-1035.
     [MaxLength(OpenIdMaxLengths.SubjectId)]
     public required string? SubjectId { get; init; }
 
     /// <summary>
-    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant
-    /// not tied to a session (such as a non-interactive or administrative grant). Logout revokes grants by this
-    /// value so signing out of one session leaves the subject's other sessions intact.
+    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant not
+    /// tied to a session (such as a non-interactive or administrative grant). Logout revokes grants by this value so
+    /// signing out of one session leaves the subject's other sessions intact.
     /// </summary>
     [MaxLength(OpenIdMaxLengths.SessionId)]
     public required string? SessionId { get; init; }
 
     /// <summary>
     /// Gets the opaque identifier shared by every refresh token in a single rotation family (the chain of tokens
-    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token
-    /// lineage. Refresh-token reuse detection revokes the whole family by this value.
+    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token lineage.
+    /// Refresh-token reuse detection revokes the whole family by this value.
     /// </summary>
     [MaxLength(MaxLengths.ResourceId)]
     public required string? RefreshTokenLineageId { get; init; }

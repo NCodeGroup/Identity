@@ -19,7 +19,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the authorization request.</param>
 /// <param name="AuthorizationRequest">The <see cref="IAuthorizationRequest"/> that triggered the challenge.</param>
-/// <param name="AuthenticationProperties">The <see cref="AuthenticationProperties"/> carried into the challenge, such as the return URL that resumes the request.</param>
+/// <param name="AuthenticationProperties">The <see cref="AuthenticationProperties"/> carried into the challenge, such
+/// as the return URL that resumes the request.</param>
 [PublicAPI]
 public readonly record struct ChallengeCommand(
     OpenIdContext OpenIdContext,

@@ -11,8 +11,8 @@ using System.Security.Cryptography.X509Certificates;
 namespace NCode.Identity.AspNetCore.TransportSecurity;
 
 /// <summary>
-/// Opens a loopback TLS connection to an HTTPS endpoint of this host and reads the certificate it serves. A
-/// completed handshake proves that the host holds the certificate's private key.
+/// Opens a loopback TLS connection to an HTTPS endpoint of this host and reads the certificate it serves. A completed
+/// handshake proves that the host holds the certificate's private key.
 /// </summary>
 internal sealed class TransportCertificateProbe
 {
@@ -22,8 +22,8 @@ internal sealed class TransportCertificateProbe
     internal static TimeSpan HandshakeTimeout { get; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Returns the loopback hosts to try for an endpoint, in order: a wildcard address maps to the loopback address
-    /// of its family, and any other host is used as it is.
+    /// Returns the loopback hosts to try for an endpoint, in order: a wildcard address maps to the loopback address of
+    /// its family, and any other host is used as it is.
     /// </summary>
     internal static IReadOnlyList<string> GetCandidateHosts(Uri endpoint)
     {

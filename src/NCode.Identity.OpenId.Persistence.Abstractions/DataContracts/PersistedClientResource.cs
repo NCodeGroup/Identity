@@ -22,7 +22,8 @@ public interface ISupportPersistedClientResource
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted client resource using the <see cref="ISupportPersistedClientResource"/> abstraction.
+/// Provides the base implementation for a persisted client resource using the
+/// <see cref="ISupportPersistedClientResource"/> abstraction.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
@@ -56,7 +57,8 @@ public abstract class BasePersistedClientResource : ISupportPersistedClientResou
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted client resource using the <see cref="ISupportPersistedClientResource"/> abstraction.
+/// Provides the base implementation for a persisted client resource using the
+/// <see cref="ISupportPersistedClientResource"/> abstraction.
 /// </summary>
 /// <typeparam name="TValue">The type of the persisted client resource.</typeparam>
 [PublicAPI]

@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// Contains the names of the known formats in which a reverse proxy, load balancer, or service mesh forwards the
 /// mutual-TLS client certificate in a request header — the values of <see cref="MutualTlsForwardingOptions.Format"/>.
 /// The formats are an open vocabulary: each is the name of a registered <see cref="IClientCertificateHeaderDecoder"/>,
-/// and a package adds a format by registering a decoder for it. These are the formats registered by default, not all
-/// of them.
+/// and a package adds a format by registering a decoder for it. These are the formats registered by default, not all of
+/// them.
 /// </summary>
 [PublicAPI]
 public static class ClientCertificateHeaderFormats
@@ -18,8 +18,8 @@ public static class ClientCertificateHeaderFormats
     /// <summary>
     /// Identifies the format in which the header value is a comma-separated list of base64-encoded DER certificates,
     /// the client's own certificate first. A single certificate is ASP.NET Core's certificate-forwarding encoding; a
-    /// list is Traefik's <c>passTLSClientCert</c> with <c>pem: true</c>, which strips the PEM delimiters and line breaks
-    /// from each certificate of the chain the client presented.
+    /// list is Traefik's <c>passTLSClientCert</c> with <c>pem: true</c>, which strips the PEM delimiters and line
+    /// breaks from each certificate of the chain the client presented.
     /// </summary>
     public const string Base64Der = nameof(Base64Der);
 

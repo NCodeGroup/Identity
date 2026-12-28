@@ -15,9 +15,9 @@ namespace NCode.Identity.Server.DevelopmentEnvironment.OpenApi;
 /// pre-filled <c>client_credentials</c> example for the configured bootstrap administrator to the token endpoint, so an
 /// operator can obtain the GlobalAdmin token from a renderer such as Scalar in one click. It also marks the four
 /// <c>client_credentials</c> form fields required with default values so the renderer shows them pre-checked and
-/// populated (otherwise every optional field starts unchecked and is omitted from the request). It is inert unless
-/// the switch is on and the bootstrap administrator is configured, so the secret never appears in a deployment's
-/// document, and runs after the generic token examples are added by the composition root.
+/// populated (otherwise every optional field starts unchecked and is omitted from the request). It is inert unless the
+/// switch is on and the bootstrap administrator is configured, so the secret never appears in a deployment's document,
+/// and runs after the generic token examples are added by the composition root.
 /// </summary>
 internal sealed class BootstrapTokenExampleDocumentTransformer(
     LocalDevelopmentMode localDevelopment,

@@ -11,8 +11,8 @@ namespace NCode.Identity.Bff;
 
 /// <summary>
 /// An audit event raised by the <c>Backend for Frontend (BFF)</c>. The event seam counts it on
-/// <c>ncode.identity.events.published</c>, with its reason as <c>ncode.identity.bff.reason</c>, so logins, session ends,
-/// refresh failures and rejections are counted once, by their reason.
+/// <c>ncode.identity.events.published</c>, with its reason as <c>ncode.identity.bff.reason</c>, so logins, session
+/// ends, refresh failures and rejections are counted once, by their reason.
 /// </summary>
 [PublicAPI]
 public sealed record BffAuditEvent : AuditEvent, ISupportAuditDetails, ISupportMetricAttributes

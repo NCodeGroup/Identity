@@ -10,7 +10,8 @@ namespace NCode.Identity.Bff;
 /// <summary>
 /// Carries what an <see cref="IBffSessionValidator"/> needs to decide whether a session may continue.
 /// </summary>
-/// <param name="httpContext">The HTTP context of the request that resolved the session, or <see langword="null"/> when a connection revalidates it.</param>
+/// <param name="httpContext">The HTTP context of the request that resolved the session, or <see langword="null"/> when
+/// a connection revalidates it.</param>
 /// <param name="metadata">The metadata of the resolved session.</param>
 /// <param name="principal">The principal built from the claims stored in the session.</param>
 [PublicAPI]

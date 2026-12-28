@@ -22,7 +22,8 @@ public class StoreConcurrencyException : Exception
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="StoreConcurrencyException"/> class with the specified error message.
+    /// Initializes a new instance of the <see cref="StoreConcurrencyException"/> class with the specified error
+    /// message.
     /// </summary>
     /// <param name="message">The error message that explains the reason for the exception.</param>
     public StoreConcurrencyException(string message)
@@ -36,8 +37,8 @@ public class StoreConcurrencyException : Exception
     /// and a reference to the inner exception that is the cause of this exception.
     /// </summary>
     /// <param name="message">The error message that explains the reason for the exception.</param>
-    /// <param name="inner">The exception that is the cause of the current exception,
-    /// or a null reference if no inner exception is specified.</param>
+    /// <param name="inner">The exception that is the cause of the current exception, or a null reference if no inner
+    /// exception is specified.</param>
     public StoreConcurrencyException(string message, Exception inner)
         : base(message, inner)
     {

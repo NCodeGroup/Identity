@@ -13,8 +13,8 @@ using NCode.Registration;
 namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
-/// Provides the opt-in registration for the one-time instance setup: the wizard and the headless command that create
-/// an instance's root administrator, guarded by a one-time setup token.
+/// Provides the opt-in registration for the one-time instance setup: the wizard and the headless command that create an
+/// instance's root administrator, guarded by a one-time setup token.
 /// </summary>
 [PublicAPI]
 public static class DefaultRegistration
@@ -28,15 +28,15 @@ public static class DefaultRegistration
     extension(IServiceBuilder<OpenIdManagementLibrary> builder)
     {
         /// <summary>
-        /// Registers the one-time instance setup and maps its <c>/setup</c> routes. <see cref="SetupOptions"/> is
-        /// bound from the <c>Setup</c> configuration section, and a relative bundle path is resolved against the
-        /// content root.
+        /// Registers the one-time instance setup and maps its <c>/setup</c> routes. <see cref="SetupOptions"/> is bound
+        /// from the <c>Setup</c> configuration section, and a relative bundle path is resolved against the content
+        /// root.
         /// </summary>
         /// <remarks>
         /// The section is bound strictly and checked when the host starts: a key that maps to no option, a configured
         /// token shorter than <see cref="SetupDefaults.MinimumTokenLength"/>, a generated-token lifetime outside one
-        /// minute to twenty-four hours, and a root administrator with a username or a password alone stop the host
-        /// with an error naming the key. The setup surface is served over HTTPS only, or also over plain HTTP from a
+        /// minute to twenty-four hours, and a root administrator with a username or a password alone stop the host with
+        /// an error naming the key. The setup surface is served over HTTPS only, or also over plain HTTP from a
         /// loopback remote address when the <c>LocalDevelopment:Enabled</c> switch is on.
         /// </remarks>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the setup settings and the

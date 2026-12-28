@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Settings;
 /// The context supplied to an <see cref="IAuthorizationRequestProfileRequirement"/> while validating an authorization
 /// request.
 /// </summary>
-/// <param name="OpenIdContext">The ambient <see cref="OpenIdContext"/> (environment, error factory, tenant, services).</param>
+/// <param name="OpenIdContext">The ambient <see cref="OpenIdContext"/> (environment, error factory, tenant,
+/// services).</param>
 /// <param name="Client">The resolved client the authorization request targets.</param>
 /// <param name="Request">
 /// The composed authorization request (request object, PAR and query parameters resolved), so a requirement can judge

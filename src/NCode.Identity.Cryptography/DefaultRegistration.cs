@@ -21,7 +21,8 @@ public static class DefaultRegistration
         /// Registers the default cryptography service, minting the <see cref="CryptographyLibrary"/> marker that the
         /// libraries built on cryptography require.
         /// </summary>
-        /// <returns>The <see cref="IServiceBuilder{T}"/> for the cryptography library so that calls can be chained.</returns>
+        /// <returns>The <see cref="IServiceBuilder{T}"/> for the cryptography library so that calls can be
+        /// chained.</returns>
         [PublicAPI]
         public IServiceBuilder<CryptographyLibrary> AddCryptographyLibrary()
         {

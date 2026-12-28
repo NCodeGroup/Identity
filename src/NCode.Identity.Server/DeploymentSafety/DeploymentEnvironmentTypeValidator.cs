@@ -15,9 +15,9 @@ namespace NCode.Identity.Server.DeploymentSafety;
 /// this catches.
 /// </summary>
 /// <remarks>
-/// The registered <see cref="ITenantEnvironmentType"/> strategies decide what is production, so a type a package adds is
-/// judged by its own <see cref="ITenantEnvironmentType.IsProduction"/>. A value that names no registered type is left to
-/// the platform settings validation, which refuses it in every environment.
+/// The registered <see cref="ITenantEnvironmentType"/> strategies decide what is production, so a type a package adds
+/// is judged by its own <see cref="ITenantEnvironmentType.IsProduction"/>. A value that names no registered type is
+/// left to the platform settings validation, which refuses it in every environment.
 /// </remarks>
 // See ADR-1289.
 internal class DeploymentEnvironmentTypeValidator(IEnumerable<ITenantEnvironmentType> types)

@@ -11,9 +11,9 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IMasterKeyStore"/> that uses Entity Framework Core for
-/// persistence. The owner of a master key is matched without regard to case by lower-casing the owner type and by
-/// keeping a normalized copy of the owner identifier.
+/// Provides a default implementation of <see cref="IMasterKeyStore"/> that uses Entity Framework Core for persistence.
+/// The owner of a master key is matched without regard to case by lower-casing the owner type and by keeping a
+/// normalized copy of the owner identifier.
 /// </summary>
 /// <remarks>
 /// This store does not save changes. The caller's store manager commits them, which is where a duplicate version for

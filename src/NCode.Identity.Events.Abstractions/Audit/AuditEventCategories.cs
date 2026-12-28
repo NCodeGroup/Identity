@@ -9,9 +9,9 @@ namespace NCode.Identity.Events.Audit;
 /// Provides the canonical event category codes for an audit record.
 /// </summary>
 /// <remarks>
-/// Event category is an extensible string vocabulary, not a closed enumeration, so a consumer or
-/// sibling package can introduce additional categories without editing this package. Values are
-/// lower-case and stable, suitable for use as a log, index or metric dimension.
+/// Event category is an extensible string vocabulary, not a closed enumeration, so a consumer or sibling package can
+/// introduce additional categories without editing this package. Values are lower-case and stable, suitable for use as
+/// a log, index or metric dimension.
 /// </remarks>
 [PublicAPI]
 public static class AuditEventCategories

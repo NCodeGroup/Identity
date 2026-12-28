@@ -9,8 +9,8 @@ using NCode.Identity.OpenId.Client;
 namespace NCode.Identity.Bff.Tokens;
 
 /// <summary>
-/// Attaches the access token of the current session, and its DPoP proof when the token is DPoP-bound, to outbound requests.
-/// The session is the current connection when there is one, otherwise the session of the current request.
+/// Attaches the access token of the current session, and its DPoP proof when the token is DPoP-bound, to outbound
+/// requests. The session is the current connection when there is one, otherwise the session of the current request.
 /// </summary>
 /// <param name="accessor">The accessor of the current request.</param>
 /// <param name="connections">The accessor of the current connection.</param>

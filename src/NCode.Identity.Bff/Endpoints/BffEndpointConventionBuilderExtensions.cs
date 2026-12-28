@@ -21,9 +21,9 @@ public static class BffEndpointConventionBuilderExtensions
         /// Marks the endpoint as a local BFF API by adding a <see cref="BffApiAttribute"/> to its metadata.
         /// </summary>
         /// <remarks>
-        /// The marking requires the anti-forgery header, passes the Fetch Metadata check, requires a BFF session,
-        /// and answers a challenge with a <c>401</c> problem and a forbid with a <c>403</c> problem.
-        /// Controllers use the <see cref="BffApiAttribute"/> attribute instead.
+        /// The marking requires the anti-forgery header, passes the Fetch Metadata check, requires a BFF session, and
+        /// answers a challenge with a <c>401</c> problem and a forbid with a <c>403</c> problem. Controllers use the
+        /// <see cref="BffApiAttribute"/> attribute instead.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public TBuilder AsBffApi()
@@ -71,8 +71,8 @@ public static class BffEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Limits the endpoint to the named BFF frontends by adding one <see cref="BffFrontendAttribute"/> per name
-        /// to its metadata.
+        /// Limits the endpoint to the named BFF frontends by adding one <see cref="BffFrontendAttribute"/> per name to
+        /// its metadata.
         /// </summary>
         /// <remarks>
         /// A request that selects another frontend does not match the endpoint, so routing answers <c>404</c>.

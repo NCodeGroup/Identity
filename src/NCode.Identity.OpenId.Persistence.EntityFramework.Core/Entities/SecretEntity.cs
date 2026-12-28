@@ -11,8 +11,8 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> secret.
-/// The complimentary DTO for this entity is <see cref="PersistedSecret"/>.
+/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> secret. The complimentary
+/// DTO for this entity is <see cref="PersistedSecret"/>.
 /// </summary>
 [Index(nameof(NormalizedSecretId), IsUnique = true)]
 public sealed class SecretEntity : ISupportConcurrencyToken
@@ -32,8 +32,8 @@ public sealed class SecretEntity : ISupportConcurrencyToken
     public required string SecretId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="SecretId"/> in uppercase so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="SecretId"/> in uppercase so that lookups can be sargable for DBMS engines that
+    /// don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -55,9 +55,8 @@ public sealed class SecretEntity : ISupportConcurrencyToken
     public required string ConcurrencyToken { get; set; }
 
     /// <summary>
-    /// Gets or sets the intended use for this secret. This property is optional and may be <c>null</c> to
-    /// indicate that this secret is intended for use with any compatible algorithm.
-    /// Valid values are defined in RFC 7517 Section 4.2:
+    /// Gets or sets the intended use for this secret. This property is optional and may be <c>null</c> to indicate that
+    /// this secret is intended for use with any compatible algorithm. Valid values are defined in RFC 7517 Section 4.2:
     /// https://tools.ietf.org/html/rfc7517#section-4.2
     /// </summary>
     [Unicode(false)]
@@ -65,8 +64,8 @@ public sealed class SecretEntity : ISupportConcurrencyToken
     public required string? Use { get; set; }
 
     /// <summary>
-    /// Gets or sets the intended algorithm for use with this secret. This property is optional and may be
-    /// <c>null</c> to indicate that this secret is intended for use with any compatible algorithm.
+    /// Gets or sets the intended algorithm for use with this secret. This property is optional and may be <c>null</c>
+    /// to indicate that this secret is intended for use with any compatible algorithm.
     /// </summary>
     [Unicode(false)]
     [MaxLength(SecretMaxLengths.Algorithm)]
@@ -98,8 +97,7 @@ public sealed class SecretEntity : ISupportConcurrencyToken
     public required DateTimeOffset ExpiresWhen { get; set; }
 
     /// <summary>
-    /// Gets a value that specifies the type of secret.
-    /// See <see cref="SecretTypes"/> for possible values.
+    /// Gets a value that specifies the type of secret. See <see cref="SecretTypes"/> for possible values.
     /// </summary>
     [Unicode(false)]
     [MaxLength(SecretMaxLengths.SecretType)]
@@ -132,15 +130,14 @@ public sealed class SecretEntity : ISupportConcurrencyToken
     public required string? ManagedBy { get; init; }
 
     /// <summary>
-    /// Gets the size, in bits, of the key material.
-    /// For asymmetric keys, this is the size of the modulus.
-    /// For symmetric keys, this is the size of the actual key material.
+    /// Gets the size, in bits, of the key material. For asymmetric keys, this is the size of the modulus. For symmetric
+    /// keys, this is the size of the actual key material.
     /// </summary>
     public required int KeySizeBits { get; init; }
 
     /// <summary>
-    /// Gets or sets the base64url encoded value of the key material. The material is immutable; a rewrap replaces
-    /// the envelope that protects it.
+    /// Gets or sets the base64url encoded value of the key material. The material is immutable; a rewrap replaces the
+    /// envelope that protects it.
     /// </summary>
     [Unicode(false)]
     [MaxLength(SecretMaxLengths.EncodedValue)]

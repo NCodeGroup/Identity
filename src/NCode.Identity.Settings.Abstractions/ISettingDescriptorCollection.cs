@@ -7,7 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Settings;
 
 /// <summary>
-/// Provides a strongly typed collection of <see cref="SettingDescriptor"/> instances that can be accessed by setting name and value type.
+/// Provides a strongly typed collection of <see cref="SettingDescriptor"/> instances that can be accessed by setting
+/// name and value type.
 /// </summary>
 [PublicAPI]
 public interface ISettingDescriptorCollection : IReadOnlyCollection<SettingDescriptor>
@@ -16,9 +17,9 @@ public interface ISettingDescriptorCollection : IReadOnlyCollection<SettingDescr
     /// Attempts to get a strongly typed descriptor with the specified setting name.
     /// </summary>
     /// <param name="settingName">The name of the strongly typed descriptor to get.</param>
-    /// <param name="descriptor">When this method returns, contains the strongly typed descriptor with the specified name,
-    /// it the descriptor is found; otherwise, the default value for the type of the <paramref name="descriptor"/> parameter.
-    /// This parameter is passed uninitialized.</param>
+    /// <param name="descriptor">When this method returns, contains the strongly typed descriptor with the specified
+    /// name, it the descriptor is found; otherwise, the default value for the type of the <paramref name="descriptor"/>
+    /// parameter. This parameter is passed uninitialized.</param>
     /// <returns><c>true</c> if the collection contains a descriptor with the specified name; otherwise,
     /// <c>false</c>.</returns>
     bool TryGet(string settingName, [MaybeNullWhen(false)] out SettingDescriptor descriptor);
@@ -27,9 +28,9 @@ public interface ISettingDescriptorCollection : IReadOnlyCollection<SettingDescr
     /// Attempts to get a strongly typed descriptor with the specified setting key.
     /// </summary>
     /// <param name="key">The setting key of the strongly typed descriptor to get.</param>
-    /// <param name="descriptor">When this method returns, contains the strongly typed descriptor with the specified setting key,
-    /// it the descriptor is found; otherwise, the default value for the type of the <paramref name="descriptor"/> parameter.
-    /// This parameter is passed uninitialized.</param>
+    /// <param name="descriptor">When this method returns, contains the strongly typed descriptor with the specified
+    /// setting key, it the descriptor is found; otherwise, the default value for the type of the
+    /// <paramref name="descriptor"/> parameter. This parameter is passed uninitialized.</param>
     /// <returns><c>true</c> if the collection contains a descriptor with the specified setting key; otherwise,
     /// <c>false</c>.</returns>
     bool TryGet<TValue>(

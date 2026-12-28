@@ -12,14 +12,13 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Management.Auditing;
 
 /// <summary>
-/// Records audit events for the management API by deriving the common audit envelope — including the
-/// acting administrator — from the current <see cref="HttpContext"/> and publishing through the event
-/// seam.
+/// Records audit events for the management API by deriving the common audit envelope — including the acting
+/// administrator — from the current <see cref="HttpContext"/> and publishing through the event seam.
 /// </summary>
 /// <remarks>
-/// Management operations have no end-user subject; the <em>actor</em> is the administrator performing
-/// the action, derived from the authenticated principal on the request. Audit events carry identifiers
-/// and metadata only, never secret material.
+/// Management operations have no end-user subject; the <em>actor</em> is the administrator performing the action,
+/// derived from the authenticated principal on the request. Audit events carry identifiers and metadata only, never
+/// secret material.
 /// <para>
 /// Each method records a change that has committed, so the whole record, resolving the tenant's environment type
 /// included, runs on a bounded token of its own and no method takes the request's cancellation: a client that
@@ -82,7 +81,8 @@ public interface IManagementAuditRecorder
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the tenant the sessions belong to.</param>
     /// <param name="subjectId">The subject whose sessions were revoked, if known.</param>
-    /// <param name="sessionId">The opaque <c>sid</c> of the single session revoked, or <c>null</c> for a subject-wide revocation.</param>
+    /// <param name="sessionId">The opaque <c>sid</c> of the single session revoked, or <c>null</c> for a subject-wide
+    /// revocation.</param>
     /// <param name="revokedCount">The number of sessions that were revoked.</param>
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
@@ -129,8 +129,8 @@ public interface IManagementAuditRecorder
     /// The lifecycle transition that occurred; one of the <see cref="ResourceChangeTypes"/> values.
     /// </param>
     /// <param name="resourceValues">
-    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never
-    /// contains secret material.
+    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never contains secret
+    /// material.
     /// </param>
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
@@ -198,8 +198,8 @@ public interface IManagementAuditRecorder
     /// The lifecycle transition that occurred; one of the <see cref="ResourceChangeTypes"/> values.
     /// </param>
     /// <param name="resourceValues">
-    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never
-    /// contains secret material.
+    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never contains secret
+    /// material.
     /// </param>
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
@@ -337,8 +337,8 @@ public interface IManagementAuditRecorder
     /// The lifecycle transition that occurred; one of the <see cref="ResourceChangeTypes"/> values.
     /// </param>
     /// <param name="resourceValues">
-    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never
-    /// contains secret material.
+    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never contains secret
+    /// material.
     /// </param>
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.

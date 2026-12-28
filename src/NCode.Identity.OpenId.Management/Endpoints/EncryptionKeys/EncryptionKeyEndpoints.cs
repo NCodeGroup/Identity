@@ -70,8 +70,8 @@ internal static class EncryptionKeyEndpoints
     /// <summary>
     /// Rotates the master key of the owner and answers with the new active key and the retired one. A rekey within
     /// twice the refresh interval of the owner's last rotation answers <c>409 Conflict</c> with a <c>Retry-After</c>
-    /// header and the same wait in the problem's <c>retryAfterSeconds</c>; one that loses a race to another rekey throws <see cref="StoreConcurrencyException"/>, which the
-    /// management route group answers <c>412</c>.
+    /// header and the same wait in the problem's <c>retryAfterSeconds</c>; one that loses a race to another rekey
+    /// throws <see cref="StoreConcurrencyException"/>, which the management route group answers <c>412</c>.
     /// </summary>
     // See ADR-1483.
     public static async ValueTask<IResult> RekeyAsync(
@@ -109,10 +109,10 @@ internal static class EncryptionKeyEndpoints
     /// <summary>
     /// Sets or changes the root key of the owner. The request is checked field by field and answered <c>400</c> with a
     /// problem that names the field; an owner that a registered <see cref="IOwnerRootKeyPolicy"/> refuses is answered
-    /// <c>400</c> with the policy's reason; a key that fails its probe is answered <c>422</c>; a change within twice the
-    /// refresh interval of the owner's last rotation is answered <c>409 Conflict</c> with a <c>Retry-After</c> header
-    /// and the same wait in the problem's <c>retryAfterSeconds</c>; one that loses a race throws <see cref="StoreConcurrencyException"/>, which the management route group answers
-    /// <c>412</c>.
+    /// <c>400</c> with the policy's reason; a key that fails its probe is answered <c>422</c>; a change within twice
+    /// the refresh interval of the owner's last rotation is answered <c>409 Conflict</c> with a <c>Retry-After</c>
+    /// header and the same wait in the problem's <c>retryAfterSeconds</c>; one that loses a race throws
+    /// <see cref="StoreConcurrencyException"/>, which the management route group answers <c>412</c>.
     /// </summary>
     public static async ValueTask<IResult> SetRootKeyAsync(
         IOwnerRootKeyManager ownerRootKeyManager,
@@ -210,8 +210,8 @@ internal static class EncryptionKeyEndpoints
     }
 
     /// <summary>
-    /// Removes the root key of the owner: <c>204</c> once every master key is under the deployment's root key, also when
-    /// the owner had none, and <c>202</c> with the key in the removing state while master keys remain under it.
+    /// Removes the root key of the owner: <c>204</c> once every master key is under the deployment's root key, also
+    /// when the owner had none, and <c>202</c> with the key in the removing state while master keys remain under it.
     /// </summary>
     public static async ValueTask<IResult> RemoveRootKeyAsync(
         IOwnerRootKeyManager ownerRootKeyManager,

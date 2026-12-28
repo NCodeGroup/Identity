@@ -6,7 +6,8 @@ namespace NCode.Identity.OpenId;
 public static partial class OpenIdConstants
 {
     /// <summary>
-    /// Contains the names of values the OP keeps in a message's property bag; the <c>$</c> prefix keeps them off the wire.
+    /// Contains the names of values the OP keeps in a message's property bag; the <c>$</c> prefix keeps them off the
+    /// wire.
     /// </summary>
     public static class InternalParameters
     {

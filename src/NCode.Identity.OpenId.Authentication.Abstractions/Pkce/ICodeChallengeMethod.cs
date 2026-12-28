@@ -24,6 +24,7 @@ public interface ICodeChallengeMethod
     /// Computes the expected <c>code_challenge</c> for the specified <c>code_verifier</c> using this transformation.
     /// </summary>
     /// <param name="codeVerifier">The client-supplied <c>code_verifier</c> presented at the token endpoint.</param>
-    /// <returns>The expected <c>code_challenge</c> value to compare against the one from the authorization request.</returns>
+    /// <returns>The expected <c>code_challenge</c> value to compare against the one from the authorization
+    /// request.</returns>
     string ComputeChallenge(string codeVerifier);
 }

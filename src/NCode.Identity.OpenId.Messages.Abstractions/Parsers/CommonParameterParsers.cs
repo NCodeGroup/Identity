@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Messages.Parsers;
 
 /// <summary>
-/// Contains constants for various <see cref="IParameterParser{T}"/> implementations that are used by <c>OAuth</c>
-/// and <c>OpenID Connect</c> messages.
+/// Contains constants for various <see cref="IParameterParser{T}"/> implementations that are used by <c>OAuth</c> and
+/// <c>OpenID Connect</c> messages.
 /// </summary>
 [PublicAPI]
 public static class CommonParameterParsers

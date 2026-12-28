@@ -25,7 +25,8 @@ public interface IClientCoherenceValidator
     /// </summary>
     /// <param name="tenantSettings">The effective settings of the client's tenant.</param>
     /// <param name="clientSettings">The client's own settings as a JSON document.</param>
-    /// <returns>The violations of every registered rule, which is empty when the client settings are coherent.</returns>
+    /// <returns>The violations of every registered rule, which is empty when the client settings are
+    /// coherent.</returns>
     /// <exception cref="JsonException">The document cannot be honored, including a <c>security_profiles</c> value that
     /// names no registered profile.</exception>
     IReadOnlyList<ClientCoherenceViolation> Validate(
@@ -42,7 +43,8 @@ public interface IClientCoherenceValidator
     /// </remarks>
     /// <param name="previousSettings">The effective settings before the change.</param>
     /// <param name="currentSettings">The effective settings after the change.</param>
-    /// <returns><c>true</c> if a setting that a registered rule reads has a different effective value; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if a setting that a registered rule reads has a different effective value; otherwise,
+    /// <c>false</c>.</returns>
     bool ReadsChangedSetting(
         IReadOnlySettingCollection previousSettings,
         IReadOnlySettingCollection currentSettings

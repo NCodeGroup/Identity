@@ -8,9 +8,9 @@ using NCode.Identity.Events.Logging;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IBackgroundEventQueue"/> backed by a bounded
-/// in-memory channel. Enqueuing never blocks: when the channel is full the event is dropped and the
-/// drop is logged (best-effort back-pressure).
+/// Provides the default implementation of <see cref="IBackgroundEventQueue"/> backed by a bounded in-memory channel.
+/// Enqueuing never blocks: when the channel is full the event is dropped and the drop is logged (best-effort
+/// back-pressure).
 /// </summary>
 internal class DefaultBackgroundEventQueue(ILogger<DefaultBackgroundEventQueue> logger)
     : IBackgroundEventQueue
@@ -35,8 +35,8 @@ internal class DefaultBackgroundEventQueue(ILogger<DefaultBackgroundEventQueue> 
     /// <inheritdoc />
     public ValueTask EnqueueAsync(IEvent @event, CancellationToken cancellationToken)
     {
-        // Non-blocking: TryWrite returns false when the bounded channel is full, so a slow drain can
-        // never stall the publishing path.
+        // Non-blocking: TryWrite returns false when the bounded channel is full, so a slow drain can never stall the
+        // publishing path.
         if (!Channel.Writer.TryWrite(@event))
         {
             var typeName = @event.GetType().FullName;

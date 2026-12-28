@@ -18,9 +18,9 @@ namespace NCode.Identity.Server.SecretProtection;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A key is live when it is not revoked and expires after the current time. The gate reads the identity, the
-/// revocation and the expiration of each key before it decrypts anything, so a key that is listed for revocation is
-/// revoked without being decrypted, and a key that is revoked or expired is ignored however unreadable it is.
+/// A key is live when it is not revoked and expires after the current time. The gate reads the identity, the revocation
+/// and the expiration of each key before it decrypts anything, so a key that is listed for revocation is revoked
+/// without being decrypted, and a key that is revoked or expired is ignored however unreadable it is.
 /// </para>
 /// <para>
 /// A live key that cannot be decrypted is logged as an error. When <c>LocalDevelopment:Enabled</c> is true the gate

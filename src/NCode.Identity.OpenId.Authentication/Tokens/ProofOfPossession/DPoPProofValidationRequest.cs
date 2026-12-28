@@ -6,9 +6,9 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Authentication.Tokens.ProofOfPossession;
 
 /// <summary>
-/// Describes a DPoP proof to validate. The same validation covers both the token endpoint (no <see cref="AccessToken"/>)
-/// and a protected resource (where <see cref="AccessToken"/> binds the proof to the presented token via the <c>ath</c>
-/// claim, RFC 9449 §4.3).
+/// Describes a DPoP proof to validate. The same validation covers both the token endpoint (no
+/// <see cref="AccessToken"/>) and a protected resource (where <see cref="AccessToken"/> binds the proof to the
+/// presented token via the <c>ath</c> claim, RFC 9449 §4.3).
 /// </summary>
 internal readonly record struct DPoPProofValidationRequest
 {

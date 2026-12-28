@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Represents one directive of a page's Content-Security-Policy: a name and the sources it allows. A directive with
-/// no sources allows nothing.
+/// Represents one directive of a page's Content-Security-Policy: a name and the sources it allows. A directive with no
+/// sources allows nothing.
 /// </summary>
 /// <param name="name">
 /// The directive name, which consists of lowercase ASCII letters, digits and hyphens.

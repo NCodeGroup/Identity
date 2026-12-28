@@ -9,8 +9,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for the persisted setup state of an instance. The complimentary DTO
-/// for this entity is <see cref="PersistedInstanceSetup"/>.
+/// Represents an entity framework data contract for the persisted setup state of an instance. The complimentary DTO for
+/// this entity is <see cref="PersistedInstanceSetup"/>.
 /// </summary>
 /// <remarks>
 /// This entity is intentionally not tenant-scoped: an instance has one row, keyed by
@@ -20,8 +20,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 public sealed class InstanceSetupEntity : ISupportConcurrencyToken
 {
     /// <summary>
-    /// Gets the natural key for this entity, always <see cref="PersistedInstanceSetup.SingletonKey"/>: the primary
-    /// key on it keeps the table to one row.
+    /// Gets the natural key for this entity, always <see cref="PersistedInstanceSetup.SingletonKey"/>: the primary key
+    /// on it keeps the table to one row.
     /// </summary>
     [Key]
     [Unicode(false)]

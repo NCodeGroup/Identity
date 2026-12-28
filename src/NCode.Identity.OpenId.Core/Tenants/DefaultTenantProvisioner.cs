@@ -244,8 +244,8 @@ internal sealed class DefaultTenantProvisioner(
 
         var rootTenantPlane = CellOptions.IsControlPlane ? TenantPlane.Root : TenantPlane.Workload;
 
-        // The root tenant is the control-plane tenant that the strategy names; under the static single-tenant strategy it
-        // is the strategy's own tenant, which is then seeded once. It must exist and be seeded whatever tenant is
+        // The root tenant is the control-plane tenant that the strategy names; under the static single-tenant strategy
+        // it is the strategy's own tenant, which is then seeded once. It must exist and be seeded whatever tenant is
         // seeded, on this same path, so root and workload tenants are seeded identically (ADR-1166). Only the
         // control-plane cell seeds it in the root plane, which holds the control plane's data: every other cell
         // validates management tokens against the control-plane cell and maps no platform or team route, so it seeds
@@ -268,9 +268,9 @@ internal sealed class DefaultTenantProvisioner(
             cancellationToken
         );
 
-        // The seed's contributors may write the tenant row, which issues it new concurrency tokens, so the tenant is read
-        // again once the seed has committed and its steps have run; a tenant materialized from it carries the tokens of
-        // the row its own seed committed (ADR-1166).
+        // The seed's contributors may write the tenant row, which issues it new concurrency tokens, so the tenant is
+        // read again once the seed has committed and its steps have run; a tenant materialized from it carries the
+        // tokens of the row its own seed committed (ADR-1166).
         return await FindTenantAsync(tenantId, cancellationToken)
             ?? throw TenantErrors.NotFound(tenantId);
     }
@@ -314,8 +314,8 @@ internal sealed class DefaultTenantProvisioner(
             catch (Exception exception)
                 when (exception is not OperationCanceledException && attempt < MaxSeedAttempts)
             {
-                // Another seed of the same tenant — a second replica, or a second request that missed the tenant cache —
-                // may have committed between this seed's reads and its write. Seed contributors are idempotent, so
+                // Another seed of the same tenant — a second replica, or a second request that missed the tenant cache
+                // — may have committed between this seed's reads and its write. Seed contributors are idempotent, so
                 // seeding again in a fresh unit of work observes what that seed wrote and adds only what is still
                 // missing, and the steps queued for after this attempt's commit never run. A failure that persists is
                 // genuine and surfaces from the last attempt.
@@ -324,8 +324,8 @@ internal sealed class DefaultTenantProvisioner(
 
             // The seed is committed, so each effect that follows it runs on its own bounded token: the request's token
             // reaches none of them, and a disconnect cannot leave the seed committed without its effects. No caller
-            // token reaches a step, so every failure, its timeout included, is logged, and the remaining steps run:
-            // the seed has committed, and a tenant whose keys are in the store must materialize.
+            // token reaches a step, so every failure, its timeout included, is logged, and the remaining steps run: the
+            // seed has committed, and a tenant whose keys are in the store must materialize.
             foreach (var step in context.PostCommitSteps)
             {
                 try

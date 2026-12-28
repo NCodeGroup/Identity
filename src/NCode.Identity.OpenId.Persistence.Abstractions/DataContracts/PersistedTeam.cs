@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 
 /// <summary>
 /// Contains the data for a persisted team: a grouping of related tenants, such as a customer's sandbox, testing and
-/// production tenants, for billing and administration. A team's settings sit between the platform's and its tenants'
-/// in the settings cascade. A team can sit beneath a parent team, and its settings sit beneath its parent's in the
+/// production tenants, for billing and administration. A team's settings sit between the platform's and its tenants' in
+/// the settings cascade. A team can sit beneath a parent team, and its settings sit beneath its parent's in the
 /// cascade.
 /// </summary>
 // See ADR-1411

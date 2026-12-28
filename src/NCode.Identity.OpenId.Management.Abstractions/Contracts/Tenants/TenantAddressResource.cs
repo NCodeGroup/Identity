@@ -20,20 +20,21 @@ public sealed class TenantAddressResource
     public required string TenantId { get; init; }
 
     /// <summary>
-    /// Gets the issuer the tenant has or would have: the proposed issuer, else the tenant's current issuer, else the one
-    /// its tenant strategy derives for it; or <c>null</c> when there is none.
+    /// Gets the issuer the tenant has or would have: the proposed issuer, else the tenant's current issuer, else the
+    /// one its tenant strategy derives for it; or <c>null</c> when there is none.
     /// </summary>
     public required string? Issuer { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether <see cref="Issuer"/> is the one the tenant strategy derives, which a tenant created
-    /// or updated without an issuer is given.
+    /// Gets a value indicating whether <see cref="Issuer"/> is the one the tenant strategy derives, which a tenant
+    /// created or updated without an issuer is given.
     /// </summary>
     public required bool IsIssuerDerived { get; init; }
 
     /// <summary>
-    /// Gets the mutual-TLS endpoint-alias authority (RFC 8705 §5) the tenant has or would have: the proposed alias, else
-    /// the tenant's current alias, else the one its tenant strategy derives for it; or <c>null</c> when there is none.
+    /// Gets the mutual-TLS endpoint-alias authority (RFC 8705 §5) the tenant has or would have: the proposed alias,
+    /// else the tenant's current alias, else the one its tenant strategy derives for it; or <c>null</c> when there is
+    /// none.
     /// </summary>
     public required string? MtlsEndpointAliasAuthority { get; init; }
 

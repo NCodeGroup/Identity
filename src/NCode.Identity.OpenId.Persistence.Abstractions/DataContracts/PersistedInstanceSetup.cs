@@ -9,8 +9,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.DataContracts;
 
 /// <summary>
-/// Contains the data for the persisted setup state of an instance: whether its first administrator has been created
-/// and the hash of the one-time setup token that guards that creation. An instance has exactly one row, whose
+/// Contains the data for the persisted setup state of an instance: whether its first administrator has been created and
+/// the hash of the one-time setup token that guards that creation. An instance has exactly one row, whose
 /// <see cref="Key"/> is <see cref="SingletonKey"/>, that every replica reads.
 /// </summary>
 [PublicAPI]
@@ -40,8 +40,8 @@ public sealed class PersistedInstanceSetup : ISupportConcurrencyToken
     public bool IsInitialized { get; set; }
 
     /// <summary>
-    /// Gets or sets the SHA-256 hash of the current setup token, or <c>null</c> when no token is stored. Only the
-    /// hash is stored, never the token itself.
+    /// Gets or sets the SHA-256 hash of the current setup token, or <c>null</c> when no token is stored. Only the hash
+    /// is stored, never the token itself.
     /// </summary>
     [MaxLength(TokenHashLength)]
     public byte[]? TokenHash { get; set; }

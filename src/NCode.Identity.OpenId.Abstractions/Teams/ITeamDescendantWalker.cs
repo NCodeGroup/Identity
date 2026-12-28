@@ -18,7 +18,8 @@ public interface ITeamDescendantWalker
     /// Visits every team beneath the specified team, each parent before its children. Nothing is visited when the team
     /// has no child teams or does not exist.
     /// </summary>
-    /// <param name="teamId">The identifier of the team whose descendants are visited; the team itself is not visited.</param>
+    /// <param name="teamId">The identifier of the team whose descendants are visited; the team itself is not
+    /// visited.</param>
     /// <param name="visitAsync">The callback invoked for each descendant. It returns <see langword="true"/> to walk the
     /// teams beneath the visited team and <see langword="false"/> to skip them.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

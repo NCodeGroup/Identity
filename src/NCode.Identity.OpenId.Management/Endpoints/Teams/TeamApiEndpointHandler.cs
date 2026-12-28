@@ -730,7 +730,8 @@ internal class TeamApiEndpointHandler(
     /// Lists the teams.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of teams to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of teams.</response>
@@ -769,7 +770,8 @@ internal class TeamApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the parent team.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of teams to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of the teams directly beneath the team; an empty page for a team that has none.</response>
@@ -842,7 +844,8 @@ internal class TeamApiEndpointHandler(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the team.</param>
     /// <param name="request">The JSON Patch document to apply to the team metadata.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current team. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current team. It accepts <c>*</c>,
+    /// a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The team was updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the team, or the patched display name is missing.</response>
@@ -1158,7 +1161,9 @@ internal class TeamApiEndpointHandler(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the team.</param>
     /// <param name="request">The JSON Patch document to apply to the settings.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The team's settings were updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the settings, the patched settings are not valid for a team, or a client in the team or beneath it holds a value the patched settings do not permit.</response>
@@ -1327,7 +1332,8 @@ internal class TeamApiEndpointHandler(
     /// document that can be honored.
     /// </summary>
     /// <param name="teamId">The identifier of the team.</param>
-    /// <param name="parentSettings">The effective settings of the team's parent team, or of the platform for a top-level team.</param>
+    /// <param name="parentSettings">The effective settings of the team's parent team, or of the platform for a
+    /// top-level team.</param>
     /// <param name="replacedSettings">The team's committed settings document.</param>
     /// <returns>The team's effective settings, or <see langword="null"/> when the document cannot be honored.</returns>
     // See ADR-1245.
@@ -1361,7 +1367,8 @@ internal class TeamApiEndpointHandler(
     /// <param name="teamId">The identifier of the team whose settings change.</param>
     /// <param name="currentTeamSettings">The team's effective settings with its current settings document.</param>
     /// <param name="newTeamSettings">The team's effective settings with its new settings document.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the tenants and their clients.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the tenants and their
+    /// clients.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="SettingError"/> instances, keyed by the team setting that does not permit each value, or
     /// an empty list.</returns>
@@ -1384,13 +1391,14 @@ internal class TeamApiEndpointHandler(
     }
 
     /// <summary>
-    /// Gets a team's usage from the durable daily ledger: the count of each meter of each tenant of the team and of every
-    /// team beneath it on each UTC calendar day of a range, which the platform bills a plan by and reports to the
+    /// Gets a team's usage from the durable daily ledger: the count of each meter of each tenant of the team and of
+    /// every team beneath it on each UTC calendar day of a range, which the platform bills a plan by and reports to the
     /// customer. The ledger keeps the usage of deleted tenants and teams, so it can still be read.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the team.</param>
-    /// <param name="from">The first UTC calendar day, inclusive; when omitted, 30 days before <paramref name="to"/>.</param>
+    /// <param name="from">The first UTC calendar day, inclusive; when omitted, 30 days before
+    /// <paramref name="to"/>.</param>
     /// <param name="to">The last UTC calendar day, inclusive; when omitted, the current UTC day.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">The team's usage on the range.</response>
@@ -1580,8 +1588,8 @@ internal class TeamApiEndpointHandler(
     }
 
     /// <summary>
-    /// Adds an administrator to a team. Granting the role that creates tenants is creation authority, so only a
-    /// team administrator or a global administrator at the team or above can grant it.
+    /// Adds an administrator to a team. Granting the role that creates tenants is creation authority, so only a team
+    /// administrator or a global administrator at the team or above can grant it.
     /// </summary>
     /// <response code="201">The administrator was added.</response>
     /// <response code="200">The principal already administers the team.</response>
@@ -2051,8 +2059,8 @@ internal class TeamApiEndpointHandler(
     }
 
     // Checks the limits a child team's creation is held to: the platform's 'max_team_depth' bounds how deep the child
-    // sits, and every team above it holds at most its 'max_teams' teams beneath it (ADR-1426). Unset 'max_teams'
-    // means unlimited, and an unset depth falls back to the hard bound.
+    // sits, and every team above it holds at most its 'max_teams' teams beneath it (ADR-1426). Unset 'max_teams' means
+    // unlimited, and an unset depth falls back to the hard bound.
     private async ValueTask<ManagementError?> CheckTeamLimitsAsync(
         ITeamStore store,
         string parentTeamId,

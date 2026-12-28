@@ -39,8 +39,8 @@ internal interface IAuthorizationResponseDeliveryResolver
 
     /// <summary>
     /// Derives the delivery of a loaded request. The <c>state</c>, <c>response_mode</c> and <c>redirect_uri</c> are
-    /// read from the verified request object when there is one, and from the request message otherwise
-    /// (RFC 9101 §6.3). The <c>redirect_uri</c> is checked against the client's registration.
+    /// read from the verified request object when there is one, and from the request message otherwise (RFC 9101 §6.3).
+    /// The <c>redirect_uri</c> is checked against the client's registration.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that the request names.</param>
@@ -63,7 +63,8 @@ internal interface IAuthorizationResponseDeliveryResolver
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that the request names.</param>
     /// <param name="authorizationRequest">The loaded <see cref="IAuthorizationRequest"/>.</param>
-    /// <param name="checkedRedirectUri">The <c>redirect_uri</c> that was already checked against the client's registration.</param>
+    /// <param name="checkedRedirectUri">The <c>redirect_uri</c> that was already checked against the client's
+    /// registration.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="AuthorizationResponseDelivery"/> of the request.</returns>
     ValueTask<AuthorizationResponseDelivery> ResolveAsync(

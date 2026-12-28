@@ -27,7 +27,8 @@ public class UniqueCollection<T> : ICollection<T>, IReadOnlyCollection<T>
     /// <summary>
     /// Initializes a new instance of the <see cref="UniqueCollection{T}"/> class.
     /// </summary>
-    /// <param name="comparer">The <see cref="IEqualityComparer{T}"/> implementation to use when comparing items in the collection.</param>
+    /// <param name="comparer">The <see cref="IEqualityComparer{T}"/> implementation to use when comparing items in the
+    /// collection.</param>
     public UniqueCollection(IEqualityComparer<T> comparer)
     {
         Dictionary = new Dictionary<T, LinkedListNode<T>>(comparer);
@@ -48,7 +49,8 @@ public class UniqueCollection<T> : ICollection<T>, IReadOnlyCollection<T>
     /// Initializes a new instance of the <see cref="UniqueCollection{T}"/> class.
     /// </summary>
     /// <param name="collection">The collection whose items are copied to the new collection.</param>
-    /// <param name="comparer">The <see cref="IEqualityComparer{T}"/> implementation to use when comparing items in the collection.</param>
+    /// <param name="comparer">The <see cref="IEqualityComparer{T}"/> implementation to use when comparing items in the
+    /// collection.</param>
     public UniqueCollection(IEnumerable<T> collection, IEqualityComparer<T> comparer)
         : this(comparer)
     {
@@ -81,7 +83,8 @@ public class UniqueCollection<T> : ICollection<T>, IReadOnlyCollection<T>
     /// Adds an item to the current collection and returns a value to indicate if the item was successfully added.
     /// </summary>
     /// <param name="item">The item to add to the collection.</param>
-    /// <returns><c>true</c> if the item is added to the collection; <c>false</c> if the item is already in the collection.</returns>
+    /// <returns><c>true</c> if the item is added to the collection; <c>false</c> if the item is already in the
+    /// collection.</returns>
     public bool Add(T item)
     {
         if (Dictionary.ContainsKey(item))

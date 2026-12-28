@@ -10,8 +10,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Ciba;
 
 /// <summary>
-/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message
-/// with <see cref="CibaGrant"/>.
+/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message with
+/// <see cref="CibaGrant"/>.
 /// </summary>
 internal class DefaultValidateCibaGrantHandler
     : ICommandHandler<ValidateTokenGrantCommand<CibaGrant>>,

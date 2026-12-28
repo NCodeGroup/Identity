@@ -4,7 +4,8 @@
 namespace NCode.Identity.OpenId.Messages.Parameters;
 
 /// <summary>
-/// Provides a mutable collection of <see cref="IParameter"/> instances that can be accessed by their name or descriptor.
+/// Provides a mutable collection of <see cref="IParameter"/> instances that can be accessed by their name or
+/// descriptor.
 /// </summary>
 public interface IParameterCollection : IReadOnlyParameterCollection
 {
@@ -12,7 +13,8 @@ public interface IParameterCollection : IReadOnlyParameterCollection
     /// Removes the parameter with the specified name from the collection.
     /// </summary>
     /// <param name="parameterName">The name of the parameter to remove.</param>
-    /// <returns><c>true</c> if the parameter is successfully removed; otherwise, <c>false</c>. This method also returns <c>false</c> if the parameter was not found in the collection.</returns>
+    /// <returns><c>true</c> if the parameter is successfully removed; otherwise, <c>false</c>. This method also returns
+    /// <c>false</c> if the parameter was not found in the collection.</returns>
     bool Remove(string parameterName);
 
     /// <summary>

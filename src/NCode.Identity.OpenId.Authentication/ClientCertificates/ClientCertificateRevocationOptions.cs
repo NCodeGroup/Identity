@@ -16,8 +16,8 @@ public sealed class ClientCertificateRevocationOptions
 
     /// <summary>
     /// Gets or sets the time one retrieval of revocation information (a list or an OCSP response) may take, the body
-    /// included. The default is five seconds. It is at least one millisecond and at most about 49.7 days, the periods
-    /// a timer accepts.
+    /// included. The default is five seconds. It is at least one millisecond and at most about 49.7 days, the periods a
+    /// timer accepts.
     /// </summary>
     public TimeSpan FetchTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -45,8 +45,8 @@ public sealed class ClientCertificateRevocationOptions
     /// answer that is not unknown decides. Each name is a registered source, such as <c>ocsp</c> or <c>crl</c>, and
     /// appears once. Empty, the default, asks every registered source in the default order: <c>ocsp</c>, then
     /// <c>crl</c>, then the sources packages register at the positions their descriptors give. A deployment that cannot
-    /// reach its PKI's OCSP responders names only <c>crl</c>; one that checks no revocation sets the client's revocation
-    /// mode to <c>none</c> instead.
+    /// reach its PKI's OCSP responders names only <c>crl</c>; one that checks no revocation sets the client's
+    /// revocation mode to <c>none</c> instead.
     /// </summary>
     public List<string> Sources { get; set; } = [];
 }

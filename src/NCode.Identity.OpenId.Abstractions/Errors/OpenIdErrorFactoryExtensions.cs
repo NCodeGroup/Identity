@@ -7,8 +7,8 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Errors;
 
 /// <summary>
-/// Provides extension methods for <see cref="IOpenIdErrorFactory"/> that can be used to create specific
-/// <c>OAuth</c> or <c>OpenID Connect</c> errors.
+/// Provides extension methods for <see cref="IOpenIdErrorFactory"/> that can be used to create specific <c>OAuth</c> or
+/// <c>OpenID Connect</c> errors.
 /// </summary>
 [PublicAPI]
 public static class OpenIdErrorFactoryExtensions
@@ -17,7 +17,8 @@ public static class OpenIdErrorFactoryExtensions
     extension(IOpenIdErrorFactory factory)
     {
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message contains invalid client credentials.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// contains invalid client credentials.
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidClient()
@@ -28,8 +29,9 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when a bearer access token is missing, malformed, expired, revoked,
-        /// or otherwise invalid (<see href="https://datatracker.ietf.org/doc/html/rfc6750#section-3.1">RFC 6750</see>).
+        /// Creates an <see cref="IOpenIdError"/> for when a bearer access token is missing, malformed, expired,
+        /// revoked, or otherwise invalid (<see href="https://datatracker.ietf.org/doc/html/rfc6750#section-3.1">RFC
+        /// 6750</see>).
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidToken()
@@ -40,10 +42,12 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message produces an error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an error.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidRequest(
             string errorDescription,
@@ -54,10 +58,13 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when then provided authorization grant or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.
+        /// Creates an <see cref="IOpenIdError"/> for when then provided authorization grant or refresh token is
+        /// invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was
+        /// issued to another client.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidGrant"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidGrant"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidGrant(
             string errorDescription,
@@ -68,7 +75,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when then requested scope is invalid, unknown, malformed, or exceeds the scope granted by the resource owner.
+        /// Creates an <see cref="IOpenIdError"/> for when then requested scope is invalid, unknown, malformed, or
+        /// exceeds the scope granted by the resource owner.
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidScope()
@@ -95,10 +103,12 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing the <c>request_uri</c> parameter produces an error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing the <c>request_uri</c> parameter produces an
+        /// error.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidRequestUri"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidRequestUri"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidRequestUri(
             string errorDescription,
@@ -112,7 +122,8 @@ public static class OpenIdErrorFactoryExtensions
         /// Creates an <see cref="IOpenIdError"/> for when a required parameter is missing.
         /// </summary>
         /// <param name="parameterName">The name of the parameter.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError MissingParameter(
             string parameterName,
@@ -128,7 +139,8 @@ public static class OpenIdErrorFactoryExtensions
         /// Creates an <see cref="IOpenIdError"/> for when a parameter contains an invalid value.
         /// </summary>
         /// <param name="parameterName">The name of the parameter.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InvalidParameterValue(
             string parameterName,
@@ -146,7 +158,8 @@ public static class OpenIdErrorFactoryExtensions
         /// Creates an <see cref="IOpenIdError"/> for when a parameter contains more than 1 value.
         /// </summary>
         /// <param name="parameterName">The name of the parameter.</param>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.InvalidRequest"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError TooManyParameterValues(
             string parameterName,
@@ -161,9 +174,11 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when the <c>request</c> parameter (i.e. request object) is not supported.
+        /// Creates an <see cref="IOpenIdError"/> for when the <c>request</c> parameter (i.e. request object) is not
+        /// supported.
         /// </summary>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.RequestNotSupported"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.RequestNotSupported"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError RequestParameterNotSupported(
             string errorCode = OpenIdProtocol.ErrorCodes.RequestNotSupported
@@ -175,9 +190,11 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when the <c>request_uri</c> parameter (i.e. request object) is not supported.
+        /// Creates an <see cref="IOpenIdError"/> for when the <c>request_uri</c> parameter (i.e. request object) is not
+        /// supported.
         /// </summary>
-        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to <see cref="OpenIdProtocol.ErrorCodes.RequestUriNotSupported"/>.</param>
+        /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>. Defaults to
+        /// <see cref="OpenIdProtocol.ErrorCodes.RequestUriNotSupported"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError RequestUriNotSupported(
             string errorCode = OpenIdProtocol.ErrorCodes.RequestUriNotSupported
@@ -189,7 +206,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when attempting to decode the request object JWT produces an error.
+        /// Creates an <see cref="IOpenIdError"/> for when attempting to decode the request object JWT produces an
+        /// error.
         /// </summary>
         /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
@@ -201,7 +219,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when attempting to deserialize the request object JSON produces an error.
+        /// Creates an <see cref="IOpenIdError"/> for when attempting to deserialize the request object JSON produces an
+        /// error.
         /// </summary>
         /// <param name="errorCode">The value for <see cref="IOpenIdError.Code"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
@@ -215,8 +234,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.UnsupportedGrantType"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.UnsupportedGrantType"/> error.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
@@ -228,9 +247,9 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.UnsupportedResponseType"/> error: the
-        /// authorization server does not support the requested <c>response_type</c>.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.UnsupportedResponseType"/> error: the authorization server
+        /// does not support the requested <c>response_type</c>.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
@@ -242,8 +261,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.UnauthorizedClient"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.UnauthorizedClient"/> error.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
@@ -255,8 +274,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.LoginRequired"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.LoginRequired"/> error.
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError LoginRequired()
@@ -265,8 +284,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.ConsentRequired"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.ConsentRequired"/> error.
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError ConsentRequired()
@@ -275,8 +294,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.InteractionRequired"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.InteractionRequired"/> error.
         /// </summary>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>
         public IOpenIdError InteractionRequired()
@@ -285,8 +304,8 @@ public static class OpenIdErrorFactoryExtensions
         }
 
         /// <summary>
-        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c>
-        /// message produces an <see cref="OpenIdProtocol.ErrorCodes.AccessDenied"/> error.
+        /// Creates an <see cref="IOpenIdError"/> for when processing an <c>OAuth</c> or <c>OpenID Connect</c> message
+        /// produces an <see cref="OpenIdProtocol.ErrorCodes.AccessDenied"/> error.
         /// </summary>
         /// <param name="errorDescription">The value for <see cref="IOpenIdError.Description"/>.</param>
         /// <returns>The newly created <see cref="IOpenIdError"/> instance.</returns>

@@ -7,8 +7,8 @@ using NCode.Identity.Bff.Frontends;
 namespace NCode.Identity.Bff.Hardening;
 
 /// <summary>
-/// Writes the security headers of the frontend that serves the request on every response, just before it starts,
-/// unless the application already set the header. Writing them as the response starts keeps them on a response that an
+/// Writes the security headers of the frontend that serves the request on every response, just before it starts, unless
+/// the application already set the header. Writing them as the response starts keeps them on a response that an
 /// exception handler cleared.
 /// </summary>
 internal class BffSecurityHeadersMiddleware(RequestDelegate next, BffFrontendCatalog frontends)

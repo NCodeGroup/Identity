@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Converters;
 
 /// <summary>
-/// Provides an implementation of <see cref="ValueConverter"/> that always converts <see cref="DateTimeOffset"/> values to UTC.
+/// Provides an implementation of <see cref="ValueConverter"/> that always converts <see cref="DateTimeOffset"/> values
+/// to UTC.
 /// </summary>
 internal class DateTimeOffsetConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
 {

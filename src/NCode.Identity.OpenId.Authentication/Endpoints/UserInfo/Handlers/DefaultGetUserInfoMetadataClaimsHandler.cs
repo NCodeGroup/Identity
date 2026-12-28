@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Handlers;
 /// Provides a default <see cref="GetUserInfoClaimsCommand"/> handler that projects the principal's metadata bags into
 /// the UserInfo response as nested JSON objects, gated by the <c>send_profile_metadata_in_user_info</c> and
 /// <c>send_system_metadata_in_user_info</c> settings. The bags are resolved fresh from the
-/// <see cref="IPrincipalMetadataProvider"/> by principal id, so they flow identically for every connection kind. This is
-/// only the built-in default projection; applications register their own pipeline handlers to shape metadata into
+/// <see cref="IPrincipalMetadataProvider"/> by principal id, so they flow identically for every connection kind. This
+/// is only the built-in default projection; applications register their own pipeline handlers to shape metadata into
 /// bespoke claims.
 /// </summary>
 internal class DefaultGetUserInfoMetadataClaimsHandler(IPrincipalMetadataProvider metadataProvider)

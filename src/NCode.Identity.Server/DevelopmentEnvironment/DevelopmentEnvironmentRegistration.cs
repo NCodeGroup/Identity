@@ -16,9 +16,9 @@ namespace NCode.Identity.Server;
 /// </summary>
 /// <remarks>
 /// A host opts into the developer CORS policy, the bootstrap administrator client, the developer and conformance
-/// seeders, and the developer key pruning with one call. Each convenience does nothing unless its configuration
-/// section is present, and <c>AddDeploymentSafety</c> is the one place that refuses each of those sections in a
-/// deployment, so this registration never decides the environment.
+/// seeders, and the developer key pruning with one call. Each convenience does nothing unless its configuration section
+/// is present, and <c>AddDeploymentSafety</c> is the one place that refuses each of those sections in a deployment, so
+/// this registration never decides the environment.
 /// </remarks>
 // See ADR-1370.
 [PublicAPI]
@@ -32,7 +32,8 @@ public static class DevelopmentEnvironmentRegistration
         /// section is configured, and <c>AddDeploymentSafety</c> refuses each configured section in a deployment, a
         /// host without <c>LocalDevelopment:Enabled</c>.
         /// </summary>
-        /// <param name="configuration">The <see cref="IConfiguration"/> each convenience reads its own section from.</param>
+        /// <param name="configuration">The <see cref="IConfiguration"/> each convenience reads its own section
+        /// from.</param>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         /// <remarks>
         /// Safe to leave wired unconditionally: a host that configures none of the sections gets nothing from it.
@@ -83,8 +84,8 @@ public static class DevelopmentEnvironmentRegistration
             // drives. Inert unless the Conformance environment overlay supplies its section.
             builder.AddConformanceSeed(configuration);
 
-            // Chooses whether signing keys that can no longer be read are pruned (ADR-1370). Every tenant signs with the
-            // keys provisioning persists through the store (ADR-1169); the opt-in only lets a lost root key heal.
+            // Chooses whether signing keys that can no longer be read are pruned (ADR-1370). Every tenant signs with
+            // the keys provisioning persists through the store (ADR-1169); the opt-in only lets a lost root key heal.
             if (configuration.GetDeveloperKeysOptions().PruneUnreadableKeys)
             {
                 builder.AddDeveloperKeyPruning();

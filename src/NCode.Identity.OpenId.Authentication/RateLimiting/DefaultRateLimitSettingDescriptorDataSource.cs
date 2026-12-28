@@ -34,8 +34,8 @@ internal class DefaultRateLimitSettingDescriptorDataSource
     {
         get
         {
-            // rate_limit_tenant_per_minute: the most requests per minute the tenant's protocol endpoints serve,
-            // across every caller.
+            // rate_limit_tenant_per_minute: the most requests per minute the tenant's protocol endpoints serve, across
+            // every caller.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.RateLimitTenantPerMinute,
@@ -46,8 +46,8 @@ internal class DefaultRateLimitSettingDescriptorDataSource
             };
 
             // rate_limit_address_per_minute: the most requests per minute the tenant's protocol endpoints serve to one
-            // remote address. A separate limit from the per-client one, because many clients may share an address
-            // (a NAT gateway or a backend), and one client may call from many.
+            // remote address. A separate limit from the per-client one, because many clients may share an address (a
+            // NAT gateway or a backend), and one client may call from many.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.RateLimitAddressPerMinute,
@@ -68,9 +68,9 @@ internal class DefaultRateLimitSettingDescriptorDataSource
                 OnMerge = SettingMerge.Min,
             };
 
-            // quota_tenant_requests_per_day: the most requests the tenant's protocol endpoints serve in one UTC calendar
-            // day; the platform writes a plan tier's quota on a team, and the team's administrators may set lower ones
-            // on its tenants (ADR-1198, ADR-1418).
+            // quota_tenant_requests_per_day: the most requests the tenant's protocol endpoints serve in one UTC
+            // calendar day; the platform writes a plan tier's quota on a team, and the team's administrators may set
+            // lower ones on its tenants (ADR-1198, ADR-1418).
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.QuotaTenantRequestsPerDay,

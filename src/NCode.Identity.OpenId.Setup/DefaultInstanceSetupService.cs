@@ -305,8 +305,8 @@ internal sealed class DefaultInstanceSetupService(
 
         // Resolving the tenant creates the control-plane tenant on demand, so the principal and the role assignment
         // staged below have a tenant to reference even on a database that no replica has served. The resolver needs an
-        // HTTP context only for its request-scoped services, so one is built over a scope of its own, as for other
-        // work outside a request.
+        // HTTP context only for its request-scoped services, so one is built over a scope of its own, as for other work
+        // outside a request.
         string tenantId;
         string issuer;
         await using (var scope = ServiceScopeFactory.CreateAsyncScope())

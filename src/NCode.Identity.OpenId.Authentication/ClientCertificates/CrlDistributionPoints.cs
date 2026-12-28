@@ -32,8 +32,8 @@ internal static class CrlDistributionPoints
 
     /// <summary>
     /// Reads the distribution points that the certificate names in its CRL distribution points extension. A point
-    /// without an <c>http</c> or <c>https</c> location is not returned, and a certificate without the extension or
-    /// with a malformed one yields no points.
+    /// without an <c>http</c> or <c>https</c> location is not returned, and a certificate without the extension or with
+    /// a malformed one yields no points.
     /// </summary>
     public static IReadOnlyList<CrlDistributionPoint> Read(X509Certificate2 certificate) =>
         ReadExtension(certificate, ExtensionOid);

@@ -15,10 +15,10 @@ using Scalar.AspNetCore;
 namespace NCode.Identity.Server;
 
 /// <summary>
-/// Provides endpoint mapping for the OpenID server's API reference: the OpenAPI document and a Scalar page wired
-/// to the OpenID Provider's own security schemes. It maps only what <see cref="IdentityServerApiReferenceOptions"/>
-/// enables. The client-credentials login is configured only on the page, and the bootstrap administrator's secret is
-/// pre-filled only when <c>LocalDevelopment:Enabled</c> is true.
+/// Provides endpoint mapping for the OpenID server's API reference: the OpenAPI document and a Scalar page wired to the
+/// OpenID Provider's own security schemes. It maps only what <see cref="IdentityServerApiReferenceOptions"/> enables.
+/// The client-credentials login is configured only on the page, and the bootstrap administrator's secret is pre-filled
+/// only when <c>LocalDevelopment:Enabled</c> is true.
 /// </summary>
 [PublicAPI]
 public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
@@ -70,10 +70,10 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
         /// <summary>
         /// Maps the OpenAPI document when <see cref="IdentityServerApiReferenceOptions.DocumentEnabled"/> is set and a
         /// Scalar API reference page when <see cref="IdentityServerApiReferenceOptions.PageEnabled"/> is set, as the
-        /// options bound from the <c>ApiReference</c> section say. The OAuth 2.0 client-credentials scheme is
-        /// preferred on the page so an operator can authenticate the whole dashboard; when
-        /// <c>LocalDevelopment:Enabled</c> is true and a bootstrap administrator is configured, its credentials are
-        /// pre-filled for a one-click login. The login is configured only when the page is mapped.
+        /// options bound from the <c>ApiReference</c> section say. The OAuth 2.0 client-credentials scheme is preferred
+        /// on the page so an operator can authenticate the whole dashboard; when <c>LocalDevelopment:Enabled</c> is
+        /// true and a bootstrap administrator is configured, its credentials are pre-filled for a one-click login. The
+        /// login is configured only when the page is mapped.
         /// </summary>
         /// <returns>The same <see cref="IEndpointRouteBuilder"/> instance for method chaining.</returns>
         public IEndpointRouteBuilder MapIdentityServerApiReference()
@@ -117,8 +117,8 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
                         SecuritySchemeDocumentTransformer.OAuth2SchemeName
                     );
 
-                    // Wire the non-secret parts of the client-credentials login in every host so an operator
-                    // can authenticate the dashboard out of the box (HTTP Basic credentials, matching the bootstrap
+                    // Wire the non-secret parts of the client-credentials login in every host so an operator can
+                    // authenticate the dashboard out of the box (HTTP Basic credentials, matching the bootstrap
                     // client's registered client_secret_basic, the token URL, and the audience-binding scope) -- this
                     // is the deployment bootstrap path too. Only the secret is pre-filled, and only when
                     // LocalDevelopment:Enabled is true, so it is never embedded in the served configuration of a

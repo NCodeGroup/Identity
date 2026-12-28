@@ -9,8 +9,8 @@ using Yarp.ReverseProxy.Transforms.Builder;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// Checks the BFF metadata of every YARP route, and gives each route that names a token requirement the transform
-/// that strips the browser's credentials and resolves the route's token.
+/// Checks the BFF metadata of every YARP route, and gives each route that names a token requirement the transform that
+/// strips the browser's credentials and resolves the route's token.
 /// </summary>
 internal sealed class BffTransformProvider : ITransformProvider
 {

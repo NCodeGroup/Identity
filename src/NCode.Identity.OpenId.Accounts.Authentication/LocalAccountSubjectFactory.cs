@@ -49,9 +49,9 @@ internal sealed class LocalAccountSubjectFactory(
         var settings = connection.Settings;
         var subjectClaimType = settings.GetValue(OpenIdSettingKeys.SubjectClaimTypes).First();
 
-        // The subject is built fresh with no interactive challenge to stash the tenant and authentication time in
-        // auth properties, so both are stamped as claims for DefaultValidateSubjectAuthenticationHandler. The local
-        // account verified a password, so the authentication time is now.
+        // The subject is built fresh with no interactive challenge to stash the tenant and authentication time in auth
+        // properties, so both are stamped as claims for DefaultValidateSubjectAuthenticationHandler. The local account
+        // verified a password, so the authentication time is now.
         var authTime = TimeProvider.GetUtcNow().ToUnixTimeSeconds();
         var authTimeValue = authTime.ToString(CultureInfo.InvariantCulture);
         var claims = new List<Claim>(account.Claims.Count + 8)

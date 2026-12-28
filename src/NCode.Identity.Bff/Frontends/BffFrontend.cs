@@ -51,7 +51,8 @@ internal sealed class BffFrontend
     /// </summary>
     /// <param name="name">The name of the frontend.</param>
     /// <param name="options">The options of the frontend.</param>
-    /// <param name="selector">The selection rule of the frontend, or <see langword="null"/> when the frontend has none.</param>
+    /// <param name="selector">The selection rule of the frontend, or <see langword="null"/> when the frontend has
+    /// none.</param>
     /// <exception cref="ArgumentException">
     /// The frontend names a selection rule without a selector, a selector is given without a selection rule, or the
     /// selector is not the rule that the frontend names.
@@ -161,13 +162,12 @@ internal sealed class BffFrontend
         Selector is not null && Selection is not null && Selector.IsMatch(request, Selection);
 
     /// <summary>
-    /// Determines whether a session's client is this frontend as it is configured: the same name, authority and
-    /// client id.
+    /// Determines whether a session's client is this frontend as it is configured: the same name, authority and client
+    /// id.
     /// </summary>
     /// <param name="client">The client that the session was issued to.</param>
     /// <returns>
-    /// <see langword="true"/> when the client is this frontend as it is configured; otherwise,
-    /// <see langword="false"/>.
+    /// <see langword="true"/> when the client is this frontend as it is configured; otherwise, <see langword="false"/>.
     /// </returns>
     public bool IsConfiguredAs(BffSessionClient client) => Client.Equals(client);
 }

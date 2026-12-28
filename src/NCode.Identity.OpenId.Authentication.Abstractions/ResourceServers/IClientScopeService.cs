@@ -8,9 +8,9 @@ namespace NCode.Identity.OpenId.Authentication.ResourceServers;
 /// <summary>
 /// Resolves the set of scope values a client is permitted to request in a tenant, derived from the tenant's resource
 /// servers and the client's grants. A system resource server is implicitly available to every client; a non-system
-/// resource server is available only through a client grant, intersected with the resource server's current scopes
-/// (a granted scope no longer defined on the resource server is ignored). Register a custom implementation to replace
-/// the default behavior.
+/// resource server is available only through a client grant, intersected with the resource server's current scopes (a
+/// granted scope no longer defined on the resource server is ignored). Register a custom implementation to replace the
+/// default behavior.
 /// </summary>
 [PublicAPI]
 public interface IClientScopeService
@@ -36,8 +36,8 @@ public interface IClientScopeService
     /// <param name="tenantId">The identifier of the tenant that owns the resource servers.</param>
     /// <param name="scopes">The scope values whose owning resource servers are resolved.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the distinct resource
-    /// server identifiers (audiences) for the scopes.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the distinct
+    /// resource server identifiers (audiences) for the scopes.</returns>
     ValueTask<IReadOnlyCollection<string>> ResolveAudiencesAsync(
         string tenantId,
         IReadOnlyCollection<string> scopes,

@@ -191,8 +191,8 @@ internal sealed class DefaultMasterKeyRewrapper(
         return page;
     }
 
-    // Rewraps the rows of an owner and of its descendants, and the rows that still sit under the key the root key of the
-    // owner names, whatever its state. It reads the rows under that key, then the owners that hold master keys and,
+    // Rewraps the rows of an owner and of its descendants, and the rows that still sit under the key the root key of
+    // the owner names, whatever its state. It reads the rows under that key, then the owners that hold master keys and,
     // for each owner under the scope, the rows of that owner, never every master key's wrapped material. A row that
     // both reads return is processed once.
     private async ValueTask<MasterKeyRewrapResult> RewrapScopeAsync(
@@ -384,8 +384,8 @@ internal sealed class DefaultMasterKeyRewrapper(
             {
                 var conforms = MasterKeyFactory.Conforms(row, rootKey);
 
-                // A row that conforms is left as it is: the online conformance reads nothing of it, and a dry run
-                // still proves that its owner root key unwraps it.
+                // A row that conforms is left as it is: the online conformance reads nothing of it, and a dry run still
+                // proves that its owner root key unwraps it.
                 if (request.NonconformingOnly && conforms)
                     return new MasterKeyRewrapResult(1, 0, 0, 0);
 

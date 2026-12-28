@@ -6,13 +6,13 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Provides the standard priority bands used by handlers that implement
-/// <see cref="ISupportHandlerPriority"/> to control their invocation order.
+/// Provides the standard priority bands used by handlers that implement <see cref="ISupportHandlerPriority"/> to
+/// control their invocation order.
 /// </summary>
 /// <remarks>
-/// Handlers are sorted in descending order, so <see cref="High"/> runs before the implicit default
-/// priority of <c>0</c>, which runs before <see cref="Low"/>. The values are mutable to let an
-/// application adjust the boundaries, though this is rarely needed.
+/// Handlers are sorted in descending order, so <see cref="High"/> runs before the implicit default priority of
+/// <c>0</c>, which runs before <see cref="Low"/>. The values are mutable to let an application adjust the boundaries,
+/// though this is rarely needed.
 /// </remarks>
 [PublicAPI]
 public static class DefaultHandlerPriorities

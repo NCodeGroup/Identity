@@ -7,8 +7,8 @@ namespace NCode.Identity.AspNetCore.Options;
 
 /// <summary>
 /// Configures which reverse proxies the application trusts to describe the original request through
-/// <c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>, and <c>X-Forwarded-Host</c>. Bound from the <c>ForwardedHeaders</c>
-/// configuration section.
+/// <c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>, and <c>X-Forwarded-Host</c>. Bound from the
+/// <c>ForwardedHeaders</c> configuration section.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,9 +22,8 @@ namespace NCode.Identity.AspNetCore.Options;
 /// Trusting those headers from an untrusted peer is the mirror-image failure: a client that can reach the application
 /// directly could assert any scheme, host and client address and make the application select a tenant by a host it
 /// chose, treat a request as HTTPS that was not, or key a rate limit and an audit record on an address it chose.
-/// Forwarding is therefore <b>off unless a trusted proxy is configured</b>, and it is never enabled by
-/// trusting every peer — leave both lists empty for a direct-TLS deployment, where the connection already carries the
-/// truth.
+/// Forwarding is therefore <b>off unless a trusted proxy is configured</b>, and it is never enabled by trusting every
+/// peer — leave both lists empty for a direct-TLS deployment, where the connection already carries the truth.
 /// </para>
 /// <para>
 /// Configuring a trusted proxy is necessary but not sufficient: the proxy itself must overwrite these headers on
@@ -43,9 +42,9 @@ public sealed class TrustedForwardedHeadersOptions
 
     /// <summary>
     /// Gets or sets the individual proxy IP addresses whose forwarded headers are trusted (for example
-    /// <c>["10.0.0.4"]</c>). An IPv4 address is written as four decimal octets; an entry that is not an IP address stops
-    /// the host when it starts. Empty by default, which — together with an empty <see cref="KnownNetworks"/> — disables
-    /// forwarded-header processing entirely.
+    /// <c>["10.0.0.4"]</c>). An IPv4 address is written as four decimal octets; an entry that is not an IP address
+    /// stops the host when it starts. Empty by default, which — together with an empty <see cref="KnownNetworks"/> —
+    /// disables forwarded-header processing entirely.
     /// </summary>
     public string[] KnownProxies { get; set; } = [];
 

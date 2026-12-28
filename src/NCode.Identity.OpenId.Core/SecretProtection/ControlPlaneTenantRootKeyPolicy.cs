@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.SecretProtection;
 
 /// <summary>
 /// Refuses the control-plane tenant, which the management API authenticates every administrator against. A revoked root
-/// key on that tenant would fail every management request, including the ones that restore it, so its master keys always
-/// stay under the deployment's root key.
+/// key on that tenant would fail every management request, including the ones that restore it, so its master keys
+/// always stay under the deployment's root key.
 /// </summary>
 // See ADR-1191 and ADR-1414.
 internal sealed class ControlPlaneTenantRootKeyPolicy(ITenantResolver tenantResolver)

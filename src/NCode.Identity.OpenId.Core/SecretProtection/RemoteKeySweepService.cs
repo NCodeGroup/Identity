@@ -128,7 +128,8 @@ internal sealed class RemoteKeySweepService(
             )
         )
         {
-            // One provider whose dispatch fails must not stop the pass, as the master key maintenance handles each owner.
+            // One provider whose dispatch fails must not stop the pass, as the master key maintenance handles each
+            // owner.
             try
             {
                 var sweepJob = new RemoteKeySweepJob { Provider = descriptor.Name };

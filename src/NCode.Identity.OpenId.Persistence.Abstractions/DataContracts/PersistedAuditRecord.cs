@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// <summary>
 /// Contains an audit record as an audit store keeps it: the envelope fields an operator filters on, which the store
 /// indexes, and the whole record as the JSON that <c>AuditRecordWriter</c> writes. An envelope value longer than the
-/// store indexes is <see langword="null"/>, or for a required field its leading characters, while
-/// <see cref="Record"/> keeps it whole.
+/// store indexes is <see langword="null"/>, or for a required field its leading characters, while <see cref="Record"/>
+/// keeps it whole.
 /// </summary>
 // See ADR-1283 and ADR-1303.
 [PublicAPI]

@@ -25,9 +25,9 @@ public sealed class TenantEnvironmentResource
     public required string? Name { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the registered type is production-grade
-    /// (its <c>ITenantEnvironmentType.IsProduction</c>). The vocabulary of types is open, so a client tells
-    /// production from every other environment by this value rather than by the type's name.
+    /// Gets a value indicating whether the registered type is production-grade (its
+    /// <c>ITenantEnvironmentType.IsProduction</c>). The vocabulary of types is open, so a client tells production from
+    /// every other environment by this value rather than by the type's name.
     /// </summary>
     public required bool IsProduction { get; init; }
 }

@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.AspNetCore.Options;
 
 /// <summary>
-/// Configures the requirement that the reverse proxy in front of the host authenticates to it with a client
-/// certificate on the TLS connection. Bound from the <c>ProxyClientCertificate</c> configuration section.
+/// Configures the requirement that the reverse proxy in front of the host authenticates to it with a client certificate
+/// on the TLS connection. Bound from the <c>ProxyClientCertificate</c> configuration section.
 /// </summary>
 /// <remarks>
 /// <para>

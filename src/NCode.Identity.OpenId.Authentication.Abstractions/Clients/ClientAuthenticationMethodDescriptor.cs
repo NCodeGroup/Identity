@@ -30,9 +30,9 @@ public sealed class ClientAuthenticationMethodDescriptor
     /// <summary>
     /// Gets a value indicating whether the method uses the <c>client_secret</c> as a key, as <c>client_secret_jwt</c>
     /// uses it as the HMAC key of the client's assertion. A secret issued to a client registered for such a method is
-    /// stored so the server can read it back; a secret issued to a client registered for any other method is stored
-    /// as a one-way verifier, which the server can only compare a presented secret with. Every descriptor declares it,
-    /// so a method that keys from its secret cannot be left to receive verifiers it cannot use; a method that uses the
+    /// stored so the server can read it back; a secret issued to a client registered for any other method is stored as
+    /// a one-way verifier, which the server can only compare a presented secret with. Every descriptor declares it, so
+    /// a method that keys from its secret cannot be left to receive verifiers it cannot use; a method that uses the
     /// secret as a key also requires one.
     /// </summary>
     // See ADR-1391.

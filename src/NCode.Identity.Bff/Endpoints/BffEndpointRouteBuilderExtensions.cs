@@ -107,11 +107,10 @@ public static class BffEndpointRouteBuilderExtensions
         /// <summary>
         /// Maps the <c>login</c>, <c>callback</c>, <c>user</c>, <c>logout</c> and <c>backchannel-logout</c> endpoints
         /// of each frontend under its <see cref="BffFrontendOptions.PathPrefix"/>, limited to that frontend, and the
-        /// <c>jwks</c> endpoint of each frontend whose <see cref="BffJwksOptions.Enabled"/> is <c>true</c>.
-        /// The endpoints follow the frontends: a configuration change that adds, changes or removes a frontend maps
-        /// them again, and conventions added to the returned group apply to every frontend's endpoints.
-        /// Every endpoint it maps has confidential bodies, so HTTP logging never writes their request or response
-        /// bodies.
+        /// <c>jwks</c> endpoint of each frontend whose <see cref="BffJwksOptions.Enabled"/> is <c>true</c>. The
+        /// endpoints follow the frontends: a configuration change that adds, changes or removes a frontend maps them
+        /// again, and conventions added to the returned group apply to every frontend's endpoints. Every endpoint it
+        /// maps has confidential bodies, so HTTP logging never writes their request or response bodies.
         /// </summary>
         /// <returns>The <see cref="RouteGroupBuilder"/> of the endpoints, so that the application can add a rate
         /// limiter or exclude them from the API description.</returns>
@@ -173,9 +172,9 @@ public static class BffEndpointRouteBuilderExtensions
 
         /// <summary>
         /// Forwards the remote APIs configured in <see cref="BffFrontendOptions.RemoteApis"/> of each frontend, each
-        /// limited to the frontend that configures it. The configured remote APIs follow the frontends: a
-        /// configuration change that adds, changes or removes a frontend or a remote API maps them again, and
-        /// conventions added to the returned group apply to every remote API.
+        /// limited to the frontend that configures it. The configured remote APIs follow the frontends: a configuration
+        /// change that adds, changes or removes a frontend or a remote API maps them again, and conventions added to
+        /// the returned group apply to every remote API.
         /// </summary>
         /// <returns>The group that holds the remote API endpoints, which conventions can be added to.</returns>
         /// <exception cref="InvalidOperationException">

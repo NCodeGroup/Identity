@@ -9,7 +9,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 /// A core-slice store base that combines the core tenant/secret helpers (<see cref="CoreBaseStore{TItem,TEntity}"/>)
 /// with resource-id addressing (<see cref="IStore{TItem}"/>).
 /// </summary>
-/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> or <c>DTO</c>.</typeparam>
+/// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> or
+/// <c>DTO</c>.</typeparam>
 /// <typeparam name="TEntity">The type of the corresponding entity.</typeparam>
 internal abstract class CoreBaseStoreWithResourceId<TItem, TEntity>
     : CoreBaseStore<TItem, TEntity>,
@@ -28,7 +29,8 @@ internal abstract class CoreBaseStoreWithResourceId<TItem, TEntity>
     /// </summary>
     /// <param name="resourceId">The identifier of the entity to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found;
+    /// otherwise <c>null</c>.</returns>
     protected abstract ValueTask<TEntity?> GetEntityOrDefaultAsync(
         string resourceId,
         CancellationToken cancellationToken
@@ -39,7 +41,8 @@ internal abstract class CoreBaseStoreWithResourceId<TItem, TEntity>
     /// </summary>
     /// <param name="resourceId">The identifier of the entity to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found; otherwise throws an <see cref="InvalidOperationException"/>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the entity if found;
+    /// otherwise throws an <see cref="InvalidOperationException"/>.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the entity is not found.</exception>
     protected virtual async ValueTask<TEntity> GetEntityAsync(
         string resourceId,
@@ -56,7 +59,8 @@ internal abstract class CoreBaseStoreWithResourceId<TItem, TEntity>
     /// </summary>
     /// <param name="resourceId">The identifier of the persisted item to retrieve.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the persisted item if found; otherwise <c>null</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the persisted item
+    /// if found; otherwise <c>null</c>.</returns>
     public async ValueTask<TItem?> GetOrDefaultAsync(
         string resourceId,
         CancellationToken cancellationToken

@@ -57,8 +57,8 @@ internal class DefaultRequestRateLimiter(
 
     private const long BreakerClosed = long.MinValue;
 
-    // The TimeProvider timestamp of the store failure that opened the breaker, or BreakerClosed while the store answers.
-    // A monotonic timestamp, so a step of the wall clock cannot hold the breaker open.
+    // The TimeProvider timestamp of the store failure that opened the breaker, or BreakerClosed while the store
+    // answers. A monotonic timestamp, so a step of the wall clock cannot hold the breaker open.
     private long _storeFailedTimestamp = BreakerClosed;
 
     private IRateLimitDescriptorCatalog Catalog { get; } = catalog;
@@ -175,8 +175,8 @@ internal class DefaultRequestRateLimiter(
         return Admit(state, usageMeters);
     }
 
-    // A call that has already completed, as every call to the in-process store has, is not given a timer. A call that is
-    // abandoned has its eventual failure observed, so it is not reported as an unobserved task exception.
+    // A call that has already completed, as every call to the in-process store has, is not given a timer. A call that
+    // is abandoned has its eventual failure observed, so it is not reported as an unobserved task exception.
     private async ValueTask<T> WithStoreTimeoutAsync<T>(
         ValueTask<T> operation,
         CancellationToken cancellationToken
@@ -203,8 +203,8 @@ internal class DefaultRequestRateLimiter(
         }
     }
 
-    // The breaker state a call begins with is kept, so only an answer to a call made after the breaker opened can close it;
-    // an answer to an older call cannot undo a newer failure.
+    // The breaker state a call begins with is kept, so only an answer to a call made after the breaker opened can close
+    // it; an answer to an older call cannot undo a newer failure.
     private bool IsStoreAvailable(out long breakerState)
     {
         breakerState = Interlocked.Read(ref _storeFailedTimestamp);
@@ -232,8 +232,8 @@ internal class DefaultRequestRateLimiter(
 
     private static RateLimitDecision Admit(RateLimitRequestState state, List<string> usageMeters)
     {
-        // Two registered descriptors, or a stage judged twice, may name one meter, and a request is billed for a
-        // meter once.
+        // Two registered descriptors, or a stage judged twice, may name one meter, and a request is billed for a meter
+        // once.
         foreach (var usageMeter in usageMeters)
         {
             if (!state.UsageMeters.Contains(usageMeter))
@@ -243,8 +243,8 @@ internal class DefaultRequestRateLimiter(
         return RateLimitDecision.Admitted;
     }
 
-    // Only the failure of a store that was answering logs a warning; a retry that fails again extends the pause quietly,
-    // so an outage is logged once per replica rather than once per request.
+    // Only the failure of a store that was answering logs a warning; a retry that fails again extends the pause
+    // quietly, so an outage is logged once per replica rather than once per request.
     private void RecordStoreFailure(string tenantId, string stage, Exception exception)
     {
         var timestamp = TimeProvider.GetTimestamp();

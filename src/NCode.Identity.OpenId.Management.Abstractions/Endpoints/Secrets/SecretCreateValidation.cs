@@ -54,9 +54,9 @@ public sealed class SecretCreateValidation
     public bool IsValid => Error is null;
 
     /// <summary>
-    /// Gets the parameters of the key: the request's size and curve, or, for a request that names an
-    /// algorithm bound to curves and no curve, the one curve the algorithm accepts that has the requested size.
-    /// <c>null</c> when the request is not coherent.
+    /// Gets the parameters of the key: the request's size and curve, or, for a request that names an algorithm bound to
+    /// curves and no curve, the one curve the algorithm accepts that has the requested size. <c>null</c> when the
+    /// request is not coherent.
     /// </summary>
     public SecretKeyGenerationParameters? GenerationParameters { get; }
 

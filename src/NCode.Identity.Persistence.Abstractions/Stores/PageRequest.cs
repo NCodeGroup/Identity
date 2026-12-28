@@ -17,8 +17,8 @@ namespace NCode.Identity.Persistence.Stores;
 public readonly record struct PageRequest
 {
     /// <summary>
-    /// Gets the opaque cursor returned by a previous call that fetches the next page, or <c>null</c> to fetch the
-    /// first page.
+    /// Gets the opaque cursor returned by a previous call that fetches the next page, or <c>null</c> to fetch the first
+    /// page.
     /// </summary>
     public string? Cursor { get; init; }
 

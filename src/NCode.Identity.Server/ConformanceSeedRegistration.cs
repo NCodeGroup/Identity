@@ -26,8 +26,8 @@ public static class ConformanceSeedRegistration
         /// Registers the conformance-only seeder for the confidential clients and the deterministic test user the
         /// OpenID Foundation conformance suite drives. Its inputs are read from the <c>ConformanceSeed</c>
         /// configuration section, bound strictly; each half is inert unless its inputs are configured (the test user
-        /// requires an explicitly configured password), and the section must name the tenant to seed whenever there
-        /// is something to seed. Must not be used in production.
+        /// requires an explicitly configured password), and the section must name the tenant to seed whenever there is
+        /// something to seed. Must not be used in production.
         /// </summary>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the seeder's settings.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>

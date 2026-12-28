@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Authorization;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// Marks a local BFF API, so the anti-forgery header, Fetch Metadata and a BFF session are required,
-/// and a challenge answers <c>401</c>.
+/// Marks a local BFF API, so the anti-forgery header, Fetch Metadata and a BFF session are required, and a challenge
+/// answers <c>401</c>.
 /// </summary>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]

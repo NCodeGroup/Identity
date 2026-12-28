@@ -8,9 +8,9 @@ namespace NCode.Identity.Secrets.Persistence.Options;
 
 /// <summary>
 /// Contains the options that configure how stored secrets are protected, bound from the
-/// <see cref="DefaultSectionName"/> configuration section. Each root key provider binds its own options from a child
-/// of the <c>RootKeyProviders</c> section, and each remote key provider from a child of the
-/// <c>RemoteKeyProviders</c> section, so the options a provider needs are not part of this type.
+/// <see cref="DefaultSectionName"/> configuration section. Each root key provider binds its own options from a child of
+/// the <c>RootKeyProviders</c> section, and each remote key provider from a child of the <c>RemoteKeyProviders</c>
+/// section, so the options a provider needs are not part of this type.
 /// </summary>
 // See ADR-1235.
 [PublicAPI]
@@ -26,9 +26,9 @@ public sealed class SecretProtectionOptions
     /// <see cref="KeyWrapperNames.Ephemeral"/>, <see cref="KeyWrapperNames.Local"/>,
     /// <see cref="KeyWrapperNames.AwsKms"/>, <see cref="KeyWrapperNames.AzureKeyVault"/>,
     /// <see cref="KeyWrapperNames.GoogleCloudKms"/>, or the name of any other registered provider. It is required: no
-    /// provider is selected by default, and a host that leaves it unset does not start. The ephemeral provider keeps
-    /// a random key in memory, so every restart makes the stored secrets unreadable: it suits only local development
-    /// and tests, and a host without <c>LocalDevelopment:Enabled</c> refuses it.
+    /// provider is selected by default, and a host that leaves it unset does not start. The ephemeral provider keeps a
+    /// random key in memory, so every restart makes the stored secrets unreadable: it suits only local development and
+    /// tests, and a host without <c>LocalDevelopment:Enabled</c> refuses it.
     /// </summary>
     public string? RootKeyProvider { get; set; }
 
@@ -50,8 +50,8 @@ public sealed class SecretProtectionOptions
     public OwnerRootKeyOptions OwnerRootKeys { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the options for the keys held in a key management service: the deployment name and the sweep
-    /// that destroys the keys that no stored secret names.
+    /// Gets or sets the options for the keys held in a key management service: the deployment name and the sweep that
+    /// destroys the keys that no stored secret names.
     /// </summary>
     // See ADR-1478.
     public RemoteKeyOptions RemoteKeys { get; set; } = new();

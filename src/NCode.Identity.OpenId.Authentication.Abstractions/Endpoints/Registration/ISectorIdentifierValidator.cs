@@ -25,8 +25,9 @@ public interface ISectorIdentifierValidator
     /// <param name="sectorIdentifierUri">The client's <c>sector_identifier_uri</c> value to fetch and validate.</param>
     /// <param name="redirectUris">The client's registered redirect URIs that the document must include.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <see langword="null"/>
-    /// when the <c>sector_identifier_uri</c> is valid; otherwise, an <see cref="IOpenIdError"/> describing the failure.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing
+    /// <see langword="null"/> when the <c>sector_identifier_uri</c> is valid; otherwise, an <see cref="IOpenIdError"/>
+    /// describing the failure.</returns>
     ValueTask<IOpenIdError?> ValidateAsync(
         OpenIdContext openIdContext,
         string sectorIdentifierUri,

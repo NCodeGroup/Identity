@@ -6,10 +6,10 @@ using System.Threading.Channels;
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
-/// Provides the queue that carries reconciliation requests from the <see cref="DefaultTeamSettingsReconciliationTrigger"/>
-/// to the <see cref="TeamSettingsReconciliationService"/>. Requests coalesce and none is dropped: the queue holds one
-/// entry per requested team, and a request for every team covers each pending team. Its memory is bounded by the number
-/// of distinct teams, never by the rate of requests.
+/// Provides the queue that carries reconciliation requests from the
+/// <see cref="DefaultTeamSettingsReconciliationTrigger"/> to the <see cref="TeamSettingsReconciliationService"/>.
+/// Requests coalesce and none is dropped: the queue holds one entry per requested team, and a request for every team
+/// covers each pending team. Its memory is bounded by the number of distinct teams, never by the rate of requests.
 /// </summary>
 // See ADR-1412.
 internal sealed class TeamSettingsReconciliationQueue

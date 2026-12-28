@@ -37,8 +37,8 @@ public sealed class ResourceServerResource : ISupportTenantId, ISupportConcurren
     public required string Name { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether this resource server is a reserved, system-owned resource server that cannot
-    /// be deleted.
+    /// Gets a value indicating whether this resource server is a reserved, system-owned resource server that cannot be
+    /// deleted.
     /// </summary>
     public required bool IsSystem { get; init; }
 

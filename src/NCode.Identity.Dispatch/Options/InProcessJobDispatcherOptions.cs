@@ -27,9 +27,8 @@ public sealed class InProcessJobDispatcherOptions
     public int QueueCapacity { get; set; } = 1024;
 
     /// <summary>
-    /// Gets or sets the most jobs the in-process dispatcher runs at once. A job that waits on a slow endpoint holds
-    /// one of them while the others run the jobs queued behind it. It must be at least <c>1</c>; the default is
-    /// <c>16</c>.
+    /// Gets or sets the most jobs the in-process dispatcher runs at once. A job that waits on a slow endpoint holds one
+    /// of them while the others run the jobs queued behind it. It must be at least <c>1</c>; the default is <c>16</c>.
     /// </summary>
     public int MaxConcurrentJobs { get; set; } = 16;
 

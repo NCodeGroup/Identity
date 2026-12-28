@@ -24,7 +24,8 @@ public sealed class AuthorizationRequestResult
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AuthorizationRequestResult"/> class for a pushed request (RFC 9126).
+    /// Initializes a new instance of the <see cref="AuthorizationRequestResult"/> class for a pushed request (RFC
+    /// 9126).
     /// </summary>
     /// <param name="authorizationUri">The authorization endpoint URL carrying the <c>request_uri</c>.</param>
     /// <param name="requestUri">The <c>request_uri</c> returned by the pushed authorization request endpoint.</param>
@@ -71,8 +72,8 @@ public sealed class AuthorizationRequestResult
     public ProtocolError? Error { get; }
 
     /// <summary>
-    /// Gets the <c>jkt</c> the client sent as <c>dpop_jkt</c> (RFC 9449 section 10), which binds the authorization
-    /// code to a DPoP key; otherwise, <see langword="null"/> when it sent none. Pass it as
+    /// Gets the <c>jkt</c> the client sent as <c>dpop_jkt</c> (RFC 9449 section 10), which binds the authorization code
+    /// to a DPoP key; otherwise, <see langword="null"/> when it sent none. Pass it as
     /// <see cref="TokenRequest.DPoPJwkThumbprint"/> when the code is exchanged.
     /// </summary>
     public string? DPoPJwkThumbprint { get; init; }

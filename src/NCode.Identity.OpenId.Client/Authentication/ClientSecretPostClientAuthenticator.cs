@@ -4,8 +4,8 @@
 namespace NCode.Identity.OpenId.Client.Authentication;
 
 /// <summary>
-/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>client_secret_post</c> method, which sends
-/// the client's credentials as form parameters.
+/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>client_secret_post</c> method, which
+/// sends the client's credentials as form parameters.
 /// </summary>
 internal class ClientSecretPostClientAuthenticator(IClientKeyRingProvider keyRingProvider)
     : IClientAuthenticator

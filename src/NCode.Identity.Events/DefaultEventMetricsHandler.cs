@@ -8,12 +8,12 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A universal subscriber that emits a metric for every published event, so metrics hang off the same
-/// seam as logging and audit. The counter is tagged with bounded dimensions only: the event type, for audit events the
-/// event name, event category and outcome, and whatever bounded attributes the event declares through
-/// <see cref="ISupportMetricAttributes"/>. High-cardinality fields such as subject or tenant are never dimensions;
-/// the tenant's environment type, unlike the tenant id, is a bounded, registered value, so an audit event that carries
-/// one is tagged with it.
+/// A universal subscriber that emits a metric for every published event, so metrics hang off the same seam as logging
+/// and audit. The counter is tagged with bounded dimensions only: the event type, for audit events the event name,
+/// event category and outcome, and whatever bounded attributes the event declares through
+/// <see cref="ISupportMetricAttributes"/>. High-cardinality fields such as subject or tenant are never dimensions; the
+/// tenant's environment type, unlike the tenant id, is a bounded, registered value, so an audit event that carries one
+/// is tagged with it.
 /// </summary>
 // See ADR-1197.
 internal class DefaultEventMetricsHandler : IEventHandler<IEvent>, ISupportHandlerPriority

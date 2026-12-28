@@ -25,8 +25,9 @@ public sealed class UserInfoRequest(string accessToken, string expectedSubject)
     public string ExpectedSubject { get; } = ValidateNotEmpty(expectedSubject);
 
     /// <summary>
-    /// Gets the <c>jkt</c> of the DPoP key the access token is bound to, which <see cref="TokenResult.DPoPJwkThumbprint"/>
-    /// reported, or <see langword="null"/> for a bearer token. A DPoP-bound token is presented with a proof of that key.
+    /// Gets the <c>jkt</c> of the DPoP key the access token is bound to, which
+    /// <see cref="TokenResult.DPoPJwkThumbprint"/> reported, or <see langword="null"/> for a bearer token. A DPoP-bound
+    /// token is presented with a proof of that key.
     /// </summary>
     public string? DPoPJwkThumbprint { get; init; }
 

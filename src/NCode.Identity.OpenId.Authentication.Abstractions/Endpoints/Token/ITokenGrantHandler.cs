@@ -14,11 +14,10 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token;
 /// Implemented by various handlers to process token requests for a specific grant type.
 /// </summary>
 /// <remarks>
-/// This is also the extension-grant seam
-/// (<see href="https://datatracker.ietf.org/doc/html/rfc6749#section-4.5">RFC 6749 §4.5</see>): register an
-/// implementation whose <see cref="GrantTypes"/> includes an extension grant's absolute-URI identifier (for example
-/// <c>urn:ietf:params:oauth:grant-type:token-exchange</c>) and the token endpoint routes matching requests to it
-/// without any further endpoint changes.
+/// This is also the extension-grant seam (<see href="https://datatracker.ietf.org/doc/html/rfc6749#section-4.5">RFC
+/// 6749 §4.5</see>): register an implementation whose <see cref="GrantTypes"/> includes an extension grant's
+/// absolute-URI identifier (for example <c>urn:ietf:params:oauth:grant-type:token-exchange</c>) and the token endpoint
+/// routes matching requests to it without any further endpoint changes.
 /// </remarks>
 [PublicAPI]
 public interface ITokenGrantHandler
@@ -29,7 +28,8 @@ public interface ITokenGrantHandler
     IReadOnlySet<string> GrantTypes { get; }
 
     /// <summary>
-    /// Handles the token request for the specified <see cref="ITokenRequest"/> by returning the appropriate HTTP response.
+    /// Handles the token request for the specified <see cref="ITokenRequest"/> by returning the appropriate HTTP
+    /// response.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that represents the client application.</param>
@@ -37,7 +37,8 @@ public interface ITokenGrantHandler
     /// <param name="proofOfPossessionBinding">The <see cref="ProofOfPossessionBinding"/> evaluated for the request,
     /// governing the issued access token's <c>token_type</c> and <c>cnf</c> confirmation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="IOpenIdResponse"/>.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="IOpenIdResponse"/>.</returns>
     ValueTask<IOpenIdResponse> HandleAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

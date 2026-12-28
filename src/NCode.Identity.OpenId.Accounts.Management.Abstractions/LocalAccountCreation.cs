@@ -29,8 +29,8 @@ public sealed class LocalAccountCreation
     public PersistedLocalAccount? Account { get; init; }
 
     /// <summary>
-    /// Gets the <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when the
-    /// account is staged.
+    /// Gets the <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when the account
+    /// is staged.
     /// </summary>
     public ManagementError? Error { get; init; }
 

@@ -10,8 +10,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Discovery.Handlers;
 
 /// <summary>
-/// Contributes the <c>scopes_supported</c> discovery metadata, derived from the scopes defined on the tenant's
-/// enabled resource servers.
+/// Contributes the <c>scopes_supported</c> discovery metadata, derived from the scopes defined on the tenant's enabled
+/// resource servers.
 /// </summary>
 internal class DefaultDiscoverScopesHandler(
     IStoreManagerFactory storeManagerFactory,

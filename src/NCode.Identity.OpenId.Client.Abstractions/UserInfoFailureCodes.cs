@@ -16,14 +16,14 @@ namespace NCode.Identity.OpenId.Client;
 public static class UserInfoFailureCodes
 {
     /// <summary>
-    /// The response is about another subject than the ID token (OpenID Connect Core 1.0 §5.3.2), so its claims must
-    /// not be used.
+    /// The response is about another subject than the ID token (OpenID Connect Core 1.0 §5.3.2), so its claims must not
+    /// be used.
     /// </summary>
     public const string SubjectMismatch = TokenValidationFailureCodes.SubjectMismatch;
 
     /// <summary>
-    /// The response's <c>iss</c> member names another issuer than the provider's, so its claims would be attributed
-    /// to that issuer.
+    /// The response's <c>iss</c> member names another issuer than the provider's, so its claims would be attributed to
+    /// that issuer.
     /// </summary>
     public const string InvalidIssuer = TokenValidationFailureCodes.InvalidIssuer;
 
@@ -34,7 +34,8 @@ public static class UserInfoFailureCodes
 
     /// <summary>
     /// The response is not in the format the client registered: a JWT (<c>application/jwt</c>) when the client
-    /// registered no UserInfo signing, or JSON when it did (<see cref="ClientRegistration.UserInfoSigningAlgorithms"/>).
+    /// registered no UserInfo signing, or JSON when it did
+    /// (<see cref="ClientRegistration.UserInfoSigningAlgorithms"/>).
     /// </summary>
     public const string UnsupportedResponse = "unsupported_response";
 }

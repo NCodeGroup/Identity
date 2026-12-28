@@ -111,8 +111,8 @@ internal static class BffRequestGuard
 
     /// <summary>
     /// Checks a request to a BFF hub: the Fetch Metadata check applies, and an <c>Origin</c> header, when sent, must be
-    /// the frontend's public origin or a trusted origin because a browser <c>WebSocket</c> cannot send the
-    /// anti-forgery header.
+    /// the frontend's public origin or a trusted origin because a browser <c>WebSocket</c> cannot send the anti-forgery
+    /// header.
     /// </summary>
     /// <param name="request">The request to check.</param>
     /// <param name="publicOrigin">The public origin of the request's frontend.</param>

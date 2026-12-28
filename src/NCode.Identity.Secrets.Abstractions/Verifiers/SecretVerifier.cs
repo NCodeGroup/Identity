@@ -27,16 +27,16 @@ public abstract class SecretVerifier : IDisposable
     public string? KeyId => Metadata.KeyId;
 
     /// <summary>
-    /// Gets the name of the scheme the verifier was made with. See <see cref="SecretVerifierSchemes"/> for the
-    /// schemes the family makes.
+    /// Gets the name of the scheme the verifier was made with. See <see cref="SecretVerifierSchemes"/> for the schemes
+    /// the family makes.
     /// </summary>
     public abstract string Scheme { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the verifier carries a work factor, such as a password hash's iterations, so that
-    /// a verification costs far more than the request that presents the secret. Such a verification waits for its turn,
-    /// and a caller compares a presented secret with every verifier that has no work factor before it tries one that
-    /// does.
+    /// Gets a value indicating whether the verifier carries a work factor, such as a password hash's iterations, so
+    /// that a verification costs far more than the request that presents the secret. Such a verification waits for its
+    /// turn, and a caller compares a presented secret with every verifier that has no work factor before it tries one
+    /// that does.
     /// </summary>
     public abstract bool HasWorkFactor { get; }
 
@@ -46,7 +46,8 @@ public abstract class SecretVerifier : IDisposable
     /// computes, so the costly verifications that run at once stay bounded, and answers
     /// <see cref="SecretVerificationResult.Unavailable"/> without comparing when no turn comes soon enough.
     /// </summary>
-    /// <param name="secret">The octets of the presented secret, such as the UTF-8 bytes of a <c>client_secret</c>.</param>
+    /// <param name="secret">The octets of the presented secret, such as the UTF-8 bytes of a
+    /// <c>client_secret</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation, including the wait for its turn.</param>
     /// <returns>A <see cref="ValueTask{TResult}"/> that represents the asynchronous operation, containing

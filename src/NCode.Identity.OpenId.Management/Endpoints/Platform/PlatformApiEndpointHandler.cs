@@ -246,8 +246,8 @@ internal class PlatformApiEndpointHandler(
     )
     {
         // The settings are resolved only after authorization, so a caller who may not read them learns nothing about a
-        // document that cannot be honored, and the stored document's token is not the effective view's.
-        // The authorization is against the persisted settings, like the raw settings read. See ADR-1245.
+        // document that cannot be honored, and the stored document's token is not the effective view's. The
+        // authorization is against the persisted settings, like the raw settings read. See ADR-1245.
         var platformNode = GetPlatformNode(httpContext);
         return await ProcessGetAsync(
             httpContext,
@@ -477,7 +477,9 @@ internal class PlatformApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="request">The JSON Patch document to apply to the settings.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The platform's settings were updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the settings, the patched settings are not valid, or the patched settings leave a client with a value they do not permit.</response>
@@ -513,9 +515,9 @@ internal class PlatformApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        // Enforce the optimistic-concurrency precondition supplied by the caller. Without this check the
-        // row we just loaded would always pass the store's concurrency comparison, silently overwriting
-        // any changes made between the caller's read and this write (lost update).
+        // Enforce the optimistic-concurrency precondition supplied by the caller. Without this check the row we just
+        // loaded would always pass the store's concurrency comparison, silently overwriting any changes made between
+        // the caller's read and this write (lost update).
         if (
             ManagementEntityTags.GetIfMatchErrorOrDefault(
                 ifMatch,
@@ -651,7 +653,8 @@ internal class PlatformApiEndpointHandler(
     /// </summary>
     /// <param name="replacedSettings">The platform's committed settings document.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The platform's effective settings, or <see langword="null"/> when the document cannot be honored.</returns>
+    /// <returns>The platform's effective settings, or <see langword="null"/> when the document cannot be
+    /// honored.</returns>
     // See ADR-1245.
     private async ValueTask<IReadOnlySettingCollection?> ResolveReplacedPlatformSettingsOrDefaultAsync(
         JsonElement replacedSettings,
@@ -689,7 +692,8 @@ internal class PlatformApiEndpointHandler(
     /// <param name="currentPlatformSettings">The platform's effective settings with its current settings
     /// document.</param>
     /// <param name="newPlatformSettings">The platform's effective settings with its new settings document.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the teams, tenants and clients.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the teams, tenants and
+    /// clients.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="SettingError"/> instances, keyed by the platform setting that does not permit each
     /// value, or an empty list.</returns>
@@ -756,8 +760,8 @@ internal class PlatformApiEndpointHandler(
 
     // Announces a committed change to the platform's settings document, so every handler of the change (the default one
     // reads the document again on every replica, ADR-1412, and each team's reconciliation then seeds the tenants and
-    // checks the clients) runs after the write. The mediator is request-scoped, so it is resolved from the
-    // request's services.
+    // checks the clients) runs after the write. The mediator is request-scoped, so it is resolved from the request's
+    // services.
     private static ValueTask NotifyPlatformSettingsChangedAsync(
         HttpContext httpContext,
         JsonElement previousSettings,

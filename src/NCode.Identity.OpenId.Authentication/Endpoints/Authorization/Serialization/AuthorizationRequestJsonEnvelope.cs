@@ -6,8 +6,8 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Serialization;
 
 /// <summary>
-/// Contains the properties for serializing and deserializing <see cref="IAuthorizationRequest"/> instances
-/// to and from JSON.
+/// Contains the properties for serializing and deserializing <see cref="IAuthorizationRequest"/> instances to and from
+/// JSON.
 /// </summary>
 public readonly record struct AuthorizationRequestJsonEnvelope
 {
@@ -17,8 +17,8 @@ public readonly record struct AuthorizationRequestJsonEnvelope
     public required bool IsContinuation { get; init; }
 
     /// <summary>
-    /// Gets the consent-narrowed subset of the requested scopes, or <see langword="null"/> when no consent
-    /// narrowing has been applied.
+    /// Gets the consent-narrowed subset of the requested scopes, or <see langword="null"/> when no consent narrowing
+    /// has been applied.
     /// </summary>
     public IReadOnlyList<string>? GrantedScopes { get; init; }
 

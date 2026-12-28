@@ -33,15 +33,15 @@ public readonly record struct PersistedGrant<TPayload>
     public required string? SubjectId { get; init; }
 
     /// <summary>
-    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant
-    /// not tied to a session. Logout revokes a session's grants by this value.
+    /// Gets the opaque <c>sid</c> of the end-user session this grant was issued under, or <c>null</c> for a grant not
+    /// tied to a session. Logout revokes a session's grants by this value.
     /// </summary>
     public required string? SessionId { get; init; }
 
     /// <summary>
     /// Gets the opaque identifier shared by every refresh token in a single rotation family (the chain of tokens
-    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token
-    /// lineage. Refresh-token reuse detection revokes the whole family by this value.
+    /// descended from one authorization grant), or <c>null</c> for a grant that is not part of a refresh-token lineage.
+    /// Refresh-token reuse detection revokes the whole family by this value.
     /// </summary>
     public string? RefreshTokenLineageId { get; init; }
 

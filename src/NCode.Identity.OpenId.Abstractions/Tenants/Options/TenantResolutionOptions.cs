@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Contains the options used to configure how the ambient tenant is resolved from an HTTP request. This is the
-/// shared, low-level tenant-selection configuration consumed by both the OpenID runtime and the management API.
+/// Contains the options used to configure how the ambient tenant is resolved from an HTTP request. This is the shared,
+/// low-level tenant-selection configuration consumed by both the OpenID runtime and the management API.
 /// </summary>
 [PublicAPI]
 public sealed class TenantResolutionOptions
@@ -19,9 +19,9 @@ public sealed class TenantResolutionOptions
     public const string TenantIdPlaceholder = "{tenantId}";
 
     /// <summary>
-    /// Gets or sets the strategy code that selects the tenant-resolution strategy.
-    /// This value is used to find the corresponding <see cref="ITenantStrategy"/>.
-    /// The default value is <see cref="OpenIdConstants.TenantStrategyCodes.StaticSingle"/>.
+    /// Gets or sets the strategy code that selects the tenant-resolution strategy. This value is used to find the
+    /// corresponding <see cref="ITenantStrategy"/>. The default value is
+    /// <see cref="OpenIdConstants.TenantStrategyCodes.StaticSingle"/>.
     /// </summary>
     public string StrategyCode { get; set; } = OpenIdConstants.TenantStrategyCodes.StaticSingle;
 

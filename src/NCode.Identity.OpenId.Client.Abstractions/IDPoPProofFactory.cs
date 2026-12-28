@@ -6,7 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Client;
 
 /// <summary>
-/// Creates DPoP proofs (RFC 9449 §7) for requests that a caller sends to a resource server with a DPoP-bound access token.
+/// Creates DPoP proofs (RFC 9449 §7) for requests that a caller sends to a resource server with a DPoP-bound access
+/// token.
 /// </summary>
 [PublicAPI]
 public interface IDPoPProofFactory
@@ -46,7 +47,8 @@ public interface IDPoPProofFactory
     /// not a nonce keeps nothing.
     /// </summary>
     /// <param name="registration">The client the server answered.</param>
-    /// <param name="requestUri">The absolute <c>http</c> or <c>https</c> URI of the request that the server answered.</param>
+    /// <param name="requestUri">The absolute <c>http</c> or <c>https</c> URI of the request that the server
+    /// answered.</param>
     /// <param name="response">The server's response.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="requestUri"/> is not an absolute <c>http</c> or <c>https</c> URI.

@@ -7,8 +7,9 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Capabilities;
 
 /// <summary>
-/// Describes an inclusive range of legal key sizes, in bits, mirroring <see cref="System.Security.Cryptography.KeySizes"/>.
-/// A <see cref="SkipBits"/> of <c>0</c> denotes a single fixed size equal to <see cref="MinBits"/>.
+/// Describes an inclusive range of legal key sizes, in bits, mirroring
+/// <see cref="System.Security.Cryptography.KeySizes"/>. A <see cref="SkipBits"/> of <c>0</c> denotes a single fixed
+/// size equal to <see cref="MinBits"/>.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

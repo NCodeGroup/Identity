@@ -24,11 +24,12 @@ public class ParameterCollection : IParameterCollection
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ParameterCollection"/> class and collection of <see cref="IParameter"/> values.
+    /// Initializes a new instance of the <see cref="ParameterCollection"/> class and collection of
+    /// <see cref="IParameter"/> values.
     /// </summary>
     /// <param name="parameters">The collection of <see cref="IParameter"/> values.</param>
-    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned; otherwise,
-    /// <c>false</c>. The default value is <c>false</c>.</param>
+    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned;
+    /// otherwise, <c>false</c>. The default value is <c>false</c>.</param>
     public ParameterCollection(IEnumerable<IParameter> parameters, bool cloneParameters)
     {
         Store = parameters.ToDictionary(

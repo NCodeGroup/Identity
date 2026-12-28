@@ -48,8 +48,8 @@ public sealed class FederatedPrincipalEntity : ISupportTenantEntity, ISupportCon
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -58,8 +58,8 @@ public sealed class FederatedPrincipalEntity : ISupportTenantEntity, ISupportCon
     //
 
     /// <summary>
-    /// Gets or sets the principal's owner-updatable profile metadata as a free-form JSON object, defaulting to an
-    /// empty object <c>{}</c>; converted to a string column by the shared JsonElement value converter.
+    /// Gets or sets the principal's owner-updatable profile metadata as a free-form JSON object, defaulting to an empty
+    /// object <c>{}</c>; converted to a string column by the shared JsonElement value converter.
     /// </summary>
     public required JsonElement ProfileMetadataJson { get; set; }
 

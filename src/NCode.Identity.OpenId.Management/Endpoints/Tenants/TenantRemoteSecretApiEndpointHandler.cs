@@ -31,8 +31,8 @@ POST api/tenants/{tenantId}/secrets/remote/import
 */
 
 /// <summary>
-/// Provides the API endpoints that manage the signing and encryption keys a tenant holds in the key management
-/// service of a registered remote key provider. The private half of such a key never leaves the service.
+/// Provides the API endpoints that manage the signing and encryption keys a tenant holds in the key management service
+/// of a registered remote key provider. The private half of such a key never leaves the service.
 /// </summary>
 // See ADR-1476.
 // See ADR-1471.
@@ -222,7 +222,8 @@ internal class TenantRemoteSecretApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
-    /// <param name="request">The <see cref="ImportRemoteSecretRequest"/> naming the key, its type, size, curve and algorithm.</param>
+    /// <param name="request">The <see cref="ImportRemoteSecretRequest"/> naming the key, its type, size, curve and
+    /// algorithm.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="201">The bound secret.</response>
     /// <response code="400">The request is not coherent, the provider refuses the key, its public half is not a key of the request's type, size and curve, or the key does not prove it holds the private half.</response>

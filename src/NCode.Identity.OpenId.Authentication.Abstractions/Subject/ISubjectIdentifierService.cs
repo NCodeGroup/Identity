@@ -20,11 +20,12 @@ namespace NCode.Identity.OpenId.Authentication.Subject;
 /// The pairwise derivation is deterministic, so the same <c>(client sector, principal)</c> pair always yields the same
 /// pseudonym without any persisted mapping.
 /// <para>
-/// This is the <em>outbound</em> counterpart to <see cref="OpenIdContext.GetSubjectId(System.Security.Claims.ClaimsPrincipal)"/>:
-/// that seam <em>extracts</em> the stable principal identifier from an inbound <c>ClaimsPrincipal</c>, whereas this
-/// seam <em>projects</em> that stable identifier to the value a specific client observes. Reading a pairwise token
-/// back through the extraction seam deliberately returns the pseudonym as-is (the derivation is one-way), so the two
-/// seams are not inverses and neither delegates to the other.
+/// This is the <em>outbound</em> counterpart to
+/// <see cref="OpenIdContext.GetSubjectId(System.Security.Claims.ClaimsPrincipal)"/>: that seam <em>extracts</em> the
+/// stable principal identifier from an inbound <c>ClaimsPrincipal</c>, whereas this seam <em>projects</em> that stable
+/// identifier to the value a specific client observes. Reading a pairwise token back through the extraction seam
+/// deliberately returns the pseudonym as-is (the derivation is one-way), so the two seams are not inverses and neither
+/// delegates to the other.
 /// </para>
 /// </remarks>
 [PublicAPI]

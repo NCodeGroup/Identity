@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Converters;
 
 /// <summary>
-/// Provides an implementation of <see cref="ValueConverter"/> that converts <see cref="JsonElement"/> to a JSON string and back.
-/// This is useful for storing JSON data in a database column as a string.
+/// Provides an implementation of <see cref="ValueConverter"/> that converts <see cref="JsonElement"/> to a JSON string
+/// and back. This is useful for storing JSON data in a database column as a string.
 /// </summary>
 internal class JsonElementConverter : ValueConverter<JsonElement, string>
 {

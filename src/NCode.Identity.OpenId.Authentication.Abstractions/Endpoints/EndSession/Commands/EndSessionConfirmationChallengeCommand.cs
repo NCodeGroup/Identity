@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 /// <summary>
 /// Represents a mediator command to ask the end-user to confirm an RP-Initiated Logout parked at
 /// <see cref="ContinueUrl"/>. The default handler renders a minimal page whose form posts to the continue URL, an
-/// interactive surface redirects to its own confirmation page, and a handler that leaves the command unhandled lets
-/// the logout proceed without confirmation.
+/// interactive surface redirects to its own confirmation page, and a handler that leaves the command unhandled lets the
+/// logout proceed without confirmation.
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
 /// <param name="Request">The <see cref="IEndSessionRequest"/> that requires confirmation.</param>

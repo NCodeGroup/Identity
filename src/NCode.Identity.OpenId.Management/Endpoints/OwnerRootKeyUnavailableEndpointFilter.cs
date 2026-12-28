@@ -14,10 +14,10 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Management.Endpoints;
 
 /// <summary>
-/// An endpoint filter that is installed once on the management route group. A request that needs the encryption keys
-/// of a tenant whose root key is unavailable is answered <c>503 Service Unavailable</c> with a <c>Retry-After</c> of the
-/// retry interval and the same wait in the problem's <c>retryAfterSeconds</c>, because the tenant's data cannot be
-/// read until the key is restored and validated again.
+/// An endpoint filter that is installed once on the management route group. A request that needs the encryption keys of
+/// a tenant whose root key is unavailable is answered <c>503 Service Unavailable</c> with a <c>Retry-After</c> of the
+/// retry interval and the same wait in the problem's <c>retryAfterSeconds</c>, because the tenant's data cannot be read
+/// until the key is restored and validated again.
 /// </summary>
 // See ADR-1414.
 internal sealed class OwnerRootKeyUnavailableEndpointFilter(

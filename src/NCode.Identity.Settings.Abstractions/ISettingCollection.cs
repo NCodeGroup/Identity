@@ -33,8 +33,8 @@ public interface ISettingCollection : IReadOnlySettingCollection
     /// </summary>
     /// <param name="key">The key of the strongly typed setting to remove.</param>
     /// <typeparam name="TValue">The type of the setting's value.</typeparam>
-    /// <returns><c>true</c> if the setting is successfully found and removed; otherwise, <c>false</c>.
-    /// The method returns <c>false</c> if <paramref name="key"/> is not found in the collection.</returns>
+    /// <returns><c>true</c> if the setting is successfully found and removed; otherwise, <c>false</c>. The method
+    /// returns <c>false</c> if <paramref name="key"/> is not found in the collection.</returns>
     bool Remove<TValue>(SettingKey<TValue> key)
         where TValue : notnull;
 }

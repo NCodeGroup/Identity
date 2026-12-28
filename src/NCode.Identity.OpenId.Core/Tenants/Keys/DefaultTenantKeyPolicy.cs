@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// <summary>
 /// Provides the default implementation of <see cref="ITenantKeyPolicy"/>. A configured key names only its algorithm;
 /// the key's use and type follow from the registered algorithm and key types, so any registered asymmetric signature or
-/// key-management algorithm can be provisioned without this policy knowing it. Every described remote key provider
-/// must be able to hold every provisioned key, so a tenant that opts into one is never left without a key.
+/// key-management algorithm can be provisioned without this policy knowing it. Every described remote key provider must
+/// be able to hold every provisioned key, so a tenant that opts into one is never left without a key.
 /// </summary>
 // See ADR-1169 (every tenant is provisioned with persisted keys).
 internal class DefaultTenantKeyPolicy(
@@ -34,8 +34,8 @@ internal class DefaultTenantKeyPolicy(
     // lifetime that reaches past it.
     private const int DefaultRsaKeySizeBits = 3072;
 
-    // RS256 is the algorithm every OpenID provider must support (OpenID Connect Core 1.0 §15.1); PS256 and ES256 are the
-    // modern algorithms the FAPI 2.0 security profile permits. One key per algorithm binds each key to the single
+    // RS256 is the algorithm every OpenID provider must support (OpenID Connect Core 1.0 §15.1); PS256 and ES256 are
+    // the modern algorithms the FAPI 2.0 security profile permits. One key per algorithm binds each key to the single
     // algorithm it is used with (RFC 8725 §3.1).
     private static List<OpenIdTenantKeyOptions> DefaultKeys =>
         [
@@ -53,8 +53,8 @@ internal class DefaultTenantKeyPolicy(
         ];
 
     /// <summary>
-    /// Builds the specification of a key of one of the algorithm's key types: its size, and the curve it is generated on
-    /// when the key type lists curves, as <see cref="AlgorithmCollectionExtensions"/> resolves them.
+    /// Builds the specification of a key of one of the algorithm's key types: its size, and the curve it is generated
+    /// on when the key type lists curves, as <see cref="AlgorithmCollectionExtensions"/> resolves them.
     /// </summary>
     private static bool TryBuildSpecification(
         IAlgorithmCollection collection,
@@ -181,8 +181,8 @@ internal class DefaultTenantKeyPolicy(
         return string.Join("; ", acceptedKeys);
     }
 
-    // The curves a key type accepts, each with its size, or no curve for a key type without curves, which a
-    // configured curve never fits.
+    // The curves a key type accepts, each with its size, or no curve for a key type without curves, which a configured
+    // curve never fits.
     private static string FormatAcceptedCurves(AlgorithmKeyType algorithmKeyType) =>
         algorithmKeyType.Curves.Count > 0 ? FormatCurves(algorithmKeyType) : "no curve";
 
@@ -358,8 +358,8 @@ internal class DefaultTenantKeyPolicy(
         }
 
         // An algorithm may accept several curves, and the specification names the one its key is on: the configured
-        // curve, or the one the configured size or the algorithm selects. A key on another curve the algorithm accepts is
-        // not the key the specification names, so a key on the specification's curve is provisioned.
+        // curve, or the one the configured size or the algorithm selects. A key on another curve the algorithm accepts
+        // is not the key the specification names, so a key on the specification's curve is provisioned.
         if (
             specification.Curve is not null
             && !string.Equals(
@@ -385,9 +385,8 @@ internal class DefaultTenantKeyPolicy(
     }
 
     // A tenant that opts into a provider has every provisioned key held there, so a provider without a row for one of
-    // them, or whose row holds the key for another use, stops the host instead of leaving the tenant's seed or
-    // rollover without that key (ADR-1471). A provider that creates no keys never holds a provisioned key,
-    // so it is not checked.
+    // them, or whose row holds the key for another use, stops the host instead of leaving the tenant's seed or rollover
+    // without that key (ADR-1471). A provider that creates no keys never holds a provisioned key, so it is not checked.
     private void AddUnsupportedProviderErrors(
         List<TenantKeySpecification> specifications,
         List<string> errors
@@ -543,8 +542,8 @@ internal class DefaultTenantKeyPolicy(
             }
         }
 
-        // No key type accepts the configured curve or size, so the error lists what every provisionable key type of
-        // the algorithm accepts.
+        // No key type accepts the configured curve or size, so the error lists what every provisionable key type of the
+        // algorithm accepts.
         error = FormatConfiguredKeyError(algorithmCode, key, asymmetricKeyTypes);
         return false;
     }

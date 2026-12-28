@@ -16,8 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// anchors are trusted, never the machine's certificate store, and missing issuers are never downloaded. The platform
 /// engine never fetches anything: when revocation is checked, every certificate below the trust anchor is checked
 /// through the revocation checker, which retrieves revocation data through the server's outbound-request guard. A
-/// certificate whose revocation status cannot be determined fails the chain unless the client's revocation mode is
-/// the soft-fail mode; a revoked certificate always fails it.
+/// certificate whose revocation status cannot be determined fails the chain unless the client's revocation mode is the
+/// soft-fail mode; a revoked certificate always fails it.
 /// </summary>
 // See ADR-1173.
 internal sealed class DefaultClientCertificateChainValidator(
@@ -63,8 +63,8 @@ internal sealed class DefaultClientCertificateChainValidator(
             ? configuredMode
             : OpenIdConstants.ClientCertificateRevocationMode.Online;
 
-        // The soft-fail mode accepts a certificate whose revocation status cannot be determined; it never accepts
-        // one that is revoked. See ADR-1400.
+        // The soft-fail mode accepts a certificate whose revocation status cannot be determined; it never accepts one
+        // that is revoked. See ADR-1400.
         var acceptsUnknownStatus = string.Equals(
             revocationMode,
             OpenIdConstants.ClientCertificateRevocationMode.OnlineSoftFail,

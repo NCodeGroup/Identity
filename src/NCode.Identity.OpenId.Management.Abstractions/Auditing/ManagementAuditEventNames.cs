@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Management.Auditing;
 /// </summary>
 /// <remarks>
 /// This is the set of names the management API emits today, not a closed list: an extension names its own audit events
-/// without editing this class. The names of resource-change events are built from
-/// <see cref="ManagementResourceTypes"/> and the change type.
+/// without editing this class. The names of resource-change events are built from <see cref="ManagementResourceTypes"/>
+/// and the change type.
 /// </remarks>
 [PublicAPI]
 public static class ManagementAuditEventNames

@@ -39,7 +39,8 @@ public interface IKeyWrapper
     /// the wrapped key can only be unwrapped with the same context.
     /// </param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The wrapped key together with the name of this wrapper and the identifier of the key encryption key.</returns>
+    /// <returns>The wrapped key together with the name of this wrapper and the identifier of the key encryption
+    /// key.</returns>
     ValueTask<WrappedKey> WrapAsync(
         ReadOnlyMemory<byte> key,
         ReadOnlyMemory<byte> context,
@@ -48,8 +49,8 @@ public interface IKeyWrapper
 
     /// <summary>
     /// Unwraps a key that was wrapped by <see cref="WrapAsync"/> and writes it to a writer that the caller provides.
-    /// The wrapper advances <paramref name="destination"/> by the length of the key. The caller cannot know that
-    /// length in advance, so it should pass a sensitive writer, such as one from
+    /// The wrapper advances <paramref name="destination"/> by the length of the key. The caller cannot know that length
+    /// in advance, so it should pass a sensitive writer, such as one from
     /// <c>BufferFactory.CreatePooledBufferWriter(isSensitive: true, …)</c>, and is responsible for zeroing it when the
     /// key is no longer needed.
     /// </summary>

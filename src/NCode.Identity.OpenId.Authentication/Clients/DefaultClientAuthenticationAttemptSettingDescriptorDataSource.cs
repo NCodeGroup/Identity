@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 /// <summary>
 /// Provides an additive <see cref="SettingDescriptor"/> data source for the limits on failed client authentications,
 /// composed with the base descriptor catalog from the core slice: the failures one remote address may make for one
-/// <c>client_id</c> and for every <c>client_id</c>, and the window they are counted in. Every setting applies to tenants,
-/// has a default, so the limits hold unless a tenant changes them, and is not advertised.
+/// <c>client_id</c> and for every <c>client_id</c>, and the window they are counted in. Every setting applies to
+/// tenants, has a default, so the limits hold unless a tenant changes them, and is not advertised.
 /// </summary>
 // See ADR-1399.
 internal sealed class DefaultClientAuthenticationAttemptSettingDescriptorDataSource

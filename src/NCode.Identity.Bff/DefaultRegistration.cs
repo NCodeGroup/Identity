@@ -39,7 +39,8 @@ namespace NCode.Identity.Bff;
 [PublicAPI]
 public static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> to configure services for <see cref="OpenIdClientLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> to configure services for
+    /// <see cref="OpenIdClientLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdClientLibrary> builder)
     {
         /// <summary>
@@ -191,7 +192,8 @@ public static class DefaultRegistration
                         AutomaticDecompression = DecompressionMethods.None,
                         ConnectTimeout = TimeSpan.FromSeconds(15),
                         EnableMultipleHttp2Connections = true,
-                        // Replaces the trace headers that the browser sent with the BFF's own, rather than adding a second set.
+                        // Replaces the trace headers that the browser sent with the BFF's own, rather than adding a
+                        // second set.
                         ActivityHeadersPropagator = new ReverseProxyPropagator(
                             DistributedContextPropagator.Current
                         ),

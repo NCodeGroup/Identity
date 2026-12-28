@@ -16,7 +16,8 @@ using NCode.Identity.Registration.AspNetCore;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="IContinueProvider"/> abstraction for handling authorization continuations.
+/// Provides a default implementation of the <see cref="IContinueProvider"/> abstraction for handling authorization
+/// continuations.
 /// </summary>
 internal class DefaultAuthorizationContinueProvider(
     IOpenIdClientResolver clientResolver,
@@ -101,9 +102,9 @@ internal class DefaultAuthorizationContinueProvider(
         return ReadOnlyEndpointDisposition.Handled(result);
     }
 
-    // The consumed-once continuation grant is itself the authorization proof (the original request already
-    // identified and validated the client), and the credential-less resumption request carries nothing to
-    // authenticate. Resolve the client the continuation captured rather than re-authenticating it.
+    // The consumed-once continuation grant is itself the authorization proof (the original request already identified
+    // and validated the client), and the credential-less resumption request carries nothing to authenticate. Resolve
+    // the client the continuation captured rather than re-authenticating it.
     private async ValueTask<(
         IAuthorizationRequest AuthorizationRequest,
         OpenIdClient? OpenIdClient

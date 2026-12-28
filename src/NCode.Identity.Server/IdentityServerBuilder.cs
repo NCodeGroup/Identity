@@ -121,8 +121,8 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
             IdentityServerApiReferenceOptionsValidator
         >();
 
-        // The OpenAPI document describes this server's own endpoints, so the composition root owns its
-        // registration and grouping rather than leaving each host to re-wire it.
+        // The OpenAPI document describes this server's own endpoints, so the composition root owns its registration and
+        // grouping rather than leaving each host to re-wire it.
         serviceCollection.AddOpenApi(options =>
         {
             options.AddDocumentTransformer<TagGroupsDocumentTransformer>();

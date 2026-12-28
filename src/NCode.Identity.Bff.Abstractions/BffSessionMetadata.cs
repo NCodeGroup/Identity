@@ -8,8 +8,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// The plaintext metadata of a <c>Backend for Frontend (BFF)</c> session. It holds what the store needs to expire
-/// and index the session, and never a token, a claim or a secret.
+/// The plaintext metadata of a <c>Backend for Frontend (BFF)</c> session. It holds what the store needs to expire and
+/// index the session, and never a token, a claim or a secret.
 /// </summary>
 [PublicAPI]
 public sealed class BffSessionMetadata

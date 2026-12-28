@@ -26,7 +26,8 @@ public interface ISettingSerializer
     /// document yields no settings, and a <c>null</c> setting value yields the setting's registered default.
     /// </summary>
     /// <param name="settingsJson">The JSON to deserialize into <see cref="Setting"/> instances.</param>
-    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settingsJson"/> is.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settingsJson"/>
+    /// is.</param>
     /// <param name="jsonOptions">The <see cref="JsonSerializerOptions"/> to use for deserialization.</param>
     /// <returns>The collection of <see cref="Setting"/> instances.</returns>
     /// <exception cref="JsonException">The document is not a JSON object, or it contains a setting that
@@ -41,14 +42,15 @@ public interface ISettingSerializer
     /// <summary>
     /// Validates a scope's settings document against the registered setting descriptors, reporting every setting that
     /// <see cref="DeserializeSettings"/> would reject: a name with no registered descriptor, a setting that does not
-    /// apply within the scope, a value that does not conform to the descriptor's type, a <c>null</c>
-    /// value for a setting with no default, or a value outside the setting's domain.
+    /// apply within the scope, a value that does not conform to the descriptor's type, a <c>null</c> value for a
+    /// setting with no default, or a value outside the setting's domain.
     /// </summary>
     /// <param name="settingsJson">The JSON settings document to validate.</param>
-    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settingsJson"/> is.</param>
+    /// <param name="scopeName">The name of the registered scope whose settings document <paramref name="settingsJson"/>
+    /// is.</param>
     /// <param name="jsonOptions">The <see cref="JsonSerializerOptions"/> to use for deserialization.</param>
-    /// <returns>The <see cref="SettingError"/> instances describing each problem, or an empty list when the document
-    /// is valid.</returns>
+    /// <returns>The <see cref="SettingError"/> instances describing each problem, or an empty list when the document is
+    /// valid.</returns>
     /// <exception cref="ArgumentException"><paramref name="scopeName"/> is not a registered scope.</exception>
     IReadOnlyList<SettingError> ValidateSettings(
         JsonElement settingsJson,
@@ -58,9 +60,9 @@ public interface ISettingSerializer
 
     /// <summary>
     /// Names the limits (<see cref="SettingDescriptor.IsLimit"/>) whose values differ between a scope's settings
-    /// document and the document that replaces it: a limit one document carries and the other does not, or carries
-    /// with a different JSON value. A <c>null</c>, undefined or non-object document carries no settings, and a name
-    /// with no registered descriptor is no limit.
+    /// document and the document that replaces it: a limit one document carries and the other does not, or carries with
+    /// a different JSON value. A <c>null</c>, undefined or non-object document carries no settings, and a name with no
+    /// registered descriptor is no limit.
     /// </summary>
     /// <param name="currentJson">The JSON settings document in force.</param>
     /// <param name="newJson">The JSON settings document that replaces <paramref name="currentJson"/>.</param>

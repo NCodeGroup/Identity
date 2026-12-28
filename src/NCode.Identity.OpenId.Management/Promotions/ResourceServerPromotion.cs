@@ -19,8 +19,8 @@ internal sealed class ResourceServerPromotion
     public required TenantConfigurationResourceServer Source { get; init; }
 
     /// <summary>
-    /// Gets the resource server of the target tenant that has the source's audience identifier, or <c>null</c> when
-    /// the promotion creates it.
+    /// Gets the resource server of the target tenant that has the source's audience identifier, or <c>null</c> when the
+    /// promotion creates it.
     /// </summary>
     public required PersistedResourceServer? Target { get; init; }
 

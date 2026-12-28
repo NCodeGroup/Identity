@@ -14,10 +14,10 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// working baseline on its own: when the single-page bundle is present the form is injected into its <c>#root</c>
 /// element and the SPA replaces it on mount (progressive enhancement); when the bundle is absent the form is served
 /// standalone. This is what makes the interactive surface driveable by clients that do not execute JavaScript —
-/// assistive technology, hardened browsers, and the OpenID conformance suite's headless browser. Every page is
-/// written into an <see cref="InteractivePageFrame"/> and rendered in its <see cref="InteractiveLocale"/>: its text
-/// comes from the locale's messages, its <c>html</c> element carries the locale's language tag, and its form carries
-/// the tag as <c>ui_locales</c> so a page the surface redirects back to renders in the same locale.
+/// assistive technology, hardened browsers, and the OpenID conformance suite's headless browser. Every page is written
+/// into an <see cref="InteractivePageFrame"/> and rendered in its <see cref="InteractiveLocale"/>: its text comes from
+/// the locale's messages, its <c>html</c> element carries the locale's language tag, and its form carries the tag as
+/// <c>ui_locales</c> so a page the surface redirects back to renders in the same locale.
 /// </summary>
 // Each page is written segment by segment into an IBufferWriter<char> — the bundle's head, the page's markup, and the
 // bundle's tail — so neither the form nor the combined document is ever composed as a string. See ADR-1402 for the
@@ -30,8 +30,8 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string ReturnUrlFieldName = "ReturnUrl";
 
     /// <summary>
-    /// The name of the form field and the query parameter that carry the language tag of the locale a page rendered
-    /// in, the same name as the authorization request's parameter.
+    /// The name of the form field and the query parameter that carry the language tag of the locale a page rendered in,
+    /// the same name as the authorization request's parameter.
     /// </summary>
     public const string UiLocalesFieldName = OpenIdProtocol.Parameters.UiLocales;
 
@@ -467,8 +467,8 @@ internal static class InteractiveAuthenticationPageRenderer
     /// bundle's document with its base set to the surface beneath the tenant and its mount point left empty.
     /// </summary>
     /// <param name="writer">The buffer the page is written to.</param>
-    /// <param name="frame">The document the page is written into, whose <see cref="InteractivePageFrame.Shell"/> is
-    /// the bundle's split <c>index.html</c>.</param>
+    /// <param name="frame">The document the page is written into, whose <see cref="InteractivePageFrame.Shell"/> is the
+    /// bundle's split <c>index.html</c>.</param>
     /// <exception cref="ArgumentException">The frame has no bundle.</exception>
     public static void RenderBundlePage(IBufferWriter<char> writer, InteractivePageFrame frame)
     {
@@ -583,8 +583,8 @@ internal static class InteractiveAuthenticationPageRenderer
                 + ConnectionFieldName
                 + "\">"
         );
-        // With none preselected, a selected blank option asks for a choice, so a page without JavaScript never posts
-        // a connection the end user did not pick.
+        // With none preselected, a selected blank option asks for a choice, so a page without JavaScript never posts a
+        // connection the end user did not pick.
         if (string.IsNullOrEmpty(form.SelectedConnection))
         {
             Write(writer, "<option value=\"\" selected></option>");

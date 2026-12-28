@@ -38,8 +38,8 @@ public readonly record struct AuthorizeDisposition(
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AuthorizeDisposition"/> class
-    /// that contains an <see cref="IOpenIdError"/> to be returned to the user-agent.
+    /// Initializes a new instance of the <see cref="AuthorizeDisposition"/> class that contains an
+    /// <see cref="IOpenIdError"/> to be returned to the user-agent.
     /// </summary>
     /// <param name="error">The <see cref="IOpenIdError"/> to be returned to the user-agent.</param>
     public AuthorizeDisposition(IOpenIdError error)

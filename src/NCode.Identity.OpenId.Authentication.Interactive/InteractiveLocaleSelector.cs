@@ -10,15 +10,15 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// Selects the locale a page of the interactive surface renders in. The end-user's preferences are the request's
-/// <c>ui_locales</c> (the authorization request's, carried on the redirect to the surface and on its forms) followed
-/// by the user agent's <c>Accept-Language</c>, and the tenant's effective settings bound the choice through the
-/// registered <see cref="IUiLocaleCatalog"/>. It also writes the <c>ui_locales</c> query a redirect to a page of the
-/// surface carries.
+/// <c>ui_locales</c> (the authorization request's, carried on the redirect to the surface and on its forms) followed by
+/// the user agent's <c>Accept-Language</c>, and the tenant's effective settings bound the choice through the registered
+/// <see cref="IUiLocaleCatalog"/>. It also writes the <c>ui_locales</c> query a redirect to a page of the surface
+/// carries.
 /// </summary>
 /// <remarks>
 /// Every registered UI locale must be an <see cref="InteractiveLocale"/>, since the surface renders every locale the
-/// catalog can select: the surface's options validation stops the host as it starts when one carries no messages,
-/// and the selector refuses such a catalog when it is composed, so no page renders in the wrong language.
+/// catalog can select: the surface's options validation stops the host as it starts when one carries no messages, and
+/// the selector refuses such a catalog when it is composed, so no page renders in the wrong language.
 /// </remarks>
 // See ADR-1402.
 internal sealed class InteractiveLocaleSelector
@@ -48,8 +48,8 @@ internal sealed class InteractiveLocaleSelector
     }
 
     /// <summary>
-    /// Appends the <c>ui_locales</c> query that carries <paramref name="languageTag"/> to <paramref name="url"/>,
-    /// which may already have a query. The URL is returned as it is when there is no tag to carry.
+    /// Appends the <c>ui_locales</c> query that carries <paramref name="languageTag"/> to <paramref name="url"/>, which
+    /// may already have a query. The URL is returned as it is when there is no tag to carry.
     /// </summary>
     /// <param name="url">The URL of a page of the surface.</param>
     /// <param name="languageTag">The language tag to carry, or <see langword="null"/>.</param>
@@ -167,8 +167,8 @@ internal sealed class InteractiveLocaleSelector
     }
 
     /// <summary>
-    /// Selects the locale the page of <paramref name="httpContext"/> renders in for the tenant whose effective
-    /// settings are <paramref name="settings"/>, or for no tenant when they are <see langword="null"/>.
+    /// Selects the locale the page of <paramref name="httpContext"/> renders in for the tenant whose effective settings
+    /// are <paramref name="settings"/>, or for no tenant when they are <see langword="null"/>.
     /// </summary>
     /// <param name="httpContext">The request of the page.</param>
     /// <param name="settings">The tenant's effective settings, or <see langword="null"/> when the request resolved no

@@ -6,10 +6,10 @@ using System.Net;
 namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 
 /// <summary>
-/// Provides the shared server-side request forgery (SSRF) network floor for every server-initiated outbound fetch of
-/// a client-supplied URL (for example <c>sector_identifier_uri</c>, <c>jwks_uri</c>, and the JAR <c>request_uri</c>).
-/// An implementation is wired as the <see cref="SocketsHttpHandler.ConnectCallback"/> of the named HTTP client each
-/// fetch uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a
+/// Provides the shared server-side request forgery (SSRF) network floor for every server-initiated outbound fetch of a
+/// client-supplied URL (for example <c>sector_identifier_uri</c>, <c>jwks_uri</c>, and the JAR <c>request_uri</c>). An
+/// implementation is wired as the <see cref="SocketsHttpHandler.ConnectCallback"/> of the named HTTP client each fetch
+/// uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a
 /// resolved IP address and rejected when that address is not a public, globally-routable unicast address.
 /// </summary>
 internal interface IOutboundHttpForgeryGuard

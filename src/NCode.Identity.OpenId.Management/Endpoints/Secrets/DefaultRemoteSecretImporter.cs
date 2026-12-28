@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Secrets;
 /// proves the binding with <see cref="IRemoteKeyProver"/>, so a key that does not hold the private half of the public
 /// half the service returned is never stored. A refusal of the generator or the prover
 /// (<see cref="RemoteKeyRefusedException"/>), a key identifier the provider does not read, a key it refuses, a public
-/// half that does not match the request and a signature or decryption that does not prove the key are a <c>400</c>;
-/// any other failure is logged and is a <c>502</c>.
+/// half that does not match the request and a signature or decryption that does not prove the key are a <c>400</c>; any
+/// other failure is logged and is a <c>502</c>.
 /// </summary>
 // See ADR-1476.
 // See ADR-1471.
@@ -53,7 +53,9 @@ internal class DefaultRemoteSecretImporter(
             var secret = await SecretGenerator.BindRemoteSecretAsync(request, cancellationToken);
             return RemoteSecretImportResult.Bound(secret);
         }
-        // The generator's refusal and a provider's documented refusals, a key identifier it does not read and a key it refuses, are the caller's to fix; any other exception is a failure of the key management service or its client.
+        // The generator's refusal and a provider's documented refusals, a key identifier it does not read and a key it
+        // refuses, are the caller's to fix; any other exception is a failure of the key management service or its
+        // client.
         catch (Exception exception)
             when (exception
                     is RemoteKeyRefusedException

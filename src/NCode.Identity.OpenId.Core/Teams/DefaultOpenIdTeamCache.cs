@@ -12,12 +12,12 @@ using NCode.PropertyBag;
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="IOpenIdTeamCache"/> abstraction that uses <see cref="IMemoryCache"/>
-/// with an absolute lifetime to cache <see cref="OpenIdTeam"/> instances. Each team is cached for at most
-/// <see cref="OpenIdTeamOptions.TeamCacheLifetime"/>, or until <see cref="ClearAsync"/> evicts every cached team.
-/// <see cref="RemoveAsync"/> removes a team and every cached team beneath it, because a team is materialized over its
-/// parent. An index of the cached teams' <see cref="TeamRevision"/> values, and of the revisions of the teams above
-/// them, answers <see cref="GetRevisionsAsync"/> without scanning the cache.
+/// Provides a default implementation of the <see cref="IOpenIdTeamCache"/> abstraction that uses
+/// <see cref="IMemoryCache"/> with an absolute lifetime to cache <see cref="OpenIdTeam"/> instances. Each team is
+/// cached for at most <see cref="OpenIdTeamOptions.TeamCacheLifetime"/>, or until <see cref="ClearAsync"/> evicts every
+/// cached team. <see cref="RemoveAsync"/> removes a team and every cached team beneath it, because a team is
+/// materialized over its parent. An index of the cached teams' <see cref="TeamRevision"/> values, and of the revisions
+/// of the teams above them, answers <see cref="GetRevisionsAsync"/> without scanning the cache.
 /// </summary>
 // See ADR-1411, ADR-1416 and ADR-1426.
 internal class DefaultOpenIdTeamCache(

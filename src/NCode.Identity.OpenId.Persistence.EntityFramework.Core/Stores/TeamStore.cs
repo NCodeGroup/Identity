@@ -50,7 +50,8 @@ internal class TeamStore(
     /// </summary>
     /// <param name="teamEntity">The <see cref="TeamEntity"/> instance to map.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly mapped <see cref="PersistedTeamSettings"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the newly mapped
+    /// <see cref="PersistedTeamSettings"/> instance.</returns>
     protected internal virtual ValueTask<PersistedTeamSettings> MapSettingsAsync(
         TeamEntity teamEntity,
         CancellationToken cancellationToken
@@ -203,8 +204,8 @@ internal class TeamStore(
         CancellationToken cancellationToken
     )
     {
-        // One untracked query, so a walk's unit of work tracks nothing. A team that does not exist
-        // matches no row, so its page is empty.
+        // One untracked query, so a walk's unit of work tracks nothing. A team that does not exist matches no row, so
+        // its page is empty.
         var normalizedTeamId = Normalize(teamId);
         var query = DbContext
             .Teams.AsNoTracking()

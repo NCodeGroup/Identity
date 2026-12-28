@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints;
 /// <summary>
 /// Represents endpoint metadata stating whether an endpoint accepts a client bound to a resource server. Such a client
 /// is the resource server's credential for the calls the resource server makes to the authorization server, and an
-/// endpoint refuses it unless the endpoint carries this metadata with <see cref="AcceptsResourceServerClients"/> set
-/// to <c>true</c>: a client bound to a resource server is not resolved anywhere else.
+/// endpoint refuses it unless the endpoint carries this metadata with <see cref="AcceptsResourceServerClients"/> set to
+/// <c>true</c>: a client bound to a resource server is not resolved anywhere else.
 /// </summary>
 [PublicAPI]
 public interface IOpenIdEndpointResourceServerClientMetadata

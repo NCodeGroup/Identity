@@ -226,7 +226,8 @@ internal sealed class ConnectionStore(
             cancellationToken
         );
 
-        // The interceptor leaves a pre-seeded insert token intact (ADR-1012); the sub-resource version column is manual.
+        // The interceptor leaves a pre-seeded insert token intact (ADR-1012); the sub-resource version column is
+        // manual.
         persistedConnection.ConcurrencyToken = NextConcurrencyToken();
         persistedConnection.Settings.ConcurrencyToken = NextConcurrencyToken();
 

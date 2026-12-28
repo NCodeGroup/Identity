@@ -7,8 +7,7 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Contains constants for the known changes the server makes to a tenant's keys on its own, each the last segment of
-/// the audit event that records it (<c>tenant.key.generated</c> and so on). The changes are names, compared
-/// ordinally.
+/// the audit event that records it (<c>tenant.key.generated</c> and so on). The changes are names, compared ordinally.
 /// </summary>
 // See ADR-1404.
 [PublicAPI]
@@ -21,8 +20,8 @@ public static class TenantKeyChanges
     public const string Generated = "generated";
 
     /// <summary>
-    /// The server activated a published key ahead of the instant it was to activate at, because no key of its
-    /// algorithm signed or encrypted.
+    /// The server activated a published key ahead of the instant it was to activate at, because no key of its algorithm
+    /// signed or encrypted.
     /// </summary>
     public const string Activated = "activated";
 

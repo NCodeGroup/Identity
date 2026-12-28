@@ -11,8 +11,8 @@ using NCode.Identity.OpenId.Messages.Parameters;
 namespace NCode.Identity.OpenId.Messages.Parsers;
 
 /// <summary>
-/// Provides an implementation of <see cref="IParameterParser{T}"/> that parses string collections which are separated by
-/// the space ' ' character.
+/// Provides an implementation of <see cref="IParameterParser{T}"/> that parses string collections which are separated
+/// by the space ' ' character.
 /// </summary>
 [PublicAPI]
 public class StringListParser : ParameterParser<List<string>>

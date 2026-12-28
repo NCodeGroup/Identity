@@ -19,8 +19,8 @@ using NCode.Jose.Time;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.DeviceCode;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Device Code</c> grant type
-/// (RFC 8628 §3.4–3.5).
+/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Device Code</c> grant type (RFC
+/// 8628 §3.4–3.5).
 /// </summary>
 internal class DefaultDeviceCodeGrantHandler(
     TimeProvider timeProvider,

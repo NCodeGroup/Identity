@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.OpenId.Setup;
 
 /// <summary>
-/// Decides whether the setup surface, its page, its assets and its API, is served for a request. Every setup route
-/// asks the same gate, so the surface exists for all of them or for none.
+/// Decides whether the setup surface, its page, its assets and its API, is served for a request. Every setup route asks
+/// the same gate, so the surface exists for all of them or for none.
 /// </summary>
 internal interface ISetupSurfaceGate
 {
@@ -17,6 +17,7 @@ internal interface ISetupSurfaceGate
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><c>true</c> when the surface is served; otherwise, <c>false</c>, and the route answers <c>404</c>.</returns>
+    /// <returns><c>true</c> when the surface is served; otherwise, <c>false</c>, and the route answers
+    /// <c>404</c>.</returns>
     ValueTask<bool> IsServedAsync(HttpContext httpContext, CancellationToken cancellationToken);
 }

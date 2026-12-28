@@ -9,9 +9,9 @@ namespace NCode.Identity.Events.Audit;
 /// Provides the canonical actor type codes for an <see cref="AuditActor.Type"/>.
 /// </summary>
 /// <remarks>
-/// Actor type is an extensible string vocabulary, not a closed enumeration, so a consumer or sibling
-/// package can introduce additional actor types (for example <c>service_account</c>) without editing this
-/// package. Values are lower-case and stable, suitable for use as a log or index dimension.
+/// Actor type is an extensible string vocabulary, not a closed enumeration, so a consumer or sibling package can
+/// introduce additional actor types (for example <c>service_account</c>) without editing this package. Values are
+/// lower-case and stable, suitable for use as a log or index dimension.
 /// </remarks>
 [PublicAPI]
 public static class AuditActorTypes
@@ -32,8 +32,7 @@ public static class AuditActorTypes
     public const string Administrator = "administrator";
 
     /// <summary>
-    /// The actor type code for the system itself acting without a caller (for example an expiry or
-    /// a background job).
+    /// The actor type code for the system itself acting without a caller (for example an expiry or a background job).
     /// </summary>
     public const string System = "system";
 

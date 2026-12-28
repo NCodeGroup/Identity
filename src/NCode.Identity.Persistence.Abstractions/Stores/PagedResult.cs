@@ -18,8 +18,8 @@ public sealed class PagedResult<T>
     public required IReadOnlyList<T> Items { get; init; }
 
     /// <summary>
-    /// Gets the opaque cursor that fetches the next page when passed back to the store, or <c>null</c> when this is
-    /// the last page.
+    /// Gets the opaque cursor that fetches the next page when passed back to the store, or <c>null</c> when this is the
+    /// last page.
     /// </summary>
     public required string? NextCursor { get; init; }
 }

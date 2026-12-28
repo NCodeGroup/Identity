@@ -11,8 +11,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Provides a single tenant-selection strategy (for example: static-single, dynamic-by-host, or dynamic-by-path).
-/// The <see cref="ITenantResolver"/> selects the active strategy by <see cref="StrategyCode"/> and delegates to it.
+/// Provides a single tenant-selection strategy (for example: static-single, dynamic-by-host, or dynamic-by-path). The
+/// <see cref="ITenantResolver"/> selects the active strategy by <see cref="StrategyCode"/> and delegates to it.
 /// </summary>
 [PublicAPI]
 public interface ITenantStrategy
@@ -24,20 +24,21 @@ public interface ITenantStrategy
     string StrategyCode { get; }
 
     /// <summary>
-    /// Gets the <c>RoutePattern</c> for the tenant's relative base path. The pattern is empty when this strategy is
-    /// not path-based.
+    /// Gets the <c>RoutePattern</c> for the tenant's relative base path. The pattern is empty when this strategy is not
+    /// path-based.
     /// </summary>
     /// <returns>The <c>RoutePattern</c> instance for the tenant.</returns>
     RoutePattern GetTenantRoute();
 
     /// <summary>
-    /// Attempts to determine the tenant identifier for the current HTTP request from the request alone, without a
-    /// store round-trip. This enables the caller to probe the tenant cache before loading the tenant. Strategies that
-    /// cannot identify the tenant without the store (for example, dynamic-by-host, which maps a domain to a tenant)
-    /// return <see langword="false"/>.
+    /// Attempts to determine the tenant identifier for the current HTTP request from the request alone, without a store
+    /// round-trip. This enables the caller to probe the tenant cache before loading the tenant. Strategies that cannot
+    /// identify the tenant without the store (for example, dynamic-by-host, which maps a domain to a tenant) return
+    /// <see langword="false"/>.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current HTTP request.</param>
-    /// <param name="tenantId">When this method returns <see langword="true"/>, contains the resolved tenant identifier.</param>
+    /// <param name="tenantId">When this method returns <see langword="true"/>, contains the resolved tenant
+    /// identifier.</param>
     /// <returns><see langword="true"/> if the tenant identifier was determined without a store round-trip; otherwise,
     /// <see langword="false"/>.</returns>
     bool TryGetTenantId(HttpContext httpContext, [NotNullWhen(true)] out string? tenantId);
@@ -96,14 +97,14 @@ public interface ITenantStrategy
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant, already validated as a tenant identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the default issuer, or
-    /// <c>null</c> when this strategy assigns the tenant none.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the default issuer,
+    /// or <c>null</c> when this strategy assigns the tenant none.</returns>
     ValueTask<string?> GetDefaultIssuerAsync(string tenantId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Gets the mutual-TLS endpoint-alias authority (RFC 8705 §5) this strategy assigns a tenant that is written without
-    /// one: the expansion of the strategy's alias template. The derived alias is stored with the tenant and judged by
-    /// <see cref="ValidateTenantAsync"/> like an explicit one.
+    /// Gets the mutual-TLS endpoint-alias authority (RFC 8705 §5) this strategy assigns a tenant that is written
+    /// without one: the expansion of the strategy's alias template. The derived alias is stored with the tenant and
+    /// judged by <see cref="ValidateTenantAsync"/> like an explicit one.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant, already validated as a tenant identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -121,23 +122,25 @@ public interface ITenantStrategy
     /// recreate it, and it never moves to another cell, because it is part of its cell's deployment.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
-    /// <returns><see langword="true"/> when the deployment requires the tenant; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the deployment requires the tenant; otherwise,
+    /// <see langword="false"/>.</returns>
     bool IsRequiredTenant(string tenantId);
 
     /// <summary>
     /// Validates the rules this strategy places on a tenant's issuer: whether the tenant needs one — every tenant this
     /// strategy serves does, because a tenant is served only beneath its issuer — and that a request routed by this
-    /// strategy reaches the tenant beneath that issuer. The <see cref="ITenantResolver"/> has already validated the rules
-    /// every strategy shares — the form of the identifier and the issuer, and that no other tenant holds the issuer —
-    /// before it calls the selected strategy.
+    /// strategy reaches the tenant beneath that issuer. The <see cref="ITenantResolver"/> has already validated the
+    /// rules every strategy shares — the form of the identifier and the issuer, and that no other tenant holds the
+    /// issuer — before it calls the selected strategy.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant, already validated as a tenant identifier.</param>
     /// <param name="issuer">The proposed issuer of the tenant, already validated as an absolute <c>https</c> URL
     /// (<c>http</c> only for a loopback host) with no user information, query, or fragment; or <c>null</c> when it has
     /// none.</param>
-    /// <param name="mtlsEndpointAliasAuthority">The proposed mutual-TLS endpoint-alias authority of the tenant (RFC 8705
-    /// §5), already validated as an <c>https</c> origin; or <c>null</c> when it has none.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> for the unit of work the tenant is written in.</param>
+    /// <param name="mtlsEndpointAliasAuthority">The proposed mutual-TLS endpoint-alias authority of the tenant (RFC
+    /// 8705 §5), already validated as an <c>https</c> origin; or <c>null</c> when it has none.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> for the unit of work the tenant is written
+    /// in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the failures; empty
     /// when this strategy can serve the tenant.</returns>

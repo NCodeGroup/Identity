@@ -8,12 +8,12 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints;
 
 /// <summary>
 /// Builds the URLs the tenant publishes for the endpoint that is receiving the current request, for the comparisons
-/// that bind a client's message to that endpoint: the client-assertion <c>aud</c> (OpenID Connect Core §9) and the
-/// DPoP proof's <c>htu</c> (RFC 9449 §4.3).
+/// that bind a client's message to that endpoint: the client-assertion <c>aud</c> (OpenID Connect Core §9) and the DPoP
+/// proof's <c>htu</c> (RFC 9449 §4.3).
 /// </summary>
 /// <remarks>
-/// The authority comes from the tenant — its issuer's base address, or its mutual-TLS endpoint-alias authority
-/// (RFC 8705 §5) — and only the path comes from the request, which routing already matched to this endpoint, as the
+/// The authority comes from the tenant — its issuer's base address, or its mutual-TLS endpoint-alias authority (RFC
+/// 8705 §5) — and only the path comes from the request, which routing already matched to this endpoint, as the
 /// discovery document builds the URLs it publishes. The request's <c>Host</c> therefore never widens the values the
 /// server accepts: a forged <c>Host</c> chooses at most which of the tenant's own published origins is compared.
 /// </remarks>
@@ -100,7 +100,8 @@ internal static class TenantRequestUri
     /// </summary>
     /// <param name="request">The current request.</param>
     /// <param name="authority">The authority to compare the request's <c>Host</c> with.</param>
-    /// <returns><see langword="true"/> when the request was sent to the authority; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the request was sent to the authority; otherwise,
+    /// <see langword="false"/>.</returns>
     private static bool IsSentTo(HttpRequest request, Uri authority)
     {
         var host = request.Host;

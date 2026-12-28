@@ -15,7 +15,8 @@ namespace NCode.Identity.Secrets.KeyWrapping;
 public static class KeyWrapperNames
 {
     /// <summary>
-    /// Contains the name of the key wrapper that keeps a random key encryption key in memory for the lifetime of the process.
+    /// Contains the name of the key wrapper that keeps a random key encryption key in memory for the lifetime of the
+    /// process.
     /// </summary>
     public const string Ephemeral = "ephemeral";
 

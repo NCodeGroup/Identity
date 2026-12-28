@@ -7,8 +7,8 @@ namespace NCode.Identity.Server.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.Server</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>12000</c>–<c>12999</c> band per the logging conventions. Values are append-only:
-/// never renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
+/// This package reserves the <c>12000</c>–<c>12999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
 /// </remarks>
 internal static class EventIds
 {

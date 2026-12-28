@@ -39,8 +39,8 @@ public sealed class MasterKeyRewrapRequest
     public bool DryRun { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the rewrap leaves a master key that already conforms to the root of its owner
-    /// as it is, without unwrapping it. A master key conforms when it is wrapped under the owner's root key, or, for an
+    /// Gets a value indicating whether the rewrap leaves a master key that already conforms to the root of its owner as
+    /// it is, without unwrapping it. A master key conforms when it is wrapped under the owner's root key, or, for an
     /// owner without one, under the deployment's root key.
     /// </summary>
     public bool NonconformingOnly { get; init; }

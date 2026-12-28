@@ -11,7 +11,8 @@ namespace NCode.Identity.OpenId.Messages.Parameters;
 /// Defines the contract for all known parameters in an <c>OAuth</c> or <c>OpenID Connect</c> message.
 /// </summary>
 /// <param name="name">The name of the parameter.</param>
-/// <param name="loader">The <see cref="IParameterLoader"/> that can be used to parse and load <see cref="IParameter"/> values.</param>
+/// <param name="loader">The <see cref="IParameterLoader"/> that can be used to parse and load <see cref="IParameter"/>
+/// values.</param>
 /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is <c>null</c> or empty.</exception>
 [PublicAPI]
 public abstract class KnownParameter(string name, IParameterLoader loader)
@@ -27,14 +28,14 @@ public abstract class KnownParameter(string name, IParameterLoader loader)
     public abstract Type ValueType { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the parameter allows missing string values when parsing.
-    /// The default value is <c>false</c>.
+    /// Gets a value indicating whether the parameter allows missing string values when parsing. The default value is
+    /// <c>false</c>.
     /// </summary>
     public required bool AllowMissingStringValues { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the parameter should sort string values when serializing.
-    /// The default value is <c>false</c>.
+    /// Gets a value indicating whether the parameter should sort string values when serializing. The default value is
+    /// <c>false</c>.
     /// </summary>
     public bool SortStringValues { get; init; }
 
@@ -60,7 +61,8 @@ public abstract class KnownParameter(string name, IParameterLoader loader)
 /// </summary>
 /// <typeparam name="T">The type of the parameter's parsed value.</typeparam>
 /// <param name="name">The name of the parameter.</param>
-/// <param name="parser">The <see cref="IParameterParser{T}"/> that can be used to parse and load <see cref="IParameter"/> values.</param>
+/// <param name="parser">The <see cref="IParameterParser{T}"/> that can be used to parse and load
+/// <see cref="IParameter"/> values.</param>
 [PublicAPI]
 public class KnownParameter<T>(string name, IParameterParser<T> parser)
     : KnownParameter(name, parser)
@@ -74,7 +76,8 @@ public class KnownParameter<T>(string name, IParameterParser<T> parser)
     public IParameterParser<T> Parser { get; } = parser;
 
     /// <summary>
-    /// Operator overload to convert a <see cref="KnownParameter{TValue}"/> instance to a <see cref="ParameterKey{TValue}"/> instance.
+    /// Operator overload to convert a <see cref="KnownParameter{TValue}"/> instance to a
+    /// <see cref="ParameterKey{TValue}"/> instance.
     /// </summary>
     /// <param name="knownParameter">The <see cref="KnownParameter{TValue}"/> instance.</param>
     /// <returns>The <see cref="ParameterKey{TValue}"/> instance.</returns>

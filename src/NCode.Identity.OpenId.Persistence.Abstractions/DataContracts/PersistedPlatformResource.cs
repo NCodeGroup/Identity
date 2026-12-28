@@ -18,7 +18,8 @@ public interface ISupportPersistedPlatformResource : ISupportResource, ISupportC
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted platform resource using the <see cref="ISupportPersistedPlatformResource"/> abstraction.
+/// Provides the base implementation for a persisted platform resource using the
+/// <see cref="ISupportPersistedPlatformResource"/> abstraction.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
@@ -44,7 +45,8 @@ public abstract class BasePersistedPlatformResource : ISupportPersistedPlatformR
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted platform resource using the <see cref="ISupportPersistedPlatformResource"/> abstraction.
+/// Provides the base implementation for a persisted platform resource using the
+/// <see cref="ISupportPersistedPlatformResource"/> abstraction.
 /// </summary>
 /// <typeparam name="TValue">The type of the persisted platform resource.</typeparam>
 [PublicAPI]

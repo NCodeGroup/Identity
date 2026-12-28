@@ -24,8 +24,8 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// </summary>
 /// <remarks>
 /// A key the handler cannot read still counts as held: an undecryptable key signals a lost master key or root key,
-/// which must fail the tenant rather than be papered over with a new key. The tenant's master key is loaded only
-/// when a key has to be generated.
+/// which must fail the tenant rather than be papered over with a new key. The tenant's master key is loaded only when a
+/// key has to be generated.
 /// </remarks>
 // See ADR-1166 (every tenant is seeded through one pipeline), ADR-1169 (every tenant is provisioned with persisted
 // keys) and ADR-1404 (the keys roll over).
@@ -89,8 +89,8 @@ internal class TenantKeySeedHandler(
             return;
         }
 
-        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one
-        // destroys a remote key that cell uses (ADR-1514).
+        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one destroys a
+        // remote key that cell uses (ADR-1514).
         var mayChangeKeys = await CustodyGuard.MayChangeKeysAsync(
             tenant.TenantId,
             cancellationToken
@@ -118,8 +118,8 @@ internal class TenantKeySeedHandler(
             Value = result.Secrets,
         };
 
-        // A change is audited once it is committed, never before: a seed that loses its commit runs again from what
-        // the winner wrote and records only what it then changes.
+        // A change is audited once it is committed, never before: a seed that loses its commit runs again from what the
+        // winner wrote and records only what it then changes.
         context.RunAfterCommit(token => PublishAsync(result.AuditEvents, token));
 
         // A key the seed removed is destroyed in its key management service only once the removal is committed, as its

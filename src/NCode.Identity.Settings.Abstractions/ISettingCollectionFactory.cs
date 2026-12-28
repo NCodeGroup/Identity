@@ -20,7 +20,8 @@ public interface ISettingCollectionFactory
     /// <summary>
     /// Creates a new instance of <see cref="ISettingCollection"/> with the specified settings.
     /// </summary>
-    /// <param name="settings">The collection of <see cref="Setting"/> instances to initialize the collection with.</param>
+    /// <param name="settings">The collection of <see cref="Setting"/> instances to initialize the collection
+    /// with.</param>
     /// <returns>The new created <see cref="ISettingCollection"/> instance.</returns>
     ISettingCollection Create(IEnumerable<Setting> settings);
 }

@@ -109,8 +109,8 @@ internal class BffBackChannelLogoutHandler(
 
                 var metadata = record.Metadata;
 
-                // A logout token is addressed to one client, so it ends only the sessions of the frontend
-                // registered as that client.
+                // A logout token is addressed to one client, so it ends only the sessions of the frontend registered as
+                // that client.
                 if (!string.Equals(metadata.Frontend, frontend.Name, StringComparison.Ordinal))
                     continue;
 

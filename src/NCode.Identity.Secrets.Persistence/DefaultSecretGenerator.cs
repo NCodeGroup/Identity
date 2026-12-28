@@ -17,18 +17,18 @@ using NCode.Secrets.RemoteKeys;
 namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="ISecretGenerator"/> abstraction that generates key
-/// material server-side and protects it under the owner's master key through an <see cref="ISecretProtector"/>. The
-/// per-type generation logic is delegated to the registered <see cref="ISecretKeyTypeDescriptor"/> for the requested
-/// key type. A shared secret that is only ever compared is stored as its one-way verifier, made by the registered
+/// Provides a default implementation of the <see cref="ISecretGenerator"/> abstraction that generates key material
+/// server-side and protects it under the owner's master key through an <see cref="ISecretProtector"/>. The per-type
+/// generation logic is delegated to the registered <see cref="ISecretKeyTypeDescriptor"/> for the requested key type. A
+/// shared secret that is only ever compared is stored as its one-way verifier, made by the registered
 /// <see cref="ISecretVerifierScheme"/> that <see cref="SharedSecretVerifierOptions"/> names for a generated secret or
 /// for a supplied one. A remote key is created by its registered <see cref="IRemoteKeyProvider"/> in one call that
 /// returns its identifier, and its public half is then read in a second call; the provider keeps the private key in a
 /// key management service, and only the public half and a reference to the key are stored. A remote key whose public
-/// half cannot be read or does not match its row, and a remote key whose creation is followed by any
-/// other failure, is handed to the <see cref="IRemoteSecretDestroyer"/>, which destroys it in its service. A request
-/// whose key type, provider or algorithm row cannot be resolved, and a key whose public half does not match its row,
-/// throw <see cref="RemoteKeyRefusedException"/>. A provider whose descriptor creates no keys is refused.
+/// half cannot be read or does not match its row, and a remote key whose creation is followed by any other failure, is
+/// handed to the <see cref="IRemoteSecretDestroyer"/>, which destroys it in its service. A request whose key type,
+/// provider or algorithm row cannot be resolved, and a key whose public half does not match its row, throw
+/// <see cref="RemoteKeyRefusedException"/>. A provider whose descriptor creates no keys is refused.
 /// </summary>
 // See ADR-1104, ADR-1391, ADR-1471, ADR-1478 and ADR-1479.
 internal class DefaultSecretGenerator(
@@ -228,9 +228,9 @@ internal class DefaultSecretGenerator(
         }
         catch (Exception)
         {
-            // Any failure after creation, whether a provider check, the read, cancellation or the size and curve
-            // check, hands the key to the destroyer, which is bounded, logged and independent of the caller's token,
-            // so the key the service created is not left without a record.
+            // Any failure after creation, whether a provider check, the read, cancellation or the size and curve check,
+            // hands the key to the destroyer, which is bounded, logged and independent of the caller's token, so the
+            // key the service created is not left without a record.
             await RemoteSecretDestroyer.DestroyAsync([secret]);
 
             throw;
@@ -430,8 +430,8 @@ internal class DefaultSecretGenerator(
     {
         EnsureNotEmpty(secretValue);
 
-        // A supplied secret was chosen by someone and its entropy is unknown, so its scheme carries the work factor of a
-        // password hash.
+        // A supplied secret was chosen by someone and its entropy is unknown, so its scheme carries the work factor of
+        // a password hash.
         return CreateVerifierSecret(
             protector,
             SuppliedSecretScheme,
@@ -532,7 +532,8 @@ internal class DefaultSecretGenerator(
     }
 
     /// <summary>
-    /// Encodes secret material as UTF-8 into sensitive pooled memory that is zeroed when the returned lease is disposed.
+    /// Encodes secret material as UTF-8 into sensitive pooled memory that is zeroed when the returned lease is
+    /// disposed.
     /// </summary>
     /// <param name="secretMaterial">The secret material to encode.</param>
     /// <param name="utf8">The UTF-8 bytes, which are valid until the returned lease is disposed.</param>
@@ -617,9 +618,9 @@ internal class DefaultSecretGenerator(
         return protector.ProtectToString(bytes, context);
     }
 
-    // The single construction of a shared-secret PersistedSecret, shared by every generate, import and convert method so
-    // the stored shape cannot drift between them: a Symmetric secret whose size is that of the secret's UTF-8 octets and
-    // whose stored value is the protected verifier or the protected octets themselves. See ADR-1391.
+    // The single construction of a shared-secret PersistedSecret, shared by every generate, import and convert method
+    // so the stored shape cannot drift between them: a Symmetric secret whose size is that of the secret's UTF-8 octets
+    // and whose stored value is the protected verifier or the protected octets themselves. See ADR-1391.
     private static PersistedSecret CreateSharedSecret(
         SharedSecretRequest request,
         string secretEncoding,
@@ -632,8 +633,8 @@ internal class DefaultSecretGenerator(
             SecretId = request.SecretId,
             Use = request.Use,
             Algorithm = request.Algorithm,
-            // A shared secret is a credential its holder presents, with no lifecycle of its own beyond its validity:
-            // it authenticates from its creation to its expiry.
+            // A shared secret is a credential its holder presents, with no lifecycle of its own beyond its validity: it
+            // authenticates from its creation to its expiry.
             CreatedWhen = request.CreatedWhen,
             ActivatesWhen = request.CreatedWhen,
             RetiresWhen = request.ExpiresWhen,

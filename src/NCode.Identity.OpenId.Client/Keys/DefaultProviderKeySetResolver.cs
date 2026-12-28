@@ -14,8 +14,8 @@ using NCode.Secrets.Collections;
 namespace NCode.Identity.OpenId.Client.Keys;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IProviderKeySetResolver"/> that fetches, imports and caches the
-/// JSON Web Key Set published at the <c>jwks_uri</c> of an authority.
+/// Provides a default implementation of <see cref="IProviderKeySetResolver"/> that fetches, imports and caches the JSON
+/// Web Key Set published at the <c>jwks_uri</c> of an authority.
 /// </summary>
 internal class DefaultProviderKeySetResolver(
     ILogger<DefaultProviderKeySetResolver> logger,

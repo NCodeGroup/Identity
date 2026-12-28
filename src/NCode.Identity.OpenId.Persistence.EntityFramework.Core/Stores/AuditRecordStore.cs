@@ -12,10 +12,10 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IAuditRecordStore"/> that uses Entity Framework Core for persistence.
-/// An addition reads which of its event identifiers the store already holds in one query and adds the rest, so a batch
-/// retried after a save that committed adds nothing twice. A removal stages a bounded batch, with its resources, through
-/// the change tracker, which every provider supports.
+/// Provides a default implementation of <see cref="IAuditRecordStore"/> that uses Entity Framework Core for
+/// persistence. An addition reads which of its event identifiers the store already holds in one query and adds the
+/// rest, so a batch retried after a save that committed adds nothing twice. A removal stages a bounded batch, with its
+/// resources, through the change tracker, which every provider supports.
 /// </summary>
 // See ADR-1303.
 internal sealed class AuditRecordStore(

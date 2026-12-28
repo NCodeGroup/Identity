@@ -124,8 +124,8 @@ internal static class DefaultRegistration
                 DefaultPasswordGrantHandler
             >();
 
-            // The password grant is unsupported until a host registers the local-account authentication capability
-            // (the NCode.Identity.OpenId.Accounts.Authentication package), which replaces this default handler.
+            // The password grant is unsupported until a host registers the local-account authentication capability (the
+            // NCode.Identity.OpenId.Accounts.Authentication package), which replaces this default handler.
             serviceCollection.TryAddSingleton<
                 ICommandResponseHandler<
                     AuthenticatePasswordGrantCommand,

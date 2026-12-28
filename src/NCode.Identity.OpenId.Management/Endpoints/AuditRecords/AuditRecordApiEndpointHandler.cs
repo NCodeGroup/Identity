@@ -99,11 +99,14 @@ internal class AuditRecordApiEndpointHandler(
     /// <param name="subjectId">When specified, restricts the page to records about this subject.</param>
     /// <param name="clientId">When specified, restricts the page to records about this client.</param>
     /// <param name="actorId">When specified, restricts the page to records of operations this actor performed.</param>
-    /// <param name="resourceType">When specified, restricts the page to records that name a resource of this type.</param>
+    /// <param name="resourceType">When specified, restricts the page to records that name a resource of this
+    /// type.</param>
     /// <param name="resourceId">When specified, restricts the page to records that name a resource with this
     /// identifier, of <paramref name="resourceType"/> when that is specified too.</param>
-    /// <param name="traceId">When specified, restricts the page to records of requests with this trace identifier.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="traceId">When specified, restricts the page to records of requests with this trace
+    /// identifier.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of records to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of audit records.</response>
@@ -127,7 +130,8 @@ internal class AuditRecordApiEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        // Audit records are not tenant-scoped data, so the tenant is a criterion of the lookup, never of a query filter.
+        // Audit records are not tenant-scoped data, so the tenant is a criterion of the lookup, never of a query
+        // filter.
         var effectiveLimit = NormalizeLimit(limit);
         var filter = new AuditRecordFilter
         {

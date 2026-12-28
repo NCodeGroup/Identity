@@ -213,8 +213,8 @@ internal sealed class DefaultDirectoryStore(
         );
         if (counter is null)
         {
-            // Two first writers both insert the row; the serializable transaction fails one, and its execution
-            // strategy runs it again over the row the other committed.
+            // Two first writers both insert the row; the serializable transaction fails one, and its execution strategy
+            // runs it again over the row the other committed.
             counter = new DirectorySequenceRecord();
             dbContext.Sequences.Add(counter);
         }
@@ -340,10 +340,10 @@ internal sealed class DefaultDirectoryStore(
 
                 if (existing is not null)
                 {
-                    // A creation that runs again finds its own record: the calling cell holds it for the same
-                    // issuer and team, reserved or placed. A creation runs again after the acknowledgement of its
-                    // reservation or its placement is lost, or after its insert failed, and the cell writes the
-                    // tenant's row last, so it completes the tenant the directory holds for it (ADR-1411).
+                    // A creation that runs again finds its own record: the calling cell holds it for the same issuer
+                    // and team, reserved or placed. A creation runs again after the acknowledgement of its reservation
+                    // or its placement is lost, or after its insert failed, and the cell writes the tenant's row last,
+                    // so it completes the tenant the directory holds for it (ADR-1411).
                     if (
                         string.Equals(existing.Cell, reservation.Cell, StringComparison.Ordinal)
                         && string.Equals(
@@ -632,8 +632,8 @@ internal sealed class DefaultDirectoryStore(
                     return MoveResult.Conflict($"The tenant '{tenantId}' is not placed in a cell.");
                 }
 
-                // A move that runs again after its commit's acknowledgement is lost finds the tenant in the
-                // target cell, which the route allows only as the caller, with the offer consumed.
+                // A move that runs again after its commit's acknowledgement is lost finds the tenant in the target
+                // cell, which the route allows only as the caller, with the offer consumed.
                 if (
                     string.Equals(tenant.Cell, toCell, StringComparison.Ordinal)
                     && !string.Equals(fromCell, toCell, StringComparison.Ordinal)
@@ -928,8 +928,8 @@ internal sealed class DefaultDirectoryStore(
                 }
                 else
                 {
-                    // The issuer the tenant holds is retired, so no other tenant can take it, whatever the
-                    // retirement names. A retired record holds no issuer: the issuer is recorded as retired, below.
+                    // The issuer the tenant holds is retired, so no other tenant can take it, whatever the retirement
+                    // names. A retired record holds no issuer: the issuer is recorded as retired, below.
                     issuer = tenant.Issuer;
                     tenant.State = TenantRecord.StateRetired;
                     tenant.Issuer = null;
@@ -1304,8 +1304,8 @@ internal sealed class DefaultDirectoryStore(
         var count = hasMore ? limit : batch.Count;
 
         // The expiry is compared after the read because the directory's model runs on SQLite in its tests, whose
-        // provider cannot compare DateTimeOffset in SQL. The table holds at most one offer per tenant (its unique
-        // index on NormalizedTenantId), so the batch never holds two offers for one tenant.
+        // provider cannot compare DateTimeOffset in SQL. The table holds at most one offer per tenant (its unique index
+        // on NormalizedTenantId), so the batch never holds two offers for one tenant.
         var items = new List<TenantMoveOffer>(count);
         for (var index = 0; index < count; index++)
         {
@@ -1404,9 +1404,9 @@ internal sealed class DefaultDirectoryStore(
                     // save.
                     last = batch.Count == 0 ? null : batch[^1].NormalizedTenantId;
 
-                    // The expiry is compared after the read because the directory's model runs on SQLite in its
-                    // tests, whose provider cannot compare DateTimeOffset in SQL. The comparison matches the expiry
-                    // check of a move, which refuses an offer at or after its expiry.
+                    // The expiry is compared after the read because the directory's model runs on SQLite in its tests,
+                    // whose provider cannot compare DateTimeOffset in SQL. The comparison matches the expiry check of a
+                    // move, which refuses an offer at or after its expiry.
                     var now = TimeProvider.GetUtcNow();
                     var expired = batch.Where(entity => entity.ExpiresWhen <= now).ToList();
                     dbContext.TenantMoveOffers.RemoveRange(expired);
@@ -1661,8 +1661,8 @@ internal sealed class DefaultDirectoryStore(
                 .SingleOrDefaultAsync(cancellationToken);
             if (team is null)
             {
-                // A team's row exists from its own reservation until it is released, so a named team without a row
-                // is not known to the directory and its limits cannot be read.
+                // A team's row exists from its own reservation until it is released, so a named team without a row is
+                // not known to the directory and its limits cannot be read.
                 return isNamedTeam ? $"The team '{teamId}' has no record." : null;
             }
 
@@ -1969,9 +1969,9 @@ internal sealed class DefaultDirectoryStore(
 
                 if (existingState == TeamRecord.StateReserved)
                 {
-                    // Only the control-plane cell reserves a team, so a reservation that no publish has consumed
-                    // is the caller's own, which a reservation that runs again after its commit's acknowledgement
-                    // is lost finds.
+                    // Only the control-plane cell reserves a team, so a reservation that no publish has consumed is the
+                    // caller's own, which a reservation that runs again after its commit's acknowledgement is lost
+                    // finds.
                     return ReservationResult.Reserved();
                 }
 
@@ -2062,8 +2062,8 @@ internal sealed class DefaultDirectoryStore(
                     ? Normalize(parentTeamId)
                     : null;
 
-                // A published team keeps its path; publishing its parent re-paths it when it was placed before
-                // its parent.
+                // A published team keeps its path; publishing its parent re-paths it when it was placed before its
+                // parent.
                 var teamPath = team is { State: TeamRecord.StatePublished }
                     ? team.NormalizedPath
                     : await GetTeamPathAsync(
@@ -2092,8 +2092,8 @@ internal sealed class DefaultDirectoryStore(
                     DocumentJson = documentJson,
                 };
 
-                // A change carries the team's whole document, so the feed keeps only the team's latest change,
-                // whose sequence the team row holds.
+                // A change carries the team's whole document, so the feed keeps only the team's latest change, whose
+                // sequence the team row holds.
                 if (team is { Sequence: > 0 })
                 {
                     var previousSequence = team.Sequence;
@@ -2131,8 +2131,8 @@ internal sealed class DefaultDirectoryStore(
                 );
                 if (tooDeepTeamId is not null)
                 {
-                    // Returning before the commit rolls the transaction back, so the change record, the sequence
-                    // and the team row are discarded, and no child is re-pathed.
+                    // Returning before the commit rolls the transaction back, so the change record, the sequence and
+                    // the team row are discarded, and no child is re-pathed.
                     var tooDeepChildDetail = GetTeamTooDeepDetail(tooDeepTeamId);
                     return DirectoryTeamWriteResult.Refused(tooDeepChildDetail);
                 }
@@ -2203,8 +2203,8 @@ internal sealed class DefaultDirectoryStore(
                     DocumentJson = null,
                 };
 
-                // The retire is the team's last state, so the feed keeps only it in place of the team's latest
-                // change, whose sequence the team row holds.
+                // The retire is the team's last state, so the feed keeps only it in place of the team's latest change,
+                // whose sequence the team row holds.
                 if (team is { Sequence: > 0 })
                 {
                     var previousSequence = team.Sequence;
@@ -2482,8 +2482,8 @@ internal sealed class DefaultDirectoryStore(
                     cancellationToken
                 );
 
-                // A cell reports only what the control-plane cell registered, under the region and kind it
-                // registered, and a retired cell reports nothing.
+                // A cell reports only what the control-plane cell registered, under the region and kind it registered,
+                // and a retired cell reports nothing.
                 if (cell is null || cell.ClientJwksJson is null)
                 {
                     throw new CellDirectoryConflictException(
@@ -2789,8 +2789,7 @@ internal sealed class DefaultDirectoryStore(
                     DocumentJson = documentJson,
                 };
 
-                // A change carries the platform's whole document, so the feed keeps only the platform's latest
-                // change.
+                // A change carries the platform's whole document, so the feed keeps only the platform's latest change.
                 await dbContext
                     .Changes.Where(entity => entity.TeamId == null && entity.DocumentKind == null)
                     .ExecuteDeleteAsync(token);

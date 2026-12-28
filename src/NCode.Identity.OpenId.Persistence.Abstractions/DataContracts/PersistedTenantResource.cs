@@ -21,7 +21,8 @@ public interface ISupportPersistedTenantResource
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted tenant resource using the <see cref="ISupportPersistedTenantResource"/> abstraction.
+/// Provides the base implementation for a persisted tenant resource using the
+/// <see cref="ISupportPersistedTenantResource"/> abstraction.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
@@ -51,7 +52,8 @@ public abstract class BasePersistedTenantResource : ISupportPersistedTenantResou
 }
 
 /// <summary>
-/// Provides the base implementation for a persisted tenant resource using the <see cref="ISupportPersistedTenantResource"/> abstraction.
+/// Provides the base implementation for a persisted tenant resource using the
+/// <see cref="ISupportPersistedTenantResource"/> abstraction.
 /// </summary>
 /// <typeparam name="TValue">The type of the persisted tenant resource.</typeparam>
 [PublicAPI]

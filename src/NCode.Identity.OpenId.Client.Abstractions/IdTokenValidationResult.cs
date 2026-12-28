@@ -47,8 +47,9 @@ public sealed class IdTokenValidationResult
     public ClaimsIdentity? Identity { get; init; }
 
     /// <summary>
-    /// Gets the machine-readable code of the reason the ID token is invalid, a <see cref="TokenValidationFailureCodes"/>
-    /// value or another code a validator reports; otherwise, <see langword="null"/>.
+    /// Gets the machine-readable code of the reason the ID token is invalid, a
+    /// <see cref="TokenValidationFailureCodes"/> value or another code a validator reports; otherwise,
+    /// <see langword="null"/>.
     /// </summary>
     public string? FailureCode { get; }
 

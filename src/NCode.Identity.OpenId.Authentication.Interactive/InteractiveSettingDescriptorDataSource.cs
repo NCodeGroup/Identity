@@ -45,8 +45,8 @@ internal partial class InteractiveSettingDescriptorDataSource
             var logoUriRule = AbsoluteHttpsUri();
             yield return BrandingDescriptor(InteractiveSettingNames.BrandingLogoUri, logoUriRule);
 
-            // branding_favicon_uri: the icon the browser shows in the tab, fetched by the end-user's browser, so it must
-            // be served over TLS like the page that shows it.
+            // branding_favicon_uri: the icon the browser shows in the tab, fetched by the end-user's browser, so it
+            // must be served over TLS like the page that shows it.
             var faviconUriRule = AbsoluteHttpsUri();
             yield return BrandingDescriptor(
                 InteractiveSettingNames.BrandingFaviconUri,

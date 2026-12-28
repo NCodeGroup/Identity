@@ -131,8 +131,8 @@ public static class OpenIdSettingKeys
 
     /// <summary>
     /// Gets the <see cref="SettingKey{TValue}"/> for the 'allow_loopback_redirect' setting. Whether a registered
-    /// loopback IP redirect URI (<c>http://127.0.0.1</c> or <c>http://[::1]</c>) may be requested with any port
-    /// (RFC 8252 §7.3). Every other part of a redirect URI must equal a registered one exactly. Default <c>true</c>;
+    /// loopback IP redirect URI (<c>http://127.0.0.1</c> or <c>http://[::1]</c>) may be requested with any port (RFC
+    /// 8252 §7.3). Every other part of a redirect URI must equal a registered one exactly. Default <c>true</c>;
     /// <c>fapi1-advanced</c> turns it off.
     /// </summary>
     // See ADR-1203.
@@ -1020,8 +1020,8 @@ public static class OpenIdSettingKeys
         new(OpenIdSettingNames.RequireTlsClientCertificateBoundAccessTokens);
 
     /// <summary>
-    /// Gets the <see cref="SettingKey{TValue}"/> for the 'tls_client_certificate_bound_access_tokens' setting
-    /// (RFC 8705 §3.3).
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'tls_client_certificate_bound_access_tokens' setting (RFC 8705
+    /// §3.3).
     /// </summary>
     public static SettingKey<bool> TlsClientCertificateBoundAccessTokens =>
         new(OpenIdSettingNames.TlsClientCertificateBoundAccessTokens);

@@ -8,8 +8,8 @@ namespace NCode.Identity.Secrets.Persistence.Options;
 
 /// <summary>
 /// Validates the master key lifecycle options when the host starts: the rotation period, the refresh interval, the
-/// retirement grace and the maintenance interval are within the ranges the lifecycle relies on. Every message names
-/// the full configuration key.
+/// retirement grace and the maintenance interval are within the ranges the lifecycle relies on. Every message names the
+/// full configuration key.
 /// </summary>
 // See ADR-1137 (intervals and retentions are configured and validated when the host starts) and ADR-1407.
 internal sealed class MasterKeyOptionsValidator : IValidateOptions<SecretProtectionOptions>

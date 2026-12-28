@@ -6,14 +6,15 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Client.Options;
 
 /// <summary>
-/// Configures how the OpenID client retrieves, caches and refreshes the metadata and signing keys of an OpenID Provider.
+/// Configures how the OpenID client retrieves, caches and refreshes the metadata and signing keys of an OpenID
+/// Provider.
 /// </summary>
 [PublicAPI]
 public sealed class OpenIdClientOptions
 {
     /// <summary>
-    /// Gets or sets how long retrieved provider metadata and signing keys are served before they are refreshed.
-    /// The default is one hour.
+    /// Gets or sets how long retrieved provider metadata and signing keys are served before they are refreshed. The
+    /// default is one hour.
     /// </summary>
     public TimeSpan MetadataRefreshInterval { get; set; } = TimeSpan.FromHours(1);
 
@@ -58,8 +59,8 @@ public sealed class OpenIdClientOptions
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets the maximum size, in bytes, of an HTTP response body that is read from an OpenID Provider.
-    /// The default is 524288 (512 KiB).
+    /// Gets or sets the maximum size, in bytes, of an HTTP response body that is read from an OpenID Provider. The
+    /// default is 524288 (512 KiB).
     /// </summary>
     public int MaxResponseSizeBytes { get; set; } = 524288;
 

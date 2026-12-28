@@ -34,9 +34,9 @@ internal class DefaultDiscoveryEndpointHandler : IEndpointProvider
     /// OpenID Connect discovery document.
     /// </summary>
     /// <remarks>
-    /// Returns the OpenID Provider configuration metadata defined by OpenID Connect Discovery 1.0: the issuer,
-    /// endpoint URLs, and the supported scopes, response types, claims, and signing algorithms. Clients use this
-    /// document to configure themselves automatically.
+    /// Returns the OpenID Provider configuration metadata defined by OpenID Connect Discovery 1.0: the issuer, endpoint
+    /// URLs, and the supported scopes, response types, claims, and signing algorithms. Clients use this document to
+    /// configure themselves automatically.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

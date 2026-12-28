@@ -49,32 +49,33 @@ public abstract class OpenIdTenant : IAsyncDisposable
     public abstract string Issuer { get; }
 
     /// <summary>
-    /// Gets the mutual-TLS endpoint-alias authority for the tenant (RFC 8705 §5) — the <c>https</c> origin the discovery
-    /// document mirrors the tenant's endpoints under in <c>mtls_endpoint_aliases</c> — or <c>null</c> when the tenant
-    /// publishes no aliases.
+    /// Gets the mutual-TLS endpoint-alias authority for the tenant (RFC 8705 §5) — the <c>https</c> origin the
+    /// discovery document mirrors the tenant's endpoints under in <c>mtls_endpoint_aliases</c> — or <c>null</c> when
+    /// the tenant publishes no aliases.
     /// </summary>
     public abstract string? MtlsEndpointAliasAuthority { get; }
 
     /// <summary>
-    /// Gets the base address for the tenant.
-    /// Includes the server base address and tenant path.
+    /// Gets the base address for the tenant. Includes the server base address and tenant path.
     /// </summary>
     public abstract UriDescriptor BaseAddress { get; }
 
     /// <summary>
-    /// Gets the <see cref="IReadOnlySettingCollectionProvider"/> that contains tenant settings merged with platform settings.
-    /// This collection provider will periodically refresh the items from the backing store and provide change notifications.
+    /// Gets the <see cref="IReadOnlySettingCollectionProvider"/> that contains tenant settings merged with platform
+    /// settings. This collection provider will periodically refresh the items from the backing store and provide change
+    /// notifications.
     /// </summary>
     public abstract IReadOnlySettingCollectionProvider SettingsProvider { get; }
 
     /// <summary>
-    /// Gets the <see cref="ISecretKeyCollectionProvider"/> which contains secrets only known to the tenant.
-    /// This collection provider will periodically refresh the items from the backing store and provide change notifications.
+    /// Gets the <see cref="ISecretKeyCollectionProvider"/> which contains secrets only known to the tenant. This
+    /// collection provider will periodically refresh the items from the backing store and provide change notifications.
     /// </summary>
     public abstract ISecretKeyCollectionProvider SecretsProvider { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.
+    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current
+    /// instance or operation.
     /// </summary>
     /// <remarks>
     /// The default tenant's bag is a clone of its team's bag, taken when the tenant is materialized, and each context

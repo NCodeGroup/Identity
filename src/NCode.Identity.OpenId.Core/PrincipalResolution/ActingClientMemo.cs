@@ -42,8 +42,8 @@ internal sealed class ActingClientMemo
     /// </summary>
     /// <param name="caller">The <see cref="ActingCaller"/> to look up.</param>
     /// <param name="client">
-    /// When this method returns <c>true</c>, the client that the caller acts as, or <c>null</c> when the caller acts
-    /// as none.
+    /// When this method returns <c>true</c>, the client that the caller acts as, or <c>null</c> when the caller acts as
+    /// none.
     /// </param>
     /// <returns><c>true</c> when the caller was remembered; otherwise, <c>false</c>.</returns>
     public bool TryRecall(ActingCaller caller, out PersistedClient? client) =>

@@ -82,6 +82,7 @@
         <Project Path="src/NCode.Identity.Secrets.Persistence/NCode.Identity.Secrets.Persistence.csproj" />
         <Project Path="src/NCode.Identity.Secrets.RemoteKeys/NCode.Identity.Secrets.RemoteKeys.csproj" />
         <Project Path="src/NCode.Identity.RateLimiting.Abstractions/NCode.Identity.RateLimiting.Abstractions.csproj" />
+        <Project Path="src/NCode.Identity.RateLimiting/NCode.Identity.RateLimiting.csproj" />
         <Project Path="src/NCode.Identity.Server/NCode.Identity.Server.csproj" />
         <Project Path="src/NCode.Identity.Settings.Abstractions/NCode.Identity.Settings.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Settings/NCode.Identity.Settings.csproj" />

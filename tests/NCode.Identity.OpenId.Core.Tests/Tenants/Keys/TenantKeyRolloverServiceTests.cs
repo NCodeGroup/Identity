@@ -695,14 +695,20 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         // The first tenant's listing fails; the second tenant's listing reads no resource server.
         var listings = 0;
         MockResourceServerStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetIdPageByManagedSecretAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .Returns(() =>
                 ++listings == 1
-                    ? ValueTask.FromException<PagedResult<PersistedResourceServer>>(
+                    ? ValueTask.FromException<PagedResult<string>>(
                         new InvalidOperationException("boom")
                     )
                     : ValueTask.FromResult(
-                        new PagedResult<PersistedResourceServer> { Items = [], NextCursor = null }
+                        new PagedResult<string> { Items = [], NextCursor = null }
                     )
             )
             .Verifiable(Times.AtMost(int.MaxValue));
@@ -764,7 +770,12 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         await Service.RollOverAsync(CancellationToken.None);
 
         MockResourceServerStore.Verify(
-            x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()),
+            x =>
+                x.GetIdPageByManagedSecretAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                ),
             Times.Never
         );
     }
@@ -1240,10 +1251,14 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Returns(MockResourceServerStore.Object)
             .Verifiable(Times.AtMost(int.MaxValue));
         MockResourceServerStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-                new PagedResult<PersistedResourceServer> { Items = [], NextCursor = null }
+            .Setup(x =>
+                x.GetIdPageByManagedSecretAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
             )
+            .ReturnsAsync(new PagedResult<string> { Items = [], NextCursor = null })
             .Verifiable(Times.AtMost(int.MaxValue));
         MockStoreManager
             .Setup(x => x.GetStore<ITeamStore>())
@@ -1377,15 +1392,16 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     private void SetupResourceServerPage(params PersistedResourceServer[] resourceServers) =>
         MockResourceServerStore
             .Setup(x =>
-                x.GetPageAsync(
+                x.GetIdPageByManagedSecretAsync(
+                    SecretManagers.KeyRollover,
                     It.Is<PageRequest>(page => page.Cursor == null && page.Limit == 100),
                     It.IsAny<CancellationToken>()
                 )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedResourceServer>
+                new PagedResult<string>
                 {
-                    Items = resourceServers,
+                    Items = [.. resourceServers.Select(x => x.ResourceServerId)],
                     NextCursor = null,
                 }
             )

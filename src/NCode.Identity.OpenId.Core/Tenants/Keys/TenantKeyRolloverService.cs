@@ -347,30 +347,31 @@ internal sealed class TenantKeyRolloverService(
         // The persistence layer scopes a resource server read to the ambient tenant.
         using var tenantScope = AmbientTenantAccessor.BeginScope(tenantId);
 
-        // The pass reads one page of each served tenant's resource servers each interval, on the one replica that
-        // claims it, as it reads each tenant's own keys, and changes only a resource server that holds an opted-in key.
+        // The pass reads, per tenant, only the identifiers of the resource servers that hold an opted-in key, one page
+        // each interval, on the one replica that claims it, as it reads each tenant's own keys.
         var page = new PageRequest { Limit = ResourceServerPageSize };
         do
         {
-            PagedResult<PersistedResourceServer> result;
+            PagedResult<string> result;
             await using (
                 var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken)
             )
             {
                 var resourceServerStore = storeManager.GetStore<IResourceServerStore>();
-                result = await resourceServerStore.GetPageAsync(page, cancellationToken);
+                result = await resourceServerStore.GetIdPageByManagedSecretAsync(
+                    SecretManagers.KeyRollover,
+                    page,
+                    cancellationToken
+                );
             }
 
-            foreach (var resourceServer in result.Items)
+            foreach (var resourceServerId in result.Items)
             {
-                if (resourceServer.IsSystem || !HoldsOptedInKey(resourceServer))
-                    continue;
-
                 try
                 {
                     var committed = await RollOverResourceServerAsync(
                         tenantId,
-                        resourceServer.ResourceServerId,
+                        resourceServerId,
                         settings,
                         cancellationToken
                     );
@@ -383,38 +384,12 @@ internal sealed class TenantKeyRolloverService(
                 {
                     // One resource server that cannot be handled must not stop the pass: the tenant's other resource
                     // servers still need their keys rolled over.
-                    Logger.ResourceServerKeyRolloverFailed(
-                        tenantId,
-                        resourceServer.ResourceServerId,
-                        exception
-                    );
+                    Logger.ResourceServerKeyRolloverFailed(tenantId, resourceServerId, exception);
                 }
             }
 
             page = page with { Cursor = result.NextCursor };
         } while (page.Cursor is not null);
-    }
-
-    /// <summary>
-    /// Determines whether a resource server holds a key that opted in to roll over as itself.
-    /// </summary>
-    /// <param name="resourceServer">The resource server to inspect.</param>
-    /// <returns><see langword="true"/> when one of its secrets is managed by the key rollover.</returns>
-    private static bool HoldsOptedInKey(PersistedResourceServer resourceServer)
-    {
-        foreach (var secret in resourceServer.Secrets.Value)
-        {
-            if (
-                string.Equals(
-                    secret.ManagedBy,
-                    SecretManagers.KeyRollover,
-                    StringComparison.Ordinal
-                )
-            )
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -473,6 +448,13 @@ internal sealed class TenantKeyRolloverService(
         return result;
     }
 
+    /// <summary>
+    /// Publishes the audit events of a committed resource server change and destroys the keys it removed.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that owns the resource server.</param>
+    /// <param name="committed">The committed result whose audit events are published and whose removed secrets are
+    /// destroyed.</param>
+    /// <returns>A task that completes once the audit events are published and the removed keys are destroyed.</returns>
     // The change is committed, so its audit events are published on their own bounded token, and a key the pass removed
     // is destroyed in its key management service last, in a finally of its own. A change to a resource server's key
     // announces nothing, as a management change to one announces nothing. See ADR-1351 and ADR-1471.

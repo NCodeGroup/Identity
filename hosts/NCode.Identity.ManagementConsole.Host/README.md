@@ -38,18 +38,18 @@ the deployment provides:
 - A serving certificate: the host serves HTTPS only. It refuses to start when an endpoint is plain HTTP, no endpoint is
   bound, or the certificate it serves has no usable private key, is expired or not yet valid, has an RSA key under 2048
   bits or a signature weaker than SHA-256, or is the ASP.NET Core development certificate
-  ([ADR-1504](../../docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)).
-  A self-signed certificate is accepted; the proxy decides whether to trust it.
+  ([ADR-1504](../../docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)). A
+  self-signed certificate is accepted; the proxy decides whether to trust it.
 - `AllowedHosts`: the console's public host name. A missing value or `*` is refused.
 - `Bff__Frontends__mgmt__Authority`: the OP's issuer URL.
 - `Bff__Frontends__mgmt__PublicOrigin`: the console's public origin, such as `https://manage.example.com`.
-- `KeyRings__mgmt-client__…`: the key ring of the console's client authentication key, a PEM file
-  (`PemFiles__0`), keys that a key management service holds (`RemoteKeys__<kid>__…`), or both.
+- `KeyRings__mgmt-client__…`: the key ring of the console's client authentication key, a PEM file (`PemFiles__0`), keys
+  that a key management service holds (`RemoteKeys__<kid>__…`), or both.
 - `KeyRings__mgmt-dpop__…`: the key ring of the console's DPoP key, a PEM file (`PemFiles__0`), keys that a key
   management service holds (`RemoteKeys__<kid>__…`), or both.
 - `ManagementConsole__ManagementApiUrl`: the OP's management API, `/api` on the origin of
-  `Bff__Frontends__mgmt__Authority`, such as `https://id.example.com/api`: the OP
-  accepts the console's DPoP proofs only for that URL.
+  `Bff__Frontends__mgmt__Authority`, such as `https://id.example.com/api`: the OP accepts the console's DPoP proofs only
+  for that URL.
 - `Coordination__Provider` and `ConnectionStrings__coordination`: the coordination provider that holds the sessions,
   `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`, or its parts
   as `CoordinationConnection__*` entries, which the host assembles into a connection that uses TLS and verifies the
@@ -74,6 +74,6 @@ operator, and the console never creates, tags or destroys it.
 
 The Helm chart in [`charts/ncode-identity-host`](../../charts/ncode-identity-host/README.md#management-console) deploys
 the image as its `managementConsole` component with these settings. It holds each key ring's keys in a Secret
-(`managementConsole.keyRings.<ring>.pemSecret`), in a key management service (`remoteKeys`) or both, reached through
-the console's own workload identity (`managementConsole.secretProtection`); see
+(`managementConsole.keyRings.<ring>.pemSecret`), in a key management service (`remoteKeys`) or both, reached through the
+console's own workload identity (`managementConsole.secretProtection`); see
 [The console's keys in a key management service](../../charts/ncode-identity-host/README.md#the-consoles-keys-in-a-key-management-service).

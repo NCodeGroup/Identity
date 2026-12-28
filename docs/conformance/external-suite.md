@@ -37,8 +37,9 @@ first gives fast local feedback before the heavier suite spins up.
 
 ## Exercise boundary (why both)
 
-Per [ADR-1084](../decisions/1084-the-playground-explores-the-recommended-flow-and-the-conformance-harness-measures-the-published-spec-surface.md), coverage is split across three actors and the
-harness runs the first two locally, pre-flighting the third:
+Per
+[ADR-1084](../decisions/1084-the-playground-explores-the-recommended-flow-and-the-conformance-harness-measures-the-published-spec-surface.md),
+coverage is split across three actors and the harness runs the first two locally, pre-flighting the third:
 
 | Actor            | Drives                                                                    | In this harness                                  |
 | ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -48,8 +49,8 @@ harness runs the first two locally, pre-flighting the third:
 
 ## Not part of `dod.ps1`
 
-The suite needs Docker + Python 3 and is slow, so the harness is an **opt-in / nightly** gate, not part of the
-hermetic [`build/dod.ps1`](../../build/dod.ps1) inner loop — consistent with
+The suite needs Docker + Python 3 and is slow, so the harness is an **opt-in / nightly** gate, not part of the hermetic
+[`build/dod.ps1`](../../build/dod.ps1) inner loop — consistent with
 [`docs/conformance-testing.md`](../conformance-testing.md) prerequisite #9.
 
 ## Pending work
@@ -67,11 +68,11 @@ hermetic [`build/dod.ps1`](../../build/dod.ps1) inner loop — consistent with
 
 The Basic OP plan runs end-to-end under **Dynamic Client Registration**: the config carries no static `alias` or
 `client`/`client2`, so the suite registers a client per module
-([ADR-1192](../decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md), with `registration_endpoint_allow_anonymous=true` in
-`appsettings.Conformance.json`). The `Verify Complete` callback match is `/test/*/callback*` (DCR has no `/a/<alias>/`
-segment), and the `Login` task is `optional`, so no-login `prompt=none` / `max_age` flows do not error. The login and
-consent pages serve a no-JavaScript progressive `<form>`, which the suite's default `BrowserControl` — a no-JavaScript
-**HtmlUnitDriver** — drives.
+([ADR-1192](../decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md),
+with `registration_endpoint_allow_anonymous=true` in `appsettings.Conformance.json`). The `Verify Complete` callback
+match is `/test/*/callback*` (DCR has no `/a/<alias>/` segment), and the `Login` task is `optional`, so no-login
+`prompt=none` / `max_age` flows do not error. The login and consent pages serve a no-JavaScript progressive `<form>`,
+which the suite's default `BrowserControl` — a no-JavaScript **HtmlUnitDriver** — drives.
 
 The Config OP plan passes cleanly (`44 successes, 0 failures, 0 warnings`). The Basic OP (DCR) and Config OP plans
 together finish with `31 PASSED, 0 WARNING, 3 REVIEW, 4 SKIPPED, 1 FAILED` across 39 modules and a green gate
@@ -84,8 +85,8 @@ conditions does not gate the run. The disposition of each module verdict is trac
 Each module below exercises OP behavior that a specification requires; the OP behaves as described.
 
 - **Dynamic client registration lifecycle** — the deregistration `DELETE /oauth2/register/{client_id}` succeeds for a
-  client that owns a secret, and a generated `client_secret` authenticates, because the secret is stored in the form
-  its client's method needs: a one-way verifier the presented secret is compared with, or the UTF-8 bytes a
+  client that owns a secret, and a generated `client_secret` authenticates, because the secret is stored in the form its
+  client's method needs: a one-way verifier the presented secret is compared with, or the UTF-8 bytes a
   `client_secret_jwt` assertion is keyed from (`IClientSecretIssuer` —
   [ADR-1391](../decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 - **`oidcc-refresh-token`** — the consent screen (no-JS form + SPA) pre-selects every requested scope, so a first-time
@@ -99,15 +100,15 @@ Each module below exercises OP behavior that a specification requires; the OP be
   runs only at the authorization endpoint, via `ValidateSubjectAuthenticationCommand.EnforceAuthenticationAge`, so the
   token and refresh endpoints never re-evaluate it against a later clock.
 - **`oidcc-prompt-none-logged-in` / `oidcc-id-token-hint`** — `SettingDescriptor<TValue>.HasDefault` tracks an explicit
-  flag, so a value-type setting with no declared default is absent. `IReadOnlySettingCollection.GetValueOrNull<TValue>()`
-  (struct constraint, genuine `Nullable<TValue>`) reads optional values. A 32-concurrent `prompt=none` integration test
-  guards it.
+  flag, so a value-type setting with no declared default is absent.
+  `IReadOnlySettingCollection.GetValueOrNull<TValue>()` (struct constraint, genuine `Nullable<TValue>`) reads optional
+  values. A 32-concurrent `prompt=none` integration test guards it.
 - **`oidcc-ensure-registered-redirect-uri`** — the OP refuses an unregistered `redirect_uri` with a 400
   `unauthorized_client` and renders the non-redirectable error page (OIDC Core §3.1.2.4); 4xx `OpenIdException`s log at
   Warning. A per-module `override` block in
   [`oidcc-basic.template.json`](../../build/conformance/oidcc-basic.template.json) waits for that error page (matched by
-  the `unauthorized_client` error code in the rendered body) instead of the happy-path `submission_complete` callback and
-  snapshots it as the review placeholder, so the module lands on the `REVIEW` the suite expects ("Show redirect URI
+  the `unauthorized_client` error code in the rendered body) instead of the happy-path `submission_complete` callback
+  and snapshots it as the review placeholder, so the module lands on the `REVIEW` the suite expects ("Show redirect URI
   error page", OIDCC-3.1.2.1).
 - **UserInfo scope claims and ID-token claim placement (`oidcc-server`, `oidcc-scope-{profile,email,address,phone,all}`,
   `oidcc-alternate-happy-flow`, `oidcc-claims-essential`)** — per OIDC Core §5.4 the `profile`/`email`/`address`/`phone`
@@ -118,19 +119,20 @@ Each module below exercises OP behavior that a specification requires; the OP be
       `auth_time`, `acr`, `idp` and `amr` are unaffected.
     - The account-sourced UserInfo enricher (`DefaultGetLocalAccountUserInfoClaimsHandler`, registered by
       `AddLocalAccountAuthentication` / `AddLocalAccountInteractiveAuthentication`) resolves the caller's local account
-      from the connection that authenticated it and returns the scope-permitted claims from the account store. It also honors
-      individual claims requested through the OIDC `claims` parameter's `userinfo` member (OIDC Core §5.5) regardless of
-      scope, and coerces the standard typed claims (`updated_at` → number, `address` → JSON object,
+      from the connection that authenticated it and returns the scope-permitted claims from the account store. It also
+      honors individual claims requested through the OIDC `claims` parameter's `userinfo` member (OIDC Core §5.5)
+      regardless of scope, and coerces the standard typed claims (`updated_at` → number, `address` → JSON object,
       `phone_number_verified` → boolean).
     - The conformance seed provisions the **full** standard `profile`/`address`/`phone` claim set
-      (`ConformanceSeedOptions.TestUserGivenName` / `TestUserFamilyName` for the name parts, deterministic values for the
-      rest).
+      (`ConformanceSeedOptions.TestUserGivenName` / `TestUserFamilyName` for the name parts, deterministic values for
+      the rest).
     - The ID token carries the standard `azp` and never the `tid` or `client_id` claims, which are JWT **access-token**
       claims (RFC 9068 §2.2) (`DefaultGetIdTokenPayloadClaimsHandler`).
 - **`acr` emission (`oidcc-ensure-request-with-acr-values-succeeds`)** — the conformance environment advertises
   `acr_values_supported` and sets a `default_acr` baseline (platform settings in `appsettings.Conformance.json`), so the
-  password login's resolved `acr` ([ADR-1039](../decisions/1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md)) is emitted
-  and matches the suite's requested `acr_values`.
+  password login's resolved `acr`
+  ([ADR-1039](../decisions/1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md))
+  is emitted and matches the suite's requested `acr_values`.
 - **UserInfo access token in the POST body (`oidcc-userinfo-post-body`)** — `DefaultAuthenticateSubjectHandler` accepts
   the bearer token as an `access_token` form parameter (RFC 6750 §2.2 / OIDC §5.3.1) for a non-GET
   `application/x-www-form-urlencoded` request, in addition to the preferred `Authorization: Bearer` header (which takes
@@ -144,20 +146,22 @@ Each module below exercises OP behavior that a specification requires; the OP be
   compromise signal: the token endpoint terminates the end-user **session** through the termination seam with reason
   `authorization_code_replay`, which revokes the grants issued under it (the access and refresh tokens issued from that
   code), notifies the relying parties by back-channel logout and audits the termination, and the OP's own resource
-  endpoints (UserInfo, introspection, management API)
-  reject an access token whose `sid` resolves to a revoked session (`invalid_token`). Every subject-bound access token
-  carries `sid`. There is no global access-token denylist and no per-token store: one indexed session lookup on
-  first-party access-token authentication and one session-scoped revocation on the rare replay path. External resource
-  servers treat the JWT as self-contained. See [ADR-1112](../decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)
-  (refines [ADR-1028](../decisions/1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)).
+  endpoints (UserInfo, introspection, management API) reject an access token whose `sid` resolves to a revoked session
+  (`invalid_token`). Every subject-bound access token carries `sid`. There is no global access-token denylist and no
+  per-token store: one indexed session lookup on first-party access-token authentication and one session-scoped
+  revocation on the rare replay path. External resource servers treat the JWT as self-contained. See
+  [ADR-1112](../decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)
+  (refines
+  [ADR-1028](../decisions/1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)).
 
 ### Codified intentional deviations
 
 [`expected-failures.json`](../../build/conformance/expected-failures.json) holds one intentional deviation: every
-authorization code is bound to PKCE ([ADR-1144](../decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)),
+authorization code is bound to PKCE
+([ADR-1144](../decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)),
 and the conformance host relaxes `require_pkce` and attests the suite's clients with `pkce_nonce_exemption`, so its
-nonce-carrying requests need no `code_challenge` — but `oidcc-ensure-request-without-nonce-succeeds-for-code-flow`
-sends neither a challenge nor a nonce, which leaves the code unprotected against injection, and the OP refuses it with
+nonce-carrying requests need no `code_challenge` — but `oidcc-ensure-request-without-nonce-succeeds-for-code-flow` sends
+neither a challenge nor a nonce, which leaves the code unprotected against injection, and the OP refuses it with
 `invalid_request` (OAuth 2.1 §7.5.1.1) on `CheckIfAuthorizationEndpointError`.
 
 [`expected-skips.json`](../../build/conformance/expected-skips.json) holds the four `SKIPPED` modules

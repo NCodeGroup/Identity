@@ -2,8 +2,8 @@
 
 The Helm chart for `NCode.Identity.OpenId.Host`, the OpenID Connect and OAuth 2.0 server. It runs the host image as a
 non-root deployment that meets the restricted Pod Security Standard, serves HTTPS only, probes `/health/live` and
-`/health/ready` over HTTPS, and drains each pod before stopping it.
-Setting `managementConsole.enabled` also deploys the management console host on a host name of its own
+`/health/ready` over HTTPS, and drains each pod before stopping it. Setting `managementConsole.enabled` also deploys the
+management console host on a host name of its own
 ([ADR-1458](../../docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
 It requires Kubernetes 1.30 or later.
 
@@ -20,9 +20,9 @@ The chart takes no secret values. It references Secrets you create in the releas
   runtime role does not.
 - `database.runtimeRole`: the name of the runtime role, a value rather than a Secret. Required while
   `migrations.enabled` is `true`, when the migration Job grants the role access to the tables.
-- `secretProtection.local.keySecret`: a Secret holding the local root key under the `key` key (base64url, 32 bytes).
-  The root key encrypts every stored secret and the Data Protection key ring, so back it up and never change it in
-  place; see [Secret protection](#secret-protection).
+- `secretProtection.local.keySecret`: a Secret holding the local root key under the `key` key (base64url, 32 bytes). The
+  root key encrypts every stored secret and the Data Protection key ring, so back it up and never change it in place;
+  see [Secret protection](#secret-protection).
 - `secretProtection.recovery.publicKeyConfigMap`: a ConfigMap holding the recovery public key under the
   `recovery-public.pem` key, so losing the root key does not lose every stored secret; see
   [Secret protection](#secret-protection).
@@ -32,8 +32,8 @@ The chart takes no secret values. It references Secrets you create in the releas
   [Database and coordination](#database-and-coordination).
 - cert-manager, unless `backendTls.existingSecret` names a Secret: the chart creates the `Certificate` (and, without
   `backendTls.certManager.issuerRef.name`, a private CA) that issues the pods' serving certificate; see
-  [Transport security](#transport-security). The chart also creates the ingress `Certificate` `<release>-ingress`
-  with cert-manager whenever a route uses the ingress controller's Secret and no `ingressSecret` of yours names it.
+  [Transport security](#transport-security). The chart also creates the ingress `Certificate` `<release>-ingress` with
+  cert-manager whenever a route uses the ingress controller's Secret and no `ingressSecret` of yours names it.
 - A router that reaches the pods over HTTPS: a Gateway API implementation with `BackendTLSPolicy` (Gateway API v1.4 or
   later), Traefik, or another Ingress controller you configure; see [Routing to the pods](#routing-to-the-pods).
 - `setup.token.existingSecret`, optional: a Secret holding the setup token under the `token` key, and
@@ -75,8 +75,8 @@ kubectl create secret generic identity-setup-token \
   --from-literal=token="$(openssl rand -base64 32)"
 ```
 
-The root administrator's credential for the setup Job, as `setup.job.existingSecret` reads it. The password has at
-least 15 characters:
+The root administrator's credential for the setup Job, as `setup.job.existingSecret` reads it. The password has at least
+15 characters:
 
 ```bash
 kubectl create secret generic identity-setup-root \
@@ -100,10 +100,12 @@ project-template's `Publish container image` workflow publishes the images and r
 
 - `ghcr.io/ncodegroup/ncode-identity-host:<version>`, the host image.
 - `ghcr.io/ncodegroup/ncode-identity-management-console:<version>`, the management console image.
-- `ghcr.io/ncodegroup/ncode-identity-directory:<version>`, the global directory image, which the `ncode-identity-directory` chart runs.
+- `ghcr.io/ncodegroup/ncode-identity-directory:<version>`, the global directory image, which the
+  `ncode-identity-directory` chart runs.
 - `oci://ghcr.io/ncodegroup/charts/ncode-identity-host`, this chart, at version `<version>`.
 - `oci://ghcr.io/ncodegroup/charts/ncode-identity-directory`, the directory's chart, at version `<version>`.
-- `oci://ghcr.io/ncodegroup/openapi/ncode-identity-host` at version `<version>`, the host's OpenAPI document (`v1.json`), which `oras pull` fetches.
+- `oci://ghcr.io/ncodegroup/openapi/ncode-identity-host` at version `<version>`, the host's OpenAPI document
+  (`v1.json`), which `oras pull` fetches.
 
 Each image is one index of `linux/amd64` and `linux/arm64`, and its version is its only tag. The chart pins its image
 tags to its own `appVersion`, so following the chart follows the images. A Flux `HelmRelease` or `helm install` takes a
@@ -169,8 +171,8 @@ the management console's own in Valkey. `ci/cell-values.yaml` shows a cell that 
 ## The cell
 
 A release is one cell: a host, its database, its Valkey and its KMS keys, in one region
-([ADR-1411](../../docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). The `cell` values name
-it, and the chart renders them as the `Cell` section the host binds:
+([ADR-1411](../../docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+The `cell` values name it, and the chart renders them as the `Cell` section the host binds:
 
 - `cell.name`, required, the cell's name, unique across the platform: 1 to 31 characters of lowercase letters, digits
   and single hyphens, starting with a letter and ending with a letter or digit, with no two hyphens in a row
@@ -204,12 +206,12 @@ unique across the platform's cells, is the cell's management tenant, and the cel
 The chart refuses `StaticSingle` when `directory.url` is set and `cell.isControlPlane` is `false`, and so does the host.
 
 A cell reaches the platform's directory through the `directory` values, rendered as the `Directory` section
-(`Directory__Url`, `Directory__ClientId`, `Directory__KeyRing`, and `Directory__CaCertificatesPath` with `directory.caCertificates`) when `directory.url` is set, and then
-`directory.clientId` and `directory.keyRing` are required. `directory.url` selects the remote directory, as
-`Directory:Url` does in the host: while it is empty, the cell keeps the local adapters and the chart refuses
-`directory.clientId`, `directory.keyRing`, `directory.keys.pemSecret` and `directory.keys.remoteKeys`. The key ring that
-`directory.keyRing` names holds the keys that sign the assertions of the cell's client, `cell-<cell.name>`, and is
-rendered as `KeyRings__<directory.keyRing>__…`:
+(`Directory__Url`, `Directory__ClientId`, `Directory__KeyRing`, and `Directory__CaCertificatesPath` with
+`directory.caCertificates`) when `directory.url` is set, and then `directory.clientId` and `directory.keyRing` are
+required. `directory.url` selects the remote directory, as `Directory:Url` does in the host: while it is empty, the cell
+keeps the local adapters and the chart refuses `directory.clientId`, `directory.keyRing`, `directory.keys.pemSecret` and
+`directory.keys.remoteKeys`. The key ring that `directory.keyRing` names holds the keys that sign the assertions of the
+cell's client, `cell-<cell.name>`, and is rendered as `KeyRings__<directory.keyRing>__…`:
 
 - `directory.keys.pemSecret`, a Secret holding the client's private key under the key `<directory.keyRing>.pem`, which
   the Deployment's pods mount at `/etc/ncode-identity/directory-key`; the key's id is the value of `directory.keyRing`;
@@ -224,8 +226,8 @@ provider, or when two keys share an id, compared without case.
 A directory served under a private certificate authority, such as the directory chart's own `<release>-ca`, is trusted
 through `directory.caCertificates`: `existingSecret` or `existingConfigMap` (never both) names the object whose `key`
 (default `ca.crt`) holds a PEM bundle of one or more CA certificates. The Deployment's pods mount it read-only at
-`/etc/ncode-identity/directory-ca` and render `Directory__CaCertificatesPath`, so calls to the directory trust only those
-authorities while every other outbound call of the process keeps the system store. The chart refuses
+`/etc/ncode-identity/directory-ca` and render `Directory__CaCertificatesPath`, so calls to the directory trust only
+those authorities while every other outbound call of the process keeps the system store. The chart refuses
 `directory.caCertificates` while `directory.url` is empty.
 
 The cell's `directory` values say the same as the platform's bootstrap runbook: the control-plane cell's public keys are
@@ -244,20 +246,20 @@ The chart runs no directory. The directory runs from its own chart, `ncode-ident
 which the [directory chart's README](../ncode-identity-directory/README.md) describes.
 
 `backup.location` names where the cell's backups are kept, such as a bucket or a volume snapshot class. When set, the
-pods that own a database, those of the host and its migration Jobs, carry it as the
-`ncode.io/backup-location` annotation for the backup tool to read; the chart starts no backup itself.
-`telemetry.otlpEndpoint` sets `OTEL_EXPORTER_OTLP_ENDPOINT` on every pod, and every pod carries
-`OTEL_RESOURCE_ATTRIBUTES` with `cell.name` and `cell.region`, so a signal names its cell.
+pods that own a database, those of the host and its migration Jobs, carry it as the `ncode.io/backup-location`
+annotation for the backup tool to read; the chart starts no backup itself. `telemetry.otlpEndpoint` sets
+`OTEL_EXPORTER_OTLP_ENDPOINT` on every pod, and every pod carries `OTEL_RESOURCE_ATTRIBUTES` with `cell.name` and
+`cell.region`, so a signal names its cell.
 
 ## What the chart refuses
 
 Rendering fails, before anything is applied, when:
 
 - `allowedHosts` is empty or contains `*`;
-- the probes would send a wildcard `Host` header: when the first allowed host is a wildcard such as `*.example.com`,
-  set `probes.host` to a concrete host it accepts;
-- `backendTls.certManager.renewBefore` is not shorter than `duration`, or the key size does not fit its algorithm
-  (ECDSA 256, 384 or 521; RSA 2048 or more), or `ingress.controller` is set and is not `traefik` or `other`;
+- the probes would send a wildcard `Host` header: when the first allowed host is a wildcard such as `*.example.com`, set
+  `probes.host` to a concrete host it accepts;
+- `backendTls.certManager.renewBefore` is not shorter than `duration`, or the key size does not fit its algorithm (ECDSA
+  256, 384 or 521; RSA 2048 or more), or `ingress.controller` is set and is not `traefik` or `other`;
 - an Ingress is enabled and `ingress.controller` is empty;
 - `httpRoute.enabled` is `true` and `httpRoute.parentRefs` or `httpRoute.hostnames` is empty, or there is no CA
   ConfigMap: `backendTls.caConfigMap` for the server, or `managementConsole.backendTls.caConfigMap` for the console
@@ -324,12 +326,11 @@ Rendering fails, before anything is applied, when:
   or enabled under `secretProtection.remoteKeyProviders`, and its workload credentials are half set: only one of
   `secretProtection.azureKeyVault.workloadIdentity.tenantId` and `clientId` is set, or
   `secretProtection.googleCloudKms.workloadIdentityFederation.provider` is set and is not the resource name of a
-  workload identity pool provider. Workload credentials themselves are optional: a provider without them signs in
-  with the pod's ambient identity, such as EKS Pod Identity or Workload Identity Federation for GKE. The console's
-  identities under `managementConsole.secretProtection` are checked the same way for each vendor a console remote key
-  names;
-- `secretProtection.recovery.publicKeyConfigMap` is empty, in any environment, and
-  `secretProtection.recovery.disabled` is not `true`, because losing the root key would then lose every stored secret;
+  workload identity pool provider. Workload credentials themselves are optional: a provider without them signs in with
+  the pod's ambient identity, such as EKS Pod Identity or Workload Identity Federation for GKE. The console's identities
+  under `managementConsole.secretProtection` are checked the same way for each vendor a console remote key names;
+- `secretProtection.recovery.publicKeyConfigMap` is empty, in any environment, and `secretProtection.recovery.disabled`
+  is not `true`, because losing the root key would then lose every stored secret;
 - `replicaCount` is above 1 on the `in-process` coordination provider, because replicas share their coordination state
   through a networked one;
 - `managementConsole.enabled` is `true` and `managementConsole.host` is empty or contains `*`;
@@ -362,7 +363,8 @@ read. Helm's `--timeout` must cover the migrations.
 
 The previous version keeps serving while the Job runs and until the rollout ends, so every migration must keep it
 working: add first, and drop or rename only in a later release
-([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)). A `helm rollback` runs no migration.
+([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
+A `helm rollback` runs no migration.
 
 To apply migrations another way, such as with a generated idempotent script, set `migrations.enabled=false`.
 
@@ -375,19 +377,19 @@ which starts the new replica only after the old one has terminated, so each upda
 ## First use
 
 An uninitialized instance is set up once, and the setup creates its root global administrator. A setup token guards the
-wizard. Create a Secret with a value of at least 32 characters under the key `setup.token.key` names (`token`) and
-name it in `setup.token.existingSecret`; the chart passes it to the host as `Setup__Token`. With
-`setup.token.existingSecret` empty, the host generates a single-use token at each process start and logs it once at
-Warning level, on the one replica that issued it. The generated token expires (after 1 hour by default), and the host stores only its hash.
+wizard. Create a Secret with a value of at least 32 characters under the key `setup.token.key` names (`token`) and name
+it in `setup.token.existingSecret`; the chart passes it to the host as `Setup__Token`. With `setup.token.existingSecret`
+empty, the host generates a single-use token at each process start and logs it once at Warning level, on the one replica
+that issued it. The generated token expires (after 1 hour by default), and the host stores only its hash.
 
 The wizard answers at `https://<host>/setup/#token=<token>`. It creates the root global administrator once, and every
 `/setup` route answers 404 after the instance is initialized.
 
-With `managementConsole.enabled`, the host receives `Setup__Wizard__ManagementConsole__BaseUrl` (`https://<managementConsole.host>`)
-and `Setup__Wizard__ManagementConsole__ClientId` (`setup.managementConsole.clientId`), so the wizard's console step opens
-with registration checked, the client ID and the console URL filled, and the key set read from
-`https://<managementConsole.host>/bff/jwks`. The operator submits without typing. When the browser cannot reach the
-console, the step says so and takes a pasted set.
+With `managementConsole.enabled`, the host receives `Setup__Wizard__ManagementConsole__BaseUrl`
+(`https://<managementConsole.host>`) and `Setup__Wizard__ManagementConsole__ClientId`
+(`setup.managementConsole.clientId`), so the wizard's console step opens with registration checked, the client ID and
+the console URL filled, and the key set read from `https://<managementConsole.host>/bff/jwks`. The operator submits
+without typing. When the browser cannot reach the console, the step says so and takes a pasted set.
 
 To create the root administrator without a browser, enable `setup.job`. It renders a Job per release revision that runs
 the host image's `setup` command, creates the root administrator from the Secret named in `setup.job.existingSecret`,
@@ -419,10 +421,11 @@ and clients reach every workload cell within a publish and a feed poll. The setu
 | `setup.automation.jwks`                  | The automation client's public JWK Set, required with `automation.clientId`.                |
 | `platform.grantTypesEnabled`             | Grant types the platform adds to its baseline grants, such as `client_credentials` (`[]`).      |
 
-The Job registers the clients below in the same save as the root administrator, passing them as `Setup__ManagementConsole__*`
-and `Setup__Automation__*`; the chart emits each group only when `setup.managementConsole.baseUrl` or
-`setup.automation.clientId` is set. If a registration is refused, setup saves nothing, so the root administrator is not
-created either. Setup imports each JWK Set by value, so neither client needs a `jwks_uri` the server can reach.
+The Job registers the clients below in the same save as the root administrator, passing them as
+`Setup__ManagementConsole__*` and `Setup__Automation__*`; the chart emits each group only when
+`setup.managementConsole.baseUrl` or `setup.automation.clientId` is set. If a registration is refused, setup saves
+nothing, so the root administrator is not created either. Setup imports each JWK Set by value, so neither client needs a
+`jwks_uri` the server can reach.
 
 - **The management console's client** is a confidential client of the control-plane tenant, or of a workload cell's
   management tenant for its cell console, with the metadata that [Management console](#management-console) lists, except
@@ -431,10 +434,10 @@ created either. Setup imports each JWK Set by value, so neither client needs a `
   ([how to derive it](../../docs/first-deployed-instance.md#the-management-consoles-client)).
 - **The automation client** is a platform-owned `client_credentials` machine client that holds `GlobalAdmin` and
   authenticates with `private_key_jwt`, so a GitOps install manages the instance without the development bootstrap
-  client. Setting `setup.automation.clientId` and `setup.automation.jwks` registers it. The platform's
-  grant list must include `client_credentials`, or setup fails as a whole; set
-  `platform.grantTypesEnabled` to `[client_credentials]`, which the chart passes to the host as the platform setting
-  `grant_types_enabled` (the [first-use guide](../../docs/first-deployed-instance.md#6-enable-grants) describes it).
+  client. Setting `setup.automation.clientId` and `setup.automation.jwks` registers it. The platform's grant list must
+  include `client_credentials`, or setup fails as a whole; set `platform.grantTypesEnabled` to `[client_credentials]`,
+  which the chart passes to the host as the platform setting `grant_types_enabled` (the
+  [first-use guide](../../docs/first-deployed-instance.md#6-enable-grants) describes it).
 
 Delete both Secrets once the instance is initialized. The guide
 [The first use of a deployed instance](../../docs/first-deployed-instance.md) walks through the whole first use.
@@ -513,8 +516,8 @@ offline locations, then delete it from the workstation. Record who holds which s
 
 ### Rotating a local root key
 
-Each master key is wrapped by the current root key when it is created, and only that key can unwrap it again. Rotate
-the root key by hand:
+Each master key is wrapped by the current root key when it is created, and only that key can unwrap it again. Rotate the
+root key by hand:
 
 1. Create the new root key in a **new** Secret.
 2. Add the old Secret to `secretProtection.local.previousKeySecrets` and name the new one in
@@ -531,8 +534,8 @@ restore them.
 
 A master key is wrapped by the root key provider that was configured when it was created, and again under the recovery
 public key. When the root key provider, the root key or the recovery key pair changes, the existing master keys still
-name the old ones. `secretProtection.rewrapJob` runs the host image's offline `secret-protection` command once, as a Job,
-to wrap every master key under the configured root key provider and recovery public key
+name the old ones. `secretProtection.rewrapJob` runs the host image's offline `secret-protection` command once, as a
+Job, to wrap every master key under the configured root key provider and recovery public key
 ([ADR-1408](../../docs/decisions/1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md)):
 
 | Value                                            | Meaning                                                                                              |
@@ -566,20 +569,20 @@ Job has completed, set `secretProtection.rewrapJob.enabled=false` and delete the
 
 To replace the recovery key pair, create the new pair as in [Creating the recovery key](#creating-the-recovery-key),
 point `secretProtection.recovery.publicKeyConfigMap` at the ConfigMap holding the new public key, and run the Job with
-`secretProtection.rewrapJob.command=rewrap-recovery`. Every master key's recovery copy is replaced with one under the new
-key; the root wraps stay as they are. Keep the old private key until the Job has completed, then retire it.
+`secretProtection.rewrapJob.command=rewrap-recovery`. Every master key's recovery copy is replaced with one under the
+new key; the root wraps stay as they are. Keep the old private key until the Job has completed, then retire it.
 
 ### Rotating master keys
 
 Master keys rotate on their own: after `SecretProtection:MasterKeys:RotationPeriod` (365 days by default) the active key
 of the platform and of each tenant retires and the next version takes over, a tenant's values, and a platform value that
 a registered protected-value source reports, are rewrapped under the new version, and a retired key is destroyed once
-its grace has passed and nothing names it: the platform's retired version stays while a live Data Protection key
-names it, because an existing Data Protection key is never re-encrypted
+its grace has passed and nothing names it: the platform's retired version stays while a live Data Protection key names
+it, because an existing Data Protection key is never re-encrypted
 ([ADR-1407](../../docs/decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
 An administrator rekeys at once with `POST /api/tenants/{tenantId}/encryption-keys/rekey` or
-`POST /api/platform/encryption-keys/rekey`, and reads the keys with `GET .../encryption-keys`. Tune the
-lifecycle with environment variables in `extraEnv`: `SecretProtection__MasterKeys__RotationPeriod`,
+`POST /api/platform/encryption-keys/rekey`, and reads the keys with `GET .../encryption-keys`. Tune the lifecycle with
+environment variables in `extraEnv`: `SecretProtection__MasterKeys__RotationPeriod`,
 `SecretProtection__MasterKeys__RefreshInterval`, `SecretProtection__MasterKeys__RetirementGrace`,
 `SecretProtection__MasterKeys__MaintenanceInterval` and `SecretProtection__MasterKeys__DestroyRetired` (`false` keeps
 retired keys for good). A database backup keeps the master keys it held, so it can still be read with the root key that
@@ -589,12 +592,12 @@ wrapped them.
 
 The root key is a customer-managed AWS KMS key. The host reaches it with web identity federation: the chart projects a
 service-account token into the pod, and the AWS SDK exchanges it with AWS STS for short-lived credentials of an IAM
-role, so nothing is stored. The host calls only `kms:Encrypt` and `kms:Decrypt`, and CloudTrail records every call
-with its encryption context, which holds a key id and an owner, never secret material. Set it up once per deployment:
+role, so nothing is stored. The host calls only `kms:Encrypt` and `kms:Decrypt`, and CloudTrail records every call with
+its encryption context, which holds a key id and an owner, never secret material. Set it up once per deployment:
 
 1. **Create the key.** A symmetric key (`SYMMETRIC_DEFAULT`) with yearly automatic rotation and an alias such as
-   `alias/ncode-identity-root`. The platform's `identity-platform` OpenTofu `aws-kms-key` module creates one; the key
-   is one more instance of it.
+   `alias/ncode-identity-root`. The platform's `identity-platform` OpenTofu `aws-kms-key` module creates one; the key is
+   one more instance of it.
 2. **Check that the cluster's issuer is publicly discoverable.** AWS fetches the service-account issuer's discovery
    document and signing keys itself, so both must answer unauthenticated requests from the internet. Run this from
    outside the cluster:
@@ -604,10 +607,9 @@ with its encryption context, which holds a key id and an owner, never secret mat
    curl -fsS "$ISSUER/.well-known/openid-configuration" | jq -r .jwks_uri | xargs curl -fsS
    ```
 
-   If it fails, for example because the issuer is an in-cluster name, web identity cannot work: use the `local`
-   provider until IAM Roles Anywhere is supported.
-3. **Register the issuer as an IAM OIDC identity provider**, with the issuer URL and the client ID
-   `sts.amazonaws.com`.
+   If it fails, for example because the issuer is an in-cluster name, web identity cannot work: use the `local` provider
+   until IAM Roles Anywhere is supported.
+3. **Register the issuer as an IAM OIDC identity provider**, with the issuer URL and the client ID `sts.amazonaws.com`.
 4. **Create the role the host assumes.** Its trust policy allows `sts:AssumeRoleWithWebIdentity` for that provider only
    when the token's `sub` is the host's service account, `system:serviceaccount:<namespace>:<service account>`, and its
    `aud` is `sts.amazonaws.com`. The service account is `serviceAccount.name`, or the release's full name when that is
@@ -652,16 +654,16 @@ short-lived token of a managed identity or app registration, so nothing is store
 and unwrap operations, with `RSA-OAEP-256`. Key Vault's RSA-OAEP binds no context, so unlike AWS KMS the call carries no
 encryption context; each master key's key-check value binds it to its owner instead. Set it up once per deployment:
 
-1. **Create the key.** An RSA key of 3072 bits or more, in a vault or Managed HSM with purge protection on. An
-   `RSA-HSM` key in a Premium vault, or a key in a Managed HSM, is recommended. A key identifier without a version wraps
-   with the key's current version, and every wrapped key records its version, so rotating the key in Key Vault keeps
-   older master keys unwrappable as long as their versions stay enabled.
-2. **Check that the cluster's issuer is publicly discoverable**, with the `curl` check in step 2 of
-   [AWS KMS](#aws-kms). Microsoft Entra ID fetches the issuer's discovery document and signing keys itself.
+1. **Create the key.** An RSA key of 3072 bits or more, in a vault or Managed HSM with purge protection on. An `RSA-HSM`
+   key in a Premium vault, or a key in a Managed HSM, is recommended. A key identifier without a version wraps with the
+   key's current version, and every wrapped key records its version, so rotating the key in Key Vault keeps older master
+   keys unwrappable as long as their versions stay enabled.
+2. **Check that the cluster's issuer is publicly discoverable**, with the `curl` check in step 2 of [AWS KMS](#aws-kms).
+   Microsoft Entra ID fetches the issuer's discovery document and signing keys itself.
 3. **Create the identity the host uses**: a user-assigned managed identity or an app registration. Give it a federated
-   identity credential with the cluster's issuer, the subject `system:serviceaccount:<namespace>:<service account>`,
-   and the audience `api://AzureADTokenExchange`. The service account is `serviceAccount.name`, or the release's full
-   name when that is empty.
+   identity credential with the cluster's issuer, the subject `system:serviceaccount:<namespace>:<service account>`, and
+   the audience `api://AzureADTokenExchange`. The service account is `serviceAccount.name`, or the release's full name
+   when that is empty.
 4. **Allow the identity to use the one key.** Assign it the role "Key Vault Crypto Service Encryption User" on the key
    only, not on the vault. For a key in a Managed HSM, assign instead the Managed HSM local role "Managed HSM Crypto
    Service Encryption User" at the key's scope.
@@ -689,8 +691,8 @@ per deployment:
 1. **Create the key.** A symmetric key (purpose `ENCRYPT_DECRYPT`) with the `HSM` protection level and yearly automatic
    rotation.
 2. **Create a workload identity pool and an OIDC provider that trusts the cluster.** Give the provider the cluster's
-   issuer and its signing keys, uploaded as a JWKS file, so Google never fetches them and the issuer need not be
-   public. Map `google.subject` to the token's `sub`, and keep the provider's default allowed audience,
+   issuer and its signing keys, uploaded as a JWKS file, so Google never fetches them and the issuer need not be public.
+   Map `google.subject` to the token's `sub`, and keep the provider's default allowed audience,
    `https://iam.googleapis.com/` followed by the provider's resource name, which is the audience of the token the chart
    projects:
 
@@ -720,18 +722,18 @@ per deployment:
      to that email. The host then impersonates the service account.
 
 Then set `secretProtection.rootKeyProvider=google-cloud-kms`,
-`secretProtection.googleCloudKms.keyName=projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>`,
-and `secretProtection.googleCloudKms.workloadIdentityFederation.provider` to the provider's resource name,
+`secretProtection.googleCloudKms.keyName=projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>`, and
+`secretProtection.googleCloudKms.workloadIdentityFederation.provider` to the provider's resource name,
 `projects/<project number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>`;
 `ci/google-cloud-kms-values.yaml` shows a release that impersonates a service account. The chart sets
 `SecretProtection__RootKeyProviders__GoogleCloudKms__KeyName`. When `provider` is set, it also renders a ConfigMap,
 `<release full name>-google-cloud`, holding an `external_account` credential configuration, and projects it together
 with a service-account token (audience `https://iam.googleapis.com/<provider>`, valid for `tokenExpirationSeconds`, at
 least 600) read-only at `/var/run/secrets/tokens/google`. It sets `GOOGLE_APPLICATION_CREDENTIALS` to
-`/var/run/secrets/tokens/google/credential-configuration.json`, and annotates the pod with the configuration's
-checksum, so a change restarts it. It does this only for the `google-cloud-kms` provider, so a pod that uses another
-provider never carries Google Cloud credentials. On GKE with Workload Identity Federation for GKE, which supplies
-credentials itself, leave `provider` empty: the chart then sets only the key name.
+`/var/run/secrets/tokens/google/credential-configuration.json`, and annotates the pod with the configuration's checksum,
+so a change restarts it. It does this only for the `google-cloud-kms` provider, so a pod that uses another provider
+never carries Google Cloud credentials. On GKE with Workload Identity Federation for GKE, which supplies credentials
+itself, leave `provider` empty: the chart then sets only the key name.
 
 ### Tenant root keys
 
@@ -772,10 +774,10 @@ and nothing else; the server calls no other operation:
   impersonates one.
 
 The tenant then sets its key through the management API, `PUT /api/tenants/{tenantId}/encryption-keys/root-key` with the
-key wrapper name and the key reference, or in the console's encryption keys tab. The server validates the key by wrapping
-and unwrapping a probe through it, rotates the tenant onto master key material created under it, and rewraps the
-tenant's retired keys under it. Material that existed earlier remains in backups under the deployment's root key and its
-recovery copy; every value written or rewrapped afterwards is readable only while the tenant's key is.
+key wrapper name and the key reference, or in the console's encryption keys tab. The server validates the key by
+wrapping and unwrapping a probe through it, rotates the tenant onto master key material created under it, and rewraps
+the tenant's retired keys under it. Material that existed earlier remains in backups under the deployment's root key and
+its recovery copy; every value written or rewrapped afterwards is readable only while the tenant's key is.
 
 **Intervals.** The host probes an `active` tenant key every `SecretProtection:OwnerRootKeys:ValidationInterval` (one
 hour by default, between one minute and one day), and retries an `unavailable` or `removing` one every
@@ -806,8 +808,8 @@ workload identity. The values are:
 
 - `secretProtection.remoteKeyProviders.awsKms.enabled`, `azureKeyVault.enabled` and `googleCloudKms.enabled` (default
   `false`), which register the provider;
-- `secretProtection.remoteKeyProviders.awsKms.region`, the region in which keys are created, and
-  `pendingWindowInDays`, 7 to 30 (default 30), the days a deleted key waits before AWS destroys it;
+- `secretProtection.remoteKeyProviders.awsKms.region`, the region in which keys are created, and `pendingWindowInDays`,
+  7 to 30 (default 30), the days a deleted key waits before AWS destroys it;
 - `secretProtection.remoteKeyProviders.azureKeyVault.vaultUri`, the vault in which keys are created, and
   `hardwareProtected` (default `true`);
 - `secretProtection.remoteKeyProviders.googleCloudKms.keyRing`, the key ring in which keys are created, and
@@ -831,11 +833,10 @@ sweep's tag from `Cell:Name`.
 
 An enabled provider with its location creates keys: `tenant_key_provider` can name it, the host does not start unless it
 holds every signing and encryption key the database provisions through it, and the sweep destroys only keys tagged with
-the cell's name, older than the grace period, that no stored secret names. A location on a provider that is
-not enabled is refused:
-`secretProtection.remoteKeyProviders.<vendor>.<location> is set and <vendor>.enabled is false: set enabled to register
-the provider, or clear <location>.` `ci/remote-key-providers-values.yaml` shows a release that creates keys in all
-three.
+the cell's name, older than the grace period, that no stored secret names. A location on a provider that is not enabled
+is refused: `secretProtection.remoteKeyProviders.<vendor>.<location> is set and <vendor>.enabled is false: set enabled
+to register the provider, or clear <location>.` `ci/remote-key-providers-values.yaml` shows a release that creates keys
+in all three.
 
 **Binding keys without creating any.** An enabled provider without its location binds keys a KMS already holds and
 creates none
@@ -898,16 +899,16 @@ identity serves each vendor, so the root key, a tenant's root key and the tenant
 **What the identity needs.** The deployment's identity creates, uses, lists and destroys the keys a provider with its
 location creates; the server creates sign-only or decrypt-only keys:
 
-- AWS KMS: `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign`, `kms:Decrypt`,
-  `kms:DeriveSharedSecret`, `kms:ScheduleKeyDeletion`, `kms:DescribeKey`, `kms:ListKeys` and `kms:ListResourceTags`.
+- AWS KMS: `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign`, `kms:Decrypt`, `kms:DeriveSharedSecret`,
+  `kms:ScheduleKeyDeletion`, `kms:DescribeKey`, `kms:ListKeys` and `kms:ListResourceTags`.
 - Azure Key Vault: the `Key Vault Crypto Officer` role on the vault.
 - Google Cloud KMS: `cloudkms.cryptoKeys.create` and `cloudkms.cryptoKeys.list`, and
   `cloudkms.cryptoKeyVersions.create`, `.list`, `.get`, `.viewPublicKey`, `.useToSign`, `.useToDecrypt` and `.destroy`
   on the key ring.
 
 A key an operator binds needs the read of its public half and its own operation, because the server reads the half and
-proves the key before it stores it: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt` or `kms:DeriveSharedSecret`
-as the key's algorithm says, Azure `Key Vault Crypto User` on the key, Google `cloudkms.cryptoKeyVersions.viewPublicKey`
+proves the key before it stores it: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt` or `kms:DeriveSharedSecret` as
+the key's algorithm says, Azure `Key Vault Crypto User` on the key, Google `cloudkms.cryptoKeyVersions.viewPublicKey`
 plus `.useToSign` or `.useToDecrypt`. A provider without its location needs only these.
 
 Scope the identity to the cell's keys: on AWS, condition `kms:ScheduleKeyDeletion` on
@@ -923,18 +924,19 @@ between them one key ring for the region, with `cloudkms.cryptoKeys.get` and `cl
 retag. Cells that move tenants share one AWS account and region, one vault or one key ring, because the target cell's
 sweep lists only its own location ([tenant move runbook](../../docs/tenant-move.md#0-before-you-start)).
 
-**Choosing a provider.** A tenant, a team or the platform selects a provider with the setting
-`tenant_key_provider`, whose value is empty (local keys) or an enabled provider with its location: `aws-kms`,
-`azure-key-vault` or `google-cloud-kms`, and which chooses the provider of every key the tenant provisions, signing and
-encryption alike. The management API creates a tenant's key in a provider with its location and binds a key that any
-enabled provider already holds. See [Remote keys](../../docs/capabilities/remote-keys.md).
+**Choosing a provider.** A tenant, a team or the platform selects a provider with the setting `tenant_key_provider`,
+whose value is empty (local keys) or an enabled provider with its location: `aws-kms`, `azure-key-vault` or
+`google-cloud-kms`, and which chooses the provider of every key the tenant provisions, signing and encryption alike. The
+management API creates a tenant's key in a provider with its location and binds a key that any enabled provider already
+holds. See [Remote keys](../../docs/capabilities/remote-keys.md).
 
 ### A key the master key cannot decrypt
 
 The host refuses to start while the Data Protection key ring holds a live key, one that is not revoked and has not
 expired, that the platform's master key cannot decrypt, and it names each such key in the error
-([ADR-1247](../../docs/decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)). It happens when the
-master key rows are lost or recreated while the key ring survives, such as after restoring part of a backup.
+([ADR-1247](../../docs/decisions/1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
+It happens when the master key rows are lost or recreated while the key ring survives, such as after restoring part of a
+backup.
 
 Restore the master keys if you can. Otherwise list each ID in `extraEnv` as `DataProtectionKeyRing__RevokedKeyIds__0`,
 `DataProtectionKeyRing__RevokedKeyIds__1`, and so on, and upgrade the release:
@@ -952,9 +954,9 @@ entries may be removed afterwards.
 ## Management console
 
 With `managementConsole.enabled=true` the chart also deploys the management console host: a Deployment, a Service, a
-ServiceAccount that mounts no token, a PodDisruptionBudget, and an Ingress on `managementConsole.host` that routes
-every path to the console. The console takes `managementConsole.httpRoute` the same way, with `managementConsole.host`
-as its hostname. The console runs its own image, which shares the chart's `appVersion`
+ServiceAccount that mounts no token, a PodDisruptionBudget, and an Ingress on `managementConsole.host` that routes every
+path to the console. The console takes `managementConsole.httpRoute` the same way, with `managementConsole.host` as its
+hostname. The console runs its own image, which shares the chart's `appVersion`
 ([ADR-1458](../../docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
 
 Create the two private keys the console's BFF signs with, and a Secret for each, in the release's namespace:
@@ -967,16 +969,16 @@ kubectl create secret generic identity-mgmt-dpop-key --from-file=mgmt-dpop.pem
 ```
 
 Name the Secrets in `managementConsole.keyRings.client.pemSecret` and `managementConsole.keyRings.dpop.pemSecret`. The
-chart mounts each read-only and points `KeyRings__mgmt-client__PemFiles__0` and
-`KeyRings__mgmt-dpop__PemFiles__0` at the files. To hold a ring's keys in a key management service instead or as
-well, see [The console's keys in a key management service](#the-consoles-keys-in-a-key-management-service).
+chart mounts each read-only and points `KeyRings__mgmt-client__PemFiles__0` and `KeyRings__mgmt-dpop__PemFiles__0` at
+the files. To hold a ring's keys in a key management service instead or as well, see
+[The console's keys in a key management service](#the-consoles-keys-in-a-key-management-service).
 
 Register `mgmt-console` with the server as a confidential client of the control-plane tenant, with the metadata of
 [ADR-1437](../../docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)
 decision 6: authentication method `private_key_jwt`, pushed authorization requests and DPoP-bound access tokens
-required, the grant types `authorization_code` and `refresh_token`, the redirect URI
-`https://<host>/bff/callback`, the post-logout redirect URI `https://<host>/`, the back-channel logout URI
-`https://<host>/bff/backchannel-logout`, and `jwks_uri` `https://<host>/bff/jwks`.
+required, the grant types `authorization_code` and `refresh_token`, the redirect URI `https://<host>/bff/callback`, the
+post-logout redirect URI `https://<host>/`, the back-channel logout URI `https://<host>/bff/backchannel-logout`, and
+`jwks_uri` `https://<host>/bff/jwks`.
 
 The server never fetches a `jwks_uri` whose host resolves to a loopback, private or other special-use address, and the
 management API refuses to store one. A console reachable only on a private network registers without `jwks_uri` and
@@ -986,8 +988,8 @@ key, so a rotation of `mgmt-client` imports the next key. A refused fetch logs `
 `blocked_address`.
 
 The setup Job registers this client in the same save as the root administrator, with the metadata above except
-`jwks_uri`, from `setup.managementConsole.baseUrl` and `setup.managementConsole.jwks`; see
-[First use](#first-use). Without it, register the client through the management API.
+`jwks_uri`, from `setup.managementConsole.baseUrl` and `setup.managementConsole.jwks`; see [First use](#first-use).
+Without it, register the client through the management API.
 
 The console calls the server's management API at `/api` on the origin of the console's authority, the URL the server
 compares the console's DPoP proofs with, and the chart sets `ManagementConsole__ManagementApiUrl` to it:
@@ -1141,10 +1143,10 @@ console remote key names that vendor: the server never carries the console's ide
   `cloudkms.cryptoKeyVersions.useToDecrypt` for a key that decrypts.
 
 The console reads and proves each key at start. A key it cannot read or use stops it, and a rotation of the key takes
-effect when the console restarts. The key is the operator's: the console never creates, tags or destroys it. Keep it
-out of the `ncid-` groups and out of the tag of `cell.name`, in a scope of its own, so the
-server's sweep never names it. Keep the DPoP key in a Secret unless the threat model needs it in a key management
-service and the request rate fits the service's quota
+effect when the console restarts. The key is the operator's: the console never creates, tags or destroys it. Keep it out
+of the `ncid-` groups and out of the tag of `cell.name`, in a scope of its own, so the server's sweep never names it.
+Keep the DPoP key in a Secret unless the threat model needs it in a key management service and the request rate fits the
+service's quota
 ([ADR-1479](../../docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).
 
 `ci/management-console-remote-keys-values.yaml` shows a release.
@@ -1152,10 +1154,10 @@ service and the request rate fits the service's quota
 ## Transport security
 
 The pods serve HTTPS only, on port 8443. The Service listens on `service.port` (443 by default) with
-`appProtocol: https`, and the Ingress backend names the Service's `https` port. The host refuses to start
-unless Kestrel serves only HTTPS endpoints whose certificate loads, is valid now, has an RSA key of at least
-2048 bits or an ECDSA key, is signed with SHA-256 or stronger, and is not the ASP.NET Core development certificate. A
-TLS-terminating proxy that speaks plain HTTP to the pods is not supported
+`appProtocol: https`, and the Ingress backend names the Service's `https` port. The host refuses to start unless Kestrel
+serves only HTTPS endpoints whose certificate loads, is valid now, has an RSA key of at least 2048 bits or an ECDSA key,
+is signed with SHA-256 or stronger, and is not the ASP.NET Core development certificate. A TLS-terminating proxy that
+speaks plain HTTP to the pods is not supported
 ([ADR-1504](../../docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)).
 
 The probes use HTTPS, and the kubelet does not verify the certificate a probe meets. The host checks its certificate as
@@ -1170,14 +1172,14 @@ self-signed Issuer, the CA `Certificate` `<release>-ca`, and an Issuer backed by
 
 - `backendTls.certManager.issuerRef` names your own Issuer or ClusterIssuer, so the chart creates no private CA.
 - `backendTls.existingSecret` and `managementConsole.backendTls.existingSecret` name `kubernetes.io/tls` Secrets you
-  create, so the chart creates no `Certificate` for the component whose Secret you
-  name. The private CA is still created while another component needs a `Certificate` from it. Each Secret must also
-  hold `ca.crt`, the CA that signed the certificate: the pods trust it for the ingress controller's certificate.
+  create, so the chart creates no `Certificate` for the component whose Secret you name. The private CA is still created
+  while another component needs a `Certificate` from it. Each Secret must also hold `ca.crt`, the CA that signed the
+  certificate: the pods trust it for the ingress controller's certificate.
 
 ### Routing to the pods
 
-The router must speak HTTPS to the Service and verify the pods' certificate. The chart renders what each of three
-modes needs:
+The router must speak HTTPS to the Service and verify the pods' certificate. The chart renders what each of three modes
+needs:
 
 | Mode            | Values                                      | What the chart renders                                                                       |
 |-----------------|---------------------------------------------|----------------------------------------------------------------------------------------------|
@@ -1188,8 +1190,8 @@ modes needs:
 The Ingress and the HTTPRoute may both be on. `ingress.annotations`, `managementConsole.ingress.annotations`,
 `httpRoute.annotations` and `managementConsole.httpRoute.annotations` add to the annotations the chart renders. The
 console's `managementConsole.httpRoute` takes `enabled`, `parentRefs` and `annotations`, and its hostname is
-`managementConsole.host`. The Gateway API mode needs
-the Gateway API v1.4 or later CRDs and a CA ConfigMap; `ci/gateway-api-values.yaml` shows a release:
+`managementConsole.host`. The Gateway API mode needs the Gateway API v1.4 or later CRDs and a CA ConfigMap;
+`ci/gateway-api-values.yaml` shows a release:
 
 ```yaml
 backendTls:
@@ -1205,8 +1207,8 @@ httpRoute:
 ```
 
 The pods speak HTTP/2 and HTTP/1.1 over TLS and refuse an HTTP/2 request whose `:scheme` is `http`, so the Gateway
-forwards `https`. A Gateway whose listener is HTTPS does. A Gateway whose listener is plain HTTP, behind a load
-balancer that ends TLS, must be told to, as Envoy Gateway's `ClientTrafficPolicy` does with `scheme: MatchBackend`.
+forwards `https`. A Gateway whose listener is HTTPS does. A Gateway whose listener is plain HTTP, behind a load balancer
+that ends TLS, must be told to, as Envoy Gateway's `ClientTrafficPolicy` does with `scheme: MatchBackend`.
 
 A Traefik release needs Traefik's Kubernetes CRD provider, which reads the `ServersTransport`;
 `ci/high-availability-values.yaml` shows one:
@@ -1223,8 +1225,8 @@ ingress:
           pathType: Prefix
 ```
 
-With any other controller the chart renders the Ingress alone. Configure the controller to speak HTTPS to the
-Service's `https` port and to verify the pods against the CA, through `ingress.annotations` or its own resources:
+With any other controller the chart renders the Ingress alone. Configure the controller to speak HTTPS to the Service's
+`https` port and to verify the pods against the CA, through `ingress.annotations` or its own resources:
 
 ```yaml
 ingress:
@@ -1249,16 +1251,15 @@ private key. The chart issues the Secret when a route uses it: an Ingress with `
 route while `backendTls.clientCertificate.required` is `true`, and no `ingressSecret` of yours names it.
 `backendTls.ingressSecret` names a Secret of your own in the release namespace that holds `ca.crt` and, when
 `backendTls.clientCertificate.required` is `true`, `tls.crt` and `tls.key`; the chart then names it in place of
-`<release>-ingress`. `managementConsole.backendTls.ingressSecret` does the same
-for the console and, when empty, fall back to `backendTls.ingressSecret` and then to
-`<release>-ingress`. Rendering fails when a route uses the controller's Secret, its component sets `existingSecret`, and
-neither `backendTls.certManager.issuerRef.name` nor an `ingressSecret` for it is set, because the chart cannot know the
-CA that signed your certificate.
+`<release>-ingress`. `managementConsole.backendTls.ingressSecret` does the same for the console and, when empty, fall
+back to `backendTls.ingressSecret` and then to `<release>-ingress`. Rendering fails when a route uses the controller's
+Secret, its component sets `existingSecret`, and neither `backendTls.certManager.issuerRef.name` nor an `ingressSecret`
+for it is set, because the chart cannot know the CA that signed your certificate.
 
 ### The CA ConfigMap
 
-`backendTls.caConfigMap` names a ConfigMap in the release namespace that holds the CA under the `ca.crt` key and
-nothing else, which the Gateway API mode's `BackendTLSPolicy` verifies the pods against. `BackendTLSPolicy` reads only
+`backendTls.caConfigMap` names a ConfigMap in the release namespace that holds the CA under the `ca.crt` key and nothing
+else, which the Gateway API mode's `BackendTLSPolicy` verifies the pods against. `BackendTLSPolicy` reads only
 ConfigMaps, and cert-manager issues only Secrets, so the CA reaches the Gateway as a ConfigMap and the Gateway never
 reads a Secret that holds a key. The Gateway API mode requires it; the Traefik mode does not use it.
 
@@ -1283,10 +1284,10 @@ With the publisher, a console certificate of your own in `managementConsole.back
 ### Requiring the ingress controller's certificate
 
 By default the pods accept a connection from any client. `backendTls.clientCertificate.required: true` makes the server
-and the console require the ingress controller's certificate: a pod answers `403` to every request whose
-connection carries no certificate that chains to the CA in the serving Secret's `ca.crt`, has the `client auth` usage,
-is valid and has the subject `CN=<backendTls.clientCertificate.commonName>` (`ncode-identity-ingress` by default),
-except `/health/live` and `/health/ready`, which the kubelet sends without one. The chart sets
+and the console require the ingress controller's certificate: a pod answers `403` to every request whose connection
+carries no certificate that chains to the CA in the serving Secret's `ca.crt`, has the `client auth` usage, is valid and
+has the subject `CN=<backendTls.clientCertificate.commonName>` (`ncode-identity-ingress` by default), except
+`/health/live` and `/health/ready`, which the kubelet sends without one. The chart sets
 `ProxyClientCertificate__Required`, `__CertificateAuthorityPath` (`/etc/ncode-identity/tls/ca.crt`) and
 `__AllowedSubjects__0`, so the pods need no further mount. For Traefik, the chart adds `certificatesSecrets` to each
 `ServersTransport`, so Traefik presents the Secret's certificate.
@@ -1320,17 +1321,16 @@ first behind Traefik and then behind an Envoy Gateway. Envoy Gateway is the Gate
 implements the Gateway's backend client certificate. The Gateway's listener is plain HTTP, and a `ClientTrafficPolicy`
 with `scheme: MatchBackend` sends `https` as the `:scheme` the pods require.
 
-Behind Traefik, the job proves that the pods become Ready over HTTPS, that a request through the controller succeeds
-for both hosts, that Traefik verifies the pods' certificate through the `ServersTransport` and presents the ingress
-client certificate, and that a controller whose verification Secret holds a foreign CA is refused (`500` from
-Traefik). With `backendTls.clientCertificate.required`, a direct request without the proxy client certificate gets
-`403` outside the health paths and `200` on `/health/live`, while a request with the ingress Secret's certificate gets
-`200`.
+Behind Traefik, the job proves that the pods become Ready over HTTPS, that a request through the controller succeeds for
+both hosts, that Traefik verifies the pods' certificate through the `ServersTransport` and presents the ingress client
+certificate, and that a controller whose verification Secret holds a foreign CA is refused (`500` from Traefik). With
+`backendTls.clientCertificate.required`, a direct request without the proxy client certificate gets `403` outside the
+health paths and `200` on `/health/live`, while a request with the ingress Secret's certificate gets `200`.
 
 Behind the Envoy Gateway, with `httpRoute` and `backendTls.caPublisher`, the job proves that the `BackendTLSPolicy`
 verifies the pods' certificate and that the Gateway's `spec.tls.backend.clientCertificateRef` presents the ingress
-client certificate the pods require. A Gateway without `clientCertificateRef` gets `403` outside the health paths
-and `200` on them, and a `BackendTLSPolicy` that holds a foreign CA gets `503`.
+client certificate the pods require. A Gateway without `clientCertificateRef` gets `403` outside the health paths and
+`200` on them, and a `BackendTLSPolicy` that holds a foreign CA gets `503`.
 
 The `directory-cluster` job of the `Host chart` workflow installs the `ncode-identity-directory` chart, a release of a
 control-plane cell and a release of a workload cell (`ci/kind-cell-values.yaml`, `DynamicByPath`), each with its
@@ -1344,18 +1344,18 @@ control-plane cell's setup published, with no reset or restart.
 ## Strict-Transport-Security
 
 Unless `LocalDevelopment:Enabled` is set, which the chart never does, the host sends
-`Strict-Transport-Security: max-age=31536000; includeSubDomains` on every response
-to a request that reached it over HTTPS
-([ADR-1447](../../docs/decisions/1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)). The pods
-serve HTTPS, so the host sees HTTPS on every request and sends the header whether or not `forwardedHeaders` trusts the
-ingress. Trusting the ingress (`forwardedHeaders.knownNetworks` or `forwardedHeaders.knownProxies`) is how the host
-learns the client's address and the original host, so set it to cover the ingress controller.
+`Strict-Transport-Security: max-age=31536000; includeSubDomains` on every response to a request that reached it over
+HTTPS
+([ADR-1447](../../docs/decisions/1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
+The pods serve HTTPS, so the host sees HTTPS on every request and sends the header whether or not `forwardedHeaders`
+trusts the ingress. Trusting the ingress (`forwardedHeaders.knownNetworks` or `forwardedHeaders.knownProxies`) is how
+the host learns the client's address and the original host, so set it to cover the ingress controller.
 
-When the ingress controller sends the header itself, set `StrictTransportSecurity__Enabled=false` in `extraEnv`, so
-one component owns it. Change the policy the same way with `StrictTransportSecurity__MaxAge` (for example
-`730.00:00:00`), `StrictTransportSecurity__IncludeSubDomains` and `StrictTransportSecurity__Preload`. Set `Preload`
-only after submitting the domain to the browsers' preload list: it requires `IncludeSubDomains` and a `MaxAge` of at
-least 365 days, and the host refuses to start without them.
+When the ingress controller sends the header itself, set `StrictTransportSecurity__Enabled=false` in `extraEnv`, so one
+component owns it. Change the policy the same way with `StrictTransportSecurity__MaxAge` (for example `730.00:00:00`),
+`StrictTransportSecurity__IncludeSubDomains` and `StrictTransportSecurity__Preload`. Set `Preload` only after submitting
+the domain to the browsers' preload list: it requires `IncludeSubDomains` and a `MaxAge` of at least 365 days, and the
+host refuses to start without them.
 
 ## GitOps
 
@@ -1365,10 +1365,10 @@ Secrets the chart references, the chart's source and the release's values. This 
 holds the manifests, and `ci/gitops-values.yaml` holds the release's values as a values file, which the `Host chart`
 workflow lints and renders ([What CI proves for the example](#what-ci-proves-for-the-example)).
 
-The release needs cert-manager, which issues the pods' certificates, and an ingress controller; the example uses
-Traefik with its Kubernetes CRD provider (see [Routing to the pods](#routing-to-the-pods)). Make the Flux
-`Kustomization` or `HelmRelease` of each add-on a `dependsOn` of the release, so their CRDs exist before the chart's
-`Certificate` and `ServersTransport` are applied.
+The release needs cert-manager, which issues the pods' certificates, and an ingress controller; the example uses Traefik
+with its Kubernetes CRD provider (see [Routing to the pods](#routing-to-the-pods)). Make the Flux `Kustomization` or
+`HelmRelease` of each add-on a `dependsOn` of the release, so their CRDs exist before the chart's `Certificate` and
+`ServersTransport` are applied.
 
 The manifests live in the cluster's Git repository in two folders:
 
@@ -1379,8 +1379,8 @@ identity/
 ```
 
 Two Flux `Kustomization`s apply the folders in order. The release's `dependsOn` names the prerequisites, so Flux creates
-every Secret before a pod asks for one. They live with Flux's own manifests for the cluster, and their `sourceRef`
-names its `GitRepository`, `flux-system` here (`examples/flux/kustomizations.yaml`):
+every Secret before a pod asks for one. They live with Flux's own manifests for the cluster, and their `sourceRef` names
+its `GitRepository`, `flux-system` here (`examples/flux/kustomizations.yaml`):
 
 ```yaml
 # The two Flux Kustomizations that deploy the host chart: the prerequisites first, then the release.
@@ -1502,8 +1502,7 @@ spec:
   url: oci://ghcr.io/ncodegroup/charts
 ```
 
-The `HelmRelease` names the chart, a version range and the release's values
-(`examples/flux/release/helmrelease.yaml`):
+The `HelmRelease` names the chart, a version range and the release's values (`examples/flux/release/helmrelease.yaml`):
 
 ```yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -1661,12 +1660,12 @@ manifest is valid against Flux's schemas.
 
 The host serves neither the OpenAPI document (`/openapi/v1.json`) nor the Scalar API reference page (`/scalar/v1`) by
 default. `apiReference.documentEnabled` and `apiReference.pageEnabled` turn them on, and the page requires the document.
-Both are anonymous once on: the document lists every management route, schema and scope, while the management API
-still requires a management access token
+Both are anonymous once on: the document lists every management route, schema and scope, while the management API still
+requires a management access token
 ([ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)).
-To serve them on an internal host only, route `/openapi/` and `/scalar/` to the pods only from that host at the
-ingress. The published `openapi/ncode-identity-host` artifact holds the same document, so a client generator reads it
-without a release enabling it.
+To serve them on an internal host only, route `/openapi/` and `/scalar/` to the pods only from that host at the ingress.
+The published `openapi/ncode-identity-host` artifact holds the same document, so a client generator reads it without a
+release enabling it.
 
 ## Database and coordination
 
@@ -1716,9 +1715,9 @@ migrations:
       existingSecret: pg-app
 ```
 
-The host assembles the connection with the password quoted, so any password works, including one that holds `;`, `'`
-or `"`. The Secrets are read when a pod starts, so a rotated password reaches the pods at their next restart. A setting
-the connection needs beyond the parts, such as a CA bundle, goes through `extraEnv` and `extraVolumes` as under
+The host assembles the connection with the password quoted, so any password works, including one that holds `;`, `'` or
+`"`. The Secrets are read when a pod starts, so a rotated password reaches the pods at their next restart. A setting the
+connection needs beyond the parts, such as a CA bundle, goes through `extraEnv` and `extraVolumes` as under
 [Other settings](#other-settings). The decision is recorded in
 [ADR-1509](../../docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md).
 
@@ -1796,21 +1795,20 @@ pods at their next restart. The decision is recorded in
 
 ## Other settings
 
-The chart models the settings it validates. Pass any other host setting as an environment variable through `extraEnv`
-or `extraEnvFrom`, for example `Logging__LogLevel__Default`. The migration Job receives `extraEnv`, `extraEnvFrom`,
-`extraVolumes`, and `extraVolumeMounts` as well, so a setting the database connection needs, such as a CA bundle for
-TLS to Postgres, reaches both the host and the migrations.
+The chart models the settings it validates. Pass any other host setting as an environment variable through `extraEnv` or
+`extraEnvFrom`, for example `Logging__LogLevel__Default`. The migration Job receives `extraEnv`, `extraEnvFrom`,
+`extraVolumes`, and `extraVolumeMounts` as well, so a setting the database connection needs, such as a CA bundle for TLS
+to Postgres, reaches both the host and the migrations.
 
 Raising a log level, for example `Logging__LogLevel__Default=Debug`, never writes a request or response body, a query
-string, or the value of an `Authorization`, `Cookie`, `DPoP`, `Set-Cookie` or `Location` header: the host's HTTP
-logging writes the request and response properties, the allow-listed headers and the duration, and no setting enables
-more
+string, or the value of an `Authorization`, `Cookie`, `DPoP`, `Set-Cookie` or `Location` header: the host's HTTP logging
+writes the request and response properties, the allow-listed headers and the duration, and no setting enables more
 ([ADR-1503](../../docs/decisions/1503-http-logging-writes-a-body-only-for-an-endpoint-that-opts-in-and-never-for-one-that-carries-credentials.md)).
 
 The image writes one JSON object per line to standard output, with a UTC timestamp, so a log collector keeps an entry
 and its exception in one record
-([ADR-1248](../../docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)). Set
-`Logging__Console__FormatterName=simple` in `extraEnv` to write text instead.
+([ADR-1248](../../docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
+Set `Logging__Console__FormatterName=simple` in `extraEnv` to write text instead.
 
 ### Load shedding
 

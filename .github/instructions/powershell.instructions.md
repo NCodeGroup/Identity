@@ -20,8 +20,8 @@ The build scripts under `build/` are PowerShell 7 and run under `Set-StrictMode 
   `build/dod.ps1`'s own process and restores a variable that was unset with `$null` leaves it blank for every later
   stage, and its own cases still pass, because a blank value is as falsy as an absent one (`Set-EnvironmentValue` in
   `build/tests/Use-PinnedNode.tests.ps1`).
-- **A pattern that validates a whole value anchors with `\z`, names digits as `[0-9]` and states its case.** In .NET
-  `$` also matches before a trailing line break, `\d` matches any Unicode digit and `-match` ignores case, so
+- **A pattern that validates a whole value anchors with `\z`, names digits as `[0-9]` and states its case.** In .NET `$`
+  also matches before a trailing line break, `\d` matches any Unicode digit and `-match` ignores case, so
   `-match '^\d+$'` accepts a value that ends in a line break or is written in Arabic-Indic digits. Write
   `-cmatch '^[0-9]+\z'`, and `-imatch` where the format itself ignores case, such as a Dockerfile instruction
   (`build/node-image-pins.ps1`).

@@ -5,9 +5,9 @@
 - **Issue:** _the issue that tracks this work_
 - **Authors:** _who wrote it_
 
-_Status is one of Draft, Accepted, In progress (phase N of M), Done, or Abandoned. Keep it current: a design document
-is a living record of work that spans more than one plan, unlike a plan, which ends when it lands. Write in the
-present tense, and claim only what is built; planned work names its issue._
+_Status is one of Draft, Accepted, In progress (phase N of M), Done, or Abandoned. Keep it current: a design document is
+a living record of work that spans more than one plan, unlike a plan, which ends when it lands. Write in the present
+tense, and claim only what is built; planned work names its issue._
 
 ## Summary
 
@@ -21,8 +21,8 @@ nobody assumes it._
 
 ## Context
 
-_What exists today, what problem it leaves, and the constraints (standards, compatibility, operations, cost) the
-design must meet. Link to decision records rather than restating them._
+_What exists today, what problem it leaves, and the constraints (standards, compatibility, operations, cost) the design
+must meet. Link to decision records rather than restating them._
 
 ## Design
 
@@ -53,9 +53,9 @@ link, or "Decided: D3" when the answer is a decision above._
 
 ## Rollout and Phases
 
-_The phases, in order. Each phase is shippable on its own, passes the project's full gate, and is an epic: an issue
-of type Epic whose sub-issues are its stories, one plan each. Link each phase's epic and list none of its stories.
-Say what each phase enables and how it is rolled out (flags, migrations, compatibility windows)._
+_The phases, in order. Each phase is shippable on its own, passes the project's full gate, and is an epic: an issue of
+type Epic whose sub-issues are its stories, one plan each. Link each phase's epic and list none of its stories. Say what
+each phase enables and how it is rolled out (flags, migrations, compatibility windows)._
 
 ## References
 

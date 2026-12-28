@@ -29,13 +29,12 @@
 
 ## Why this matters
 
-A stored private key is protected under the tenant's master key
-([Encryption at Rest](./encryption-at-rest.md)), but a running replica holds every key it loaded, so a process that is
-read holds every private key its tenants sign and decrypt with. A key management service narrows that exposure: the
-private half is generated inside it and never leaves, so a compromised replica can ask the service to sign or unwrap a
-content key only while it holds the credentials to ask, and a copied heap holds no key to take away. Regulated
-deployments often require exactly this: the key lives in a service backed by a hardware security module, with its own
-access log and its own permissions.
+A stored private key is protected under the tenant's master key ([Encryption at Rest](./encryption-at-rest.md)), but a
+running replica holds every key it loaded, so a process that is read holds every private key its tenants sign and
+decrypt with. A key management service narrows that exposure: the private half is generated inside it and never leaves,
+so a compromised replica can ask the service to sign or unwrap a content key only while it holds the credentials to ask,
+and a copied heap holds no key to take away. Regulated deployments often require exactly this: the key lives in a
+service backed by a hardware security module, with its own access log and its own permissions.
 
 ## How it works, in one picture
 
@@ -66,8 +65,8 @@ sequenceDiagram
    encrypted content key, or to agree a shared secret with the JWE's ephemeral public key.
 3. A service that returns an ECDSA signature as a DER sequence is converted to the concatenation `r‖s` that JOSE and
    COSE carry.
-4. The server verifies the signature with the stored public key. A signature that does not verify is an error and
-   no token carries it.
+4. The server verifies the signature with the stored public key. A signature that does not verify is an error and no
+   token carries it.
 5. The key set publishes the stored public halves, so a verifier never causes a call to the service.
 
 ## Why this design
@@ -102,8 +101,8 @@ sequenceDiagram
   A retry layer of the family's over the SDK's:
   [NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)
   decision 8.
-- Sweeping inside the rollover pass, relying on a dedicated account, vault or key ring alone, destroying without a
-  grace period, and running the sweep inline rather than through the dispatcher:
+- Sweeping inside the rollover pass, relying on a dedicated account, vault or key ring alone, destroying without a grace
+  period, and running the sweep inline rather than through the dispatcher:
   [ADR-1478, Options considered](../decisions/1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md#options-considered).
 
 </details>
@@ -111,10 +110,10 @@ sequenceDiagram
 ## The signing seam
 
 Signing is asynchronous from the signature algorithm to every caller: JWS, JWT, DPoP proofs, SD-JWT and COSE and CWT
-await it. A local key completes without waiting, so a tenant with local keys pays nothing for the seam, and a remote
-key awaits the service. A remote key is an RSA or ECC key class that holds the stored public half, so every
-algorithm's key-type and curve checks, the key's JWK and every verification apply unchanged, and the key refuses to
-sign with any algorithm other than the one it is bound to.
+await it. A local key completes without waiting, so a tenant with local keys pays nothing for the seam, and a remote key
+awaits the service. A remote key is an RSA or ECC key class that holds the stored public half, so every algorithm's
+key-type and curve checks, the key's JWK and every verification apply unchanged, and the key refuses to sign with any
+algorithm other than the one it is bound to.
 
 > [!TIP]
 > [NCodeGroup/Jose ADR-1565](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1565-signing-and-content-key-unwrapping-are-asynchronous-from-the-jose-algorithm-to-every-caller.md),
@@ -123,9 +122,9 @@ sign with any algorithm other than the one it is bound to.
 ## The decryption seam
 
 Decryption is asynchronous to every caller, as signing is. `KeyManagementAlgorithm.UnwrapKeyAsync` unwraps a content key
-and `IJoseSerializer.DecodeAsync` and `DeserializeAsync` (each with a `CancellationToken`) are the decode members; a
-JWS decode completes synchronously behind its `ValueTask`, and `VerifyJws` stays synchronous. A local key completes
-without waiting, and a remote key awaits the service.
+and `IJoseSerializer.DecodeAsync` and `DeserializeAsync` (each with a `CancellationToken`) are the decode members; a JWS
+decode completes synchronously behind its `ValueTask`, and `VerifyJws` stays synchronous. A local key completes without
+waiting, and a remote key awaits the service.
 
 - **RSA-OAEP asks the service to decrypt.** The family delegates to the remote key's `DecryptAsync`, which sends the
   encrypted content key to the service.
@@ -134,18 +133,18 @@ without waiting, and a remote key awaits the service.
   also run the AES key unwrap locally.
 - **A remote key refuses an algorithm other than its row's** and a kind it does not hold: an RSA remote key signs or
   decrypts, and an ECC remote key signs or agrees.
-- **A malformed token never reaches a service.** The serializer decodes every binary segment before the unwrap,
-  and RSA-OAEP refuses an encrypted key that is not the size of the key's modulus, which fails at the tag like a refused
+- **A malformed token never reaches a service.** The serializer decodes every binary segment before the unwrap, and
+  RSA-OAEP refuses an encrypted key that is not the size of the key's modulus, which fails at the tag like a refused
   ciphertext.
 - **A refused ciphertext fails at the tag.** A `CryptographicException`, `JoseException` or `ArgumentException` from an
   unwrap substitutes a random content key (RFC 7516 §11.5), so the JWE fails authentication and a sender cannot tell
   why. Any other exception (transport, `IOException`, cancellation) propagates, and ends the decode of a JSON-serialized
   JWE rather than moving to its next recipient.
-- **The tag authenticates every remote result.** A wrong key, or a service that answers with another key's result,
-  fails the content decryption.
+- **The tag authenticates every remote result.** A wrong key, or a service that answers with another key's result, fails
+  the content decryption.
 - **A header's `kid` narrows the keys.** When the JWE header names a `kid` that an eligible decryption key has, the JWT
-  validator tries only the keys with that id, so a well-addressed token costs at most one service call
-  per key, and a token whose `kid` names a held key that does not decrypt it is refused.
+  validator tries only the keys with that id, so a well-addressed token costs at most one service call per key, and a
+  token whose `kid` names a held key that does not decrypt it is refused.
 - **COSE never uses a remote key.** COSE and CWT decryption is synchronous, and the synchronous `TryUnwrapKey` of these
   algorithms refuses a remote key.
 
@@ -156,11 +155,11 @@ without waiting, and a remote key awaits the service.
 
 ## What each service holds
 
-A mapping row names, for one JOSE algorithm and key, the service's key specification and the operation the key
-performs. A signing row also names the service's signing algorithm, the digest the service signs, and whether it
-returns ECDSA as DER. A row has the use of its kind: signing rows are `sig`, and decryption and key agreement rows are
-`enc`. The rows are open data: each package registers an `IRemoteKeyDescriptorSource` that describes its provider and
-contributes its rows, and a package registers another source to add an algorithm.
+A mapping row names, for one JOSE algorithm and key, the service's key specification and the operation the key performs.
+A signing row also names the service's signing algorithm, the digest the service signs, and whether it returns ECDSA as
+DER. A row has the use of its kind: signing rows are `sig`, and decryption and key agreement rows are `enc`. The rows
+are open data: each package registers an `IRemoteKeyDescriptorSource` that describes its provider and contributes its
+rows, and a package registers another source to add an algorithm.
 
 ### Signing rows
 
@@ -251,13 +250,12 @@ device plugin
 see the chart README's
 [Tenant keys in a key management service](../../charts/ncode-identity-host/README.md#tenant-keys-in-a-key-management-service).
 
-A tenant, a team or the platform selects a provider with the setting `tenant_key_provider`, whose value is
-empty (local keys) or one of the registered provider names. The setting chooses the provider of every key the tenant
-provisions, signature and encryption alike. The setting is environment-bound, so each environment chooses
-its own custody, and it carries from a platform or team document to the tenants beneath it, as
-`OpenId:Platform:Settings:tenant_key_provider`. A change of the setting hands
-the tenant's keys over after the activation delay, and the superseded keys retire with the reason
-`custody_changed` ([Key Rollover](./key-rollover.md)).
+A tenant, a team or the platform selects a provider with the setting `tenant_key_provider`, whose value is empty (local
+keys) or one of the registered provider names. The setting chooses the provider of every key the tenant provisions,
+signature and encryption alike. The setting is environment-bound, so each environment chooses its own custody, and it
+carries from a platform or team document to the tenants beneath it, as `OpenId:Platform:Settings:tenant_key_provider`. A
+change of the setting hands the tenant's keys over after the activation delay, and the superseded keys retire with the
+reason `custody_changed` ([Key Rollover](./key-rollover.md)).
 
 > [!TIP]
 > [ADR-1471](../decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md),
@@ -274,12 +272,12 @@ use (`sig` or `enc`), so a request names no use. Remote keys belong to tenants o
 - **Reading.** A `remote` secret's `remoteKeyProvider` field names its provider, such as `aws-kms`, and is `null` for a
   key the server holds. The KMS key identifier is never returned.
 - **Creating a key.** `POST /api/tenants/{tenantId}/secrets/remote` takes a `CreateRemoteSecretRequest`:
-  `remoteKeyProvider`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`, `expiresWhen`
-  and the optional `activatesWhen` and `retiresWhen`. It needs `Create` authority at the tenant, validates the request
+  `remoteKeyProvider`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`, `expiresWhen` and
+  the optional `activatesWhen` and `retiresWhen`. It needs `Create` authority at the tenant, validates the request
   against the provider's mapping before it calls the KMS, and answers `201` with the secret. The key has `Origin`
   `generated`, so deleting the secret destroys the key in the KMS. A request that fails validation answers `400`, a
-  missing tenant `404`, a secret identifier the tenant already holds `409` before the KMS is called, a write that
-  lost a concurrency race `412` after the created key is destroyed and a KMS failure or refusal `502`.
+  missing tenant `404`, a secret identifier the tenant already holds `409` before the KMS is called, a write that lost a
+  concurrency race `412` after the created key is destroyed and a KMS failure or refusal `502`.
 - **Binding a key.** `POST /api/tenants/{tenantId}/secrets/remote/import` takes an `ImportRemoteSecretRequest`:
   `remoteKeyProvider`, `remoteKeyId`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`,
   `expiresWhen` and the optional `activatesWhen` and `retiresWhen`. The `remoteKeyId` is the service's identifier for
@@ -288,20 +286,19 @@ use (`sig` or `enc`), so a request names no use. Remote keys belong to tenants o
   `<provider>:<keyId>` (7,992 for `aws-kms`), and no control character and no leading or trailing white space. The
   server validates the request against the provider's mapping, reads the key's public half from the KMS, checks that it
   is a key of the request's type, size and curve, and stores the key only after it proves itself by its algorithm's
-  kind: a signature algorithm signs 32 random bytes that the stored public half verifies, and a key-management
-  algorithm decrypts a challenge, which the server encrypts to the stored public half as a compact JWE (`A256GCM`) and
-  decodes through the key. The key has `Origin` `supplied`, so the server never destroys it. The
-  route needs `Create` authority at the tenant and `Update` authority at the platform, because the deployment's
-  identity reaches every key the KMS lets it use. A request that fails validation, a key the provider refuses or whose
-  public half does not match the request, and a key that does not prove itself answer `400`; a secret identifier or
-  `kid` the tenant already holds answers `409`; a KMS failure or refusal of the deployment's identity answers `502`.
-- **Updating.** An update keeps the algorithm of a `remote` secret: a different algorithm answers `400`, because the
-  key is bound to its algorithm.
+  kind: a signature algorithm signs 32 random bytes that the stored public half verifies, and a key-management algorithm
+  decrypts a challenge, which the server encrypts to the stored public half as a compact JWE (`A256GCM`) and decodes
+  through the key. The key has `Origin` `supplied`, so the server never destroys it. The route needs `Create` authority
+  at the tenant and `Update` authority at the platform, because the deployment's identity reaches every key the KMS lets
+  it use. A request that fails validation, a key the provider refuses or whose public half does not match the request,
+  and a key that does not prove itself answer `400`; a secret identifier or `kid` the tenant already holds answers
+  `409`; a KMS failure or refusal of the deployment's identity answers `502`.
+- **Updating.** An update keeps the algorithm of a `remote` secret: a different algorithm answers `400`, because the key
+  is bound to its algorithm.
 - **Capabilities.** `remoteKeyProviders` lists the registered providers, sorted ordinally, each with `createsKeys` and
   `algorithms`: the accepted rows of every kind, each with its `use` (`sig` or `enc`), `secretType`, `keySizeBits` and
-  `curve`, limited to
-  the rows the secret validator accepts (`ISecretValidator.ValidateRemoteKey`, the check a create and a bind run), so a
-  client offers exactly what a create or bind accepts.
+  `curve`, limited to the rows the secret validator accepts (`ISecretValidator.ValidateRemoteKey`, the check a create
+  and a bind run), so a client offers exactly what a create or bind accepts.
 - **Console.** A tenant's Secrets tab in the management console creates a key in a registered provider through the
   create-secret form's custody choice, and binds a key a provider holds through its **Bind KMS key** dialog, which takes
   the provider, the key identifier and one of the provider's algorithms. Both offer signing and encryption rows, each
@@ -341,9 +338,9 @@ destroys them.
   destroys each listed key that no reference names through the destroyer's bounded, logged path. Listing before reading
   means a key recorded during the pass is never swept, and the grace period means a key whose creation is in flight is
   never swept. A failed list or read throws so the dispatcher retries, and a repeated sweep is harmless.
-- **A destruction is audited.** A destroyed key emits the event `remote_key.destroyed` (category `key`, actor
-  `system`, resource `remote_key` identified by the reference `provider:keyId`, reason `orphaned`) in the control-plane
-  tenant, because the KMS key identifier never reaches a tenant's audit trail. The details carry the provider, the key
+- **A destruction is audited.** A destroyed key emits the event `remote_key.destroyed` (category `key`, actor `system`,
+  resource `remote_key` identified by the reference `provider:keyId`, reason `orphaned`) in the control-plane tenant,
+  because the KMS key identifier never reaches a tenant's audit trail. The details carry the provider, the key
   identifier, the group, the owner and secret identifier when the tags carry them, and when the key was created.
 - **Every destruction stays recoverable for the service's window.** AWS schedules a pending deletion, Azure disables the
   version and Google schedules the destruction.
@@ -361,8 +358,8 @@ rows as a tenant's keys.
 
 - **A key ring entry holds an `IRemoteSecretKey`.** `IRemoteKeyResolver` finds the provider and the row of the entry's
   algorithm without a KMS call and reads the key's public half from the KMS, and `IRemoteKeyProver` proves that the KMS
-  holds the private half. A host that composes a protocol client's key ring in code reads each key with the resolver
-  and proves it with the prover before the ring is first resolved.
+  holds the private half. A host that composes a protocol client's key ring in code reads each key with the resolver and
+  proves it with the prover before the ring is first resolved.
 - **A BFF names its remote keys in its configuration.** `KeyRings:{name}:RemoteKeys:{kid}`, which the protocol client
   loads, holds `Provider`, `KeyId`, `Algorithm`, `SecretType`, `KeySizeBits` and `Curve`, next to or instead of the
   ring's `PemFiles`; a ring lists at least one key, names each key by an id of letters and digits in groups separated by
@@ -375,8 +372,8 @@ rows as a tenant's keys.
   identity cannot read or use stops the host, and `/bff/jwks` makes no KMS call.
 - **A DPoP key costs a KMS signature per proof.** Every token request and every forwarded call with a DPoP-bound token
   is a round trip, a fee where the service bills by request, and a share of the service's quota. Hold the
-  client-authentication key and the decryption key in the KMS, and keep the DPoP key local unless the threat model
-  needs it and the request rate fits the quota. A per-session ephemeral DPoP key never goes to a KMS.
+  client-authentication key and the decryption key in the KMS, and keep the DPoP key local unless the threat model needs
+  it and the request rate fits the quota. A per-session ephemeral DPoP key never goes to a KMS.
 - **The key is the operator's.** Neither a protocol client nor a BFF creates, tags or destroys a KMS key, and no stored
   secret names it, so the sweep ([Orphaned keys](#orphaned-keys)) never lists it unless it carries an `ncid-` group name
   and the cell's tag. Give it neither, and keep it in a scope of its own.
@@ -385,10 +382,10 @@ rows as a tenant's keys.
   vendor through its own workload identity under `managementConsole.secretProtection` and a TPM or an HSM through the
   stores and the device of its own key ring, `managementConsole.secretProtection.keyRing`; see
   [The console's keys in a key management service](../../charts/ncode-identity-host/README.md#the-consoles-keys-in-a-key-management-service).
-- **A BFF the server can't reach imports its keys.** When the server can't fetch the BFF's `/bff/jwks`, as when the
-  BFF is reachable only on a private network that the outbound guard refuses, register the client without a
-  `jwks_uri` and import each key's public half through `POST /api/tenants/{tenantId}/clients/{clientId}/secrets/import`;
-  import the next key when the ring rotates.
+- **A BFF the server can't reach imports its keys.** When the server can't fetch the BFF's `/bff/jwks`, as when the BFF
+  is reachable only on a private network that the outbound guard refuses, register the client without a `jwks_uri` and
+  import each key's public half through `POST /api/tenants/{tenantId}/clients/{clientId}/secrets/import`; import the
+  next key when the ring rotates.
 
 > [!TIP]
 > [ADR-1479](../decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md),
@@ -401,15 +398,15 @@ rows as a tenant's keys.
 The deployment's identity, resolved by each SDK's default credential chain, needs these permissions. No credential is
 read from configuration.
 
-- **AWS:** `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign`, `kms:Decrypt`,
-  `kms:DeriveSharedSecret`, `kms:ScheduleKeyDeletion`, `kms:DescribeKey`, `kms:ListKeys` and `kms:ListResourceTags`.
+- **AWS:** `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign`, `kms:Decrypt`, `kms:DeriveSharedSecret`,
+  `kms:ScheduleKeyDeletion`, `kms:DescribeKey`, `kms:ListKeys` and `kms:ListResourceTags`.
 - **Azure:** the `Key Vault Crypto Officer` role on the vault (keys create, sign, unwrap, update and list).
 - **Google:** `cloudkms.cryptoKeys.create`, `cloudkms.cryptoKeys.list` and `cloudkms.cryptoKeyVersions.create`, `.list`,
   `.get`, `.viewPublicKey`, `.useToSign`, `.useToDecrypt` and `.destroy` on the key ring.
 
 A key an operator binds needs the read of its public half and its own operation, because the server reads the half and
-proves the key before it stores it: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt` or `kms:DeriveSharedSecret`
-as the key's row says, Azure `Key Vault Crypto User` on the key, Google `cloudkms.cryptoKeyVersions.viewPublicKey` plus
+proves the key before it stores it: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt` or `kms:DeriveSharedSecret` as
+the key's row says, Azure `Key Vault Crypto User` on the key, Google `cloudkms.cryptoKeyVersions.viewPublicKey` plus
 `.useToSign` or `.useToDecrypt`. A provider registered without its location needs only these.
 
 A key ring's remote key needs the permissions of a bound key, because the host reads and proves it when it starts.
@@ -463,7 +460,8 @@ the ECDH shared secret of one message passes through the replica, never the key.
 
 ## Further reading
 
-- Decisions: [ADR-1471](../decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md),
+- Decisions:
+  [ADR-1471](../decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md),
   [ADR-1472](../decisions/1472-every-ncode-identity-caller-awaits-signing-and-content-key-unwrapping-and-nothing-synchronous-signs.md),
   [ADR-1260](../decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md),
   [ADR-1474](../decisions/1474-ncode-identity-names-each-remote-keys-group-under-its-own-prefix-and-each-host-registers-the-providers-its-role-needs.md),

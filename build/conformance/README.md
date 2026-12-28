@@ -5,8 +5,8 @@ certified oracle) behind the in-house probe-runner **pre-flight**, so one comman
 The design and the suite results live in [`docs/conformance-testing.md`](../../docs/conformance-testing.md) and
 [`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md).
 
-This harness is **not** part of [`build/dod.ps1`](../dod.ps1): the external suite needs Docker + Python 3 and
-is slow, so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic.
+This harness is **not** part of [`build/dod.ps1`](../dod.ps1): the external suite needs Docker + Python 3 and is slow,
+so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic.
 
 ## Contents
 
@@ -45,8 +45,8 @@ holds the script and the AppHost to the same file names, encoding and variable n
 ## Prerequisites
 
 1. **Docker** (Compose v2) running; the **.NET SDK** pinned in [`global.json`](../../global.json).
-2. A real **Python 3** on PATH. The Windows Microsoft Store `python` alias is on PATH but fails when run, so it
-   does not count.
+2. A real **Python 3** on PATH. The Windows Microsoft Store `python` alias is on PATH but fails when run, so it does not
+   count.
 3. **[NVS](https://github.com/jasongin/nvs)** for the pre-flight;
    [`build/frontend-install.ps1`](../frontend-install.ps1) puts the Node major pinned in
    [`.node-version`](../../.node-version) on PATH, adding it through NVS when it is missing, and installs the pinned
@@ -61,8 +61,8 @@ holds the script and the AppHost to the same file names, encoding and variable n
     `host.docker.internal` itself, but a fresh install may not. Containers resolve it through Docker's internal
     DNS either way, so the loopback entry only affects host-side callers. The script fails fast if either name
     does not resolve.
-5. On Windows, MongoDB bind-mounts are unreliable; use the suite's named-volume compose snippet if needed
-   (see [`docs/conformance-testing.md`](../../docs/conformance-testing.md) Appendix H).
+5. On Windows, MongoDB bind-mounts are unreliable; use the suite's named-volume compose snippet if needed (see
+   [`docs/conformance-testing.md`](../../docs/conformance-testing.md) Appendix H).
 
 ### One-time Windows machine setup
 
@@ -112,10 +112,9 @@ shell-profile snippets in [`frontend/README.md`](../../frontend/README.md).
 ```
 
 **Default profile scope.** The default run gates on the **Config OP** profile only. The browser-driven **Basic OP**
-profile is opt-in (`-IncludeBrowserPlans`) because it is slower: the suite's headless, no-JavaScript
-**HtmlUnitDriver** drives the OP's interactive login and consent through the server-rendered no-JS form, under Dynamic
-Client Registration. It runs green; its results are in
-[`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md).
+profile is opt-in (`-IncludeBrowserPlans`) because it is slower: the suite's headless, no-JavaScript **HtmlUnitDriver**
+drives the OP's interactive login and consent through the server-rendered no-JS form, under Dynamic Client Registration.
+It runs green; its results are in [`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md).
 
 **FAPI 1.0 Advanced.** `-Fapi1Advanced` runs `fapi1-advanced-final-test-plan` four times, with `private_key_jwt` and
 `mtls` client authentication and the `plain_response` and `jarm` response modes, always with pushed authorization
@@ -135,9 +134,9 @@ certificate binding requires a certificate only from a client whose security pro
 [#233](https://github.com/NCodeGroup/Identity/issues/233)), and the pre-flight's `client` selects none.
 `-Fapi1Advanced -PreflightOnly` runs only that pre-flight against the FAPI-configured OP, without Docker or Python.
 
-The pre-flight step bootstraps the frontend pnpm workspace via
-[`build/frontend-install.ps1`](../frontend-install.ps1) (idempotent; also self-heals a partially-installed
-`node_modules`). Pass `-SkipFrontendInstall` to skip it when the workspace is already installed.
+The pre-flight step bootstraps the frontend pnpm workspace via [`build/frontend-install.ps1`](../frontend-install.ps1)
+(idempotent; also self-heals a partially-installed `node_modules`). Pass `-SkipFrontendInstall` to skip it when the
+workspace is already installed.
 
 **Fail-fast on an unreachable suite.** Each `run-test-plan.py` plan invocation runs under a hard wall-clock watchdog
 (`-PlanTimeoutSeconds`, default `1800`): if the suite container drops out mid-plan the suite script would otherwise
@@ -148,16 +147,16 @@ dead/flapping server rather than relying on whatever defaults the freshly-cloned
 [#131](https://github.com/NCodeGroup/Identity/issues/131)).
 
 On first run the script shallow-clones the suite repo into `./.conformance-suite/` (gitignored) for its
-`scripts/run-test-plan.py` and `docker-compose-prebuilt.yml`, and creates a Python venv there for the suite's
-script dependencies. Per-plan result zips are written to `./.results/` (gitignored); diff successive runs with
-the suite's `compare-results.py`.
+`scripts/run-test-plan.py` and `docker-compose-prebuilt.yml`, and creates a Python venv there for the suite's script
+dependencies. Per-plan result zips are written to `./.results/` (gitignored); diff successive runs with the suite's
+`compare-results.py`.
 
 ## Report
 
 Instead of scanning the suite's long console output, every run renders a single self-contained HTML report at
-`./.results/report.html` (gitignored) summarizing — per plan and per module — what **passed / warned / was
-skipped / failed** (plus `incomplete` for interrupted modules). Summary cards give the run-wide counts; clicking
-a module row expands its failing / warning / review conditions with the OIDCC requirement references.
+`./.results/report.html` (gitignored) summarizing — per plan and per module — what **passed / warned / was skipped /
+failed** (plus `incomplete` for interrupted modules). Summary cards give the run-wide counts; clicking a module row
+expands its failing / warning / review conditions with the OIDCC requirement references.
 
 Regenerate the report from already-exported zips without re-running the suite, and open it in the browser:
 
@@ -167,13 +166,12 @@ Regenerate the report from already-exported zips without re-running the suite, a
 
 By default it reports on the newest zip per plan in `./.results/`.
 
-The script exits non-zero if the pre-flight fails **or** any external plan reports an unexpected failure (one
-not codified in the baselines). A baseline entry that stops firing also fails the run, so the baselines cannot
-silently rot.
+The script exits non-zero if the pre-flight fails **or** any external plan reports an unexpected failure (one not
+codified in the baselines). A baseline entry that stops firing also fails the run, so the baselines cannot silently rot.
 
 ## Baselines
 
-Start empty (`[]`); add an entry only for a **documented, intentional** deviation, with a `comment` linking the
-issue or ADR that justifies it. The entry shape (matched by test name / variant
-/ config / block / condition) is in [`docs/conformance-testing.md`](../../docs/conformance-testing.md)
-Appendix F — fill it from the `--verbose` template the runner prints for any unexpected failure.
+Start empty (`[]`); add an entry only for a **documented, intentional** deviation, with a `comment` linking the issue or
+ADR that justifies it. The entry shape (matched by test name / variant / config / block / condition) is in
+[`docs/conformance-testing.md`](../../docs/conformance-testing.md) Appendix F — fill it from the `--verbose` template
+the runner prints for any unexpected failure.

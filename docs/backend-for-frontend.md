@@ -6,44 +6,44 @@
   [#123](https://github.com/NCodeGroup/Identity/issues/123). Each implemented area's decisions
   ([§8](#8-decisions-and-options-considered)) are ADRs.
 - **Date:** 2026-10-20
-- **Scope:** a **server-side** library that turns an ASP.NET Core application into the Backend for Frontend (BFF)
-  of a browser frontend. The BFF is the OAuth client. It keeps tokens on the server, gives the browser only an
-  `HttpOnly` session cookie, accepts that cookie on API calls, and attaches the right access token when it calls
-  resource servers. No browser-side library is proposed (see [§3.2](#32-non-goals)).
+- **Scope:** a **server-side** library that turns an ASP.NET Core application into the Backend for Frontend (BFF) of a
+  browser frontend. The BFF is the OAuth client. It keeps tokens on the server, gives the browser only an `HttpOnly`
+  session cookie, accepts that cookie on API calls, and attaches the right access token when it calls resource servers.
+  No browser-side library is proposed (see [§3.2](#32-non-goals)).
 
 ## Summary
 
 Browser applications today usually follow the **bearer-token pattern**. The single-page application (SPA) is a public
-OAuth client: it runs the authorization-code flow in JavaScript, keeps the access token and refresh token in memory
-that script can reach, and sends `Authorization: Bearer …` to each API. Any injected script runs with the
-application's privileges, so it can read those tokens and use them anywhere. The browser platform has also removed
-the third-party cookies that iframe-based silent renewal depended on.
+OAuth client: it runs the authorization-code flow in JavaScript, keeps the access token and refresh token in memory that
+script can reach, and sends `Authorization: Bearer …` to each API. Any injected script runs with the application's
+privileges, so it can read those tokens and use them anywhere. The browser platform has also removed the third-party
+cookies that iframe-based silent renewal depended on.
 
-[RFC 10017](https://www.rfc-editor.org/rfc/rfc10017) (BCP 212, August 2026), _OAuth 2.0 for Browser-Based
-Applications_, recommends the **BFF pattern** instead. A server-side component of the frontend is a **confidential
-client**. It manages the tokens in a cookie-based session and forwards API calls with the right access token attached,
-so the browser never holds a token.
+[RFC 10017](https://www.rfc-editor.org/rfc/rfc10017) (BCP 212, August 2026), _OAuth 2.0 for Browser-Based Applications_,
+recommends the **BFF pattern** instead. A server-side component of the frontend is a **confidential client**. It manages
+the tokens in a cookie-based session and forwards API calls with the right access token attached, so the browser never
+holds a token.
 
-This document proposes `NCode.Identity.Bff`, an Apache-2.0 BFF library for the NCode.Identity family that works with
-any compliant OpenID Provider (OP). The NCode OP is its reference partner and test oracle. Its central decisions:
+This document proposes `NCode.Identity.Bff`, an Apache-2.0 BFF library for the NCode.Identity family that works with any
+compliant OpenID Provider (OP). The NCode OP is its reference partner and test oracle. Its central decisions:
 
-1. **Tokens stay on the server.** The session cookie is an opaque, 256-bit handle. Tokens live in a server-side
-   session store under a hash of the handle, encrypted with a key derived from the handle. A store dump alone yields
-   no usable token ([D1](#d1-token-custody), [§5.3](#53-the-session-cookie-and-the-server-side-record)).
+1. **Tokens stay on the server.** The session cookie is an opaque, 256-bit handle. Tokens live in a server-side session
+   store under a hash of the handle, encrypted with a key derived from the handle. A store dump alone yields no usable
+   token ([D1](#d1-token-custody), [§5.3](#53-the-session-cookie-and-the-server-side-record)).
 2. **No Data Protection key ring.** The login transaction and the session are server-side records keyed by random
    values. The BFF therefore has no shared key ring to keep and rotate ([D2](#d2-login-state-and-cookie-protection)).
-3. **The OAuth client follows current best practice.** It authenticates with `private_key_jwt` and uses
-   authorization code + PKCE `S256`. It uses PAR when the OP offers it, checks the RFC 9207 `iss` response parameter,
-   and binds tokens with DPoP when the OP supports it ([§5.1](#51-the-bff-as-a-confidential-client)).
-4. **Refresh is single-flight across the whole cluster.** A rotated refresh token presented twice trips reuse
-   detection, and the NCode OP then revokes the whole token family by default
-   ([ADR-1217](decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)). Only one replica may refresh a given
-   session at a time ([D6](#d6-refresh-concurrency), [§5.5](#55-token-management)).
+3. **The OAuth client follows current best practice.** It authenticates with `private_key_jwt` and uses authorization
+   code + PKCE `S256`. It uses PAR when the OP offers it, checks the RFC 9207 `iss` response parameter, and binds tokens
+   with DPoP when the OP supports it ([§5.1](#51-the-bff-as-a-confidential-client)).
+4. **Refresh is single-flight across the whole cluster.** A rotated refresh token presented twice trips reuse detection,
+   and the NCode OP then revokes the whole token family by default
+   ([ADR-1217](decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)).
+   Only one replica may refresh a given session at a time ([D6](#d6-refresh-concurrency), [§5.5](#55-token-management)).
 5. **The BFF accepts the cookie through a layered CSRF defense.** It requires a static custom header, denies
    cross-origin calls by default, checks Fetch Metadata, and sets `SameSite=Strict`, as RFC 10017 §6.1.3.3 describes
    ([D3](#d3-csrf-defense), [§5.6](#56-accepting-the-bff-cookie-on-apis)).
-6. **Remote APIs are forwarded only to an explicit allow-list.** Paths are normalized, inbound credentials are
-   stripped, and redirects are never followed (RFC 10017 §6.1.3.6, [§5.6](#56-accepting-the-bff-cookie-on-apis)).
+6. **Remote APIs are forwarded only to an explicit allow-list.** Paths are normalized, inbound credentials are stripped,
+   and redirects are never followed (RFC 10017 §6.1.3.6, [§5.6](#56-accepting-the-bff-cookie-on-apis)).
 7. **Sessions end server-side.** User logout revokes the refresh token and runs RP-initiated logout. The BFF also
    receives back-channel `logout_token`s and ends the matching sessions ([§5.8](#58-logout-and-back-channel-logout)).
 8. **Every vocabulary is open.** Token requirements, client-authentication methods, frontends, login gates, and claim
@@ -72,9 +72,9 @@ any compliant OpenID Provider (OP). The NCode OP is its reference partner and te
 
 ### 1.1 Tokens in the browser are the weak point
 
-RFC 10017 §5 starts from one observation: **malicious JavaScript has the same privileges as the legitimate
-application code.** It gets there through cross-site scripting (XSS), a compromised dependency, or a tampered CDN
-asset. When the application holds OAuth tokens, that code can:
+RFC 10017 §5 starts from one observation: **malicious JavaScript has the same privileges as the legitimate application
+code.** It gets there through cross-site scripting (XSS), a compromised dependency, or a tampered CDN asset. When the
+application holds OAuth tokens, that code can:
 
 - **Steal a token once or keep stealing it** (§5.1.1 and §5.1.2). It reads the access token or refresh token from
   memory, `sessionStorage`, or `localStorage` and uses it from the attacker's machine. Nobody can detect or stop that
@@ -86,8 +86,9 @@ asset. When the application holds OAuth tokens, that code can:
 
 The browser platform has moved too. Safari blocks third-party cookies, Firefox partitions them, and Chrome is
 deprecating them. Silent renewal with `prompt=none` in an iframe therefore fails for a growing share of users. This is
-the same reason [ADR-1088](decisions/1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md) prefers back-channel logout over the iframe
-mechanisms.
+the same reason
+[ADR-1088](decisions/1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md) prefers
+back-channel logout over the iframe mechanisms.
 
 ### 1.2 Where NCode stands today
 
@@ -104,9 +105,8 @@ The **OpenID Provider side** already provides everything a BFF needs:
 | Revocation and exchange                      | Refresh-token revocation ([ADR-1028](decisions/1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)) and token exchange ([ADR-1101](decisions/1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md))   |
 
 The family's relying-party library is `NCode.Identity.Bff`, which helps an application consume the OP. Its own
-management console (`frontend/apps/mgmt`) is a BFF frontend served by `NCode.Identity.ManagementConsole.Host`, so
-the most privileged surface the family has holds no token in the browser
-([§5.15](#515-the-management-console)).
+management console (`frontend/apps/mgmt`) is a BFF frontend served by `NCode.Identity.ManagementConsole.Host`, so the
+most privileged surface the family has holds no token in the browser ([§5.15](#515-the-management-console)).
 
 ---
 
@@ -125,10 +125,10 @@ the most privileged surface the family has holds no token in the browser
 | Sender constraint               | A browser DPoP key, even a non-extractable WebCrypto key, still signs proofs for injected script | The DPoP key is held by the BFF, outside the browser                                                    |
 | Infrastructure                  | Static hosting only                                                                 | A BFF host and, with several replicas, a shared session store                                           |
 
-**The two patterns compose rather than compete.** The cookie covers only the hop between the browser and the BFF.
-From the BFF to a resource server, the call is still an ordinary OAuth call with a bearer or DPoP access token, and a
-resource server cannot tell that a BFF is in front of it. A resource server therefore keeps validating access tokens
-as it does today. Only the frontend changes.
+**The two patterns compose rather than compete.** The cookie covers only the hop between the browser and the BFF. From
+the BFF to a resource server, the call is still an ordinary OAuth call with a bearer or DPoP access token, and a
+resource server cannot tell that a BFF is in front of it. A resource server therefore keeps validating access tokens as
+it does today. Only the frontend changes.
 
 ```mermaid
 flowchart LR
@@ -153,14 +153,14 @@ access token to the browser**. It is not offered, because the token still reache
 
 ### 3.1 Goals
 
-- **G1 — Tokens never reach the browser.** No endpoint, header, or cookie carries an access, refresh, or ID token to
-  the browser.
+- **G1 — Tokens never reach the browser.** No endpoint, header, or cookie carries an access, refresh, or ID token to the
+  browser.
 - **G2 — Correct by default, with no off switch.** The callback binding, cookie attributes, CSRF checks, return-URL
   allow-list, and proxy allow-list cannot be disabled. A setting may only choose something equal or stronger.
 - **G3 — Works with any compliant OP.** The library uses only standard metadata and endpoints. The NCode OP is the
   reference and the test oracle, not a dependency.
-- **G4 — Correct with several replicas.** A login can complete on any replica, refresh never trips reuse detection,
-  and logout takes effect on every replica.
+- **G4 — Correct with several replicas.** A login can complete on any replica, refresh never trips reuse detection, and
+  logout takes effect on every replica.
 - **G5 — Little to learn.** One composition call, one configuration section, and one endpoint mapping give a working
   BFF. A SPA needs only `fetch` with one extra header.
 - **G6 — Open for extension.** Every vocabulary is registered, never switched on.
@@ -275,15 +275,16 @@ packages, so a BFF in front of a non-NCode OP pulls in no server code: the clien
 - `tls_client_auth` and `self_signed_tls_client_auth` use a client certificate from the secrets subsystem, presented
   with the certificates of the authorities that issued it, so an OP that trusts only the root accepts it
   ([ADR-1300](decisions/1300-the-protocol-client-authenticates-with-a-key-rings-tls-client-certificate-and-its-issuers-certificates.md)).
-- `client_secret_basic` and `client_secret_post` are registered for OPs that support nothing stronger. The secret
-  comes from the secrets subsystem, never from `appsettings`.
+- `client_secret_basic` and `client_secret_post` are registered for OPs that support nothing stronger. The secret comes
+  from the secrets subsystem, never from `appsettings`.
 
 **Authorization request.**
 
 - `response_type=code`, PKCE `S256` on every request, a fresh `state` and `nonce`, and `response_mode=query`.
 - `scope` is `openid` plus the frontend's configured `Bff:Frontends:{name}:Scopes`, each once. It includes
-  `offline_access` only when the frontend's `Scopes` lists it, for an OP that issues a refresh token for that scope alone: an offline grant outlives the OP's login
-  session, so an OP such as Keycloak ends that session without a back-channel logout to the BFF
+  `offline_access` only when the frontend's `Scopes` lists it, for an OP that issues a refresh token for that scope
+  alone: an offline grant outlives the OP's login session, so an OP such as Keycloak ends that session without a
+  back-channel logout to the BFF
   ([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 - `resource` lists the RFC 8707 resource indicators for the frontend's APIs.
 - `dpop_jkt` is sent when DPoP is in use.
@@ -292,8 +293,8 @@ packages, so a BFF in front of a non-NCode OP pulls in no server code: the clien
   front channel. The protocol client's `IAuthorizationRequestClient` applies this rule, and also honors the client's own
   `require_pushed_authorization_requests` registration
   ([ADR-1275](decisions/1275-the-protocol-client-pushes-authorization-requests-whenever-the-provider-offers-par.md)).
-- Extra parameters (`prompt`, `max_age`, `acr_values`, `login_hint`, `ui_locales`) pass through from
-  `/bff/login` **only when the frontend allow-lists them**.
+- Extra parameters (`prompt`, `max_age`, `acr_values`, `login_hint`, `ui_locales`) pass through from `/bff/login` **only
+  when the frontend allow-lists them**.
 
 **Authorization response.**
 
@@ -309,7 +310,8 @@ packages, so a BFF in front of a non-NCode OP pulls in no server code: the clien
 - `iss` must equal the discovered issuer, and `aud` must contain the `client_id`, with `azp` checked when present.
 - `exp`, `iat`, and `nonce` are checked, and `auth_time` when `max_age` was requested.
 - `at_hash`, `c_hash` and `s_hash`, when present, are checked through the signing algorithm's token hash, in constant
-  time ([ADR-1273](decisions/1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md)).
+  time
+  ([ADR-1273](decisions/1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md)).
 - When the client registers ID-token encryption, the ID token must be a Nested JWT that decrypts with the asymmetric
   keys of the client's key ring under its registered `alg` and `enc` (RSA-OAEP or ECDH-ES only)
   ([ADR-1280](decisions/1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)).
@@ -324,17 +326,15 @@ Discovery §4.3). The JWKS is refreshed when a token carries an unknown `kid`.
 
 **UserInfo.** With a frontend's `Bff:Frontends:{name}:UserInfo:Load`, the callback requests UserInfo once, with the new
 access token presented the way it was issued (bearer, DPoP or over mutual TLS), and refuses a response about another
-subject than the ID token's
-(OIDC Core §5.3.2). Each UserInfo claim type replaces the ID token's claims of that type, except the claims that anchor
-the session (`iss`, `sub`, `sid`, `auth_time`, `acr`, `amr`); the session claim contributors and the login gates then
-see the merged claims. A failed request ends the login with `userinfo_failed`, or `provider_unavailable` when the OP
-cannot be reached. Without the option, the session's claims come from the ID token.
+subject than the ID token's (OIDC Core §5.3.2). Each UserInfo claim type replaces the ID token's claims of that type,
+except the claims that anchor the session (`iss`, `sub`, `sid`, `auth_time`, `acr`, `amr`); the session claim
+contributors and the login gates then see the merged claims. A failed request ends the login with `userinfo_failed`, or
+`provider_unavailable` when the OP cannot be reached. Without the option, the session's claims come from the ID token.
 When the frontend registered `userinfo_signed_response_alg` (`Bff:Frontends:{name}:UserInfo:SigningAlgorithms`), the
-response must be a JWT
-the OP signed under those algorithms, with its `iss` and an `aud` naming the client, and a Nested JWT that decrypts with
-the client's key ring when it also registered encryption
-(`Bff:Frontends:{name}:UserInfo:KeyManagementAlgorithms`); a JSON response is
-then refused, as is an encrypted response that is not signed
+response must be a JWT the OP signed under those algorithms, with its `iss` and an `aud` naming the client, and a Nested
+JWT that decrypts with the client's key ring when it also registered encryption
+(`Bff:Frontends:{name}:UserInfo:KeyManagementAlgorithms`); a JSON response is then refused, as is an encrypted response
+that is not signed
 ([ADR-1301](decisions/1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md)).
 
 ### 5.2 Login transaction and callback binding
@@ -342,14 +342,14 @@ then refused, as is an encrypted response that is not signed
 The login transaction is a **server-side record**, not a protected cookie or a protected `state` blob:
 
 - `/bff/login` mints a 256-bit `state` and a 256-bit **initiator secret**.
-- The transaction (PKCE verifier, nonce, return URL, frontend, DPoP key id, allow-listed parameters) is stored
-  **under a hash of `state`**, encrypted with a key derived from the initiator secret. Its lifetime is short, 10
-  minutes by default.
+- The transaction (PKCE verifier, nonce, return URL, frontend, DPoP key id, allow-listed parameters) is stored **under a
+  hash of `state`**, encrypted with a key derived from the initiator secret. Its lifetime is short, 10 minutes by
+  default.
 - The initiator secret goes to the browser in a `__Host-Http-bff-login.<frontend>` cookie (`Secure`, `HttpOnly`,
   `Path=/`, `SameSite=Lax`, ten-minute `Max-Age`). It must be `Lax`, because the callback arrives as a cross-site
   top-level `GET` navigation from the OP, and `Lax` cookies are sent on those.
-- The transaction records its frontend. A callback that selects another frontend than the transaction's is refused
-  with `frontend_mismatch`.
+- The transaction records its frontend. A callback that selects another frontend than the transaction's is refused with
+  `frontend_mismatch`.
 
 The callback checks these guarantees **before** any token exchange:
 
@@ -428,10 +428,10 @@ browser follows it with the session cookie instead of looping through the provid
 - **Metadata, in plaintext.** It is needed without the handle: the frontend, `iss`, `sub`, the OP `sid`, creation and
   last-access times, absolute and idle expiry, and a version for compare-and-swap. The metadata's frontend is checked
   against the request's frontend: a cookie whose session belongs to another frontend is ignored and deleted.
-- **Payload, encrypted** with AES-256-GCM under `HKDF-SHA-256(handle, "ncode.bff.session.payload")`, with the store
-  key and version as associated data. It holds the session principal's claims, the ID token (later sent as
-  `id_token_hint`), the refresh token, the access-token cache ([§5.5](#55-token-management)), the DPoP key id, and the
-  **logout guard** ([§5.8](#58-logout-and-back-channel-logout)).
+- **Payload, encrypted** with AES-256-GCM under `HKDF-SHA-256(handle, "ncode.bff.session.payload")`, with the store key
+  and version as associated data. It holds the session principal's claims, the ID token (later sent as `id_token_hint`),
+  the refresh token, the access-token cache ([§5.5](#55-token-management)), the DPoP key id, and the **logout guard**
+  ([§5.8](#58-logout-and-back-channel-logout)).
 
 The consequences:
 
@@ -440,15 +440,15 @@ The consequences:
   in the secrets subsystem rather than in the store.
 - The BFF never needs the handle for bulk operations. Back-channel logout and "end all sessions for this subject" work
   on metadata and indexes alone.
-- One capability is deliberately lost: the BFF cannot refresh a session in the background, because it cannot decrypt
-  the session without the request that carries the cookie. Refresh happens inline, which RFC 10017 §6.1.2.2 calls the
+- One capability is deliberately lost: the BFF cannot refresh a session in the background, because it cannot decrypt the
+  session without the request that carries the cookie. Refresh happens inline, which RFC 10017 §6.1.2.2 calls the
   typical approach.
 
-**Lifetimes.** The `AbsoluteLifetime` defaults to 8 hours and the `IdleTimeout` to 1 hour. The idle window slides on
-API and page requests. It does **not** slide on a plain `/bff/user` probe, so a background poll cannot keep an
-abandoned session alive. Last-access writes are throttled: the BFF writes only once a set fraction of the idle window
-has passed. When a refresh comes back `invalid_grant`, the session ends ([§5.5](#55-token-management)). RFC 10017
-§6.1.2.2 recommends ending the session when its refresh token dies.
+**Lifetimes.** The `AbsoluteLifetime` defaults to 8 hours and the `IdleTimeout` to 1 hour. The idle window slides on API
+and page requests. It does **not** slide on a plain `/bff/user` probe, so a background poll cannot keep an abandoned
+session alive. Last-access writes are throttled: the BFF writes only once a set fraction of the idle window has passed.
+When a refresh comes back `invalid_grant`, the session ends ([§5.5](#55-token-management)). RFC 10017 §6.1.2.2
+recommends ending the session when its refresh token dies.
 
 **`HttpContext.User`.** For a cookie request, `HttpContext.User` is the session principal under the BFF scheme name.
 `[Authorize]`, authorization policies, and `IAuthorizationService` therefore work unchanged. The principal also carries
@@ -487,18 +487,19 @@ would send the SPA into a login loop against a broken store.
 
 ### 5.5 Token management
 
-**What a token is cached under.** An access token is cached under its **token requirement** plus its resource and
-scope sets. Each entry holds the value, the `token_type` (`Bearer` or `DPoP`), its expiry, and the bound `jkt`. One
-refresh token per session therefore yields **audience-restricted** access tokens for each API: the BFF down-scopes on
-refresh with the RFC 8707 `resource` parameter, as RFC 8707 §2.2 allows.
+**What a token is cached under.** An access token is cached under its **token requirement** plus its resource and scope
+sets. Each entry holds the value, the `token_type` (`Bearer` or `DPoP`), its expiry, and the bound `jkt`. One refresh
+token per session therefore yields **audience-restricted** access tokens for each API: the BFF down-scopes on refresh
+with the RFC 8707 `resource` parameter, as RFC 8707 §2.2 allows.
 
-**When it refreshes.** A token is refreshed when it is missing, expired, or within `RefreshBeforeExpiry` of expiring
-(60 seconds by default).
+**When it refreshes.** A token is refreshed when it is missing, expired, or within `RefreshBeforeExpiry` of expiring (60
+seconds by default).
 
-**Single-flight across the cluster.** With rotation, presenting the same refresh token twice is the signature of
-theft. The NCode OP's default `refresh_token_reuse_policy=revoke_all` then **revokes the whole family**
-([ADR-1217](decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)). Two browser tabs, or two parallel
-`fetch` calls landing on different replicas, would log the user out. The BFF prevents that:
+**Single-flight across the cluster.** With rotation, presenting the same refresh token twice is the signature of theft.
+The NCode OP's default `refresh_token_reuse_policy=revoke_all` then **revokes the whole family**
+([ADR-1217](decisions/1217-a-reused-refresh-token-revokes-its-family-unless-it-is-a-retry-within-an-opt-in-interval.md)).
+Two browser tabs, or two parallel `fetch` calls landing on different replicas, would log the user out. The BFF prevents
+that:
 
 1. Within one replica, a lock per session collapses concurrent refreshes into one, and a wait on another replica's lease
    delays only that session.
@@ -549,12 +550,12 @@ sequenceDiagram
 
 **When refresh fails.**
 
-- `invalid_grant` ends the session (reason `refresh_failed`) and deletes the record. The API call answers `401`, and
-  the SPA sends the user to log in again.
+- `invalid_grant` ends the session (reason `refresh_failed`) and deletes the record. The API call answers `401`, and the
+  SPA sends the user to log in again.
 - A transient failure (`5xx` or a timeout) answers `502` or `503` and keeps the session.
 
-**Token requirements** form an open vocabulary of registered strategies. Each is chosen by name for each local or
-remote API:
+**Token requirements** form an open vocabulary of registered strategies. Each is chosen by name for each local or remote
+API:
 
 | Name             | Behavior                                                                                                                                            |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -570,15 +571,16 @@ remote API:
   `dpop_signing_alg_values_supported` and that list includes the BFF key's algorithm. The other value is `required`,
   which fails the token request, the login or the refresh, when the OP does not support DPoP; it does not fail startup.
   There is no mode that turns DPoP off where the OP supports it.
-- **Which key.** The key is a **key ring of the frontend** from `NCode.Secrets`, not a key per session. The
-  separation is the point: tokens live in the store and the key lives elsewhere, possibly as a non-exportable key in a
+- **Which key.** The key is a **key ring of the frontend** from `NCode.Secrets`, not a key per session. The separation
+  is the point: tokens live in the store and the key lives elsewhere, possibly as a non-exportable key in a
   key-management service.
 - **Rotation.** Each session records the `jkt` it was bound with. The NCode OP keeps a refresh token bound to its
-  original key across rotation ([ADR-1097](decisions/1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md)), so a session
-  keeps using its original key until it ends. New sessions use the current key, and retired keys are kept for at
-  least the maximum session lifetime.
-- **Proofs.** A fresh proof (`htm`, `htu`, `iat`, `jti`, `ath`) accompanies every token-endpoint call and resource
-  call. A `use_dpop_nonce` challenge is retried **once** with the nonce, and nonces are cached per origin.
+  original key across rotation
+  ([ADR-1097](decisions/1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md)),
+  so a session keeps using its original key until it ends. New sessions use the current key, and retired keys are kept
+  for at least the maximum session lifetime.
+- **Proofs.** A fresh proof (`htm`, `htu`, `iat`, `jti`, `ath`) accompanies every token-endpoint call and resource call.
+  A `use_dpop_nonce` challenge is retried **once** with the nonce, and nonces are cached per origin.
 - **Protocol client.** The protocol client implements these rules through `ClientRegistration.DPoPKeyRing` and
   `DPoPBoundAccessTokens`, the `DPoPJwkThumbprint` members and `IDPoPProofFactory`
   ([ADR-1286](decisions/1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md)).
@@ -588,8 +590,8 @@ never placed in `HttpContext.Items` beyond the request, and never returned by an
 
 ### 5.6 Accepting the BFF cookie on APIs
 
-This is where the BFF **accepts its own cookie** and turns it into an outbound access token. There are two kinds of
-API, and a page and a hub are the other endpoints the cookie authenticates.
+This is where the BFF **accepts its own cookie** and turns it into an outbound access token. There are two kinds of API,
+and a page and a hub are the other endpoints the cookie authenticates.
 
 **Local APIs** are endpoints the BFF host serves itself. Marking an endpoint with `.AsBffApi()` (or `[BffApi]` on a
 controller) adds metadata that the cookie-acceptance middleware enforces:
@@ -600,35 +602,34 @@ controller) adds metadata that the cookie-acceptance middleware enforces:
   `302` to the login page.
 - The endpoint uses `HttpContext.User`, and calls downstream APIs through an `HttpClient` that has the
   `AddBffAccessTokenHandler(requirement, resource)` delegating handler. The handler attaches the token and DPoP proof
-  and handles DPoP nonce retries. Code that needs the raw token value can ask `IBffTokenAccessor` for it, but should
-  not need to.
+  and handles DPoP nonce retries. Code that needs the raw token value can ask `IBffTokenAccessor` for it, but should not
+  need to.
 
 **Pages** are endpoints the BFF host serves to a browser that reaches them by navigation, such as a server-rendered
 account page. Marking an endpoint with `.AsBffPage()` (or `[BffPage]` on a controller or a Razor Page) lets the BFF
 cookie authenticate it:
 
 - A page accepts **`GET`, `HEAD`, `OPTIONS` and `TRACE`** without a token, and any other method as a form post: Fetch
-  Metadata must show no
-  cross-site request (a same-site request only from a trusted origin), and ASP.NET Core's antiforgery token, the one
-  Razor Pages, MVC tag helpers and Blazor's `<AntiforgeryToken>` emit, must be valid under the session's principal.
-  `UseBff()` checks both. A failure is a `403` `application/problem+json` (`cross_site_request` or
-  `antiforgery_token_invalid`), audited as `bff.antiforgery.rejected`
+  Metadata must show no cross-site request (a same-site request only from a trusted origin), and ASP.NET Core's
+  antiforgery token, the one Razor Pages, MVC tag helpers and Blazor's `<AntiforgeryToken>` emit, must be valid under
+  the session's principal. `UseBff()` checks both. A failure is a `403` `application/problem+json` (`cross_site_request`
+  or `antiforgery_token_invalid`), audited as `bff.antiforgery.rejected`
   ([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 - A challenge redirects to `/bff/login?returnUrl=<path and query>`, with the return URL replaced by `/` unless it is
   allow-listed. A page never gets a `401` problem.
 - The page uses `HttpContext.User`, and `IBffTokenAccessor` hands out its tokens as it does on an API. A page request
   slides the idle window, as an API request does.
-- An endpoint with **neither marker** never sees the session: the cookie authenticates nothing there, `IBffTokenAccessor`
-  throws, and a challenge on the BFF scheme throws `InvalidOperationException` that names the markers (API, page and
-  hub), because a redirect to login would loop. `SignOutAsync` on the BFF scheme requires an API endpoint. An endpoint
-  that carries more than one marker is an API before a hub, and a hub before a page.
+- An endpoint with **neither marker** never sees the session: the cookie authenticates nothing there,
+  `IBffTokenAccessor` throws, and a challenge on the BFF scheme throws `InvalidOperationException` that names the
+  markers (API, page and hub), because a redirect to login would loop. `SignOutAsync` on the BFF scheme requires an API
+  endpoint. An endpoint that carries more than one marker is an API before a hub, and a hub before a page.
 
 **Hubs** are SignalR hubs, the Blazor circuit's hub among them. Marking a hub with `.AsBffHub()` (or `[BffHub]` on the
 hub class) lets the BFF cookie authenticate its requests:
 
 - A hub request may use any method. A browser `WebSocket` cannot send the anti-forgery header, so `UseBff()` refuses a
-  request whose Fetch Metadata shows a cross-site request (a same-site request only from a trusted origin) and one
-  whose `Origin` is neither the frontend's `PublicOrigin` nor a trusted origin ([§5.9](#59-browser-facing-hardening)).
+  request whose Fetch Metadata shows a cross-site request (a same-site request only from a trusted origin) and one whose
+  `Origin` is neither the frontend's `PublicOrigin` nor a trusted origin ([§5.9](#59-browser-facing-hardening)).
 - A challenge returns **`401`** and a forbid returns **`403`**, both as `application/problem+json`. A hub never gets a
   `302` to the login page.
 - A hub request slides the idle window, as an API request does.
@@ -639,23 +640,23 @@ session, slides it from the connection's activity, and obtains tokens without an
 ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)).
 
 - A token requirement receives an `IBffTokenContext`, which is a guarded request or a connection. The token accessor's
-  rule holds: only a guarded endpoint's request, or a connection that a guarded hub request opened, gets a token. A
-  hub request obtains tokens through its connection and never writes cookies to an upgraded response.
+  rule holds: only a guarded endpoint's request, or a connection that a guarded hub request opened, gets a token. A hub
+  request obtains tokens through its connection and never writes cookies to an upgraded response.
 - `IBffConnectionRevalidator` is the one loop that keeps a connection's session current. It waits
   `Session:RevalidationInterval` (1 minute by default, at most half the idle timeout), revalidates the session without
-  sliding it, so the idle timeout still ends the session of an idle connection, and returns once the session has
-  ended. It returns at once when the connection's `SessionEnded` token is cancelled: a connection session cancels it
-  once any use finds the session ended, and from then on reports the session ended without reading the store. It
-  retries when the store is unavailable and fails closed on any other failure
+  sliding it, so the idle timeout still ends the session of an idle connection, and returns once the session has ended.
+  It returns at once when the connection's `SessionEnded` token is cancelled: a connection session cancels it once any
+  use finds the session ended, and from then on reports the session ended without reading the store. It retries when the
+  store is unavailable and fails closed on any other failure
   ([ADR-1441](decisions/1441-a-bff-connection-ends-with-its-session-even-when-idle-and-every-watcher-learns-at-once.md)).
 - `BffHubFilter`, registered for every hub, watches each connection from connect to disconnect through the revalidator
   and aborts the connection once the session has ended, idle or not. An invocation revalidates the connection once the
   interval has passed, slides the session from the invocation, aborts the connection when the session has ended, and
   makes the connection current for `AddBffAccessTokenHandler`.
-- `[BffSelfRevalidatingHub]` marks a hub whose application signs its users out itself. The filter starts no watch for
-  it and never closes its connection: an invocation that finds the session ended fails with a `HubException`, and once
-  the session ended the connection's invocations run without the session. `AsBffComponents()` puts it on the Blazor
-  hub, whose circuit waits on the same revalidator and signs out instead of closing
+- `[BffSelfRevalidatingHub]` marks a hub whose application signs its users out itself. The filter starts no watch for it
+  and never closes its connection: an invocation that finds the session ended fails with a `HubException`, and once the
+  session ended the connection's invocations run without the session. `AsBffComponents()` puts it on the Blazor hub,
+  whose circuit waits on the same revalidator and signs out instead of closing
   ([ADR-1441](decisions/1441-a-bff-connection-ends-with-its-session-even-when-idle-and-every-watcher-learns-at-once.md)).
 
 **Remote APIs** are forwarded to an allow-listed destination. `MapBffRemoteApi("/api/orders", destination, options)`
@@ -666,8 +667,8 @@ binds a local path prefix to **one** destination base URL. The forwarder:
 - Normalizes the remaining path and **rejects** dot segments, encoded slashes (`%2F`, `%5C`), backslashes, and anything
   that would leave the destination's base path.
 - Applies an optional method allow-list for each API.
-- Strips inbound `Cookie`, `Authorization`, the anti-forgery header, any `DPoP` header and the forwarding headers,
-  then attaches the token and proof for the API's requirement.
+- Strips inbound `Cookie`, `Authorization`, the anti-forgery header, any `DPoP` header and the forwarding headers, then
+  attaches the token and proof for the API's requirement.
 - Strips `Set-Cookie` from upstream responses, so an API cannot plant cookies on the BFF's origin.
 - Never follows upstream redirects. Responses stream through, and each API has its own timeouts.
 - Sends through the `IHttpClientFactory` client named `BffDefaults.RemoteApiHttpClientName`
@@ -679,11 +680,12 @@ binds a local path prefix to **one** destination base URL. The forwarder:
 - Retries **once** on an upstream `WWW-Authenticate: DPoP error="use_dpop_nonce"`.
 
 **YARP routes.** A host that already describes its routes in YARP configuration names their token in route metadata
-instead ([ADR-1381](decisions/1381-the-bff-serves-client-and-exchanged-tokens-without-a-lease-and-forwards-remote-apis-through-yarp.md)
-decision 9). `AddReverseProxy()…AddBffTransforms()` makes every route whose metadata has `BffTokenRequirement` a
-remote API, with the optional `BffResource` and `BffScope`, and `MapReverseProxy().AsBffRemoteApis()` marks those
-routes as BFF APIs, so they need the session and the anti-forgery header. The optional `BffFrontend` key limits a route
-to one frontend. The keys have no `:`, because YARP's configuration loader reads a colon as a section separator.
+instead
+([ADR-1381](decisions/1381-the-bff-serves-client-and-exchanged-tokens-without-a-lease-and-forwards-remote-apis-through-yarp.md)
+decision 9). `AddReverseProxy()…AddBffTransforms()` makes every route whose metadata has `BffTokenRequirement` a remote
+API, with the optional `BffResource` and `BffScope`, and `MapReverseProxy().AsBffRemoteApis()` marks those routes as BFF
+APIs, so they need the session and the anti-forgery header. The optional `BffFrontend` key limits a route to one
+frontend. The keys have no `:`, because YARP's configuration loader reads a colon as a section separator.
 
 ```jsonc
 {
@@ -702,22 +704,21 @@ to one frontend. The keys have no `:`, because YARP's configuration loader reads
 }
 ```
 
-- The destination allow-list is YARP's cluster configuration, and the path and forwarding headers follow the route's
-  own pattern and transforms.
-- Each route's metadata is validated when YARP loads it: the requirement must be registered, `BffResource` or
-  `BffScope` without `BffTokenRequirement` is refused, and `BffFrontend` must be a valid frontend name. Whether
-  `Bff:Frontends` configures it is the endpoint check's to say, because YARP and the BFF apply one configuration change
-  separately
+- The destination allow-list is YARP's cluster configuration, and the path and forwarding headers follow the route's own
+  pattern and transforms.
+- Each route's metadata is validated when YARP loads it: the requirement must be registered, `BffResource` or `BffScope`
+  without `BffTokenRequirement` is refused, and `BffFrontend` must be a valid frontend name. Whether `Bff:Frontends`
+  configures it is the endpoint check's to say, because YARP and the BFF apply one configuration change separately
   ([ADR-1442](decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
-- A remote API route strips the browser's `Cookie`, `Authorization`, `DPoP` and anti-forgery headers, resolves its
-  token before anything is forwarded, attaches it as `MapBffRemoteApi` does, and drops every upstream `Set-Cookie`.
+- A remote API route strips the browser's `Cookie`, `Authorization`, `DPoP` and anti-forgery headers, resolves its token
+  before anything is forwarded, attaches it as `MapBffRemoteApi` does, and drops every upstream `Set-Cookie`.
 - Every other route never forwards the BFF's session or login cookie, and an upstream cannot set either.
 - `AddBffTransforms()` wraps the last registered `IForwarderHttpClientFactory`, so it is called after
   `ConfigureHttpClient()`; the proxy refuses to start when a factory is registered after it.
 - The host refuses to start when such a route is not marked with `AsBffRemoteApis()`, when YARP routes are mapped
-  without `AddBffTransforms()`, or when an endpoint names an unconfigured frontend. After startup, a change of the routes
-  or the frontends that fails the same checks is logged, and such a route answers `502`: the token accessor serves a
-  token only to an endpoint the BFF guards, so nothing is forwarded
+  without `AddBffTransforms()`, or when an endpoint names an unconfigured frontend. After startup, a change of the
+  routes or the frontends that fails the same checks is logged, and such a route answers `502`: the token accessor
+  serves a token only to an endpoint the BFF guards, so nothing is forwarded
   ([ADR-1433](decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)).
 
 **The SPA contract.** Every request to `/bff/user`, local APIs, and remote APIs carries the configured anti-forgery
@@ -739,10 +740,10 @@ guarded call, which is a `401`. A frontend that wants to learn sooner follows th
 The endpoints sit under each frontend's relocatable `PathPrefix` (`/bff` by default), a reserved sibling of the
 application's `/api`. `MapBffEndpoints()` maps them once for each frontend and limits them to that frontend
 ([§5.10](#510-frontends)), so two frontends that the host selects can both serve `/bff/login`, and two frontends that
-the path selects each have their own prefix, such as `/admin/bff`. They are mapped `AllowAnonymous`, so an
-application's fallback policy cannot preempt them. Each handler authenticates the session itself where it needs to. Each carries OpenAPI metadata (tag `Bff`, stable operation ids), and
-`.ExcludeFromDescription()` on the returned convention builder hides them. Every response sends
-`Cache-Control: no-store`.
+the path selects each have their own prefix, such as `/admin/bff`. They are mapped `AllowAnonymous`, so an application's
+fallback policy cannot preempt them. Each handler authenticates the session itself where it needs to. Each carries
+OpenAPI metadata (tag `Bff`, stable operation ids), and `.ExcludeFromDescription()` on the returned convention builder
+hides them. Every response sends `Cache-Control: no-store`.
 
 | Endpoint                       | Method              | Purpose                                                                     | Protection                                                                                                                       |
 | ------------------------------ | ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -767,14 +768,14 @@ application's fallback policy cannot preempt them. Each handler authenticates th
 ```
 
 A claim leaves the BFF only when the frontend allow-lists it. Contributors may add computed fields
-([§5.11](#511-extensibility-seams)), but the `sub`, `name`, `session`, `logoutUrl`, and `logoutSid` keys are reserved. The `iss`,
-`sid`, `at_hash`, `nonce`, and token claims are never returned.
+([§5.11](#511-extensibility-seams)), but the `sub`, `name`, `session`, `logoutUrl`, and `logoutSid` keys are reserved.
+The `iss`, `sid`, `at_hash`, `nonce`, and token claims are never returned.
 
 **Return URLs** must be relative and start with exactly one `/`. They are rejected when they contain `//`, a backslash,
 a scheme, or a `..` segment. After normalization, a URL must equal an allow-listed entry or extend it at a segment
 boundary. Where an absolute URL is required (`post_logout_redirect_uri`), the BFF builds it from the frontend's
-`Bff:Frontends:{name}:PublicOrigin` and
-the allow-listed path, never from the request's `Host`. That URL must also be registered with the OP.
+`Bff:Frontends:{name}:PublicOrigin` and the allow-listed path, never from the request's `Host`. That URL must also be
+registered with the OP.
 
 ### 5.8 Logout and back-channel logout
 
@@ -787,14 +788,14 @@ navigation, so it follows the redirect to the provider. `GET` is not accepted
    only through `/bff/user`. It acts as the form's synchronizer token. The comparison is constant-time. A mismatch
    answers `400`, so a cross-site page cannot log the user out. The `Strict` cookie already stops cross-site
    navigations; the guard covers same-site ones.
-2. The BFF revokes the refresh token at the OP's `revocation_endpoint` with `token_type_hint=refresh_token`
-   (RFC 7009). This is best effort, because the OP's end-session step revokes the session's grants anyway
+2. The BFF revokes the refresh token at the OP's `revocation_endpoint` with `token_type_hint=refresh_token` (RFC 7009).
+   This is best effort, because the OP's end-session step revokes the session's grants anyway
    ([ADR-1112](decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)).
 3. The BFF deletes the session record and its index entries, deletes the cookie, and records `bff.session.ended` with
    reason `logged_out`.
 4. It redirects to the OP's `end_session_endpoint` with `id_token_hint`, `client_id`, a `post_logout_redirect_uri` that
-   resolves to the allow-listed `returnUrl`, and `state`. When the OP has no end-session endpoint, it redirects
-   straight to the return URL.
+   resolves to the allow-listed `returnUrl`, and `state`. When the OP has no end-session endpoint, it redirects straight
+   to the return URL.
 
 Without a session, logout is idempotent: it redirects to the allow-listed return URL and does not answer `401`.
 
@@ -805,70 +806,69 @@ Without a session, logout is idempotent: it redirects to the allow-listed return
 - `iss` is the OP, `aud` contains the `client_id`, and `iat` is within the accepted window.
 - The `events` claim must contain `http://schemas.openid.net/event/backchannel-logout`, and the token must contain
   `sid`, `sub`, or both, and must **not** contain `nonce`.
-- When the token is explicitly typed, the type must be `logout+jwt`. An untyped token is accepted, because the
-  `events` and `nonce` checks already tell it apart from an ID token (spec §2.6).
+- When the token is explicitly typed, the type must be `logout+jwt`. An untyped token is accepted, because the `events`
+  and `nonce` checks already tell it apart from an ID token (spec §2.6).
 - When the client registers ID-token encryption, the logout token must be encrypted the same way (spec §2.6;
   [ADR-1280](decisions/1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)).
 - A `jti` already recorded in a coordination record is refused as a replay.
 
 The protocol client's `ILogoutTokenValidator` performs all of these checks, including the `jti` lookup, and bounds a
-token's lifetime to 10 minutes.
-It looks the `jti` up but does not record it: the BFF calls `TryRecordHandledAsync` only after it has ended the sessions
+token's lifetime to 10 minutes. It looks the `jti` up but does not record it: the BFF calls `TryRecordHandledAsync` only
+after it has ended the sessions
 ([ADR-1274](decisions/1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md)).
 
 A token with a `sid` ends every session holding that OP `sid`. A token with only `sub` ends every session of that
-subject from that issuer. A logout token ends only the sessions of the frontend that received it, because each
-frontend is its own client at the OP and its own session namespace
-([ADR-1442](decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)). The BFF
-finds them through the membership indexes ([§5.4](#54-state-every-replica-sees)),
-without needing any handle. It answers `200` once the sessions are ended and the `jti` is recorded, and `400` on an
-invalid token or when ending the sessions fails, so the OP retries a failed delivery and the retry validates again.
-Every answer carries `Cache-Control: no-store`. The client is registered with `backchannel_logout_uri` and `backchannel_logout_session_required=true`, so the OP
-always sends `sid`.
+subject from that issuer. A logout token ends only the sessions of the frontend that received it, because each frontend
+is its own client at the OP and its own session namespace
+([ADR-1442](decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
+The BFF finds them through the membership indexes ([§5.4](#54-state-every-replica-sees)), without needing any handle. It
+answers `200` once the sessions are ended and the `jti` is recorded, and `400` on an invalid token or when ending the
+sessions fails, so the OP retries a failed delivery and the retry validates again. Every answer carries
+`Cache-Control: no-store`. The client is registered with `backchannel_logout_uri` and
+`backchannel_logout_session_required=true`, so the OP always sends `sid`.
 
 The two paths combine: when the user logs out of **another** application at the NCode OP, the OP revokes the session's
-grants and posts a logout token to this BFF ([ADR-1380](decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)). The BFF then ends
-its session on every replica at once.
+grants and posts a logout token to this BFF
+([ADR-1380](decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)).
+The BFF then ends its session on every replica at once.
 
 ### 5.9 Browser-facing hardening
 
 **CSRF defense in depth** (RFC 10017 §6.1.3.3):
 
 1. **`SameSite=Strict`** keeps the session cookie off every cross-site request.
-2. **A required static header** (`X-CSRF: 1` by default; the name is configurable). A cross-origin request with a
-   custom header always triggers a CORS preflight, which turns CORS into a real CSRF defense even for requests that
-   would otherwise be "CORS-safelisted", such as a bodiless `POST`. The requirement covers every BFF API request, of
-   every method.
-3. **CORS denies by default.** The library registers no CORS policy. An application that needs cross-origin
-   first-party callers adds its own: explicit origins, credentials allowed, **never `*`** (ASP.NET Core refuses that
-   combination anyway).
+2. **A required static header** (`X-CSRF: 1` by default; the name is configurable). A cross-origin request with a custom
+   header always triggers a CORS preflight, which turns CORS into a real CSRF defense even for requests that would
+   otherwise be "CORS-safelisted", such as a bodiless `POST`. The requirement covers every BFF API request, of every
+   method.
+3. **CORS denies by default.** The library registers no CORS policy. An application that needs cross-origin first-party
+   callers adds its own: explicit origins, credentials allowed, **never `*`** (ASP.NET Core refuses that combination
+   anyway).
 4. **Fetch Metadata.** A request whose `Sec-Fetch-Site` is `cross-site` is rejected. `same-site` is rejected unless the
    origin is allowed by the application's CORS policy or listed in the selected frontend's
-   `Bff:Frontends:{name}:TrustedOrigins`. This stops a compromised sibling subdomain, which counts as same
-   site, from forging requests (RFC 10017 §6.1.3.3.1). When the header is absent (an older browser), layers 1 to 3
-   still apply.
+   `Bff:Frontends:{name}:TrustedOrigins`. This stops a compromised sibling subdomain, which counts as same site, from
+   forging requests (RFC 10017 §6.1.3.3.1). When the header is absent (an older browser), layers 1 to 3 still apply.
 5. **The antiforgery token and the `Origin` check.** A page that accepts a form post validates ASP.NET Core's
    antiforgery token, carried in the `__Host-Http-bff-antiforgery` cookie, under the session's principal
    ([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
    A hub checks the request's `Origin`, because a browser `WebSocket` cannot send the anti-forgery header.
 
 **Middleware order.** CORS is outermost, then `UseBff()` (anti-forgery and Fetch Metadata), then authentication and
-authorization. A `403` from the CSRF check must travel back out through CORS so the browser shows the real error
-rather than a generic CORS failure. The library checks the order and the presence of its endpoints at startup, and
-throws if `UseBff()` or `MapBffEndpoints()` is missing, so CSRF protection cannot be left out silently.
+authorization. A `403` from the CSRF check must travel back out through CORS so the browser shows the real error rather
+than a generic CORS failure. The library checks the order and the presence of its endpoints at startup, and throws if
+`UseBff()` or `MapBffEndpoints()` is missing, so CSRF protection cannot be left out silently.
 
 **Security headers.** `UseBffSecurityHeaders()` is opt-in
 ([ADR-1382](decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
 It sets a strict Content-Security-Policy as a starting point
 (`default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`), plus
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Cross-Origin-Opener-Policy: same-origin`. CSP
-contents depend on the application, so the library offers this helper but never imposes it. CSP is the only control
-that limits XSS riding the session (RFC 10017 §6.1.4.1).
+contents depend on the application, so the library offers this helper but never imposes it. CSP is the only control that
+limits XSS riding the session (RFC 10017 §6.1.4.1).
 
 - The values come from the selected frontend's `Bff:Frontends:{name}:SecurityHeaders` (`ContentSecurityPolicy`,
-  `ReferrerPolicy`, `CrossOriginOpenerPolicy`),
-  and `nosniff` is fixed. A request that no frontend selects gets the strict defaults above. Startup validation refuses
-  a blank value or a character outside printable ASCII.
+  `ReferrerPolicy`, `CrossOriginOpenerPolicy`), and `nosniff` is fixed. A request that no frontend selects gets the
+  strict defaults above. Startup validation refuses a blank value or a character outside printable ASCII.
 - A header that the application sets on a response wins, so a page with a nonce-based policy sends its own.
 - The default policy names no `form-action`, because the logout form's redirect to the OP must not be blocked. A host
   that knows the OP's origin adds `form-action 'self' <OP origin>`.
@@ -876,10 +876,11 @@ that limits XSS riding the session (RFC 10017 §6.1.4.1).
 
 **Topology.** The paved path is **one origin**: the SPA and the BFF behind one reverse proxy, so no call needs a
 preflight. The absolute URLs the BFF publishes, the `redirect_uri` and the `post_logout_redirect_uri`, come from
-`Bff:Frontends:{name}:PublicOrigin`, the URL the frontend is published at, never from the request's `Host` or a forwarded header
-([ADR-1365](decisions/1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)). Startup fails unless
-it is `https`, or `LocalDevelopment:Enabled` is set (the Production environment refuses the switch). Because `__Host-`
-forbids `Domain`, a split across subdomains needs one BFF per host. Several frontends of one BFF
+`Bff:Frontends:{name}:PublicOrigin`, the URL the frontend is published at, never from the request's `Host` or a
+forwarded header
+([ADR-1365](decisions/1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)). Startup
+fails unless it is `https`, or `LocalDevelopment:Enabled` is set (the Production environment refuses the switch).
+Because `__Host-` forbids `Domain`, a split across subdomains needs one BFF per host. Several frontends of one BFF
 deployment each have their own `PublicOrigin` and callback, and the `host` rule tells the hosts apart
 ([§5.10](#510-frontends)).
 
@@ -890,8 +891,8 @@ A **frontend** is one browser application that the BFF serves, configured as one
 key), scopes and resources, `PublicOrigin` and `PathPrefix`, return-URL allow-lists, trusted origins, the claim
 allow-list for `/bff/user`, security headers, session and DPoP options, and its remote APIs. `Antiforgery` and `Tokens`
 stay at the root of `Bff` because they apply to the whole deployment. Frontends do not inherit from each other:
-configuration-list binding merges by index, and inheritance would hide which client a setting belongs to. One BFF
-serves a shop and its admin console, for example, and each is its own OAuth client
+configuration-list binding merges by index, and inheritance would hide which client a setting belongs to. One BFF serves
+a shop and its admin console, for example, and each is its own OAuth client
 ([ADR-1442](decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
 
 ```jsonc
@@ -920,14 +921,14 @@ serves a shop and its admin console, for example, and each is its own OAuth clie
 }
 ```
 
-A frontend's name is 1 to 63 lowercase letters, digits and hyphens that start and end with a letter or digit, so it is
-a valid cookie-name suffix and a stable value in session metadata.
+A frontend's name is 1 to 63 lowercase letters, digits and hyphens that start and end with a letter or digit, so it is a
+valid cookie-name suffix and a stable value in session metadata.
 
 **Selection.** Selection is an open strategy collection (`IBffFrontendSelector`, by rule name,
-[ADR-1150](decisions/1150-vocabularies-are-open-unless-provably-closed.md)). A frontend's
-`Selection:Rule` names a rule and `Selection:Values` feeds it. Each rule validates its own values, says whether two
-frontends of its kind overlap, and matches requests. A rule takes no constructor dependencies: options validation reads
-every registered rule, and `IsMatch` reads only the request. Two rules are built in:
+[ADR-1150](decisions/1150-vocabularies-are-open-unless-provably-closed.md)). A frontend's `Selection:Rule` names a rule
+and `Selection:Values` feeds it. Each rule validates its own values, says whether two frontends of its kind overlap, and
+matches requests. A rule takes no constructor dependencies: options validation reads every registered rule, and
+`IsMatch` reads only the request. Two rules are built in:
 
 | Rule   | Values                                                                                                                       | Checks at startup                                                                                                                                  |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -939,11 +940,11 @@ every registered rule, and `IsMatch` reads only the request. Two rules are built
   security headers.
 - **Overlap.** Startup refuses two frontends of the same rule that select the same requests, and two frontends with the
   same `PublicOrigin` and `PathPrefix`, because each frontend needs its own callback.
-- **Ambiguity.** Frontends of different rules can still select one request, such as a host-selected and a
-  path-selected frontend. That request fails closed with `InvalidOperationException` (`500`) instead of picking one.
+- **Ambiguity.** Frontends of different rules can still select one request, such as a host-selected and a path-selected
+  frontend. That request fails closed with `InvalidOperationException` (`500`) instead of picking one.
 - **Reload.** The frontends follow the `Bff` section. When its configuration source reloads, `BffFrontendCatalog` builds
-  the whole candidate set (the options validators, the selection rules, each frontend's client-authentication method
-  and key rings, and the checks that `MapBffRemoteApi()` and `MapBffRemoteApis()` add) and replaces the frontends,
+  the whole candidate set (the options validators, the selection rules, each frontend's client-authentication method and
+  key rings, and the checks that `MapBffRemoteApi()` and `MapBffRemoteApis()` add) and replaces the frontends,
   `Antiforgery` and `Tokens` at once only when it passes. An invalid change keeps the last valid set and is logged at
   `Error` (event 19012). The endpoints of `MapBffEndpoints()` and `MapBffRemoteApis()` follow the set, with the
   conventions added to their route group, and the endpoint check runs again. A source that never reloads, such as
@@ -986,17 +987,18 @@ the endpoints or the frontends it is logged and the endpoint serves no request
 
 **Tokens.** A frontend uses its own client registration for every token request: the code exchange, refresh, token
 exchange and client credentials, with its own DPoP key ring and its own `/bff/jwks`. Client-credential tokens are cached
-per frontend as built for the current set, resource and scope, so a frontend registered as another client never reuses
-a token of the client before it. A back-channel logout token ends only the sessions of the frontend that received it
+per frontend as built for the current set, resource and scope, so a frontend registered as another client never reuses a
+token of the client before it. A back-channel logout token ends only the sessions of the frontend that received it
 ([§5.8](#58-logout-and-back-channel-logout)). Each frontend is registered at the OP as its own client, with its callback
 `PublicOrigin + PathPrefix + "/callback"`
 ([ADR-1294](decisions/1294-a-bff-client-is-registered-with-explicit-metadata-not-a-bff-security-profile.md)).
 
 ### 5.11 Extensibility seams
 
-Each seam follows [ADR-1001](decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): a **service** where there is
-one answer, a **strategy collection** where several named members exist, and a **mediator** command where a pipeline
-runs.
+Each seam follows
+[ADR-1001](decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md): a
+**service** where there is one answer, a **strategy collection** where several named members exist, and a **mediator**
+command where a pipeline runs.
 
 | Seam                                     | Kind                          | Purpose                                                                                                                       |
 | ---------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -1109,8 +1111,8 @@ singleton or an options validator, gets an `InvalidOperationException` that name
 a ring only when a request uses it. A key ring's KMS key is the operator's: the BFF never creates, tags or destroys it,
 so it needs no `SecretProtection:RemoteKeys:Deployment`. An OP deployment's orphaned-key sweep never touches the key as
 long as it carries no `ncid-` group name and no deployment tag, and the key belongs in a scope of its own
-([ADR-1476](decisions/1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md)).
-A remote DPoP key costs a KMS signature for every proof, that is for each token request and each forwarded call with a
+([ADR-1476](decisions/1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md)). A
+remote DPoP key costs a KMS signature for every proof, that is for each token request and each forwarded call with a
 DPoP-bound token. Hold the client-authentication key and the decryption key in the KMS, and keep the DPoP key local
 unless the threat model needs it and the request rate fits the KMS's quota. A host that holds a key ring from another
 source registers the keyed provider in code and configures no entry for it
@@ -1139,11 +1141,11 @@ source registers the keyed provider in code and configures no entry for it
 
 **Startup validation** (`ValidateOnStart`) fails when:
 
-- `Bff:Frontends` has no entry, or a frontend's name is not 1 to 63 lowercase letters, digits and hyphens that start
-  and end with a letter or digit.
-- More than one frontend has no `Selection:Rule`, a rule is not registered, or a rule's own checks fail: its values
-  are malformed, the host of `PublicOrigin` is not among a `host` rule's values, or the `PathPrefix` or a remote-API
-  path lies outside a `path` rule's values.
+- `Bff:Frontends` has no entry, or a frontend's name is not 1 to 63 lowercase letters, digits and hyphens that start and
+  end with a letter or digit.
+- More than one frontend has no `Selection:Rule`, a rule is not registered, or a rule's own checks fail: its values are
+  malformed, the host of `PublicOrigin` is not among a `host` rule's values, or the `PathPrefix` or a remote-API path
+  lies outside a `path` rule's values.
 - Two frontends of the same rule select the same requests, or two frontends have the same `PublicOrigin` and
   `PathPrefix`, so they would share a callback.
 - `Bff:Frontends:{name}:Authority` is not `https` (unless `LocalDevelopment:Enabled` is set), or `ClientId` is blank.
@@ -1175,18 +1177,18 @@ source registers the keyed provider in code and configures no entry for it
   provider.
 - `Bff:Antiforgery:HeaderName` or `HeaderValue` is blank, or the header name is one that skips a CORS preflight or
   carries credentials, or a `Bff:Tokens` duration is out of range.
-- `AllowedHosts` is empty or contains `*` (unless `LocalDevelopment:Enabled` is set), because a BFF host lists the
-  host names it serves
-([ADR-1370](decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+- `AllowedHosts` is empty or contains `*` (unless `LocalDevelopment:Enabled` is set), because a BFF host lists the host
+  names it serves
+  ([ADR-1370](decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 - `Bff:Frontends:{name}:DPoP:Mode` is `required` and the OP does not support DPoP. This check runs when discovery is
   first fetched, not at startup.
 
-The endpoint check of [ADR-1433](decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)
+The endpoint check of
+[ADR-1433](decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)
 runs once the host has started: it stops the host when a YARP route that names a token requirement lacks
-`AsBffRemoteApis()`, when YARP routes are mapped without `AddBffTransforms()`, or when an endpoint names a frontend
-that is not configured. Every failure is listed in one message ([§5.6](#56-accepting-the-bff-cookie-on-apis)). After
-startup the check runs again whenever the endpoints or the frontends change, and logs each failure at `Error` (event
-19007).
+`AsBffRemoteApis()`, when YARP routes are mapped without `AddBffTransforms()`, or when an endpoint names a frontend that
+is not configured. Every failure is listed in one message ([§5.6](#56-accepting-the-bff-cookie-on-apis)). After startup
+the check runs again whenever the endpoints or the frontends change, and logs each failure at `Error` (event 19007).
 
 ### 5.13 Observability
 
@@ -1221,10 +1223,10 @@ tokens, client ids, or paths. [`docs/metrics.md`](metrics.md) catalogs every ins
 
 ### 5.14 Server-rendered and Blazor hosts
 
-A host that renders on the server uses the same session as a single-page application. Razor Pages, MVC and Blazor
-static rendering need no package: a page carries `[BffPage]` or `AsBffPage()` and reads `HttpContext.User`,
-`IBffTokenAccessor` hands out its tokens, and `AddBffAccessTokenHandler` attaches them to its outbound calls. Two
-opt-in packages serve Blazor's interactive render modes over hubs and connections
+A host that renders on the server uses the same session as a single-page application. Razor Pages, MVC and Blazor static
+rendering need no package: a page carries `[BffPage]` or `AsBffPage()` and reads `HttpContext.User`, `IBffTokenAccessor`
+hands out its tokens, and `AddBffAccessTokenHandler` attaches them to its outbound calls. Two opt-in packages serve
+Blazor's interactive render modes over hubs and connections
 ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)):
 
 | Render mode                                   | How it uses the session                                                                                                                                                                                                                                                                      |
@@ -1238,8 +1240,8 @@ navigation (`Sec-Fetch-Mode` absent or `navigate`) to a page of a `Strict` front
 nor the reload marker, the page challenge answers `200` with a same-origin reload page: a meta refresh and a link to the
 request's own URL, under a strict CSP and `Cache-Control: no-store`. It sets the marker, a `SameSite=Lax` cookie of 60
 seconds, so the reload happens once, and the login redirect deletes the marker. The browser follows the reload as a
-same-site navigation that carries the session cookie, so the return from the provider and a link from another site
-reach the page with the session. APIs, hubs and `Lax` frontends keep their challenge
+same-site navigation that carries the session cookie, so the return from the provider and a link from another site reach
+the page with the session. APIs, hubs and `Lax` frontends keep their challenge
 ([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 
 `AddBffBlazorLibrary()` registers the server half: the revalidating `AuthenticationStateProvider`, which persists the
@@ -1247,8 +1249,8 @@ reach the page with the session. APIs, hubs and `Lax` frontends keep their chall
 current for inbound activity. `AsBffComponents()` marks component pages as BFF pages and the Blazor hub as a BFF hub
 that admits anonymous circuits. It attaches an `IBffEndpointStartupRequirement` as endpoint metadata, so a host that
 maps it without `AddBffBlazorLibrary()` refuses to start
-([ADR-1433](decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)). Blazor's own
-framework endpoints stay outside the BFF.
+([ADR-1433](decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)).
+Blazor's own framework endpoints stay outside the BFF.
 
 ```csharp
 var bff = builder.Services.AddIdentityBff(builder.Configuration);
@@ -1280,20 +1282,18 @@ builder.Services.AddHttpClient("api", client => client.BaseAddress = new Uri(bui
     .AddBffAntiforgeryHeader();                               // the static header on same-origin calls
 ```
 
-The client's provider reads the persisted document or probes `GET /bff/user`, and probes again every `ProbeInterval`,
-at the idle expiry and after a `401`
+The client's provider reads the persisted document or probes `GET /bff/user`, and probes again every `ProbeInterval`, at
+the idle expiry and after a `401`
 ([ADR-1434](decisions/1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md)). The
-document carries only the frontend's allow-listed claims, the logout URL and the guard. Its shared names, the
-endpoint paths, the user document's property names and the claim types, come from
-`NCode.Identity.Bff.Protocol.Abstractions`
+document carries only the frontend's allow-listed claims, the logout URL and the guard. Its shared names, the endpoint
+paths, the user document's property names and the claim types, come from `NCode.Identity.Bff.Protocol.Abstractions`
 ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)).
 `AddBffBlazorClient()` belongs to the `.Client` project alone, because it keeps the browser's one user in a singleton;
 the server's `AddBffBlazorLibrary()` provider serves prerendering.
 
 **Logout.** The session principal carries `bff_logout_url` and `bff_logout_sid`, and the client principal carries the
 same two claims from the document. A page renders the logout form from them in every render mode: a `POST` to
-`bff_logout_url` with a hidden `sid` input that holds `bff_logout_sid`
-([§5.8](#58-logout-and-back-channel-logout)).
+`bff_logout_url` with a hidden `sid` input that holds `bff_logout_sid` ([§5.8](#58-logout-and-back-channel-logout)).
 
 ### 5.15 The management console
 
@@ -1305,32 +1305,31 @@ client `mgmt-console` of the control-plane tenant
 **Topology.**
 
 - The console's BFF runs in its own process and origin, never in the OP host. The most privileged UI shares no origin
-  with the OP's login, consent and account pages, the OP holds no console key, and the console holds no OP key,
-  database or signing credential. The console is a client of the OP exactly as a third party's BFF is.
+  with the OP's login, consent and account pages, the OP holds no console key, and the console holds no OP key, database
+  or signing credential. The console is a client of the OP exactly as a third party's BFF is.
 - The console is served at the root of its origin. Its BFF frontend `mgmt` is the fallback frontend, so it has no
   selection rule, and its session cookie is `__Host-Http-bff.mgmt`.
-- The management API keeps one authentication model: access tokens of the control-plane tenant. The
-  console host forwards `/management/api/*` to the OP's management API with the user's token.
-- The console's origin serves only the console. The console host reaches the management API at `/api` on its
-  authority's origin, the URL the OP compares a DPoP proof's `htu` with, and machine callers call it there too
+- The management API keeps one authentication model: access tokens of the control-plane tenant. The console host
+  forwards `/management/api/*` to the OP's management API with the user's token.
+- The console's origin serves only the console. The console host reaches the management API at `/api` on its authority's
+  origin, the URL the OP compares a DPoP proof's `htu` with, and machine callers call it there too
   ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
 
 **Platform console and cell console.** A console host is one of two kinds. The platform console is the client of the
 control-plane tenant and an aggregator: it forwards to the management API of every cell that `ManagementConsole:Cells`
-names, and its bootstrap document says `"console": "platform"`. A cell console sets `ManagementConsole:Cell` to the
-name of one cell and is the client of that cell's management tenant. It calls only that cell, its bootstrap document
-says `"console": "cell"` and `"cell": "<name>"`, and its frontend hides the platform and team surfaces and lists the
-cell's tenants on its home page. Both consoles forward the user's DPoP-bound management token, and a platform with a
-directory refuses a management token sent under `Bearer`
+names, and its bootstrap document says `"console": "platform"`. A cell console sets `ManagementConsole:Cell` to the name
+of one cell and is the client of that cell's management tenant. It calls only that cell, its bootstrap document says
+`"console": "cell"` and `"cell": "<name>"`, and its frontend hides the platform and team surfaces and lists the cell's
+tenants on its home page. Both consoles forward the user's DPoP-bound management token, and a platform with a directory
+refuses a management token sent under `Bearer`
 ([ADR-1536](decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
 
 `AddManagementConsole(configuration)` composes `AddIdentityBff` and binds the `ManagementConsole` section strictly, and
 `MapManagementConsole()` maps the console's endpoints. The host's `Program.cs` adds only the transport layer every host
-composes from `NCode.Identity.AspNetCore`: forwarded headers trusted from the proxies the `ForwardedHeaders` section names, and
-`Strict-Transport-Security` unless `LocalDevelopment:Enabled` is set
+composes from `NCode.Identity.AspNetCore`: forwarded headers trusted from the proxies the `ForwardedHeaders` section
+names, and `Strict-Transport-Security` unless `LocalDevelopment:Enabled` is set
 ([ADR-1447](decisions/1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
-The console host
-answers these paths:
+The console host answers these paths:
 
 | Path                      | Answer                                                                                                                                                                              |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1358,27 +1357,26 @@ for `/bff/user`. The `/management/api` remote API declares the resource `urn:nco
 separate, audience-restricted, DPoP-bound management token through the refresh-token grant. No token is usable at both
 UserInfo and the management API. A deployment registers `jwks_uri` = `<origin>/bff/jwks`, or, when the console is
 reachable only on a private network that the server's outbound guard never reaches, registers no `jwks_uri` and imports
-the public key through `POST /api/tenants/{tenantId}/clients/{clientId}/secrets/import`. The developer seed
-registers the public key by value. The console's `mgmt-client` and `mgmt-dpop` key rings hold PEM files, keys a KMS
-holds, or both
+the public key through `POST /api/tenants/{tenantId}/clients/{clientId}/secrets/import`. The developer seed registers
+the public key by value. The console's `mgmt-client` and `mgmt-dpop` key rings hold PEM files, keys a KMS holds, or both
 ([ADR-1439](decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md),
 [ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).
 
-**Deployment.** The console host ships as its own image (`hosts/NCode.Identity.ManagementConsole.Host/Dockerfile`) and as
-the `managementConsole` component of `charts/ncode-identity-host`, which mounts each key ring's PEM key from a Secret or
-names its keys in a KMS that the console reaches through its own workload identity, routes every path of the console's
-host to the console host, and sets `ManagementConsole:ManagementApiUrl` to `/api` on the authority's origin
+**Deployment.** The console host ships as its own image (`hosts/NCode.Identity.ManagementConsole.Host/Dockerfile`) and
+as the `managementConsole` component of `charts/ncode-identity-host`, which mounts each key ring's PEM key from a Secret
+or names its keys in a KMS that the console reaches through its own workload identity, routes every path of the
+console's host to the console host, and sets `ManagementConsole:ManagementApiUrl` to `/api` on the authority's origin
 ([ADR-1458](decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
 [ADR-1485](decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md),
 [ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
 
 **Local development.** The AppHost generates per-machine P-256 keys `mgmt-client.pem` and `mgmt-dpop.pem` beside the
-other development secrets, hands their paths to the console host (`KeyRings__…`) and the client key's public JWKS
-to the OP (`DeveloperInteractiveSeed__BffClients__0__Jwks`). `apps/mgmt` is a build-watched bundle (`vite build
+other development secrets, hands their paths to the console host (`KeyRings__…`) and the client key's public JWKS to the
+OP (`DeveloperInteractiveSeed__BffClients__0__Jwks`). `apps/mgmt` is a build-watched bundle (`vite build
 --watch`) that the console host serves on `https://localhost:5005`. The OP's outbound guard never reaches loopback, so
 on a developer machine the OP cannot fetch a `jwks_uri` or deliver a back-channel logout to the console. The seed
-therefore registers the client's public JWKS by value, the same by-value registration that key import gives a
-deployment on a private network.
+therefore registers the client's public JWKS by value, the same by-value registration that key import gives a deployment
+on a private network.
 
 **The browser side.** The bundle holds no token
 ([ADR-1438](decisions/1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
@@ -1390,9 +1388,10 @@ deployment on a private network.
   `Authorization` header, and a `401` ends the session.
 - `SessionGate` probes `/bff/user`, polls every 60 seconds, probes again one second after the session's idle or absolute
   expiry, probes again when a hidden tab becomes visible, and tells the other tabs through the `BroadcastChannel`
-  `ncode.mgmt.session` ([ADR-1434](decisions/1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md)).
-  Any end of the session returns the console to its sign-in screen, whose button navigates to
-  `/bff/login?returnUrl=<path>`, so a logout in one tab never races a login in another. Sign-out posts the logout form.
+  `ncode.mgmt.session`
+  ([ADR-1434](decisions/1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md)). Any
+  end of the session returns the console to its sign-in screen, whose button navigates to `/bff/login?returnUrl=<path>`,
+  so a logout in one tab never races a login in another. Sign-out posts the logout form.
 - Emotion takes the page's nonce from `<meta property="csp-nonce">`.
 
 The Playground stays a public client on purpose: it keeps the `@ncodegroup/identity-auth` protocol helpers.
@@ -1453,10 +1452,10 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 - **Why:**
   - (c) defeats the purpose stated in RFC 10017 §6.1, which is forwarding the user's token.
   - (d) puts tokens back in the browser.
-  - (b) **cannot be made correct with refresh-token rotation and reuse detection.** Two parallel requests carry the
-    same cookie, so both hold the same refresh token. Whichever refreshes second presents a rotated token, and with the
-    NCode default the OP revokes the family. The rotated token also exists only in one response's `Set-Cookie`, which
-    a parallel request cannot see. Making (b) work needs server-side state anyway. Back-channel logout with (b) needs a
+  - (b) **cannot be made correct with refresh-token rotation and reuse detection.** Two parallel requests carry the same
+    cookie, so both hold the same refresh token. Whichever refreshes second presents a rotated token, and with the NCode
+    default the OP revokes the family. The rotated token also exists only in one response's `Set-Cookie`, which a
+    parallel request cannot see. Making (b) work needs server-side state anyway. Back-channel logout with (b) needs a
     shared deny-list, so (b) saves no infrastructure once there are several replicas.
   - (a) also keeps the cookie small (no chunking, no header-size risk), allows immediate revocation, and never writes a
     token to the browser's disk.
@@ -1471,10 +1470,10 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
   - (b) ASP.NET Core Data Protection for `state`, correlation and nonce cookies, and the cookie ticket.
 - **Decision: (a).**
 - **Why:**
-  - (b) requires a shared, persistent, rotated key ring. If it is missing or not shared, every replica silently fails
-    to read cookies minted by the others, so the deployment must operate that key storage and guard it at startup.
-  - (a) needs a shared store, which the BFF already has, and makes single-use `state` a **true** atomic take that
-    every replica sees, rather than a check each replica makes on its own.
+  - (b) requires a shared, persistent, rotated key ring. If it is missing or not shared, every replica silently fails to
+    read cookies minted by the others, so the deployment must operate that key storage and guard it at startup.
+  - (a) needs a shared store, which the BFF already has, and makes single-use `state` a **true** atomic take that every
+    replica sees, rather than a check each replica makes on its own.
 
 ### D3. CSRF defense
 
@@ -1508,17 +1507,17 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
   - (b) Compose the ASP.NET Core Cookie and OpenID Connect handlers.
 - **Decision: (a).**
 - **Why:**
-  - (b) validates ID tokens with a second JOSE stack (Microsoft.IdentityModel), while the back-channel logout token
-    must be validated by the BFF anyway. That would put two stacks and two key policies on one OP's keys, against
+  - (b) validates ID tokens with a second JOSE stack (Microsoft.IdentityModel), while the back-channel logout token must
+    be validated by the BFF anyway. That would put two stacks and two key policies on one OP's keys, against
     [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md).
   - (b) requires Data Protection key custody (D2).
   - (b) needs event hooks to add `private_key_jwt`, DPoP on the token request, RFC 9207, and per-resource refresh, which
     are the core of this design.
   - (a) still plugs into ASP.NET Core's authentication **abstractions** (`IAuthenticationHandler`, `[Authorize]`,
     `ChallengeAsync`, `SignOutAsync`), so applications see a standard scheme.
-- **Cost:** more protocol code for the family to own. It is offset by testing against the real NCode OP and the
-  OpenID Foundation RP conformance tests ([§10](#10-testing-and-conformance)). The protocol client is also reusable
-  outside the BFF.
+- **Cost:** more protocol code for the family to own. It is offset by testing against the real NCode OP and the OpenID
+  Foundation RP conformance tests ([§10](#10-testing-and-conformance)). The protocol client is also reusable outside the
+  BFF.
 
 ### D6. Refresh concurrency
 
@@ -1562,8 +1561,8 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 
 ### D9. Endpoint prefix
 
-- **Decision:** `/bff`, a reserved sibling of `/api` and relocatable. It matches RFC 10017's examples, and
-  keeps API-scoped middleware (versioning, JSON challenges) away from navigation endpoints.
+- **Decision:** `/bff`, a reserved sibling of `/api` and relocatable. It matches RFC 10017's examples, and keeps
+  API-scoped middleware (versioning, JSON challenges) away from navigation endpoints.
 
 ### D10. Server-rendered and Blazor hosts
 
@@ -1571,7 +1570,8 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
   - (a) Guidance only, over the pieces the core already has.
   - (b) Blazor support in the core package.
   - (c) Two opt-in packages over hubs and connections.
-- **Decision: (c)**, [ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md).
+- **Decision: (c)**,
+  [ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md).
 - **Why:**
   - (a) leaves forms, logout and every Blazor render mode to each host.
   - (b) makes a host that serves a single-page application carry Blazor services, and the WebAssembly half cannot
@@ -1602,8 +1602,8 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 
 ## 10. Testing and conformance
 
-- **Unit tests** follow the family's testing conventions: hermetic, `MockBehavior.Strict`, and
-  `Method_State_Expected` names.
+- **Unit tests** follow the family's testing conventions: hermetic, `MockBehavior.Strict`, and `Method_State_Expected`
+  names.
 - **End-to-end against the real OP.** A BFF and an NCode OP run in-process together under `WebApplicationFactory`.
   Owning both ends lets the tests prove what matters most:
   - The negative matrix for every callback guarantee.
@@ -1613,17 +1613,17 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
   - Rotating the BFF's keys keeps live sessions working.
 - **Interop.** `tests/NCode.Identity.Bff.EndToEnd.Tests` runs the BFF against Keycloak in a container, which requires
   PAR, PKCE `S256`, DPoP and PS256 ID tokens of the client. Login, `private_key_jwt` through `/bff/jwks`, RFC 9207,
-  refresh-token rotation, RP-initiated logout and back-channel logout work from discovery metadata alone, so the
-  library is proven not to depend on NCode behavior.
+  refresh-token rotation, RP-initiated logout and back-channel logout work from discovery metadata alone, so the library
+  is proven not to depend on NCode behavior.
 - **OpenID Foundation conformance.** The relying-party test plans (OIDC Basic RP, and FAPI 2.0 client where it applies)
   certify the protocol client from the other side of the suite the OP already targets (issue
   [#124](https://github.com/NCodeGroup/Identity/issues/124)).
 - **Browser end-to-end.** Playwright for .NET in Chromium, Firefox and WebKit checks the cookie attributes, `SameSite`
-  on cross-site navigation and form posts, CORS preflight denial, and Fetch Metadata rejection of what CORS admits.
-  A Blazor Web App host (interactive server and WebAssembly) shows that a circuit signs out after back-channel logout,
-  an idle hub connection closes once its session ends, a `WebSocket` from another origin is refused and a WebAssembly
-  component's traffic carries no token.
-  Both end-to-end suites run in the `End-to-end` CI check through `./build/e2e.ps1`, never in the Definition of Done
+  on cross-site navigation and form posts, CORS preflight denial, and Fetch Metadata rejection of what CORS admits. A
+  Blazor Web App host (interactive server and WebAssembly) shows that a circuit signs out after back-channel logout, an
+  idle hub connection closes once its session ends, a `WebSocket` from another origin is refused and a WebAssembly
+  component's traffic carries no token. Both end-to-end suites run in the `End-to-end` CI check through
+  `./build/e2e.ps1`, never in the Definition of Done
   ([ADR-1430](decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).
 
 ---
@@ -1632,33 +1632,33 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 
 1. **A `bff` client profile at the OP.** Should the NCode OP offer a registered security profile that provisions a BFF
    client correctly in one step? It would set confidential `private_key_jwt`, PAR required, DPoP required,
-   `backchannel_logout_session_required`, rotation with `revoke_all`, and a refresh-token absolute lifetime aligned
-   with the BFF session, in the spirit of the FAPI ceiling ([ADR-1148](decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
+   `backchannel_logout_session_required`, rotation with `revoke_all`, and a refresh-token absolute lifetime aligned with
+   the BFF session, in the spirit of the FAPI ceiling
+   ([ADR-1148](decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
    Decided: no; a profile is a ceiling, not a provisioning template, so a BFF client registers explicit metadata and a
    deployment that wants a ceiling selects `fapi2`
    ([ADR-1294](decisions/1294-a-bff-client-is-registered-with-explicit-metadata-not-a-bff-security-profile.md)).
 2. **Refresh-token lifetime discovery.** OPs do not advertise a refresh token's absolute expiry, so the BFF learns it
    only from `invalid_grant`. Should the NCode OP return a (non-standard) `refresh_token_expires_in`, so the BFF can cap
-   the session up front?
-   Decided: the BFF honors `refresh_token_expires_in` from any OP that sends it, only to shorten a session
-   ([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)), and the
-   NCode OP sends it as its rotation family's fixed horizon
+   the session up front? Decided: the BFF honors `refresh_token_expires_in` from any OP that sends it, only to shorten a
+   session
+   ([ADR-1291](decisions/1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)),
+   and the NCode OP sends it as its rotation family's fixed horizon
    ([ADR-1297](decisions/1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md)).
-3. **Telling other tabs that the session ended.** Should a back-channel logout reach open tabs immediately (for
-   example through a server-sent-events endpoint), or is the next API `401` soon enough?
-   Decided: the next guarded call's `401` is the signal and the BFF pushes nothing; a frontend that wants promptness
-   polls `GET /bff/user`, checks again on `visibilitychange`, and tells its other tabs through a `BroadcastChannel`
+3. **Telling other tabs that the session ended.** Should a back-channel logout reach open tabs immediately (for example
+   through a server-sent-events endpoint), or is the next API `401` soon enough? Decided: the next guarded call's `401`
+   is the signal and the BFF pushes nothing; a frontend that wants promptness polls `GET /bff/user`, checks again on
+   `visibilitychange`, and tells its other tabs through a `BroadcastChannel`
    ([ADR-1434](decisions/1434-open-tabs-learn-that-a-bff-session-ended-from-its-next-answer-not-a-pushed-event.md)).
 4. **Server-rendered and Blazor hosts.** Is an authentication-state provider for Blazor, or guidance for Razor Pages,
-   worth a separate package?
-   Decided: Razor Pages, MVC and static Blazor rendering use the core through `[BffPage]`; two opt-in packages serve
-   Blazor's interactive server and WebAssembly render modes through BFF hubs and connections, and a WebAssembly client
-   never holds a token
+   worth a separate package? Decided: Razor Pages, MVC and static Blazor rendering use the core through `[BffPage]`; two
+   opt-in packages serve Blazor's interactive server and WebAssembly render modes through BFF hubs and connections, and
+   a WebAssembly client never holds a token
    ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md),
    [ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 5. **Package naming.** Should the packages be `NCode.Identity.Bff` or `NCode.Identity.OpenId.Bff`? The protocol client
-   sits under `OpenId` because it is a protocol concern, and the BFF is an application pattern.
-   Decided: `NCode.Identity.Bff` and `NCode.Identity.Bff.Abstractions`, because the BFF is an application pattern
+   sits under `OpenId` because it is a protocol concern, and the BFF is an application pattern. Decided:
+   `NCode.Identity.Bff` and `NCode.Identity.Bff.Abstractions`, because the BFF is an application pattern
    ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
 6. **The reference host as its own BFF.** For [#158](https://github.com/NCodeGroup/Identity/issues/158), should the
    console's BFF run in the OP host process, or as a separate host? Decided: a separate host,
@@ -1669,8 +1669,8 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 
 ## 12. Glossary
 
-- **BFF (Backend for Frontend).** A server-side part of a browser application that acts as its confidential OAuth
-  client and API forwarder.
+- **BFF (Backend for Frontend).** A server-side part of a browser application that acts as its confidential OAuth client
+  and API forwarder.
 - **Confidential client.** An OAuth client that can authenticate to the authorization server with a credential.
 - **Handle.** The random value in the session cookie. It refers to the server-side record and is never stored.
 - **Token requirement.** The named strategy that decides which access token an API call carries.
@@ -1688,8 +1688,8 @@ Each capability ends green under `./build/dod.ps1` and records its decisions in 
 - [RFC 10017](https://www.rfc-editor.org/rfc/rfc10017) — OAuth 2.0 for Browser-Based Applications (BCP 212), §5 and
   §6.1.
 - [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) — OAuth 2.0 Security Best Current Practice.
-- [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) and [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) —
-  OAuth 2.0 and PKCE.
+- [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) and [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) — OAuth 2.0
+  and PKCE.
 - [RFC 9126](https://www.rfc-editor.org/rfc/rfc9126) — Pushed Authorization Requests.
 - [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) — Authorization Server Issuer Identification.
 - [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) — DPoP.

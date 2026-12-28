@@ -44,35 +44,37 @@ Per [`conformance-testing.md`](../conformance-testing.md) Appendix C, a Basic OP
 client registrations, all registering the suite callback as a redirect URI:
 
 - **`client` (primary):** `token_endpoint_auth_method = client_secret_basic`; grants `authorization_code` +
-  `refresh_token`; scopes `openid profile email` (available to every client through the system OpenID Connect
-  resource server, so the seed carries no scopes).
+  `refresh_token`; scopes `openid profile email` (available to every client through the system OpenID Connect resource
+  server, so the seed carries no scopes).
 - **`client2` (second confidential):** a **distinct** `client_id`, same shape — it lets the suite prove auth codes are
   bound to the issuing client.
-- **`client-secret-post`:** `token_endpoint_auth_method = client_secret_post` (a separate record: a client
-  authenticates only with the one method it registers).
-- **Redirect URI (all):** `https://<SUITE_BASE>/test/a/<ALIAS>/callback`
-  (local: `https://localhost.emobix.co.uk:8443/test/a/ncode-basic/callback`).
+- **`client-secret-post`:** `token_endpoint_auth_method = client_secret_post` (a separate record: a client authenticates
+  only with the one method it registers).
+- **Redirect URI (all):** `https://<SUITE_BASE>/test/a/<ALIAS>/callback` (local:
+  `https://localhost.emobix.co.uk:8443/test/a/ncode-basic/callback`).
 - **PKCE:** `S256`. Every authorization code is bound to PKCE by default
-  ([ADR-1144](../decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)); because the suite sends PKCE in
-  only one module, the conformance host relaxes `require_pkce` and attests its clients with `pkce_nonce_exemption`, so a
-  confidential client's request that carries a `nonce` may omit the challenge. Each seeded client registers one
-  `TokenEndpointAuthMethod` as its `token_endpoint_auth_method`, which makes it confidential and is the only method it
-  authenticates with ([ADR-1145](../decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)).
+  ([ADR-1144](../decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md));
+  because the suite sends PKCE in only one module, the conformance host relaxes `require_pkce` and attests its clients
+  with `pkce_nonce_exemption`, so a confidential client's request that carries a `nonce` may omit the challenge. Each
+  seeded client registers one `TokenEndpointAuthMethod` as its `token_endpoint_auth_method`, which makes it confidential
+  and is the only method it authenticates with
+  ([ADR-1145](../decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)).
 
 The committed Basic OP plan runs under Dynamic Client Registration
-([ADR-1192](../decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)), so the suite registers its own clients; the **tenant
-and test user** seeding is what that plan needs, and the static client seeds stay separable from it.
+([ADR-1192](../decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)),
+so the suite registers its own clients; the **tenant and test user** seeding is what that plan needs, and the static
+client seeds stay separable from it.
 
 The **deterministic test user** (`conformance-user`, with a per-machine password and the full standard
 `profile`/`address`/`phone` claim set) lives in the conformance tenant and is consumed by the login page.
 
 ## Acceptance criteria
 
-- A freshly launched conformance host exposes the conformance tenant, the declared clients, and the fixed test user
-  with no manual API calls.
+- A freshly launched conformance host exposes the conformance tenant, the declared clients, and the fixed test user with
+  no manual API calls.
 - Re-running startup is idempotent (no duplicates, no failures).
-- The seeded test user authenticates through the login page; the seeded clients complete a Basic OP
-  authorization-code exchange.
+- The seeded test user authenticates through the login page; the seeded clients complete a Basic OP authorization-code
+  exchange.
 
 ## Dependencies & links
 

@@ -1,8 +1,8 @@
 # Key Rollover
 
 > **Every tenant's signing and encryption keys roll over on a schedule, without an outage and without an operator.**
-> Each successor is published before the first token it signs, and each retired key stays published until every token
-> it protected has expired.
+> Each successor is published before the first token it signs, and each retired key stays published until every token it
+> protected has expired.
 
 |                    |                                                                                                                                                                                                                                                                                    |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,11 +27,11 @@
 ## Why this matters
 
 A signing key that never changes is a key whose compromise is never bounded: every token a thief mints with it is
-accepted until someone notices. The current guidance (NIST SP 800-57, FAPI, OpenID Connect Core §10.1.1) bounds a
-key's cryptoperiod and rotates on a schedule, but a rotation done wrong is an outage: a verifier that cached the key
-set before the new key appeared refuses every token the new key signs, and a key removed too soon refuses tokens that
-are still valid. Rollover is only safe when publication leads use and retirement leads removal by enough, on every
-replica, every time.
+accepted until someone notices. The current guidance (NIST SP 800-57, FAPI, OpenID Connect Core §10.1.1) bounds a key's
+cryptoperiod and rotates on a schedule, but a rotation done wrong is an outage: a verifier that cached the key set
+before the new key appeared refuses every token the new key signs, and a key removed too soon refuses tokens that are
+still valid. Rollover is only safe when publication leads use and retirement leads removal by enough, on every replica,
+every time.
 
 ## How it works, in one picture
 
@@ -45,9 +45,8 @@ timeline
 ```
 
 1. When a tenant is seeded it gets one key per algorithm it uses, active at once.
-2. While the last key that signs retires within the activation delay plus the pass interval, its successor is
-   generated, published now and activating at the hand-over; one plan chains successors until the keys sign past that
-   horizon.
+2. While the last key that signs retires within the activation delay plus the pass interval, its successor is generated,
+   published now and activating at the hand-over; one plan chains successors until the keys sign past that horizon.
 3. At the hand-over the credential selector on every replica picks the successor, because the predecessor has retired
    and the successor is active; the key set still publishes both.
 4. After the grace the predecessor expires: it is neither published nor tried, and the next pass removes it. A grace
@@ -77,13 +76,13 @@ timeline
 
 ## The lifecycle of a stored secret
 
-Every stored secret, a tenant's key, a client's key or shared secret, or a resource server's key, carries
-four instants: `CreatedWhen`, `ActivatesWhen`, `RetiresWhen` and `ExpiresWhen`, in that order. The active window, from
-activation to retirement, is when the key signs or encrypts; the validity window, from creation to expiry, is when it
-verifies, decrypts and is published. A secret with no lifecycle of its own, such as a client's shared secret, is active
-for its whole validity. The windows are judged at each use: the credential selector picks only an active key, the JSON
-Web Token validator tries only an unexpired key (with the clock skew as tolerance), and the JSON Web Key Set publishes
-only an unexpired key.
+Every stored secret, a tenant's key, a client's key or shared secret, or a resource server's key, carries four instants:
+`CreatedWhen`, `ActivatesWhen`, `RetiresWhen` and `ExpiresWhen`, in that order. The active window, from activation to
+retirement, is when the key signs or encrypts; the validity window, from creation to expiry, is when it verifies,
+decrypts and is published. A secret with no lifecycle of its own, such as a client's shared secret, is active for its
+whole validity. The windows are judged at each use: the credential selector picks only an active key, the JSON Web Token
+validator tries only an unexpired key (with the clock skew as tolerance), and the JSON Web Key Set publishes only an
+unexpired key.
 
 > [!TIP]
 > [ADR-1403](../decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
@@ -100,23 +99,21 @@ only an unexpired key.
 | `tenant_key_provider`          | empty   | `Replace`     | The key management service that holds the tenant's provisioned keys, signature and encryption alike: `aws-kms`, `azure-key-vault` or `google-cloud-kms`. Empty keeps them local. |
 
 `OpenId:Tenant:KeyRollover:TokenLifetimeSettings` names the settings whose lifetimes the grace covers: the ID token,
-access token, JWT-secured authorization response and request object lifetimes when configuration names none, and
-exactly the names configuration lists otherwise, so a deployment can drop or replace a default; the host refuses to
-start when an entry names no registered setting a tenant's effective settings read as a duration.
+access token, JWT-secured authorization response and request object lifetimes when configuration names none, and exactly
+the names configuration lists otherwise, so a deployment can drop or replace a default; the host refuses to start when
+an entry names no registered setting a tenant's effective settings read as a duration.
 `OpenId:Tenant:KeyRollover:Interval` (one hour) is how often the background pass runs. A key lifetime longer than the
 activation delay plus the interval keeps one upcoming key per algorithm; a shorter one keeps as many upcoming keys as
-fit in the delay plus the interval, each generated under the tenant's master key, so the successor is always
-published for the whole delay. Rollover runs only while key provisioning (`OpenId:Tenant:KeyProvisioning`) is
-enabled; a deployment that brings its own keys manages their lifecycle through the management API, which accepts
-`activatesWhen` and `retiresWhen` on every create, import and update, and keeps the stored instants when an update
-omits them.
+fit in the delay plus the interval, each generated under the tenant's master key, so the successor is always published
+for the whole delay. Rollover runs only while key provisioning (`OpenId:Tenant:KeyProvisioning`) is enabled; a
+deployment that brings its own keys manages their lifecycle through the management API, which accepts `activatesWhen`
+and `retiresWhen` on every create, import and update, and keeps the stored instants when an update omits them.
 
 A key's custody is part of what the tenant provisions. When `tenant_key_provider` names a service, every key the
 rollover provisions, signature and encryption alike, is held there, and a key held in another custody is superseded: its
 successor is generated in the selected custody and published for the activation delay, activates at the hand-over, and
 the superseded key retires at that instant with the reason `custody_changed` and expires after the grace, as any retired
-key does. A key an operator generated or imported keeps its own lifecycle. See
-[Remote Keys](./remote-keys.md).
+key does. A key an operator generated or imported keeps its own lifecycle. See [Remote Keys](./remote-keys.md).
 
 > [!TIP]
 > [ADR-1404](../decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md),
@@ -151,24 +148,25 @@ other cell uses, and the guard never reads the global directory. A plan that cha
 ## The audit trail
 
 Every change is a `tenant.key.generated`, `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended` or
-`tenant.key.removed` event in the `key` category with the `system` actor, the key's secret and its tenant as
-resources, and the reason, key identifier, type, algorithm, use and the three instants as details, published once the
-change is committed. See [audit records](../audit-records.md).
+`tenant.key.removed` event in the `key` category with the `system` actor, the key's secret and its tenant as resources,
+and the reason, key identifier, type, algorithm, use and the three instants as details, published once the change is
+committed. See [audit records](../audit-records.md).
 
 ## Limits and roadmap
 
-- **A compromised key is retired by deleting it.** The management API's `DELETE` retires a key at once; the next seed
-  or pass generates its replacement. There is no endpoint that rotates a tenant key on demand with a chosen hand-over.
-- **Only a tenant's provisioned keys roll over on their own.** A resource server's keys, and the keys an
-  operator generates or imports through the management API, keep the instants their creator gave them; the windows are
-  honored, the successors are not generated.
-- **A short lifetime means many published keys.** A tenant whose key lifetime is shorter than its activation delay
-  plus the pass interval holds several upcoming keys per algorithm at once, so a verifier always has the successor for
-  the whole delay; the settings permit it, and nothing bounds the count but the three durations.
+- **A compromised key is retired by deleting it.** The management API's `DELETE` retires a key at once; the next seed or
+  pass generates its replacement. There is no endpoint that rotates a tenant key on demand with a chosen hand-over.
+- **Only a tenant's provisioned keys roll over on their own.** A resource server's keys, and the keys an operator
+  generates or imports through the management API, keep the instants their creator gave them; the windows are honored,
+  the successors are not generated.
+- **A short lifetime means many published keys.** A tenant whose key lifetime is shorter than its activation delay plus
+  the pass interval holds several upcoming keys per algorithm at once, so a verifier always has the successor for the
+  whole delay; the settings permit it, and nothing bounds the count but the three durations.
 
 ## Further reading
 
-- Decisions: [ADR-1403](../decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
+- Decisions:
+  [ADR-1403](../decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
   [ADR-1404](../decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md),
   [ADR-1412](../decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   [ADR-1169](../decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md),

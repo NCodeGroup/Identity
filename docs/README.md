@@ -33,8 +33,8 @@ pull request and answering a claim, which the maintainers post word for word.
 
 ## Audit records
 
-[`audit-records.md`](./audit-records.md) documents the audit record: its JSON fields, the vocabularies of its values, the
-catalog of every audit event, and how the record reaches logs, traces and metrics.
+[`audit-records.md`](./audit-records.md) documents the audit record: its JSON fields, the vocabularies of its values,
+the catalog of every audit event, and how the record reaches logs, traces and metrics.
 
 ## Metrics
 

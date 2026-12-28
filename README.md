@@ -11,10 +11,10 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE.txt)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
-An **OpenID Connect** and **OAuth 2.x** provider for .NET, built as a family of independently-published libraries plus
-a runnable reference server. It is not a framework you host as-is: the protocol model, the cryptography, the
-persistence, and the composition are separate packages, so a host takes the layers it needs and replaces the rest
-through public contracts.
+An **OpenID Connect** and **OAuth 2.x** provider for .NET, built as a family of independently-published libraries plus a
+runnable reference server. It is not a framework you host as-is: the protocol model, the cryptography, the persistence,
+and the composition are separate packages, so a host takes the layers it needs and replaces the rest through public
+contracts.
 
 > [!WARNING]
 > **Greenfield, pre-release, under active development.** Nothing is shipped — no stable release; every release is a
@@ -39,8 +39,8 @@ Issues and discussion are welcome, and code is by invitation while the design se
 | **Repository** | The product's public repository; the platform's infrastructure is [`NCodeGroup/identity-platform`](https://github.com/NCodeGroup/identity-platform) ([Repositories](#repositories)) |
 
 The whole family is versioned in lockstep from a single [`version.json`](version.json)
-([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)), and its packages, hosts, images
-and chart, with the frontend the console image builds, live together in this repository.
+([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)),
+and its packages, hosts, images and chart, with the frontend the console image builds, live together in this repository.
 
 ## Why
 
@@ -53,14 +53,15 @@ where that is cheap to do.
 Two consequences worth knowing up front:
 
 - **Secure by default, permissive by configuration.** Authorization code + PKCE is the interactive path: the baseline
-  advertises `response_types_supported` as **`code` only**, so the implicit and hybrid combinations that
-  [RFC 9700] and OAuth 2.1 remove are off unless an operator deliberately widens the setting. Anonymous dynamic client
-  registration is off, and capabilities that weaken posture are opt-in and advertised only when enabled
-  ([ADR-1010](docs/decisions/1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)). The resource-owner password grant exists for
-  hosts that genuinely need it, but it is a separate opt-in registration rather than part of the default composition.
-- **Settings are a merge lattice, not a flag soup.** Platform, team, tenant, resource-server and client settings merge through
-  declared rules (a floor cannot be raised by a child, a ceiling cannot be exceeded), so a tenant cannot configure its
-  way out of a platform- or team-level security decision
+  advertises `response_types_supported` as **`code` only**, so the implicit and hybrid combinations that [RFC 9700] and
+  OAuth 2.1 remove are off unless an operator deliberately widens the setting. Anonymous dynamic client registration is
+  off, and capabilities that weaken posture are opt-in and advertised only when enabled
+  ([ADR-1010](docs/decisions/1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
+  The resource-owner password grant exists for hosts that genuinely need it, but it is a separate opt-in registration
+  rather than part of the default composition.
+- **Settings are a merge lattice, not a flag soup.** Platform, team, tenant, resource-server and client settings merge
+  through declared rules (a floor cannot be raised by a child, a ceiling cannot be exceeded), so a tenant cannot
+  configure its way out of a platform- or team-level security decision
   ([ADR-1148](docs/decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
 
 ## What works today
@@ -75,8 +76,8 @@ back-channel logout.
 (`tls_client_auth` and `self_signed_tls_client_auth`, [RFC 8705]), with a deployment-agnostic certificate resolver that
 reads either the connection certificate or a trusted forwarded header.
 
-**Token security** — sender-constrained access tokens via **DPoP** ([RFC 9449]) and mutual-TLS `cnf.x5t#S256`,
-resource indicators ([RFC 8707]), pairwise subject identifiers, ACR and conditional `auth_time`, and a **FAPI 2.0**
+**Token security** — sender-constrained access tokens via **DPoP** ([RFC 9449]) and mutual-TLS `cnf.x5t#S256`, resource
+indicators ([RFC 8707]), pairwise subject identifiers, ACR and conditional `auth_time`, and a **FAPI 2.0**
 security-profile ceiling that tightens the lattice in one move.
 
 **JOSE / JWT** — a from-scratch JWS/JWE/JWT implementation (`NCode.Jose`) from the NCode.Jose product with first-class
@@ -104,7 +105,10 @@ conformance certification** is still in progress, so nothing here claims to be c
 
 ## Layout
 
-A project's top-level folder says whether it ships ([ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)): the published packages are under `src/`, the deployables under `hosts/`, the repository's own analyzers under `analyzers/`, the web apps' pnpm workspace under `frontend/`, tests under `tests/` and benchmarks under `benchmarks/`.
+A project's top-level folder says whether it ships
+([ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)): the
+published packages are under `src/`, the deployables under `hosts/`, the repository's own analyzers under `analyzers/`,
+the web apps' pnpm workspace under `frontend/`, tests under `tests/` and benchmarks under `benchmarks/`.
 
 | Area                 | Packages                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -149,9 +153,11 @@ Repositories, packages (`NCode.Identity.*`), the chart and images (`ncode-identi
 
 ## Running the reference server
 
-The `NCode.Identity.OpenId.Host` project is a complete OpenID Provider used as the reference composition and the local test bed.
-[.NET Aspire](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md) orchestrates the whole stack — the provider, a
-PostgreSQL container, the schema migration worker, and the frontend apps — with deterministic startup ordering:
+The `NCode.Identity.OpenId.Host` project is a complete OpenID Provider used as the reference composition and the local
+test bed.
+[.NET Aspire](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md)
+orchestrates the whole stack — the provider, a PostgreSQL container, the schema migration worker, and the frontend apps
+— with deterministic startup ordering:
 
 ```pwsh
 dotnet tool restore                      # once per clone
@@ -160,7 +166,8 @@ dotnet run --project hosts/NCode.Identity.OpenId.LocalDev
 ```
 
 That brings up the provider at `https://localhost:5001`, the management console at `https://localhost:5005`, the flow
-explorer, and the conformance posture dashboard. See [`frontend/README.md`](frontend/README.md) for the frontend toolchain.
+explorer, and the conformance posture dashboard. See [`frontend/README.md`](frontend/README.md) for the frontend
+toolchain.
 
 ## Build and test
 

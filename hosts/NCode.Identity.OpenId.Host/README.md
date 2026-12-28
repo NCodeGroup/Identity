@@ -6,8 +6,9 @@ A runnable ASP.NET Core reference host for the OpenID Connect + OAuth 2.0 librar
 ## Database provider
 
 The dev database is **PostgreSQL**, orchestrated by the Aspire AppHost
-([ADR-1073](../../docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)). Run the stack through the
-AppHost (not this project directly) so the database, migrations, and host come up in the right order:
+([ADR-1073](../../docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)).
+Run the stack through the AppHost (not this project directly) so the database, migrations, and host come up in the right
+order:
 
 ```pwsh
 dotnet run --project hosts/NCode.Identity.OpenId.LocalDev
@@ -17,17 +18,17 @@ The AppHost:
 
 - starts a **Postgres container** (auto-detecting Docker or Podman) with a stable, named data volume
   (`ncode-identity-openiddb-data`) so data **persists across restarts**;
-- runs the **migration worker** (`NCode.Identity.OpenId.Host.MigrationService`), which applies the Npgsql
-  migrations for both contexts and then exits — a migration failure shows up as a **failed dashboard resource** that
-  holds back the `api`, instead of crashing it;
-- starts this `api` host, which assembles its connection from the runtime role's `OpenIdDatabase` parts that the
-  AppHost hands it.
+- runs the **migration worker** (`NCode.Identity.OpenId.Host.MigrationService`), which applies the Npgsql migrations for
+  both contexts and then exits — a migration failure shows up as a **failed dashboard resource** that holds back the
+  `api`, instead of crashing it;
+- starts this `api` host, which assembles its connection from the runtime role's `OpenIdDatabase` parts that the AppHost
+  hands it.
 
 A container runtime (Docker Desktop or Podman) must be running when you launch the AppHost.
 
-> Running this project **standalone** (without the AppHost) has no database connection
-> (neither the `openiddb` connection string nor the `OpenIdDatabase` parts), so it falls back to an ephemeral
-> **EF in-memory** database — convenient for a quick boot or for tests, but state does not survive restarts.
+> Running this project **standalone** (without the AppHost) has no database connection (neither the `openiddb`
+> connection string nor the `OpenIdDatabase` parts), so it falls back to an ephemeral **EF in-memory** database —
+> convenient for a quick boot or for tests, but state does not survive restarts.
 
 ### One database holds everything
 
@@ -39,10 +40,10 @@ one purge resets all of them consistently.
 ### Secret protection
 
 Every stored secret, including the key ring, is encrypted under a key hierarchy whose root key lives **outside** the
-database ([ADR-1235](../../docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
+database
+([ADR-1235](../../docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 A host without `LocalDevelopment:Enabled` refuses to start without a real root key, and a root key must never be
-committed. The
-`SecretProtection` section selects it (environment variables use `__`, for example
+committed. The `SecretProtection` section selects it (environment variables use `__`, for example
 `SecretProtection__RootKeyProvider=local`):
 
 | Setting                                           | Meaning                                                                                            |
@@ -82,11 +83,10 @@ in-memory database: its stored secrets do not survive a restart. Both files set 
 switch that turns on the local inner-loop relaxations (the host environment's name relaxes nothing, and the `Production`
 environment refuses the switch), and neither file is published with the image
 ([ADR-1370](../../docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
-The server never discards or replaces a key it cannot
-unprotect: a tenant whose keys were protected under another root key is not served, and its error says that the key
-that protected them is missing or has changed
-([ADR-1169](../../docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)). Restore the root key, or
-reset the database with it.
+The server never discards or replaces a key it cannot unprotect: a tenant whose keys were protected under another root
+key is not served, and its error says that the key that protected them is missing or has changed
+([ADR-1169](../../docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
+Restore the root key, or reset the database with it.
 
 ### Remote keys
 
@@ -132,8 +132,8 @@ Scope the identity to the cell's keys: on AWS, condition `kms:ScheduleKeyDeletio
 `aws:ResourceTag/ncode-identity:deployment` equal to the cell's name (`Cell:Name`), and `kms:CreateKey` and
 `kms:TagResource` on `aws:RequestTag/ncode-identity:deployment` equal to it, so it creates and destroys only keys of its
 cell (`kms:ListKeys` names no resource, and a bound key carries no such tag); on Azure, a role assignment cannot be
-conditioned on a key's tags, so give each cell a vault of its own and a custom role without delete and purge; on
-Google, a grant on a key ring covers every crypto key in it, so give each cell a key ring of its own.
+conditioned on a key's tags, so give each cell a vault of its own and a custom role without delete and purge; on Google,
+a grant on a key ring covers every crypto key in it, so give each cell a key ring of its own.
 
 The management API creates a tenant's key in a registered provider with `POST /api/tenants/{tenantId}/secrets/remote`
 and binds a key that a provider already holds, once it proves it signs or decrypts, with
@@ -144,12 +144,12 @@ and binds a key that a provider already holds, once it proves it signs or decryp
 
 Each tenant and the platform have one active master key. It rotates to a new version after
 `SecretProtection:MasterKeys:RotationPeriod` or when an administrator rekeys through the management API
-(`POST /api/tenants/{tenantId}/encryption-keys/rekey`, `POST /api/platform/encryption-keys/rekey`), the old
-version retires, and a tenant's values, and a platform value that a registered protected-value source reports, are
-rewrapped under the new version in the background. The platform's next version protects the Data Protection keys and
-host data created afterwards, and an existing Data Protection key is never re-encrypted. A retired key is destroyed
-once its grace has passed and no stored secret, grant payload, live Data Protection key or reported platform value
-names it, so the platform's retired version stays while a live Data Protection key names it
+(`POST /api/tenants/{tenantId}/encryption-keys/rekey`, `POST /api/platform/encryption-keys/rekey`), the old version
+retires, and a tenant's values, and a platform value that a registered protected-value source reports, are rewrapped
+under the new version in the background. The platform's next version protects the Data Protection keys and host data
+created afterwards, and an existing Data Protection key is never re-encrypted. A retired key is destroyed once its grace
+has passed and no stored secret, grant payload, live Data Protection key or reported platform value names it, so the
+platform's retired version stays while a live Data Protection key names it
 ([ADR-1407](../../docs/decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
 
 The host also runs one offline command from its own image, for a one-off Job (the Helm chart's
@@ -174,16 +174,16 @@ for a usage error. A run is repeatable.
 
 ### First administrator of a deployment
 
-A deployed instance starts with no administrator. Its first one, the root global administrator, is created once
-through setup, a wizard at `/setup` guarded by a one-time setup token
+A deployed instance starts with no administrator. Its first one, the root global administrator, is created once through
+setup, a wizard at `/setup` guarded by a one-time setup token
 ([ADR-1512](../../docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 Set `Setup__Token` (at least 32 characters) to choose the token. Without it, an uninitialized instance generates a
-token, stores only its SHA-256 hash and logs it once at Warning level in one replica's log. `Setup__GeneratedTokenLifetime`
-sets how long a generated token lives (default one hour, between one minute and 24 hours), and a restart issues a fresh
-one. Browse to `https://<host>/setup/#token=<token>`: the fragment never reaches the server's logs or a `Referer`.
-`/setup` answers 404 to a request that is not HTTPS, except a plain-HTTP request from a loopback address when
-`LocalDevelopment:Enabled` is set, rate-limits its API to 10 requests per minute per
-client IP address, and answers 404 for good once the instance is initialized.
+token, stores only its SHA-256 hash and logs it once at Warning level in one replica's log.
+`Setup__GeneratedTokenLifetime` sets how long a generated token lives (default one hour, between one minute and 24
+hours), and a restart issues a fresh one. Browse to `https://<host>/setup/#token=<token>`: the fragment never reaches
+the server's logs or a `Referer`. `/setup` answers 404 to a request that is not HTTPS, except a plain-HTTP request from
+a loopback address when `LocalDevelopment:Enabled` is set, rate-limits its API to 10 requests per minute per client IP
+address, and answers 404 for good once the instance is initialized.
 
 The `setup` command runs the same setup with no browser and no token, so a Job can run it on every release. It reads
 `Setup__Root__UserName`, `Setup__Root__Email`, `Setup__Root__Password` and the optional `Setup__Root__DisplayName` (the
@@ -213,13 +213,13 @@ serves traffic:
 | `directory-client-jwks [--key-ring <name>]`      | Prints the public JWK Set of a cell's directory-client key ring                                           |
 
 `recover-admin` and `recover-sign-in` run in the control-plane cell and in a workload cell that has a management tenant.
-`recover-admin` reads `Recovery__Admin__UserName`, `__Password`, `__Email` and `__DisplayName`, and grants `GlobalAdmin` in the control-plane cell or `CellAdmin` in a workload cell. `recover-sign-in`
-removes the anchor tenant's own values of the settings that can block every sign-in, and in the control-plane cell the
-platform's values too, then re-enables the tenant's default local connection, the management console client and the
-management resource server. Each logs and audits what it changes, and after its commit announces the change to the
-running replicas, which take it up at once. The Helm chart's `recovery.*` values render each command as a Job, and
-`recovery.revokeManagementKey.keyId` runs `revoke-management-key`
-([Recovery](../../charts/ncode-identity-host/README.md#recovery)).
+`recover-admin` reads `Recovery__Admin__UserName`, `__Password`, `__Email` and `__DisplayName`, and grants `GlobalAdmin`
+in the control-plane cell or `CellAdmin` in a workload cell. `recover-sign-in` removes the anchor tenant's own values of
+the settings that can block every sign-in, and in the control-plane cell the platform's values too, then re-enables the
+tenant's default local connection, the management console client and the management resource server. Each logs and
+audits what it changes, and after its commit announces the change to the running replicas, which take it up at once. The
+Helm chart's `recovery.*` values render each command as a Job, and `recovery.revokeManagementKey.keyId` runs
+`revoke-management-key` ([Recovery](../../charts/ncode-identity-host/README.md#recovery)).
 
 ### Cells of a platform
 
@@ -227,12 +227,12 @@ A platform of more than one cell has a global directory, which runs from the `nc
 release of its own, and a control-plane cell dedicated to the control-plane tenant
 ([ADR-1536](../../docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
 A host reaches the directory when `Directory:Url` is set, and it signs the assertion that authenticates its cell at the
-directory's token endpoint with the keys of the key ring `Directory:KeyRing` names. No host image runs the directory.
-On such a platform every management token is bound to a DPoP proof: the host refuses a management token sent under the
+directory's token endpoint with the keys of the key ring `Directory:KeyRing` names. No host image runs the directory. On
+such a platform every management token is bound to a DPoP proof: the host refuses a management token sent under the
 `Bearer` scheme or without a `cnf.jkt` confirmation, checks the proof's `htu` against `Cell:ManagementUrl` and accepts
 each proof's `jti` once. A platform of one cell, with no `Directory:Url`, accepts both. The runbook is
-[Run the cells of a platform](../../docs/platform-bootstrap.md#9-run-the-cells-of-a-platform), and
-`Management.http` holds the requests of the cell, cell and revocation endpoints.
+[Run the cells of a platform](../../docs/platform-bootstrap.md#9-run-the-cells-of-a-platform), and `Management.http`
+holds the requests of the cell, cell and revocation endpoints.
 
 ### Development credentials
 
@@ -250,9 +250,8 @@ On first run the AppHost writes `bootstrap-admin-secret` and `admin-password` be
 host's developer seed. Sign in to the management console at `https://localhost:5005` as `admin` with the text of
 `admin-password`. The `bootstrap-admin` client authenticates with `client_secret_basic` and the text of
 `bootstrap-admin-secret`, which the API reference prefills when `LocalDevelopment:Enabled` is set. Delete a file and
-restart the AppHost to get a
-new value; the developer seed updates the console's registered key on that start when `mgmt-client.pem` is the file
-deleted.
+restart the AppHost to get a new value; the developer seed updates the console's registered key on that start when
+`mgmt-client.pem` is the file deleted.
 
 A host run without the AppHost has no credential in its launch profiles, so set them in its user secrets (loaded in
 Development only):
@@ -285,16 +284,16 @@ dotnet run --project hosts/NCode.Identity.OpenId.Host --launch-profile Conforman
 ## Schema management (EF Core migrations)
 
 The schema is managed by **EF Core migrations**, not `EnsureCreated()`
-([ADR-1073](../../docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)). The migrations live in the
-host-owned **`NCode.Identity.OpenId.Host.Database`** project under `Migrations/OpenId` and
+([ADR-1073](../../docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)).
+The migrations live in the host-owned **`NCode.Identity.OpenId.Host.Database`** project under `Migrations/OpenId` and
 `Migrations/DeveloperDataProtection`; the published persistence library ships none.
 
 - The **migration worker** applies pending migrations before the `api` starts — the `api` never applies schema itself.
-- **Production** (any non-Development deployment) applies schema deliberately, once per release, before the rollout.
-  The Helm chart runs the same worker from the host's image as a `pre-install` and `pre-upgrade` Job, and a failed
-  migration stops the release before any pod changes
-  ([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)). Without the
-  chart, run the worker the same way, or apply a generated idempotent script
+- **Production** (any non-Development deployment) applies schema deliberately, once per release, before the rollout. The
+  Helm chart runs the same worker from the host's image as a `pre-install` and `pre-upgrade` Job, and a failed migration
+  stops the release before any pod changes
+  ([ADR-1180](../../docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
+  Without the chart, run the worker the same way, or apply a generated idempotent script
   (`dotnet ef migrations script --idempotent`).
 
 ### Each context has one `InitialCreate` until the first stable release
@@ -415,18 +414,18 @@ See [Email Codes](../../docs/capabilities/email-codes.md). The Helm chart sets t
 
 ## API reference
 
-The host serves its OpenAPI document at `/openapi/v1.json` and its Scalar API reference page at `/scalar/v1`, each
-only where the `ApiReference` section enables it. `ApiReference:DocumentEnabled` and `ApiReference:PageEnabled` are
-`false` in every environment, and the host's `appsettings.Development.json` sets both to `true`, so a Development run
-and the AppHost serve them. Set `ApiReference__DocumentEnabled=true` (and `ApiReference__PageEnabled=true` for the
-page) to serve them elsewhere. The page renders the document, so it requires the document: the host refuses to start
-with the page alone.
+The host serves its OpenAPI document at `/openapi/v1.json` and its Scalar API reference page at `/scalar/v1`, each only
+where the `ApiReference` section enables it. `ApiReference:DocumentEnabled` and `ApiReference:PageEnabled` are `false`
+in every environment, and the host's `appsettings.Development.json` sets both to `true`, so a Development run and the
+AppHost serve them. Set `ApiReference__DocumentEnabled=true` (and `ApiReference__PageEnabled=true` for the page) to
+serve them elsewhere. The page renders the document, so it requires the document: the host refuses to start with the
+page alone.
 
-When enabled, both are anonymous. The document lists every management route, schema and scope, while the management
-API itself still requires a management access token. The page runs only scripts and styles that carry the response's
-nonce, connects only to its own origin, cannot be framed, and turns off Scalar's telemetry, AI agent, MCP integration
-and CDN fonts. Its Authorize dialog runs the client-credentials login, pre-filled with the bootstrap administrator only
-when `LocalDevelopment:Enabled` is set
+When enabled, both are anonymous. The document lists every management route, schema and scope, while the management API
+itself still requires a management access token. The page runs only scripts and styles that carry the response's nonce,
+connects only to its own origin, cannot be framed, and turns off Scalar's telemetry, AI agent, MCP integration and CDN
+fonts. Its Authorize dialog runs the client-credentials login, pre-filled with the bootstrap administrator only when
+`LocalDevelopment:Enabled` is set
 ([ADR-1481](../../docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)).
 
 ## Container image
@@ -443,15 +442,14 @@ docker build --file hosts/NCode.Identity.OpenId.Host/Dockerfile --tag ncode-iden
 
 The image runs on a chiseled ASP.NET Core base with no shell. It runs as the non-root `app` user (UID 1654), listens on
 port **8443** over HTTPS only, and serves the `apps/auth` login bundle from `/app/auth` and the `apps/setup` wizard
-bundle from `/app/setup`. It serves the PEM certificate
-and private key it finds at `/etc/ncode-identity/tls/tls.crt` and `/etc/ncode-identity/tls/tls.key`
-(`Kestrel__Certificates__Default__Path` and `__KeyPath`), so mount them there, as a Kubernetes `kubernetes.io/tls`
-Secret does; `Kestrel__Endpoints__<name>__…` settings replace the default endpoint and certificate. TLS ends at the pod:
-a proxy in front of it connects over HTTPS. Probe `/health/live` for liveness and `/health/ready` for readiness. The
-image writes one JSON object per line to standard output, with a UTC timestamp, so a log collector keeps an entry and
-its exception in one record; set `Logging__Console__FormatterName=simple` to write text. The `Container image` check of
-the project template builds it for `linux/amd64` and `linux/arm64`, and `Dockerfile.test.ps1` beside the Dockerfile
-checks each build's contract
+bundle from `/app/setup`. It serves the PEM certificate and private key it finds at `/etc/ncode-identity/tls/tls.crt`
+and `/etc/ncode-identity/tls/tls.key` (`Kestrel__Certificates__Default__Path` and `__KeyPath`), so mount them there, as
+a Kubernetes `kubernetes.io/tls` Secret does; `Kestrel__Endpoints__<name>__…` settings replace the default endpoint and
+certificate. TLS ends at the pod: a proxy in front of it connects over HTTPS. Probe `/health/live` for liveness and
+`/health/ready` for readiness. The image writes one JSON object per line to standard output, with a UTC timestamp, so a
+log collector keeps an entry and its exception in one record; set `Logging__Console__FormatterName=simple` to write
+text. The `Container image` check of the project template builds it for `linux/amd64` and `linux/arm64`, and
+`Dockerfile.test.ps1` beside the Dockerfile checks each build's contract
 ([ADR-1248](../../docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
 
 The `ProxyClientCertificate` section makes the host require the reverse proxy's client certificate. With
@@ -469,8 +467,8 @@ the deployment provides:
 - A serving certificate: the host serves HTTPS only. It refuses to start when an endpoint is plain HTTP, no endpoint is
   bound, or the certificate it serves has no usable private key, is expired or not yet valid, has an RSA key under 2048
   bits or a signature weaker than SHA-256, or is the ASP.NET Core development certificate
-  ([ADR-1504](../../docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)).
-  A self-signed certificate is accepted; the proxy decides whether to trust it.
+  ([ADR-1504](../../docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)). A
+  self-signed certificate is accepted; the proxy decides whether to trust it.
 - `AllowedHosts`: the public host names. A missing value or `*` is refused.
 - `SecretProtection__RootKeyProvider`: a real root key provider (not `ephemeral`) with its settings, such as
   `SecretProtection__RootKeyProviders__Local__KeyPath` for `local`, and either
@@ -479,10 +477,10 @@ the deployment provides:
   ([ADR-1235](../../docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 - `ConnectionStrings__openiddb`, or the parts `OpenIdDatabase__Host`, `OpenIdDatabase__Port` (optional),
   `OpenIdDatabase__Name`, `OpenIdDatabase__Username` and `OpenIdDatabase__Password`: the Postgres database, as a
-  finished Npgsql connection string or as its parts, which the host assembles into one with the password quoted.
-  Setting both, or some but not all of the required parts, stops the host at start. The host connects as the runtime
-  role, which must not own the tables, be a superuser or have `BYPASSRLS`, or the host refuses to start. It also stores
-  the key ring, so the host refuses to start without it
+  finished Npgsql connection string or as its parts, which the host assembles into one with the password quoted. Setting
+  both, or some but not all of the required parts, stops the host at start. The host connects as the runtime role, which
+  must not own the tables, be a superuser or have `BYPASSRLS`, or the host refuses to start. It also stores the key
+  ring, so the host refuses to start without it
   ([ADR-1509](../../docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)).
 - `OpenId__TenantResolution__StaticSingle__Issuer`: the public issuer URL, or another tenant resolution mode. A served
   tenant without an issuer fails closed

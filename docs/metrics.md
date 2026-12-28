@@ -2,7 +2,8 @@
 
 Every meter, instrument, and attribute the NCode.Identity family emits, with each attribute's allowed values. It is the
 reviewed contract that dashboards and alerts are built against: adding or renaming an instrument or attribute changes
-this catalog in the same change ([ADR-1197](decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
+this catalog in the same change
+([ADR-1197](decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
 
 No attribute carries a tenant, client, subject, or network address. Those belong to traces and logs, where cardinality
 costs nothing per series.
@@ -19,8 +20,8 @@ the only package that references the OpenTelemetry SDK. It adds:
   `Microsoft.AspNetCore.Routing`, `Microsoft.AspNetCore.Diagnostics`), `System.Net.Http`, and `System.Runtime`;
 - a view that keeps only bounded attributes on `System.Net.Http`'s instruments, because their `server.address` and
   `server.port` name the hosts of client-registered URIs;
-- the OTLP exporter on the metrics pipeline only, when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured; logs and traces
-  are left to the host.
+- the OTLP exporter on the metrics pipeline only, when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured; logs and traces are
+  left to the host.
 
 ## Meters
 
@@ -46,9 +47,9 @@ names are public constants on `OpenIdMetricAttributes`.
 | `ncode.identity.openid.error`      | Every OAuth or OpenID error result        | The error code the server wrote, such as `invalid_grant`, `invalid_client`, or `temporarily_unavailable`   |
 | `ncode.identity.openid.grant_type` | Token requests that reach grant selection | A registered grant type, such as `authorization_code` or `refresh_token`; `_OTHER` for an unregistered one |
 
-The error code is tagged both where a JSON error response is written and where an authorization error is redirected
-back to the client. The grant type is tagged when the token endpoint selects a grant handler, after client
-authentication and request validation, so a request refused before then carries no grant type.
+The error code is tagged both where a JSON error response is written and where an authorization error is redirected back
+to the client. The grant type is tagged when the token endpoint selects a grant handler, after client authentication and
+request validation, so a request refused before then carries no grant type.
 
 A rate-limited request is therefore `http.response.status_code=429` with
 `ncode.identity.openid.error=temporarily_unavailable`, and so is a client authentication refused at the limit of failed
@@ -116,7 +117,9 @@ Counter, unit `{event}`, meter `NCode.Identity.Events`. Recorded once for each e
 
 An event type adds bounded attributes of its own by implementing `ISupportMetricAttributes`; each one is listed here.
 
-The BFF's logins, session ends, refresh failures and rejections are audit events (`bff.login.succeeded`, `bff.session.ended`, …), so this counter is the one that counts them, by `ncode.identity.audit.event_name` and `ncode.identity.bff.reason`.
+The BFF's logins, session ends, refresh failures and rejections are audit events (`bff.login.succeeded`,
+`bff.session.ended`, …), so this counter is the one that counts them, by `ncode.identity.audit.event_name` and
+`ncode.identity.bff.reason`.
 
 ### `ncode.identity.mail.messages`
 
@@ -129,8 +132,8 @@ Counter, unit `{message}`, meter `NCode.Identity.Mail`. Recorded once for each d
 
 ### `ncode.identity.directory.replica.age`
 
-Observable gauge, unit `s`, meter `NCode.Identity.OpenId.GlobalDirectory`. The seconds since a cell last applied a
-page of the directory's change feed, so a cell whose replica falls behind shows a growing value.
+Observable gauge, unit `s`, meter `NCode.Identity.OpenId.GlobalDirectory`. The seconds since a cell last applied a page
+of the directory's change feed, so a cell whose replica falls behind shows a growing value.
 
 | Attribute   | Values                                |
 | ----------- | ------------------------------------- |
@@ -138,8 +141,8 @@ page of the directory's change feed, so a cell whose replica falls behind shows 
 
 ### `ncode.identity.directory.replica.sequence`
 
-Observable gauge, unit `{sequence}`, meter `NCode.Identity.OpenId.GlobalDirectory`. The sequence of the last change
-that a cell applied from the directory's change feed.
+Observable gauge, unit `{sequence}`, meter `NCode.Identity.OpenId.GlobalDirectory`. The sequence of the last change that
+a cell applied from the directory's change feed.
 
 | Attribute   | Values                                |
 | ----------- | ------------------------------------- |
@@ -203,12 +206,12 @@ transactions and leases, and one session store operation may be several round tr
 Counters, unit `{retry}`. `ncode.identity.outbound_http.retries` (meter `NCode.Identity.OpenId.Authentication`) is
 recorded each time the guarded outbound client sends a call to a caller-supplied URL again after a transient failure
 ([ADR-1315](decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md),
-[ADR-1385](decisions/1385-no-shipping-package-replaces-its-consumers-logging-generator-or-carries-microsoft-extensions-http-resilience.md)), and
-`ncode.identity.openid_client.retries` (meter `NCode.Identity.OpenId.Client`) each time the OpenID protocol client sends
-a call to an OpenID Provider again
-([ADR-1336](decisions/1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)). Only a GET or HEAD
-without a body (or, for the protocol client, a DPoP proof) is ever retried. Each attempt is also `System.Net.Http`'s
-`http.client.request.duration`.
+[ADR-1385](decisions/1385-no-shipping-package-replaces-its-consumers-logging-generator-or-carries-microsoft-extensions-http-resilience.md)),
+and `ncode.identity.openid_client.retries` (meter `NCode.Identity.OpenId.Client`) each time the OpenID protocol client
+sends a call to an OpenID Provider again
+([ADR-1336](decisions/1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)).
+Only a GET or HEAD without a body (or, for the protocol client, a DPoP proof) is ever retried. Each attempt is also
+`System.Net.Http`'s `http.client.request.duration`.
 
 | Attribute    | Values                                                                                                                                                                                                                    |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -241,8 +244,8 @@ Counters, unit `{buffer}`, meter `NCode.Buffers`. The meter is static and proces
 ## Traces
 
 A package that traces its own mechanisms does it through one `ActivitySource` named like its meter
-([ADR-1197](decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)). A
-host adds them to its tracing pipeline, for example with OpenTelemetry's `AddSource("NCode.Identity.*")`.
+([ADR-1197](decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
+A host adds them to its tracing pipeline, for example with OpenTelemetry's `AddSource("NCode.Identity.*")`.
 
 | Activity source      | Spans                                                                                                                     | Public name constant              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |

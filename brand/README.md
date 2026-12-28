@@ -81,13 +81,13 @@ a dark page is 2.1 to 1, too low to read: use the light mark or a tile there.
   master puts them between pixels, which is what makes a small icon look soft. Up to 24 pixels the bowl is three bars
   around a hole, and up to 32 the dot is a square. The ICO files and `favicon.svg` use these drawings.
 - The wordmark is "NCode Identity", two words, in Inter Display Medium, with capitals as tall as the mark's d. The
-  package and namespace names keep their dot: `NCode.Identity`. The descriptor on the link previews, "OpenID Connect
-  and OAuth 2.x for .NET", is in Inter Display Regular. Both are outlines, so no file needs the font: NCodeGroup/brand
+  package and namespace names keep their dot: `NCode.Identity`. The descriptor on the link previews, "OpenID Connect and
+  OAuth 2.x for .NET", is in Inter Display Regular. Both are outlines, so no file needs the font: NCodeGroup/brand
   converts them from the Inter release its source pins, and `outlines.json` holds the mark and both lockups as path
   data. Inter is copyright The Inter Project Authors and licensed under the SIL Open Font License 1.1, as
   [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md) records.
-- Leave clear space around the mark of at least the width of one brace, 12 of its 64 units. The files in `mark/`
-  already hold 4 units of it at the sides and 8 above and below.
+- Leave clear space around the mark of at least the width of one brace, 12 of its 64 units. The files in `mark/` already
+  hold 4 units of it at the sides and 8 above and below.
 - The smallest drawing is 16 pixels, 14 across its ink, which is also the size a badge shows the cropped mark at. Below
   that the letters can't be told apart. Keep the lockup at least 24 pixels high, and the stacked lockup at least 72.
 - Don't stretch the mark, recolor it outside the palette, outline it, or set the braces or the letters in a font: a

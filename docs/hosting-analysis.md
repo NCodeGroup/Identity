@@ -267,11 +267,11 @@ stack, the registrar delegation, and the email-routing verification.
 ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) —
 OpenTofu run once from the owner's machine with those short-lived credentials (local state, then migrated into the
 bucket it creates): the S3 **state bucket** (versioning, encryption, public-access block, TLS-only policy) and **backup
-bucket** (Object Lock in compliance mode, archive lifecycle); the GitHub OIDC provider with a read-only **plan** role
-and an **apply** role that trusts only the repository's protected `production` environment; the zones
-(`cloudflare_zone`, which outputs the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record);
-scoped Cloudflare tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`,
-the repository's environments and rulesets. Revoke the bootstrap token afterwards.
+bucket** (Object Lock in compliance mode, 14-day retention); the GitHub OIDC provider with a read-only **plan** role and
+an **apply** role that trusts only the repository's protected `production` environment; the zones (`cloudflare_zone`,
+which outputs the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record); scoped Cloudflare
+tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`, the repository's
+environments and rulesets. Revoke the bootstrap token afterwards.
 
 **Everything else is OpenTofu** (official `cloudflare/cloudflare` provider) from GitHub Actions in the public
 `NCodeGroup/identity-platform` repository, with zone-scoped tokens read from SSM — one for OpenTofu, a separate
@@ -937,9 +937,11 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 - **Backups and disaster recovery:** the managed database's point-in-time recovery (Akamai: daily backups kept 14 days)
   is the primary restore path, but it lives in the same vendor account. A nightly `pg_dump`, encrypted client-side with
   `age` (it contains signing keys and the Data Protection key ring), goes off-vendor to the AWS backup bucket — Object
-  Lock in compliance mode, write-only credentials, 14 daily + 12 monthly copies with monthly ones moved to an archive
-  tier
-  ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
+  Lock in compliance mode, write-only credentials, 14 daily copies. Every backup is kept for at most 14 days, so a
+  deleted tenant stays recoverable from a backup, with the root key, for at most 14 days; a self-hosted deployment's
+  bound is the backup retention its operator configures
+  ([ADR-1557](decisions/1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md),
+  [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
   A restore drill before launch and quarterly; written RPO / RTO targets
   ([#845](https://github.com/NCodeGroup/Identity/issues/845)).
 - **Cluster secrets** never sit in Git, plain or encrypted: each cluster's External Secrets Operator reads them from AWS
@@ -956,7 +958,7 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 - **Audit events**
   ([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md))
   contain personal data: each cell's audit store keeps them 90 days, its logs for the Grafana Cloud plan's log retention
-  and its encrypted backups up to 13 months, and a customer exports its tenants' records through the management API or
+  and its encrypted backups up to 14 days, and a customer exports its tenants' records through the management API or
   streams them to its own endpoints
   ([ADR-1527](decisions/1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md),
   [ADR-1534](decisions/1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)).

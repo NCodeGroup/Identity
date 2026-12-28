@@ -5,15 +5,12 @@
 # from is covered; updates land as pull requests against the single `main` trunk (project-template ADR-0004) and are
 # gated by CI.
 #
-# VERSION UPDATES ARE PAUSED (issue #36), except for the docker and dotnet-sdk ecosystems. While the family is
-# refactored heavily ahead of its first release, a weekly version bump is mostly churn against code that is about to
-# move. Every other ecosystem therefore sets `open-pull-requests-limit: 0`, which is GitHub's documented way to pause
-# version updates while keeping their configuration. The docker ecosystem keeps its limit of 5 because a digest pin
-# receives its fixes only through that stream (ADR-1248). The dotnet-sdk ecosystem keeps its limit of 5 too, because the
-# floor of global.json follows each SDK release (ADR-1493). Security updates continue: with the repository setting
-# "Dependabot security updates" on, Dependabot opens a pull request whenever a published advisory affects a
-# dependency, and the limit does not apply to those. Everything below — ignore rules, cooldown, groups — stays in
-# place, so resuming means setting each paused limit back to 5.
+# Version updates run weekly for every ecosystem, with at most five pull requests open per entry, and a person merges
+# each once CI passes, except the NCode Review pin's bump, which `.github/workflows/code-review-auto-merge.yml` merges
+# by itself once the required checks pass. An update that can't land yet is held back by an `ignore` rule whose comment
+# names the issue or decision that tracks it. Security updates run beside them: with the repository setting "Dependabot
+# security updates" on, Dependabot opens a pull request whenever a published advisory affects a dependency, and the
+# limit does not apply to those.
 #
 # Updates are GROUPED per ecosystem. Ungrouped, a repository this size opens a pull request per package and buries the
 # trunk in noise; grouped, a week's updates arrive as one reviewable change that CI verifies as a unit. Security updates
@@ -30,8 +27,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Version updates paused (issue #36); 5 when resumed.
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 3
     ignore:
@@ -71,8 +67,7 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
-    # Version updates paused (issue #36); 5 when resumed.
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     # A version must be three days old before Dependabot proposes it. It is the same window as pnpm's
     # minimumReleaseAge in frontend/pnpm-workspace.yaml, and must not be longer: Dependabot enforces this cooldown
     # on every version already in the lockfile, and pnpm's gate is what keeps a younger one out (ADR-1152). Equal
@@ -109,15 +104,7 @@ updates:
     directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
-    # Version updates are paused (issue #36) for every action but NCodeGroup/code-review and NCodeGroup/docs, the
-    # documentation site's toolchain, which .github/workflows/docs.yml calls. Each is pinned to a release's commit SHA
-    # with its tag in a comment, so each bump arrives as a pull request that updates both. Resuming the others means
-    # removing `allow`.
     open-pull-requests-limit: 5
-    allow:
-      - dependency-name: NCodeGroup/code-review
-      - dependency-name: NCodeGroup/docs
-      - dependency-name: NCodeGroup/docs/*
     cooldown:
       default-days: 3
     groups:
@@ -134,8 +121,8 @@ updates:
 
   # The host, management console and global directory images' base images (ADR-1248). The three images share their .NET
   # base images, so one pull request moves them together. A digest pin receives operating-system and runtime fixes only
-  # through this stream, so it runs while issue #36 pauses the other ecosystems. A runtime major moves deliberately,
-  # together with .node-version or the target framework, so semver-major updates are ignored.
+  # through this stream. A runtime major moves deliberately, together with .node-version or the target framework, so
+  # semver-major updates are ignored.
   - package-ecosystem: docker
     directories:
       - /hosts/NCode.Identity.OpenId.Host
@@ -157,8 +144,8 @@ updates:
         patterns: ['*']
 
   # The end-to-end suites' OpenID Provider image. It is digest-pinned like the host image's base images (ADR-1248), so it
-  # receives its fixes only through this stream and runs while issue #36 pauses the other ecosystems. A Keycloak major
-  # moves deliberately, together with a review of the realm, so semver-major updates are ignored.
+  # receives its fixes only through this stream. A Keycloak major moves deliberately, together with a review of the
+  # realm, so semver-major updates are ignored.
   - package-ecosystem: docker
     directory: /tests/NCode.Identity.Bff.EndToEnd.Tests/Keycloak
     schedule:
@@ -177,9 +164,9 @@ updates:
         patterns: ['*']
 
   # The .NET SDK floor in global.json (ADR-1493). A floor that lags admits an SDK that miscompiles the solution, so this
-  # stream runs while issue #36 pauses the other ecosystems, like the docker entries. A major moves deliberately, as a
-  # planned migration (project-template ADR-0008), so semver-major updates are ignored. A floor above the SDK of the
-  # pinned SDK image fails the image builds until the docker stream's digest update lands (ADR-1493).
+  # stream keeps it current. A major moves deliberately, as a planned migration (project-template ADR-0008), so
+  # semver-major updates are ignored. A floor above the SDK of the pinned SDK image fails the image builds until the
+  # docker stream's digest update lands (ADR-1493).
   - package-ecosystem: dotnet-sdk
     directory: /
     schedule:
@@ -192,9 +179,8 @@ updates:
         update-types: ['version-update:semver-major']
 
   # The dev container's image, a tag and digest in .devcontainer/Dockerfile (project-template ADR-0062). It is
-  # digest-pinned like the hosts' base images (ADR-1248), so it receives its fixes only through this stream and runs
-  # while issue #36 pauses the other ecosystems. A new major is a planned migration, as a new .NET SDK major is, so
-  # semver-major updates are ignored.
+  # digest-pinned like the hosts' base images (ADR-1248), so it receives its fixes only through this stream. A new
+  # major is a planned migration, as a new .NET SDK major is, so semver-major updates are ignored.
   - package-ecosystem: docker
     directory: /.devcontainer
     schedule:
@@ -213,12 +199,11 @@ updates:
         patterns: ['*']
 
   # The dev container's Features, each pinned to a version in .devcontainer/devcontainer.json, which Dependabot moves in
-  # one pull request. Version updates are paused (issue #36), like the other ecosystems'.
+  # one pull request.
   - package-ecosystem: devcontainers
     directory: /
     schedule:
       interval: weekly
-    # Version updates paused (issue #36); 5 when resumed.
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 3

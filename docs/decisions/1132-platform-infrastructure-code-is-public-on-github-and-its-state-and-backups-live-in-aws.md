@@ -55,8 +55,9 @@ applies it; OpenTofu state, vendor tokens and off-vendor backups live in a dedic
    through OpenTofu's S3 backend with native lockfile locking (`use_lockfile`), on top of client-side state encryption.
 5. **Backups.** The managed database's point-in-time recovery is the primary restore path. A nightly `pg_dump`,
    encrypted client-side with `age` (it holds signing keys and the Data Protection key ring), goes to a separate S3
-   bucket with Object Lock in compliance mode, through write-only credentials. Lifecycle rules archive monthly copies.
-   Restores are drilled before launch and quarterly.
+   bucket with Object Lock in compliance mode, through write-only credentials. Each copy is kept for 14 days, the bound
+   on every backup of the hosted platform ([ADR-1557](1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)),
+   and a lifecycle rule deletes it once its retention ends. Restores are drilled before launch and quarterly.
 6. **AWS account.** A dedicated member account under AWS Organizations, isolated from any other workload, holds root MFA
    and no IAM users for automation.
 7. **Bootstrap.** A one-time OpenTofu stack, run by the owner with short-lived credentials, creates the state and backup

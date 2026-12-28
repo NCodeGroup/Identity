@@ -35,8 +35,7 @@ maintainers say whether it fits.
   [#178](https://github.com/NCodeGroup/Identity/issues/178)).
 - **Supply chain.** Keep external inputs pinned and current
   ([project-template ADR-0008](docs/decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)),
-  resume Dependabot's version updates ([#36](https://github.com/NCodeGroup/Identity/issues/36)), and raise the OpenSSF
-  Scorecard score where the repository controls it
+  and raise the OpenSSF Scorecard score where the repository controls it
   ([project-template ADR-0020](docs/decisions/project-template/0020-github-projects-are-scored-by-openssf-scorecard.md)).
 - **OpenSSF Best Practices.** Reach the silver level, which needs a second owner for continuity
   ([GOVERNANCE.md](GOVERNANCE.md#continuity), [docs/best-practices-badge.md](docs/best-practices-badge.md)).

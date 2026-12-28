@@ -22,16 +22,16 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,css,md,json}\""
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "^5.28.2",
+    "@eslint-react/eslint-plugin": "^5.30.10",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.5",
-    "eslint": "^10.13.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.13.0",
-    "prettier": "^3.3.3",
-    "turbo": "^2.11.8",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.0"
+    "typescript-eslint": "^8.77.0"
   }
 }

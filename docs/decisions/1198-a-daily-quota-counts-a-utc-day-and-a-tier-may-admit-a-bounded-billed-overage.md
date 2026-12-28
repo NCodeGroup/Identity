@@ -129,7 +129,8 @@ midnight UTC. A tier opts in to an overage by setting an allowance per quota, an
   writes a limit
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
   — customer environments as tenants
-- `src/NCode.Identity.OpenId.Authentication/RateLimiting/DefaultRequestRateLimiter.cs`,
+- `src/NCode.Identity.RateLimiting/DefaultRequestRateLimiter.cs`,
+  `src/NCode.Identity.OpenId.Authentication/RateLimiting/DefaultTenantRateLimitDataSource.cs`,
   `src/NCode.Identity.OpenId.Authentication/RateLimiting/DefaultRateLimitSettingDescriptorDataSource.cs`,
   `src/NCode.Identity.OpenId.Authentication/Endpoints/Token/DefaultTokenEndpointProvider.cs`,
   `src/NCode.Identity.OpenId.Authentication/Usage/TenantUsageMeters.cs`

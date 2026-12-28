@@ -216,9 +216,10 @@ calls of any C# file, and a call it names in test code needs no fix.
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques): swap in a new `CancellationTokenSource` before
   cancelling the old one (`TeamSettingsReconciliationServiceTests`).
-- 👁 **Test the rate limiter with descriptors of the test's own.** `DefaultRequestRateLimiterTests` mocks
-  `IRateLimitDescriptorCatalog` and declares sliding and fixed descriptors, so the built-in table is tested only in
-  `DefaultRateLimitDescriptorDataSourceTests`; match the batch with
+- 👁 **Test the rate limiter with descriptors of the test's own.** `DefaultRequestRateLimiterTests` judges through
+  `DefaultTenantRateLimiter` over `DefaultRequestRateLimiter`, mocks `IRateLimitDescriptorCatalog` and declares sliding
+  and fixed descriptors with tenant limits of its own, so the built-in table is tested only in
+  `DefaultRateLimitDescriptorDataSourceTests` and `DefaultTenantRateLimitDataSourceTests`; match the batch with
   `It.Is<IReadOnlyList<CounterIncrement>>(actual => IsSameBatch(actual, expected))`.
 - 👁 **Prove a shared retrieval with a gated stub handler.** The handler awaits a `TaskCompletionSource`: start two
   calls, release the gate, and assert one request; cancel the first caller and dispose the input it passed to prove that

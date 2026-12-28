@@ -20,7 +20,8 @@ public static class TestPkce
     public const string CodeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
     /// <summary>
-    /// The <c>code_challenge</c> and <c>code_challenge_method</c> as query parameters, each with a leading <c>&amp;</c>.
+    /// The <c>code_challenge</c> and <c>code_challenge_method</c> as query parameters, each with a leading
+    /// <c>&amp;</c>.
     /// </summary>
     public const string QueryParameters =
         "&code_challenge=" + CodeChallenge + "&code_challenge_method=S256";

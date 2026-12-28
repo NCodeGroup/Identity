@@ -12,8 +12,9 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Client.Authentication;
 
 /// <summary>
-/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>private_key_jwt</c> method, which sends a
-/// short-lived JWT client assertion signed with an asymmetric key of the client (RFC 7523 §2.2, OpenID Connect Core §9).
+/// Provides an implementation of <see cref="IClientAuthenticator"/> for the <c>private_key_jwt</c> method, which sends
+/// a short-lived JWT client assertion signed with an asymmetric key of the client (RFC 7523 §2.2, OpenID Connect Core
+/// §9).
 /// </summary>
 internal class PrivateKeyJwtClientAuthenticator(
     TimeProvider timeProvider,

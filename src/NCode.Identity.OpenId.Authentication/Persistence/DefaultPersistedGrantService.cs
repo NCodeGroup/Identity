@@ -349,8 +349,8 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // A concurrent write changed the grant after it was read, such as a sliding-expiration update.
-                // A revocation must win, so it reads the grant again. See ADR-1222.
+                // A concurrent write changed the grant after it was read, such as a sliding-expiration update. A
+                // revocation must win, so it reads the grant again. See ADR-1222.
             }
         }
     }
@@ -389,8 +389,8 @@ internal class DefaultPersistedGrantService(
 
                 if (envelope.SessionId is { Length: > 0 } sessionId)
                 {
-                    // The grants issued under the session are revoked in the unit of work that revokes the session,
-                    // so a failure after the claim leaves none of them active. See ADR-1223.
+                    // The grants issued under the session are revoked in the unit of work that revokes the session, so
+                    // a failure after the claim leaves none of them active. See ADR-1223.
                     var grantFilter = new GrantFilter { SessionId = sessionId };
                     await store.RevokeWhereAsync(grantFilter, revokedWhen, cancellationToken);
                 }
@@ -399,14 +399,14 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // A concurrent write changed the session or a grant issued under it after it was read. The
-                // revocation reads them again, and a concurrent revocation of the session ends it with null.
+                // A concurrent write changed the session or a grant issued under it after it was read. The revocation
+                // reads them again, and a concurrent revocation of the session ends it with null.
                 // See ADR-1222.
                 continue;
             }
 
-            // The session is returned as this call revoked it, so its termination notifies every client it lists;
-            // the payload is read after the save, so a payload that cannot be read never keeps a session active.
+            // The session is returned as this call revoked it, so its termination notifies every client it lists; the
+            // payload is read after the save, so a payload that cannot be read never keeps a session active.
             // See ADR-1112.
             var payload = await PayloadProtector.UnprotectOrDefaultAsync<TPayload>(
                 envelope.TenantId,
@@ -474,9 +474,9 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // Another request changed the grant after it was read. A spend or a revocation leaves it inactive,
-                // and the next read refuses it; a write that left it active, such as a retry within the reuse
-                // interval that marks its lineage, is read again. See ADR-1216 and ADR-1217.
+                // Another request changed the grant after it was read. A spend or a revocation leaves it inactive, and
+                // the next read refuses it; a write that left it active, such as a retry within the reuse interval that
+                // marks its lineage, is read again. See ADR-1216 and ADR-1217.
             }
         }
     }
@@ -550,9 +550,9 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // Another request changed the grant after it was read. A spend or a revocation leaves it inactive,
-                // and the next read refuses it; a write that left it active, such as a retry within the reuse
-                // interval that marks its lineage, is read again. See ADR-1216 and ADR-1217.
+                // Another request changed the grant after it was read. A spend or a revocation leaves it inactive, and
+                // the next read refuses it; a write that left it active, such as a retry within the reuse interval that
+                // marks its lineage, is read again. See ADR-1216 and ADR-1217.
             }
         }
     }
@@ -615,8 +615,8 @@ internal class DefaultPersistedGrantService(
 
             try
             {
-                // Updating each active grant unchanged gives it a new concurrency token, so a concurrent revocation
-                // of the family conflicts with this store whichever commits first.
+                // Updating each active grant unchanged gives it a new concurrency token, so a concurrent revocation of
+                // the family conflicts with this store whichever commits first.
                 foreach (var member in active)
                 {
                     await store.UpdateAsync(member, cancellationToken);
@@ -630,8 +630,8 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // Another request changed a grant of the family after it was read. The next read sees which grants
-                // are still active, and a family with none stores nothing. See ADR-1217.
+                // Another request changed a grant of the family after it was read. The next read sees which grants are
+                // still active, and a family with none stores nothing. See ADR-1217.
             }
         }
     }
@@ -656,8 +656,8 @@ internal class DefaultPersistedGrantService(
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
-                // A grant of the lineage changed after it was read, such as a rotation that committed in between.
-                // A revocation must win, so it reads the lineage again. See ADR-1217.
+                // A grant of the lineage changed after it was read, such as a rotation that committed in between. A
+                // revocation must win, so it reads the lineage again. See ADR-1217.
             }
         }
     }
@@ -757,8 +757,8 @@ internal class DefaultPersistedGrantService(
         }
         catch (StoreConcurrencyException)
         {
-            // Another request changed the grant after it was read, such as a concurrent refresh that extended it,
-            // and its change stands. See ADR-1216.
+            // Another request changed the grant after it was read, such as a concurrent refresh that extended it, and
+            // its change stands. See ADR-1216.
         }
     }
 

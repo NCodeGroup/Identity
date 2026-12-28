@@ -29,8 +29,8 @@ public sealed class ClientResource : ISupportClientId, ISupportTenantId, ISuppor
     public required bool IsDisabled { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the host configures this client, in which case the management API refuses
-    /// every change to it.
+    /// Gets a value indicating whether the host configures this client, in which case the management API refuses every
+    /// change to it.
     /// </summary>
     public required bool IsHostManaged { get; init; }
 

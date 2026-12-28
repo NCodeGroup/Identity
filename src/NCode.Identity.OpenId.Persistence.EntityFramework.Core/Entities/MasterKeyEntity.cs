@@ -10,8 +10,8 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for a master key, the per-owner key that protects the owner's
-/// persisted secrets. The complimentary DTO for this entity is <see cref="PersistedMasterKey"/>.
+/// Represents an entity framework data contract for a master key, the per-owner key that protects the owner's persisted
+/// secrets. The complimentary DTO for this entity is <see cref="PersistedMasterKey"/>.
 /// </summary>
 /// <remarks>
 /// This entity is intentionally not tenant-scoped: platform-owned rows have no tenant, so the store always filters by
@@ -80,8 +80,8 @@ public sealed class MasterKeyEntity : ISupportConcurrencyToken
     public required string OwnerId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="OwnerId"/> in a normalized form so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="OwnerId"/> in a normalized form so that lookups can be sargable for DBMS engines
+    /// that don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -98,8 +98,8 @@ public sealed class MasterKeyEntity : ISupportConcurrencyToken
     public required DateTimeOffset CreatedWhen { get; init; }
 
     /// <summary>
-    /// Gets or sets the <see cref="DateTimeOffset"/> when this master key was retired, or <c>null</c> when this is
-    /// the active master key for its owner.
+    /// Gets or sets the <see cref="DateTimeOffset"/> when this master key was retired, or <c>null</c> when this is the
+    /// active master key for its owner.
     /// </summary>
     public required DateTimeOffset? RetiredWhen { get; set; }
 

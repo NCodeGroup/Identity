@@ -33,8 +33,8 @@ a retired key is destroyed once a scan finds no value that still names it. The p
    active row re-activates the retired row, and a successor that another replica stored first is adopted. An owner
    without any key receives its first and reports no retired key. An owner with retired keys and no active key, whose
    successor another rotation is storing, and a concurrent second rotation fail with `StoreConcurrencyException`. A
-   rotation within twice `RefreshInterval` of the owner's last one fails with `MasterKeyRotationTooSoonException`,
-   since every replica has not yet loaded the active key.
+   rotation within twice `RefreshInterval` of the owner's last one fails with `MasterKeyRotationTooSoonException`, since
+   every replica has not yet loaded the active key.
 3. **A cached key set is bounded in age.** A cache entry records when it was loaded. A call that finds an entry older
    than `SecretProtection:MasterKeys:RefreshInterval` (five minutes) reads the active row and the rows of every cached
    key again, reuses the key material it already holds, makes no unwrap call, and drops the keys whose rows do not
@@ -59,9 +59,9 @@ a retired key is destroyed once a scan finds no value that still names it. The p
 6. **Sources page, rewrap in units of work, and isolate each value.** `ISecretProtectorProvider.GetMasterKeyIdPrefix`
    lets the store return only the rows whose value starts with a requested key's prefix. A source reads those rows in
    pages of 100 by row id, rewraps each value and writes the page in one unit of work with each row's token checked. A
-   value that cannot be rewrapped is logged by record id and counted failed, a vanished row is skipped, and a page
-   whose conflicts outlast three attempts is counted failed; the pass goes on. A failed value still names its key, so
-   the key is kept. A rewritten row does not match the prefix, so a retry is idempotent.
+   value that cannot be rewrapped is logged by record id and counted failed, a vanished row is skipped, and a page whose
+   conflicts outlast three attempts is counted failed; the pass goes on. A failed value still names its key, so the key
+   is kept. A rewritten row does not match the prefix, so a retry is idempotent.
 7. **Stored envelopes are rewritten without a schema change.** `ISecretEnvelopeStore` pages the protected values of an
    owner's secrets that start with a prefix and replaces one, reporting a missing row with `false` and bumping the
    secrets concurrency token of the record that owns the secret, so every replica reloads its secrets. `IGrantStore`
@@ -104,9 +104,9 @@ a retired key is destroyed once a scan finds no value that still names it. The p
 13. **The management API reports and rekeys.** `GET` and `POST api/tenants/{tenantId}/encryption-keys[/rekey]` (scope
     family `encryption_keys`) and `api/platform/encryption-keys[/rekey]` (scope family `platform_encryption_keys`)
     answer `EncryptionKeysResource` and `EncryptionKeyRotationResource`. Status needs `Read` and rekey needs `Update`.
-    An unknown owner answers `404` and a key is never created for it. A rekey that loses a race to another rekey
-    answers `412`, and a rekey within twice `RefreshInterval` of the last rotation answers `409` with `Retry-After`
-    and `retryAfterSeconds` in the problem document
+    An unknown owner answers `404` and a key is never created for it. A rekey that loses a race to another rekey answers
+    `412`, and a rekey within twice `RefreshInterval` of the last rotation answers `409` with `Retry-After` and
+    `retryAfterSeconds` in the problem document
     ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)). The console offers a
     confirmed Rekey action and shows no material, because the API returns none.
 14. **Master key changes are audit events.** `master_key.rotated` and `master_key.destroyed` belong to the `key`

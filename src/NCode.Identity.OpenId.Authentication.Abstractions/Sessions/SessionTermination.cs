@@ -12,7 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 /// </summary>
 /// <param name="Reason">Why the session is being terminated: one of <see cref="SessionTerminationReasons"/> or an
 /// extension's own name.</param>
-/// <param name="SubjectId">The stable, server-owned principal identifier whose session is terminated, when known.</param>
+/// <param name="SubjectId">The stable, server-owned principal identifier whose session is terminated, when
+/// known.</param>
 /// <param name="SessionId">The opaque session identifier (<c>sid</c>) being terminated, or <see langword="null"/> for a
 /// subject-wide termination.</param>
 /// <param name="ParticipatingClientIds">The relying parties that participated in the terminated session(s) and are

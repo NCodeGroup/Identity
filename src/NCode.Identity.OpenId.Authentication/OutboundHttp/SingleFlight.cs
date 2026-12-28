@@ -44,11 +44,12 @@ internal sealed class SingleFlight<TResult>(IMemoryCache memoryCache, TimeSpan f
         MemoryCache.Set(key + FailureKeySuffix, true, FailureCacheDuration);
 
     /// <summary>
-    /// Runs <paramref name="retrieve"/> for <paramref name="key"/>, or joins the retrieval that is already running
-    /// for it.
+    /// Runs <paramref name="retrieve"/> for <paramref name="key"/>, or joins the retrieval that is already running for
+    /// it.
     /// </summary>
     /// <param name="key">The key of the retrieval.</param>
-    /// <param name="retrieve">The retrieval to run when none is running for <paramref name="key"/>; it receives its own token, never a caller's.</param>
+    /// <param name="retrieve">The retrieval to run when none is running for <paramref name="key"/>; it receives its own
+    /// token, never a caller's.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to stop waiting for the retrieval.</param>
     /// <returns>The value that the retrieval yielded.</returns>
     public async ValueTask<TResult> RunAsync(
@@ -57,8 +58,8 @@ internal sealed class SingleFlight<TResult>(IMemoryCache memoryCache, TimeSpan f
         CancellationToken cancellationToken
     )
     {
-        // The in-flight entry stores a Task, because every caller sharing the retrieval awaits it. The retrieval runs on
-        // CancellationToken.None so that no caller's cancellation faults it for the others.
+        // The in-flight entry stores a Task, because every caller sharing the retrieval awaits it. The retrieval runs
+        // on CancellationToken.None so that no caller's cancellation faults it for the others.
         var flight = InFlight.GetOrAdd(
             key,
             _ => new Lazy<Task<TResult>>(() =>

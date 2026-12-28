@@ -6,15 +6,16 @@ using System.Security.Claims;
 namespace NCode.Identity.OpenId.Principals;
 
 /// <summary>
-/// Provides the default subject delegates (<see cref="GetSubjectIdentityDelegate"/>, <see cref="GetSubjectIdDelegate"/>,
-/// and <see cref="NormalizeSubjectIdDelegate"/>) that <see cref="OpenIdOptions"/> starts with.
+/// Provides the default subject delegates (<see cref="GetSubjectIdentityDelegate"/>,
+/// <see cref="GetSubjectIdDelegate"/>, and <see cref="NormalizeSubjectIdDelegate"/>) that <see cref="OpenIdOptions"/>
+/// starts with.
 /// </summary>
 internal static class DefaultSubjectDelegates
 {
     /// <summary>
-    /// The default <see cref="GetSubjectIdDelegate"/>: returns the value of the first non-empty claim whose type matches
-    /// one of the supplied claim types, honoring the order of the supplied claim types (so an earlier claim type takes
-    /// precedence over a later one).
+    /// The default <see cref="GetSubjectIdDelegate"/>: returns the value of the first non-empty claim whose type
+    /// matches one of the supplied claim types, honoring the order of the supplied claim types (so an earlier claim
+    /// type takes precedence over a later one).
     /// </summary>
     public static GetSubjectIdDelegate GetSubjectId { get; } =
         static (subject, subjectClaimTypes) =>
@@ -72,7 +73,8 @@ internal static class DefaultSubjectDelegates
     extension(ClaimsPrincipal subject)
     {
         /// <summary>
-        /// Returns the default implementation of <see cref="GetSubjectIdentityDelegate"/> that extracts the primary <see cref="ClaimsIdentity"/> from a <see cref="ClaimsPrincipal"/>.
+        /// Returns the default implementation of <see cref="GetSubjectIdentityDelegate"/> that extracts the primary
+        /// <see cref="ClaimsIdentity"/> from a <see cref="ClaimsPrincipal"/>.
         /// </summary>
         /// <returns>The <see cref="ClaimsIdentity"/> from the <see cref="ClaimsPrincipal"/>.</returns>
         public ClaimsIdentity GetSubjectIdentity() =>

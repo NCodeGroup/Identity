@@ -46,8 +46,8 @@ public class DefaultLoadAuthorizationRequestHandlerTests : BaseTests
         MockOpenIdEnvironment = CreateStrictMock<OpenIdEnvironment>();
     }
 
-    // None of the JOSE serializer, the JWT validator or the client key resolver is reached before the request object
-    // is fetched, so a strict mock without setups proves it.
+    // None of the JOSE serializer, the JWT validator or the client key resolver is reached before the request object is
+    // fetched, so a strict mock without setups proves it.
     private DefaultLoadAuthorizationRequestHandler CreateHandler() =>
         new(
             Logger,
@@ -84,8 +84,8 @@ public class DefaultLoadAuthorizationRequestHandlerTests : BaseTests
         WithException,
     }
 
-    // The error factory answers every code with a strict error and remembers the last code it was asked for. The
-    // error takes a description and, when the path attaches one, an exception; the exception is thrown with the code.
+    // The error factory answers every code with a strict error and remembers the last code it was asked for. The error
+    // takes a description and, when the path attaches one, an exception; the exception is thrown with the code.
     private void SetupErrorFactory(ErrorShape errorShape)
     {
         var mockErrorFactory = CreateStrictMock<IOpenIdErrorFactory>();

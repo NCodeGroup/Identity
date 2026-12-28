@@ -61,8 +61,8 @@ public static class DefaultRegistration
         );
     }
 
-    /// <param name="builder">The builder proving the store-manager framework
-    /// (<c>AddEntityFrameworkCorePersistence</c>) is registered.</param>
+    /// <param name="builder">The builder proving the store-manager framework (<c>AddEntityFrameworkCorePersistence</c>)
+    /// is registered.</param>
     extension(IServiceBuilder<StoreManagerLibrary> builder)
     {
         /// <summary>

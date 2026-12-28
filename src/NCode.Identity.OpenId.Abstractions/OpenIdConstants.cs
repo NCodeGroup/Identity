@@ -39,8 +39,8 @@ public static partial class OpenIdConstants
         public const string Discovery = "discovery_endpoint";
 
         /// <summary>
-        /// Contains the name for the <c>device authorization</c> endpoint.
-        /// This value is also used as the <c>device_authorization_endpoint</c> key in the discovery metadata.
+        /// Contains the name for the <c>device authorization</c> endpoint. This value is also used as the
+        /// <c>device_authorization_endpoint</c> key in the discovery metadata.
         /// </summary>
         public const string DeviceAuthorization = OpenIdProtocol
             .MetadataNames
@@ -53,24 +53,24 @@ public static partial class OpenIdConstants
         public const string DeviceVerification = "device_verification_endpoint";
 
         /// <summary>
-        /// Contains the name for the <c>backchannel authentication</c> endpoint (OpenID Connect CIBA).
-        /// This value is also used as the <c>backchannel_authentication_endpoint</c> key in the discovery metadata.
+        /// Contains the name for the <c>backchannel authentication</c> endpoint (OpenID Connect CIBA). This value is
+        /// also used as the <c>backchannel_authentication_endpoint</c> key in the discovery metadata.
         /// </summary>
         public const string BackchannelAuthentication = OpenIdProtocol
             .MetadataNames
             .BackchannelAuthenticationEndpoint;
 
         /// <summary>
-        /// Contains the name for the <c>pushed authorization request</c> endpoint (RFC 9126).
-        /// This value is also used as the <c>pushed_authorization_request_endpoint</c> key in the discovery metadata.
+        /// Contains the name for the <c>pushed authorization request</c> endpoint (RFC 9126). This value is also used
+        /// as the <c>pushed_authorization_request_endpoint</c> key in the discovery metadata.
         /// </summary>
         public const string PushedAuthorizationRequest = OpenIdProtocol
             .MetadataNames
             .PushedAuthorizationRequestEndpoint;
 
         /// <summary>
-        /// Contains the name for the <c>JSON Web Key Set (JWKS)</c> endpoint.
-        /// This value is also used as the <c>jwks_uri</c> key in the discovery metadata.
+        /// Contains the name for the <c>JSON Web Key Set (JWKS)</c> endpoint. This value is also used as the
+        /// <c>jwks_uri</c> key in the discovery metadata.
         /// </summary>
         public const string Jwks = OpenIdProtocol.MetadataNames.JwksUri;
 
@@ -95,20 +95,20 @@ public static partial class OpenIdConstants
         public const string UserInfo = OpenIdProtocol.MetadataNames.UserInfoEndpoint;
 
         /// <summary>
-        /// Contains the name for the <c>end session</c> (RP-initiated logout) endpoint.
-        /// This value is also used as the <c>end_session_endpoint</c> key in the discovery metadata.
+        /// Contains the name for the <c>end session</c> (RP-initiated logout) endpoint. This value is also used as the
+        /// <c>end_session_endpoint</c> key in the discovery metadata.
         /// </summary>
         public const string EndSession = OpenIdProtocol.MetadataNames.EndSessionEndpoint;
 
         /// <summary>
-        /// Contains the name for the <c>check session</c> iframe endpoint (OpenID Connect Session Management 1.0).
-        /// This value is also used as the <c>check_session_iframe</c> key in the discovery metadata.
+        /// Contains the name for the <c>check session</c> iframe endpoint (OpenID Connect Session Management 1.0). This
+        /// value is also used as the <c>check_session_iframe</c> key in the discovery metadata.
         /// </summary>
         public const string CheckSessionIframe = OpenIdProtocol.MetadataNames.CheckSessionIframe;
 
         /// <summary>
-        /// Contains the name for the <c>dynamic client registration</c> endpoint (RFC 7591).
-        /// This value is also used as the <c>registration_endpoint</c> key in the discovery metadata.
+        /// Contains the name for the <c>dynamic client registration</c> endpoint (RFC 7591). This value is also used as
+        /// the <c>registration_endpoint</c> key in the discovery metadata.
         /// </summary>
         public const string Registration = OpenIdProtocol.MetadataNames.RegistrationEndpoint;
 
@@ -120,8 +120,8 @@ public static partial class OpenIdConstants
     }
 
     /// <summary>
-    /// Contains the relative paths for various <c>OAuth</c> and <c>OpenID Connect</c> endpoints and routes.
-    /// Be aware that these paths may be relative to the base address of the current tenant.
+    /// Contains the relative paths for various <c>OAuth</c> and <c>OpenID Connect</c> endpoints and routes. Be aware
+    /// that these paths may be relative to the base address of the current tenant.
     /// </summary>
     public static class EndpointPaths
     {
@@ -196,8 +196,8 @@ public static partial class OpenIdConstants
         public const string EndSession = $"{Prefix}/end_session";
 
         /// <summary>
-        /// Contains the relative path for the <c>check session</c> iframe endpoint (OpenID Connect Session
-        /// Management 1.0).
+        /// Contains the relative path for the <c>check session</c> iframe endpoint (OpenID Connect Session Management
+        /// 1.0).
         /// </summary>
         public const string CheckSession = $"{Prefix}/check_session";
 
@@ -369,9 +369,8 @@ public static partial class OpenIdConstants
         public const string Ciba = "ciba";
 
         /// <summary>
-        /// Identifies a persisted grant that carries the UserInfo claims requested via the OpenID Connect
-        /// <c>claims</c> request parameter, keyed by the access token's <c>jti</c> so the UserInfo endpoint can honor
-        /// them.
+        /// Identifies a persisted grant that carries the UserInfo claims requested via the OpenID Connect <c>claims</c>
+        /// request parameter, keyed by the access token's <c>jti</c> so the UserInfo endpoint can honor them.
         /// </summary>
         public const string UserInfoClaims = "userinfo_claims";
 
@@ -440,9 +439,9 @@ public static partial class OpenIdConstants
         public const string Absolute = "absolute";
 
         /// <summary>
-        /// Indicates that a refresh token expires <c>refresh_token_sliding_lifetime</c> after it was issued or last used,
-        /// so an idle family expires early, but never later than the family does, <c>refresh_token_lifetime</c> after
-        /// the grant that began it.
+        /// Indicates that a refresh token expires <c>refresh_token_sliding_lifetime</c> after it was issued or last
+        /// used, so an idle family expires early, but never later than the family does, <c>refresh_token_lifetime</c>
+        /// after the grant that began it.
         /// </summary>
         public const string Sliding = "sliding";
     }
@@ -458,8 +457,8 @@ public static partial class OpenIdConstants
         public const string None = "none";
 
         /// <summary>
-        /// Indicates that a replayed refresh token revokes its entire rotation family (every token descended from
-        /// the same authorization grant), per the OAuth 2.0 Security BCP (RFC 9700).
+        /// Indicates that a replayed refresh token revokes its entire rotation family (every token descended from the
+        /// same authorization grant), per the OAuth 2.0 Security BCP (RFC 9700).
         /// </summary>
         public const string RevokeAll = "revoke_all";
     }
@@ -500,9 +499,9 @@ public static partial class OpenIdConstants
 
         /// <summary>
         /// Indicates that every certificate below the trust anchor is checked as for <see cref="Online"/>; a revoked
-        /// certificate is rejected, and one whose revocation status cannot be determined is accepted with a warning,
-        /// so a client keeps authenticating while the revocation source is unreachable — and so does a revoked
-        /// certificate whose source an attacker blocks.
+        /// certificate is rejected, and one whose revocation status cannot be determined is accepted with a warning, so
+        /// a client keeps authenticating while the revocation source is unreachable — and so does a revoked certificate
+        /// whose source an attacker blocks.
         /// </summary>
         public const string OnlineSoftFail = "online_soft_fail";
 
@@ -514,8 +513,8 @@ public static partial class OpenIdConstants
     }
 
     /// <summary>
-    /// Contains constants for the named <c>security_profiles</c> values a platform, team, tenant, or client can select to
-    /// tighten the OP to a standardized security baseline.
+    /// Contains constants for the named <c>security_profiles</c> values a platform, team, tenant, or client can select
+    /// to tighten the OP to a standardized security baseline.
     /// </summary>
     public static class SecurityProfiles
     {
@@ -571,9 +570,9 @@ public static partial class OpenIdConstants
     /// Contains constants for various items that can be stored within <see cref="AuthenticationProperties"/>.
     /// </summary>
     /// <remarks>
-    /// Be aware that items are not the same as the parameters within <see cref="AuthenticationProperties"/>.
-    /// Items are state values that are serialized for the authentication session.
-    /// Parameters are only for flowing data between call sites.
+    /// Be aware that items are not the same as the parameters within <see cref="AuthenticationProperties"/>. Items are
+    /// state values that are serialized for the authentication session. Parameters are only for flowing data between
+    /// call sites.
     /// </remarks>
     public static class AuthenticationPropertyItems
     {

@@ -202,8 +202,8 @@ public sealed class DefaultClientScopeServiceTests : IDisposable
             .Returns(Mock.Of<IDisposable>())
             .Verifiable();
         SetupStores();
-        // A non-system resource server with no grant is filtered out by the store (not system, not in the
-        // client's granted ids), so none are returned.
+        // A non-system resource server with no grant is filtered out by the store (not system, not in the client's
+        // granted ids), so none are returned.
         SetupScopeProjectionsBySystemOrIds();
         SetupClientGrants();
 
@@ -245,8 +245,8 @@ public sealed class DefaultClientScopeServiceTests : IDisposable
             .Returns(Mock.Of<IDisposable>())
             .Verifiable();
         SetupResourceServerStoreOnly();
-        // The store returns only enabled resource servers owning one of the scopes (the disabled 'rs-dead' is
-        // excluded even though it also owns 'read:x').
+        // The store returns only enabled resource servers owning one of the scopes (the disabled 'rs-dead' is excluded
+        // even though it also owns 'read:x').
         SetupScopeProjectionsByScopes(
             Projection("rs-api", isSystem: false, "read:x", "write:x"),
             Projection("rs-openid", isSystem: true, "openid")

@@ -164,7 +164,8 @@ internal sealed class EndedSessionTerminationService(
     /// <param name="now">The time at or before which the end of a session selects it.</param>
     /// <param name="cursor">The cursor of the page to read; <see langword="null"/> reads the first page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of session grants.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of session
+    /// grants.</returns>
     private async ValueTask<PagedResult<PersistedGrant>> GetPageAsync(
         DateTimeOffset now,
         string? cursor,

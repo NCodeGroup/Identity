@@ -14,7 +14,8 @@ namespace NCode.Identity.OpenId.Platform;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdCoreLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdCoreLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
@@ -45,8 +46,8 @@ internal static class DefaultRegistration
                 serviceProvider.GetRequiredService<IMaterializedPlatformRegistry>()
             );
 
-            // A committed platform settings change is applied on this replica before the write returns and then announced
-            // to every replica (ADR-1412).
+            // A committed platform settings change is applied on this replica before the write returns and then
+            // announced to every replica (ADR-1412).
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<PlatformSettingsChangedCommand>,
                 PlatformSettingsChangedHandler

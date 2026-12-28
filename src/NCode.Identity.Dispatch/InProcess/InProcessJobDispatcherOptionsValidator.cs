@@ -8,9 +8,9 @@ using NCode.Identity.Dispatch.Options;
 namespace NCode.Identity.Dispatch.InProcess;
 
 /// <summary>
-/// Validates the in-process dispatcher's options when the host starts, so a queue that holds no job, a worker that
-/// runs no job at once or a full-queue behavior the channel does not define stops the host instead of silently
-/// dropping or never running the dispatched jobs.
+/// Validates the in-process dispatcher's options when the host starts, so a queue that holds no job, a worker that runs
+/// no job at once or a full-queue behavior the channel does not define stops the host instead of silently dropping or
+/// never running the dispatched jobs.
 /// </summary>
 // See ADR-1242.
 internal sealed class InProcessJobDispatcherOptionsValidator

@@ -14,9 +14,9 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Management.Promotions;
 
 /// <summary>
-/// Provides an implementation of <see cref="ITenantPromotionContributor"/> that promotes the source tenant's
-/// non-system resource servers and their non-system scopes. A resource server is matched by its audience identifier,
-/// and a created one keeps the source's opaque identifier.
+/// Provides an implementation of <see cref="ITenantPromotionContributor"/> that promotes the source tenant's non-system
+/// resource servers and their non-system scopes. A resource server is matched by its audience identifier, and a created
+/// one keeps the source's opaque identifier.
 /// </summary>
 // See ADR-1425.
 internal class ResourceServerPromotionContributor(

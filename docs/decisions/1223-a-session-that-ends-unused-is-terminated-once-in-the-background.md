@@ -6,15 +6,16 @@
 
 ## Context
 
-[ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) terminates an ended session
-when a request finds it, through the termination seam
-([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)). A session that ends while no
-request uses it would only be pruned, which leaves these gaps:
+[ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) terminates an
+ended session when a request finds it, through the termination seam
+([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md)). A
+session that ends while no request uses it would only be pruned, which leaves these gaps:
 
 - the grants issued under it, its refresh tokens among them, stay active, and its relying parties receive no
   back-channel logout, which Auth0 sends with the `session-expired` initiator;
-- the grant prune ([ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md)) removes an ended session after
-  the retention whether it was terminated or not, so a session could vanish without ever being terminated;
+- the grant prune ([ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md)) removes an
+  ended session after the retention whether it was terminated or not, so a session could vanish without ever being
+  terminated;
 - an `OpenIdContext` can be built only from an `HttpContext`, and the termination seam needs one, so no background work
   can run it;
 - a request and a pass that find one ended session would both terminate it, and its relying parties would be notified
@@ -25,20 +26,19 @@ request uses it would only be pruned, which leaves these gaps:
 **A session that ends while no request uses it is terminated once, by a background pass that one replica runs in each
 interval, and the grant prune keeps a session until it is terminated.**
 
-1. **An ended session is terminated by claiming it.** `RevokeSessionOnceAsync` revokes the session grant and every
-   other grant issued under its `sid` in one unit of work, and returns the session grant as this call revoked it, or
-   `null` when the grant is unknown, belongs to another tenant or is already revoked. Only the claiming call dispatches
-   `OnSessionTerminatedCommand`, with the reason `absolute_expiry` or
-   `idle_timeout`, and logs the termination. A dispatch that fails or is cancelled after the claim leaves no grant of
-   the session active. `ISessionService.ValidateAndTouchAsync` and `ISessionService.TerminateIfEndedAsync`, which
-   returns whether this call terminated the session, share one helper, so a request and the pass that find one ended
-   session terminate it once.
+1. **An ended session is terminated by claiming it.** `RevokeSessionOnceAsync` revokes the session grant and every other
+   grant issued under its `sid` in one unit of work, and returns the session grant as this call revoked it, or `null`
+   when the grant is unknown, belongs to another tenant or is already revoked. Only the claiming call dispatches
+   `OnSessionTerminatedCommand`, with the reason `absolute_expiry` or `idle_timeout`, and logs the termination. A
+   dispatch that fails or is cancelled after the claim leaves no grant of the session active.
+   `ISessionService.ValidateAndTouchAsync` and `ISessionService.TerminateIfEndedAsync`, which returns whether this call
+   terminated the session, share one helper, so a request and the pass that find one ended session terminate it once.
 2. **A hosted service runs the pass.** `EndedSessionTerminationService` awaits
    `IMaterializedPlatformAccessor.GetPlatformAsync`
-   ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)), so it never reads the store
-   while the host starts. It then ticks a `PeriodicTimer` on `EndedSessionTerminationOptions.Interval` with the
-   registered `TimeProvider` and runs one pass per tick. It never throws on stop, and it logs a failed pass and runs
-   again at the next tick.
+   ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)),
+   so it never reads the store while the host starts. It then ticks a `PeriodicTimer` on
+   `EndedSessionTerminationOptions.Interval` with the registered `TimeProvider` and runs one pass per tick. It never
+   throws on stop, and it logs a failed pass and runs again at the next tick.
 3. **One replica runs each interval.** A pass claims its interval's window through NCode.Coordination's claim primitive,
    under the `identity.periodic-pass` need
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
@@ -61,26 +61,26 @@ interval, and the grant prune keeps a session until it is terminated.**
    endpoint, connection or user, and its audit `Source` is empty.
 6. **The pass groups each page by tenant.** For each tenant it creates an `AsyncServiceScope` and a context, and
    terminates each session on its own, so one session that fails does not stop the others. It logs:
-   - `EndedSessionTerminationFailedForSession` (event 2071) for a session it cannot terminate, such as a malformed
-     one, which it skips;
+   - `EndedSessionTerminationFailedForSession` (event 2071) for a session it cannot terminate, such as a malformed one,
+     which it skips;
    - `EndedSessionTerminationFailedForTenant` (event 2058) for a tenant whose context cannot be created;
    - `EndedSessionTerminationFailed` (event 2057) for a failed pass;
    - `EndedSessionsTerminated` (event 2059) with the count, when it is above zero.
-7. **The interval is configured and validated.** `EndedSessionTerminationOptions` is `public sealed`, with
-   `SectionName` and `Interval`, which defaults to one minute. `EndedSessionTerminationOptionsValidator` validates it
-   when the host starts, and `AddConfiguration` binds it strictly from `OpenId:EndedSessionTermination`
+7. **The interval is configured and validated.** `EndedSessionTerminationOptions` is `public sealed`, with `SectionName`
+   and `Interval`, which defaults to one minute. `EndedSessionTerminationOptionsValidator` validates it when the host
+   starts, and `AddConfiguration` binds it strictly from `OpenId:EndedSessionTermination`
    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
-8. **The grant prune keeps a session until it is terminated.** A session ends only by revocation, so
-   `GrantPruneService` removes it one retention after its termination, never before. The ended sessions of a disabled
-   tenant wait until it is enabled, or are erased when it is deleted.
+8. **The grant prune keeps a session until it is terminated.** A session ends only by revocation, so `GrantPruneService`
+   removes it one retention after its termination, never before. The ended sessions of a disabled tenant wait until it
+   is enabled, or are erased when it is deleted.
 
 ## Options considered
 
 - **Clamp the lifetime of a refresh token to the end of its session.** Rejected: the idle end of a session slides with
   its use, so a clamp would end a refresh token of a session that continues. The termination of a session revokes its
   refresh tokens.
-- **Terminate inside the grant prune.** Rejected: the prune runs every hour by default, so a session would be
-  terminated up to an hour late.
+- **Terminate inside the grant prune.** Rejected: the prune runs every hour by default, so a session would be terminated
+  up to an hour late.
 - **A dispatched job for each session.** Rejected: the in-process dispatcher loses its jobs when the process restarts,
   and a session that no job reaches would never be terminated.
 - **A pass on every replica without a claim.** Rejected: every replica would read the same pages and claim the same
@@ -113,18 +113,18 @@ interval, and the grant prune keeps a session until it is terminated.**
 
 ## References
 
-- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the termination seam that the pass
-  dispatches.
+- [ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md) — the
+  termination seam that the pass dispatches.
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
   — the claim primitive that holds the window of an interval.
-- [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — the grant prune that keeps a session until it
-  is terminated.
-- [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) — the session bounds and the
-  termination by a request.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the materialized platform that
-  background work waits for.
-- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) — the options that
-  are validated when the host starts.
+- [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — the grant prune that keeps
+  a session until it is terminated.
+- [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) — the
+  session bounds and the termination by a request.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the materialized platform that background work waits for.
+- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) —
+  the options that are validated when the host starts.
 - [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) — the logout
   notification that a termination sends.
 - Issue [#281](https://github.com/NCodeGroup/Identity/issues/281).

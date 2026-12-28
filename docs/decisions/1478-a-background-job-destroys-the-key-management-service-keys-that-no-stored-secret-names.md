@@ -15,9 +15,9 @@ secret that names it:
 
 Such a key stays in the service, billed and usable by the deployment's identity
 ([ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)). Keys carry an
-`ncid-` group name, but nothing scopes a key to one cell, and cells can share an AWS account, an Azure Key
-Vault or a Google Cloud KMS key ring. A cell tags its keys with its name, and a tenant's rollover pass sees only the keys
-of its own secrets, so it never finds the keys of a deleted tenant.
+`ncid-` group name, but nothing scopes a key to one cell, and cells can share an AWS account, an Azure Key Vault or a
+Google Cloud KMS key ring. A cell tags its keys with its name, and a tenant's rollover pass sees only the keys of its
+own secrets, so it never finds the keys of a deleted tenant.
 
 NCode.Secrets decides how a provider lists, retags, locates and recoverably destroys keys
 ([NCodeGroup/Secrets ADR-1577](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1577-a-remote-key-provider-lists-only-its-configured-locations-keys-retags-a-key-by-its-identifier-and-destroys-keys-recoverably.md)),
@@ -30,28 +30,26 @@ NCode.Identity sets that prefix to `ncode-identity` for each provider it registe
 
 ## Decision
 
-**A background job lists the keys a cell created in each provider, and destroys through the one destroyer every
-listed key that no stored secret names and that is older than a grace period.**
+**A background job lists the keys a cell created in each provider, and destroys through the one destroyer every listed
+key that no stored secret names and that is older than a grace period.**
 
 1. **One destroyer.** `IRemoteSecretDestroyer` (`DefaultRemoteSecretDestroyer`, with `DestroyAsync(removedSecrets)` and
-   `DestroyKeyAsync(RemoteKeyReference)`) is the one place keys are destroyed. It skips secrets that are not `remote`
-   or whose `Origin` is not `generated`, runs each provider's `DestroyKeyAsync` through `PostCommitWork.RunAsync`
-   without a caller token
-   ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), never throws, and logs
-   a removed secret's failure with its secret id and provider and an orphaned key's failure with its provider and KMS
-   key id. Its callers are the seed, the rollover pass, the management secret delete and
-   tenant delete (after the commit and after the tenant is announced), management create when its record fails to
-   commit, the generator when anything after creation fails, and the sweep.
-2. **A cell names itself.** `SecretProtection:RemoteKeys:Deployment` (lowercase letters and digits in
-   hyphen-separated groups, at most 40 characters) is the sweep tag. The Server post-configures it from `Cell:Name`, so
-   the tag is the cell's name and every cell name has the tag's form
+   `DestroyKeyAsync(RemoteKeyReference)`) is the one place keys are destroyed. It skips secrets that are not `remote` or
+   whose `Origin` is not `generated`, runs each provider's `DestroyKeyAsync` through `PostCommitWork.RunAsync` without a
+   caller token ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), never throws,
+   and logs a removed secret's failure with its secret id and provider and an orphaned key's failure with its provider
+   and KMS key id. Its callers are the seed, the rollover pass, the management secret delete and tenant delete (after
+   the commit and after the tenant is announced), management create when its record fails to commit, the generator when
+   anything after creation fails, and the sweep.
+2. **A cell names itself.** `SecretProtection:RemoteKeys:Deployment` (lowercase letters and digits in hyphen-separated
+   groups, at most 40 characters) is the sweep tag. The Server post-configures it from `Cell:Name`, so the tag is the
+   cell's name and every cell name has the tag's form
    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)),
-   required only when a provider that creates keys is described. It
-   tags every created key (`ncode-identity:deployment` on AWS, `ncode-identity-deployment` on Azure tags and Google
-   crypto key labels) and is hashed first into the group name, so cells that share an account, a vault or a key
-   ring never share a group. A cell is one database of stored secrets: every replica and release that shares the
-   database uses its name, and no other cell in the same AWS account, vault or key ring uses it, because each
-   cell destroys every key of its name that its own database does not name.
+   required only when a provider that creates keys is described. It tags every created key (`ncode-identity:deployment`
+   on AWS, `ncode-identity-deployment` on Azure tags and Google crypto key labels) and is hashed first into the group
+   name, so cells that share an account, a vault or a key ring never share a group. A cell is one database of stored
+   secrets: every replica and release that shares the database uses its name, and no other cell in the same AWS account,
+   vault or key ring uses it, because each cell destroys every key of its name that its own database does not name.
 3. **The store lists the stored references.** `IRemoteKeyReferenceStore.GetKeyIdPageAsync(string provider, PageRequest
    page, CancellationToken)` pages, by surrogate id, the key identifiers of every stored `remote` secret of the
    provider, for every owner.
@@ -63,9 +61,9 @@ listed key that no stored secret names and that is older than a grace period.**
    continue.
 5. **A job handler sweeps one provider.** `RemoteKeySweepJobHandler` lists the provider's keys created at or before now
    minus `SweepGracePeriod`, only then reads every stored reference of that provider, and destroys each listed key that
-   no reference names through `IRemoteSecretDestroyer.DestroyKeyAsync(RemoteKeyReference)`. Listing before reading
-   means a key recorded during the pass is never swept, and the grace period means a key whose creation is in flight is
-   never swept. A failed list or read throws so the dispatcher retries, and a repeated sweep is harmless.
+   no reference names through `IRemoteSecretDestroyer.DestroyKeyAsync(RemoteKeyReference)`. Listing before reading means
+   a key recorded during the pass is never swept, and the grace period means a key whose creation is in flight is never
+   swept. A failed list or read throws so the dispatcher retries, and a repeated sweep is harmless.
 6. **The options.** `SecretProtection:RemoteKeys` binds strictly to `RemoteKeyOptions`.
 
    | Option | Default | Bounds |
@@ -86,19 +84,18 @@ listed key that no stored secret names and that is older than a grace period.**
 - **Sweeping inside the rollover pass.** Rejected: a tenant pass never sees the keys of a deleted tenant.
 - **Relying on a dedicated account, vault or key ring alone.** Rejected: shared scopes are common, and a sweep that
   trusts the scope would destroy another cell's keys.
-- **Destroying without a grace period.** Rejected: it races an in-flight creation, whose key exists before its secret
-  is committed.
+- **Destroying without a grace period.** Rejected: it races an in-flight creation, whose key exists before its secret is
+  committed.
 - **Running the sweep inline in the hosted service rather than through the dispatcher.** Rejected: there would be no
   per-provider retry and no durable backend.
-- **A background job through the dispatcher, with a cell tag and a grace period.** Chosen: it reclaims every
-  orphan, never touches another cell's keys and never races a creation.
+- **A background job through the dispatcher, with a cell tag and a grace period.** Chosen: it reclaims every orphan,
+  never touches another cell's keys and never races a creation.
 
 ## Consequences
 
 - Keys left by a lost commit race or a failed destruction are reclaimed.
 - A cell names itself before it registers a provider that creates keys.
-- Two cells that share a scope and a name sweep each other's keys, so a name is unique to its database within a
-  scope.
+- Two cells that share a scope and a name sweep each other's keys, so a name is unique to its database within a scope.
 - Each sweep costs list calls proportional to the keys in the scope.
 - A BFF's key-ring keys are never swept
   ([ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).

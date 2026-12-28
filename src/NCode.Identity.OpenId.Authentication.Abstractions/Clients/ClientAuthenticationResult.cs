@@ -14,13 +14,14 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 public readonly struct ClientAuthenticationResult
 {
     /// <summary>
-    /// Gets a <see cref="ClientAuthenticationResult"/> singleton instance indicating that the client authentication returned no information.
+    /// Gets a <see cref="ClientAuthenticationResult"/> singleton instance indicating that the client authentication
+    /// returned no information.
     /// </summary>
     public static ClientAuthenticationResult Undefined => new();
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class
-    /// indicating that the client authentication returned no information.
+    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class indicating that the client
+    /// authentication returned no information.
     /// </summary>
     public ClientAuthenticationResult()
     {
@@ -28,17 +29,19 @@ public readonly struct ClientAuthenticationResult
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class
-    /// indicating that the client authentication failed.
+    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class indicating that the client
+    /// authentication failed.
     /// </summary>
-    /// <param name="error">The <see cref="IOpenIdError"/> instance containing the client authentication failure.</param>
+    /// <param name="error">The <see cref="IOpenIdError"/> instance containing the client authentication
+    /// failure.</param>
     public ClientAuthenticationResult(IOpenIdError error) => Error = error;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class
-    /// containing either a public or confidential client.
+    /// Initializes a new instance of the <see cref="ClientAuthenticationResult"/> class containing either a public or
+    /// confidential client.
     /// </summary>
-    /// <param name="client">The <see cref="OpenIdClient"/> instance containing either a public or confidential client.</param>
+    /// <param name="client">The <see cref="OpenIdClient"/> instance containing either a public or confidential
+    /// client.</param>
     public ClientAuthenticationResult(OpenIdClient client)
     {
         if (client.IsConfidential)

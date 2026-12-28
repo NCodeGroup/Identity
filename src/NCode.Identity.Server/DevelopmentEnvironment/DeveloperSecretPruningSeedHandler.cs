@@ -16,8 +16,8 @@ namespace NCode.Identity.Server.DevelopmentEnvironment;
 /// <summary>
 /// A <strong>development-only</strong> seed handler that removes the secrets of each tenant that can no longer be
 /// unprotected, so a developer whose master keys were purged or replaced, or whose local root key changed (for example,
-/// after switching machines), keeps a runnable server: the tenant's key provisioning then generates fresh keys in
-/// place of the removed ones, and the read path never meets an undecryptable secret.
+/// after switching machines), keeps a runnable server: the tenant's key provisioning then generates fresh keys in place
+/// of the removed ones, and the read path never meets an undecryptable secret.
 /// </summary>
 /// <remarks>
 /// It runs before every other seed contributor, so they all observe only readable secrets. When the master keys of a
@@ -61,8 +61,8 @@ internal sealed class DeveloperSecretPruningSeedHandler(
             await store.RemoveSecretAsync(tenant.TenantId, secretId, cancellationToken);
         }
 
-        // Refresh the in-memory secrets so the contributors that follow observe the pruned state without re-reading
-        // the still-uncommitted unit of work.
+        // Refresh the in-memory secrets so the contributors that follow observe the pruned state without re-reading the
+        // still-uncommitted unit of work.
         tenant.Secrets = new PersistedTenantSecrets
         {
             TenantId = tenant.Secrets.TenantId,
@@ -76,10 +76,10 @@ internal sealed class DeveloperSecretPruningSeedHandler(
         };
     }
 
-    // Deserializes each persisted secret individually so a single undecryptable secret (e.g. protected by a
-    // purged or replaced master key) can be identified for pruning instead of failing the whole batch. When the master
-    // keys of the tenant cannot be unwrapped (e.g. the local root key changed), or an envelope names a master key that
-    // no longer exists, no private secret is readable: the master keys are removed so the tenant starts over, and every
+    // Deserializes each persisted secret individually so a single undecryptable secret (e.g. protected by a purged or
+    // replaced master key) can be identified for pruning instead of failing the whole batch. When the master keys of
+    // the tenant cannot be unwrapped (e.g. the local root key changed), or an envelope names a master key that no
+    // longer exists, no private secret is readable: the master keys are removed so the tenant starts over, and every
     // private secret is unusable.
     private async ValueTask<HashSet<string>> FindUnusableSecretIdsAsync(
         PersistedTenant tenant,

@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 
 /// <summary>
 /// Provides an abstraction for a store which persists <see cref="PersistedConsent"/> instances: the durable record that
-/// a subject has authorized a client for a set of scopes. Consent records are upserted by their natural
-/// (tenant, client, subject) key and, unlike the ephemeral grant store, are not revoked by session termination.
+/// a subject has authorized a client for a set of scopes. Consent records are upserted by their natural (tenant,
+/// client, subject) key and, unlike the ephemeral grant store, are not revoked by session termination.
 /// </summary>
 [PublicAPI]
 public interface IConsentStore : IStore

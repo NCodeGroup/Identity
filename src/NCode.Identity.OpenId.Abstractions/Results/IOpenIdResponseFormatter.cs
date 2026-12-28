@@ -11,16 +11,16 @@ namespace NCode.Identity.OpenId.Results;
 /// Writes an <see cref="IOpenIdResponse"/> to the HTTP response in a specific representation (for example HTML).
 /// Formatters are registered as a strategy collection; <c>OpenIdResult&lt;T&gt;</c> performs server-driven content
 /// negotiation over the registered formatters — selecting one whose <see cref="MediaTypes"/> an interactive client
-/// explicitly requests via <c>Accept</c> and which <see cref="CanFormat"/> the response — and falls back to the
-/// default JSON representation otherwise. The seam is open on both axes: a formatter decides which response types it
-/// handles and which media types it emits, so a new representation (HTML error page, JARM form-post, …) is an additive
+/// explicitly requests via <c>Accept</c> and which <see cref="CanFormat"/> the response — and falls back to the default
+/// JSON representation otherwise. The seam is open on both axes: a formatter decides which response types it handles
+/// and which media types it emits, so a new representation (HTML error page, JARM form-post, …) is an additive
 /// registration rather than a change to the result type.
 /// </summary>
 /// <remarks>
-/// A formatter is <c>IResultExecutor&lt;T&gt;</c>-shaped: it manipulates the <see cref="HttpResponse"/>
-/// directly (status code, content type, body). The response-level envelope (any
-/// <c>ISupportResponseHeaders</c>) is applied by the caller before the formatter runs; the formatter owns the
-/// content type and body for its representation. Register implementations as singletons.
+/// A formatter is <c>IResultExecutor&lt;T&gt;</c>-shaped: it manipulates the <see cref="HttpResponse"/> directly
+/// (status code, content type, body). The response-level envelope (any <c>ISupportResponseHeaders</c>) is applied by
+/// the caller before the formatter runs; the formatter owns the content type and body for its representation. Register
+/// implementations as singletons.
 /// </remarks>
 [PublicAPI]
 public interface IOpenIdResponseFormatter
@@ -34,11 +34,12 @@ public interface IOpenIdResponseFormatter
     IReadOnlyList<string> MediaTypes { get; }
 
     /// <summary>
-    /// Determines whether this formatter can write the specified response (for example, an HTML error formatter
-    /// handles only an <see cref="IOpenIdError"/>).
+    /// Determines whether this formatter can write the specified response (for example, an HTML error formatter handles
+    /// only an <see cref="IOpenIdError"/>).
     /// </summary>
     /// <param name="response">The <see cref="IOpenIdResponse"/> to be written.</param>
-    /// <returns><see langword="true"/> when this formatter can write the response; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when this formatter can write the response; otherwise,
+    /// <see langword="false"/>.</returns>
     bool CanFormat(IOpenIdResponse response);
 
     /// <summary>

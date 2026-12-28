@@ -28,14 +28,14 @@ Base64Url, with no prefix. Because the generator is a method of the one injectab
 an identifier asks the same place and a test replaces it in one registration.
 
 A create request carries no identifier for the resource it creates, except where the list below says otherwise. The
-`201` body and the `Location` header return it.
-Validators and unique indexes still assert uniqueness as a safety net.
+`201` body and the `Location` header return it. Validators and unique indexes still assert uniqueness as a safety net.
 
 Some identifiers come from elsewhere by design:
 
-- A team's and a tenant's identifier is a name its creator chooses ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md),
-  [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). The
-  opaque server identifiers of this record cover every other management resource.
+- A team's and a tenant's identifier is a name its creator chooses
+  ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md),
+  [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+  The opaque server identifiers of this record cover every other management resource.
 - The platform has no identifier.
 - A resource server's `Identifier` (its audience) is operator-chosen and sits beside its opaque `ResourceServerId`.
 - A parent reference comes from the route, never from the body.
@@ -43,8 +43,7 @@ Some identifiers come from elsewhere by design:
   `POST /api/platform/clients`, because the directory and the control plane identify a cell by that client id. No other
   client create request names an identifier.
 
-Internal surrogate keys are UUIDv7 `Guid`s that `ISurrogateKeyGenerator` mints in-process, and they never reach a
-caller
+Internal surrogate keys are UUIDv7 `Guid`s that `ISurrogateKeyGenerator` mints in-process, and they never reach a caller
 ([ADR-1517](1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)). A
 resource identifier is never a `Guid`.
 
@@ -61,7 +60,8 @@ from another collection or undecryptable as the start of the list. Each store su
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role
-assignment ([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)).
+assignment
+([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)).
 
 Small collections bounded by design are returned whole: an owner's secrets, a resource server's scopes, the role lists
 and the `/api/me` lists.
@@ -78,9 +78,9 @@ no general query protocol.
 
 - **An opaque identifier plus a required name slug on every entity.** It doubles the identifiers a caller must keep
   straight and adds a uniqueness rule per entity. It loses.
-- **Caller-chosen identifiers.** They tie what a caller typed once to every foreign key and reference, so a resource
-  can never be renamed, and they push format, validation and collision handling onto every caller. They are kept only
-  where the name is the resource, as for a team and a tenant.
+- **Caller-chosen identifiers.** They tie what a caller typed once to every foreign key and reference, so a resource can
+  never be renamed, and they push format, validation and collision handling onto every caller. They are kept only where
+  the name is the resource, as for a team and a tenant.
 - **OData or JSON:API.** They leak `IQueryable` into the surface, open a denial-of-service surface through arbitrary
   filters and sorts, and paginate by offset. They lose.
 - **Offset paging.** It skips or repeats rows when the collection changes between requests and costs more as the offset
@@ -98,8 +98,7 @@ no general query protocol.
 - A caller who needs a specific subset needs an explicit filter and store method added for it; the absence of a general
   query protocol is deliberate.
 - Smell: a create request that accepts an identifier outside the exceptions above, a list that authorizes per item, or a
-  store that orders by
-  anything but the surrogate `Id` has drifted from this record.
+  store that orders by anything but the surrogate `Id` has drifted from this record.
 
 ## References
 

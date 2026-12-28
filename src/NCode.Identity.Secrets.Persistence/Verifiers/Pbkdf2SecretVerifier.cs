@@ -44,8 +44,8 @@ internal sealed class Pbkdf2SecretVerifier(
     )
     {
         // Anyone who knows a client_id can make the server run a derivation, so a derivation waits for a turn rather
-        // than each request taking a processor of its own, and is refused without being run when the queue is full or no
-        // turn comes in time.
+        // than each request taking a processor of its own, and is refused without being run when the queue is full or
+        // no turn comes in time.
         if (!await Gate.TryEnterAsync(cancellationToken))
         {
             return SecretVerificationResult.Unavailable;

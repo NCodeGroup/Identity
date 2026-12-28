@@ -25,9 +25,9 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Client;
 
 /// <summary>
-/// Proves <see cref="IIdTokenValidator"/> against the NCode OpenID provider hosted in-process when the client asked
-/// for encrypted ID tokens: the provider encrypts to the key the client publishes at its <c>jwks_uri</c> and the
-/// client decrypts and validates the token.
+/// Proves <see cref="IIdTokenValidator"/> against the NCode OpenID provider hosted in-process when the client asked for
+/// encrypted ID tokens: the provider encrypts to the key the client publishes at its <c>jwks_uri</c> and the client
+/// decrypts and validates the token.
 /// </summary>
 public class EncryptedTokenEndToEndTests
 {

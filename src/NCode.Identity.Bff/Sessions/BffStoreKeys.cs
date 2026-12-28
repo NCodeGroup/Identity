@@ -74,8 +74,8 @@ internal static class BffStoreKeys
     }
 
     /// <summary>
-    /// Gets the instant at which the member of <see cref="ClientsIndex"/> for a session's absolute expiry expires:
-    /// the end of that expiry's UTC day.
+    /// Gets the instant at which the member of <see cref="ClientsIndex"/> for a session's absolute expiry expires: the
+    /// end of that expiry's UTC day.
     /// </summary>
     // See ADR-1443.
     public static DateTimeOffset ClientMemberExpiresAt(DateTimeOffset absoluteExpiresAt) =>

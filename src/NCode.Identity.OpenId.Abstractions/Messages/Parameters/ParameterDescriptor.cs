@@ -28,7 +28,8 @@ public readonly struct ParameterDescriptor : IEquatable<ParameterDescriptor>
     /// Initializes a new instance of the <see cref="ParameterDescriptor"/> struct using a parameter name.
     /// </summary>
     /// <param name="parameterName">The name of the parameter.</param>
-    /// <param name="loader">The <see cref="IParameterLoader"/> that can be used to parse and load the parameter.</param>
+    /// <param name="loader">The <see cref="IParameterLoader"/> that can be used to parse and load the
+    /// parameter.</param>
     public ParameterDescriptor(string parameterName, IParameterLoader loader)
     {
         ParameterName = parameterName;
@@ -53,15 +54,15 @@ public readonly struct ParameterDescriptor : IEquatable<ParameterDescriptor>
     public bool AllowMissingStringValues => KnownParameter?.AllowMissingStringValues ?? true;
 
     /// <summary>
-    /// Gets a value indicating whether the parameter should sort string values when serializing. Returns the result from
-    /// <see cref="KnownParameter"/> if one was provided; otherwise always returns <c>false</c>.
+    /// Gets a value indicating whether the parameter should sort string values when serializing. Returns the result
+    /// from <see cref="KnownParameter"/> if one was provided; otherwise always returns <c>false</c>.
     /// </summary>
     public bool SortStringValues => KnownParameter?.SortStringValues ?? false;
 
     /// <summary>
     /// Gets a delegate that determines whether the specified parameter should be serialized for the given
-    /// <see cref="OpenIdEnvironment"/>, <see cref="IParameter"/>, and <see cref="SerializationFormat"/>.
-    /// Returns the result from <see cref="KnownParameter"/> if one was provided; otherwise always returns <c>true</c>.
+    /// <see cref="OpenIdEnvironment"/>, <see cref="IParameter"/>, and <see cref="SerializationFormat"/>. Returns the
+    /// result from <see cref="KnownParameter"/> if one was provided; otherwise always returns <c>true</c>.
     /// </summary>
     public Func<OpenIdEnvironment, IParameter, SerializationFormat, bool> ShouldSerialize =>
         KnownParameter?.ShouldSerialize ?? ((_, _, _) => true);

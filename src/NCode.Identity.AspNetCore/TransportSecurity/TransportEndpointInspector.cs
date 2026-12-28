@@ -4,8 +4,8 @@
 namespace NCode.Identity.AspNetCore.TransportSecurity;
 
 /// <summary>
-/// Judges the addresses a server bound: at least one must be bound, and each must be an HTTPS endpoint on a TCP port.
-/// A plain-HTTP endpoint, a Unix socket and a named pipe are refused.
+/// Judges the addresses a server bound: at least one must be bound, and each must be an HTTPS endpoint on a TCP port. A
+/// plain-HTTP endpoint, a Unix socket and a named pipe are refused.
 /// </summary>
 internal static class TransportEndpointInspector
 {

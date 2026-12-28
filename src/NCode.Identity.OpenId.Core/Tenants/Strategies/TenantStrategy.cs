@@ -58,8 +58,8 @@ internal abstract class TenantStrategy(
     protected virtual string? IssuerTemplate => null;
 
     /// <summary>
-    /// Gets the template a tenant's default mutual-TLS endpoint-alias authority is expanded from, or <c>null</c> when the
-    /// strategy has none. The default implementation has none.
+    /// Gets the template a tenant's default mutual-TLS endpoint-alias authority is expanded from, or <c>null</c> when
+    /// the strategy has none. The default implementation has none.
     /// </summary>
     protected virtual string? MtlsEndpointAliasTemplate => null;
 
@@ -175,8 +175,8 @@ internal abstract class TenantStrategy(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The base rules are that a tenant this strategy serves has an issuer, and that the issuer ends with the tenant route
-    /// bound for the tenant, the path its endpoints and its discovery document are served under.
+    /// The base rules are that a tenant this strategy serves has an issuer, and that the issuer ends with the tenant
+    /// route bound for the tenant, the path its endpoints and its discovery document are served under.
     /// </remarks>
     public virtual ValueTask<IReadOnlyList<TenantValidationFailure>> ValidateTenantAsync(
         string tenantId,
@@ -195,8 +195,8 @@ internal abstract class TenantStrategy(
     }
 
     /// <summary>
-    /// Determines whether this strategy serves the specified tenant, and therefore whether the tenant needs an issuer: a
-    /// tenant is served only beneath its issuer. The default implementation serves every tenant.
+    /// Determines whether this strategy serves the specified tenant, and therefore whether the tenant needs an issuer:
+    /// a tenant is served only beneath its issuer. The default implementation serves every tenant.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
     /// <returns><see langword="true"/> when the tenant needs an issuer; otherwise, <see langword="false"/>.</returns>
@@ -262,7 +262,8 @@ internal abstract class TenantStrategy(
     /// Determines whether the specified identifier is the root tenant's.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
-    /// <returns><see langword="true"/> when it is the root tenant's identifier; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when it is the root tenant's identifier; otherwise,
+    /// <see langword="false"/>.</returns>
     protected bool IsRootTenant(string tenantId)
     {
         var controlPlaneTenantId = GetControlPlaneTenantId();
@@ -270,13 +271,14 @@ internal abstract class TenantStrategy(
     }
 
     /// <summary>
-    /// Creates the root tenant, which configuration defines, when it does not exist yet. A request that reaches the root
-    /// tenant's address therefore finds it on a fresh deployment, which is how the control plane is bootstrapped under a
-    /// strategy whose tenants are otherwise created through the management API.
+    /// Creates the root tenant, which configuration defines, when it does not exist yet. A request that reaches the
+    /// root tenant's address therefore finds it on a fresh deployment, which is how the control plane is bootstrapped
+    /// under a strategy whose tenants are otherwise created through the management API.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current HTTP request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the root tenant.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the root
+    /// tenant.</returns>
     // See ADR-1166 (a tenant is provisioned through one pipeline under every strategy).
     protected async ValueTask<PersistedTenant> EnsureRootTenantAsync(
         HttpContext httpContext,
@@ -302,7 +304,8 @@ internal abstract class TenantStrategy(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current HTTP request.</param>
     /// <param name="tenantId">The identifier of the tenant.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// tenant.</returns>
     protected async ValueTask<PersistedTenant> GetTenantByIdAsync(
         HttpContext httpContext,
         string tenantId,
@@ -326,8 +329,8 @@ internal abstract class TenantStrategy(
     }
 
     /// <summary>
-    /// Throws <c>404</c> when the specified tenant is disabled, so a disabled tenant is indistinguishable from a missing
-    /// one.
+    /// Throws <c>404</c> when the specified tenant is disabled, so a disabled tenant is indistinguishable from a
+    /// missing one.
     /// </summary>
     /// <param name="persistedTenant">The tenant.</param>
     /// <returns>The tenant, when it is enabled.</returns>

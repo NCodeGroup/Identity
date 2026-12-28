@@ -15,9 +15,12 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// <param name="ExpiresWhen">The time the session ends unless it is used again, as a Unix timestamp in seconds: the end
 /// of its idle window or, if earlier, its absolute end.</param>
 /// <param name="Amr">The authentication method references (<c>amr</c>) captured at sign-in.</param>
-/// <param name="Idp">The identity provider (<c>idp</c>) that authenticated the end-user, or <see langword="null"/>.</param>
-/// <param name="UserAgent">The <c>User-Agent</c> captured at sign-in, or <see langword="null"/> when none was recorded.</param>
-/// <param name="IpAddress">The remote IP address captured at sign-in, or <see langword="null"/> when none was recorded.</param>
+/// <param name="Idp">The identity provider (<c>idp</c>) that authenticated the end-user, or
+/// <see langword="null"/>.</param>
+/// <param name="UserAgent">The <c>User-Agent</c> captured at sign-in, or <see langword="null"/> when none was
+/// recorded.</param>
+/// <param name="IpAddress">The remote IP address captured at sign-in, or <see langword="null"/> when none was
+/// recorded.</param>
 internal sealed record SessionSummaryResponse(
     string SessionId,
     bool IsCurrent,

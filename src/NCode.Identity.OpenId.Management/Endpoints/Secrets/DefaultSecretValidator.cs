@@ -15,17 +15,17 @@ using NCode.Secrets.RemoteKeys;
 namespace NCode.Identity.OpenId.Management.Endpoints.Secrets;
 
 /// <summary>
-/// Provides the default implementation of <see cref="ISecretValidator"/> that rejects incoherent
-/// <c>secretType</c> / <c>keySizeBits</c> / <c>use</c> / <c>algorithm</c> combinations with a
-/// deterministic <c>400</c> before any key material is generated.
+/// Provides the default implementation of <see cref="ISecretValidator"/> that rejects incoherent <c>secretType</c> /
+/// <c>keySizeBits</c> / <c>use</c> / <c>algorithm</c> combinations with a deterministic <c>400</c> before any key
+/// material is generated.
 /// </summary>
 /// <remarks>
-/// The key-type taxonomy and intrinsic per-type key-size rules come from the <see cref="ISecretKeyTypeCatalog"/>
-/// (the single source of truth), so the validator cannot drift from the types the generator can actually
-/// produce. Algorithm compatibility is resolved against the live <see cref="IAlgorithmCollectionProvider"/> rather
-/// than a hardcoded table, so the validator also cannot drift from the set of algorithms the server actually
-/// supports (including any custom algorithms an integrator registers): the same <see cref="KeyedAlgorithm"/>
-/// metadata the crypto runtime uses to validate a key is what gates its creation here.
+/// The key-type taxonomy and intrinsic per-type key-size rules come from the <see cref="ISecretKeyTypeCatalog"/> (the
+/// single source of truth), so the validator cannot drift from the types the generator can actually produce. Algorithm
+/// compatibility is resolved against the live <see cref="IAlgorithmCollectionProvider"/> rather than a hardcoded table,
+/// so the validator also cannot drift from the set of algorithms the server actually supports (including any custom
+/// algorithms an integrator registers): the same <see cref="KeyedAlgorithm"/> metadata the crypto runtime uses to
+/// validate a key is what gates its creation here.
 /// </remarks>
 // See NCodeGroup/Secrets ADR-1560: https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1560-a-key-type-is-one-registered-descriptor-in-one-catalog-and-stored-key-material-is-decoded-by-its-encoding.md
 // See NCodeGroup/Secrets ADR-1568: https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md
@@ -53,7 +53,8 @@ internal sealed class DefaultSecretValidator(
     /// reason.
     /// </summary>
     /// <param name="createdWhen">The instant the secret is created.</param>
-    /// <param name="activatesWhen">The instant the request activates the secret, or <c>null</c> for its creation.</param>
+    /// <param name="activatesWhen">The instant the request activates the secret, or <c>null</c> for its
+    /// creation.</param>
     /// <param name="retiresWhen">The instant the request retires the secret, or <c>null</c> for its expiry.</param>
     /// <param name="expiresWhen">The instant the secret expires.</param>
     /// <returns>The error that names the instants out of order, or <c>null</c> when they are in order.</returns>

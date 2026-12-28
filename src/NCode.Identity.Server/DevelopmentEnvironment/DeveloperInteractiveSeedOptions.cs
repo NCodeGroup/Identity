@@ -6,10 +6,10 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Server.DevelopmentEnvironment;
 
 /// <summary>
-/// Configures the <strong>development-only</strong> seeding of public single-page-application clients, confidential
-/// BFF clients and a deterministic administrator user, so a local host can exercise the interactive authorization-code
-/// flow and every frontend surface (the Management console, the Playground flow explorer, …) end to end. Each part is
-/// inert unless its inputs are configured.
+/// Configures the <strong>development-only</strong> seeding of public single-page-application clients, confidential BFF
+/// clients and a deterministic administrator user, so a local host can exercise the interactive authorization-code flow
+/// and every frontend surface (the Management console, the Playground flow explorer, …) end to end. Each part is inert
+/// unless its inputs are configured.
 /// </summary>
 [PublicAPI]
 public sealed class DeveloperInteractiveSeedOptions
@@ -32,10 +32,10 @@ public sealed class DeveloperInteractiveSeedOptions
     /// configuration declares one.
     /// </summary>
     /// <remarks>
-    /// There are no built-in clients: a surface's client id is published by the host's <c>Frontend</c> section, so
-    /// the host declares the matching client next to it (the reference host does so in its Development overlay).
-    /// Starting empty also lets configuration replace the list, because the configuration binder appends the
-    /// configured entries to a list that already holds some.
+    /// There are no built-in clients: a surface's client id is published by the host's <c>Frontend</c> section, so the
+    /// host declares the matching client next to it (the reference host does so in its Development overlay). Starting
+    /// empty also lets configuration replace the list, because the configuration binder appends the configured entries
+    /// to a list that already holds some.
     /// </remarks>
     // See ADR-1370.
     public IList<DeveloperSpaClientSeed> SpaClients { get; set; } = [];

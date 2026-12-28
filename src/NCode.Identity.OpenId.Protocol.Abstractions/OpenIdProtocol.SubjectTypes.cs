@@ -15,11 +15,13 @@ public static partial class OpenIdProtocol
         /// </summary>
         public const string Public = "public";
 
-        // The pairwise sub is derived deterministically as base64url(SHA-256(sectorIdentifier + principalId +
-        // tenantId + salt)), per the OpenID Connect Core 1.0 §8.1 non-normative example.
+        // The pairwise sub is derived deterministically as
+        // `base64url(SHA-256(sectorIdentifier + principalId + tenantId + salt))`, per the OpenID Connect Core 1.0 §8.1
+        // non-normative example.
 
         /// <summary>
-        /// Indicates that a different subject (<c>sub</c>) value is returned to each client or sector (<c>pairwise</c>).
+        /// Indicates that a different subject (<c>sub</c>) value is returned to each client or sector
+        /// (<c>pairwise</c>).
         /// </summary>
         public const string Pairwise = "pairwise";
     }

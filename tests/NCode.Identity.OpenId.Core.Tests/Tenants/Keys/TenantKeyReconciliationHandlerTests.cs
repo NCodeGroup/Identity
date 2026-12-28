@@ -121,8 +121,8 @@ public sealed class TenantKeyReconciliationHandlerTests : BaseTests, IAsyncLifet
         SetupTenantPage(cursor: null, nextCursor: "next", FirstTenantId);
         SetupTenantPage(cursor: "next", nextCursor: null, SecondTenantId);
 
-        // The first tenant lists RS256 and holds only a key that does not satisfy it; the second lists ES256 and holds a
-        // key that satisfies it.
+        // The first tenant lists RS256 and holds only a key that does not satisfy it; the second lists ES256 and holds
+        // a key that satisfies it.
         var other = CreateSecret("other");
         var held = CreateSecret("held");
         SetupTenantSettings(FirstTenantId, ["RS256"]);
@@ -410,8 +410,8 @@ public sealed class TenantKeyReconciliationHandlerTests : BaseTests, IAsyncLifet
         return settings;
     }
 
-    // A tenant whose settings name no remote key provider holds its keys in the server's store, so its provisioned
-    // keys are the configured ones; a test that gives a tenant another custody sets up its own settings.
+    // A tenant whose settings name no remote key provider holds its keys in the server's store, so its provisioned keys
+    // are the configured ones; a test that gives a tenant another custody sets up its own settings.
     private void SetupLocalCustody() =>
         MockPolicy
             .Setup(x =>

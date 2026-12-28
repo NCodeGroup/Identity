@@ -13,8 +13,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Exercises how the authorization endpoint derives the delivery of its response, including the response modes a
-/// client lists in <c>response_modes_supported</c>.
+/// Exercises how the authorization endpoint derives the delivery of its response, including the response modes a client
+/// lists in <c>response_modes_supported</c>.
 /// </summary>
 // See ADR-1201.
 public class AuthorizationResponseDeliveryTests(HostApplicationFactory factory)

@@ -24,7 +24,8 @@ public interface ISettingScopeCollection : IReadOnlyCollection<SettingScopeDescr
     /// </summary>
     /// <param name="scopeName">The name of the scope to get.</param>
     /// <param name="descriptor">When this method returns, contains the registered scope, if one is found.</param>
-    /// <returns><see langword="true"/> when a scope with the name is registered; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when a scope with the name is registered; otherwise,
+    /// <see langword="false"/>.</returns>
     bool TryGet(string scopeName, [MaybeNullWhen(false)] out SettingScopeDescriptor descriptor);
 
     /// <summary>
@@ -33,7 +34,8 @@ public interface ISettingScopeCollection : IReadOnlyCollection<SettingScopeDescr
     /// </summary>
     /// <param name="descriptor">The descriptor of the setting.</param>
     /// <param name="scopeName">The name of a registered scope.</param>
-    /// <returns><see langword="true"/> when the setting applies within the scope; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the setting applies within the scope; otherwise,
+    /// <see langword="false"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="scopeName"/> is not a registered scope.</exception>
     bool AppliesWithin(SettingDescriptor descriptor, string scopeName);
 
@@ -45,7 +47,8 @@ public interface ISettingScopeCollection : IReadOnlyCollection<SettingScopeDescr
     /// <param name="scopeName">The name of a registered scope.</param>
     /// <param name="failure">When this method returns <see langword="false"/>, a phrase that states the scopes the
     /// setting applies to, written to follow the name of the setting; otherwise, <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when the setting applies within the scope; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the setting applies within the scope; otherwise,
+    /// <see langword="false"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="scopeName"/> is not a registered scope.</exception>
     bool AppliesWithin(
         SettingDescriptor descriptor,

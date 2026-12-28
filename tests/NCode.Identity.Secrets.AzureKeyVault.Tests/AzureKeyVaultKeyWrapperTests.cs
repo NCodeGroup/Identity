@@ -94,8 +94,8 @@ public class AzureKeyVaultKeyWrapperTests : BaseTests
     private void SetupUnwrapClient(string keyId, KeyAccess? access = null) =>
         SetupExecute<UnwrapResult>(keyId, access);
 
-    // The provider zeroes the array it sends once the call returns, so the test keeps a copy of what was sent along with
-    // the array itself.
+    // The provider zeroes the array it sends once the call returns, so the test keeps a copy of what was sent along
+    // with the array itself.
     private void SetupWrapKey(WrapResult result, CancellationToken cancellationToken) =>
         Client
             .Setup(x =>

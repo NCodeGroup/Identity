@@ -10,10 +10,10 @@ using Microsoft.Extensions.Options;
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// A minimal test authentication scheme that authenticates a subject from an <c>X-Test-Subject</c> request header
-/// (the header value becomes the <c>sub</c> claim). When the header is absent the request is treated as anonymous.
-/// This stands in for a real bearer/cookie scheme that the host would configure, so endpoints that authenticate a
-/// subject (such as <c>UserInfo</c>) can be exercised end-to-end.
+/// A minimal test authentication scheme that authenticates a subject from an <c>X-Test-Subject</c> request header (the
+/// header value becomes the <c>sub</c> claim). When the header is absent the request is treated as anonymous. This
+/// stands in for a real bearer/cookie scheme that the host would configure, so endpoints that authenticate a subject
+/// (such as <c>UserInfo</c>) can be exercised end-to-end.
 /// </summary>
 public class TestSubjectAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,

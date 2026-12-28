@@ -267,8 +267,8 @@ public sealed class CapabilitiesProvidersTests : IDisposable
     [Fact]
     public async Task AlgorithmCapabilitiesProvider_PublishesSignatureAndKeyManagementAlgorithms()
     {
-        // Resolve the real algorithm collection and key-type catalog so the section is asserted against the exact
-        // set of algorithms and key types the server supports — the same source of truth the provider reads.
+        // Resolve the real algorithm collection and key-type catalog so the section is asserted against the exact set
+        // of algorithms and key types the server supports — the same source of truth the provider reads.
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
         serviceCollection.AddSecretsLibrary().AddJoseLibrary();

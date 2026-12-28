@@ -63,8 +63,8 @@ internal sealed class CoreModelContributor : IOpenIdModelContributor
             .Property(entity => entity.DirectorySequence)
             .IsRequired();
 
-        // An owner has at most one active master key (the one with no retirement time), so enforce uniqueness only
-        // over the active rows (a filtered index): two replicas that race to create an owner's first key cannot both
+        // An owner has at most one active master key (the one with no retirement time), so enforce uniqueness only over
+        // the active rows (a filtered index): two replicas that race to create an owner's first key cannot both
         // succeed, and the loser reloads the winner's key. Retired keys are unconstrained here (their versions are
         // unique through the owner-and-version index). The in-memory provider ignores the filter and does not enforce
         // indexes. Quote the column so the raw filter is portable: Postgres folds unquoted identifiers to lower case
@@ -93,12 +93,12 @@ internal sealed class CoreModelContributor : IOpenIdModelContributor
             .Entity<OwnerRootKeyEntity>()
             .HasIndex(entity => new { entity.State, entity.FailedWhen });
 
-        // A tenant's issuer is nullable in storage (a tenant without one is not served), so enforce
-        // uniqueness only over non-null values (a filtered index). Two tenants sharing an issuer is a protocol-level
-        // collision: the issuer IS the tenant's identity, and every token it mints asserts it. The in-memory provider
-        // ignores the filter and does not enforce indexes. Quote the column so the raw filter is portable: Postgres
-        // folds unquoted identifiers to lower case (the column is PascalCase), while SQLite treats the quoted name as
-        // the same identifier.
+        // A tenant's issuer is nullable in storage (a tenant without one is not served), so enforce uniqueness only
+        // over non-null values (a filtered index). Two tenants sharing an issuer is a protocol-level collision: the
+        // issuer IS the tenant's identity, and every token it mints asserts it. The in-memory provider ignores the
+        // filter and does not enforce indexes. Quote the column so the raw filter is portable: Postgres folds unquoted
+        // identifiers to lower case (the column is PascalCase), while SQLite treats the quoted name as the same
+        // identifier.
         modelBuilder
             .Entity<TenantEntity>()
             .ToTable("Tenants")

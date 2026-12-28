@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Authentication.Clients.Coherence;
 /// <c>backchannel_token_delivery_mode</c> is <c>ping</c> or <c>push</c> must register a
 /// <c>client_notification_endpoint</c> to be notified at
 /// (<see href="https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html">OpenID
-/// Connect Client-Initiated Backchannel Authentication Core 1.0</see> §4), and a client that is permitted the CIBA grant
-/// must use a mode that <c>backchannel_token_delivery_modes_supported</c> lists when it is set. The mode is
+/// Connect Client-Initiated Backchannel Authentication Core 1.0</see> §4), and a client that is permitted the CIBA
+/// grant must use a mode that <c>backchannel_token_delivery_modes_supported</c> lists when it is set. The mode is
 /// <c>poll</c> when none is registered.
 /// </summary>
 // See ADR-1085 and ADR-1206.

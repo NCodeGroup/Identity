@@ -11,8 +11,8 @@ export type RemoteKeyAlgorithmOption = {
 };
 
 /**
- * A remote key provider, by name, with the signature or key-management algorithms its key management service holds
- * keys for.
+ * A remote key provider, by name, with the signature or key-management algorithms its key management service holds keys
+ * for.
  */
 export type RemoteKeyProviderOption = {
   readonly name: string;

@@ -21,9 +21,9 @@ keys, whose X25519 curve has P-256's size, so a description that one key type re
 A held key whose material is not at hand is checked by `ValidateKeySize` over its type and size. A symmetric key is a
 byte string: its type and size are all of its parameters, and its material is protected under the key hierarchy
 ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)). An
-asymmetric key has parameters that its type and size do not show, such as its curve, its parameter set or the
-parameters of a key type a package contributes, which an algorithm's `IsKeyCompatible` may check, and every stored
-asymmetric secret holds its public half
+asymmetric key has parameters that its type and size do not show, such as its curve, its parameter set or the parameters
+of a key type a package contributes, which an algorithm's `IsKeyCompatible` may check, and every stored asymmetric
+secret holds its public half
 ([ADR-1268](1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md)).
 
 NCode.Secrets decides that a key is generated on one named curve and that only a symmetric key is checked by its type
@@ -55,13 +55,13 @@ and size
 
 ## Options considered
 
-- **Yield to the algorithm's next key type when the first refuses the configuration, or report through the first
-  one.** Rejected: an `EC` configuration that is ambiguous or wrong would provision an `OKP` key the configuration did
-  not describe, and the first key type's error names only its own curves, so an operator who misspells an `OKP` curve
-  is told the `EC` curves alone. A key type is passed over only when it cannot take the configuration at all.
+- **Yield to the algorithm's next key type when the first refuses the configuration, or report through the first one.**
+  Rejected: an `EC` configuration that is ambiguous or wrong would provision an `OKP` key the configuration did not
+  describe, and the first key type's error names only its own curves, so an operator who misspells an `OKP` curve is
+  told the `EC` curves alone. A key type is passed over only when it cannot take the configuration at all.
 - **Check every held key whose material is not at hand by its type and size.** Rejected: the type and size of an
-  asymmetric key do not show its curve or parameter set, so the check would accept a key that the algorithm refuses
-  when it is first used, and the stored public half that shows them is always at hand.
+  asymmetric key do not show its curve or parameter set, so the check would accept a key that the algorithm refuses when
+  it is first used, and the stored public half that shows them is always at hand.
 - **Unprotect a symmetric key to check it by the key itself.** Rejected: its type and size already describe it whole,
   and a metadata update has no reason to unprotect secret material.
 - **One resolver for provisioning and creation, the first key type that accepts a tenant key's configuration, and a

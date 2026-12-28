@@ -14,24 +14,24 @@ client, and a resource server's from the platform through the tenant to the reso
 siblings in the cascade, so neither document is merged into the other.
 
 A resource server is also a secret owner: it can hold an HS256 shared secret as well as a JWE key. That raises the
-question of whether the server should ever sign an access token with a resource server's key. RFC 9068 contemplates
-only asymmetric signing by the authorization server, validated through its JWKS, and the FAPI security profiles permit
-only `PS256` and `ES256` and forbid symmetric signing. A resource server that held a token-signing key could forge its
-own tokens. The one piece of per-audience material that belongs to the
-audience boundary is encryption: encrypting an access token to a resource server's key, so that only it can read the
-token, cannot be expressed as encrypting to the tenant. A compact JWE has exactly one recipient, so a token that
-targets several resource servers needs a rule for whose key applies.
+question of whether the server should ever sign an access token with a resource server's key. RFC 9068 contemplates only
+asymmetric signing by the authorization server, validated through its JWKS, and the FAPI security profiles permit only
+`PS256` and `ES256` and forbid symmetric signing. A resource server that held a token-signing key could forge its own
+tokens. The one piece of per-audience material that belongs to the audience boundary is encryption: encrypting an access
+token to a resource server's key, so that only it can read the token, cannot be expressed as encrypting to the tenant. A
+compact JWE has exactly one recipient, so a token that targets several resource servers needs a rule for whose key
+applies.
 
 Four forces shape the decision:
 
 - **A client's bound must apply to every token.** `access_token_encryption_required`, or narrowed
   `access_token_encryption_{alg,enc}_values_supported`, set on the client or by the ceiling of a security profile it
-  selects, binds the token whatever it targets, because a profile's ceiling binds every scope below the one that
-  selects it
+  selects, binds the token whatever it targets, because a profile's ceiling binds every scope below the one that selects
+  it
   ([ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
-- **A resource server must be able to constrain more than encryption.** It requires a sender-constrained token,
-  shortens the token's lifetime, or limits its signing algorithms. Auth0 exposes all three per API, and RFC 9728 lets a
-  protected resource state `dpop_bound_access_tokens_required`. A resource server selects no security profile
+- **A resource server must be able to constrain more than encryption.** It requires a sender-constrained token, shortens
+  the token's lifetime, or limits its signing algorithms. Auth0 exposes all three per API, and RFC 9728 lets a protected
+  resource state `dpop_bound_access_tokens_required`. A resource server selects no security profile
   ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)), so these are
   resource-server settings that combine with the client's.
 - **The encryption recipient must not depend on where a requirement came from.** A token that the client requires to be
@@ -59,10 +59,10 @@ within every bound, or the request is refused. Nothing is silently weakened or r
    material serves encryption only (RFC 9068, FAPI).
 3. **Siblings combine; a cascade merges.** `IReadOnlySettingCollection.Combine` joins the settings of two sibling scopes
    that govern one operation. Every setting it contributes must merge with a lattice operation of `SettingMerge`
-   (`SettingDescriptor.HasLatticeMerge`) or it throws, so the result does not depend on the order of the collections
-   and binds both. `Merge` stays the parent-to-child cascade, where a projection (`Replace`, `Keep`) is meaningful.
-   Because a lattice merge is idempotent, the platform and tenant values that both siblings inherit are not counted
-   twice: (P ∩ T ∩ C) ∩ (P ∩ T ∩ R) = P ∩ T ∩ C ∩ R.
+   (`SettingDescriptor.HasLatticeMerge`) or it throws, so the result does not depend on the order of the collections and
+   binds both. `Merge` stays the parent-to-child cascade, where a projection (`Replace`, `Keep`) is meaningful. Because
+   a lattice merge is idempotent, the platform and tenant values that both siblings inherit are not counted twice: (P ∩
+   T ∩ C) ∩ (P ∩ T ∩ R) = P ∩ T ∩ C ∩ R.
 4. **The settings that govern an access token** are the client's effective settings combined with, for every targeted
    resource server, its effective settings that apply within the `resource_server` scope (`AppliesWithin`). Every
    audience of a multi-audience token binds it, and issuance reads every access-token setting from this one collection.
@@ -102,25 +102,25 @@ within every bound, or the request is refused. Nothing is silently weakened or r
      one recipient;
    - any other token, with no targeted resource server or none that decrypts its own tokens, is encrypted to the
      tenant's key, and its resource servers introspect it.
-9. **Refusals name their cause.** A refusal the request can avoid is `invalid_request`: a missing or unverifiable
-   sender constraint, or an encrypted token for several resource servers one of which decrypts its own tokens. A
-   configuration that cannot be satisfied is `server_error` (`500`), as for a client's registered algorithms
-   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)): no tenant key within the
-   permitted signing or encryption algorithms, or no key of a resource server that decrypts its own tokens within the
-   combined settings.
+9. **Refusals name their cause.** A refusal the request can avoid is `invalid_request`: a missing or unverifiable sender
+   constraint, or an encrypted token for several resource servers one of which decrypts its own tokens. A configuration
+   that cannot be satisfied is `server_error` (`500`), as for a client's registered algorithms
+   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)): no
+   tenant key within the permitted signing or encryption algorithms, or no key of a resource server that decrypts its
+   own tokens within the combined settings.
 10. **Policy lives with issuance; the resolver supplies data.** The public `IAccessTokenPolicyService`, with the
-    internal default `DefaultAccessTokenPolicyService`, combines the settings, enforces the requirements and chooses
-    the credentials, and returns them as an `AccessTokenPolicy`. `DefaultTokenService` issues the token under it. The
-    policy service is a public seam beside `ITokenService`: a replacement token service resolves it rather than
-    reproduce or skip the policy, and an extension that bounds access tokens by a further scope replaces it without
-    replacing the token service.
+    internal default `DefaultAccessTokenPolicyService`, combines the settings, enforces the requirements and chooses the
+    credentials, and returns them as an `AccessTokenPolicy`. `DefaultTokenService` issues the token under it. The policy
+    service is a public seam beside `ITokenService`: a replacement token service resolves it rather than reproduce or
+    skip the policy, and an extension that bounds access tokens by a further scope replaces it without replacing the
+    token service.
 
 ## Options considered
 
 - **Sign with a resource server's key.** Rejected: that resource server could forge tokens, a symmetric signing key
   across a trust boundary is forbidden by FAPI, and it has no JWKS rotation story.
-- **Use one scope's settings in place of the other's.** Rejected: either choice leaves the other scope's bounds, and
-  the profiles selected above it, without effect.
+- **Use one scope's settings in place of the other's.** Rejected: either choice leaves the other scope's bounds, and the
+  profiles selected above it, without effect.
 - **Combine with `Merge`.** Rejected: a projection would let the order of the collections decide the value, and a
   `Replace`-merged client setting that the resource server inherits from its tenant would overwrite the client's.
 - **Combine inside the resolver.** Rejected: the resolver is a public replacement point, and the policy must not depend
@@ -137,8 +137,8 @@ within every bound, or the request is refused. Nothing is silently weakened or r
   a resource server decrypting its own tokens cannot read.
 - **A sender-constraint requirement without confirmation methods.** Rejected: a token bound by a method a resource
   server does not verify passes as compliant and is, to that resource server, a bearer token.
-- **Auth0's single `mechanism` per API.** Rejected in favor of a list: a resource server can verify both DPoP and
-  mutual TLS, and the list combines across audiences by `Intersect`.
+- **Auth0's single `mechanism` per API.** Rejected in favor of a list: a resource server can verify both DPoP and mutual
+  TLS, and the list combines across audiences by `Intersect`.
 - **A separate FAPI requirement object beside the setting.** Rejected: one rule would be stated twice, and a ceiling
   binds every scope below the one that selects the profile by construction.
 - **Let a resource server select security profiles.** Rejected: every constraint it needs is one of the settings above.
@@ -147,10 +147,10 @@ within every bound, or the request is refused. Nothing is silently weakened or r
 
 ## Consequences
 
-- A client's bounds and the ceilings of the profiles it selects bind every access token, whatever it targets. A
-  resource server requires sender-constrained tokens, caps their lifetime, limits their signing algorithms and states
-  which confirmation methods it verifies. The management API's resource-server settings and effective-settings preview
-  accept and show these settings.
+- A client's bounds and the ceilings of the profiles it selects bind every access token, whatever it targets. A resource
+  server requires sender-constrained tokens, caps their lifetime, limits their signing algorithms and states which
+  confirmation methods it verifies. The management API's resource-server settings and effective-settings preview accept
+  and show these settings.
 - Issuance-time refusals come after a grant is spent. Codes are single-use anyway. A refresh token carries its access
   token's confirmation, so a refused refresh is one whose policy changed after it was issued. The client-level sender
   constraint is still checked at the token endpoint, before anything is spent.
@@ -173,8 +173,8 @@ within every bound, or the request is refused. Nothing is silently weakened or r
   profile ceilings.
   [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md): the scopes a
   setting applies to.
-  [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md): `server_error` for an unsatisfiable
-  configuration.
+  [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md):
+  `server_error` for an unsatisfiable configuration.
   [ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md): a system resource server never
   decrypts its own tokens.
 - Code: `NCode.Identity.Settings.IReadOnlySettingCollection.Combine`, `DefaultSettingCollection`,

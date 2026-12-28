@@ -556,6 +556,22 @@ try {
             '}'))
     Assert-Problems 'a header, a citation, a directive, aligned or indented text, another indent and a raw string are not judged' $repository @()
 
+    $crossTenant = Assert-Longer "    // Cross-tenant: $(New-Words 12)"
+    $repository = New-Repository 'comment-cross-tenant' @{ 'src/A/Widget.cs' = New-CSharp }
+    $crossTenantText = New-Text @(
+        'namespace A;',
+        '',
+        'public sealed class Widget',
+        '{',
+        '    // A short first line.',
+        $crossTenant,
+        '    public int X;',
+        '}')
+    Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') $crossTenantText
+    Assert-Problems 'a Cross-tenant line keeps its line and ends the paragraph above it' $repository @()
+    Assert-Problems '-Fix leaves a Cross-tenant line as written' $repository @() @{ Fix = $true }
+    Assert-FileText '-Fix leaves a Cross-tenant line and the paragraph above it unchanged' $repository 'src/A/Widget.cs' $crossTenantText
+
     $repository = New-Repository 'comment-fix' @{ 'src/A/Widget.cs' = New-CSharp }
     $classLines = @('public sealed class Widget', '{', '    public int X;', '}')
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-Text (@(

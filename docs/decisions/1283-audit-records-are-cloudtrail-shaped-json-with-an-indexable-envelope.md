@@ -11,15 +11,15 @@ gives every audit event a common envelope: a unique event id, a UTC timestamp, t
 event name, an outcome and a schema version. An envelope of flat, ad-hoc members gives a sink that wants the event as
 data no single shape to write: each sink picks members and invents names.
 
-An audit log entry rendered from a text template reaches a collector as one sentence. The collector cannot filter on
-the subject, the client, the outcome or the trace without parsing prose, and the keys it would index are whatever the
+An audit log entry rendered from a text template reaches a collector as one sentence. The collector cannot filter on the
+subject, the client, the outcome or the trace without parsing prose, and the keys it would index are whatever the
 template placeholders happen to be. If the same event reaches a span and a counter under yet other names, an operator
 cannot pivot from a log entry to its trace or its metric.
 
-An incident investigation needs more than such an envelope carries. It needs the request context: a trace id in the
-W3C form, the source address, the User-Agent and the endpoint. It needs a failure that is a machine-readable code, not
-free text, so that "every failed client authentication for one error" has a field to group on. It needs the entities an
-event acted on, and the caller, stated in the record rather than implied by the event type.
+An incident investigation needs more than such an envelope carries. It needs the request context: a trace id in the W3C
+form, the source address, the User-Agent and the endpoint. It needs a failure that is a machine-readable code, not free
+text, so that "every failed client authentication for one error" has a field to group on. It needs the entities an event
+acted on, and the caller, stated in the record rather than implied by the event type.
 
 Operators of identity providers already know two record shapes. AWS CloudTrail describes an event as the identity of the
 caller, a request context, the resources acted on, an error and event-specific request parameters. Auth0's log events
@@ -36,36 +36,36 @@ facades are those of
 [ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md);
 this record decides the record's shape and its log, trace and metric projections.
 
-1. **The record is CloudTrail-modelled and snake_case.** Field names follow the OAuth and OpenID Connect wire
-   vocabulary and Auth0 logs; the structure follows CloudTrail: the identity of the caller, a request context, the
-   resources acted on, an error, and event-specific details. C# members mirror the JSON (`EventName` is `event_name`,
-   `EventTime` is `event_time`), `AuditRecordFields` declares every field name once, and `OpenIdAuditEventNames` names
-   the protocol's audit events.
+1. **The record is CloudTrail-modelled and snake_case.** Field names follow the OAuth and OpenID Connect wire vocabulary
+   and Auth0 logs; the structure follows CloudTrail: the identity of the caller, a request context, the resources acted
+   on, an error, and event-specific details. C# members mirror the JSON (`EventName` is `event_name`, `EventTime` is
+   `event_time`), `AuditRecordFields` declares every field name once, and `OpenIdAuditEventNames` names the protocol's
+   audit events.
 2. **One writer.** `AuditRecordWriter` takes the event first and the destination last.
    `Write(IAuditEvent, Utf8JsonWriter)` writes directly, and `Write<TWriter>(IAuditEvent, ref TWriter)`
    (`allows ref struct`) stages the record in a pooled buffer and copies it, because `Utf8JsonWriter` cannot hold a ref
    struct. It allocates no `byte[]`
    ([ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md)),
    and a record is read back with `JsonElement.Parse`, not `JsonDocument`.
-3. **The primary lookup keys are flat; the context is grouped.** `tenant_id`, `subject_id` and `client_id` are
-   top-level scalars. `actor`, `request` and `error` are objects. `resources` is an array of `{type, id}`. `details`
-   holds the fields specific to the event. A member without a value is omitted, and so is an empty `resources`.
-4. **`schema_version` is one string for the whole record, `"1.0"`** (`AuditRecordWriter.SchemaVersion`), for every
-   field the writer writes. A field added to a released schema bumps the minor version. An event type carries no
-   schema version of its own.
+3. **The primary lookup keys are flat; the context is grouped.** `tenant_id`, `subject_id` and `client_id` are top-level
+   scalars. `actor`, `request` and `error` are objects. `resources` is an array of `{type, id}`. `details` holds the
+   fields specific to the event. A member without a value is omitted, and so is an empty `resources`.
+4. **`schema_version` is one string for the whole record, `"1.0"`** (`AuditRecordWriter.SchemaVersion`), for every field
+   the writer writes. A field added to a released schema bumps the minor version. An event type carries no schema
+   version of its own.
 5. **`event_id` is a UUIDv7** (`Guid.CreateVersion7`), so identifiers are time-ordered and index and paginate well.
    `event_time` is the UTC time of the operation in RFC 3339 form with a `Z` suffix.
 6. **The record carries no correlation id.** `request.trace_id` and `request.span_id` are the W3C identifiers of the
    current `Activity`, and `request.request_id` is `HttpContext.TraceIdentifier`, so a record pivots straight to traces
    and to the host's HTTP logs.
-7. **`request` captures a fixed set of members.** It holds the request id, the trace id, the span id, the source
-   address (`Connection.RemoteIpAddress`, which the host has already corrected for a trusted forwarding proxy), the
-   User-Agent cut at 512 characters, the HTTP method, `PathBase` plus `Path`, and the endpoint name. It never holds the
-   query string, which can carry codes or tokens. One public factory, `AuditRequestFactory.Create(HttpContext)`, builds
-   it for both recorders and reads the endpoint from the request's endpoint metadata: its name, else its display name.
-   It lives in `NCode.Identity.OpenId.Authentication.Abstractions`, so `NCode.Identity.Events.Abstractions` stays free
-   of HTTP types. The request context is captured when the event is published, so a sink that runs in the background
-   after the request has completed still sees it.
+7. **`request` captures a fixed set of members.** It holds the request id, the trace id, the span id, the source address
+   (`Connection.RemoteIpAddress`, which the host has already corrected for a trusted forwarding proxy), the User-Agent
+   cut at 512 characters, the HTTP method, `PathBase` plus `Path`, and the endpoint name. It never holds the query
+   string, which can carry codes or tokens. One public factory, `AuditRequestFactory.Create(HttpContext)`, builds it for
+   both recorders and reads the endpoint from the request's endpoint metadata: its name, else its display name. It lives
+   in `NCode.Identity.OpenId.Authentication.Abstractions`, so `NCode.Identity.Events.Abstractions` stays free of HTTP
+   types. The request context is captured when the event is published, so a sink that runs in the background after the
+   request has completed still sees it.
 8. **The actor is stated explicitly for each recorder method.** The actor types are an open vocabulary
    (`AuditActorTypes`): `end_user`, `client`, `administrator`, `system` and `anonymous`. Token endpoint and revocation
    events are performed by a `client`. Authorization, successful subject authentication and session creation are
@@ -89,8 +89,8 @@ this record decides the record's shape and its log, trace and metric projections
     lists its client, tenant, server or resource server, and a scope lists its resource server. A tenant's records name
     its team as a parent resource. Team and platform events are recorded in the control-plane tenant, with the resource
     types `team` and `platform`
-    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). A
-    session is the shared resource type `AuditResourceTypes.Session` (`"session"`) in
+    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+    A session is the shared resource type `AuditResourceTypes.Session` (`"session"`) in
     `NCode.Identity.Events.Abstractions`, because both the protocol and the management planes reference sessions.
 12. **An event writes its own details.** An event that has event-specific fields implements
     `ISupportAuditDetails.WriteAuditDetails(Utf8JsonWriter)`, which mirrors `ISupportMetricAttributes`. There is no
@@ -110,10 +110,9 @@ this record decides the record's shape and its log, trace and metric projections
     call cites this record.
 15. **Typed event properties stay for in-process subscribers.** `TokenType`, `SessionId`, `ServerId`,
     `ResourceServerId`, `ResourceId`, `ChangeType`, `ResourceValues`, `TerminationReason`, `AuthenticationMethod`,
-    `RevokedCount` and `GrantType` are typed properties of their events. The error of `OpenIdErrorEvent` is its
-    `Error`.
-16. **The record is the shape a persisted store and a lookup API index.** The library fixes the record and the fields
-    an operator indexes on; the store that keeps them is
+    `RevokedCount` and `GrantType` are typed properties of their events. The error of `OpenIdErrorEvent` is its `Error`.
+16. **The record is the shape a persisted store and a lookup API index.** The library fixes the record and the fields an
+    operator indexes on; the store that keeps them is
     [ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md), which also
     decides the management lookup API.
 17. **A record holds no secret.** It never holds a secret, a token, an authorization code or a query string. It holds
@@ -132,8 +131,8 @@ this record decides the record's shape and its log, trace and metric projections
 - **Log the record's JSON as one string.** A collector receives one opaque property, so it cannot index a field without
   parsing the string first, and a sink that wants individual fields must parse it again. Rejected: the record is not
   indexable.
-- **A dynamic details bag** (`IDictionary<string, object>` or a `[JsonExtensionData]` member). It lets any value reach
-  a persisted record, including a secret, and it invites magic-string keys instead of reviewed typed fields. Rejected in
+- **A dynamic details bag** (`IDictionary<string, object>` or a `[JsonExtensionData]` member). It lets any value reach a
+  persisted record, including a secret, and it invites magic-string keys instead of reviewed typed fields. Rejected in
   favor of `ISupportAuditDetails`, where each event writes only the fields it declares.
 - **A closed polymorphic `JsonDerivedType` model of the record.** Every event type would be listed on the base type, so
   a package that adds an event would edit the library, against the rule that vocabularies are open
@@ -145,15 +144,15 @@ this record decides the record's shape and its log, trace and metric projections
 
 - An operator filters, groups and pivots on one set of names in the record, the log entry, the span event and the
   metrics, and follows one request across them with `request.trace_id`.
-- An event declares its name, category, source and actor, writes its own details and, on a failure, names an error
-  code. The audit-records document lists each event in its event catalog, and adding or renaming an event is a reviewed
-  change to that catalog.
+- An event declares its name, category, source and actor, writes its own details and, on a failure, names an error code.
+  The audit-records document lists each event in its event catalog, and adding or renaming an event is a reviewed change
+  to that catalog.
 - A refresh-token replay is logged at Critical, because its severity is `critical`.
 - The audit log state is not a `[LoggerMessage]` method, so the source generator does not check its keys. They come from
   `AuditRecordFields`, and the audit-records document lists them.
-- The record is the persisted shape that an audit store and a lookup API index: `event_time`, `event_id`,
-  `event_name`, `event_category`, `outcome`, `severity`, `tenant_id`, `subject_id`, `client_id`, `actor_id`,
-  `trace_id` and `source_ip`, plus `resources`. `details` stays unindexed.
+- The record is the persisted shape that an audit store and a lookup API index: `event_time`, `event_id`, `event_name`,
+  `event_category`, `outcome`, `severity`, `tenant_id`, `subject_id`, `client_id`, `actor_id`, `trace_id` and
+  `source_ip`, plus `resources`. `details` stays unindexed.
 - **"You chose wrong" smells.** _Leak smell:_ a record has to carry a secret, a token or a query string to be useful;
   put an identifier or a hash on the event instead. _Index smell:_ an operator filters on a `details` member in every
   query; promote it to a typed envelope member with a minor schema bump, or index that one member by name.
@@ -176,7 +175,7 @@ this record decides the record's shape and its log, trace and metric projections
   bounded metric dimensions
 - [ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md) — the audit store
   and lookup API
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — team
-  and platform events
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  team and platform events
 - AWS CloudTrail record contents — the identity, request, resources and error structure
 - Auth0 log event schema — the snake_case names and the stable event type

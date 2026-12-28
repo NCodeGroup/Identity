@@ -257,8 +257,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task RollOverAsync_WhenATenantsChangeIsCommitted_PublishesAndAnnouncesOnATokenOfTheirOwn()
     {
-        // The change is committed, so neither the publishing nor the announcement runs on the pass's token: a host
-        // that stops after the commit cannot leave the change unrecorded or unannounced.
+        // The change is committed, so neither the publishing nor the announcement runs on the pass's token: a host that
+        // stops after the commit cannot leave the change unrecorded or unannounced.
         SetupNoKeysDestroyed();
         using var stopping = new CancellationTokenSource();
         SetupSpecifications();
@@ -460,8 +460,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task RollOverAsync_WhenTheDirectoryPlacesTheTenantInAnotherCell_LeavesItsKeysUnchanged()
     {
-        // Rollover, the destroyer, the publisher and the mediator are strict with no setup: applying the plan,
-        // saving, announcing or destroying a key fails the test.
+        // Rollover, the destroyer, the publisher and the mediator are strict with no setup: applying the plan, saving,
+        // announcing or destroying a key fails the test.
         SetupSpecifications();
         SetupClaim(claimed: true);
         SetupTeam();
@@ -1115,8 +1115,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             })
             .Verifiable(Times.Once);
 
-    // A change that removes no key still reaches the destroyer, with an empty collection; a test that removes
-    // keys sets up its own call, so a destroyer call for any other keys fails the strict mock.
+    // A change that removes no key still reaches the destroyer, with an empty collection; a test that removes keys sets
+    // up its own call, so a destroyer call for any other keys fails the strict mock.
     private void SetupNoKeysDestroyed() =>
         MockRemoteSecretDestroyer
             .Setup(x =>

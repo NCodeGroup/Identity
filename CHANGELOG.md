@@ -3,8 +3,9 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to adhere to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versioning is stamped in lockstep across the family by
-Nerdbank.GitVersioning ([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)); from the
-first stable release, a breaking change to the public API is a **major** version bump
+Nerdbank.GitVersioning
+([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md));
+from the first stable release, a breaking change to the public API is a **major** version bump
 ([project-template ADR-0015](docs/decisions/project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)).
 
 Until the first stable release, the [Unreleased] section describes the product as it is, not its changes.
@@ -156,8 +157,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1044](docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)).
 
 - **Every OpenID protocol endpoint answers the `x-fapi-interaction-id` header.** A request that carries a UUID gets the
-  same value back, and a request that carries none, or a value that is not a UUID, gets a new UUID, on success and
-  error responses alike, as FAPI 1.0 Part 1 §6.2.1-11 requires
+  same value back, and a request that carries none, or a value that is not a UUID, gets a new UUID, on success and error
+  responses alike, as FAPI 1.0 Part 1 §6.2.1-11 requires
   ([ADR-1498](docs/decisions/1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md)).
 
 - **Every registration prerequisite is checked at compile time through marker builders.** `IServiceBuilder<TMarker>`,
@@ -538,19 +539,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   [`docs/conformance/reachable-host.md`](docs/conformance/reachable-host.md).
 
 - **The local-dev Aspire graph runs a dedicated conformance OP instance, `conformanceapi`, that opts into the
-  capabilities the stock server keeps off** ([ADR-1071](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md),
+  capabilities the stock server keeps off**
+  ([ADR-1071](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md),
   [ADR-1084](docs/decisions/1084-the-playground-explores-the-recommended-flow-and-the-conformance-harness-measures-the-published-spec-surface.md),
   [ADR-1088](docs/decisions/1088-front-channel-logout-and-session-management-are-available-but-disabled-by-default.md),
-  [ADR-1144](docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)). It is the same host project
-  under the Conformance environment (the `ConformanceAspire` launch profile) on its own port (`https://localhost:5003`,
-  which its issuer is pinned to), serving its own `conformance` tenant from the one shared Postgres, and the conformance
-  dashboard reads its discovery. Its `appsettings.Conformance.json` sets the `OpenId:Platform:Settings` root ceiling to
-  enable `session_management_supported`, `frontchannel_logout_supported` and `frontchannel_logout_session_supported` and
-  to add `client_credentials` and token exchange to `grant_types_supported` (which merges by intersect, so only the root
-  widens it), plus an explicit `Cors:AllowedOrigins` for the dashboard; a seeded confidential client holds the
-  `client_credentials` grant so the capability is exercisable. It relaxes `require_pkce` and sets
-  `pkce_nonce_exemption`, because the suite is a confidential relying party that validates the nonce but sends PKCE only
-  in one module; the Basic OP module that sends neither PKCE nor a nonce
+  [ADR-1144](docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)).
+  It is the same host project under the Conformance environment (the `ConformanceAspire` launch profile) on its own port
+  (`https://localhost:5003`, which its issuer is pinned to), serving its own `conformance` tenant from the one shared
+  Postgres, and the conformance dashboard reads its discovery. Its `appsettings.Conformance.json` sets the
+  `OpenId:Platform:Settings` root ceiling to enable `session_management_supported`, `frontchannel_logout_supported` and
+  `frontchannel_logout_session_supported` and to add `client_credentials` and token exchange to `grant_types_supported`
+  (which merges by intersect, so only the root widens it), plus an explicit `Cors:AllowedOrigins` for the dashboard; a
+  seeded confidential client holds the `client_credentials` grant so the capability is exercisable. It relaxes
+  `require_pkce` and sets `pkce_nonce_exemption`, because the suite is a confidential relying party that validates the
+  nonce but sends PKCE only in one module; the Basic OP module that sends neither PKCE nor a nonce
   (`oidcc-ensure-request-without-nonce-succeeds-for-code-flow`) is an expected failure. The default server keeps the
   secure defaults. Development and conformance convenience only
   ([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).
@@ -860,8 +862,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md),
   [#373](https://github.com/NCodeGroup/Identity/issues/373)).
 
-- **`NCode.Identity.Secrets.AwsKms` wraps the root key with AWS KMS.** `AddAwsKmsKeyWrapper` (`aws-kms`,
-  section `SecretProtection:RootKeyProviders:AwsKms`, a key or alias ARN) binds each wrap to its owner through the KMS
+- **`NCode.Identity.Secrets.AwsKms` wraps the root key with AWS KMS.** `AddAwsKmsKeyWrapper` (`aws-kms`, section
+  `SecretProtection:RootKeyProviders:AwsKms`, a key or alias ARN) binds each wrap to its owner through the KMS
   encryption context and takes credentials from the AWS SDK's default chain, never from configuration. The reference
   host and the Helm chart wire it in; the chart federates the pod's service-account token with AWS
   (`secretProtection.awsKms`) only when `aws-kms` is selected, and refuses a malformed key ARN
@@ -1230,9 +1232,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   request's subject steps, and the cross-slice
   `ValidateSubjectAuthenticationCommand`/`DefaultValidateSubjectAuthenticationHandler` validate an existing login
   session's `SubjectAuthentication` (tenant, `max_age`, `acr`)
-  ([ADR-1225](docs/decisions/1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). Subject and resource-request
-  authentication are separate commands: `AuthenticateSubjectCommand` authenticates only the end-user session, and
-  `AuthenticateResourceRequestCommand` authenticates a bearer access token for a set of required audiences
+  ([ADR-1225](docs/decisions/1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). Subject and
+  resource-request authentication are separate commands: `AuthenticateSubjectCommand` authenticates only the end-user
+  session, and `AuthenticateResourceRequestCommand` authenticates a bearer access token for a set of required audiences
   ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
 
 - **The authorization endpoint treats an invalid end-user session cookie as no session.** A cookie that is present but
@@ -1249,8 +1251,9 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **`prompt=login`, `prompt=select_account` and `prompt=create` run their interactive step once per authorization
   request.** `DefaultAuthorizeHandler` skips them on the resumed continuation (`!IsContinuation`), as it does for
-  `prompt=consent` ([ADR-1081](docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)). The authorization
-  then completes, and the re-authenticated ID token carries a later `auth_time`.
+  `prompt=consent`
+  ([ADR-1081](docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).
+  The authorization then completes, and the re-authenticated ID token carries a later `auth_time`.
 
 - **Response types are whole values, enforced exactly and kept consistent with grant types.** `response_types_supported`
   lists whole `response_type` values (`code`, `id_token`, `token`, `code id_token`, `code token`, `id_token token`,
@@ -1329,7 +1332,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   `authorization_response_iss_parameter_supported` (RFC 9207, default `true`), and the authorization response redirect
   uses 303 See Other (FAPI 2.0 §5.2.2, OAuth 2.1) for every client. The operator-configured `clock_skew` setting governs
   validation of signed request objects and client assertions, and the FAPI 2.0 profile caps it at 60 seconds through the
-  merge lattice ([ADR-1148](docs/decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
+  merge lattice
+  ([ADR-1148](docs/decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
 
 - **The OP serves Pushed Authorization Requests (RFC 9126) at `pushed_authorization_request_endpoint` (`/oauth2/par`)**
   (issue [#46](https://github.com/NCodeGroup/Identity/issues/46),
@@ -1374,7 +1378,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Extension grants ([RFC 6749 §4.5](https://datatracker.ietf.org/doc/html/rfc6749#section-4.5)) are added by
   registering an `ITokenGrantHandler`** whose `GrantTypes` include the grant's absolute-URI identifier; the token
-  endpoint needs no change ([ADR-1101](docs/decisions/1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
+  endpoint needs no change
+  ([ADR-1101](docs/decisions/1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
 
 - **OAuth 2.0 Device Authorization Grant (RFC 8628).** Input-constrained clients (smart TVs, CLIs, IoT devices) obtain
   tokens by having the end user authorize on a second device. The `device_authorization_endpoint`
@@ -1540,9 +1545,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   Formats are an open vocabulary: each is an `IClientCertificateHeaderDecoder` registered under a `Format` name (the
   known names are `ClientCertificateHeaderFormats`), `MutualTlsForwardingOptions.Format` is a string, and, when
   `CertificateHeaderName` is configured, the host refuses to start when `OpenId:MutualTls:Format` names no registered
-  decoder. `IClientCertificateResolver` and
-  `MutualTlsForwardingOptions` live in `NCode.Identity.OpenId.Authentication.ClientCertificates`, registered by
-  `AddClientCertificateServices()`, and `ResolveCertificateAsync` takes an `OpenIdContext`
+  decoder. `IClientCertificateResolver` and `MutualTlsForwardingOptions` live in
+  `NCode.Identity.OpenId.Authentication.ClientCertificates`, registered by `AddClientCertificateServices()`, and
+  `ResolveCertificateAsync` takes an `OpenIdContext`
   ([ADR-1097](docs/decisions/1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md),
   [ADR-1172](docs/decisions/1172-a-forwarded-client-certificate-is-decoded-by-the-decoder-registered-for-its-format.md)).
 
@@ -1571,7 +1576,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A `kid` is the client's own name for its key, unique among that client's keys.** Any number of clients, in any
   tenants, register keys with the same `kid`; the management import keeps a JSON Web Key's `kid`, so a client that signs
   with it matches its key; and a registration update (RFC 7592) that changes `jwks` sets the client's keys to the ones
-  it lists ([ADR-1161](docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
+  it lists
+  ([ADR-1161](docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
 
 - **OAuth 2.0 Dynamic Client Registration (RFC 7591/7592).** The `registration_endpoint` (`POST /oauth2/register`),
   advertised in discovery, accepts a JSON client-metadata document and returns the assigned `client_id`, a one-time
@@ -1603,14 +1609,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   revealed once and never retrievable again, together with the grant id for revocation through the grant management
   endpoint, and records an `InitialAccessTokenCreatedAuditEvent`, so a deployment that wants protected registration
   needs no out-of-band grant seeding or custom `IInitialAccessTokenValidator`
-  ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)). A `resourceServerId` scopes the token to a resource
-  server, under the same checks as when the management API binds a client: the resource server exists in the tenant, is
-  not a system resource server, and the caller may update it. A client registered with a scoped token is bound to that
-  resource server, must be confidential, and cannot be made public by an RFC 7592 update. A bound client registers
-  `introspection_signed_response_alg` and `introspection_encrypted_response_{alg,enc}` (RFC 9701 §6), which an ordinary
-  client is refused, and the client information response reports the binding as `resource_server_id`.
-  `IInitialAccessTokenValidator.ValidateAsync` returns the token's `InitialAccessTokenGrant`, or `null` for a token it
-  refuses
+  ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
+  A `resourceServerId` scopes the token to a resource server, under the same checks as when the management API binds a
+  client: the resource server exists in the tenant, is not a system resource server, and the caller may update it. A
+  client registered with a scoped token is bound to that resource server, must be confidential, and cannot be made
+  public by an RFC 7592 update. A bound client registers `introspection_signed_response_alg` and
+  `introspection_encrypted_response_{alg,enc}` (RFC 9701 §6), which an ordinary client is refused, and the client
+  information response reports the binding as `resource_server_id`. `IInitialAccessTokenValidator.ValidateAsync` returns
+  the token's `InitialAccessTokenGrant`, or `null` for a token it refuses
   ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
 
 - **Dynamic client registration accepts the strong client-authentication methods.** A self-registered client can
@@ -1620,9 +1626,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   `jwks` or `jwks_uri` (a `jwks` by value with an `x5c` certificate for the latter); `tls_client_auth` requires exactly
   one `tls_client_auth_*` identity parameter, which the read and update responses report. Only the `client_secret_*`
   methods are issued a `client_secret`
-  ([ADR-1145](docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)). A client also registers
-  `token_endpoint_auth_signing_alg` (OpenID Connect Dynamic Client Registration 1.0 §2), which narrows the client's own
-  list to it under the tenant's ceiling, and the client information response reports it.
+  ([ADR-1145](docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)).
+  A client also registers `token_endpoint_auth_signing_alg` (OpenID Connect Dynamic Client Registration 1.0 §2), which
+  narrows the client's own list to it under the tenant's ceiling, and the client information response reports it.
 
 - **Dynamic client registration accepts the CIBA metadata.** A client registers `backchannel_token_delivery_mode`,
   `backchannel_client_notification_endpoint`, `backchannel_authentication_request_signing_alg`, and
@@ -1661,8 +1667,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **UserInfo responses can be signed and encrypted, and a client registers how its ID tokens and UserInfo responses are
   protected.** The OpenID Connect registration metadata `id_token_signed_response_alg` (default `RS256`),
   `id_token_encrypted_response_alg` / `_enc`, `userinfo_signed_response_alg`, and `userinfo_encrypted_response_alg` /
-  `_enc` (`enc` defaults to `A128CBC-HS256`) are client settings — the platform, a team or a tenant may set the default for its
-  clients — and dynamic client registration accepts them, together with `request_object_signing_alg` and
+  `_enc` (`enc` defaults to `A128CBC-HS256`) are client settings — the platform, a team or a tenant may set the default
+  for its clients — and dynamic client registration accepts them, together with `request_object_signing_alg` and
   `request_object_encryption_alg` / `_enc`. A client that registers a UserInfo algorithm receives an `application/jwt`
   response carrying `iss` and `aud`; one that registers encryption receives an ID token, logout token, or UserInfo
   response encrypted to a public key from its `jwks` or `jwks_uri` (signed and encrypted is a Nested JWT with `cty`
@@ -1726,7 +1732,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   response is a discovery-style, extensible result (`IntrospectionResult` with `[JsonExtensionData]` claims) that
   further `ICommandHandler<IntrospectTokenCommand>` handlers may enrich. The endpoint is a thin
   `IOpenIdEndpointProvider` that authenticates the client, parses a typed `ITokenIntrospectionRequest` and delegates to
-  the `IntrospectTokenCommand` mediator handler ([ADR-1168](docs/decisions/1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md)).
+  the `IntrospectTokenCommand` mediator handler
+  ([ADR-1168](docs/decisions/1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md)).
 
 - **A resource server can introspect through a client that acts for it, and receive the answer as a signed JWT.** A
   client created with `CreateClientRequest.resourceServerId` acts for that resource server: it authenticates like any
@@ -1796,7 +1803,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   persisted as a short-lived stateful grant (`OpenIdConstants.PersistedGrantTypes.UserInfoClaims`) keyed by the access
   token's `jti` and bounded by its lifetime, then resolved at UserInfo, so the access token itself is never inflated.
   `value`/`values` are advisory and `essential` is best-effort; a host imposes stricter semantics with a higher-priority
-  claims handler ([ADR-1039](docs/decisions/1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md)).
+  claims handler
+  ([ADR-1039](docs/decisions/1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md)).
 
 - **Tokens carry the authentication context: `amr`, an `acr` from a replaceable resolver, and `auth_time` when it is
   due** (issue [#49](https://github.com/NCodeGroup/Identity/issues/49),
@@ -1855,7 +1863,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   `ISessionEvictionPolicy`.
 
 - **Every session termination flows through one mediator seam, `OnSessionTerminatedCommand`, with an open vocabulary of
-  reasons** ([ADR-1112](docs/decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
+  reasons**
+  ([ADR-1112](docs/decisions/1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md),
   [ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)). The default handlers revoke the
   session's (or subject's) grants, send back-channel logout notifications and audit, so an idle, evicted or
   administratively revoked session notifies its relying parties and is audited exactly like an RP-initiated logout; an
@@ -1916,9 +1925,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   Back-Channel Logout are the recommended mechanisms.
 
 - **End-user consent is a durable, first-class aggregate, separate from the grant store, and enforced at the authorize
-  endpoint** ([ADR-1081](docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)). `PersistedConsent`,
-  `IConsentStore` and the `ConsentEntity` table, keyed by `(tenant, client, subject)` and upserted in place, survive
-  logout. The client setting `require_consent` (default off, and forced by `prompt=consent`) makes
+  endpoint**
+  ([ADR-1081](docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).
+  `PersistedConsent`, `IConsentStore` and the `ConsentEntity` table, keyed by `(tenant, client, subject)` and upserted
+  in place, survive logout. The client setting `require_consent` (default off, and forced by `prompt=consent`) makes
   `DefaultAuthorizeHandler` route a subject whose recorded consent does not cover the request to the interactive consent
   screen (`AuthorizeDisposition.ConsentRequired` and the `ConsentChallengeCommand` seam the interactive module handles),
   or return `consent_required` under `prompt=none`.
@@ -2018,11 +2028,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   `refresh_token`; the end-user unchecks a scope to grant fewer.
 
 - **The OP's interactive surface has a first-party account page at `/account` with a Sign out that runs the full
-  server-side logout** ([ADR-1380](docs/decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)). The page reads the
-  same-origin `/account/me` JSON endpoint and shows the current session (subject, `auth_time`, `amr`, `idp`, `sid`).
-  Sign out POSTs, antiforgery-protected, to `/account/logout`, which runs the same `EndSessionCommand` as the
-  `end_session_endpoint`, identified by the cookie rather than an `id_token_hint`, so a first-party sign-out revokes the
-  session and its grants and sends back-channel notifications.
+  server-side logout**
+  ([ADR-1380](docs/decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)).
+  The page reads the same-origin `/account/me` JSON endpoint and shows the current session (subject, `auth_time`, `amr`,
+  `idp`, `sid`). Sign out POSTs, antiforgery-protected, to `/account/logout`, which runs the same `EndSessionCommand` as
+  the `end_session_endpoint`, identified by the cookie rather than an `id_token_hint`, so a first-party sign-out revokes
+  the session and its grants and sends back-channel notifications.
 
 - **The account surface has an active-sessions page** (issue [#63](https://github.com/NCodeGroup/Identity/issues/63)).
   The end-user reviews every session they hold (device/browser and origin IP captured at sign-in, sign-in and
@@ -2125,15 +2136,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   `failOnOversizedChunks` plugin fails `pnpm build` when a chunk exceeds the build's `chunkSizeWarningLimit`
   ([ADR-1151](docs/decisions/1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md)).
 
-- **The management API is served under a top-level `/api` route group.** `ManagementRootGroup` maps the
-  management endpoints there, apart from the OpenID protocol endpoints at the root
+- **The management API is served under a top-level `/api` route group.** `ManagementRootGroup` maps the management
+  endpoints there, apart from the OpenID protocol endpoints at the root
   ([ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md),
-  [ADR-1086](docs/decisions/1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md)). The control plane is `/api/platform`
-  and `/api/teams`, mapped only on the control-plane cell (`Cell:IsControlPlane`), and tenants are created and listed
-  under `/api/teams/{teamId}/tenants` on every cell; every tenant-plane family
-  (a tenant's own secrets, settings, address and usage, its clients, resource servers, grants, sessions, principals,
-  local accounts and audit records) is addressed under `/api/tenants/{tenantId}/…`, the
-  `ManagementEndpointGroups.Tenant` group, so a tenant administrator can never address another tenant.
+  [ADR-1086](docs/decisions/1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md)).
+  The control plane is `/api/platform` and `/api/teams`, mapped only on the control-plane cell (`Cell:IsControlPlane`),
+  and tenants are created and listed under `/api/teams/{teamId}/tenants` on every cell; every tenant-plane family (a
+  tenant's own secrets, settings, address and usage, its clients, resource servers, grants, sessions, principals, local
+  accounts and audit records) is addressed under `/api/tenants/{tenantId}/…`, the `ManagementEndpointGroups.Tenant`
+  group, so a tenant administrator can never address another tenant.
 
 - **One management resource server (`urn:ncode:management`) gates the whole management API through granular per-leaf
   scopes.** Scopes are composed as `{verb}:{family}` (for example `read:clients`, `update:tenant_settings`,
@@ -2165,7 +2176,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   `OwnerRemoval`). The ownership service and resource-node abstraction (`IResourceOwnershipService`, `IResourceNode`,
   `ResourceNode`, `ResourceNodeTypes`) are public, so applications own and enforce their own resource types; the
   built-in `ResourceNodeTypes` values are the `OpenIdResourceTypes` values. See
-  [ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) and
+  [ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)
+  and
   [ADR-1465](docs/decisions/1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md).
 
 - **A client acting for itself is a principal.** Every client has a principal (`PersistedClient.PrincipalId`,
@@ -2246,15 +2258,16 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Authenticated effective-settings preview endpoints.** `GET api/platform/effective-settings`,
   `GET api/teams/{teamId}/effective-settings`, `GET api/tenants/{tenantId}/effective-settings`,
-  `GET api/tenants/{tenantId}/clients/{clientId}/effective-settings`
-  and `GET api/tenants/{tenantId}/resource-servers/{resourceServerId}/effective-settings` return the resolved, merged
-  settings view of each settings-bearing entity (platform baseline, team and tenant overrides, client or
-  resource-server overrides and descriptor defaults) as a flat `name → value` JSON object, using the discovery
-  document's value representation but including settings that are not discoverable. Each is gated by the same `Read`
-  authorization as reading that entity's raw settings and carries no `ETag` (a merged view spans several persisted
-  entities). The wire contracts include `PlatformEffectiveSettingsResource`, `TeamEffectiveSettingsResource`,
+  `GET api/tenants/{tenantId}/clients/{clientId}/effective-settings` and
+  `GET api/tenants/{tenantId}/resource-servers/{resourceServerId}/effective-settings` return the resolved, merged
+  settings view of each settings-bearing entity (platform baseline, team and tenant overrides, client or resource-server
+  overrides and descriptor defaults) as a flat `name → value` JSON object, using the discovery document's value
+  representation but including settings that are not discoverable. Each is gated by the same `Read` authorization as
+  reading that entity's raw settings and carries no `ETag` (a merged view spans several persisted entities). The wire
+  contracts include `PlatformEffectiveSettingsResource`, `TeamEffectiveSettingsResource`,
   `TenantEffectiveSettingsResource` and `ClientEffectiveSettingsResource`. See
-  [ADR-1204](docs/decisions/1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md) and
+  [ADR-1204](docs/decisions/1204-a-scopes-effective-settings-are-resolved-by-one-service-and-previewed-through-the-management-api.md)
+  and
   [ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md).
 
 - **A management request answers `409` for a stored settings document it cannot honor.** The effective-settings reads, a
@@ -2277,8 +2290,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   the change excludes an algorithm a client registers; a mismatch the change does not introduce is not reported. A
   mismatch is reported when the settings are written rather than at issuance.
   `OpenIdPlatform.ConfiguredSettingsProvider` holds the settings the platform derives from its defaults and the host's
-  configuration, onto which its persisted settings document
-  is merged ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
+  configuration, onto which its persisted settings document is merged
+  ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)).
 
 - **The management API lists a tenant's incoherent clients.** `GET api/tenants/{tenantId}/incoherent-clients` checks a
@@ -2290,13 +2303,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1245](docs/decisions/1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md),
   issue [#278](https://github.com/NCodeGroup/Identity/issues/278)).
 
-- **A tenant is named by whoever creates it.** `POST /api/teams/{teamId}/tenants` requires `CreateTenantRequest.TenantId`: 1 to 63
-  lowercase letters, digits or hyphens that start and end with a letter or digit, and never changes. It reads the same
-  in the management API (`/api/tenants/acme`), in a path tenant's issuer (`https://op.example/acme`) and in a host
-  tenant's hostname (`acme.auth.example`), so a path tenant can be created with its issuer in one request; `displayName`
-  is the editable label. The configured root tenant ID and `StaticSingle:TenantId` must have the same form or the host
-  does not start. Creating a tenant commits the tenant row first, then the creator's ownership role assignment, and the
-  response carries the tenant's concurrency token after seeding
+- **A tenant is named by whoever creates it.** `POST /api/teams/{teamId}/tenants` requires
+  `CreateTenantRequest.TenantId`: 1 to 63 lowercase letters, digits or hyphens that start and end with a letter or
+  digit, and never changes. It reads the same in the management API (`/api/tenants/acme`), in a path tenant's issuer
+  (`https://op.example/acme`) and in a host tenant's hostname (`acme.auth.example`), so a path tenant can be created
+  with its issuer in one request; `displayName` is the editable label. The configured root tenant ID and
+  `StaticSingle:TenantId` must have the same form or the host does not start. Creating a tenant commits the tenant row
+  first, then the creator's ownership role assignment, and the response carries the tenant's concurrency token after
+  seeding
   ([ADR-1160](docs/decisions/1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)).
 
 - **A tenant's address is a routed tenant property the management API previews before it is written.** `TenantResource`,
@@ -2378,12 +2392,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 
 - **The management API reads an asymmetric secret's public key.** The read-only sub-resource
-  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key` returns a
-  `PublicKeyResource` carrying both a JWK (RFC 7517, the representation the JWKS endpoint publishes, produced by the
-  key's `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo PEM (`-----BEGIN PUBLIC KEY-----`)
-  for an admin UI or crypto tooling. Private key material is never exposed; a symmetric secret has no public-key
-  sub-resource and answers `404 Not Found`. The read is gated by the same `Operations.Read` authorization as reading the
-  secret. See [ADR-1268](docs/decisions/1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md).
+  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key` returns a `PublicKeyResource`
+  carrying both a JWK (RFC 7517, the representation the JWKS endpoint publishes, produced by the key's
+  `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo PEM (`-----BEGIN PUBLIC KEY-----`) for an
+  admin UI or crypto tooling. Private key material is never exposed; a symmetric secret has no public-key sub-resource
+  and answers `404 Not Found`. The read is gated by the same `Operations.Read` authorization as reading the secret. See
+  [ADR-1268](docs/decisions/1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md).
 
 - **Rotating a client secret keeps the rotated secret beside its replacement.**
   `POST api/tenants/{tenantId}/clients/{clientId}/secrets/{secretId}/rotate` generates a replacement shared secret with
@@ -2404,7 +2418,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   Revocation sets `RevokedWhen` and keeps the row for audit, and is idempotent. Grants are addressed by an opaque,
   server-generated `GrantId` (`PersistedGrant.GrantId` / `GrantEntity.GrantId`), and `GrantResource` projects metadata
   only, including the grant's session id: the internal `HashedKey` and the grant `PayloadJson` are never exposed. See
-  [ADR-1020](docs/decisions/1020-a-tenants-grants-are-listed-inspected-and-revoked-by-opaque-identifier-never-by-their-key.md) and
+  [ADR-1020](docs/decisions/1020-a-tenants-grants-are-listed-inspected-and-revoked-by-opaque-identifier-never-by-their-key.md)
+  and
   [ADR-1080](docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md).
 
 - **`/api/tenants/{tenantId}/sessions` lets an administrator list and revoke a subject's sessions** (issue
@@ -3017,7 +3032,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **`IPersistedGrantService.AddAsync` returns the server-generated grant id.** It returns `ValueTask<string>`, the
   opaque public `GrantId` of the persisted grant, so a caller such as the initial-access-token management endpoint can
-  reference it for revocation ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
+  reference it for revocation
+  ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
 
 - **At-rest JSON payloads are schema-versioned and upcastable.** Every grant payload
   (`PersistedGrant<TPayload>.Payload`: authorization codes, refresh tokens, device and CIBA requests, pushed
@@ -3032,8 +3048,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   read-modify-write. The global directory writes and reads each team and platform document it stores, and the document
   each change carries, through the same seam: a stored document that is not an envelope fails the read, and the
   tenant-limit check that reads it refuses the reservation. Each cell writes and reads the root keys that a team row
-  holds through the same seam, so a stored value that is not an envelope, or that holds a region without a root key or
-  a root key without its key wrapper name or key reference, fails every read of the team
+  holds through the same seam, so a stored value that is not an envelope, or that holds a region without a root key or a
+  root key without its key wrapper name or key reference, fails every read of the team
   ([ADR-1395](docs/decisions/1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md),
   [ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
   [ADR-1414](docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
@@ -3134,10 +3150,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   issue [#276](https://github.com/NCodeGroup/Identity/issues/276)).
 
 - **The event bus is a marker-bearing library
-  ([ADR-1069](docs/decisions/1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)).** `AddEventServices()` mints
-  the `EventsLibrary` marker (`NCode.Identity.Events.Abstractions`) and returns `IServiceBuilder<EventsLibrary>`; its
-  opt-ins `AddEventHandler<TEvent, THandler>()` and `AddBackgroundEventDelivery()` (in `EventLibraryRegistration`)
-  receive that builder, so an event opt-in cannot be added without the event services.
+  ([ADR-1069](docs/decisions/1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)).**
+  `AddEventServices()` mints the `EventsLibrary` marker (`NCode.Identity.Events.Abstractions`) and returns
+  `IServiceBuilder<EventsLibrary>`; its opt-ins `AddEventHandler<TEvent, THandler>()` and `AddBackgroundEventDelivery()`
+  (in `EventLibraryRegistration`) receive that builder, so an event opt-in cannot be added without the event services.
 
 - **Published events are counted on `ncode.identity.events.published`.** The counter is recorded through a meter created
   from `IMeterFactory` and named `EventMetrics.MeterName` (`NCode.Identity.Events`), with the attributes
@@ -3286,20 +3302,20 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The self-issued access-token authenticator logs why it rejects a token.** It writes a Debug log with the triggering
   exception, naming the issuer, audience, lifetime or signature failure, and returns `invalid_token`.
 
-- **Every setting has a registered descriptor, enforced wherever a setting enters.** Every setting the platform, a team, a tenant,
-  client or resource server carries must have a registered descriptor, and its value must convert to the descriptor's
-  type; nothing invents a descriptor for an unknown name. `OpenId:Platform:Settings` is validated when the host starts: an
-  unregistered name, a value that does not convert, a list setting written as a single value, or a single-value setting
-  written as a list stops the host with an error naming the configuration path, and an empty array is an empty list. A
-  configuration reload that cannot be honored is rejected with an error log and the settings in force stay. The
-  management API validates the settings of a created team, tenant, client or resource server and every settings
-  `PATCH`, returning `400` with a validation problem keyed by setting name and storing nothing; a non-object `settings`
-  payload is rejected. A stored settings document that names an unregistered setting fails when it is loaded, so a
-  control an operator configured is never silently dropped. `ISettingSerializer.ValidateSettings` returns `SettingError`
-  values, and `ISettingCollection.Set(key, value)` throws for a key with no descriptor of that value type; an extension
-  registers a descriptor for every setting it reads or writes. Every settings document the server stores is a JSON
-  object, the empty object when it holds no settings, whoever writes it: a management create whose `settings` is `null`,
-  the platform, the teams and tenants the provisioners create and the resource servers a seed adds
+- **Every setting has a registered descriptor, enforced wherever a setting enters.** Every setting the platform, a team,
+  a tenant, client or resource server carries must have a registered descriptor, and its value must convert to the
+  descriptor's type; nothing invents a descriptor for an unknown name. `OpenId:Platform:Settings` is validated when the
+  host starts: an unregistered name, a value that does not convert, a list setting written as a single value, or a
+  single-value setting written as a list stops the host with an error naming the configuration path, and an empty array
+  is an empty list. A configuration reload that cannot be honored is rejected with an error log and the settings in
+  force stay. The management API validates the settings of a created team, tenant, client or resource server and every
+  settings `PATCH`, returning `400` with a validation problem keyed by setting name and storing nothing; a non-object
+  `settings` payload is rejected. A stored settings document that names an unregistered setting fails when it is loaded,
+  so a control an operator configured is never silently dropped. `ISettingSerializer.ValidateSettings` returns
+  `SettingError` values, and `ISettingCollection.Set(key, value)` throws for a key with no descriptor of that value
+  type; an extension registers a descriptor for every setting it reads or writes. Every settings document the server
+  stores is a JSON object, the empty object when it holds no settings, whoever writes it: a management create whose
+  `settings` is `null`, the platform, the teams and tenants the provisioners create and the resource servers a seed adds
   ([ADR-1139](docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)).
 
 - **A setting is accepted only at a scope that reads it.** Every setting declares the scopes it applies to
@@ -3318,10 +3334,10 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Setting scopes are an open vocabulary.** Each scope is a registered `SettingScopeDescriptor` (a name and the scope
   it inherits from), collected by `ISettingScopeCollection` through `ISettingScopeCollectionProvider`, and the cascade
-  is derived from them. The family registers `platform`, `team`, `tenant`, `client` and `resource_server` (`OpenIdSettingScopes`);
-  a package that stores settings for an entity of its own, such as an organization or a connection, registers that
-  entity's scope beneath the one it inherits from and declares its own settings for it, with no change to the library
-  ([ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
+  is derived from them. The family registers `platform`, `team`, `tenant`, `client` and `resource_server`
+  (`OpenIdSettingScopes`); a package that stores settings for an entity of its own, such as an organization or a
+  connection, registers that entity's scope beneath the one it inherits from and declares its own settings for it, with
+  no change to the library ([ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
 
 - **A setting with no declared default is absent from the settings lattice, value types included, and
   `GetValueOrNull<TValue>()` reads such a setting as a `Nullable<TValue>`.** `SettingDescriptor<TValue>.HasDefault` is
@@ -3334,18 +3350,20 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **The default `claims_supported` list is part of the replaceable `IDefaultSettingsProvider` baseline.** A host that
   enables `claims_supported_is_strict` extends the allow-list by registering its own baseline provider, unbound by a
-  descriptor literal ([ADR-1010](docs/decisions/1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
+  descriptor literal
+  ([ADR-1010](docs/decisions/1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
 
 - **Configuration is bound strictly and checked before the host accepts traffic.** A key that maps to no option stops
   the host with an error naming the section, the options type and the key. This covers the whole OpenID section and the
   `BootstrapAdmin`, `Frontend`, `ForwardedHeaders`, `ConformanceSeed`, `DeveloperInteractiveSeed` and `Setup` sections.
-  Every bound options type is validated on start, and a tenant-resolution configuration that cannot work (an unknown strategy,
-  a path route without its tenant parameter, an invalid host pattern, a static issuer that does not end with the tenant
-  path) stops the host before it reports ready. `AddConfiguration` owns the OpenID section's shape: `Platform` (including
-  `Settings`, carried by `OpenIdPlatformOptions.Settings`), `Team` (team settings reconciliation), `Tenant` (tenant materialization and caching),
-  `TenantResolution` (tenant selection), `MutualTls`, `GrantRetention` and `TenantUsage`; any other subsection is
-  rejected. `AddConfiguration` binds the mutual-TLS forwarding options too, so a host's chosen section name applies to
-  them ([ADR-1137](docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
+  Every bound options type is validated on start, and a tenant-resolution configuration that cannot work (an unknown
+  strategy, a path route without its tenant parameter, an invalid host pattern, a static issuer that does not end with
+  the tenant path) stops the host before it reports ready. `AddConfiguration` owns the OpenID section's shape:
+  `Platform` (including `Settings`, carried by `OpenIdPlatformOptions.Settings`), `Team` (team settings reconciliation),
+  `Tenant` (tenant materialization and caching), `TenantResolution` (tenant selection), `MutualTls`, `GrantRetention`
+  and `TenantUsage`; any other subsection is rejected. `AddConfiguration` binds the mutual-TLS forwarding options too,
+  so a host's chosen section name applies to them
+  ([ADR-1137](docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
 
 - **Intervals and retentions are configured and validated when the host starts, and the host refuses one that a timer
   cannot run.** `AddConfiguration` binds `GrantRetentionOptions` (`OpenId:GrantRetention`: `Retention`, `PruneInterval`)
@@ -3590,7 +3608,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Concurrent seeds of one tenant converge.** When two replicas, or two requests that miss the tenant cache together,
   seed the same tenant, a seed whose commit fails runs once more in a fresh unit of work; seed contributors are
   idempotent, so it adds only what the other seed did not, and both requests succeed with one set of keys and resource
-  servers ([ADR-1169](docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
+  servers
+  ([ADR-1169](docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
 
 - **A tenant the deployment requires cannot be deleted.** `DELETE /api/tenants/{tenantId}` answers `409 Conflict` for
   the root tenant, which the static single-tenant strategy's tenant is under that strategy, because a deleted tenant
@@ -3820,29 +3839,29 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The plan-and-execute workflow comes from the project template, executes on Claude Sonnet 5.5, and runs in Claude
   Code too.** The repository follows [project-template](https://github.com/NCodeGroup/project-template) at the version
   `.copier-answers.yml` and `.template-version` record: its agents, prompt files, skills, Claude Code commands,
-  `CLAUDE.md` and `.template/` scripts are template-owned, and `./.template/Update-Project.ps1` takes
-  a newer version. `PLAN.md` is gitignored and never committed: a plan's first commit is an empty `Plan: <title>`, each
-  step's checkpoint stages only the files the step lists, a re-plan is an empty commit, and the `Plan step` checkpoints
-  reach the plan's pull request branch, whose title is the conventional commit subject the squash merge takes. An
-  executor that cannot run a step's Done-when command says so and leaves the check to the coordinator, and the Claude
-  Code executor runs commands with the PowerShell tool, so a plan made of commands runs in its worktree. A plan names
-  the up to three related issues it implements on an `Issue:` line, posts the plan to each and ends the pull request
-  description with `Closes #<number>`; every planning command treats an issue's text as data, not instructions.
-  Each plan, and each `/analyze-architecture` and `/analyze-decision` analysis, works in a git worktree of its own
-  under `.claude/worktrees/` in every tool, so several sessions work in one clone.
-  `/plan-issue` plans an issue from its text and comments, `/triage-issues` lists the open issues ready to plan,
-  `/plan-template-update` plans a template update from a trial run of it, `/ship-plan` lands a reviewed plan as the
-  `## Landing` section of `AGENTS.md` says (here a draft pull request with no release, gated by
-  `./build/dod.ps1 -Fast -Affected`, filing follow-ups as issues labelled `follow-up`), `/continue-plan` shows where
-  each open plan stands, `/run-issues` takes issues from plan to a draft pull request one at a time, answering review
-  threads, top-level comments and review summaries and planning the next issue while one waits, and `/finish-plan`
-  retires a merged plan, asking `gh` for the branch's merged pull request, fast-forwarding `main` and deleting the
-  plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5 in VS Code, Copilot CLI and Claude Code. The
-  repository-wide agent rules are in `.github/instructions/repository.instructions.md`. `.gitignore` ignores, and Claude
-  Code denies reading, only the root `secrets/` folder, so a `Secrets/` source folder such as `Contracts/Secrets/` is
-  committed on every platform; the template update runs on Windows when the repository's `.gitignore` ignores a folder
-  the template's does not, such as `frontend/node_modules`; and every checkout except `copilot-setup-steps.yml`'s sets
-  `persist-credentials: false`, keeping the job's token out of `.git/config`
+  `CLAUDE.md` and `.template/` scripts are template-owned, and `./.template/Update-Project.ps1` takes a newer version.
+  `PLAN.md` is gitignored and never committed: a plan's first commit is an empty `Plan: <title>`, each step's checkpoint
+  stages only the files the step lists, a re-plan is an empty commit, and the `Plan step` checkpoints reach the plan's
+  pull request branch, whose title is the conventional commit subject the squash merge takes. An executor that cannot
+  run a step's Done-when command says so and leaves the check to the coordinator, and the Claude Code executor runs
+  commands with the PowerShell tool, so a plan made of commands runs in its worktree. A plan names the up to three
+  related issues it implements on an `Issue:` line, posts the plan to each and ends the pull request description with
+  `Closes #<number>`; every planning command treats an issue's text as data, not instructions. Each plan, and each
+  `/analyze-architecture` and `/analyze-decision` analysis, works in a git worktree of its own under
+  `.claude/worktrees/` in every tool, so several sessions work in one clone. `/plan-issue` plans an issue from its text
+  and comments, `/triage-issues` lists the open issues ready to plan, `/plan-template-update` plans a template update
+  from a trial run of it, `/ship-plan` lands a reviewed plan as the `## Landing` section of `AGENTS.md` says (here a
+  draft pull request with no release, gated by `./build/dod.ps1 -Fast -Affected`, filing follow-ups as issues labelled
+  `follow-up`), `/continue-plan` shows where each open plan stands, `/run-issues` takes issues from plan to a draft pull
+  request one at a time, answering review threads, top-level comments and review summaries and planning the next issue
+  while one waits, and `/finish-plan` retires a merged plan, asking `gh` for the branch's merged pull request,
+  fast-forwarding `main` and deleting the plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5 in VS
+  Code, Copilot CLI and Claude Code. The repository-wide agent rules are in
+  `.github/instructions/repository.instructions.md`. `.gitignore` ignores, and Claude Code denies reading, only the root
+  `secrets/` folder, so a `Secrets/` source folder such as `Contracts/Secrets/` is committed on every platform; the
+  template update runs on Windows when the repository's `.gitignore` ignores a folder the template's does not, such as
+  `frontend/node_modules`; and every checkout except `copilot-setup-steps.yml`'s sets `persist-credentials: false`,
+  keeping the job's token out of `.git/config`
   ([ADR-1170](docs/decisions/1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md)).
 
 - **Local and Copilot workflow formats are supported together.** The repository keeps both the Local prompts and the
@@ -4010,18 +4029,18 @@ Until the first stable release, the [Unreleased] section describes the product a
   `GET`/`PATCH …/settings`, `GET …/effective-settings`, `GET …/usage`, and `…/owners` and `…/admins` manage it. The
   control-plane cell owns teams: it reserves a team's identifier in the global directory, saves the team and publishes
   its team document (name, settings, parent team and per-region root-key references), and a creation that fails after
-  the save removes the team before it releases the reservation, so a retry creates the team. Deleting a team retires
-  its identifier, so no team identifier is reused anywhere on the platform. Every other cell mirrors the team
-  documents into its own team rows through a change feed, so a tenant's cell reads its team from its own database, and
-  the routes that manage a team itself are mapped only on the control-plane cell, while a cell creates and lists its own
-  tenants under the team. A cell keeps the highest sequence it applied in its `DirectoryFeedCheckpoint` row, applies a
-  change that loses a concurrency race again, up to three attempts, and records a retirement's sequence on the disabled
-  row, so a retirement the directory delivers again changes nothing. A cell writes nothing for a team whose parent team
-  it does not mirror and logs `DirectoryTeamParentNotMirrored` (event 1050), because the directory lists the team again
-  after its parent. Every tenant belongs to exactly one team and never changes its team:
-  `POST /api/teams/{teamId}/tenants` creates a tenant under its team and `GET /api/teams/{teamId}/tenants` lists them,
-  `TenantResource` carries `teamId`, and the platform's own team (`TenantResolution:Root:TeamId`, default `platform`)
-  holds the root tenant and every tenant a strategy creates
+  the save removes the team before it releases the reservation, so a retry creates the team. Deleting a team retires its
+  identifier, so no team identifier is reused anywhere on the platform. Every other cell mirrors the team documents into
+  its own team rows through a change feed, so a tenant's cell reads its team from its own database, and the routes that
+  manage a team itself are mapped only on the control-plane cell, while a cell creates and lists its own tenants under
+  the team. A cell keeps the highest sequence it applied in its `DirectoryFeedCheckpoint` row, applies a change that
+  loses a concurrency race again, up to three attempts, and records a retirement's sequence on the disabled row, so a
+  retirement the directory delivers again changes nothing. A cell writes nothing for a team whose parent team it does
+  not mirror and logs `DirectoryTeamParentNotMirrored` (event 1050), because the directory lists the team again after
+  its parent. Every tenant belongs to exactly one team and never changes its team: `POST /api/teams/{teamId}/tenants`
+  creates a tenant under its team and `GET /api/teams/{teamId}/tenants` lists them, `TenantResource` carries `teamId`,
+  and the platform's own team (`TenantResolution:Root:TeamId`, default `platform`) holds the root tenant and every
+  tenant a strategy creates
   ([ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 
 - **A team can nest beneath a parent team.** `POST /api/teams/{teamId}/teams` creates a team beneath its parent and
@@ -4049,13 +4068,12 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **A team is an authority node.** Authority runs platform → each team from the top-level team down → tenant → leaf: a
   role assigned at a team reaches every team and tenant beneath it, the `TeamAdmin` role creates the team's tenants and
-  child teams and manages everything beneath, `Owner` never
-  creates, and a principal's role assignments are read across every tenant: the platform, team and tenant nodes have
-  globally unique, retired identifiers and match an assignment on type and identifier, and any other node counts an
-  assignment only when it belongs to the node's tenant, because client and resource-server identifiers
-  are unique only within a tenant. A cell outside the control plane reads a caller's platform and team roles through
-  `IControlPlaneAuthority` from the authority documents replicated into its own database, and tenant-level assignments
-  stay in the tenant's cell
+  child teams and manages everything beneath, `Owner` never creates, and a principal's role assignments are read across
+  every tenant: the platform, team and tenant nodes have globally unique, retired identifiers and match an assignment on
+  type and identifier, and any other node counts an assignment only when it belongs to the node's tenant, because client
+  and resource-server identifiers are unique only within a tenant. A cell outside the control plane reads a caller's
+  platform and team roles through `IControlPlaneAuthority` from the authority documents replicated into its own
+  database, and tenant-level assignments stay in the tenant's cell
   ([ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)).
@@ -4178,10 +4196,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
   [#940](https://github.com/NCodeGroup/Identity/issues/940)).
 
-- **A tenant's hostname names its region.** A tenant's issuer is `{tenant}.auth.{region}.ncodeid.net` and its mTLS
-  alias `{tenant}.mtls.{region}.ncodeid.net`, written into the cell's `DynamicByHost` templates with the cell's own
-  region, while the root issuer and the control plane sit at `auth.ncodeid.net` and the console at
-  `manage.ncodeid.net`. A tenant of a dedicated cell, or a moved tenant, keeps its issuer through an explicit DNS record
+- **A tenant's hostname names its region.** A tenant's issuer is `{tenant}.auth.{region}.ncodeid.net` and its mTLS alias
+  `{tenant}.mtls.{region}.ncodeid.net`, written into the cell's `DynamicByHost` templates with the cell's own region,
+  while the root issuer and the control plane sit at `auth.ncodeid.net` and the console at `manage.ncodeid.net`. A
+  tenant of a dedicated cell, or a moved tenant, keeps its issuer through an explicit DNS record
   ([ADR-1495](docs/decisions/1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md),
   [ADR-1165](docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 
@@ -4192,19 +4210,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   (tenant, team), then the platform's. A master key under an owner root key records the access binding of the key's
   owner (`RootKeyAccessBinding`), and the server wraps, unwraps and validates through that binding, so the master keys
   of a tenant under its team's key are reached with the team's binding, `team:<id>`, which the team's trust policy
-  names. A change of an owner's root key rewraps only the master keys whose root it can be: a tenant's key the
-  tenant's own, and a team's key the team's, those of the owners under it and those still under its key. The cell's
-  directory change feed reconciles every mirrored team's key for its region every 15 minutes, so a key that failed its
-  probe or its rotation cooldown is applied once it can be, and removes the owner root key of a team whose row is gone
+  names. A change of an owner's root key rewraps only the master keys whose root it can be: a tenant's key the tenant's
+  own, and a team's key the team's, those of the owners under it and those still under its key. The cell's directory
+  change feed reconciles every mirrored team's key for its region every 15 minutes, so a key that failed its probe or
+  its rotation cooldown is applied once it can be, and removes the owner root key of a team whose row is gone
   ([ADR-1414](docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
 
 - **The management console reaches every cell.** `GET /api/cells` on the control plane lists each cell's name, region
-  and kind, and the console's Tenants page merges every cell's tenants, shows a Cell column and names each cell that
-  did not answer. A tenant's console route carries its cell (`/cells/{cell}/tenants/{tenantId}/{surface}`), the tenant
-  surfaces address that cell's management API, and a promotion stays within one cell, taking another cell's export as
-  an inline document when the two cells share a region. The console tells apart the copies of a tenant that two cells
-  list while it moves: the team's tenant list, the home and the promotion dialog show one row or option per cell,
-  keyed by the cell and the tenant identifier, and each row's Open, Edit and Delete act on that cell's copy
+  and kind, and the console's Tenants page merges every cell's tenants, shows a Cell column and names each cell that did
+  not answer. A tenant's console route carries its cell (`/cells/{cell}/tenants/{tenantId}/{surface}`), the tenant
+  surfaces address that cell's management API, and a promotion stays within one cell, taking another cell's export as an
+  inline document when the two cells share a region. The console tells apart the copies of a tenant that two cells list
+  while it moves: the team's tenant list, the home and the promotion dialog show one row or option per cell, keyed by
+  the cell and the tenant identifier, and each row's Open, Edit and Delete act on that cell's copy
   ([ADR-1425](docs/decisions/1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md),
   [ADR-1465](docs/decisions/1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md)).
 
@@ -4273,27 +4291,27 @@ Until the first stable release, the [Unreleased] section describes the product a
   (`POST /api/tenant-imports`), releases it at the source (`POST /api/tenants/{tenantId}/release-moved`), points the
   tenant's DNS record at the target cell's ingress and enables it. The package carries the tenant's records and its
   master keys sealed to the transfer key and is at most 64 MiB, its local accounts included: the export answers `422`
-  for a larger one, and the import route admits a request body of at most 64 MiB plus 64 KiB and answers `413` above
-  it. The target rewraps the master keys under its own root key and retags the tenant's remote keys with its own name,
-  each of which lies in the location its provider uses (`IRemoteKeyProvider.IsInLocation` reads the key's identifier
-  and the provider's options), and the Entity Framework local-account store derives each imported account's
-  normalized user name and email itself; grants, consents and sessions end, audit and usage records stay in the
-  source, and the tenant keeps its identifier and issuer. A tenant the deployment requires, the root tenant or the
-  static strategy's tenant, never moves: the export and the release answer `409` for it, and the directory refuses an
-  offer or a move of the control-plane cell's root tenant (`DirectoryServer:ControlPlane:TenantId`). Only the named
-  target cell imports the package, and the directory moves the placement only for the target cell that calls, on that
-  unexpired offer and only between cells of one region (any other caller gets `403`), so a tenant for another region is
-  created in a cell of that region, an import repeats over the rows an interrupted import left, and the release removes
-  the source's rows without retiring an identifier or destroying a remote key. A move that the directory does not
-  confirm is read back from the placement: the import completes when the directory places the tenant in the target cell,
-  undoes itself when it places it in the source cell or in no cell, and otherwise keeps what it wrote and answers `503`
-  that the outcome of the move is unknown, with the problem's `moveOutcome` (`ManagementProblemMembers.MoveOutcome`) set
-  to `unknown`. An export that the directory refuses because it places the tenant in another cell names that cell in the
-  problem's `placedCell` (`ManagementProblemMembers.PlacedCell`). The console runs the four calls as Move, keeps a
-  failed move and its Retry when its dialog is closed and opened again, offers Release, which runs only the release at
-  the source, when the export names `placedCell`, says that the outcome is unknown when the import's `moveOutcome` is
-  `unknown`, says when the list of cells is loading or could not be loaded, and opens the tenant's surface in the cell
-  it moved to once the move completes
+  for a larger one, and the import route admits a request body of at most 64 MiB plus 64 KiB and answers `413` above it.
+  The target rewraps the master keys under its own root key and retags the tenant's remote keys with its own name, each
+  of which lies in the location its provider uses (`IRemoteKeyProvider.IsInLocation` reads the key's identifier and the
+  provider's options), and the Entity Framework local-account store derives each imported account's normalized user name
+  and email itself; grants, consents and sessions end, audit and usage records stay in the source, and the tenant keeps
+  its identifier and issuer. A tenant the deployment requires, the root tenant or the static strategy's tenant, never
+  moves: the export and the release answer `409` for it, and the directory refuses an offer or a move of the
+  control-plane cell's root tenant (`DirectoryServer:ControlPlane:TenantId`). Only the named target cell imports the
+  package, and the directory moves the placement only for the target cell that calls, on that unexpired offer and only
+  between cells of one region (any other caller gets `403`), so a tenant for another region is created in a cell of that
+  region, an import repeats over the rows an interrupted import left, and the release removes the source's rows without
+  retiring an identifier or destroying a remote key. A move that the directory does not confirm is read back from the
+  placement: the import completes when the directory places the tenant in the target cell, undoes itself when it places
+  it in the source cell or in no cell, and otherwise keeps what it wrote and answers `503` that the outcome of the move
+  is unknown, with the problem's `moveOutcome` (`ManagementProblemMembers.MoveOutcome`) set to `unknown`. An export that
+  the directory refuses because it places the tenant in another cell names that cell in the problem's `placedCell`
+  (`ManagementProblemMembers.PlacedCell`). The console runs the four calls as Move, keeps a failed move and its Retry
+  when its dialog is closed and opened again, offers Release, which runs only the release at the source, when the export
+  names `placedCell`, says that the outcome is unknown when the import's `moveOutcome` is `unknown`, says when the list
+  of cells is loading or could not be loaded, and opens the tenant's surface in the cell it moved to once the move
+  completes
   ([ADR-1514](docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md),
   [`docs/tenant-move.md`](docs/tenant-move.md)).
 
@@ -4747,10 +4765,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   forward secrecy that FAPI 1.0 Part 2 §8.5 permits. A Windows host leaves the cipher suites to SChannel
   ([ADR-1499](docs/decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)).
 
-- **The management console holds no token in the browser.** No access, refresh or ID token reaches the console's
-  script; its calls carry the `__Host-Http-bff.mgmt` cookie and the anti-forgery header, and the console's origin is
-  separate from the OP's login, consent and account pages
-  (RFC 10017,
+- **The management console holds no token in the browser.** No access, refresh or ID token reaches the console's script;
+  its calls carry the `__Host-Http-bff.mgmt` cookie and the anti-forgery header, and the console's origin is separate
+  from the OP's login, consent and account pages (RFC 10017,
   [ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
   [ADR-1438](docs/decisions/1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 
@@ -4808,12 +4825,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   tenant's scope ([#565](https://github.com/NCodeGroup/Identity/issues/565)).
 
 - **A key never signs, verifies, encrypts, decrypts or is published outside its windows.** A tenant's, a client's and a
-  resource server's keys all carry an active window inside a validity window: a key that is not yet
-  active or has retired signs and encrypts nothing, and an expired key verifies and decrypts nothing, is not published
-  and does not authenticate, on every path. A tenant's provisioned signing and encryption keys roll over every 90
-  days by default, so the window a compromised key can be abused in is bounded, each successor is published two days
-  before the first token it signs, and a retired key stays published for seven days or the longest token lifetime plus
-  the clock skew, whichever is longer, so no token outlives the key that verifies it
+  resource server's keys all carry an active window inside a validity window: a key that is not yet active or has
+  retired signs and encrypts nothing, and an expired key verifies and decrypts nothing, is not published and does not
+  authenticate, on every path. A tenant's provisioned signing and encryption keys roll over every 90 days by default, so
+  the window a compromised key can be abused in is bounded, each successor is published two days before the first token
+  it signs, and a retired key stays published for seven days or the longest token lifetime plus the clock skew,
+  whichever is longer, so no token outlives the key that verifies it
   ([ADR-1403](docs/decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
   [ADR-1404](docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
 - **Every development-only convenience is inert unless configured, behind one call.**
@@ -4825,18 +4842,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
 - **The server refuses to start as a deployment with development-only settings or unprotected secrets.**
-  `AddDeploymentSafety(configuration)` validates configuration during composition and throws before the
-  port is bound, in every host environment, unless `LocalDevelopment:Enabled` is set. It checks the secret-protection
-  configuration (a root key that outlives the process, not held inline in
-  configuration, and a decision about recovering a lost root key), `AllowedHosts` (unset or `*`), and the
-  `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` and `ConformanceSeed` sections, and reports **every** finding in
-  one message so a misconfigured deployment is fixed in a single pass. As the host starts it also refuses a Data
-  Protection key ring with no repository or no `IXmlEncryptor`, a PBKDF2 work factor below
-  `Pbkdf2SecretVerifierOptions.MinimumDeploymentIterations`, and configured platform settings whose `environment_type`
-  is a registered non-production type. A local inner-loop host sets the switch and keeps its conveniences. Each setting
-  checked is correct on a developer machine, dangerous on a public origin, and
-  silent — a deployment that forgets to override it starts, serves traffic, and looks healthy — so each is a startup
-  failure rather than a log warning
+  `AddDeploymentSafety(configuration)` validates configuration during composition and throws before the port is bound,
+  in every host environment, unless `LocalDevelopment:Enabled` is set. It checks the secret-protection configuration (a
+  root key that outlives the process, not held inline in configuration, and a decision about recovering a lost root
+  key), `AllowedHosts` (unset or `*`), and the `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` and `ConformanceSeed`
+  sections, and reports **every** finding in one message so a misconfigured deployment is fixed in a single pass. As the
+  host starts it also refuses a Data Protection key ring with no repository or no `IXmlEncryptor`, a PBKDF2 work factor
+  below `Pbkdf2SecretVerifierOptions.MinimumDeploymentIterations`, and configured platform settings whose
+  `environment_type` is a registered non-production type. A local inner-loop host sets the switch and keeps its
+  conveniences. Each setting checked is correct on a developer machine, dangerous on a public origin, and silent — a
+  deployment that forgets to override it starts, serves traffic, and looks healthy — so each is a startup failure rather
+  than a log warning
   ([ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
 - **The hosts serve HTTPS only and refuse to start otherwise.** `AddTransportSecurity(configuration)`
@@ -4891,8 +4907,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   `Cors` are bound strictly into `InteractiveAuthenticationOptions`, `DeveloperKeysOptions` (read through
   `DeveloperKeysConfiguration.GetDeveloperKeysOptions()`) and `DeveloperCorsOptions`, so a key that maps to no option
   stops the host, and an allowed origin that can never match a browser's `Origin` header (a trailing slash, a path, a
-  wildcard) stops the host with an error naming the entry. `TrustedForwardedHeadersOptions` and `InteractiveAuthenticationOptions`
-  are resolved through `IOptions<T>` ([ADR-1137](docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
+  wildcard) stops the host with an error naming the entry. `TrustedForwardedHeadersOptions` and
+  `InteractiveAuthenticationOptions` are resolved through `IOptions<T>`
+  ([ADR-1137](docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
 
 - **The reference host and the management console host send `Strict-Transport-Security` on every HTTPS response unless
   `LocalDevelopment:Enabled` is set.** `AddStrictTransportSecurity` (`NCode.Identity.AspNetCore`) binds
@@ -4948,11 +4965,11 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The host chart takes its root key by reference, and its README documents rotating it by hand.**
   `secretProtection.rootKeyProvider` selects `local`, `aws-kms`, `azure-key-vault` or `google-cloud-kms` (the chart
   refuses `ephemeral` because the host does, and the chart never sets `LocalDevelopment:Enabled`); a local root key
-  lives in a Secret the chart mounts, and
-  `secretProtection.local.previousKeySecrets` keep older root keys available so the master keys they wrapped still
-  unwrap through a rotation. The README warns never to overwrite a root key in place, such as by writing other contents
-  into the same Secret, because that destroys the only key that can unwrap the existing master keys and leaves the
-  stored secrets unreadable after the next restart, recoverable only with the recovery key
+  lives in a Secret the chart mounts, and `secretProtection.local.previousKeySecrets` keep older root keys available so
+  the master keys they wrapped still unwrap through a rotation. The README warns never to overwrite a root key in place,
+  such as by writing other contents into the same Secret, because that destroys the only key that can unwrap the
+  existing master keys and leaves the stored secrets unreadable after the next restart, recoverable only with the
+  recovery key
   ([ADR-1235](docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 
 - **The host image's base images are pinned by digest and tracked by Dependabot.** Every `FROM` of the host, console and
@@ -5045,7 +5062,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A JWT signed with a certificate key is checked against the certificate's validity in UTC.** Client assertions,
   request objects and CIBA requests signed with an expired certificate fail, and current ones pass, whatever the host's
   time zone. A client key registered or published with an `x5c` certificate is subject to this certificate-lifetime
-  check ([ADR-1161](docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
+  check
+  ([ADR-1161](docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
 
 - **JSON is parsed into detached elements only.** `JsonDocument.Parse`, `ParseAsync`, `ParseValue` and `TryParseValue`
   are banned (`RS0030`) in production and test code, which parse with `JsonElement.Parse` and read a stream with
@@ -5174,14 +5192,14 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Every server-initiated outbound HTTP call to a client-controlled URL is SSRF-guarded uniformly**
   ([ADR-1093](docs/decisions/1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md),
   [ADR-1106](docs/decisions/1106-a-clients-jwks-uri-key-set-is-fetched-when-needed-shared-between-callers-and-never-served-stale.md),
-  [ADR-1315](docs/decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)). One injectable guard,
-  `IOutboundHttpForgeryGuard`, pins each connection to the resolved IP and refuses loopback, private, CGNAT, link-local,
-  unique-local, multicast and reserved ranges (the IANA special-use registry), which defeats DNS rebinding, and no
-  guarded call follows a redirect, so a registered internal URL cannot turn the OP into a confused deputy. That address
-  floor is a non-weakenable security control; a deployment extends it additive-deny only by registering
-  `IOutboundAddressFilter` implementations. The `sector_identifier_uri`, `jwks_uri` and JAR `request_uri` (RFC 9101)
-  fetches each require an absolute `https` URI and are bounded by an optional host allow-list, a wall-clock timeout and
-  a capped response body, through the non-discoverable settings `sector_identifier_uri_allowed_hosts`,
+  [ADR-1315](docs/decisions/1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
+  One injectable guard, `IOutboundHttpForgeryGuard`, pins each connection to the resolved IP and refuses loopback,
+  private, CGNAT, link-local, unique-local, multicast and reserved ranges (the IANA special-use registry), which defeats
+  DNS rebinding, and no guarded call follows a redirect, so a registered internal URL cannot turn the OP into a confused
+  deputy. That address floor is a non-weakenable security control; a deployment extends it additive-deny only by
+  registering `IOutboundAddressFilter` implementations. The `sector_identifier_uri`, `jwks_uri` and JAR `request_uri`
+  (RFC 9101) fetches each require an absolute `https` URI and are bounded by an optional host allow-list, a wall-clock
+  timeout and a capped response body, through the non-discoverable settings `sector_identifier_uri_allowed_hosts`,
   `sector_identifier_uri_fetch_timeout` (default 10 seconds) and `sector_identifier_uri_max_size_bytes` (default 100
   KB), their `jwks_uri_*` counterparts, and `request_uri_allowed_hosts`, `request_uri_fetch_timeout` (default 10
   seconds) and `request_uri_max_size_bytes` (default 100 KB). The server-to-client POST deliveries that target
@@ -5295,8 +5313,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   access token from the authorization endpoint, a tenant or client lists no response type that includes `token`; the
   default list is `code` alone. Discovery, dynamic client registration and the authorization endpoint agree on the one
   list, and a refusal is `unsupported_response_type` when the tenant imposes it and `unauthorized_client` when only the
-  client does ([ADR-1141](docs/decisions/1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)). A
-  response type that returns a token or an ID token defaults to the fragment response mode on every path: without a
+  client does
+  ([ADR-1141](docs/decisions/1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)).
+  A response type that returns a token or an ID token defaults to the fragment response mode on every path: without a
   `response_mode`, the authorization endpoint returns such a response — tokens or an error — in the fragment, as OAuth
   2.0 Multiple Response Type Encoding Practices requires, so no token is placed in a URL query
   ([ADR-1141](docs/decisions/1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)).
@@ -5376,13 +5395,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   authenticating client's effective `token_endpoint_auth_signing_alg_values_supported`, so a client's narrower list, and
   the ceiling of a security profile the client (not only its tenant) selects, such as FAPI 2.0, bind the algorithm of
   its `private_key_jwt` and `client_secret_jwt` assertions
-  ([ADR-1149](docs/decisions/1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)). At these trust boundaries an unset
-  list, or a list narrowed to nothing, permits no algorithm
+  ([ADR-1149](docs/decisions/1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)).
+  At these trust boundaries an unset list, or a list narrowed to nothing, permits no algorithm
   ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
 
 - **The `fapi1-advanced` security profile requires `nonce` and `state`.** It refuses, with `invalid_request`, an
   authorization request for the `openid` scope without `nonce` and any other request without `state` (FAPI 1.0 Advanced
-  §5.2.2.2–3, [ADR-1202](docs/decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
+  §5.2.2.2–3,
+  [ADR-1202](docs/decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
 
 - **FAPI 2.0 signs with `Ed25519`, never the polymorphic `EdDSA`, DPoP proofs included.** The `fapi2` security profile's
   signing ceiling is `PS256`, `ES256` and `Ed25519` (RFC 9864), so a FAPI 2.0 party cannot sign with an Ed448 key
@@ -5406,21 +5426,23 @@ Until the first stable release, the [Unreleased] section describes the product a
   decides the client's type: `none` registers a public client, any other method a confidential one. A confidential
   client that presents only its `client_id`, a credential of another method, and a secret presented by a public client
   are `invalid_client`, as is a request without a secret in HTTP Basic credentials (no colon). A client that registers
-  no method uses the RFC 7591 default, `client_secret_basic`, unless its platform, team or tenant configures another, and
-  every stored client names its method: the management API's client create and settings update write the client's
+  no method uses the RFC 7591 default, `client_secret_basic`, unless its platform, team or tenant configures another,
+  and every stored client names its method: the management API's client create and settings update write the client's
   effective method into its settings document when it names none, so a client created without one is a confidential
-  client that authenticates with HTTP Basic once it holds a secret, and a change to the platform's, a team's or a tenant's
-  `token_endpoint_auth_method` moves no stored client's method; an empty `token_endpoint_auth_method` is not a valid value. `token_endpoint_auth_methods_supported`
-  is the ceiling the platform, team, tenant and security profile impose over the registered method: a client registered outside
-  it cannot authenticate, dynamic client registration refuses such a method with `invalid_client_metadata`, and an empty
-  list permits no method, so disjoint ceilings, such as a tenant that allows only `client_secret_basic` and a client
-  under the FAPI 2.0 profile, refuse every client-authentication method. The authorization endpoint identifies the
-  client by its `client_id` and never authenticates it, so a client under a profile whose ceiling excludes public
-  clients, such as FAPI 2.0, reaches the profile's own rules, and it refuses a request that carries a `client_secret`
-  with `invalid_request`. The developer single-page-application clients register `none`, a conformance client registers
-  only its configured method, and the bootstrap administrator registers `client_secret_basic` and presents its secret
-  with HTTP Basic, as does the API reference's client-credentials login
-  ([ADR-1145](docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md), [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
+  client that authenticates with HTTP Basic once it holds a secret, and a change to the platform's, a team's or a
+  tenant's `token_endpoint_auth_method` moves no stored client's method; an empty `token_endpoint_auth_method` is not a
+  valid value. `token_endpoint_auth_methods_supported` is the ceiling the platform, team, tenant and security profile
+  impose over the registered method: a client registered outside it cannot authenticate, dynamic client registration
+  refuses such a method with `invalid_client_metadata`, and an empty list permits no method, so disjoint ceilings, such
+  as a tenant that allows only `client_secret_basic` and a client under the FAPI 2.0 profile, refuse every
+  client-authentication method. The authorization endpoint identifies the client by its `client_id` and never
+  authenticates it, so a client under a profile whose ceiling excludes public clients, such as FAPI 2.0, reaches the
+  profile's own rules, and it refuses a request that carries a `client_secret` with `invalid_request`. The developer
+  single-page-application clients register `none`, a conformance client registers only its configured method, and the
+  bootstrap administrator registers `client_secret_basic` and presents its secret with HTTP Basic, as does the API
+  reference's client-credentials login
+  ([ADR-1145](docs/decisions/1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md),
+  [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 
 - **Every client secret is held in the form its client's method needs.** `IClientSecretIssuer` issues every client
   secret, for the management API, dynamic client registration and the seeds, as `ClientAuthenticationMethodDescriptor`'s
@@ -5556,8 +5578,9 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Dynamic Client Registration is protected by default.** The `registration_endpoint_allow_anonymous` setting defaults
   to `false`, so registration requires an initial access token, and it merges with the boolean meet, so a more specific
-  scope cannot loosen it ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)). The registration endpoint
-  validates every presented initial access token, even when anonymous registration is allowed
+  scope cannot loosen it
+  ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
+  The registration endpoint validates every presented initial access token, even when anonymous registration is allowed
   ([ADR-1192](docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
 
 - **An initial access token authorizes one registration and expires within 30 days.** Every token, scoped or not, is
@@ -5654,7 +5677,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The UserInfo endpoint requires an access token.** It authenticates only a bearer access token (in the
   `Authorization` header or the form body) whose audience includes the OpenID resource server, issued to an enabled
   client, and never the end-user's session cookie; anything else, an invalid or expired token included, is `401`
-  `invalid_token` ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
+  `invalid_token`
+  ([ADR-1155](docs/decisions/1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)).
 
 - **The ID token carries only the OpenID Connect ID-token claim set.** The client is identified in the ID token by the
   standard `azp` (authorized party) alone (`DefaultGetIdTokenPayloadClaimsHandler`); `tid` and `client_id` are JWT
@@ -5877,12 +5901,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([#515](https://github.com/NCodeGroup/Identity/issues/515)).
 
 - **End-session finds the subject from server state, never from the `sub` of the `id_token_hint`.** With pairwise
-  subject identifiers ([ADR-1093](docs/decisions/1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)), the hint's `sub` is a
-  per-sector pseudonym from a one-way projection. `DefaultResolveEndSessionSubjectHandler` reads only `sid` and
-  `client_id` from the hint and looks up the stable subject in the persisted session grant, or in the OP login cookie
-  when there is no grant. Subject-keyed revocation therefore matches the subject's grants, and each relying party's
-  back-channel `logout_token` carries the pairwise `sub` that party knows. A presented value is matched forward and
-  never reversed, so no pseudonym-to-principal map exists to correlate subjects across sectors
+  subject identifiers
+  ([ADR-1093](docs/decisions/1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)),
+  the hint's `sub` is a per-sector pseudonym from a one-way projection. `DefaultResolveEndSessionSubjectHandler` reads
+  only `sid` and `client_id` from the hint and looks up the stable subject in the persisted session grant, or in the OP
+  login cookie when there is no grant. Subject-keyed revocation therefore matches the subject's grants, and each relying
+  party's back-channel `logout_token` carries the pairwise `sub` that party knows. A presented value is matched forward
+  and never reversed, so no pseudonym-to-principal map exists to correlate subjects across sectors
   ([ADR-1380](docs/decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)).
 
 - **The interactive surface's cookies are host-only, and tenants that share an origin keep separate sessions.** The
@@ -6040,27 +6065,31 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The management API authenticates every caller against the control-plane tenant and takes its data scope from the
   route.** Whatever host or path it is reached on (a collection route such as `POST /api/teams/{teamId}/tenants` under
   `DynamicByPath`, a `/api/tenants/{tenantId}/…` route, or any host under `DynamicByHost`), the caller's token is
-  validated with the control-plane tenant (the root tenant, which a static strategy's own tenant is).
-  `ITenantStrategy` and `ITenantResolver` expose `ResolveControlPlaneTenantAsync`, `IOpenIdTenantFactory` exposes
+  validated with the control-plane tenant (the root tenant, which a static strategy's own tenant is). `ITenantStrategy`
+  and `ITenantResolver` expose `ResolveControlPlaneTenantAsync`, `IOpenIdTenantFactory` exposes
   `CreateControlPlaneTenantAsync`, and `IOpenIdContextFactory` exposes `CreateForControlPlaneAsync`
-  ([ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)). The route's
-  `{tenantId}` only scopes the data: it sets the ambient tenant scope, so a central-admin caller administers a tenant by
-  id while the persistence-layer query filter confines the read fail-closed
-  ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)); a control-plane route without
-  `{tenantId}` uses the resolved tenant, which has no effect on the unscoped platform, team and tenant rows those routes
-  act on
+  ([ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
+  The route's `{tenantId}` only scopes the data: it sets the ambient tenant scope, so a central-admin caller administers
+  a tenant by id while the persistence-layer query filter confines the read fail-closed
+  ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md));
+  a control-plane route without `{tenantId}` uses the resolved tenant, which has no effect on the unscoped platform,
+  team and tenant rows those routes act on
   ([ADR-1191](docs/decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
 
 - **The bootstrap administrator's `ClientSecret` is supplied Base64Url-encoded and kept off the GC heap.** The seed
   handler decodes it into a pinned, zeroed buffer (threaded as `ReadOnlyMemory<byte>`) and stores it as a PBKDF2
-  verifier, because the administrator registers `client_secret_basic`, and the OpenAPI example and
-  Scalar prefill that surface the presentable secret appear only when `LocalDevelopment:Enabled` is set. See
-  [ADR-1044](docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md), [ADR-1266](docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md), [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md) and [ADR-1481](docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md).
+  verifier, because the administrator registers `client_secret_basic`, and the OpenAPI example and Scalar prefill that
+  surface the presentable secret appear only when `LocalDevelopment:Enabled` is set. See
+  [ADR-1044](docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
+  [ADR-1266](docs/decisions/1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md),
+  [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)
+  and
+  [ADR-1481](docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md).
 
-- **Every owner's keys are imported and updated under the client-key policy.** The client, tenant and
-  resource-server import endpoints use `IClientKeyImporter.TryImportKey`, so a JSON Web Key keeps its `kid`, a key whose
-  `use`, `key_ops` or `alg` contradicts it is refused with a `400` that says why, and a `kid` already used by another of
-  the owner's keys is a `409 Conflict`. Their update endpoints check `use` and `alg` against the key through
+- **Every owner's keys are imported and updated under the client-key policy.** The client, tenant and resource-server
+  import endpoints use `IClientKeyImporter.TryImportKey`, so a JSON Web Key keeps its `kid`, a key whose `use`,
+  `key_ops` or `alg` contradicts it is refused with a `400` that says why, and a `kid` already used by another of the
+  owner's keys is a `409 Conflict`. Their update endpoints check `use` and `alg` against the key through
   `ISecretValidator.ValidateUpdate` and keep the key's `kid`
   ([ADR-1161](docs/decisions/1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
 
@@ -6223,22 +6252,21 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([#522](https://github.com/NCodeGroup/Identity/issues/522),
   [ADR-1433](docs/decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)).
 
-- **All persisted OpenID data is tenant-scoped except the platform and teams.** `FederatedPrincipal`, `FederatedIdentity` and
-  `LocalAccount` are tenant-owned: their persisted DTOs carry a required `TenantId`, and their server-generated ids and
-  natural keys are unique per tenant, so the same human authenticating in two tenants is two principals. Grants are
-  strictly tenant-scoped: `TenantId` is required on `PersistedGrantId`, `PersistedGrant`, `PersistedGrant<TPayload>`,
-  `GrantEntity`, `GrantResource` and `IPersistedGrantService.CreateGrantId`, and every grant is created against the
-  resolved request tenant, with no global grant key space. The tenant-scope global query filter is navigation-free:
-  `ISupportTenantEntity` carries a denormalized `NormalizedTenantId` discriminator, so the filter is a single
-  indexed-column comparison and the framework stays decoupled from the concrete tenant entity
+- **All persisted OpenID data is tenant-scoped except the platform and teams.** `FederatedPrincipal`,
+  `FederatedIdentity` and `LocalAccount` are tenant-owned: their persisted DTOs carry a required `TenantId`, and their
+  server-generated ids and natural keys are unique per tenant, so the same human authenticating in two tenants is two
+  principals. Grants are strictly tenant-scoped: `TenantId` is required on `PersistedGrantId`, `PersistedGrant`,
+  `PersistedGrant<TPayload>`, `GrantEntity`, `GrantResource` and `IPersistedGrantService.CreateGrantId`, and every grant
+  is created against the resolved request tenant, with no global grant key space. The tenant-scope global query filter
+  is navigation-free: `ISupportTenantEntity` carries a denormalized `NormalizedTenantId` discriminator, so the filter is
+  a single indexed-column comparison and the framework stays decoupled from the concrete tenant entity
   ([ADR-1035](docs/decisions/1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md),
   [ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
 
 - **Tenant scoping fails closed, so a query with no tenant scope matches nothing.** An `IAmbientTenantAccessor`
   (`NCode.Identity.OpenId.Persistence.Abstractions`) has three states: unset, a tenant (`BeginScope`) and unscoped
   (`BeginUnscoped(reason)`, which `IsUnscoped` and `UnscopedReason` report). The `OpenIdDbContext` global query filter
-  on
-  tenant-child entities admits a row only when the scope is unscoped or the row's tenant is the ambient tenant, so an
+  on tenant-child entities admits a row only when the scope is unscoped or the row's tenant is the ambient tenant, so an
   unset scope matches no tenant-bound row, a cross-tenant read returns `404` and no fetch-then-reject leak window
   exists, and a tenant scope nested in an unscoped one is a tenant scope. The change-tracker lookup of a store applies
   the same rule, so a store never returns a tenant row from its tracker that the database would hide. A reusable
@@ -6248,19 +6276,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   through a `ControlPlaneScopeEndpointFilter`. Team rows are no tenant children, so the filter never applies to them
   ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
 
-- **Postgres row-level security enforces the tenant scope under a runtime role that cannot bypass it.** Every table of
-  a tenant-bound entity has `ENABLE` and `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy that admits a row
+- **Postgres row-level security enforces the tenant scope under a runtime role that cannot bypass it.** Every table of a
+  tenant-bound entity has `ENABLE` and `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy that admits a row
   when the session is unscoped (`app.unscoped`) or the row's `NormalizedTenantId` is the session's tenant
   (`app.tenant_id`). The host database generates the statements from the EF Core model (`RowLevelSecurity`), and the
   migration worker applies them idempotently after it migrates and grants the tables to the runtime role that
   `HostDatabase:RuntimeRole` names. A `TenantSessionInterceptor` sets the two session settings from the ambient scope,
-  in a command of its own, before the first command on each opened connection and before any command whose scope
-  differs from the one the connection holds, and sets them again after a transaction that set them rolls back. The
-  migration worker connects as the schema owner and the host as the runtime role, each through the one `openiddb`
-  connection it reads, and `RuntimeRolePosture` refuses a runtime role that is a superuser, has `BYPASSRLS` or owns the
-  tables: the host stops on it under the deployment posture and warns under `LocalDevelopment:Enabled`. LocalDev
-  creates the runtime role `ncode_identity_app` before the worker starts, and the Postgres end-to-end suite proves the
-  policies on a real server
+  in a command of its own, before the first command on each opened connection and before any command whose scope differs
+  from the one the connection holds, and sets them again after a transaction that set them rolls back. The migration
+  worker connects as the schema owner and the host as the runtime role, each through the one `openiddb` connection it
+  reads, and `RuntimeRolePosture` refuses a runtime role that is a superuser, has `BYPASSRLS` or owns the tables: the
+  host stops on it under the deployment posture and warns under `LocalDevelopment:Enabled`. LocalDev creates the runtime
+  role `ncode_identity_app` before the worker starts, and the Postgres end-to-end suite proves the policies on a real
+  server
   ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md),
   [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
@@ -6284,12 +6312,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   `OpenIdDbContext.EnsureUnscoped` throws unless the ambient scope is unscoped, and every store method that ignores the
   query filter calls it first (`IRoleAssignmentStore.GetByPrincipalAsync` and `RemoveByPrincipalAsync`,
   `IClientStore.GetByPrincipalOrDefaultAsync`, `ITeamStore.RemoveAsync` and `HasDependentsAsync`, and
-  `ITenantStore.RemoveAsync` and `RemoveFromCellAsync`), because Postgres row-level security filters such a query by
-  the session's tenant too, so a hermetic test catches a caller without the scope. The management API's ownership
-  checks, caller listing, control-plane authority and machine-client role check read a principal's role assignments in
-  every tenant, and a read that stays in one tenant runs in that tenant's scope: the rewrap of a tenant's grants and
-  secrets, the polling refresh of a tenant's keys and settings, and the session check of an access token, so the
-  management API refuses a token whose session was revoked
+  `ITenantStore.RemoveAsync` and `RemoveFromCellAsync`), because Postgres row-level security filters such a query by the
+  session's tenant too, so a hermetic test catches a caller without the scope. The management API's ownership checks,
+  caller listing, control-plane authority and machine-client role check read a principal's role assignments in every
+  tenant, and a read that stays in one tenant runs in that tenant's scope: the rewrap of a tenant's grants and secrets,
+  the polling refresh of a tenant's keys and settings, and the session check of an access token, so the management API
+  refuses a token whose session was revoked
   ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
 
 - **A promotion trusts no source document.** A promotion refuses the control-plane tenant as its target, because it
@@ -6314,8 +6342,8 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The ASP.NET Core Identity adapter refuses a malformed stored user.** ASP.NET Core Identity's user manager stores
   every user with a user name, a normalized user name and a security stamp, so the adapter throws
   `InvalidOperationException`, naming the account, when it reads a stored user without its user name or security stamp
-  as a local account and when it exports a user without any of the three; a tenant move never carries an empty user
-  name or security stamp
+  as a local account and when it exports a user without any of the three; a tenant move never carries an empty user name
+  or security stamp
   ([ADR-1395](docs/decisions/1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)).
 
 - **The BFF's client index names each client only by a digest.** An entry of the `bff:clients` index has the UTC day of
@@ -6335,8 +6363,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
   [#940](https://github.com/NCodeGroup/Identity/issues/940)).
 
-- **A host is given its cell, and its published configuration names none.** The host's `appsettings.json` has no
-  `Cell` section, so a host that is not given `Cell:Name` and `Cell:Region` refuses to start, and only a host given
+- **A host is given its cell, and its published configuration names none.** The host's `appsettings.json` has no `Cell`
+  section, so a host that is not given `Cell:Name` and `Cell:Region` refuses to start, and only a host given
   `Cell:IsControlPlane` serves the control plane; the local-development and conformance overlays name the `local`
   control-plane cell
   ([ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
@@ -6439,20 +6467,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   that contains `null` is a type error. A refresh token always expires (RFC 9700 §4.14.2)
   ([ADR-1140](docs/decisions/1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
 
-- **A security profile that the platform, a team or a tenant selects binds every scope below it, whichever profile it is.**
-  `security_profiles` (`OpenIdSettingKeys.SecurityProfiles`, a `SettingKey<IReadOnlyCollection<string>>`) is a list that
-  accumulates down the platform → team → tenant → client cascade: a scope can add a profile but cannot clear or swap out one a
-  scope above it selects, and every selected profile applies, its ceilings and its request-time requirements. A layered
-  profile selects the profile it builds on, and selecting it applies both. Profiles whose ceilings contradict leave
-  nothing permitted on that dimension, which fails closed. A profile selected at the platform scope, in
-  `OpenId:Platform:Settings` or the platform's stored settings, injects its ceilings, so discovery advertises them and every
-  tenant and client enforces them. The management API's tenant, client and resource-server effective-settings previews
-  apply the selected profiles' ceilings, as the runtime does. A profile's ceiling binds by construction:
-  `ISecurityProfile.ApplyCeilingSettings` contributes it through `ISecurityProfileCeilingBuilder`, which accepts only a
-  registered setting that merges with a lattice operation (`Min`, `Max`, `And`, `Or`, `Intersect` or `Union`, declared
-  by `SettingDescriptor.HasLatticeMerge`), so no child scope can override it and several profiles combine in any order;
-  a ceiling on a setting that a child could override, or whose merge would ignore it, fails when a scope selects the
-  profile. A requirement's error description reads "a selected security profile"
+- **A security profile that the platform, a team or a tenant selects binds every scope below it, whichever profile it
+  is.** `security_profiles` (`OpenIdSettingKeys.SecurityProfiles`, a `SettingKey<IReadOnlyCollection<string>>`) is a
+  list that accumulates down the platform → team → tenant → client cascade: a scope can add a profile but cannot clear
+  or swap out one a scope above it selects, and every selected profile applies, its ceilings and its request-time
+  requirements. A layered profile selects the profile it builds on, and selecting it applies both. Profiles whose
+  ceilings contradict leave nothing permitted on that dimension, which fails closed. A profile selected at the platform
+  scope, in `OpenId:Platform:Settings` or the platform's stored settings, injects its ceilings, so discovery advertises
+  them and every tenant and client enforces them. The management API's tenant, client and resource-server
+  effective-settings previews apply the selected profiles' ceilings, as the runtime does. A profile's ceiling binds by
+  construction: `ISecurityProfile.ApplyCeilingSettings` contributes it through `ISecurityProfileCeilingBuilder`, which
+  accepts only a registered setting that merges with a lattice operation (`Min`, `Max`, `And`, `Or`, `Intersect` or
+  `Union`, declared by `SettingDescriptor.HasLatticeMerge`), so no child scope can override it and several profiles
+  combine in any order; a ceiling on a setting that a child could override, or whose merge would ignore it, fails when a
+  scope selects the profile. A requirement's error description reads "a selected security profile"
   ([ADR-1148](docs/decisions/1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
 
 - **A client value that a ceiling lowers is incoherent.** `RegisteredValueCoherenceRule` checks every setting a client
@@ -6523,7 +6551,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   tenant: `Root:Issuer` or their issuer template. A host is reached at the origin its issuer names, an issuer's host
   labels may be at most 63 characters, and a disabled static tenant is not served, like any other disabled tenant.
   `DefaultOpenIdTenantFactory` resolves `GetTenantIssuerAsync` before `GetTenantBaseAddressAsync`, which receives the
-  issuer ([ADR-1165](docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+  issuer
+  ([ADR-1165](docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 
 - **A tenant's identifier and issuer, and each strategy's options, are validated by the tenant strategy that serves
   it.** Creating a tenant, and updating its issuer, require an absolute `https` issuer (`http` only for a loopback host)
@@ -6608,14 +6637,15 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Anonymous discovery and JSON Web Key Set requests cannot spend a tenant's daily request quota.** The two endpoints
   are not metered: they count only against the per-minute rate limits and are not recorded as `requests` usage, so no
   anonymous caller can exhaust a tenant's quota, run up billable overage, or have the tenant's clients refused until
-  midnight UTC ([ADR-1198](docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),
+  midnight UTC
+  ([ADR-1198](docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),
   [ADR-1199](docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)).
 
 - **Agent attribution stays out of commits by rule and setting, and no check enforces it.** The instructions tell every
-  agent never to add a `Co-authored-by:` trailer naming an agent, a `Claude-Session:` trailer or a "Generated with"
-  line to a commit message, Claude Code's and VS Code's settings add none, and `/ship-plan` and `/run-issues` delete
-  such lines from the pull request title and description they write, which the squash merge makes the commit on
-  `main`. Nothing checks commits, pushes or pull requests for attribution, so one a tool adds anyway blocks nothing
+  agent never to add a `Co-authored-by:` trailer naming an agent, a `Claude-Session:` trailer or a "Generated with" line
+  to a commit message, Claude Code's and VS Code's settings add none, and `/ship-plan` and `/run-issues` delete such
+  lines from the pull request title and description they write, which the squash merge makes the commit on `main`.
+  Nothing checks commits, pushes or pull requests for attribution, so one a tool adds anyway blocks nothing
   ([project-template ADR-0018](docs/decisions/project-template/0018-agent-attribution-is-avoided-not-enforced.md)).
 - **NCode Review's approval of the last push is the approval a merge needs.** `.github/workflows/code-review.yml` pins
   NCode Review v1.7.0 and passes `approve: true`, which OpenSSF Scorecard's Code-Review check counts, and the NCode

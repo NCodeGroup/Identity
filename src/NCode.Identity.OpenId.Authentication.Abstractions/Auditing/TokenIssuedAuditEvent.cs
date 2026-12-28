@@ -10,8 +10,8 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// An audit event raised when a security token is issued. It carries the token's non-sensitive
-/// metadata only; the token value itself is never present on the event.
+/// An audit event raised when a security token is issued. It carries the token's non-sensitive metadata only; the token
+/// value itself is never present on the event.
 /// </summary>
 [PublicAPI]
 public sealed record TokenIssuedAuditEvent
@@ -26,8 +26,7 @@ public sealed record TokenIssuedAuditEvent
     public override string EventCategory => AuditEventCategories.Token;
 
     /// <summary>
-    /// Gets the type of the issued token (for example an access token, ID token, refresh token, or
-    /// authorization code).
+    /// Gets the type of the issued token (for example an access token, ID token, refresh token, or authorization code).
     /// </summary>
     public required string TokenType { get; init; }
 

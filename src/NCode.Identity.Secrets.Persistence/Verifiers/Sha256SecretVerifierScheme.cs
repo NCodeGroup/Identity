@@ -11,9 +11,9 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.Secrets.Persistence.Verifiers;
 
 /// <summary>
-/// Provides the <see cref="SecretVerifierSchemes.Sha256"/> scheme, <c>$ncode-sha256$&lt;digest&gt;</c> with the
-/// SHA-256 digest of the secret base64url-encoded. It verifies a secret the server generated with at least 256 bits of
-/// entropy, which no search can guess, so it adds no work factor.
+/// Provides the <see cref="SecretVerifierSchemes.Sha256"/> scheme, <c>$ncode-sha256$&lt;digest&gt;</c> with the SHA-256
+/// digest of the secret base64url-encoded. It verifies a secret the server generated with at least 256 bits of entropy,
+/// which no search can guess, so it adds no work factor.
 /// </summary>
 // See ADR-1391.
 internal sealed class Sha256SecretVerifierScheme : ISecretVerifierScheme

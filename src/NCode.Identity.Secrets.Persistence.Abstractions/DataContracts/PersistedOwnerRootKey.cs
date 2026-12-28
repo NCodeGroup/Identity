@@ -85,14 +85,14 @@ public sealed class PersistedOwnerRootKey : ISupportConcurrencyToken
     public required DateTimeOffset StateChangedWhen { get; set; }
 
     /// <summary>
-    /// Gets or sets the <see cref="DateTimeOffset"/> of the last successful probe of the root key, or <c>null</c>
-    /// when none has succeeded.
+    /// Gets or sets the <see cref="DateTimeOffset"/> of the last successful probe of the root key, or <c>null</c> when
+    /// none has succeeded.
     /// </summary>
     public DateTimeOffset? ValidatedWhen { get; set; }
 
     /// <summary>
-    /// Gets or sets the <see cref="DateTimeOffset"/> of the last failed probe or failed completion, or <c>null</c>
-    /// when none has failed.
+    /// Gets or sets the <see cref="DateTimeOffset"/> of the last failed probe or failed completion, or <c>null</c> when
+    /// none has failed.
     /// </summary>
     public DateTimeOffset? FailedWhen { get; set; }
 

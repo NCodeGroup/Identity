@@ -15,8 +15,8 @@ export type TokenStepProps = {
   /** A human-readable error to show above the field, or `undefined` when none. */
   readonly errorMessage?: string | undefined;
   /**
-   * Called with the trimmed token when the operator continues. It answers the error message to show when the token
-   * is not accepted, or `undefined` when the wizard moves on.
+   * Called with the trimmed token when the operator continues. It answers the error message to show when the token is
+   * not accepted, or `undefined` when the wizard moves on.
    */
   readonly onContinue: (token: string) => Promise<string | undefined>;
 };

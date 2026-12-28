@@ -71,8 +71,8 @@ public static class InteractiveAuthenticationDefaults
     public const string ApplicationsPath = "/account/applications";
 
     /// <summary>
-    /// The request path of the JSON endpoint that returns the end-user's authorized applications (each with its
-    /// granted scopes) for the authorized-applications page.
+    /// The request path of the JSON endpoint that returns the end-user's authorized applications (each with its granted
+    /// scopes) for the authorized-applications page.
     /// </summary>
     public const string ApplicationsListPath = "/account/applications/list";
 

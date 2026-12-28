@@ -6,7 +6,8 @@ using NCode.Identity.Registration.AspNetCore;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Jwks;
 
 /// <summary>
-/// Provides extension methods to configure services and handlers for the OpenId <c>JSON Web Key Set (JWKS)</c> endpoint.
+/// Provides extension methods to configure services and handlers for the OpenId <c>JSON Web Key Set (JWKS)</c>
+/// endpoint.
 /// </summary>
 internal static class DefaultRegistration
 {

@@ -1,7 +1,7 @@
 /**
- * Runner orchestration (UI-free, unit-tested). Fetches the provider's discovery metadata, then runs every
- * probe-runner probe against it under a single run-wide timeout. Discovery fetch and the probe `fetch` are injected
- * so the orchestration is testable without a network.
+ * Runner orchestration (UI-free, unit-tested). Fetches the provider's discovery metadata, then runs every probe-runner
+ * probe against it under a single run-wide timeout. Discovery fetch and the probe `fetch` are injected so the
+ * orchestration is testable without a network.
  */
 
 import {

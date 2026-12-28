@@ -16,7 +16,8 @@ using static NCode.Identity.Settings.SettingMerge;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Provides the default implementation for a data source collection of <see cref="SettingDescriptor"/> instances supported by this library.
+/// Provides the default implementation for a data source collection of <see cref="SettingDescriptor"/> instances
+/// supported by this library.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -58,8 +59,8 @@ internal class DefaultSettingDescriptorDataSource(
     private static ImmutableArray<string> ClientsAndResourceServers { get; } =
     [OpenIdSettingScopes.Client, OpenIdSettingScopes.ResourceServer];
 
-    // RFC 8628 §6.1: eight characters from the 20-character default alphabet give about 34.5 bits of entropy, the
-    // floor that keeps a user_code impractical to guess under rate limiting; the ceiling keeps it typeable.
+    // RFC 8628 §6.1: eight characters from the 20-character default alphabet give about 34.5 bits of entropy, the floor
+    // that keeps a user_code impractical to guess under rate limiting; the ceiling keeps it typeable.
     private const int MinUserCodeLength = 8;
     private const int MaxUserCodeLength = 32;
 
@@ -82,8 +83,8 @@ internal class DefaultSettingDescriptorDataSource(
     {
         get
         {
-            // subject_claim_types: ordered claim types that identify the end-user subject (default sub, then nameidentifier). (ADR-1053)
-            // Override (Replace): a child fully replaces the parent value.
+            // subject_claim_types: ordered claim types that identify the end-user subject (default sub, then
+            // nameidentifier). (ADR-1053) Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.SubjectClaimTypes,
@@ -95,8 +96,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // federated_identity_join_claim: claim used to auto-link a federated identity to an existing principal (default "email"). (ADR-1035)
-            // Override (Replace): a child fully replaces the parent value.
+            // federated_identity_join_claim: claim used to auto-link a federated identity to an existing principal
+            // (default "email"). (ADR-1035) Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.FederatedIdentityJoinClaim,
@@ -108,8 +109,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // federated_identity_verified_claim: boolean claim proving the join claim is verified (default "email_verified"). (ADR-1035)
-            // Override (Replace): a child fully replaces the parent value.
+            // federated_identity_verified_claim: boolean claim proving the join claim is verified (default
+            // "email_verified"). (ADR-1035) Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.FederatedIdentityVerifiedClaim,
@@ -121,8 +122,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // federated_identity_require_verified: require the join claim be verified before auto-linking (default true). (ADR-1035)
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // federated_identity_require_verified: require the join claim be verified before auto-linking (default
+            // true). (ADR-1035) Floor (Or): once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.FederatedIdentityRequireVerified,
@@ -133,8 +134,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // federated_identity_explicit_only: only link federated identities that were explicitly provisioned (default false). (ADR-1035)
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // federated_identity_explicit_only: only link federated identities that were explicitly provisioned
+            // (default false). (ADR-1035) Floor (Or): once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.FederatedIdentityExplicitOnly,
@@ -161,9 +162,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // access_token_encryption_alg_values_supported: permitted "alg" values for access-token encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
-            // Scopes: the client's and every targeted resource server's lists combine at issuance (ADR-1158).
+            // access_token_encryption_alg_values_supported: permitted "alg" values for access-token encryption. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Scopes: the client's and
+            // every targeted resource server's lists combine at issuance (ADR-1158).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.AccessTokenEncryptionAlgValuesSupported,
@@ -174,9 +175,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // access_token_encryption_enc_values_supported: permitted "enc" values for access-token encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
-            // Scopes: the client's and every targeted resource server's lists combine at issuance (ADR-1158).
+            // access_token_encryption_enc_values_supported: permitted "enc" values for access-token encryption. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Scopes: the client's and
+            // every targeted resource server's lists combine at issuance (ADR-1158).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.AccessTokenEncryptionEncValuesSupported,
@@ -187,9 +188,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // access_token_encryption_required: whether issued access tokens must be encrypted (default false).
-            // Floor (Or): once a parent requires it, a child cannot un-require it. Scopes: the client's and every
-            // targeted resource server's requirements combine at issuance (ADR-1158).
+            // access_token_encryption_required: whether issued access tokens must be encrypted (default false). Floor
+            // (Or): once a parent requires it, a child cannot un-require it. Scopes: the client's and every targeted
+            // resource server's requirements combine at issuance (ADR-1158).
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.AccessTokenEncryptionRequired,
@@ -200,9 +201,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // access_token_lifetime: validity window for issued access tokens (default 5 minutes).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
-            // Scopes: the client's and every targeted resource server's lifetimes combine at issuance (ADR-1158).
+            // access_token_lifetime: validity window for issued access tokens (default 5 minutes). Ceiling (Min): a
+            // child may only shorten it; raise the platform value to allow longer. Scopes: the client's and every
+            // targeted resource server's lifetimes combine at issuance (ADR-1158).
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.AccessTokenLifetime,
@@ -229,9 +230,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // access_token_signing_alg_values_supported: permitted "alg" values for access-token signing.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
-            // Scopes: the client's and every targeted resource server's lists combine at issuance (ADR-1158).
+            // access_token_signing_alg_values_supported: permitted "alg" values for access-token signing. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Scopes: the client's and
+            // every targeted resource server's lists combine at issuance (ADR-1158).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.AccessTokenSigningAlgValuesSupported,
@@ -243,8 +244,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // access_token_type: 'typ' JOSE header media type for issued JWT access tokens (RFC 9068 §2.1 mandates
-            // 'at+jwt', which enables the explicit-typing / token-substitution defense of RFC 8725 §3.11).
-            // Override (Replace): a child fully replaces the parent value.
+            // 'at+jwt', which enables the explicit-typing / token-substitution defense of RFC 8725 §3.11). Override
+            // (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.AccessTokenType,
@@ -256,8 +257,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // acr_values_supported: Authentication Context Class Reference values the server honors.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // acr_values_supported: Authentication Context Class Reference values the server honors. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
             var acrValuesSupportedItemRule = OpenIdSettingRules.Token();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -296,9 +297,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // allow_loopback_redirect: whether a registered loopback IP redirect URI (http://127.0.0.1 or http://[::1])
-            // may be requested with any port (RFC 8252 §7.3). Every other part of a redirect URI must equal a registered
-            // one exactly. Default true; fapi1-advanced turns it off (ADR-1203).
-            // Ceiling (And): once a parent forbids it, a child cannot re-allow it.
+            // may be requested with any port (RFC 8252 §7.3). Every other part of a redirect URI must equal a
+            // registered one exactly. Default true; fapi1-advanced turns it off (ADR-1203). Ceiling (And): once a
+            // parent forbids it, a child cannot re-allow it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.AllowLoopbackRedirect,
@@ -310,8 +311,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // allowed_connections: the connections a client may sign end users in through, by name; unset permits every
-            // enabled connection. (ADR-1535)
-            // Ceiling (Intersect): a child narrows the parent's set; a set (or narrowed-to-empty) list denies all others (fail-closed).
+            // enabled connection. (ADR-1535) Ceiling (Intersect): a child narrows the parent's set; a set (or
+            // narrowed-to-empty) list denies all others (fail-closed).
             var connectionNameRule = SettingRules.Must<string>(
                 "a connection name",
                 ConnectionNameRules.IsValid
@@ -342,8 +343,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // local_account_identifier: what a local account of the connection is identified by: an email, a user name
-            // or at least one of them (default "email_or_user_name"). (ADR-1535)
-            // Override (Replace): a child fully replaces the parent value.
+            // or at least one of them (default "email_or_user_name"). (ADR-1535) Override (Replace): a child fully
+            // replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.LocalAccountIdentifier,
@@ -359,40 +360,40 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // authorization_authenticate_scheme: ASP.NET Core auth scheme used to authenticate the end-user (default application cookie).
-            // Override (Replace): a child fully replaces the parent value.
+            // authorization_authenticate_scheme: ASP.NET Core auth scheme used to authenticate the end-user (default
+            // application cookie). Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.AuthorizationAuthenticateScheme,
                 AppliesTo = Clients,
                 Rule = SettingRules.NonEmpty(),
 
-                // we are compatible with Microsoft.AspNetCore.Identity
-                // do not use the "Identity.External" scheme as it is only for external identity providers
+                // we are compatible with Microsoft.AspNetCore.Identity do not use the "Identity.External" scheme as it
+                // is only for external identity providers
                 Default = IdentityConstants.ApplicationScheme,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
             };
 
-            // authorization_challenge_scheme: ASP.NET Core auth scheme used to challenge the end-user to log in (default application cookie).
-            // Override (Replace): a child fully replaces the parent value.
+            // authorization_challenge_scheme: ASP.NET Core auth scheme used to challenge the end-user to log in
+            // (default application cookie). Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.AuthorizationChallengeScheme,
                 AppliesTo = Clients,
                 Rule = SettingRules.NonEmpty(),
 
-                // we are compatible with Microsoft.AspNetCore.Identity
-                // do not use the "Identity.External" scheme as it is only for external identity providers
+                // we are compatible with Microsoft.AspNetCore.Identity do not use the "Identity.External" scheme as it
+                // is only for external identity providers
                 Default = IdentityConstants.ApplicationScheme,
 
                 IsDiscoverable = IsNonStdDiscoverable,
                 OnMerge = Replace,
             };
 
-            // authorization_code_lifetime: validity window for issued authorization codes (default 5 minutes).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // authorization_code_lifetime: validity window for issued authorization codes (default 5 minutes). Ceiling
+            // (Min): a child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.AuthorizationCodeLifetime,
@@ -405,8 +406,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // authorization_response_iss_parameter_supported: advertises that the OP returns the iss parameter in
-            // authorization responses (RFC 9207). The behavior is always emitted; this flag advertises it. Default true.
-            // Floor (Or): once a parent advertises it, a child cannot un-advertise it.
+            // authorization responses (RFC 9207). The behavior is always emitted; this flag advertises it. Default
+            // true. Floor (Or): once a parent advertises it, a child cannot un-advertise it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.AuthorizationResponseIssParameterSupported,
@@ -417,8 +418,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // claims_locales_supported: BCP47 locales for which the server can return localized claim values.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // claims_locales_supported: BCP47 locales for which the server can return localized claim values. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
             var claimsLocalesSupportedItemRule = OpenIdSettingRules.Token();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -430,8 +431,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // claims_parameter_supported: whether the OIDC "claims" request parameter is honored (default true; ADR-1039).
-            // Ceiling (And): once a parent disables it, a child cannot re-enable it.
+            // claims_parameter_supported: whether the OIDC "claims" request parameter is honored (default true;
+            // ADR-1039). Ceiling (And): once a parent disables it, a child cannot re-enable it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.ClaimsParameterSupported,
@@ -442,8 +443,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = And,
             };
 
-            // claims_supported: claim names the OP may return (advertised in discovery; default supplied by the baseline provider).
-            // Override (Replace). Enforced as an allow-list only when claims_supported_is_strict is true.
+            // claims_supported: claim names the OP may return (advertised in discovery; default supplied by the
+            // baseline provider). Override (Replace). Enforced as an allow-list only when claims_supported_is_strict is
+            // true.
             var claimsSupportedItemRule = OpenIdSettingRules.Token();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -467,8 +469,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // claim_types_supported: OIDC claim types the server can emit (default "normal"; aggregated/distributed are not implemented).
-            // Ceiling (Intersect): advisory discovery only (no runtime consumer); reflects a fixed capability.
+            // claim_types_supported: OIDC claim types the server can emit (default "normal"; aggregated/distributed are
+            // not implemented). Ceiling (Intersect): advisory discovery only (no runtime consumer); reflects a fixed
+            // capability.
             var claimTypesSupportedItemRule = OpenIdSettingRules.ClaimType();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -482,8 +485,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // client_assertion_max_lifetime: longest lifetime accepted for a private_key_jwt / client_secret_jwt
-            // assertion, from its earliest 'iat'/'nbf' to its 'exp' (RFC 7523 §3; default 5 minutes, ADR-1187).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // assertion, from its earliest 'iat'/'nbf' to its 'exp' (RFC 7523 §3; default 5 minutes, ADR-1187). Ceiling
+            // (Min): a child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.ClientAssertionMaxLifetime,
@@ -495,8 +498,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // clock_skew: allowed leeway when validating token time claims (default 5 minutes).
-            // Ceiling (Min): a child may only reduce the tolerance; raise the platform value to allow more.
+            // clock_skew: allowed leeway when validating token time claims (default 5 minutes). Ceiling (Min): a child
+            // may only reduce the tolerance; raise the platform value to allow more.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.ClockSkew,
@@ -508,8 +511,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // continue_authorization_lifetime: validity window for a paused ("continue") authorization flow (default 15 minutes).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // continue_authorization_lifetime: validity window for a paused ("continue") authorization flow (default 15
+            // minutes). Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.ContinueAuthorizationLifetime,
@@ -521,8 +524,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // device_code_lifetime: validity window for a pending device authorization request (default 10 minutes; RFC 8628).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // device_code_lifetime: validity window for a pending device authorization request (default 10 minutes; RFC
+            // 8628). Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.DeviceCodeLifetime,
@@ -534,8 +537,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // device_code_polling_interval: minimum interval the device must wait between token-endpoint polls (default 5 seconds; RFC 8628).
-            // Floor (Max): a child may only lengthen it (poll more slowly); it cannot poll faster than a parent allows.
+            // device_code_polling_interval: minimum interval the device must wait between token-endpoint polls (default
+            // 5 seconds; RFC 8628). Floor (Max): a child may only lengthen it (poll more slowly); it cannot poll faster
+            // than a parent allows.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.DeviceCodePollingInterval,
@@ -547,8 +551,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Max,
             };
 
-            // user_code_length: number of characters in a generated device user_code (default 8; RFC 8628).
-            // Floor (Max): a child may only lengthen it (stronger); it cannot shorten below a parent's value.
+            // user_code_length: number of characters in a generated device user_code (default 8; RFC 8628). Floor
+            // (Max): a child may only lengthen it (stronger); it cannot shorten below a parent's value.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.UserCodeLength,
@@ -560,8 +564,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Max,
             };
 
-            // backchannel_token_delivery_mode: per-client CIBA delivery mode (poll/ping/push; default poll).
-            // Override (Replace): a child fully replaces the parent value.
+            // backchannel_token_delivery_mode: per-client CIBA delivery mode (poll/ping/push; default poll). Override
+            // (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.BackchannelTokenDeliveryMode,
@@ -573,9 +577,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // client_notification_endpoint: per-client CIBA endpoint the OP POSTs ping/push notifications to. CIBA
-            // Core §4 requires an https URL; empty (the default) means the client registered none, which a ping or
-            // push client is rejected for. Override (Replace): each client specifies its own endpoint. Bound to the
+            // client_notification_endpoint: per-client CIBA endpoint the OP POSTs ping/push notifications to. CIBA Core
+            // §4 requires an https URL; empty (the default) means the client registered none, which a ping or push
+            // client is rejected for. Override (Replace): each client specifies its own endpoint. Bound to the
             // environment: promotion never copies it.
             var clientNotificationEndpointValueRule = OpenIdSettingRules.HttpsUri();
             yield return new SettingDescriptor<string>
@@ -590,8 +594,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // backchannel_token_delivery_modes_supported: CIBA delivery modes the server supports.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // backchannel_token_delivery_modes_supported: CIBA delivery modes the server supports. Ceiling (Intersect):
+            // a child narrows the parent's set; unset = unrestricted (ADR-1010).
             var backchannelTokenDeliveryModesSupportedItemRule =
                 OpenIdSettingRules.BackchannelTokenDeliveryMode();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
@@ -604,9 +608,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // backchannel_user_code_parameter_supported: whether the server supports the CIBA user_code parameter (default false);
-            // a client's registered backchannel_user_code_parameter is stored here, at the client's scope.
-            // Ceiling (And): once a parent disables it, a child cannot re-enable it.
+            // backchannel_user_code_parameter_supported: whether the server supports the CIBA user_code parameter
+            // (default false); a client's registered backchannel_user_code_parameter is stored here, at the client's
+            // scope. Ceiling (And): once a parent disables it, a child cannot re-enable it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.BackchannelUserCodeParameterSupported,
@@ -617,10 +621,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = And,
             };
 
-            // backchannel_authentication_request_signing_alg_values_supported: permitted "alg" values for a signed CIBA request object.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). CIBA Core §7.1.1
-            // requires an asymmetric signature (and defines no encrypted request), so the domain excludes symmetric
-            // algorithms; enforced against the requesting client's effective settings (ADR-1155).
+            // backchannel_authentication_request_signing_alg_values_supported: permitted "alg" values for a signed CIBA
+            // request object. Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // CIBA Core §7.1.1 requires an asymmetric signature (and defines no encrypted request), so the domain
+            // excludes symmetric algorithms; enforced against the requesting client's effective settings (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.BackchannelAuthenticationRequestSigningAlgValuesSupported,
@@ -631,8 +635,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // ciba_request_lifetime: validity window for a pending CIBA request (default 10 minutes).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // ciba_request_lifetime: validity window for a pending CIBA request (default 10 minutes). Ceiling (Min): a
+            // child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.CibaRequestLifetime,
@@ -644,8 +648,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // ciba_polling_interval: minimum interval the client must wait between token-endpoint polls (default 5 seconds).
-            // Floor (Max): a child may only lengthen it (poll more slowly); it cannot poll faster than a parent allows.
+            // ciba_polling_interval: minimum interval the client must wait between token-endpoint polls (default 5
+            // seconds). Floor (Max): a child may only lengthen it (poll more slowly); it cannot poll faster than a
+            // parent allows.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.CibaPollingInterval,
@@ -657,8 +662,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Max,
             };
 
-            // display_values_supported: OIDC "display" parameter values the server supports.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // display_values_supported: OIDC "display" parameter values the server supports. Ceiling (Intersect): a
+            // child narrows the parent's set; unset = unrestricted (ADR-1010).
             var displayValuesSupportedItemRule = OpenIdSettingRules.DisplayValue();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -671,8 +676,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // grant_types_enabled: grants the host adds to the baseline grant_types_supported without restating it; a
-            // configured grant_types_supported stays the whole list (ADR-1044). Platform scope, not advertised.
-            // Floor (Union): the enabled grants accumulate.
+            // configured grant_types_supported stays the whole list (ADR-1044). Platform scope, not advertised. Floor
+            // (Union): the enabled grants accumulate.
             var grantTypesEnabledItemRule = OpenIdSettingRules.GrantType();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -686,7 +691,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // grant_types_supported: OAuth grant types the server permits (default supplied by the baseline provider).
-            // Ceiling (Intersect): a child narrows the parent's set; capability is enforced by grant handlers (ADR-1010/1026).
+            // Ceiling (Intersect): a child narrows the parent's set; capability is enforced by grant handlers
+            // (ADR-1010/1026).
             var grantTypesSupportedItemRule = OpenIdSettingRules.GrantType();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -698,9 +704,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // id_token_encrypted_response_alg: the key-management "alg" the client registers for encrypting its ID tokens
-            // to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); absent = ID tokens are not encrypted.
-            // Override (Replace): a child fully replaces the parent value. The effective
+            // id_token_encrypted_response_alg: the key-management "alg" the client registers for encrypting its ID
+            // tokens to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); absent = ID tokens are not
+            // encrypted. Override (Replace): a child fully replaces the parent value. The effective
             // id_token_encryption_alg_values_supported must permit it (ADR-1155).
             yield return new SettingDescriptor<string>
             {
@@ -712,10 +718,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // id_token_encrypted_response_enc: the content-encryption "enc" of the client's encrypted ID tokens
-            // (OpenID Connect Dynamic Client Registration 1.0 §2: A128CBC-HS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // id_token_encryption_enc_values_supported must permit it (ADR-1155).
+            // id_token_encrypted_response_enc: the content-encryption "enc" of the client's encrypted ID tokens (OpenID
+            // Connect Dynamic Client Registration 1.0 §2: A128CBC-HS256 unless registered). Override (Replace): a child
+            // fully replaces the parent value. The effective id_token_encryption_enc_values_supported must permit it
+            // (ADR-1155).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.IdTokenEncryptedResponseEnc,
@@ -727,9 +733,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // id_token_encryption_alg_values_supported: permitted "alg" values for id-token encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). An ID token is
-            // encrypted to the client's public key, so only asymmetric key management applies (ADR-1155).
+            // id_token_encryption_alg_values_supported: permitted "alg" values for id-token encryption. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). An ID token is encrypted
+            // to the client's public key, so only asymmetric key management applies (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.IdTokenEncryptionAlgValuesSupported,
@@ -740,8 +746,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // id_token_encryption_enc_values_supported: permitted "enc" values for id-token encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // id_token_encryption_enc_values_supported: permitted "enc" values for id-token encryption. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.IdTokenEncryptionEncValuesSupported,
@@ -753,8 +759,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // id_token_encryption_required: whether issued id tokens must be encrypted (default false); a client that
-            // registers no id_token_encrypted_response_alg then cannot be issued an ID token (ADR-1155).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // registers no id_token_encrypted_response_alg then cannot be issued an ID token (ADR-1155). Floor (Or):
+            // once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.IdTokenEncryptionRequired,
@@ -765,8 +771,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // id_token_lifetime: validity window for issued id tokens (default 5 minutes).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // id_token_lifetime: validity window for issued id tokens (default 5 minutes). Ceiling (Min): a child may
+            // only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.IdTokenLifetime,
@@ -779,9 +785,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // id_token_signed_response_alg: the signature "alg" the client registers for its ID tokens (OpenID Connect
-            // Dynamic Client Registration 1.0 §2: RS256 unless registered); also signs its logout tokens.
-            // Override (Replace): a child fully replaces the parent value, so a platform, team or tenant sets the
-            // default for its clients. The effective id_token_signing_alg_values_supported must permit it (ADR-1155).
+            // Dynamic Client Registration 1.0 §2: RS256 unless registered); also signs its logout tokens. Override
+            // (Replace): a child fully replaces the parent value, so a platform, team or tenant sets the default for
+            // its clients. The effective id_token_signing_alg_values_supported must permit it (ADR-1155).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.IdTokenSignedResponseAlg,
@@ -793,8 +799,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // id_token_signing_alg_values_supported: permitted "alg" values for id-token signing.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // id_token_signing_alg_values_supported: permitted "alg" values for id-token signing. Ceiling (Intersect):
+            // a child narrows the parent's set; unset = unrestricted (ADR-1010).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.IdTokenSigningAlgValuesSupported,
@@ -805,8 +811,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // op_policy_uri: URL of the OP's data-usage policy document.
-            // Override (Replace): a child fully replaces the parent value.
+            // op_policy_uri: URL of the OP's data-usage policy document. Override (Replace): a child fully replaces the
+            // parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.OpenIdProviderPolicyUri,
@@ -817,8 +823,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // op_tos_uri: URL of the OP's terms-of-service document.
-            // Override (Replace): a child fully replaces the parent value.
+            // op_tos_uri: URL of the OP's terms-of-service document. Override (Replace): a child fully replaces the
+            // parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.OpenIdProviderTermsOfServiceUri,
@@ -829,8 +835,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // prompt_values_supported: OIDC "prompt" values the server supports (default supplied by the baseline provider).
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // prompt_values_supported: OIDC "prompt" values the server supports (default supplied by the baseline
+            // provider). Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
             var promptValuesSupportedItemRule = OpenIdSettingRules.PromptValue();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -842,9 +848,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // redirect_uris: the registered redirect URIs for a client.
-            // Override (Replace): each scope specifies its own set (per-client registration, not a cascade ceiling).
-            // Bound to the environment: promotion never copies it.
+            // redirect_uris: the registered redirect URIs for a client. Override (Replace): each scope specifies its
+            // own set (per-client registration, not a cascade ceiling). Bound to the environment: promotion never
+            // copies it.
             var redirectUrisItemRule = OpenIdSettingRules.RedirectUri();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -899,8 +905,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // backchannel_logout_session_required: whether the client requires a sid in the logout_token.
-            // Override (Replace): each client specifies its own requirement.
+            // backchannel_logout_session_required: whether the client requires a sid in the logout_token. Override
+            // (Replace): each client specifies its own requirement.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.BackChannelLogoutSessionRequired,
@@ -947,8 +953,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // frontchannel_logout_session_required: whether the OP appends iss/sid to the client's frontchannel_logout_uri.
-            // Override (Replace): each client specifies its own requirement.
+            // frontchannel_logout_session_required: whether the OP appends iss/sid to the client's
+            // frontchannel_logout_uri. Override (Replace): each client specifies its own requirement.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.FrontChannelLogoutSessionRequired,
@@ -971,8 +977,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // frontchannel_logout_session_supported: server advertises that it appends iss/sid to front-channel
-            // logout URIs (default false).
+            // frontchannel_logout_session_supported: server advertises that it appends iss/sid to front-channel logout
+            // URIs (default false).
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.FrontChannelLogoutSessionSupported,
@@ -998,8 +1004,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // session_absolute_lifetime: absolute lifetime of the server-side end-user session, after which it ends
-            // however it is used. Between one second and 365 days; default 30 days (Auth0's tenant default and NIST
-            // SP 800-63B's AAL1 reauthentication of at least once per 30 days; the maximum is Auth0's). Not advertised
+            // however it is used. Between one second and 365 days; default 30 days (Auth0's tenant default and NIST SP
+            // 800-63B's AAL1 reauthentication of at least once per 30 days; the maximum is Auth0's). Not advertised
             // (leaking session policy aids attackers). Override (Replace): a tenant fully replaces the value.
             // (ADR-1220)
             var sessionAbsoluteLifetimeMinimum = TimeSpan.FromSeconds(1);
@@ -1066,10 +1072,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // tenant_key_activation_delay: how long a provisioned key is published before it starts to sign or
-            // encrypt, so a verifier that caches the JSON Web Key Set holds the key before the first token it signs
-            // (OpenID Connect Core 1.0 §10.1.1). Up to a year; default two days. Not advertised. Floor (Max): a
-            // parent's delay is the least a tenant publishes ahead. (ADR-1404)
+            // tenant_key_activation_delay: how long a provisioned key is published before it starts to sign or encrypt,
+            // so a verifier that caches the JSON Web Key Set holds the key before the first token it signs (OpenID
+            // Connect Core 1.0 §10.1.1). Up to a year; default two days. Not advertised. Floor (Max): a parent's delay
+            // is the least a tenant publishes ahead. (ADR-1404)
             var tenantKeyActivationDelayMaximum = TimeSpan.FromDays(365);
             yield return new SettingDescriptor<TimeSpan>
             {
@@ -1083,9 +1089,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // tenant_key_retirement_grace: how long a retired key stays published and verifies or decrypts. The
-            // rollover raises it to the longest lifetime of the tokens the tenant protects with its keys plus the
-            // clock skew, so no token outlives its key. Up to a year; default seven days. Not advertised. Floor
-            // (Max): a parent's grace is the least a tenant keeps a retired key. (ADR-1404)
+            // rollover raises it to the longest lifetime of the tokens the tenant protects with its keys plus the clock
+            // skew, so no token outlives its key. Up to a year; default seven days. Not advertised. Floor (Max): a
+            // parent's grace is the least a tenant keeps a retired key. (ADR-1404)
             var tenantKeyRetirementGraceMaximum = TimeSpan.FromDays(365);
             yield return new SettingDescriptor<TimeSpan>
             {
@@ -1098,9 +1104,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Max,
             };
 
-            // registration_endpoint_allow_anonymous: whether the dynamic client registration endpoint accepts
-            // anonymous (no initial access token) requests (default false). (ADR-1192)
-            // Floor (And): once a parent disallows anonymous registration, a child cannot re-enable it.
+            // registration_endpoint_allow_anonymous: whether the dynamic client registration endpoint accepts anonymous
+            // (no initial access token) requests (default false). (ADR-1192) Floor (And): once a parent disallows
+            // anonymous registration, a child cannot re-enable it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RegistrationEndpointAllowAnonymous,
@@ -1112,10 +1118,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // refresh_token_expiration_policy: how a refresh token's expiration is computed — absolute (at its family's
-            // refresh_token_lifetime) or sliding (refresh_token_sliding_lifetime after its last use, capped at the family's
-            // lifetime); default absolute. Either way the token expires; a never-expiring refresh token is not offered
-            // (RFC 9700 §4.14.2). (ADR-1297)
-            // Override (Replace): a child fully replaces the parent value.
+            // refresh_token_lifetime) or sliding (refresh_token_sliding_lifetime after its last use, capped at the
+            // family's lifetime); default absolute. Either way the token expires; a never-expiring refresh token is not
+            // offered (RFC 9700 §4.14.2). (ADR-1297) Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.RefreshTokenExpirationPolicy,
@@ -1127,10 +1132,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // refresh_token_reuse_policy: how the server responds when a revoked refresh token is replayed —
-            // none (reject + audit only) or revoke_all (revoke the whole rotation family), per RFC 9700. Secure by
-            // default: revoke_all.
-            // Override (Replace): a child fully replaces the parent value.
+            // refresh_token_reuse_policy: how the server responds when a revoked refresh token is replayed — none
+            // (reject + audit only) or revoke_all (revoke the whole rotation family), per RFC 9700. Secure by default:
+            // revoke_all. Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.RefreshTokenReusePolicy,
@@ -1146,9 +1150,9 @@ internal class DefaultSettingDescriptorDataSource(
             // each time they are used — unbound (the default) rotates a token bound neither to a proof-of-possession
             // key nor to client authentication, that is a public client's token without a DPoP or certificate binding,
             // as RFC 9700 §2.2.2 and §4.14.2 require; always rotates every refresh token. No value turns off the
-            // rotation of a public client's unbound token. (ADR-1216)
-            // Override (Replace): a child fully replaces the parent value, so a tenant cannot force rotation on its
-            // clients; the floor that matters is the requirement that a public client's unbound token is rotated.
+            // rotation of a public client's unbound token. (ADR-1216) Override (Replace): a child fully replaces the
+            // parent value, so a tenant cannot force rotation on its clients; the floor that matters is the requirement
+            // that a public client's unbound token is rotated.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.RefreshTokenRotationPolicy,
@@ -1163,8 +1167,8 @@ internal class DefaultSettingDescriptorDataSource(
             // refresh_token_reuse_interval: how long after a rotation the rotated refresh token may be presented again
             // as a retry instead of a reuse, so a client that lost the rotation response can recover; the retry is
             // answered as the rotation was and the rotation family is not revoked. TimeSpan.Zero turns it off
-            // (default); at most one minute, because a longer window weakens reuse detection. (ADR-1217)
-            // Override (Replace): a child fully replaces the parent value.
+            // (default); at most one minute, because a longer window weakens reuse detection. (ADR-1217) Override
+            // (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.RefreshTokenReuseInterval,
@@ -1178,8 +1182,7 @@ internal class DefaultSettingDescriptorDataSource(
 
             // refresh_token_rotation_retry_required: whether a client whose refresh tokens rotate must be able to retry
             // a rotation, that is have a positive refresh_token_reuse_interval (default false; FAPI 2.0 §5.3.2.1
-            // requires it).
-            // Floor (Or): once a parent requires it, a child cannot un-require it. (ADR-1206, ADR-1217)
+            // requires it). Floor (Or): once a parent requires it, a child cannot un-require it. (ADR-1206, ADR-1217)
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RefreshTokenRotationRetryRequired,
@@ -1192,8 +1195,8 @@ internal class DefaultSettingDescriptorDataSource(
 
             // refresh_token_lifetime: the absolute lifetime of a refresh token's rotation family, from the grant that
             // began it, however often its tokens are used or rotated (default 30 days). The token response announces
-            // the time left as refresh_token_expires_in. (ADR-1297)
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // the time left as refresh_token_expires_in. (ADR-1297) Ceiling (Min): a child may only shorten it; raise
+            // the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.RefreshTokenLifetime,
@@ -1205,10 +1208,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // refresh_token_sliding_lifetime: under the sliding refresh_token_expiration_policy, how long a refresh token
-            // stays valid after it was issued or last used, never past its family's refresh_token_lifetime (default 15
-            // days); the absolute policy ignores it. (ADR-1297)
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // refresh_token_sliding_lifetime: under the sliding refresh_token_expiration_policy, how long a refresh
+            // token stays valid after it was issued or last used, never past its family's refresh_token_lifetime
+            // (default 15 days); the absolute policy ignores it. (ADR-1297) Ceiling (Min): a child may only shorten it;
+            // raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.RefreshTokenSlidingLifetime,
@@ -1221,10 +1224,10 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // request_object_encryption_alg_values_supported: permitted "alg" values for encrypting request objects.
-            // Ceiling (Intersect): a child narrows the parent's set. A request object is encrypted to the server's public
-            // key, so only asymmetric key management applies; advertised from the tenant's settings and enforced against
-            // the requesting client's before the request object is decrypted, where an unset list permits nothing
-            // (ADR-1155).
+            // Ceiling (Intersect): a child narrows the parent's set. A request object is encrypted to the server's
+            // public key, so only asymmetric key management applies; advertised from the tenant's settings and enforced
+            // against the requesting client's before the request object is decrypted, where an unset list permits
+            // nothing (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.RequestObjectEncryptionAlgValuesSupported,
@@ -1237,8 +1240,8 @@ internal class DefaultSettingDescriptorDataSource(
 
             // request_object_encryption_enc_values_supported: permitted "enc" values for encrypting request objects.
             // Ceiling (Intersect): a child narrows the parent's set. Advertised from the tenant's settings and enforced
-            // against the requesting client's before the request object is decrypted, where an unset list permits nothing
-            // (ADR-1155).
+            // against the requesting client's before the request object is decrypted, where an unset list permits
+            // nothing (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.RequestObjectEncryptionEncValuesSupported,
@@ -1249,10 +1252,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // request_object_signing_alg_values_supported: permitted "alg" values for signing request objects.
-            // Ceiling (Intersect): a child narrows the parent's set. Advertised from the tenant's settings and enforced
-            // against the requesting client's before the signature is verified, where an unset list permits nothing; a
-            // client that registers a request_object_signing_alg narrows its own list to it (ADR-1155).
+            // request_object_signing_alg_values_supported: permitted "alg" values for signing request objects. Ceiling
+            // (Intersect): a child narrows the parent's set. Advertised from the tenant's settings and enforced against
+            // the requesting client's before the signature is verified, where an unset list permits nothing; a client
+            // that registers a request_object_signing_alg narrows its own list to it (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.RequestObjectSigningAlgValuesSupported,
@@ -1264,8 +1267,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // request_object_expected_audience: expected "aud" of a client's request object; empty expects the tenant's
-            // issuer (RFC 9101 §4, ADR-1187), which a FAPI profile requires (ADR-1202) (default empty).
-            // Override (Replace): a child fully replaces the parent value.
+            // issuer (RFC 9101 §4, ADR-1187), which a FAPI profile requires (ADR-1202) (default empty). Override
+            // (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.RequestObjectExpectedAudience,
@@ -1277,8 +1280,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // request_object_max_lifetime: longest lifetime accepted for a signed request object or CIBA authentication
-            // request, from its earliest 'iat'/'nbf' to its 'exp' (default 60 minutes, FAPI's bound; ADR-1187).
-            // Ceiling (Min): a child may only shorten it; raise the platform value to allow longer.
+            // request, from its earliest 'iat'/'nbf' to its 'exp' (default 60 minutes, FAPI's bound; ADR-1187). Ceiling
+            // (Min): a child may only shorten it; raise the platform value to allow longer.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.RequestObjectMaxLifetime,
@@ -1290,9 +1293,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // request_object_nbf_required: whether a signed request object must carry 'nbf' (default false; FAPI requires
-            // it; a CIBA authentication request always must, ADR-1187).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // request_object_nbf_required: whether a signed request object must carry 'nbf' (default false; FAPI
+            // requires it; a CIBA authentication request always must, ADR-1187). Floor (Or): once a parent requires it,
+            // a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequestObjectNotBeforeRequired,
@@ -1303,8 +1306,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // request_parameter_supported: whether a passed-by-value "request" object parameter is accepted (default true).
-            // Ceiling (And): once a parent disables it, a child cannot re-enable it.
+            // request_parameter_supported: whether a passed-by-value "request" object parameter is accepted (default
+            // true). Ceiling (And): once a parent disables it, a child cannot re-enable it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequestParameterSupported,
@@ -1315,8 +1318,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = And,
             };
 
-            // request_uri_parameter_supported: whether a "request_uri" parameter is accepted (default true).
-            // Ceiling (And): once a parent disables it, a child cannot re-enable it.
+            // request_uri_parameter_supported: whether a "request_uri" parameter is accepted (default true). Ceiling
+            // (And): once a parent disables it, a child cannot re-enable it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequestUriParameterSupported,
@@ -1327,8 +1330,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = And,
             };
 
-            // request_uri_require_strict_content_type: require the request_uri response to use the expected content type (default false).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // request_uri_require_strict_content_type: require the request_uri response to use the expected content
+            // type (default false). Floor (Or): once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequestUriRequireStrictContentType,
@@ -1339,8 +1342,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // request_uri_expected_content_type: expected content type when fetching a request_uri (default application/oauth-authz-req+jwt).
-            // Override (Replace): a child fully replaces the parent value.
+            // request_uri_expected_content_type: expected content type when fetching a request_uri (default
+            // application/oauth-authz-req+jwt). Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.RequestUriExpectedContentType,
@@ -1380,9 +1383,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // request_uri_max_size_bytes: cap on the response body size accepted from the JAR request_uri fetch
-            // (RFC 9101), defending against an oversized-response resource-exhaustion vector. Not advertised.
-            // Ceiling (Min): a child may only shrink it.
+            // request_uri_max_size_bytes: cap on the response body size accepted from the JAR request_uri fetch (RFC
+            // 9101), defending against an oversized-response resource-exhaustion vector. Not advertised. Ceiling (Min):
+            // a child may only shrink it.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.RequestUriMaxSizeBytes,
@@ -1411,8 +1414,7 @@ internal class DefaultSettingDescriptorDataSource(
             // bind the code to a PKCE code_challenge (default true; RFC 9700 §2.1.1, OAuth 2.1 §4.1.1). Only the
             // platform's configuration can relax it; where it is relaxed, a confidential client attested by
             // pkce_nonce_exemption may use the OpenID Connect nonce instead. A public client always uses PKCE
-            // (ADR-1144).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // (ADR-1144). Floor (Or): once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequireCodeChallenge,
@@ -1427,8 +1429,8 @@ internal class DefaultSettingDescriptorDataSource(
             // correctly — the "reasonable assurance" of OAuth 2.1 §7.5.1.1 — so where require_pkce is relaxed, its
             // confidential OpenID Connect requests that carry a nonce may omit the PKCE code_challenge (default false).
             // It is an administrator's statement about a known client: dynamic client registration never sets it, and
-            // it has no effect while require_pkce is in force (ADR-1144).
-            // Override (Replace): a child fully replaces the parent value.
+            // it has no effect while require_pkce is in force (ADR-1144). Override (Replace): a child fully replaces
+            // the parent value.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.PkceNonceExemption,
@@ -1439,9 +1441,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // require_request_object: whether an authorization request must be passed as a signed request object
-            // (via the request or request_uri parameter) rather than plain query parameters (default false).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // require_request_object: whether an authorization request must be passed as a signed request object (via
+            // the request or request_uri parameter) rather than plain query parameters (default false). Floor (Or):
+            // once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequireRequestObject,
@@ -1452,8 +1454,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Or,
             };
 
-            // require_request_uri_registration: whether request_uri values must be pre-registered by the client.
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // require_request_uri_registration: whether request_uri values must be pre-registered by the client. Floor
+            // (Or): once a parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequireRequestUriRegistration,
@@ -1464,8 +1466,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // require_pushed_authorization_requests: whether the client must push its authorization request to the PAR
-            // endpoint before invoking the authorization endpoint (default false; RFC 9126 §5).
-            // Floor (Or): once a parent requires it, a child cannot un-require it.
+            // endpoint before invoking the authorization endpoint (default false; RFC 9126 §5). Floor (Or): once a
+            // parent requires it, a child cannot un-require it.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.RequirePushedAuthorizationRequests,
@@ -1504,8 +1506,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // dpop_proof_lifetime: acceptable age window of a DPoP proof's iat (RFC 9449 §4.3), default 60 seconds.
-            // Ceiling (Min): a child may only tighten it. Scopes: the token endpoint validates a proof with the client's
-            // settings and the UserInfo endpoint with the tenant's.
+            // Ceiling (Min): a child may only tighten it. Scopes: the token endpoint validates a proof with the
+            // client's settings and the UserInfo endpoint with the tenant's.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.DPoPProofLifetime,
@@ -1572,9 +1574,9 @@ internal class DefaultSettingDescriptorDataSource(
 
             // tls_client_auth_trust_anchors: the PEM CA certificates a tls_client_auth certificate must chain to; a
             // self-issued certificate is an anchor, any other an intermediate. Empty (the default) trusts no
-            // certificate, so tls_client_auth fails closed until a tenant or client configures its PKI. Not
-            // advertised. Override (Replace): a client pins its own PKI in place of the tenant's. Bound to the
-            // environment: promotion never copies it.
+            // certificate, so tls_client_auth fails closed until a tenant or client configures its PKI. Not advertised.
+            // Override (Replace): a client pins its own PKI in place of the tenant's. Bound to the environment:
+            // promotion never copies it.
             var tlsClientAuthTrustAnchorsItemRule = OpenIdSettingRules.CaCertificatePem();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -1604,9 +1606,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // tls_client_auth_subject_dn / _san_dns / _san_uri / _san_ip / _san_email: the expected certificate identity
-            // a PKI-validated tls_client_auth client must present (RFC 8705 §2.1.2); exactly one is configured per
-            // client. Not advertised. Override (Replace): a child fully replaces the parent value. Bound to the
+            // tls_client_auth_subject_dn / _san_dns / _san_uri / _san_ip / _san_email: the expected certificate
+            // identity a PKI-validated tls_client_auth client must present (RFC 8705 §2.1.2); exactly one is configured
+            // per client. Not advertised. Override (Replace): a child fully replaces the parent value. Bound to the
             // environment: promotion never copies it.
             var tlsClientAuthSubjectDnValueRule = OpenIdSettingRules.DistinguishedName();
             yield return new SettingDescriptor<string>
@@ -1673,8 +1675,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // response_modes_supported: OAuth response modes the server supports (default supplied by the baseline provider).
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // response_modes_supported: OAuth response modes the server supports (default supplied by the baseline
+            // provider). Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
             var responseModesSupportedItemRule = OpenIdSettingRules.ResponseMode();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -1768,9 +1770,9 @@ internal class DefaultSettingDescriptorDataSource(
             // audit_userinfo_access: audit each answer of the UserInfo endpoint to a request whose access token
             // authenticated, naming the subject, the client and the claims disclosed (default false: the subject is
             // already audited when the token is issued, and the endpoint is a hot read path). Floor (Or): once the
-            // platform, a team, a tenant or a client turns it on, a narrower scope cannot turn it off, so a client cannot
-            // opt out of its tenant's audit trail. Scopes: the endpoint reads the effective settings of the token's client, and the
-            // tenant's when the token names no client the tenant serves. (ADR-1401)
+            // platform, a team, a tenant or a client turns it on, a narrower scope cannot turn it off, so a client
+            // cannot opt out of its tenant's audit trail. Scopes: the endpoint reads the effective settings of the
+            // token's client, and the tenant's when the token names no client the tenant serves. (ADR-1401)
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.AuditUserInfoAccess,
@@ -1820,8 +1822,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // service_documentation: URL of human-readable developer documentation for the server.
-            // Override (Replace): a child fully replaces the parent value.
+            // service_documentation: URL of human-readable developer documentation for the server. Override (Replace):
+            // a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.ServiceDocumentation,
@@ -1832,8 +1834,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // subject_max_age: maximum age of the end-user authentication a client will accept. Has no default.
-            // Ceiling (Min): a child may only shorten it; a shorter value demands fresher authentication.
+            // subject_max_age: maximum age of the end-user authentication a client will accept. Has no default. Ceiling
+            // (Min): a child may only shorten it; a shorter value demands fresher authentication.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.SubjectMaxAge,
@@ -1844,9 +1846,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // subject_type: the subject identifier type a client uses — public or pairwise.
-            // Default (public): a client with no explicit value sees the stable public subject.
-            // Override (Replace): a child fully replaces the parent value.
+            // subject_type: the subject identifier type a client uses — public or pairwise. Default (public): a client
+            // with no explicit value sees the stable public subject. Override (Replace): a child fully replaces the
+            // parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.SubjectType,
@@ -1876,8 +1878,8 @@ internal class DefaultSettingDescriptorDataSource(
 
             // jwks_uri: the per-client URI of the client's JSON Web Key Set, resolved at runtime to obtain the client's
             // public verification keys for private_key_jwt client authentication and signed request objects (JAR). Not
-            // advertised in discovery (it is a per-client value). Override (Replace): a child fully replaces the parent.
-            // Bound to the environment: promotion never copies it.
+            // advertised in discovery (it is a per-client value). Override (Replace): a child fully replaces the
+            // parent. Bound to the environment: promotion never copies it.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.JwksUri,
@@ -1889,12 +1891,12 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // RFC 7591 §2 client metadata: client_name, client_uri, logo_uri, tos_uri, policy_uri, contacts, software_id,
-            // software_version. Registered so a registration (or the management API) stores them as typed settings rather
-            // than untyped extras; client_name is shown on the consent page. The jwks metadata is deliberately not a
-            // setting: its keys are the client's stored public keys, imported under the client-key policy, and a
-            // registration response projects them back (ADR-1161). No defaults: absent means the client did not provide
-            // it. Not advertised. Override (Replace): a child fully replaces the parent value.
+            // RFC 7591 §2 client metadata: client_name, client_uri, logo_uri, tos_uri, policy_uri, contacts,
+            // software_id, software_version. Registered so a registration (or the management API) stores them as typed
+            // settings rather than untyped extras; client_name is shown on the consent page. The jwks metadata is
+            // deliberately not a setting: its keys are the client's stored public keys, imported under the client-key
+            // policy, and a registration response projects them back (ADR-1161). No defaults: absent means the client
+            // did not provide it. Not advertised. Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.ClientName,
@@ -1987,8 +1989,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // jwks_uri_fetch_timeout: wall-clock cap on the runtime client jwks_uri fetch. Not advertised.
-            // Ceiling (Min): a child may only shorten it.
+            // jwks_uri_fetch_timeout: wall-clock cap on the runtime client jwks_uri fetch. Not advertised. Ceiling
+            // (Min): a child may only shorten it.
             yield return new SettingDescriptor<TimeSpan>
             {
                 Name = OpenIdSettingNames.JwksUriFetchTimeout,
@@ -2057,8 +2059,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // sector_identifier_uri_max_size_bytes: cap on the response body size accepted from the registration-time
-            // sector_identifier_uri fetch, defending against an oversized-response resource-exhaustion vector.
-            // Not advertised. Ceiling (Min): a child may only shrink it.
+            // sector_identifier_uri fetch, defending against an oversized-response resource-exhaustion vector. Not
+            // advertised. Ceiling (Min): a child may only shrink it.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.SectorIdentifierUriMaxSizeBytes,
@@ -2071,10 +2073,10 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // pairwise_salt: a stable, secret per-tenant salt mixed into the pairwise subject derivation to harden it
-            // against a guessed-principal preimage attack (OpenID Connect Core 1.0 §8.1). Derivation stays deterministic
-            // without it (the tenant id already isolates tenants), but configuring it is recommended. Not advertised.
-            // Override (Replace): a child fully replaces the parent value. Bound to the environment: promotion never
-            // copies it.
+            // against a guessed-principal preimage attack (OpenID Connect Core 1.0 §8.1). Derivation stays
+            // deterministic without it (the tenant id already isolates tenants), but configuring it is recommended. Not
+            // advertised. Override (Replace): a child fully replaces the parent value. Bound to the environment:
+            // promotion never copies it.
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.PairwiseSalt,
@@ -2085,13 +2087,14 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // security_profiles: the named security baselines (e.g. fapi2) a scope selects to tighten the OP; empty (the
-            // default) selects none, and every value must name a registered profile, because a name that matches none
-            // would silently leave the scope without the baseline it asked for. Not advertised. Floor (Union): the
+            // security_profiles: the named security baselines (e.g. fapi2) a scope selects to tighten the OP; empty
+            // (the default) selects none, and every value must name a registered profile, because a name that matches
+            // none would silently leave the scope without the baseline it asked for. Not advertised. Floor (Union): the
             // profiles accumulate down the cascade, so a child can add a profile but never remove one a parent selects
             // (a platform, team or tenant can mandate a profile), and every selected profile applies. (ADR-1148)
             // Scopes: a tenant's selection expands into the ceilings discovery advertises, and a client's effective
-            // selection is enforced on its requests; a resource server selects none, since no profile governs one. (ADR-1149)
+            // selection is enforced on its requests; a resource server selects none, since no profile governs one.
+            // (ADR-1149)
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.SecurityProfiles,
@@ -2104,7 +2107,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // subject_types_supported: subject identifier types the server supports (public, pairwise). Both are
-            // implemented (issue #47), so both are advertised by default. Ceiling (Intersect): a child narrows the parent's set.
+            // implemented (issue #47), so both are advertised by default. Ceiling (Intersect): a child narrows the
+            // parent's set.
             var subjectTypesSupportedItemRule = OpenIdSettingRules.SubjectType();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -2121,9 +2125,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // token_endpoint_auth_signing_alg_values_supported: permitted "alg" values for private_key_jwt / client_secret_jwt client auth.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Scopes: advertised
-            // from the tenant's settings and enforced against the authenticating client's.
+            // token_endpoint_auth_signing_alg_values_supported: permitted "alg" values for private_key_jwt /
+            // client_secret_jwt client auth. Ceiling (Intersect): a child narrows the parent's set; unset =
+            // unrestricted (ADR-1010). Scopes: advertised from the tenant's settings and enforced against the
+            // authenticating client's.
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.TokenEndpointAuthSigningAlgValuesSupported,
@@ -2134,9 +2139,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // ui_locales_supported: the registered UI locales a request's ui_locales may select, so discovery advertises
-            // only locales the end-user interface renders (ADR-1402).
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010).
+            // ui_locales_supported: the registered UI locales a request's ui_locales may select, so discovery
+            // advertises only locales the end-user interface renders (ADR-1402). Ceiling (Intersect): a child narrows
+            // the parent's set; unset = unrestricted (ADR-1010).
             var uiLocalesSupportedItemRule = UiLocale();
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -2150,8 +2155,8 @@ internal class DefaultSettingDescriptorDataSource(
 
             // default_ui_locale: the registered UI locale the end-user interface renders in when no preference selects
             // another; empty, or a value the effective ui_locales_supported leaves out, renders in the first registered
-            // locale that ceiling lists (ADR-1402). Not advertised.
-            // Override (Replace): a child fully replaces the parent value.
+            // locale that ceiling lists (ADR-1402). Not advertised. Override (Replace): a child fully replaces the
+            // parent value.
             var defaultUiLocaleValueRule = UiLocale();
             yield return new SettingDescriptor<string>
             {
@@ -2164,9 +2169,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // userinfo_encrypted_response_alg: the key-management "alg" the client registers for encrypting its UserInfo
-            // responses to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); absent = not encrypted.
-            // Override (Replace): a child fully replaces the parent value. The effective
+            // userinfo_encrypted_response_alg: the key-management "alg" the client registers for encrypting its
+            // UserInfo responses to its public key (OpenID Connect Dynamic Client Registration 1.0 §2); absent = not
+            // encrypted. Override (Replace): a child fully replaces the parent value. The effective
             // userinfo_encryption_alg_values_supported must permit it (ADR-1155).
             yield return new SettingDescriptor<string>
             {
@@ -2178,9 +2183,9 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // userinfo_encrypted_response_enc: the content-encryption "enc" of the client's encrypted UserInfo responses
-            // (OpenID Connect Dynamic Client Registration 1.0 §2: A128CBC-HS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
+            // userinfo_encrypted_response_enc: the content-encryption "enc" of the client's encrypted UserInfo
+            // responses (OpenID Connect Dynamic Client Registration 1.0 §2: A128CBC-HS256 unless registered). Override
+            // (Replace): a child fully replaces the parent value. The effective
             // userinfo_encryption_enc_values_supported must permit it (ADR-1155).
             yield return new SettingDescriptor<string>
             {
@@ -2194,9 +2199,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // userinfo_encryption_alg_values_supported: permitted "alg" values for UserInfo response encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). A UserInfo response
-            // is encrypted to the client's public key, so only asymmetric key management applies; advertised from the
-            // tenant's settings and enforced against the client's (ADR-1155).
+            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). A UserInfo
+            // response is encrypted to the client's public key, so only asymmetric key management applies; advertised
+            // from the tenant's settings and enforced against the client's (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.UserInfoEncryptionAlgValuesSupported,
@@ -2208,8 +2213,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // userinfo_encryption_enc_values_supported: permitted "enc" values for UserInfo response encryption.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Advertised from the
-            // tenant's settings and enforced against the client's (ADR-1155).
+            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Advertised from
+            // the tenant's settings and enforced against the client's (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.UserInfoEncryptionEncValuesSupported,
@@ -2221,9 +2226,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // userinfo_signed_response_alg: the signature "alg" the client registers for its UserInfo responses (OpenID
-            // Connect Dynamic Client Registration 1.0 §2); absent = the response is not signed.
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // userinfo_signing_alg_values_supported must permit it (ADR-1155).
+            // Connect Dynamic Client Registration 1.0 §2); absent = the response is not signed. Override (Replace): a
+            // child fully replaces the parent value. The effective userinfo_signing_alg_values_supported must permit it
+            // (ADR-1155).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.UserInfoSignedResponseAlg,
@@ -2234,8 +2239,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // userinfo_signing_alg_values_supported: permitted "alg" values for signing the UserInfo response.
-            // Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Advertised from the
+            // userinfo_signing_alg_values_supported: permitted "alg" values for signing the UserInfo response. Ceiling
+            // (Intersect): a child narrows the parent's set; unset = unrestricted (ADR-1010). Advertised from the
             // tenant's settings and enforced against the client's (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
@@ -2247,10 +2252,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // introspection_signed_response_alg: the signature "alg" a client acting for a resource server registers for
-            // its JWT introspection responses (RFC 9701 §6: RS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // introspection_signing_alg_values_supported must permit it (ADR-1155, ADR-1168).
+            // introspection_signed_response_alg: the signature "alg" a client acting for a resource server registers
+            // for its JWT introspection responses (RFC 9701 §6: RS256 unless registered). Override (Replace): a child
+            // fully replaces the parent value. The effective introspection_signing_alg_values_supported must permit it
+            // (ADR-1155, ADR-1168).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.IntrospectionSignedResponseAlg,
@@ -2290,9 +2295,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // introspection_encrypted_response_enc: the content-encryption "enc" of the client's encrypted JWT
-            // introspection responses (RFC 9701 §6: A128CBC-HS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // introspection_encryption_enc_values_supported must permit it (ADR-1155).
+            // introspection responses (RFC 9701 §6: A128CBC-HS256 unless registered). Override (Replace): a child fully
+            // replaces the parent value. The effective introspection_encryption_enc_values_supported must permit it
+            // (ADR-1155).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.IntrospectionEncryptedResponseEnc,
@@ -2331,10 +2336,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Intersect,
             };
 
-            // authorization_signed_response_alg: the signature "alg" a client registers for
-            // its JWT-secured authorization responses (JARM) (JARM §3: RS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // authorization_signing_alg_values_supported must permit it (ADR-1155, ADR-1168).
+            // authorization_signed_response_alg: the signature "alg" a client registers for its JWT-secured
+            // authorization responses (JARM) (JARM §3: RS256 unless registered). Override (Replace): a child fully
+            // replaces the parent value. The effective authorization_signing_alg_values_supported must permit it
+            // (ADR-1155, ADR-1168).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.AuthorizationSignedResponseAlg,
@@ -2346,7 +2351,8 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Replace,
             };
 
-            // authorization_response_lifetime: lifetime of a JARM response JWT; JARM §2.1 recommends at most 10 minutes. Ceiling (Min).
+            // authorization_response_lifetime: lifetime of a JARM response JWT; JARM §2.1 recommends at most 10
+            // minutes. Ceiling (Min).
             var authorizationResponseLifetimeMinimum = TimeSpan.FromSeconds(1);
             var authorizationResponseLifetimeMaximum = TimeSpan.FromMinutes(10);
             yield return new SettingDescriptor<TimeSpan>
@@ -2363,9 +2369,10 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
-            // authorization_signing_alg_values_supported: permitted "alg" values for signing a JWT-secured authorization
-            // response (JARM §4); a key-provisioning default (ADR-1169). Ceiling (Intersect): a child narrows the parent's set; unset = unrestricted
-            // (ADR-1010). Advertised from the tenant's settings and enforced against the client's (ADR-1155).
+            // authorization_signing_alg_values_supported: permitted "alg" values for signing a JWT-secured
+            // authorization response (JARM §4); a key-provisioning default (ADR-1169). Ceiling (Intersect): a child
+            // narrows the parent's set; unset = unrestricted (ADR-1010). Advertised from the tenant's settings and
+            // enforced against the client's (ADR-1155).
             yield return new SettingDescriptor<IReadOnlyCollection<string>>
             {
                 Name = OpenIdSettingNames.AuthorizationSigningAlgValuesSupported,
@@ -2377,8 +2384,8 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // authorization_encrypted_response_alg: the key-management "alg" a client acting for a resource server
-            // registers for encrypting its JWT-secured authorization responses (JARM) to its public key (JARM §3); absent = not
-            // encrypted. Override (Replace): a child fully replaces the parent value. The effective
+            // registers for encrypting its JWT-secured authorization responses (JARM) to its public key (JARM §3);
+            // absent = not encrypted. Override (Replace): a child fully replaces the parent value. The effective
             // authorization_encryption_alg_values_supported must permit it (ADR-1155).
             yield return new SettingDescriptor<string>
             {
@@ -2391,9 +2398,9 @@ internal class DefaultSettingDescriptorDataSource(
             };
 
             // authorization_encrypted_response_enc: the content-encryption "enc" of the client's encrypted JWT
-            // introspection responses (JARM §3: A128CBC-HS256 unless registered).
-            // Override (Replace): a child fully replaces the parent value. The effective
-            // authorization_encryption_enc_values_supported must permit it (ADR-1155).
+            // introspection responses (JARM §3: A128CBC-HS256 unless registered). Override (Replace): a child fully
+            // replaces the parent value. The effective authorization_encryption_enc_values_supported must permit it
+            // (ADR-1155).
             yield return new SettingDescriptor<string>
             {
                 Name = OpenIdSettingNames.AuthorizationEncryptedResponseEnc,
@@ -2493,8 +2500,9 @@ internal class DefaultSettingDescriptorDataSource(
     }
 
     /// <summary>
-    /// Gets the rule for an algorithm that signs a token crossing a trust boundary (an ID token, a UserInfo response, an
-    /// access token, a DPoP proof): the value names a registered asymmetric signature algorithm, never a symmetric one.
+    /// Gets the rule for an algorithm that signs a token crossing a trust boundary (an ID token, a UserInfo response,
+    /// an access token, a DPoP proof): the value names a registered asymmetric signature algorithm, never a symmetric
+    /// one.
     /// </summary>
     private SettingRule<string> AsymmetricSignatureAlgorithm() =>
         SettingRules.Must<string>(

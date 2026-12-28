@@ -20,9 +20,9 @@ public static class DefaultRegistration
     extension(IServiceBuilder<BffLibrary> builder)
     {
         /// <summary>
-        /// Registers the services of the BFF's Blazor server library: an <see cref="AuthenticationStateProvider"/>
-        /// that revalidates a circuit's connection session and persists the user document for a WebAssembly client, and
-        /// a <see cref="CircuitHandler"/> that makes the circuit's connection current for its inbound activity so that
+        /// Registers the services of the BFF's Blazor server library: an <see cref="AuthenticationStateProvider"/> that
+        /// revalidates a circuit's connection session and persists the user document for a WebAssembly client, and a
+        /// <see cref="CircuitHandler"/> that makes the circuit's connection current for its inbound activity so that
         /// the circuit's access token handlers obtain tokens without an <c>HttpContext</c>. The host also calls
         /// <c>AddRazorComponents()</c> and <c>AddCascadingAuthenticationState()</c> on its services, maps its
         /// components with <c>MapRazorComponents&lt;App&gt;()</c> followed by

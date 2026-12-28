@@ -11,8 +11,8 @@ using Parameter = NCode.Identity.OpenId.Messages.Parameters.Parameter;
 namespace NCode.Identity.OpenId.Messages;
 
 /// <summary>
-/// Provides a default implementation of <see cref="IOpenIdMessage"/> that uses strongly-typed <see cref="Parameter"/> and
-/// <see cref="KnownParameter"/> objects for <c>OAuth</c> or <c>OpenID Connect</c> parameters.
+/// Provides a default implementation of <see cref="IOpenIdMessage"/> that uses strongly-typed <see cref="Parameter"/>
+/// and <see cref="KnownParameter"/> objects for <c>OAuth</c> or <c>OpenID Connect</c> parameters.
 /// </summary>
 [PublicAPI]
 public class OpenIdMessage : IOpenIdMessage, ISupportClone<IOpenIdMessage>
@@ -67,12 +67,13 @@ public class OpenIdMessage : IOpenIdMessage, ISupportClone<IOpenIdMessage>
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="OpenIdMessage"/> class by using a collection of <see cref="Parameter{T}"/> values.
+    /// Initializes a new instance of the <see cref="OpenIdMessage"/> class by using a collection of
+    /// <see cref="Parameter{T}"/> values.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance.</param>
     /// <param name="parameters">The collection of <see cref="Parameter"/> values.</param>
-    /// <param name="cloneParameters"><c>true</c> if the <see cref="Parameter"/> instances should be deep-cloned; otherwise,
-    /// <c>false</c>. The default value is <c>false</c>.</param>
+    /// <param name="cloneParameters"><c>true</c> if the <see cref="Parameter"/> instances should be deep-cloned;
+    /// otherwise, <c>false</c>. The default value is <c>false</c>.</param>
     public OpenIdMessage(
         OpenIdEnvironment openIdEnvironment,
         IEnumerable<IParameter> parameters,
@@ -99,12 +100,13 @@ public class OpenIdMessage : IOpenIdMessage, ISupportClone<IOpenIdMessage>
     }
 
     /// <summary>
-    /// Initializes the current instance with an <see cref="OpenIdEnvironment"/> and collection of <see cref="IParameter"/> values.
+    /// Initializes the current instance with an <see cref="OpenIdEnvironment"/> and collection of
+    /// <see cref="IParameter"/> values.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance.</param>
     /// <param name="parameters">The collection of <see cref="IParameter"/> values.</param>
-    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned; otherwise,
-    /// <c>false</c>. The default value is <c>false</c>.</param>
+    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned;
+    /// otherwise, <c>false</c>. The default value is <c>false</c>.</param>
     /// <exception cref="InvalidOperationException">Thrown when the current instance is already initialized.</exception>
     public void Initialize(
         OpenIdEnvironment openIdEnvironment,
@@ -191,12 +193,13 @@ public abstract class OpenIdMessage<T> : OpenIdMessage
     }
 
     /// <summary>
-    /// Create and loads an <c>OAuth</c> or <c>OpenID Connect</c> message by using a collection of <see cref="IParameter{T}"/> values.
+    /// Create and loads an <c>OAuth</c> or <c>OpenID Connect</c> message by using a collection of
+    /// <see cref="IParameter{T}"/> values.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance.</param>
     /// <param name="parameters">The collection of <see cref="IParameter"/> values.</param>
-    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned; otherwise,
-    /// <c>false</c>. The default value is <c>false</c>.</param>
+    /// <param name="cloneParameters"><c>true</c> if the <see cref="IParameter"/> instances should be deep-cloned;
+    /// otherwise, <c>false</c>. The default value is <c>false</c>.</param>
     /// <returns>A new instance of <typeparamref name="T"/>.</returns>
     public static T Load(
         OpenIdEnvironment openIdEnvironment,
@@ -210,10 +213,12 @@ public abstract class OpenIdMessage<T> : OpenIdMessage
     }
 
     /// <summary>
-    /// Create and loads an <c>OAuth</c> or <c>OpenID Connect</c> message by parsing <see cref="StringValues"/> key-value pairs into a collection of <see cref="IParameter{T}"/> values.
+    /// Create and loads an <c>OAuth</c> or <c>OpenID Connect</c> message by parsing <see cref="StringValues"/>
+    /// key-value pairs into a collection of <see cref="IParameter{T}"/> values.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance.</param>
-    /// <param name="properties">The collection of <see cref="StringValues"/> key-value pairs to be parsed into <see cref="IParameter{T}"/> values.</param>
+    /// <param name="properties">The collection of <see cref="StringValues"/> key-value pairs to be parsed into
+    /// <see cref="IParameter{T}"/> values.</param>
     /// <returns>A new instance of <typeparamref name="T"/>.</returns>
     public static T Load(
         OpenIdEnvironment openIdEnvironment,

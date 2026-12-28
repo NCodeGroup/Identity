@@ -17,9 +17,10 @@ using NCode.Identity.Registration.AspNetCore;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Revocation;
 
 /// <summary>
-/// Provides a default implementation of the required services and handlers used by the <c>OAuth 2.0 Token Revocation</c>
-/// endpoint (<see href="https://datatracker.ietf.org/doc/html/rfc7009">RFC 7009</see>). The endpoint is a thin HTTP
-/// shell: it authenticates the client and parses the request, then delegates revocation to the mediator.
+/// Provides a default implementation of the required services and handlers used by the
+/// <c>OAuth 2.0 Token Revocation</c> endpoint (<see href="https://datatracker.ietf.org/doc/html/rfc7009">RFC
+/// 7009</see>). The endpoint is a thin HTTP shell: it authenticates the client and parses the request, then delegates
+/// revocation to the mediator.
 /// </summary>
 internal class DefaultRevocationEndpointProvider(
     IClientAuthenticationService clientAuthenticationService

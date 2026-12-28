@@ -73,9 +73,9 @@ public class BootstrapAdminSeedHandlerTests : SecretProtectionTestBase
         IClientSecretIssuer? clientSecretIssuer = null
     )
     {
-        // The real generator and protector provider, because the generator's ImportSharedSecretVerifier takes a span that
-        // a Moq mock cannot set up; by default no method keys from its secret. The crypto service hands out the id of the
-        // one secret that the seed path creates.
+        // The real generator and protector provider, because the generator's ImportSharedSecretVerifier takes a span
+        // that a Moq mock cannot set up; by default no method keys from its secret. The crypto service hands out the id
+        // of the one secret that the seed path creates.
         var mockCryptoService = CreateStrictMock<ICryptoService>();
         mockCryptoService
             .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))

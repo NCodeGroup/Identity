@@ -17,13 +17,14 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token;
 internal static class TokenGrantSubjectValidation
 {
     /// <summary>
-    /// Validates the subject a token grant issues tokens for, and throws the refusal as an error response with the
-    /// HTTP status code 400.
+    /// Validates the subject a token grant issues tokens for, and throws the refusal as an error response with the HTTP
+    /// status code 400.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> the token request is for.</param>
     /// <param name="openIdRequest">The <see cref="IOpenIdRequest"/> being processed.</param>
-    /// <param name="subjectAuthentication">The <see cref="SubjectAuthentication"/> identifying the end-user to validate.</param>
+    /// <param name="subjectAuthentication">The <see cref="SubjectAuthentication"/> identifying the end-user to
+    /// validate.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     public static async ValueTask ValidateAsync(
         OpenIdContext openIdContext,
@@ -42,8 +43,8 @@ internal static class TokenGrantSubjectValidation
             openIdRequest,
             subjectAuthentication,
             operationDisposition,
-            // A token grant validates the subject against a later clock than its authentication, so the
-            // authentication age, which the authorization request enforced, is not checked again.
+            // A token grant validates the subject against a later clock than its authentication, so the authentication
+            // age, which the authorization request enforced, is not checked again.
             EnforceAuthenticationAge: false
         );
         await mediator.SendAsync(validateCommand, cancellationToken);

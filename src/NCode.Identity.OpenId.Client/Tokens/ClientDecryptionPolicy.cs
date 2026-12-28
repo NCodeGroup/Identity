@@ -7,8 +7,8 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Client.Tokens;
 
 /// <summary>
-/// Provides the decryption policy shared by the validation of the JWTs the provider issues to the client: the encryption
-/// algorithms the client registered for a kind of token and the keys that decrypt with them.
+/// Provides the decryption policy shared by the validation of the JWTs the provider issues to the client: the
+/// encryption algorithms the client registered for a kind of token and the keys that decrypt with them.
 /// </summary>
 internal static class ClientDecryptionPolicy
 {
@@ -43,9 +43,9 @@ internal static class ClientDecryptionPolicy
             )
                 continue;
 
-            // The OP encrypts only to a public key the client published, so a shared-key algorithm is never
-            // permitted, and RSA1_5 is vulnerable to padding-oracle attacks (RFC 8725 §3.2) (ADR-1280).
-            // The default JOSE registry has no RSA1_5; this refuses one a host registers itself.
+            // The OP encrypts only to a public key the client published, so a shared-key algorithm is never permitted,
+            // and RSA1_5 is vulnerable to padding-oracle attacks (RFC 8725 §3.2) (ADR-1280). The default JOSE registry
+            // has no RSA1_5; this refuses one a host registers itself.
             // See NCodeGroup/Jose ADR-1282: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1282-the-jose-library-implements-neither-none-nor-rsa1-5-and-a-failed-jwe-decryption-reveals-no-cause.md
             if (
                 string.Equals(code, AlgorithmNames.KeyManagement.RsaPkcs1, StringComparison.Ordinal)

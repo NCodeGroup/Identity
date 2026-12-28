@@ -21,8 +21,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Exercises request objects (RFC 9101) at the authorization endpoint: the algorithms a request object may use are those
-/// the requesting client's effective settings permit, which a client narrows by registering a
+/// Exercises request objects (RFC 9101) at the authorization endpoint: the algorithms a request object may use are
+/// those the requesting client's effective settings permit, which a client narrows by registering a
 /// <c>request_object_signing_alg</c>.
 /// </summary>
 // See ADR-1155.
@@ -531,8 +531,8 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenRequestObjectSignedWithAnotherAlgorithm_ReturnsInvalidRequestObject()
     {
-        // The client registered RS256, so a request object signed with PS256 — even by its own key — is refused
-        // before its signature is verified (OpenID Connect Dynamic Client Registration 1.0 §2).
+        // The client registered RS256, so a request object signed with PS256 — even by its own key — is refused before
+        // its signature is verified (OpenID Connect Dynamic Client Registration 1.0 §2).
         await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
@@ -575,8 +575,8 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     [Fact]
     public async Task Authorize_WhenRequestObjectIsNotAddressedToTheIssuer_ReturnsInvalidRequestObject()
     {
-        // A request object is addressed to the authorization server, so one without the issuer in its 'aud' is
-        // refused (RFC 9101 §4, ADR-1187).
+        // A request object is addressed to the authorization server, so one without the issuer in its 'aud' is refused
+        // (RFC 9101 §4, ADR-1187).
         await using var factory = new AnonymousRegistrationApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);

@@ -16,8 +16,8 @@ namespace NCode.Identity.Secrets.Persistence.Options;
 public sealed class MasterKeyOptions
 {
     /// <summary>
-    /// Gets or sets how long an active master key lives before the maintenance pass rotates it. It is at least one
-    /// day. The default is 365 days.
+    /// Gets or sets how long an active master key lives before the maintenance pass rotates it. It is at least one day.
+    /// The default is 365 days.
     /// </summary>
     public TimeSpan RotationPeriod { get; set; } = TimeSpan.FromDays(365);
 

@@ -16,12 +16,12 @@ public static class BffApplicationBuilderExtensions
     extension(IApplicationBuilder app)
     {
         /// <summary>
-        /// Adds the BFF middleware, which applies the anti-forgery and Fetch Metadata checks and answers
-        /// session store and access token failures with problem responses.
+        /// Adds the BFF middleware, which applies the anti-forgery and Fetch Metadata checks and answers session store
+        /// and access token failures with problem responses.
         /// </summary>
         /// <remarks>
-        /// Call it in this order: CORS, <c>UseBff()</c>, <c>UseAuthentication()</c>, <c>UseAuthorization()</c>.
-        /// It throws when <c>UseAuthentication()</c> ran before it.
+        /// Call it in this order: CORS, <c>UseBff()</c>, <c>UseAuthentication()</c>, <c>UseAuthorization()</c>. It
+        /// throws when <c>UseAuthentication()</c> ran before it.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public IApplicationBuilder UseBff()

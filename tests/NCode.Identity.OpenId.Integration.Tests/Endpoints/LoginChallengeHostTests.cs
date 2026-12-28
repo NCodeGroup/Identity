@@ -9,8 +9,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// The login redirect of an authorization request without a session is root-relative, so the request's
-/// <c>Host</c> cannot choose where it points.
+/// The login redirect of an authorization request without a session is root-relative, so the request's <c>Host</c>
+/// cannot choose where it points.
 /// </summary>
 // See ADR-1365.
 public class LoginChallengeHostTests

@@ -8,8 +8,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 namespace NCode.Identity.OpenId.Accounts.Stores;
 
 /// <summary>
-/// Contains the outcome of one verification of a local account's credential through
-/// <see cref="ILocalAccountStore"/>.
+/// Contains the outcome of one verification of a local account's credential through <see cref="ILocalAccountStore"/>.
 /// </summary>
 [PublicAPI]
 public sealed class LocalAccountVerificationResult

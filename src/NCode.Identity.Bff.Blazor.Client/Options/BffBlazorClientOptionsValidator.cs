@@ -7,8 +7,8 @@ using NCode.Identity.Time;
 namespace NCode.Identity.Bff.Blazor.Client.Options;
 
 /// <summary>
-/// Validates <see cref="BffBlazorClientOptions"/>, so a setting that cannot work stops the client instead of failing
-/// on the first request.
+/// Validates <see cref="BffBlazorClientOptions"/>, so a setting that cannot work stops the client instead of failing on
+/// the first request.
 /// </summary>
 internal sealed class BffBlazorClientOptionsValidator : IValidateOptions<BffBlazorClientOptions>
 {

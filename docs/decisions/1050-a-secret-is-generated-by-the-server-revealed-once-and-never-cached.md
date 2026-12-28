@@ -9,8 +9,8 @@
 
 A tenant, a client and a resource server own secrets: signing and encryption keys, a client's shared secret, a resource
 server's introspection credential. The platform and a team hold none
-([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). The
-management API mints and maintains them, and three forces pull against each other:
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+The management API mints and maintains them, and three forces pull against each other:
 
 - A tenant's private key is the server's own. No party outside the server ever needs it, so it must never cross the API.
 - A client's shared secret is the one secret whose value a party outside the server must possess: a confidential client
@@ -19,8 +19,8 @@ management API mints and maintains them, and three forces pull against each othe
 - Any path that returns material on read, and any cache that keeps a response carrying it, is a standing liability:
   every later read, cache, log and audit record becomes a place the secret can leak from.
 
-Because the owner is nested in the route, whether a secret needs a reveal is answerable from the endpoint, before any key
-is generated. That is a stronger guarantee than a type check made at runtime.
+Because the owner is nested in the route, whether a secret needs a reveal is answerable from the endpoint, before any
+key is generated. That is a stronger guarantee than a type check made at runtime.
 
 Template [ADR-0146](project-template/0146-secrets-are-never-logged-compared-in-constant-time-and-shown-once.md) states
 the rules for a secret: never logged, shown once, never cached. This record applies them to the family's secret owners
@@ -56,9 +56,9 @@ replica reloads, under the API's `ETag` and `If-Match` model.
 
 - Every read, list, import, update and effective-settings preview answers the material-free `SecretResource`.
 - The reveal is decided by owner. The client secret create, the rotate and the method-changing settings `PATCH`
-  ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), and the resource-server
-  secret create, answer a `CreatedSecretResource`: the `SecretResource` fields plus `SecretMaterial`. A tenant's secret
-  create answers a `SecretResource`, so a tenant's key never crosses the API, whatever a handler does.
+  ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), and the
+  resource-server secret create, answer a `CreatedSecretResource`: the `SecretResource` fields plus `SecretMaterial`. A
+  tenant's secret create answers a `SecretResource`, so a tenant's key never crosses the API, whatever a handler does.
 - The reveal is also gated by type. `SecretMaterial` is set only for a generated symmetric secret
   (`GeneratedSecret.SecretMaterial`). A generated asymmetric secret keeps its private half, so the field is `null`, and
   a client that holds its own key pair imports only the public half
@@ -89,10 +89,10 @@ does for the product's generated keys.
   `IPersistedGrantService.CreateGrantId`, which hashes the tenant identifier and the token's characters with SHA-256,
   the characters' UTF-8 bytes in a sensitive rental that is zeroed once hashed, so `PersistedGrantId` carries only that
   hash and no copy of the token becomes a `string`.
-- Each endpoint that generates or issues a secret registers its `GeneratedSecret` with
-  `HttpResponse.RegisterForDispose` as soon as it holds it, so the material is disposed once the response is
-  written, on every path, a refusal or an error included. A caller that keeps only the stored form, such as the
-  tenant key rollover, disposes the `GeneratedSecret` at once.
+- Each endpoint that generates or issues a secret registers its `GeneratedSecret` with `HttpResponse.RegisterForDispose`
+  as soon as it holds it, so the material is disposed once the response is written, on every path, a refusal or an error
+  included. A caller that keeps only the stored form, such as the tenant key rollover, disposes the `GeneratedSecret` at
+  once.
 
 ### The response is uncacheable
 
@@ -108,8 +108,8 @@ The routes mapped this way are:
 - `POST /oauth2/register` and `GET|PUT|DELETE /oauth2/register/{client_id}`, whose responses carry the `client_secret`
   and the `registration_access_token` (RFC 7591 §3.2.1, RFC 7592 §3);
 - the pushed authorization, device authorization and backchannel authentication endpoints, whose responses carry a
-  one-time credential: `request_uri`; `device_code` and `user_code`; `auth_req_id` (RFC 9126 §2.2, RFC 8628 §3.2,
-  CIBA Core §7.3).
+  one-time credential: `request_uri`; `device_code` and `user_code`; `auth_req_id` (RFC 9126 §2.2, RFC 8628 §3.2, CIBA
+  Core §7.3).
 
 The token endpoint and `AuthorizationResponseWriter` call `SetNoStore()` themselves (RFC 6749 §5.1). A response written
 before the filter runs, such as a `400` for a body that fails to bind or a `401` or `403` from an outer filter, carries
@@ -117,8 +117,8 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
 
 ## Options considered
 
-- **Reveal by secret type alone, on every owner's create endpoint.** Rejected: a tenant endpoint's safety would depend on
-  a runtime check, and a symmetric tenant key, a legitimate token-signing key the server holds privately, would be
+- **Reveal by secret type alone, on every owner's create endpoint.** Rejected: a tenant endpoint's safety would depend
+  on a runtime check, and a symmetric tenant key, a legitimate token-signing key the server holds privately, would be
   revealed. Owner is the primary axis; type is a second guard inside the endpoints that can reveal.
 - **One response type for every owner.** Rejected: it puts the reveal field on the tenant responses, even if always
   `null`, and makes leakage a discipline problem.
@@ -128,7 +128,8 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
   multiplies the leak surface across caches, logs and audit records. A one-time reveal meets the need of configuring the
   client once.
 - **A full-replace `PUT`.** Rejected: it would let a caller supply material and make material mutable.
-- **Generation on `ISecretSerializer` or in management.** Rejected: it spreads cryptography into a package that has none.
+- **Generation on `ISecretSerializer` or in management.** Rejected: it spreads cryptography into a package that has
+  none.
 - **Headers written in each handler.** Rejected: a new route or an early return can forget them, and the mapping no
   longer shows which routes reveal a secret.
 - **A filter on the whole management route group.** Rejected: it misses the registration endpoint and marks routes that
@@ -137,10 +138,10 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
 - **A server-generated asymmetric key pair with the private key handed back.** Rejected: the server would mint a private
   key only to put it on the wire. A client authenticating with `private_key_jwt` generates its own pair and registers
   the public half.
-- **A `string` copy of the material in the response.** Rejected: a string stays on the managed heap until a
-  collection, where no code can zero it, and a memory dump or a debugger shows it.
-- **Disposing the material when the handler returns.** Rejected: the response is serialized after the handler
-  returns, so the material would be gone before it is written.
+- **A `string` copy of the material in the response.** Rejected: a string stays on the managed heap until a collection,
+  where no code can zero it, and a memory dump or a debugger shows it.
+- **Disposing the material when the handler returns.** Rejected: the response is serialized after the handler returns,
+  so the material would be gone before it is written.
 - **The owner-scoped reveal with `.WithNoStore()` on each revealing endpoint.** Chosen: the route and the response type
   show where a secret can appear, no handler path can skip the headers, and a tenant's key is unreachable by
   construction.
@@ -152,9 +153,9 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
 - The reveal is legible from the route and the type: only the endpoints listed above return `CreatedSecretResource`.
 - The secret-revealing responses are never kept by a browser, a proxy or a gateway.
 - A lost secret is unrecoverable by design; recovery is issuing another, an auditable path.
-- Smells: a route that returns a `CreatedSecretResource`, a token, a `client_secret`, a `request_uri`, a `device_code`, a
-  `user_code` or an `auth_req_id` without `.WithNoStore()`; a read path that returns `SecretMaterial`; generation outside
-  `ISecretGenerator`; a `string` copy of revealed material; a `GeneratedSecret` that nothing disposes.
+- Smells: a route that returns a `CreatedSecretResource`, a token, a `client_secret`, a `request_uri`, a `device_code`,
+  a `user_code` or an `auth_req_id` without `.WithNoStore()`; a read path that returns `SecretMaterial`; generation
+  outside `ISecretGenerator`; a `string` copy of revealed material; a `GeneratedSecret` that nothing disposes.
 - Integration tests cover the headers on each revealing route and the material-free responses.
 
 ## References
@@ -172,7 +173,8 @@ no secret and is not marked. A secret-revealing endpoint of an extending package
 - [`SecretRevealingManagementResponseTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/SecretRevealingManagementResponseTests.cs)
 - [`ClientRegistrationEndpointTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/ClientRegistrationEndpointTests.cs)
 - [`PushedAuthorizationEndpointTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/PushedAuthorizationEndpointTests.cs),
-  [`DeviceAuthorizationEndpointTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/DeviceAuthorizationEndpointTests.cs) and
+  [`DeviceAuthorizationEndpointTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/DeviceAuthorizationEndpointTests.cs)
+  and
   [`BackchannelAuthenticationEndpointTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/BackchannelAuthenticationEndpointTests.cs)
 - `NCode.Identity.OpenId.Management.Contracts.Secrets.SecretResource` and `CreatedSecretResource`
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md),

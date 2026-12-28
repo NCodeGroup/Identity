@@ -29,10 +29,10 @@ public sealed class OwnerRootKeyOptions
     public TimeSpan ValidationInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Gets or sets how often an unavailable or removing owner root key is retried, how long a replica refuses an
-    /// owner whose root key failed before it tries again, and how often the validation service looks for keys that are
-    /// due. It is between one second and <see cref="ValidationInterval"/> and a period a timer accepts. The default is
-    /// one minute.
+    /// Gets or sets how often an unavailable or removing owner root key is retried, how long a replica refuses an owner
+    /// whose root key failed before it tries again, and how often the validation service looks for keys that are due.
+    /// It is between one second and <see cref="ValidationInterval"/> and a period a timer accepts. The default is one
+    /// minute.
     /// </summary>
     public TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(1);
 }

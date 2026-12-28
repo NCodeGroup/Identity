@@ -252,7 +252,8 @@ public class DefaultMasterKeyRingTests : BaseTests, IClassFixture<SecretKeyFacto
     }
 
     // Creates a row that the ring can unwrap because it is wrapped by the same ephemeral root key. The row belongs to
-    // the specified normalized owner, which is the owner of the tests by default, because the root key context binds it.
+    // the specified normalized owner, which is the owner of the tests by default, because the root key context binds
+    // it.
     private async ValueTask<PersistedMasterKey> CreateRowAsync(
         MasterKeyRowOptions options,
         CancellationToken cancellationToken
@@ -451,7 +452,8 @@ public class DefaultMasterKeyRingTests : BaseTests, IClassFixture<SecretKeyFacto
         await ring.GetProtectorAsync(Owner, [], CancellationToken.None);
         var row = Assert.Single(added);
 
-        // The cached owner lacks the required key, so the ring queries the store for exactly that key before it gives up.
+        // The cached owner lacks the required key, so the ring queries the store for exactly that key before it gives
+        // up.
         var unknownKeyId = Guid.NewGuid();
         var (store, _) = EnqueueStoreManager();
         SetupFindActive(store, row);
@@ -585,8 +587,8 @@ public class DefaultMasterKeyRingTests : BaseTests, IClassFixture<SecretKeyFacto
         ExpectFindActiveBlocked(row, started, release);
         using var ring = CreateRing();
 
-        // The first call blocks in its read and every other call waits for the owner's gate, so all calls are in
-        // flight before the read is released.
+        // The first call blocks in its read and every other call waits for the owner's gate, so all calls are in flight
+        // before the read is released.
         var loads = Enumerable
             .Range(0, callerCount)
             .Select(_ => ring.GetProtectorAsync(Owner, [], CancellationToken.None).AsTask())

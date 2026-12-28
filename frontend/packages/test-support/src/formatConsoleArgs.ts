@@ -1,8 +1,9 @@
 /**
- * Renders console arguments the way the console prints them, closely enough to identify the message in a failure:
- * a leading format string has its `%s`/`%d`/`%i`/`%f`/`%o`/`%O`/`%j`/`%c` specifiers substituted in order (`%c` styling
+ * Renders console arguments the way the console prints them, closely enough to identify the message in a failure: a
+ * leading format string has its `%s`/`%d`/`%i`/`%f`/`%o`/`%O`/`%j`/`%c` specifiers substituted in order (`%c` styling
  * is dropped, `%%` is a literal percent), and remaining arguments are appended space-separated. It is dependency-free
- * so that every workspace — including the browser-typed ones without Node's `util` — type-checks the setup that uses it.
+ * so that every workspace — including the browser-typed ones without Node's `util` — type-checks the setup that uses
+ * it.
  */
 export function formatConsoleArgs(args: readonly unknown[]): string {
   const [first, ...rest] = args;

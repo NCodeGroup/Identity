@@ -18,8 +18,8 @@ public interface ISetupTokenService
     string TokenSource { get; }
 
     /// <summary>
-    /// Ensures that a setup token is available for an uninitialized instance, generating and storing one when the
-    /// token is not configured.
+    /// Ensures that a setup token is available for an uninitialized instance, generating and storing one when the token
+    /// is not configured.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="ValueTask"/> that completes when a token is available.</returns>

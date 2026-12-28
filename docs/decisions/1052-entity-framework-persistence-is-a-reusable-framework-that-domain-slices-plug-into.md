@@ -14,12 +14,12 @@ roles and federated principals and identities.
 
 A satellite that persists its own entities in the _same_ `OpenIdDbContext` shares the unit of work and can write
 atomically with the core entities, as the local accounts of
-[ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) do. It needs the framework, not the core
-schema. If the two were fused in one package, every satellite would depend on the core stores it never uses, and the
-reusable pieces (`BaseStore`, the store-registration helper, the surrogate key attribute) would have to stay internal,
-which forces each satellite to re-implement the store boilerplate: `IStore` delegation, normalization, surrogate key and
-concurrency-token generation, and the registration factory. With more than one slice, that duplication and the
-misdirected dependency compound.
+[ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) do. It needs the
+framework, not the core schema. If the two were fused in one package, every satellite would depend on the core stores it
+never uses, and the reusable pieces (`BaseStore`, the store-registration helper, the surrogate key attribute) would have
+to stay internal, which forces each satellite to re-implement the store boilerplate: `IStore` delegation, normalization,
+surrogate key and concurrency-token generation, and the registration factory. With more than one slice, that duplication
+and the misdirected dependency compound.
 
 ## Decision
 
@@ -52,10 +52,10 @@ The framework's `OnModelCreating` keeps only the two schema-agnostic passes: it 
 foreign key, and it applies the tenant filter to every `ISupportTenantEntity`. Schema-specific configuration, such as
 the tenant's filtered-unique issuer index, lives in the owning slice's contributor.
 
-The tenant filter is navigation-free. `ISupportTenantEntity`, in `NCode.Identity.OpenId.Persistence.EntityFramework.Entities`,
-exposes a denormalized `NormalizedTenantId`, and the filter compares that one indexed column. The framework therefore
-never references the concrete tenant entity, which lives in a slice, and the filter needs no join. A slice entity
-imports the interface to be tenant-scoped.
+The tenant filter is navigation-free. `ISupportTenantEntity`, in
+`NCode.Identity.OpenId.Persistence.EntityFramework.Entities`, exposes a denormalized `NormalizedTenantId`, and the
+filter compares that one indexed column. The framework therefore never references the concrete tenant entity, which
+lives in a slice, and the filter needs no join. A slice entity imports the interface to be tenant-scoped.
 
 #### Normalized companion columns and verbatim-indexed keys
 
@@ -65,9 +65,9 @@ collations. Whether a string column gets a companion is therefore decided by whe
 wanted, not by whether the column is an identifier.
 
 - A column gets a `Normalized<Name>` companion and an index when its value is an externally supplied or
-  caller-addressable identifier whose match should be case-insensitive: `TenantId`, `ClientId`, `SubjectId` (an
-  upstream `sub` whose case semantics vary by identity provider) and the management-addressable `GrantId`. `GrantId` is
-  a Base64Url resource id, yet it is the public handle an operator may paste into a URL, so forgiving case-insensitive
+  caller-addressable identifier whose match should be case-insensitive: `TenantId`, `ClientId`, `SubjectId` (an upstream
+  `sub` whose case semantics vary by identity provider) and the management-addressable `GrantId`. `GrantId` is a
+  Base64Url resource id, yet it is the public handle an operator may paste into a URL, so forgiving case-insensitive
   addressing is chosen over its small entropy cost.
 - A column is indexed verbatim, with no companion, when its value is an opaque, case-significant key matched only
   against the bytes the server stored: `GrantType` (a fixed lowercase protocol literal), `HashedKey` (a Base64Url
@@ -83,7 +83,8 @@ packages it depends only on the framework.
 
 - `NCode.Identity.OpenId.Persistence.EntityFramework.Core` holds the core OpenID schema, with `CoreModelContributor`.
 - `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts` holds the local-account schema of
-  [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md), with `LocalAccountModelContributor`.
+  [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md), with
+  `LocalAccountModelContributor`.
 - A further slice follows the same `NCode.Identity.OpenId.Persistence.EntityFramework.<Slice>` shape.
 
 A slice's store inherits `BaseStore` and registers with `AddStore`, so it reuses `IStore` delegation, normalization and
@@ -96,8 +97,9 @@ identity, is one unit of work.
 The Entity Framework slices are named `NCode.Identity.OpenId.Persistence.EntityFramework.<Slice>` (tech-first), not
 `…<Domain>.EntityFramework` (domain-first). Grouping them under the persistence namespace keeps the framework and its
 slices discoverable together and makes the relationship read from the name. Each slice's root namespace equals its
-package id, with `.Entities` and `.Stores` sub-namespaces, so a type's namespace names its owning slice and a cross-slice
-reference cannot be made by accident. The framework's own types stay under `NCode.Identity.OpenId.Persistence.EntityFramework`.
+package id, with `.Entities` and `.Stores` sub-namespaces, so a type's namespace names its owning slice and a
+cross-slice reference cannot be made by accident. The framework's own types stay under
+`NCode.Identity.OpenId.Persistence.EntityFramework`.
 
 A non-Entity-Framework adapter is not a slice and keeps domain-first naming, as the ASP.NET Core Identity adapter
 `NCode.Identity.OpenId.Accounts.AspNetIdentity` does.
@@ -132,12 +134,12 @@ A non-Entity-Framework adapter is not a slice and keeps domain-first naming, as 
 
 - `NCode.Identity.OpenId.Persistence.EntityFramework`, `NCode.Identity.OpenId.Persistence.EntityFramework.Core` and
   `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the local-account slice whose shared-context
-  requirement the framework serves.
-- [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the tenant scoping that the framework applies
-  to every slice's `ISupportTenantEntity`.
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md): the dependency discipline that slices follow
-  by depending on the framework and not on each other.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): the
+  local-account slice whose shared-context requirement the framework serves.
+- [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md): the tenant
+  scoping that the framework applies to every slice's `ISupportTenantEntity`.
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
+  the dependency discipline that slices follow by depending on the framework and not on each other.
 - [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md): the
   keyset pages that `BaseStore` serves.
 - [ADR-1517](1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md): the

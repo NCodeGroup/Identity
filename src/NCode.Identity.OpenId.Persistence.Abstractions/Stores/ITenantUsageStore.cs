@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 
 /// <summary>
 /// Provides an abstraction for a store which persists <see cref="PersistedTenantUsage"/>: the daily ledger of each
-/// tenant's usage that replicas add to. Usage is not tenant-scoped data: it is kept after its tenant is
-/// deleted, so the platform can still bill the tenant's last days.
+/// tenant's usage that replicas add to. Usage is not tenant-scoped data: it is kept after its tenant is deleted, so the
+/// platform can still bill the tenant's last days.
 /// </summary>
 // See ADR-1199.
 [PublicAPI]
@@ -39,8 +39,8 @@ public interface ITenantUsageStore : IStore
     );
 
     /// <summary>
-    /// Lists a tenant's usage of every meter on the days from <paramref name="firstDay"/> to <paramref name="lastDay"/>,
-    /// both inclusive, ordered by day and then by meter.
+    /// Lists a tenant's usage of every meter on the days from <paramref name="firstDay"/> to
+    /// <paramref name="lastDay"/>, both inclusive, ordered by day and then by meter.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
     /// <param name="firstDay">The first UTC calendar day to list.</param>
@@ -56,8 +56,8 @@ public interface ITenantUsageStore : IStore
 
     /// <summary>
     /// Lists the usage of every tenant of the team the path names and of every team beneath it, including deleted
-    /// tenants and teams, of every meter on the days from <paramref name="firstDay"/> to
-    /// <paramref name="lastDay"/>, both inclusive, ordered by day, then by tenant, then by meter.
+    /// tenants and teams, of every meter on the days from <paramref name="firstDay"/> to <paramref name="lastDay"/>,
+    /// both inclusive, ordered by day, then by tenant, then by meter.
     /// </summary>
     /// <param name="teamPath">The path of the team, in the <see cref="TeamPaths"/> form.</param>
     /// <param name="firstDay">The first UTC calendar day to list.</param>
@@ -85,7 +85,8 @@ public interface ITenantUsageStore : IStore
     /// <param name="day">The first UTC calendar day to keep.</param>
     /// <param name="limit">The greatest number of usage entries to remove; it must be at least one.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of usage entries staged for removal.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the count of usage
+    /// entries staged for removal.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is less than one.</exception>
     ValueTask<int> RemoveBeforeAsync(DateOnly day, int limit, CancellationToken cancellationToken);
 }

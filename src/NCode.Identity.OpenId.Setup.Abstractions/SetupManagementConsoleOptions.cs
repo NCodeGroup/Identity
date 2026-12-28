@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Setup;
 public sealed class SetupManagementConsoleOptions
 {
     /// <summary>
-    /// The <c>client_id</c> that setup registers for the management console unless <see cref="ClientId"/> names another.
+    /// The <c>client_id</c> that setup registers for the management console unless <see cref="ClientId"/> names
+    /// another.
     /// </summary>
     public const string DefaultClientId = "mgmt-console";
 

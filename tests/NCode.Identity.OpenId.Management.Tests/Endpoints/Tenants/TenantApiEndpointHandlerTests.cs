@@ -4412,7 +4412,8 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        // The seed returns the row it committed, whose concurrency token a seed contributor may have replaced, so the response carries it.
+        // The seed returns the row it committed, whose concurrency token a seed contributor may have replaced, so the
+        // response carries it.
         var created = Assert.IsType<Created<TenantResource>>(result);
         Assert.NotNull(created.Value);
         Assert.Equal("seeded-ct", created.Value.ConcurrencyToken);
@@ -6335,7 +6336,8 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupAuthorizedTenant();
         SetupRootKeyRefused();
 
-        // The strict owner root key manager has no other setups and the audit recorder none: any other call fails the test.
+        // The strict owner root key manager has no other setups and the audit recorder none: any other call fails the
+        // test.
         var result = await Handler.SetRootKeyAsync(
             CreateHttpContext(authenticated: true),
             TenantId,

@@ -309,9 +309,9 @@ internal class TenantPromotionApiEndpointHandler(
     }
 
     // Refuses before reading, reads the target tenant and the source document, plans the promotion, then refuses it
-    // when the caller lacks the authority it needs: Update at the node above each changed limit (ADR-1418), then
-    // Create at the owning node of each machine client whose grant it writes (ADR-1466). Only a promotion that no
-    // check refused reaches completeAsync, while the unit of work is still open.
+    // when the caller lacks the authority it needs: Update at the node above each changed limit (ADR-1418), then Create
+    // at the owning node of each machine client whose grant it writes (ADR-1466). Only a promotion that no check
+    // refused reaches completeAsync, while the unit of work is still open.
     private async ValueTask<IResult> PlanPromotionAsync(
         HttpContext httpContext,
         string tenantId,
@@ -425,8 +425,8 @@ internal class TenantPromotionApiEndpointHandler(
         return null;
     }
 
-    // Groups the changed limits by the node above their document, in the order they were recorded, and returns the first
-    // refusal of a group the caller may not update.
+    // Groups the changed limits by the node above their document, in the order they were recorded, and returns the
+    // first refusal of a group the caller may not update.
     private async ValueTask<IResult?> GetPromotedLimitRefusalOrDefaultAsync(
         HttpContext httpContext,
         TenantPromotionContext context,

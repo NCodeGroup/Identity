@@ -23,9 +23,9 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Client;
 
 /// <summary>
-/// Proves <see cref="ILogoutTokenValidator"/> against the NCode OpenID provider hosted in-process: an end-user signs
-/// in and the client redeems a code for an ID token, the end-user logs out at the provider's end-session endpoint, and
-/// the client validates the logout token the provider delivers to the client's <c>backchannel_logout_uri</c>.
+/// Proves <see cref="ILogoutTokenValidator"/> against the NCode OpenID provider hosted in-process: an end-user signs in
+/// and the client redeems a code for an ID token, the end-user logs out at the provider's end-session endpoint, and the
+/// client validates the logout token the provider delivers to the client's <c>backchannel_logout_uri</c>.
 /// </summary>
 public class LogoutTokenValidatorEndToEndTests
 {

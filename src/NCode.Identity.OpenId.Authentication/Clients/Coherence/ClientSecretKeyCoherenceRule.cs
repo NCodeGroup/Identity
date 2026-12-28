@@ -39,11 +39,12 @@ internal sealed class ClientSecretKeyCoherenceRule(
     public IReadOnlyCollection<string> SettingNames => KeySettingNames;
 
     /// <summary>
-    /// Finds every symmetric request-object signing algorithm a client registers when its effective method keys
-    /// nothing from its secret.
+    /// Finds every symmetric request-object signing algorithm a client registers when its effective method keys nothing
+    /// from its secret.
     /// </summary>
     /// <param name="context">The registered and effective settings of the client.</param>
-    /// <returns>The violations, or an empty list when the client's secret can key every algorithm it registers.</returns>
+    /// <returns>The violations, or an empty list when the client's secret can key every algorithm it
+    /// registers.</returns>
     public IReadOnlyList<ClientCoherenceViolation> FindViolations(ClientCoherenceContext context)
     {
         if (

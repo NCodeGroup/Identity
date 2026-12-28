@@ -15,14 +15,15 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdAuthenticationLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdAuthenticationLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
         /// Configures the client-certificate resolver, the chain validator, the revocation checker with its sources,
-        /// their descriptors and their guarded HTTP client, and the decoders of the known forwarded-certificate formats. The
-        /// forwarded-header settings are configured by the host; the server's <c>AddConfiguration</c> binds them from
-        /// <c>OpenId:MutualTls</c>.
+        /// their descriptors and their guarded HTTP client, and the decoders of the known forwarded-certificate
+        /// formats. The forwarded-header settings are configured by the host; the server's <c>AddConfiguration</c>
+        /// binds them from <c>OpenId:MutualTls</c>.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddClientCertificateServices()

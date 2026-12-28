@@ -15,9 +15,9 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IRemoteKeyReferenceStore : IStore
 {
     /// <summary>
-    /// Gets a page of the key identifiers that the stored remote secrets of every owner reference through the
-    /// provider, ordered by the secret, using keyset (cursor) pagination. A secret references a key when its encoding
-    /// is <c>remote</c> and its encoded value is <c>{provider}:{keyId}</c>.
+    /// Gets a page of the key identifiers that the stored remote secrets of every owner reference through the provider,
+    /// ordered by the secret, using keyset (cursor) pagination. A secret references a key when its encoding is
+    /// <c>remote</c> and its encoded value is <c>{provider}:{keyId}</c>.
     /// </summary>
     /// <param name="provider">The name of the remote key provider whose key references are read.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>

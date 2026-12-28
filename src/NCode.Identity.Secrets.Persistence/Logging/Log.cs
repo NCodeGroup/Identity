@@ -451,7 +451,8 @@ internal static partial class Log
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="secretId">The identifier of the removed secret.</param>
-    /// <param name="provider">The name of the provider that the reference names, empty when the reference is malformed.</param>
+    /// <param name="provider">The name of the provider that the reference names, empty when the reference is
+    /// malformed.</param>
     [LoggerMessage(
         EventId = EventIds.RemoteKeyDestroySkipped,
         Level = LogLevel.Warning,

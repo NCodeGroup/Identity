@@ -37,8 +37,8 @@ internal sealed record FrontendBootstrapDocument
 
     /// <summary>
     /// Builds the bootstrap document from the configured <paramref name="options"/> and the resolved
-    /// <paramref name="issuer"/>. When <see cref="FrontendBootstrapOptions.ApiBaseUrl"/> is not configured, the API base
-    /// is the host's <paramref name="pathBase"/>, root-relative (<c>/</c> at the root), so the browser resolves it
+    /// <paramref name="issuer"/>. When <see cref="FrontendBootstrapOptions.ApiBaseUrl"/> is not configured, the API
+    /// base is the host's <paramref name="pathBase"/>, root-relative (<c>/</c> at the root), so the browser resolves it
     /// against the origin that served the bundle and the request's <c>Host</c> contributes nothing. When
     /// <paramref name="surface"/> names a configured <see cref="FrontendBootstrapOptions.Surfaces"/> entry, that
     /// surface's coordinates (client id, scopes, feature flags, branding) are published instead of the host default; an
@@ -62,8 +62,8 @@ internal sealed record FrontendBootstrapDocument
                 ? surfaceOptions
                 : null;
 
-        // A surface override REPLACES the default client id and scopes (so a read-only surface can publish none),
-        // while feature flags merge per key and branding falls back to the default when the surface sets none.
+        // A surface override REPLACES the default client id and scopes (so a read-only surface can publish none), while
+        // feature flags merge per key and branding falls back to the default when the surface sets none.
         var clientId = overrides is not null ? overrides.ClientId : options.ClientId;
 
         var scopeSource = overrides?.Scopes ?? options.Scopes;

@@ -43,8 +43,8 @@ public interface IIssuedTokenValidator
     /// <param name="options">The audiences the reader requires and the keys it adds for decryption.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result, never
-    /// an exception.</returns>
+    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result,
+    /// never an exception.</returns>
     ValueTask<JwtValidationResult> ValidateAccessTokenAsync(
         OpenIdContext openIdContext,
         string accessToken,
@@ -59,8 +59,8 @@ public interface IIssuedTokenValidator
     /// <param name="idToken">The encoded ID token.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result, never
-    /// an exception.</returns>
+    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result,
+    /// never an exception.</returns>
     ValueTask<JwtValidationResult> ValidateIdTokenAsync(
         OpenIdContext openIdContext,
         string idToken,
@@ -77,8 +77,8 @@ public interface IIssuedTokenValidator
     /// <param name="idTokenHint">The encoded ID token.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result, never
-    /// an exception.</returns>
+    /// <see cref="JwtValidationResult"/>; a token that cannot be decoded or fails the policy is an invalid result,
+    /// never an exception.</returns>
     ValueTask<JwtValidationResult> ValidateIdTokenHintAsync(
         OpenIdContext openIdContext,
         string idTokenHint,

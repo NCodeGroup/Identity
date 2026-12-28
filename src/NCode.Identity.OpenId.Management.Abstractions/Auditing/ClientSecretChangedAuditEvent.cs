@@ -7,10 +7,9 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Management.Auditing;
 
 /// <summary>
-/// An audit event raised when an administrator creates, updates, or deletes a secret belonging to an
-/// OpenID client. The owning client is carried by <see cref="IAuditEvent.ClientId"/> and the secret's
-/// identifier by <see cref="IResourceChangeAuditEvent.ResourceId"/>; the event never carries secret
-/// material.
+/// An audit event raised when an administrator creates, updates, or deletes a secret belonging to an OpenID client. The
+/// owning client is carried by <see cref="IAuditEvent.ClientId"/> and the secret's identifier by
+/// <see cref="IResourceChangeAuditEvent.ResourceId"/>; the event never carries secret material.
 /// </summary>
 [PublicAPI]
 public sealed record ClientSecretChangedAuditEvent : ResourceChangeAuditEvent

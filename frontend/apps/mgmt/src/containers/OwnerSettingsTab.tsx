@@ -18,9 +18,9 @@ export type OwnerSettingsTabProps = {
 // follow its method).
 /**
  * Container: the settings of any owner (the platform, a team, a tenant, or a client or resource server in a scope),
- * wiring the owner-generic settings endpoints to the shared {@link SettingsManager}. Settings are a top-level
- * JSON Patch diff. A client's settings change can issue the secret its client-authentication method needs; the
- * response carries its material once, which the tab reveals in the one-time dialog.
+ * wiring the owner-generic settings endpoints to the shared {@link SettingsManager}. Settings are a top-level JSON
+ * Patch diff. A client's settings change can issue the secret its client-authentication method needs; the response
+ * carries its material once, which the tab reveals in the one-time dialog.
  */
 export function OwnerSettingsTab({ owner }: OwnerSettingsTabProps) {
   const cell = useTenantCell();

@@ -21,8 +21,8 @@ public sealed class EncryptionRootKeyChangeResource
     public required EncryptionRootKeyResource RootKey { get; init; }
 
     /// <summary>
-    /// Gets the master key that is active after the rotation onto the root key, or <c>null</c> when the rotation is left
-    /// to the background validation.
+    /// Gets the master key that is active after the rotation onto the root key, or <c>null</c> when the rotation is
+    /// left to the background validation.
     /// </summary>
     public EncryptionKeyResource? ActiveKey { get; init; }
 

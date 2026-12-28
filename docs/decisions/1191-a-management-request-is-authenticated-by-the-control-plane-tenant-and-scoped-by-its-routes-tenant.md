@@ -9,18 +9,16 @@
 The management API is the `/api` route group (`ManagementRootGroup`, at `ManagementApiDefaults.RoutePrefix`, `/api`),
 separate from the protocol endpoints, which the runtime mounts under the tenant route
 ([ADR-1086](1086-endpoints-compose-as-a-declarative-group-tree-and-a-protocol-endpoint-is-a-thin-mediator-driven-provider.md)).
-It belongs to the control plane
-cell
-([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). Three
-questions decide how a call is handled, and the answers must not depend on the hosting strategy:
+It belongs to the control plane cell
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+Three questions decide how a call is handled, and the answers must not depend on the hosting strategy:
 
 - **Which tenant authenticates the caller?** The access token is validated through `IIssuedTokenValidator` against the
-  `OpenIdContext` it is given
-  ([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)), so the tenant that context carries
-  must be the one that issued the token. A tenant resolved from the request's host or path is not: under
-  `DynamicByPath`, `/api` is beneath no tenant route and a collection route has no `tenantId` to resolve, and under
-  `DynamicByHost`, a host that names no tenant
-  resolves none, and a workload tenant's host resolves that tenant, not the issuer of the caller's token.
+  `OpenIdContext` it is given ([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)), so the
+  tenant that context carries must be the one that issued the token. A tenant resolved from the request's host or path
+  is not: under `DynamicByPath`, `/api` is beneath no tenant route and a collection route has no `tenantId` to resolve,
+  and under `DynamicByHost`, a host that names no tenant resolves none, and a workload tenant's host resolves that
+  tenant, not the issuer of the caller's token.
 - **Which tenant's data does a call act on?** Tenant-bound data is kept leak-proof by a persistence-layer query filter
   keyed on an ambient tenant scope
   ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)): a
@@ -38,8 +36,8 @@ questions decide how a call is handled, and the answers must not depend on the h
 
 ## Decision
 
-A management request is authenticated by the control-plane tenant and scoped by the tenant its route names. The two
-are independent: the first is the security domain that issued the caller's token, the second selects the data.
+A management request is authenticated by the control-plane tenant and scoped by the tenant its route names. The two are
+independent: the first is the security domain that issued the caller's token, the second selects the data.
 
 1. **The control-plane tenant authenticates every management request.** `ManagementCallerGate`, which runs on the `/api`
    group before the route binds its parameters, creates the request's `OpenIdContext` for the control-plane tenant
@@ -59,9 +57,9 @@ are independent: the first is the security domain that issued the caller's token
    directory. It builds the principal from the token's claims (`sub`, `client_id`, `scope`), and a token it cannot
    validate fails the request; it never falls back to a local decision. A cell with a management tenant also validates
    that tenant's own tokens locally, and a principal of that tenant is authorized only by the assignments the cell
-   stores, so a cell's issuer signs only for authority the cell owns.
-   **A management token is DPoP-bound on a platform with a directory.** On such a platform the control-plane tenant
-   issues a token for the audience `urn:ncode:management` only to a token request that carries a `DPoP` proof
+   stores, so a cell's issuer signs only for authority the cell owns. **A management token is DPoP-bound on a platform
+   with a directory.** On such a platform the control-plane tenant issues a token for the audience
+   `urn:ncode:management` only to a token request that carries a `DPoP` proof
    ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449)), because the setting `require_dpop_bound_access_tokens`
    also applies to a resource server and the management resource server is seeded with it `true`. Every validator on
    such a platform, the local one included, refuses a management token sent under `Bearer` or without `cnf.jkt` with
@@ -84,18 +82,18 @@ are independent: the first is the security domain that issued the caller's token
    audit records, resource servers, sessions and principals, and its child `ClientManagementGroup` holds
    `/clients/{clientId}` and the client grants.
 6. **The route's tenant opens the data scope.** `TenantScopeEndpointFilter` on `TenantManagementGroup` opens
-   `IAmbientTenantAccessor.BeginScope(tenantId)` from the route value and answers `ManagementProblems.ResourceNotFound()`
-   when the route has no `tenantId`.
+   `IAmbientTenantAccessor.BeginScope(tenantId)` from the route value and answers
+   `ManagementProblems.ResourceNotFound()` when the route has no `tenantId`.
 7. **The route's tenant is also the node the caller is authorized at.** The same `tenantId` is the scope of the
    persistence query filter and the tenant node that authorization evaluates
-   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)), so data scope
-   and authority cannot diverge, and a handler that forgets to filter still reads only that tenant.
+   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)),
+   so data scope and authority cannot diverge, and a handler that forgets to filter still reads only that tenant.
 8. **Routes on the root group open an unscoped scope.** They act on unscoped platform, team and tenant rows:
    `/api/platform/…`, `/api/teams/…` (tenant create and list under `/api/teams/{teamId}/tenants`), the machine-client
    routes, `GET /api/tenants`, the tenant row's own routes under `/api/tenants/{tenantId}` (settings, secrets,
    encryption keys, owners, admins), `/api/me` and `/api/capabilities`. `ControlPlaneScopeEndpointFilter` opens
-   `IAmbientTenantAccessor.BeginUnscoped("management control plane")` for them, because a query with no scope matches
-   no tenant-bound row. The platform and team routes are mapped only in the control-plane cell.
+   `IAmbientTenantAccessor.BeginUnscoped("management control plane")` for them, because a query with no scope matches no
+   tenant-bound row. The platform and team routes are mapped only in the control-plane cell.
 9. **A tenant-bound create takes its owning tenant from the route, never the body.** An operation that runs protocol
    machinery in the addressed tenant creates that tenant's own context with `CreateForTenantAsync`.
 
@@ -111,8 +109,8 @@ are independent: the first is the security domain that issued the caller's token
 - **Serve the API beneath the root tenant's route or host.** Rejected: it ties the API's reachability to the strategy
   and to one tenant's address, while one `/api` group authenticates by the control-plane tenant on whichever host or
   path reaches it (under `DynamicByPath` it is beneath no tenant route).
-- **Require the caller to use the issuing tenant's address.** Rejected: the routes already carry the tenant they act
-  on, so the address would encode the tenant twice, and a collection route has no tenant to address.
+- **Require the caller to use the issuing tenant's address.** Rejected: the routes already carry the tenant they act on,
+  so the address would encode the tenant twice, and a collection route has no tenant to address.
 - **Authenticate by the control-plane tenant and scope by the route (chosen).** Deterministic across every strategy,
   fail-closed through the query filter, and consistent with the ownership hierarchy.
 - **Issue management tokens in every cell for any authority.** Rejected: platform and team authority lives in the
@@ -134,14 +132,14 @@ are independent: the first is the security domain that issued the caller's token
 - A token a workload tenant issues does not authenticate the management API. Administration of a workload tenant is
   delegated to control-plane principals through role assignments, or to the `CellAdmin`s of its cell, whose tokens its
   cell's management tenant issues.
-- One control-plane token, issued by the control-plane cell and bound by DPoP, authenticates a caller at every cell
-  that receives a proof naming its own management URL, and a cell never holds the control plane's private keys. A cell
-  keeps validating from the keys it last applied while the control-plane cell or the directory is down, and refuses
-  management requests with `503` only while it holds no key.
+- One control-plane token, issued by the control-plane cell and bound by DPoP, authenticates a caller at every cell that
+  receives a proof naming its own management URL, and a cell never holds the control plane's private keys. A cell keeps
+  validating from the keys it last applied while the control-plane cell or the directory is down, and refuses management
+  requests with `503` only while it holds no key.
 - An administrator can act on any tenant's clients by route, while the persistence query filter guarantees that no
   cross-tenant row is materialized.
-- A control-plane route that reads across tenants states so with an unscoped scope, and a route that forgets one
-  returns nothing instead of leaking rows.
+- A control-plane route that reads across tenants states so with an unscoped scope, and a route that forgets one returns
+  nothing instead of leaking rows.
 - A custom `ITenantStrategy` implements the three control-plane members.
 
 ## References
@@ -150,8 +148,8 @@ are independent: the first is the security domain that issued the caller's token
   `TenantScopeEndpointFilter`, `ControlPlaneScopeEndpointFilter`, `IManagementTokenValidator`, `CellOptions`,
   `ITenantStrategy`, `ITenantResolver`, `IOpenIdTenantFactory`, `IOpenIdContextFactory`, `IAmbientTenantAccessor`,
   `OwnershipHandler`.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the
-  control-plane cell and the platform root.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the control-plane cell and the platform root.
 - [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) — the
   fail-closed ambient-scope query filter.
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
@@ -160,6 +158,7 @@ are independent: the first is the security domain that issued the caller's token
 - [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — one
   provisioning pipeline.
 - [ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md) — issued-token validation.
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md) — authorization at
-  the named node.
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — role assignments at a node, read through the control-plane authority.
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
+  — authorization at the named node.
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) —
+  role assignments at a node, read through the control-plane authority.

@@ -10,49 +10,48 @@ A hub connection holds its session for as long as it stays open
 ([ADR-1435](1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)).
 Several facts shape how that connection ends with the session:
 
-- A hub that only pushes never receives an invocation. A check that runs on invocations leaves its connection open
-  after the session ended, and the connection keeps whatever the hub pushes to it.
+- A hub that only pushes never receives an invocation. A check that runs on invocations leaves its connection open after
+  the session ended, and the connection keeps whatever the hub pushes to it.
 - A Blazor circuit signs out through its authentication state provider. A circuit whose connection closes drops into
   reconnection, and reconnection fails once the session cookie ended, so the circuit never signs out and the browser
   shows a failed reconnection instead of a signed-out page.
-- Every Blazor event, render acknowledgement and navigation is a hub invocation. A hub filter that fails the
-  invocations of an ended connection freezes a circuit that is signing out.
+- Every Blazor event, render acknowledgement and navigation is a hub invocation. A hub filter that fails the invocations
+  of an ended connection freezes a circuit that is signing out.
 - The invocation, the idle watch, the circuit's provider and a refresh that ends the session each find the end alone.
   Without a shared signal the others learn it at their own next `RevalidationInterval`, up to one interval later.
 - A token request through a connection whose session ended must fail whichever caller finds the end first.
-- The behaviors that matter here are the ones only a real browser and a real server show: a circuit that signs out
-  after back-channel logout, a browser `WebSocket` from another origin, a hub connection that is idle, and a
-  WebAssembly component's traffic. A unit test cannot show a circuit, a browser `WebSocket` or a WebAssembly runtime.
+- The behaviors that matter here are the ones only a real browser and a real server show: a circuit that signs out after
+  back-channel logout, a browser `WebSocket` from another origin, a hub connection that is idle, and a WebAssembly
+  component's traffic. A unit test cannot show a circuit, a browser `WebSocket` or a WebAssembly runtime.
 
 ## Decision
 
-**One revalidation loop ends every hub connection with its session, idle or not; the connection session latches the
-end so every watcher learns it at once; an invocation that finds the end closes the connection only for a hub that
-does not sign its user out itself; and a Blazor Web App in the end-to-end suite proves the behavior in real
-browsers.**
+**One revalidation loop ends every hub connection with its session, idle or not; the connection session latches the end
+so every watcher learns it at once; an invocation that finds the end closes the connection only for a hub that does not
+sign its user out itself; and a Blazor Web App in the end-to-end suite proves the behavior in real browsers.**
 
 1. **One revalidator.** `IBffConnectionRevalidator` (`NCode.Identity.Bff.Abstractions`) has one method,
    `WaitUntilEndedAsync(connection, cancellationToken)`, which completes once the connection's session ended.
    `DefaultBffConnectionRevalidator` implements it. It waits `RevalidationInterval`, then validates the session without
    sliding it, so the idle timeout still ends the session of an idle connection, and a connection ends within one
    interval after its session. It returns when the session ended. It logs and retries while the session store is
-   unavailable, and it logs and returns on any other failure, so it fails closed. It throws
-   `OperationCanceledException` when cancelled.
+   unavailable, and it logs and returns on any other failure, so it fails closed. It throws `OperationCanceledException`
+   when cancelled.
 2. **The connection session latches its end.** `IBffConnectionSession.SessionEnded` is a `CancellationToken` that
    `DefaultBffConnectionSession` cancels once a use of the connection finds the session ended: a validation, a token
-   request whose resolver returns no session or whose frontend is gone, or a refresh that ends the session. From then
-   on the connection session reports the end without reading the store. It cancels without running its watchers inside
-   the caller, and `IsCancellationRequested` is set before the call returns.
+   request whose resolver returns no session or whose frontend is gone, or a refresh that ends the session. From then on
+   the connection session reports the end without reading the store. It cancels without running its watchers inside the
+   caller, and `IsCancellationRequested` is set before the call returns.
 3. **The revalidator returns as soon as the end is signaled.** `DefaultBffConnectionRevalidator.WaitUntilEndedAsync`
    returns at once when `SessionEnded` is or becomes cancelled, so the hub filter's watch, the circuit's provider and
    the invocations learn any finding of the end immediately.
 4. **The hub filter watches every connection of an ordinary hub.** For a hub without `[BffSelfRevalidatingHub]`,
    `BffHubFilter` starts a watch on the revalidator after `OnConnectedAsync` succeeds. It keeps the watch's
-   `CancellationTokenSource` in `HubCallerContext.Items`, cancels it in `OnDisconnectedAsync`, and aborts the
-   connection when the revalidator returns. A revalidator that throws is logged, and the connection is aborted.
+   `CancellationTokenSource` in `HubCallerContext.Items`, cancels it in `OnDisconnectedAsync`, and aborts the connection
+   when the revalidator returns. A revalidator that throws is logged, and the connection is aborted.
 5. **An invocation revalidates, and closes only some connections.** An invocation revalidates once the interval has
-   passed and slides the session. When it finds the session ended, `BffHubFilter` throws a `HubException`, and it
-   aborts the connection only when the hub lacks `[BffSelfRevalidatingHub]`.
+   passed and slides the session. When it finds the session ended, `BffHubFilter` throws a `HubException`, and it aborts
+   the connection only when the hub lacks `[BffSelfRevalidatingHub]`.
 6. **A hub can keep its own loop.** `[BffSelfRevalidatingHub]` (`NCode.Identity.Bff.Abstractions`) marks a hub whose
    application signs the user out itself when the session ends. `AsBffComponents()` puts it on the Blazor hub and its
    negotiate endpoint, so a circuit signs out and stays connected instead of dropping into a failing reconnection. The
@@ -87,8 +86,8 @@ browsers.**
 - **Host the app with `WebApplication.CreateBuilder` in the test process.** Rejected: the static web assets of the app
   resolve only through its own manifest, which `WebApplicationFactory` locates.
 
-The chosen design is one revalidator over a latched end, with the connection closing only for a hub that does not
-sign out itself.
+The chosen design is one revalidator over a latched end, with the connection closing only for a hub that does not sign
+out itself.
 
 ## Consequences
 

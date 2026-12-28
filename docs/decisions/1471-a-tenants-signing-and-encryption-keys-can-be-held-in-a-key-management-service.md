@@ -35,9 +35,9 @@ provisioned key.**
    ([NCodeGroup/Secrets ADR-1575](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1575-a-remote-key-is-an-rsa-or-ecc-key-that-holds-its-public-half-acts-only-as-its-rows-kind-and-has-every-result-checked-locally.md)),
    `PublicKey` the SPKI read from the service, `KeySizeBits`, a required `Algorithm` and its row's `Use`. It needs no
    master key, because integrity comes from local verification.
-2. **Fail-closed load.** The serializer reads a remote secret fail-closed: an unregistered provider, a missing public key
-   or algorithm, a missing row or a use other than the row's throws `InvalidOperationException` naming the secret, and
-   the tenant does not load.
+2. **Fail-closed load.** The serializer reads a remote secret fail-closed: an unregistered provider, a missing public
+   key or algorithm, a missing row or a use other than the row's throws `InvalidOperationException` naming the secret,
+   and the tenant does not load.
 3. **Creation.** `ISecretGenerator.GenerateRemoteSecretAsync` resolves the lifecycle, descriptor, provider (which must
    create keys) and row before any call, creates the key, checks its public half, and hands a key it cannot keep to
    `IRemoteSecretDestroyer`
@@ -50,17 +50,17 @@ provisioned key.**
    either use (`DefaultTenantKeyPolicy.ResolveSpecifications`), so Azure or Google deployments provision `RSA-OAEP*`
    keys rather than `ECDH-ES` keys.
 6. **Specifications.** `TenantKeySpecification.RemoteKeyProvider` (null for local) is set by
-   `ITenantKeyPolicy.ForTenant`, and `IsSatisfiedBy` requires the custody to match.
-   `TenantKeyReconciliationHandler` compares specifications element by element.
+   `ITenantKeyPolicy.ForTenant`, and `IsSatisfiedBy` requires the custody to match. `TenantKeyReconciliationHandler`
+   compares specifications element by element.
 7. **Custody change.** A custody change supersedes the managed serving keys that do not satisfy the specification. The
-   successor activates at `H`: Max(now, earliest serving activation) when a serving key exists; else
-   Min(now + activation delay, latest retirement of the active superseded keys); else now. Superseded keys retire with
+   successor activates at `H`: Max(now, earliest serving activation) when a serving key exists; else Min(now +
+   activation delay, latest retirement of the active superseded keys); else now. Superseded keys retire with
    `custody_changed` (`TenantKeyChangeReasons.CustodyChanged`): active ones at `H` unless they retire sooner on their
-   own, upcoming ones at once, each expiring one grace later. An upcoming key that satisfies the specification
-   activates at once only when no satisfying key and no superseded key is active.
+   own, upcoming ones at once, each expiring one grace later. An upcoming key that satisfies the specification activates
+   at once only when no satisfying key and no superseded key is active.
 8. **Rollover.** `DefaultTenantKeyRollover` generates remote keys through `GenerateRemoteSecretAsync`, loads a protector
-   only for local keys, destroys nothing, reports the keys it removes in `TenantKeyRolloverResult.RemovedSecrets`,
-   which its caller hands to the destroyer after the commit, and audits `remote_key_provider`.
+   only for local keys, destroys nothing, reports the keys it removes in `TenantKeyRolloverResult.RemovedSecrets`, which
+   its caller hands to the destroyer after the commit, and audits `remote_key_provider`.
 
 ## Options considered
 

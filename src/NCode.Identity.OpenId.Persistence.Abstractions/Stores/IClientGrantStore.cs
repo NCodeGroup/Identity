@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IClientGrantStore : IStore<PersistedClientGrant>
 {
     /// <summary>
-    /// Gets a single page of a client's <see cref="PersistedClientGrant"/> instances ordered by their identifier,
-    /// using keyset (cursor) pagination.
+    /// Gets a single page of a client's <see cref="PersistedClientGrant"/> instances ordered by their identifier, using
+    /// keyset (cursor) pagination.
     /// </summary>
     /// <param name="clientId">The opaque identifier of the client whose grants are returned.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>

@@ -16,8 +16,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IResourceServerStore : IStore<PersistedResourceServer>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedResourceServer"/> instances ordered by their identifier, using
-    /// keyset (cursor) pagination.
+    /// Gets a single page of <see cref="PersistedResourceServer"/> instances ordered by their identifier, using keyset
+    /// (cursor) pagination.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -29,15 +29,15 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Gets the scopes owned by the tenant's <b>enabled</b> resource servers, optionally pre-filtered to a set of
-    /// scope values. The DBMS applies the enabled filter (and, when provided, a case-insensitive value pre-filter);
-    /// callers still apply the case-sensitive match required by RFC 6749.
+    /// Gets the scopes owned by the tenant's <b>enabled</b> resource servers, optionally pre-filtered to a set of scope
+    /// values. The DBMS applies the enabled filter (and, when provided, a case-insensitive value pre-filter); callers
+    /// still apply the case-sensitive match required by RFC 6749.
     /// </summary>
     /// <param name="scopeValues">The scope values to pre-filter by (matched case-insensitively), or <c>null</c> to
     /// return every enabled scope.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the matching
-    /// scopes (values may repeat across resource servers).</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the matching scopes
+    /// (values may repeat across resource servers).</returns>
     ValueTask<IReadOnlyCollection<PersistedScope>> GetEnabledScopesAsync(
         IReadOnlyCollection<string>? scopeValues,
         CancellationToken cancellationToken
@@ -47,16 +47,16 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     /// Gets the audience identifiers of the tenant's <b>enabled</b> resource servers.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the enabled
-    /// audience identifiers.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the enabled audience
+    /// identifiers.</returns>
     ValueTask<IReadOnlyCollection<string>> GetEnabledIdentifiersAsync(
         CancellationToken cancellationToken
     );
 
     /// <summary>
-    /// Gets lightweight scope projections for the tenant's <b>enabled</b> resource servers that own at least one of
-    /// the specified scope values. The DBMS applies the enabled filter and a case-insensitive owns-any-scope
-    /// pre-filter; callers apply the case-sensitive match required by RFC 6749.
+    /// Gets lightweight scope projections for the tenant's <b>enabled</b> resource servers that own at least one of the
+    /// specified scope values. The DBMS applies the enabled filter and a case-insensitive owns-any-scope pre-filter;
+    /// callers apply the case-sensitive match required by RFC 6749.
     /// </summary>
     /// <param name="scopeValues">The scope values to pre-filter by (matched case-insensitively).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -70,9 +70,9 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Gets lightweight scope projections for the tenant's <b>enabled</b> resource servers that are either
-    /// system-owned or whose opaque identifier is in the specified set. This serves the allowed-scopes computation,
-    /// where system resource servers are implicitly available and non-system ones require a client grant.
+    /// Gets lightweight scope projections for the tenant's <b>enabled</b> resource servers that are either system-owned
+    /// or whose opaque identifier is in the specified set. This serves the allowed-scopes computation, where system
+    /// resource servers are implicitly available and non-system ones require a client grant.
     /// </summary>
     /// <param name="resourceServerIds">The opaque identifiers of the resource servers the client holds grants for
     /// (matched case-insensitively).</param>
@@ -88,13 +88,13 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
 
     /// <summary>
     /// Finds the tenant's <b>enabled</b> resource servers (with their settings and secrets) that own at least one of
-    /// the specified scope values, optionally narrowed to a set of audience identifiers (RFC 8707 resource
-    /// indicators). The DBMS applies the enabled filter, a case-insensitive owns-any-scope pre-filter, and (when
-    /// provided) a case-insensitive identifier pre-filter; callers apply the case-sensitive matches.
+    /// the specified scope values, optionally narrowed to a set of audience identifiers (RFC 8707 resource indicators).
+    /// The DBMS applies the enabled filter, a case-insensitive owns-any-scope pre-filter, and (when provided) a
+    /// case-insensitive identifier pre-filter; callers apply the case-sensitive matches.
     /// </summary>
     /// <param name="scopeValues">The scope values to pre-filter by (matched case-insensitively).</param>
-    /// <param name="identifiers">The audience identifiers to narrow to (matched case-insensitively), or <c>null</c>
-    /// to not narrow by identifier.</param>
+    /// <param name="identifiers">The audience identifiers to narrow to (matched case-insensitively), or <c>null</c> to
+    /// not narrow by identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the matching
     /// resource servers ordered by audience identifier.</returns>
@@ -142,8 +142,8 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Removes a resource server from the store together with its scopes, its secrets, and every role assignment at
-    /// its resource node, ownership included.
+    /// Removes a resource server from the store together with its scopes, its secrets, and every role assignment at its
+    /// resource node, ownership included.
     /// </summary>
     /// <param name="resourceServerId">The opaque identifier of the resource server to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -192,10 +192,11 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Updates the JSON settings of an existing resource server, enforcing optimistic concurrency against the
-    /// settings concurrency token and bumping it on success.
+    /// Updates the JSON settings of an existing resource server, enforcing optimistic concurrency against the settings
+    /// concurrency token and bumping it on success.
     /// </summary>
-    /// <param name="persistedResourceServerSettings">The <see cref="PersistedResourceServerSettings"/> to update.</param>
+    /// <param name="persistedResourceServerSettings">The <see cref="PersistedResourceServerSettings"/> to
+    /// update.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask UpdateSettingsAsync(

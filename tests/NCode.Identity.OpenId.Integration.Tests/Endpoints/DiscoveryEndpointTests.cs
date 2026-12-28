@@ -59,8 +59,8 @@ public class DiscoveryEndpointTests(HostApplicationFactory factory)
         var jsonElement = JsonElement.Parse(json);
         var root = jsonElement;
 
-        // These settings carry a default (so they exist in the effective collection) but are
-        // marked non-discoverable, so they must never appear in the discovery document.
+        // These settings carry a default (so they exist in the effective collection) but are marked non-discoverable,
+        // so they must never appear in the discovery document.
         Assert.False(root.TryGetProperty("access_token_lifetime", out _));
         Assert.False(root.TryGetProperty("require_pkce", out _));
     }
@@ -170,8 +170,8 @@ public class DiscoveryEndpointTests(HostApplicationFactory factory)
         var jsonElement = JsonElement.Parse(json);
         var root = jsonElement;
 
-        // Secure-by-default: only the authorization-code flow is advertised — no implicit/hybrid response
-        // types, and no 'implicit' grant type (RFC 9700 / OAuth 2.1 direction).
+        // Secure-by-default: only the authorization-code flow is advertised — no implicit/hybrid response types, and no
+        // 'implicit' grant type (RFC 9700 / OAuth 2.1 direction).
         var responseTypes = GetStringArray(root, "response_types_supported");
         Assert.Equal(["code"], responseTypes);
 

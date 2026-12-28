@@ -49,9 +49,9 @@ public class SecretProtectionFormatTests
         return [.. length, .. bytes];
     }
 
-    // Writes the associated data with the span-based writer into an oversized destination that is filled with
-    // non-zero bytes, asserts that the writer reports the size that GetAssociatedDataSize predicts, and returns the
-    // bytes that were written.
+    // Writes the associated data with the span-based writer into an oversized destination that is filled with non-zero
+    // bytes, asserts that the writer reports the size that GetAssociatedDataSize predicts, and returns the bytes that
+    // were written.
     private static byte[] CreateAssociatedData(
         byte role,
         Guid masterKeyId,

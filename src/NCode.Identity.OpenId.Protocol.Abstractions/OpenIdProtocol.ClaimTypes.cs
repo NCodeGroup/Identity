@@ -17,12 +17,14 @@ public static partial class OpenIdProtocol
         public const string Normal = "normal";
 
         /// <summary>
-        /// Indicates that Claims are asserted by a Claims Provider other than the OpenID Provider but are returned by the OpenID Provider.
+        /// Indicates that Claims are asserted by a Claims Provider other than the OpenID Provider but are returned by
+        /// the OpenID Provider.
         /// </summary>
         public const string Aggregated = "aggregated";
 
         /// <summary>
-        /// Indicates that Claims are asserted by a Claims Provider other than the OpenID Provider but are returned as references by the OpenID Provider.
+        /// Indicates that Claims are asserted by a Claims Provider other than the OpenID Provider but are returned as
+        /// references by the OpenID Provider.
         /// </summary>
         public const string Distributed = "distributed";
     }

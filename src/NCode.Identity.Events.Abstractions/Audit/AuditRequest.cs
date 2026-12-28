@@ -9,9 +9,9 @@ namespace NCode.Identity.Events.Audit;
 /// Describes the request that caused an audited operation.
 /// </summary>
 /// <remarks>
-/// The context is captured when the event is published, so a sink that runs in the background after the
-/// request has completed still sees it. It never contains the query string, the request body or any
-/// header other than <c>User-Agent</c>, because those can carry codes, tokens or credentials.
+/// The context is captured when the event is published, so a sink that runs in the background after the request has
+/// completed still sees it. It never contains the query string, the request body or any header other than
+/// <c>User-Agent</c>, because those can carry codes, tokens or credentials.
 /// </remarks>
 [PublicAPI]
 public sealed record AuditRequest

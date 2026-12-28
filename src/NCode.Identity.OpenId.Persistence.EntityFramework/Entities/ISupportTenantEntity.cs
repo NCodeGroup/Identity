@@ -18,8 +18,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Entities;
 public interface ISupportTenantEntity
 {
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     string NormalizedTenantId { get; }
 }

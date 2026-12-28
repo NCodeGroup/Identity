@@ -20,7 +20,8 @@ public interface IParameterParser<T> : IParameterLoader
     /// Returns the specified <paramref name="parsedValue"/> formatted as <see cref="StringValues"/>.
     /// </summary>
     /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> to use when serializing the value.</param>
-    /// <param name="descriptor">The <see cref="ParameterDescriptor"/> that describes the parameter to serialize.</param>
+    /// <param name="descriptor">The <see cref="ParameterDescriptor"/> that describes the parameter to
+    /// serialize.</param>
     /// <param name="parsedValue">The value to serialize.</param>
     /// <returns>The value formatted as <see cref="StringValues"/>.</returns>
     StringValues GetStringValues(

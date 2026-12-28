@@ -22,9 +22,9 @@ An endpoint or a remote API needs more than that one requirement (issue
 - Remote APIs: a local path prefix that forwards each request to a destination with one of those tokens attached.
 - YARP routes: a host that already uses the YARP reverse proxy names a requirement on its configured routes.
 
-Neither new grant has the reuse hazard that the lease guards against. `client_credentials` issues no refresh token
-(RFC 6749 §4.4.3), and the BFF keeps no refresh token from an exchange. A second request for either token returns a
-second, equally valid token and revokes nothing.
+Neither new grant has the reuse hazard that the lease guards against. `client_credentials` issues no refresh token (RFC
+6749 §4.4.3), and the BFF keeps no refresh token from an exchange. A second request for either token returns a second,
+equally valid token and revokes nothing.
 
 A remote API also needs a transport a host can extend. Outbound telemetry, a resilience pipeline or a test server's
 handler belong on the requests that leave the BFF, as the protocol client's `IHttpClientFactory` client named
@@ -39,8 +39,8 @@ The registered token requirements are `user`, `client`, `user_or_client`, `excha
 exchanged tokens are served without a lease, and remote APIs are forwarded through YARP's `IHttpForwarder` over a named
 HTTP client that a host configures.
 
-1. **`client` is served only to a request that has a session.** The session proves the caller is the BFF's own
-   frontend. Without one, the requirement answers `401 session_required` and asks the OP for nothing.
+1. **`client` is served only to a request that has a session.** The session proves the caller is the BFF's own frontend.
+   Without one, the requirement answers `401 session_required` and asks the OP for nothing.
 2. **The BFF's own tokens are cached in memory on each replica.**
    - `DefaultBffClientTokenService` is a singleton that holds a `ConcurrentDictionary` of tokens, keyed by frontend
      instance, resource and scope. This is an accepted exception to the rule that a singleton is stateless
@@ -54,10 +54,10 @@ HTTP client that a host configures.
      grant per replica per token lifetime.
 3. **`user_or_client` chooses by the session alone and never falls back.** When a session resolves it acts exactly as
    `user`, and a failure of the user's token (such as `401 refresh_failed` or `503 provider_unavailable`) is the answer.
-   Only a request with no session gets `client`, without the session check of rule 1. That is the requirement's
-   purpose: an API that serves anonymous callers too.
-4. **`exchange` presents the session's default user token and caches the result in the session.** The `subject_token`
-   is the token that `user` serves for the provider's default resource and scope, with the subject token type
+   Only a request with no session gets `client`, without the session check of rule 1. That is the requirement's purpose:
+   an API that serves anonymous callers too.
+4. **`exchange` presents the session's default user token and caches the result in the session.** The `subject_token` is
+   the token that `user` serves for the provider's default resource and scope, with the subject token type
    `urn:ietf:params:oauth:token-type:access_token`. The result is bound to the session's DPoP key and stored in the
    session record under requirement `exchange`, per resource and scope. No lease spans the replicas. A lock inside the
    replica only keeps one session from exchanging the same resource and scope twice at once.
@@ -67,19 +67,19 @@ HTTP client that a host configures.
    singleton keyed by `(purpose, key)`, with the purposes `user`, `client` and `exchange`. It serializes token work on
    one key inside one replica.
    - The exchange service holds its lock on a session while it asks the user token service for the subject token. The
-     user token service then takes its own lock on the same session to refresh it. If the two shared a key, the
-     exchange would wait on itself until the lease timed out.
+     user token service then takes its own lock on the same session to refresh it. If the two shared a key, the exchange
+     would wait on itself until the lease timed out.
    - Every wait is bounded by `RefreshLeaseDuration` and answers `503 refresh_wait_timeout` when it runs out. A
      cancelled holder releases its lock, so the next caller requests the token itself.
-7. **A remote API is forwarded through YARP's `IHttpForwarder`.** `MapBffRemoteApi(pattern, destination, configure)`
-   and the frontend's `RemoteApis` entries map a local path prefix to an absolute destination. An entry has `Path`,
-   `Destination`, `TokenRequirement` (default `user`), `Resource`, `Scope`, `AllowedMethods` and `Timeout` (default
-   100 seconds). The destination uses `https` unless `LocalDevelopment:Enabled` is set and has no user info, query or
+7. **A remote API is forwarded through YARP's `IHttpForwarder`.** `MapBffRemoteApi(pattern, destination, configure)` and
+   the frontend's `RemoteApis` entries map a local path prefix to an absolute destination. An entry has `Path`,
+   `Destination`, `TokenRequirement` (default `user`), `Resource`, `Scope`, `AllowedMethods` and `Timeout` (default 100
+   seconds). The destination uses `https` unless `LocalDevelopment:Enabled` is set and has no user info, query or
    fragment.
    - The endpoint is a BFF API, so the session and the anti-forgery header are required as for any other BFF API.
    - The forwarder answers `400` for a remaining path with a dot segment, an encoded `/` or `\`, or a backslash, which
-     could leave the destination's base path once the upstream server decodes it. It answers `405` for a method
-     outside the optional allow-list.
+     could leave the destination's base path once the upstream server decodes it. It answers `405` for a method outside
+     the optional allow-list.
    - It strips the browser's `Cookie`, `Authorization`, `DPoP`, anti-forgery and forwarding headers, and the upstream
      `Set-Cookie`.
    - It attaches the token through `BffAccessTokenHandler`, which signs a DPoP proof for a DPoP-bound token and retries
@@ -87,9 +87,9 @@ HTTP client that a host configures.
 8. **Remote APIs send through the `IHttpClientFactory` client `BffDefaults.RemoteApiHttpClientName`.** The client is
    named `NCode.Identity.Bff.RemoteApis`, and a transport handler asks `IHttpMessageHandlerFactory` for its handler on
    every request, so the factory's handler rotation applies.
-   - The BFF registers the client's primary handler: a `SocketsHttpHandler` that follows no redirect, sends or stores
-     no cookie, uses no proxy and decompresses no response, with a 15-second connect timeout, multiple HTTP/2
-     connections and YARP's trace-header propagator. The API's timeout bounds the wait for upstream activity.
+   - The BFF registers the client's primary handler: a `SocketsHttpHandler` that follows no redirect, sends or stores no
+     cookie, uses no proxy and decompresses no response, with a 15-second connect timeout, multiple HTTP/2 connections
+     and YARP's trace-header propagator. The API's timeout bounds the wait for upstream activity.
    - The BFF removes the factory's loggers from the client, because the forwarder logs its own requests and the
      factory's loggers would log each forwarded URI with its query.
    - A host adds handlers to the client or sets a primary handler of its own by configuring the client of that name
@@ -110,11 +110,11 @@ HTTP client that a host configures.
    - Every other route keeps its cookies but never forwards the BFF's session or login cookie, and an upstream
      `Set-Cookie` for either is dropped.
    - `AddBffTransforms()` decorates the last registered `IForwarderHttpClientFactory`, and the proxy refuses to start
-     when another factory is registered after it, because a later factory would forward without the token handler or
-     the cookie boundary.
-   - A route that names a requirement but is not marked with `AsBffRemoteApis()` fails closed. The token accessor
-     serves a token only to an endpoint the BFF guards, so the transform throws, nothing is forwarded, and YARP answers
-     `502`. The host's start-time check refuses such a route
+     when another factory is registered after it, because a later factory would forward without the token handler or the
+     cookie boundary.
+   - A route that names a requirement but is not marked with `AsBffRemoteApis()` fails closed. The token accessor serves
+     a token only to an endpoint the BFF guards, so the transform throws, nothing is forwarded, and YARP answers `502`.
+     The host's start-time check refuses such a route
      ([ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)).
    - Path and header policy stay with the route: the route's own pattern and YARP transforms decide what is forwarded,
      including the forwarding headers, as for any YARP route.
@@ -156,8 +156,8 @@ HTTP client that a host configures.
   them.
 - A deployment with `n` replicas requests up to `n` client tokens per resource and scope per token lifetime.
 - The session record grows by one cached exchanged token per resource and scope that the frontend calls.
-- A remote API's upstream sees the BFF, never the browser: no browser credential reaches it, and with
-  `MapBffRemoteApi` no forwarding header either.
+- A remote API's upstream sees the BFF, never the browser: no browser credential reaches it, and with `MapBffRemoteApi`
+  no forwarding header either.
 - A YARP route's forwarding headers follow its own transforms, so a host that forwards `X-Forwarded-*` to an upstream
   does so on purpose.
 - A host that registers its own `IForwarderHttpClientFactory` must do so before `AddBffTransforms()`.

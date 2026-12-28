@@ -33,8 +33,8 @@ release the host or the console would refuse.**
 
 1. **The chart lives at `charts/ncode-identity-host`.** It sits beside the host in the same repository, outside the
    host's project directory, so the Web SDK's content globs and the image's build context never pick up its files. It
-   changes in the same commit as a setting. It needs Kubernetes 1.30 or later (`kubeVersion: ">=1.30.0-0"`), because
-   the drain uses the kubelet's `sleep` action.
+   changes in the same commit as a setting. It needs Kubernetes 1.30 or later (`kubeVersion: ">=1.30.0-0"`), because the
+   drain uses the kubelet's `sleep` action.
 2. **Secrets are referenced, never passed.** The database connection (a finished connection string, or the parts of a
    Postgres operator's Secret,
    [ADR-1509](1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)),
@@ -74,16 +74,16 @@ release the host or the console would refuse.**
    escalate privileges, uses the `RuntimeDefault` seccomp profile, has a read-only root filesystem with an `emptyDir` at
    `/tmp`, and has no service-account token. Secret files mount with mode `0440` under `fsGroup` 1654.
 6. **Probes and draining match the host.** The pods serve HTTPS only, so the probes use `scheme: HTTPS`
-   ([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md) holds the Certificate, the Service and the
-   rest of the TLS contract). The startup and liveness probes call `/health/live`, and readiness calls
+   ([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md) holds the Certificate, the
+   Service and the rest of the TLS contract). The startup and liveness probes call `/health/live`, and readiness calls
    `/health/ready`. The kubelet sends the pod's IP as `Host`, which `AllowedHosts` rejects, so each probe sends
    `probes.host`, or else the first allowed host. A terminating pod keeps serving for `preStopSleepSeconds` (10) through
    the kubelet `sleep` action, within a 45-second grace period.
 7. **Availability defaults.** A PodDisruptionBudget allows one replica down, and topology spread places replicas across
    nodes.
 8. **Settings are typed where the chart enforces them and open everywhere else.** The chart types the settings it
-   validates: hosts, tenant resolution, forwarded headers and secrets. Every other setting passes through `extraEnv`
-   and `extraEnvFrom`, so a new setting needs no chart change.
+   validates: hosts, tenant resolution, forwarded headers and secrets. Every other setting passes through `extraEnv` and
+   `extraEnvFrom`, so a new setting needs no chart change.
 9. **The console is the `managementConsole` component, off until `managementConsole.enabled`.** It has its own
    Deployment, Service, token-less ServiceAccount, PodDisruptionBudget, coordination provider
    (`managementConsole.coordination`) and restricted pods. Its image serves HTTPS only on port 8443
@@ -91,9 +91,9 @@ release the host or the console would refuse.**
    and its pods carry the same TLS contract as the server's. Every image the chart deploys, the server's, the console's
    and the directory's, shares the chart's `appVersion`, so one release deploys them at one version.
 10. **The console's route and URLs are derived.** The route for `managementConsole.host`, an Ingress or an HTTPRoute
-    ([ADR-1507](1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md)), routes every path to the
-    console. `Bff:Frontends:mgmt:Authority` is `managementConsole.authority`, defaulting to the StaticSingle issuer, and
-    `Bff:Frontends:mgmt:PublicOrigin` is `https://<managementConsole.host>`. The chart sets
+    ([ADR-1507](1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md)),
+    routes every path to the console. `Bff:Frontends:mgmt:Authority` is `managementConsole.authority`, defaulting to the
+    StaticSingle issuer, and `Bff:Frontends:mgmt:PublicOrigin` is `https://<managementConsole.host>`. The chart sets
     `ManagementConsole__ManagementApiUrl` to the authority's origin plus `/api` and has no value for it.
 11. **The chart refuses a console the console would refuse.** Rendering fails when `managementConsole.host` is empty or
     a wildcard, when the authority is not `https://`, when a key ring has no key, and when

@@ -446,8 +446,8 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
-    /// Maps a <see cref="PersistedTenant"/> to its <see cref="TenantResource"/> representation, without its environment:
-    /// the tenant's own state, as an audit record carries it.
+    /// Maps a <see cref="PersistedTenant"/> to its <see cref="TenantResource"/> representation, without its
+    /// environment: the tenant's own state, as an audit record carries it.
     /// </summary>
     /// <param name="tenant">The <see cref="PersistedTenant"/> to map.</param>
     /// <returns>The mapped <see cref="TenantResource"/>.</returns>
@@ -535,8 +535,8 @@ internal class TenantApiEndpointHandler(
     /// </summary>
     /// <param name="teamSettings">The tenant's team's effective settings.</param>
     /// <param name="tenant">The tenant whose environment to resolve.</param>
-    /// <returns>The tenant's environment, or <see langword="null"/> when its stored settings cannot be honored or name a
-    /// type that is not registered.</returns>
+    /// <returns>The tenant's environment, or <see langword="null"/> when its stored settings cannot be honored or name
+    /// a type that is not registered.</returns>
     // A tenant whose settings need repair is still listed, so its environment is best-effort (ADR-1245, ADR-1289).
     internal virtual TenantEnvironmentResource? ResolveEnvironment(
         IReadOnlySettingCollection teamSettings,
@@ -641,7 +641,8 @@ internal class TenantApiEndpointHandler(
     /// Lists the OpenID tenants.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of tenants to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of tenants.</response>
@@ -655,8 +656,8 @@ internal class TenantApiEndpointHandler(
     {
         var effectiveLimit = NormalizeLimit(limit);
 
-        // The page is fetched only after authorization, so the teams' settings are read with it, never for a caller
-        // who may not list tenants.
+        // The page is fetched only after authorization, so the teams' settings are read with it, never for a caller who
+        // may not list tenants.
         Func<PersistedTenant, TenantResource> toTenantResource = ToTenantResource;
 
         // Listing tenants across teams is platform authority: a global admin or an assignment at the platform node
@@ -689,7 +690,8 @@ internal class TenantApiEndpointHandler(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="teamId">The identifier of the team.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of tenants to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of the team's tenants.</response>
@@ -876,8 +878,8 @@ internal class TenantApiEndpointHandler(
         }
 
         // Setting names are a closed vocabulary (ADR-1139), and a tenant carries only the settings that apply within it
-        // (ADR-1149): a settings document that cannot be honored is rejected here rather than stored and failed on every
-        // request that resolves the tenant.
+        // (ADR-1149): a settings document that cannot be honored is rejected here rather than stored and failed on
+        // every request that resolves the tenant.
         var settingErrors = SettingSerializer.ValidateSettings(
             request.Settings,
             OpenIdSettingScopes.Tenant,
@@ -1016,8 +1018,8 @@ internal class TenantApiEndpointHandler(
         await store.AddAsync(tenant, cancellationToken);
 
         // The tenant row commits first: the creator's ownership is a row the tenant owns, and the stores resolve an
-        // owning tenant from the database rather than the change tracker — the same reason the provisioner commits
-        // a tenant before seeding it.
+        // owning tenant from the database rather than the change tracker — the same reason the provisioner commits a
+        // tenant before seeding it.
         await storeManager.SaveChangesAsync(cancellationToken);
 
         return null;
@@ -1066,9 +1068,9 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
-    /// Previews the address of an existing OpenID tenant: the issuer and mutual-TLS endpoint-alias authority it has, and
-    /// every reason it could not be served there. A caller checks a change to a tenant's addresses with it before making
-    /// the change; the same rules judge the write itself.
+    /// Previews the address of an existing OpenID tenant: the issuer and mutual-TLS endpoint-alias authority it has,
+    /// and every reason it could not be served there. A caller checks a change to a tenant's addresses with it before
+    /// making the change; the same rules judge the write itself.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
@@ -1130,8 +1132,8 @@ internal class TenantApiEndpointHandler(
     /// <param name="teamId">The identifier of the team that would hold the tenant.</param>
     /// <param name="tenantId">The identifier the tenant would have.</param>
     /// <param name="issuer">The proposed issuer; when omitted, the issuer the tenant's strategy derives for it.</param>
-    /// <param name="mtlsEndpointAliasAuthority">The proposed mutual-TLS endpoint-alias authority; when omitted, the alias
-    /// the tenant's strategy derives for it.</param>
+    /// <param name="mtlsEndpointAliasAuthority">The proposed mutual-TLS endpoint-alias authority; when omitted, the
+    /// alias the tenant's strategy derives for it.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">The address the tenant would have and the reasons it cannot be served there, if any.</response>
     /// <response code="404">The team does not exist.</response>
@@ -1246,7 +1248,9 @@ internal class TenantApiEndpointHandler(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="request">The JSON Patch document to apply to the tenant metadata.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current tenant. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current tenant. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The tenant was updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the tenant, the patched display name is missing, or the patched issuer or mutual-TLS endpoint-alias authority is not valid.</response>
@@ -1299,7 +1303,8 @@ internal class TenantApiEndpointHandler(
             return ManagementProblems.PatchNotApplied();
         }
 
-        // An update that clears the issuer or the alias restores the one the tenant's strategy derives for it (ADR-1165).
+        // An update that clears the issuer or the alias restores the one the tenant's strategy derives for it
+        // (ADR-1165).
         model.Issuer =
             NullIfEmpty(model.Issuer)
             ?? await TenantResolver.GetDefaultIssuerAsync(tenant.TenantId, cancellationToken);
@@ -1310,8 +1315,8 @@ internal class TenantApiEndpointHandler(
                 cancellationToken
             );
 
-        // Core preconditions (If-Match + required fields + the tenant's address + issuer uniqueness) are asserted by the
-        // validator against the hydrated model (ADR-1014, ADR-1160).
+        // Core preconditions (If-Match + required fields + the tenant's address + issuer uniqueness) are asserted by
+        // the validator against the hydrated model (ADR-1014, ADR-1160).
         var error = await TenantValidator.ValidateUpdateAsync(
             tenant,
             model,
@@ -1406,10 +1411,10 @@ internal class TenantApiEndpointHandler(
         {
             if (isIssuerChanged)
             {
-                // The take-back compensates the failed update, so it runs even when the request was canceled, on its own
-                // token bounded as work that follows a commit; a take-back that fails, is refused or outlasts its bound
-                // is logged, so the update's failure surfaces, and the directory then holds the issuer the update would
-                // have given the tenant. See ADR-1160 and ADR-1351.
+                // The take-back compensates the failed update, so it runs even when the request was canceled, on its
+                // own token bounded as work that follows a commit; a take-back that fails, is refused or outlasts its
+                // bound is logged, so the update's failure surfaces, and the directory then holds the issuer the update
+                // would have given the tenant. See ADR-1160 and ADR-1351.
                 var takeBack = new TenantIssuerChange
                 {
                     TenantId = tenant.TenantId,
@@ -1614,13 +1619,14 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
-    /// Gets a tenant's usage from the durable daily ledger: the count of each meter on each UTC calendar day of a range,
-    /// which the platform bills a plan by and reports to the customer. The ledger keeps a deleted tenant's usage, so it
-    /// can still be read.
+    /// Gets a tenant's usage from the durable daily ledger: the count of each meter on each UTC calendar day of a
+    /// range, which the platform bills a plan by and reports to the customer. The ledger keeps a deleted tenant's
+    /// usage, so it can still be read.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
-    /// <param name="from">The first UTC calendar day, inclusive; when omitted, 30 days before <paramref name="to"/>.</param>
+    /// <param name="from">The first UTC calendar day, inclusive; when omitted, 30 days before
+    /// <paramref name="to"/>.</param>
     /// <param name="to">The last UTC calendar day, inclusive; when omitted, the current UTC day.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">The tenant's usage on the range.</response>
@@ -1854,15 +1860,16 @@ internal class TenantApiEndpointHandler(
     /// <summary>
     /// Merges a tenant's persisted settings onto its team's effective settings through the
     /// <see cref="IEffectiveSettingsResolver"/>, producing the same effective <see cref="IReadOnlySettingCollection"/>
-    /// the authorization server resolves for the tenant at runtime — including the ceilings of the security profiles the
-    /// tenant selects. A document that cannot be honored fails naming the tenant.
+    /// the authorization server resolves for the tenant at runtime — including the ceilings of the security profiles
+    /// the tenant selects. A document that cannot be honored fails naming the tenant.
     /// </summary>
     /// <param name="teamId">The identifier of the team that owns the tenant.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant that owns the settings document.</param>
     /// <param name="tenantSettings">The tenant's settings document to merge.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The tenant's effective <see cref="IReadOnlySettingCollection"/>.</returns>
-    /// <exception cref="UnreadableSettingsException">The tenant's document, or its team's, cannot be honored.</exception>
+    /// <exception cref="UnreadableSettingsException">The tenant's document, or its team's, cannot be
+    /// honored.</exception>
     // See ADR-1204 and ADR-1245.
     internal virtual async ValueTask<IReadOnlySettingCollection> MergeTenantSettingsAsync(
         string teamId,
@@ -1884,10 +1891,10 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
-    /// Verifies that replacing a tenant's settings document leaves every value each of its clients registers permitted by
-    /// every client coherence rule (<see cref="ITenantClientCoherenceChecker"/>). The clients are not walked when the
-    /// change leaves the effective value of every setting a rule reads unchanged. When the replaced document cannot be
-    /// honored, no client is checked, because none was coherent under it.
+    /// Verifies that replacing a tenant's settings document leaves every value each of its clients registers permitted
+    /// by every client coherence rule (<see cref="ITenantClientCoherenceChecker"/>). The clients are not walked when
+    /// the change leaves the effective value of every setting a rule reads unchanged. When the replaced document cannot
+    /// be honored, no client is checked, because none was coherent under it.
     /// </summary>
     /// <param name="teamId">The identifier of the team that owns the tenant.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant whose settings change.</param>
@@ -1895,8 +1902,8 @@ internal class TenantApiEndpointHandler(
     /// <param name="newSettings">The tenant's new settings document.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the tenant's clients.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="SettingError"/> instances, keyed by the tenant setting that does not permit each value, or
-    /// an empty list.</returns>
+    /// <returns>The <see cref="SettingError"/> instances, keyed by the tenant setting that does not permit each value,
+    /// or an empty list.</returns>
     // See ADR-1206 and ADR-1245.
     internal virtual async ValueTask<IReadOnlyList<SettingError>> ValidateClientCoherenceAsync(
         string teamId,
@@ -1954,7 +1961,9 @@ internal class TenantApiEndpointHandler(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="request">The JSON Patch document to apply to the settings.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current settings. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The tenant's settings were updated.</response>
     /// <response code="400">The JSON Patch document cannot be applied to the settings, the patched settings are not valid for a tenant, or a client of the tenant holds a value the patched settings do not permit.</response>
@@ -2429,7 +2438,9 @@ internal class TenantApiEndpointHandler(
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="secretId">The identifier of the secret.</param>
     /// <param name="request">The <see cref="UpdateSecretRequest"/> with the new metadata.</param>
-    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current secret. It accepts <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the current secret. It accepts
+    /// <c>*</c>, a quoted strong entity tag or a comma-separated list of them, or the bare
+    /// <c>concurrencyToken</c>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The secret was updated.</response>
     /// <response code="400">The metadata is not coherent for the secret.</response>

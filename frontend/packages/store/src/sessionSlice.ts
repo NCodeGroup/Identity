@@ -21,8 +21,7 @@ export type BffUser = {
 };
 
 /**
- * Whether the browser holds a BFF session: `unknown` until the first probe answers, then `signed-in` or
- * `signed-out`.
+ * Whether the browser holds a BFF session: `unknown` until the first probe answers, then `signed-in` or `signed-out`.
  */
 export type SessionStatus = 'unknown' | 'signed-in' | 'signed-out';
 

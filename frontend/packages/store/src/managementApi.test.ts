@@ -1661,9 +1661,8 @@ type CachedQuery = {
 };
 
 /**
- * One subscribed cache entry per tagged (and a few untagged) query, spanning both scopes. The same
- * resource ids recur in a second tenant, so every mutation also proves that it
- * leaves the other scopes' caches alone.
+ * One subscribed cache entry per tagged (and a few untagged) query, spanning both scopes. The same resource ids recur
+ * in a second tenant, so every mutation also proves that it leaves the other scopes' caches alone.
  */
 const cachedQueries: readonly CachedQuery[] = [
   {
@@ -2213,8 +2212,7 @@ type OwnerCase = {
 type SecretOwnerCase = OwnerCase & { readonly owner: SecretOwner };
 
 /**
- * One secret-holding owner of every kind, in a tenant, with the API path its requests
- * use.
+ * One secret-holding owner of every kind, in a tenant, with the API path its requests use.
  */
 const secretOwnerCases: readonly SecretOwnerCase[] = [
   { key: 'tenant', owner: { kind: 'tenant', tenantId: 'acme' }, path: '/api/tenants/acme' },
@@ -3581,8 +3579,8 @@ describe('managementApi owner-generic secrets and settings requests', () => {
 });
 
 /**
- * For every owner of {@link ownerCases}: its secrets, its settings and its effective settings. The same
- * ids recur across owners and scopes, so every mutation also proves that it leaves the other owners' caches alone.
+ * For every owner of {@link ownerCases}: its secrets, its settings and its effective settings. The same ids recur
+ * across owners and scopes, so every mutation also proves that it leaves the other owners' caches alone.
  */
 const ownerCachedQueries: readonly CachedQuery[] = [
   ...secretOwnerCases.map(({ key, owner, path }): CachedQuery => ({

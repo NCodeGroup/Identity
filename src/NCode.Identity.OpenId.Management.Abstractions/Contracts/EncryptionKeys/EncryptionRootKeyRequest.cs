@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Management.Contracts.EncryptionKeys;
 public sealed class EncryptionRootKeyRequest
 {
     /// <summary>
-    /// Gets the name of the key wrapper that wraps under the key, one of the providers that the tenant's encryption keys
-    /// resource lists.
+    /// Gets the name of the key wrapper that wraps under the key, one of the providers that the tenant's encryption
+    /// keys resource lists.
     /// </summary>
     public required string Provider { get; init; }
 

@@ -7,13 +7,13 @@
 
 ## Context
 
-[project-template ADR-0112](project-template/0112-binary-data-uses-spans-pooled-buffers-and-cleared-secrets.md) sets
-the general rules for binary data: spans, writers, pooling, clearing secrets, sequences and hot paths. The family
-needs one concrete way to apply them, so that sensitivity is a decision at every rental rather than an afterthought.
+[project-template ADR-0112](project-template/0112-binary-data-uses-spans-pooled-buffers-and-cleared-secrets.md) sets the
+general rules for binary data: spans, writers, pooling, clearing secrets, sequences and hot paths. The family needs one
+concrete way to apply them, so that sensitivity is a decision at every rental rather than an afterthought.
 
-Text is the second force. `Encoding.UTF8` and `Encoding.ASCII` are lenient: an unencodable character becomes `?` and
-an invalid byte sequence becomes U+FFFD, silently. In a protocol library that turns a malformed input into a
-different, valid-looking one, and two distinct inputs can then collide. The same defect recurred across packages:
+Text is the second force. `Encoding.UTF8` and `Encoding.ASCII` are lenient: an unencodable character becomes `?` and an
+invalid byte sequence becomes U+FFFD, silently. In a protocol library that turns a malformed input into a different,
+valid-looking one, and two distinct inputs can then collide. The same defect recurred across packages:
 
 - The compact `b64=false` JWS signing input encodes the payload; with a lenient ASCII encoding, non-ASCII payload
   characters would be signed as `?`.
@@ -52,8 +52,8 @@ become text, only through a strict encoding.
    `CryptographicOperations.ZeroMemory` clears only what no such scope covers: an array an API returned, or a caller's
    destination after a failure.
 4. **Contiguous spans.** A consumer that needs one contiguous span of a `Sequence<T>` (a cryptographic primitive, a
-   base64url codec) takes `GetSpanLease(isSensitive:)`, which returns the single segment without copying and
-   otherwise a pooled copy. Any other consumer reads segment by segment.
+   base64url codec) takes `GetSpanLease(isSensitive:)`, which returns the single segment without copying and otherwise a
+   pooled copy. Any other consumer reads segment by segment.
 5. **Hot paths.** The hot-path primitives are the field, scalar and group arithmetic, the encoders and the constant-time
    helpers of `NCode.Jose.EdDsa`. An optimization of one is justified by a benchmark in the benchmark projects
    ([ADR-1386](1386-primitives-are-benchmarked-in-a-project-the-build-compiles-and-nothing-runs.md)).
@@ -109,12 +109,12 @@ become text, only through a strict encoding.
 
 ## Options considered
 
-- **Lenient defaults with per-call review.** The same defect recurred across packages, so a reviewer's attention is
-  not a control. Rejected.
-- **Ban lenient encodings only in shipping projects.** A test that passes on input the product rejects proves
-  nothing, so tests are bound too. Rejected.
-- **Ban `HttpResponse.WriteAsync(string)`.** The request-delegate generator emits it, so the ban fails generated
-  code. Rejected.
+- **Lenient defaults with per-call review.** The same defect recurred across packages, so a reviewer's attention is not
+  a control. Rejected.
+- **Ban lenient encodings only in shipping projects.** A test that passes on input the product rejects proves nothing,
+  so tests are bound too. Rejected.
+- **Ban `HttpResponse.WriteAsync(string)`.** The request-delegate generator emits it, so the ban fails generated code.
+  Rejected.
 - **A family decoder over the .NET codecs.** A decoder of the family's own that checks the strict rules and then runs
   the .NET `Base64Url` repeats the rules `BinaryTextFormat.Base64UrlStrict` enforces, so two decoders must be kept in
   step, and every direct call to the .NET codecs leaves a reviewer to check by hand that it can't decode leniently,
@@ -135,8 +135,7 @@ become text, only through a strict encoding.
 - A bare buffer source in code that is not a test fails the build with `RS0030`.
 - A base64url value with padding, whitespace, a one-character remainder or non-zero trailing bits is refused wherever
   the family reads one. A call to the .NET Base64, base64url or hexadecimal members in any project, tests included,
-  fails the build with `RS0030`, and so does a call to `RandomNumberGenerator.GetBytes(int)` in code that is not a
-  test.
+  fails the build with `RS0030`, and so does a call to `RandomNumberGenerator.GetBytes(int)` in code that is not a test.
 - A test that needs UTF-16 or a byte-order mark constructs a strict encoding itself.
 
 ## References

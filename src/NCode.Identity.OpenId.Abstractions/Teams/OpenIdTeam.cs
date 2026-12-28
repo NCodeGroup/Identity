@@ -39,8 +39,8 @@ public abstract class OpenIdTeam : IAsyncDisposable
     public abstract bool IsDisabled { get; }
 
     /// <summary>
-    /// Gets the materialized team directly above, whose settings this team's are layered over, or <see langword="null"/>
-    /// for a top-level team.
+    /// Gets the materialized team directly above, whose settings this team's are layered over, or
+    /// <see langword="null"/> for a top-level team.
     /// </summary>
     public abstract OpenIdTeam? Parent { get; }
 
@@ -50,14 +50,15 @@ public abstract class OpenIdTeam : IAsyncDisposable
     public abstract string Path { get; }
 
     /// <summary>
-    /// Gets the <see cref="IReadOnlySettingCollectionProvider"/> that contains the team's settings merged onto its parent
-    /// team's effective settings, or onto the platform's for a top-level team. This collection provider periodically
-    /// refreshes the items from the backing store and provides change notifications.
+    /// Gets the <see cref="IReadOnlySettingCollectionProvider"/> that contains the team's settings merged onto its
+    /// parent team's effective settings, or onto the platform's for a top-level team. This collection provider
+    /// periodically refreshes the items from the backing store and provides change notifications.
     /// </summary>
     public abstract IReadOnlySettingCollectionProvider SettingsProvider { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current instance or operation.
+    /// Gets the <see cref="IPropertyBag"/> that can provide additional user-defined information about the current
+    /// instance or operation.
     /// </summary>
     /// <remarks>
     /// The default team's bag is a clone of its parent team's bag, or of the platform's for a top-level team, taken

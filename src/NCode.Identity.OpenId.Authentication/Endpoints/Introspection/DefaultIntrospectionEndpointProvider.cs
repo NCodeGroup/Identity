@@ -98,12 +98,12 @@ internal class DefaultIntrospectionEndpointProvider(
     /// Introspect a token (RFC 7662).
     /// </summary>
     /// <remarks>
-    /// Reports the active state and metadata of an access or refresh token (OAuth 2.0 Token Introspection,
-    /// RFC 7662). The caller authenticates, then submits the token to inspect as application/x-www-form-urlencoded
-    /// form data. An access token is reported active only to a client acting for a resource server the token names in
-    /// its audience, and a refresh token only to the client it was issued to. A client acting for a resource server
-    /// receives a signed, and optionally encrypted, JWT (application/token-introspection+jwt, RFC 9701) when it lists
-    /// that media type in its Accept header.
+    /// Reports the active state and metadata of an access or refresh token (OAuth 2.0 Token Introspection, RFC 7662).
+    /// The caller authenticates, then submits the token to inspect as application/x-www-form-urlencoded form data. An
+    /// access token is reported active only to a client acting for a resource server the token names in its audience,
+    /// and a refresh token only to the client it was issued to. A client acting for a resource server receives a
+    /// signed, and optionally encrypted, JWT (application/token-introspection+jwt, RFC 9701) when it lists that media
+    /// type in its Accept header.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

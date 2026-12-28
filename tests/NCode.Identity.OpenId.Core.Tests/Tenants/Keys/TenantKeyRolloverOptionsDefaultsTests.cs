@@ -29,8 +29,8 @@ public sealed class TenantKeyRolloverOptionsDefaultsTests
     [Fact]
     public void PostConfigure_WhenConfigurationNamesASetting_KeepsOnlyTheConfiguredNames()
     {
-        // Configuration replaces the defaults rather than adding to them, so a deployment can drop a default from
-        // the retirement-grace floor.
+        // Configuration replaces the defaults rather than adding to them, so a deployment can drop a default from the
+        // retirement-grace floor.
         var options = new OpenIdOptions
         {
             Tenant = { KeyRollover = { TokenLifetimeSettings = ["access_token_lifetime"] } },

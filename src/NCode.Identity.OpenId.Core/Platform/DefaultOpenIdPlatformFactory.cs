@@ -38,7 +38,8 @@ internal class DefaultOpenIdPlatformFactory(
     ILogger<DefaultOpenIdPlatformFactory> logger
 ) : IOpenIdPlatformFactory
 {
-    // Read on use: Value runs the OpenIdOptions validators, which construct the client-authentication handlers, which depend on this factory (ADR-1204).
+    // Read on use: Value runs the OpenIdOptions validators, which construct the client-authentication handlers, which
+    // depend on this factory (ADR-1204).
     private IOptions<OpenIdOptions> OptionsAccessor { get; } = optionsAccessor;
     private OpenIdOptions Options => OptionsAccessor.Value;
     private IServiceProvider ServiceProvider { get; } = serviceProvider;
@@ -139,8 +140,8 @@ internal class DefaultOpenIdPlatformFactory(
         );
 
     /// <summary>
-    /// Attempts to retrieve the <see cref="PersistedPlatform"/> from the store.
-    /// If not found, creates a new instance and persists it.
+    /// Attempts to retrieve the <see cref="PersistedPlatform"/> from the store. If not found, creates a new instance
+    /// and persists it.
     /// </summary>
     protected internal virtual async ValueTask<PersistedPlatform> GetPersistedPlatformAsync(
         IPropertyBag propertyBag,

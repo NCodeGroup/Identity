@@ -44,8 +44,8 @@ public sealed class DeviceAuthorizationResult
     public required int ExpiresIn { get; init; }
 
     /// <summary>
-    /// Gets the minimum amount of time in seconds that the client should wait between polling requests to the
-    /// token endpoint.
+    /// Gets the minimum amount of time in seconds that the client should wait between polling requests to the token
+    /// endpoint.
     /// </summary>
     [JsonPropertyName(OpenIdProtocol.Parameters.Interval)]
     public required int Interval { get; init; }

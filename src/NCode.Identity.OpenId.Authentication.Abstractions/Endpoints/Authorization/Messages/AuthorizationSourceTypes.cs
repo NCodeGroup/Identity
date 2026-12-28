@@ -28,8 +28,8 @@ public static class AuthorizationSourceTypes
     public const string Jar = "jar";
 
     /// <summary>
-    /// Specifies that the authorization request was loaded after combining values from the request message (query or form)
-    /// and the request (JAR) object.
+    /// Specifies that the authorization request was loaded after combining values from the request message (query or
+    /// form) and the request (JAR) object.
     /// </summary>
     public const string Union = "union";
 }

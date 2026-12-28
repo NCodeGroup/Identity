@@ -27,9 +27,9 @@ public sealed class AzureKeyVaultKeyWrapperOptions
 
     /// <summary>
     /// Gets or sets the host suffixes that the host of a key reference that a caller names must end with, compared
-    /// without regard to case. The configured root key is not restricted. Each suffix starts with a dot. The default
-    /// is the Key Vault and Managed HSM domains of the public, China and US government clouds:
-    /// <c>.vault.azure.net</c>, <c>.managedhsm.azure.net</c>, <c>.vault.azure.cn</c>, <c>.managedhsm.azure.cn</c>,
+    /// without regard to case. The configured root key is not restricted. Each suffix starts with a dot. The default is
+    /// the Key Vault and Managed HSM domains of the public, China and US government clouds: <c>.vault.azure.net</c>,
+    /// <c>.managedhsm.azure.net</c>, <c>.vault.azure.cn</c>, <c>.managedhsm.azure.cn</c>,
     /// <c>.vault.usgovcloudapi.net</c> and <c>.managedhsm.usgovcloudapi.net</c>.
     /// </summary>
     /// <remarks>

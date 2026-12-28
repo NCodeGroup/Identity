@@ -6,10 +6,10 @@
 
 ## Context
 
-An authorization server delivers a response by a response mode: `query`, `fragment` or `form_post`. A package that
-needs another mode, such as `web_message`, must be able to add one without editing the library. A hard-coded `switch`
-over the three values, or a `response_mode` setting rule that lists them, would close a vocabulary that nothing makes
-provably closed ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+An authorization server delivers a response by a response mode: `query`, `fragment` or `form_post`. A package that needs
+another mode, such as `web_message`, must be able to add one without editing the library. A hard-coded `switch` over the
+three values, or a `response_mode` setting rule that lists them, would close a vocabulary that nothing makes provably
+closed ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
 
 JWT Secured Authorization Response Mode (JARM) adds `query.jwt`, `fragment.jwt`, `form_post.jwt` and the `jwt`
 shorthand. The response parameters travel as the claims of one JWT in a single `response` parameter. The JWT is issued
@@ -24,9 +24,8 @@ Response modes are an open vocabulary of registered handlers, and one derived de
 response is sent.
 
 1. **Handlers.** The public `IAuthorizationResponseModeHandler` names the `response_mode` it delivers and writes the
-   response. A package adds a mode by registering a handler, and the built-in handlers register with
-   `TryAddEnumerable`. The `response_mode` setting rule accepts any whitespace-free name, so it does not list the
-   vocabulary.
+   response. A package adds a mode by registering a handler, and the built-in handlers register with `TryAddEnumerable`.
+   The `response_mode` setting rule accepts any whitespace-free name, so it does not list the vocabulary.
 2. **Provider.** The handlers resolve through one internal `IAuthorizationResponseModeProvider`, composed once.
    Composition refuses a duplicate mode, two handlers securing one mode, a `SecuredResponseMode` that names no handler
    and a handler named `jwt`.
@@ -55,20 +54,22 @@ response is sent.
    `authorization_encrypted_response_enc` (default `A128CBC-HS256`), within the discoverable ceilings
    `authorization_signing_alg_values_supported`, `authorization_encryption_alg_values_supported` and
    `authorization_encryption_enc_values_supported`. The ceilings are asymmetric only, as for the other JWTs addressed to
-   a client ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)). The response is always
-   signed and is encrypted only when the client registers an encryption algorithm. Dynamic Client Registration accepts
-   and reports the metadata. The `fapi2` profile caps signing at `PS256`/`ES256` and defaults the client's to `PS256`.
+   a client
+   ([ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md)). The
+   response is always signed and is encrypted only when the client registers an encryption algorithm. Dynamic Client
+   Registration accepts and reports the metadata. The `fapi2` profile caps signing at `PS256`/`ES256` and defaults the
+   client's to `PS256`.
 9. **One delivery.** The internal `IAuthorizationResponseDeliveryResolver` derives the public
    `AuthorizationResponseDelivery`, which holds the redirect URI, the handler, the state and the securing credentials,
    once for the authorization endpoint, the PAR endpoint and the continuation. It flows through
    `ValidateAuthorizationRequestCommand`, `AuthorizationRequestProfileContext` and `AuthorizationResult`, which carries
    its `OpenIdContext`, its `OpenIdClient` and the delivery. A handler that protects the response needs the tenant's
-   keys and the client's registration, so every result carries both. The executor calls the delivery's handler and
-   keeps no registry of its own.
-10. **Credential selection.** The credentials are selected when the delivery is derived, before the user
-    authenticates, and the handler only reads them from the delivery. A credential that cannot be selected, such as a
-    registered algorithm the tenant does not permit or a missing key, is a `server_error` (`500`, not redirected), so a
-    response is never sent with weaker protection than the client registered.
+   keys and the client's registration, so every result carries both. The executor calls the delivery's handler and keeps
+   no registry of its own.
+10. **Credential selection.** The credentials are selected when the delivery is derived, before the user authenticates,
+    and the handler only reads them from the delivery. A credential that cannot be selected, such as a registered
+    algorithm the tenant does not permit or a missing key, is a `server_error` (`500`, not redirected), so a response is
+    never sent with weaker protection than the client registered.
 
 ## Options considered
 
@@ -87,8 +88,8 @@ response is sent.
   algorithms. The conformance coverage row `sec-jarm` therefore reports JARM as implemented.
 - FAPI 1.0 Advanced ([#122](https://github.com/NCodeGroup/Identity/issues/122)) can default its tenants to `jwt`-secured
   responses without further response-mode work.
-- A custom response mode, such as `web_message`, is a handler registration and a value in `response_modes_supported`.
-  It needs no edit to the library.
+- A custom response mode, such as `web_message`, is a handler registration and a value in `response_modes_supported`. It
+  needs no edit to the library.
 - A selector failure is a `server_error` before the user authenticates or a code is issued.
 - Every `AuthorizationResult` requires its context, client and delivery, which makes the result larger and every
   producer of one supply all three.
@@ -98,6 +99,7 @@ response is sent.
 - [ADR-1141](1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md): the
   response type and front-channel tokens.
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): open vocabularies.
-- [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md): JWTs addressed to a client.
+- [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md): JWTs
+  addressed to a client.
 - JWT Secured Authorization Response Mode for OAuth 2.0 (JARM), RFC 9207, issue
   [#122](https://github.com/NCodeGroup/Identity/issues/122).

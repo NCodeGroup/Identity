@@ -99,8 +99,8 @@ residency to both.**
   — the remote-key provider's registration
 - [`DefaultRegistration`](../../src/NCode.Identity.Secrets.AwsKms/DefaultRegistration.cs) — the key wrapper's
   registration
-- [`IAwsKmsKeyAccessClientFactory`](../../src/NCode.Identity.Secrets.AwsKms/Facades/IAwsKmsKeyAccessClientFactory.cs)
-  — the key wrapper's access-client factory
+- [`IAwsKmsKeyAccessClientFactory`](../../src/NCode.Identity.Secrets.AwsKms/Facades/IAwsKmsKeyAccessClientFactory.cs) —
+  the key wrapper's access-client factory
 - [`KeyManagementServiceRegistration`](../../src/NCode.Identity.Server/SecretProtection/KeyManagementServiceRegistration.cs)
   — the identity server's registration of both roles
 - [`AwsKmsKeyResidencyOptionsSetup`](../../src/NCode.Identity.Secrets.AwsKms/Options/AwsKmsKeyResidencyOptionsSetup.cs)

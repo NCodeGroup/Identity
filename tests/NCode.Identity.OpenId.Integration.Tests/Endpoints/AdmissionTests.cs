@@ -49,8 +49,8 @@ public class AdmissionTests
     [Fact]
     public async Task PostToken_WhenEachRequestCompletesBeforeTheNext_AdmitsEveryRequest()
     {
-        // A limit of one at half the capacity allows one request in flight, so each request is admitted only if the
-        // one before it released its place.
+        // A limit of one at half the capacity allows one request in flight, so each request is admitted only if the one
+        // before it released its place.
         await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {

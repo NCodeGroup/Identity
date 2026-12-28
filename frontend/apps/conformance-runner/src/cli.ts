@@ -1,9 +1,9 @@
 /**
  * CLI orchestration (UI-free, unit-tested) — turns the command line and environment into a probe run: parses the
- * arguments, loads the configured signing keys, runs the probe-runner suite, prints the report, and maps the outcome
- * to a process exit code. Every process side effect (file reads, network, stdout/stderr) is injected through
- * {@link CliIo} so the whole CLI is testable without a process, filesystem, or network; `main.ts` only binds the real
- * process to {@link runCli}.
+ * arguments, loads the configured signing keys, runs the probe-runner suite, prints the report, and maps the outcome to
+ * a process exit code. Every process side effect (file reads, network, stdout/stderr) is injected through {@link CliIo}
+ * so the whole CLI is testable without a process, filesystem, or network; `main.ts` only binds the real process to
+ * {@link runCli}.
  */
 
 import type { ProbeFetch } from '@ncodegroup/identity-conformance-core';
@@ -49,9 +49,9 @@ async function buildDeps(config: RunnerConfig, io: CliIo): Promise<RunnerDeps> {
 }
 
 /**
- * Runs the CLI for the given arguments (after the node/script prefix) and environment, returning the process exit
- * code: `0` when no probe fails (or for `--help`), `1` when any probe fails, and `2` for invalid arguments or a run
- * that could not complete (for example, unreachable discovery metadata or an unloadable key).
+ * Runs the CLI for the given arguments (after the node/script prefix) and environment, returning the process exit code:
+ * `0` when no probe fails (or for `--help`), `1` when any probe fails, and `2` for invalid arguments or a run that
+ * could not complete (for example, unreachable discovery metadata or an unloadable key).
  */
 export async function runCli(
   argv: readonly string[],

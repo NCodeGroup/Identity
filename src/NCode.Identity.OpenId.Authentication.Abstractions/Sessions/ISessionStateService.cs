@@ -20,8 +20,10 @@ public interface ISessionStateService
     /// computes the <c>session_state</c> value for the specified client and its redirect URI origin.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-    /// <param name="clientId">The <c>client_id</c> of the relying party the authorization response is being sent to.</param>
-    /// <param name="clientRedirectUri">The validated <c>redirect_uri</c> whose origin salts the <c>session_state</c>.</param>
+    /// <param name="clientId">The <c>client_id</c> of the relying party the authorization response is being sent
+    /// to.</param>
+    /// <param name="clientRedirectUri">The validated <c>redirect_uri</c> whose origin salts the
+    /// <c>session_state</c>.</param>
     /// <returns>The computed <c>session_state</c> value.</returns>
     string CreateSessionState(OpenIdContext openIdContext, string clientId, Uri clientRedirectUri);
 

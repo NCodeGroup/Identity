@@ -16,15 +16,15 @@ each in a subagent or agent that names its model. ADR-0003's `PLAN.md` contract,
 rules, and its ownership of the workflow files by the template all hold here, with ADR-0097's models. This record fixes
 what the template leaves to the project: the family's models, tools and runtime adapters.
 
-The same split serves [`NCodeGroup/identity-platform`](https://github.com/NCodeGroup/identity-platform), whose
-decisions are recorded in this repository.
+The same split serves [`NCodeGroup/identity-platform`](https://github.com/NCodeGroup/identity-platform), whose decisions
+are recorded in this repository.
 
 Three forces shape the choices:
 
 - Every contributor needs the whole loop, so every model is one a GitHub Copilot subscription offers, and no step
   depends on a second vendor account.
-- The workflow runs in several tools: VS Code, Copilot CLI and Claude Code. Each loads customizations in its own
-  format, and Claude Code ignores `applyTo`.
+- The workflow runs in several tools: VS Code, Copilot CLI and Claude Code. Each loads customizations in its own format,
+  and Claude Code ignores `applyTo`.
 - Model names are literal strings. VS Code silently ignores an unknown model name and answers with the current model
   ([microsoft/vscode#319131](https://github.com/microsoft/vscode/issues/319131)), so a wrong name fails without a
   message.
@@ -54,9 +54,9 @@ contributor has the whole loop:
   In every tool, each plan has its own git worktree under `.claude/worktrees/`. In Claude Code, `CLAUDE.md` imports
   `AGENTS.md`, and `.claude/rules/` points Claude Code at the scoped instruction files by path, because it ignores
   `applyTo`.
-- **A session that cannot delegate to the Sonnet executor selects Sonnet and runs `/execute-step` directly.** It
-  returns to the planner for verification or re-planning. A session's model error is never a reason to hand-edit a
-  generated agent.
+- **A session that cannot delegate to the Sonnet executor selects Sonnet and runs `/execute-step` directly.** It returns
+  to the planner for verification or re-planning. A session's model error is never a reason to hand-edit a generated
+  agent.
 
 ### What the planner and the executor load
 
@@ -75,8 +75,8 @@ contributor has the whole loop:
 
 ### Dual-runtime customization contract
 
-**Local prompts and Copilot skills are both permanently supported.** The two files are runtime adapters of one
-workflow, not competing definitions awaiting a migration. The adapter boundary is explicit:
+**Local prompts and Copilot skills are both permanently supported.** The two files are runtime adapters of one workflow,
+not competing definitions awaiting a migration. The adapter boundary is explicit:
 
 - **Local** loads `.prompt.md` files and honors their prompt-specific `agent`, `model` and `tools` selections.
 - **Copilot** sessions in VS Code and Copilot CLI load `SKILL.md`, not prompt files. A skill runs on the session's
@@ -90,8 +90,8 @@ workflow, not competing definitions awaiting a migration. The adapter boundary i
 - **Both copies appear in Local's slash menu,** which is an accepted consequence.
 
 [`build/agent-customizations.ps1`](../../build/agent-customizations.ps1) checks every prompt and skill pair in both
-directions: a missing counterpart, a mismatched name, description or body, malformed metadata, a prompt-only setting
-in a skill, or an invocation-control flag fails with the offending path.
+directions: a missing counterpart, a mismatched name, description or body, malformed metadata, a prompt-only setting in
+a skill, or an invocation-control flag fails with the offending path.
 [`build/tests/agent-customizations.tests.ps1`](../../build/tests/agent-customizations.tests.ps1) runs as the first stage
 of both Definition-of-Done modes.
 
@@ -135,7 +135,11 @@ exist. User-profile migration entries are outside this contract and take individ
   [`copilot-reviewer.agent.md`](../../.github/agents/copilot-reviewer.agent.md),
   [`plan-executor.agent.md`](../../.github/agents/plan-executor.agent.md)
 - [`AGENTS.md` — Plan-and-execute workflow](../../AGENTS.md#plan-and-execute-workflow)
-- [project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md) — conventions and lessons live in the repository
-- [project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md) — agent attribution is avoided, not enforced
-- [project-template ADR-0097](project-template/0097-planning-runs-on-opus-and-every-other-stage-on-sonnet.md) — planning runs on Opus and every other stage on Sonnet
-- [ADR-1302](1302-the-main-branch-is-the-trunk-each-shipped-plan-is-a-release-tagged-on-it-release-lines-service-stable-versions-and-packages-use-trusted-publishing.md) — trunk-based development on `main` and its release lines
+- [project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md) — conventions and
+  lessons live in the repository
+- [project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md) — agent attribution is
+  avoided, not enforced
+- [project-template ADR-0097](project-template/0097-planning-runs-on-opus-and-every-other-stage-on-sonnet.md) — planning
+  runs on Opus and every other stage on Sonnet
+- [ADR-1302](1302-the-main-branch-is-the-trunk-each-shipped-plan-is-a-release-tagged-on-it-release-lines-service-stable-versions-and-packages-use-trusted-publishing.md)
+  — trunk-based development on `main` and its release lines

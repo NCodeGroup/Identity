@@ -9,18 +9,18 @@ namespace NCode.Identity.OpenId.Principals;
 /// <summary>
 /// Resolves a principal's server-owned <see cref="PrincipalMetadata"/> by principal id, applying the tenant's freshness
 /// policy (the <c>subject_metadata_cache_duration</c> setting). This is the single read seam the subject-claims
-/// projection handlers consume at issuance, so metadata flows identically for every grant flow and connection kind.
-/// The underlying store is the pluggable persistence seam; a host may replace this provider to source
-/// metadata from anywhere.
+/// projection handlers consume at issuance, so metadata flows identically for every grant flow and connection kind. The
+/// underlying store is the pluggable persistence seam; a host may replace this provider to source metadata from
+/// anywhere.
 /// </summary>
 // See ADR-1055.
 [PublicAPI]
 public interface IPrincipalMetadataProvider
 {
     /// <summary>
-    /// Resolves the <see cref="PrincipalMetadata"/> for the given principal, honoring the tenant's freshness policy:
-    /// a zero cache duration reloads on every call, a positive finite duration serves a cached value within that
-    /// window, and an infinite duration serves a cached snapshot for the process lifetime.
+    /// Resolves the <see cref="PrincipalMetadata"/> for the given principal, honoring the tenant's freshness policy: a
+    /// zero cache duration reloads on every call, a positive finite duration serves a cached value within that window,
+    /// and an infinite duration serves a cached snapshot for the process lifetime.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant supplies the
     /// freshness policy and ambient scope.</param>

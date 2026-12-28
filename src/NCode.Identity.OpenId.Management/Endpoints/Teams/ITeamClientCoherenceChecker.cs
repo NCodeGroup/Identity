@@ -19,7 +19,8 @@ internal interface ITeamClientCoherenceChecker
     /// parent's settings before and after the change. A team whose settings document cannot be honored is logged and
     /// skipped together with every team beneath it, because none of its clients is coherent under either settings.
     /// </summary>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the tenants and their clients.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> used to page through the tenants and their
+    /// clients.</param>
     /// <param name="teamId">The identifier of the team whose settings change.</param>
     /// <param name="currentTeamSettings">The team's effective settings with its current settings document.</param>
     /// <param name="newTeamSettings">The team's effective settings with its new settings document.</param>

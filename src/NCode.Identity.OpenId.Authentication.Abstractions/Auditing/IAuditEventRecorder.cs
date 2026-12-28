@@ -12,12 +12,12 @@ using NCode.Identity.OpenId.Messages;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// Records audit events for the authentication subsystem by deriving the common audit envelope from
-/// the ambient request context and publishing a strongly-typed audit event.
+/// Records audit events for the authentication subsystem by deriving the common audit envelope from the ambient request
+/// context and publishing a strongly-typed audit event.
 /// </summary>
 /// <remarks>
-/// This facade centralizes audit-envelope derivation so publishing sites state only what is specific
-/// to their operation. Audit events carry identifiers and metadata only, never secret material.
+/// This facade centralizes audit-envelope derivation so publishing sites state only what is specific to their
+/// operation. Audit events carry identifiers and metadata only, never secret material.
 /// </remarks>
 [PublicAPI]
 public interface IAuditEventRecorder
@@ -143,9 +143,8 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that the server failed to authenticate an end-user subject for a protocol flow (for
-    /// example, an invalid or expired session, or an unresolvable subject identifier), with a
-    /// machine-readable error code.
+    /// Records that the server failed to authenticate an end-user subject for a protocol flow (for example, an invalid
+    /// or expired session, or an unresolvable subject identifier), with a machine-readable error code.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="errorCode">The machine-readable error code.</param>
@@ -169,8 +168,8 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that a refresh token was presented whose grant had already been revoked (a token-reuse
-    /// signal), distinct from a benign expiry.
+    /// Records that a refresh token was presented whose grant had already been revoked (a token-reuse signal), distinct
+    /// from a benign expiry.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that presented the refresh token.</param>
@@ -189,9 +188,9 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that a refresh token that a rotation spent was presented again within the client's reuse
-    /// interval and was answered with another refresh token of its rotation family (a retry), distinct from a
-    /// rotation and from a reuse.
+    /// Records that a refresh token that a rotation spent was presented again within the client's reuse interval and
+    /// was answered with another refresh token of its rotation family (a retry), distinct from a rotation and from a
+    /// reuse.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that presented the refresh token.</param>
@@ -213,7 +212,8 @@ public interface IAuditEventRecorder
     /// Records that a protocol endpoint returned an <c>OAuth</c> or <c>OpenID Connect</c> error response.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-    /// <param name="error">The <see cref="IOpenIdError"/> that was returned; only its non-sensitive metadata is recorded.</param>
+    /// <param name="error">The <see cref="IOpenIdError"/> that was returned; only its non-sensitive metadata is
+    /// recorded.</param>
     /// <param name="cancellationToken">
     /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
     /// </param>
@@ -252,8 +252,8 @@ public interface IAuditEventRecorder
     /// <param name="reason">The reason the session was terminated: one of <see cref="SessionTerminationReasons"/> or an
     /// extension's own name.</param>
     /// <param name="subjectId">The identifier of the subject whose session was terminated, when known.</param>
-    /// <param name="sessionId">The opaque session identifier (<c>sid</c>) that was terminated, or <see langword="null"/>
-    /// for a subject-wide termination.</param>
+    /// <param name="sessionId">The opaque session identifier (<c>sid</c>) that was terminated, or
+    /// <see langword="null"/> for a subject-wide termination.</param>
     /// <param name="cancellationToken">
     /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
     /// </param>

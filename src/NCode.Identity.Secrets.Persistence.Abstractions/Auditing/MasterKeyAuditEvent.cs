@@ -10,8 +10,7 @@ namespace NCode.Identity.Secrets.Persistence.Auditing;
 
 /// <summary>
 /// Records a change to a master key: the rotation of an owner's key to a new version, or the destruction of a retired
-/// key. The event names the key, its owner and its version, and never carries key material, wrapped keys or key
-/// checks.
+/// key. The event names the key, its owner and its version, and never carries key material, wrapped keys or key checks.
 /// </summary>
 // See ADR-1407 and ADR-1414.
 [PublicAPI]

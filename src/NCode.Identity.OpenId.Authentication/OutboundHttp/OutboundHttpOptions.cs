@@ -18,8 +18,8 @@ public sealed class OutboundHttpOptions
 
     /// <summary>
     /// Gets or sets the time one attempt of a call may take, the response headers included. An attempt that takes
-    /// longer is cancelled and may be retried. The default is ten seconds. It is at least ten milliseconds and at
-    /// most one day, and is not greater than <see cref="TotalTimeout"/>.
+    /// longer is cancelled and may be retried. The default is ten seconds. It is at least ten milliseconds and at most
+    /// one day, and is not greater than <see cref="TotalTimeout"/>.
     /// </summary>
     public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
@@ -43,9 +43,9 @@ public sealed class OutboundHttpOptions
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets how long a failed fetch of a document that many requests share — a client's <c>jwks_uri</c> key
-    /// set — is remembered. During that time the document is not fetched again and the requests that need it go
-    /// without it. The default is one minute. It is greater than zero and at most one day.
+    /// Gets or sets how long a failed fetch of a document that many requests share — a client's <c>jwks_uri</c> key set
+    /// — is remembered. During that time the document is not fetched again and the requests that need it go without it.
+    /// The default is one minute. It is greater than zero and at most one day.
     /// </summary>
     public TimeSpan FailureCacheDuration { get; set; } = TimeSpan.FromMinutes(1);
 }

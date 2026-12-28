@@ -10,9 +10,9 @@ using NCode.Identity.OpenId.Persistence.Tenants;
 namespace NCode.Identity.OpenId.Host.Database;
 
 /// <summary>
-/// Shared Npgsql wiring for the reference OP host database. The <c>api</c> host and the
-/// <c>MigrationService</c> worker both configure the dev Postgres database through these helpers so the provider,
-/// migrations assembly, and migrations-history tables stay a single source of truth.
+/// Shared Npgsql wiring for the reference OP host database. The <c>api</c> host and the <c>MigrationService</c> worker
+/// both configure the dev Postgres database through these helpers so the provider, migrations assembly, and
+/// migrations-history tables stay a single source of truth.
 /// </summary>
 // See ADR-1073.
 [PublicAPI]

@@ -11,8 +11,8 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.SecretProtection;
 
 /// <summary>
-/// Finds the grant payloads that master keys protect: a grant is encrypted under the key of its tenant, so only a tenant
-/// owner holds any.
+/// Finds the grant payloads that master keys protect: a grant is encrypted under the key of its tenant, so only a
+/// tenant owner holds any.
 /// </summary>
 // See ADR-1407.
 internal sealed class GrantPayloadValueSource(

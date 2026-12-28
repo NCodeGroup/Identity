@@ -12,16 +12,15 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
 /// Checks certificate revocation with OCSP (RFC 6960). It asks each <c>http</c> and <c>https</c> responder that the
-/// certificate's authority information access names, with one request for one certificate identified by SHA-1 hashes
-/// of its issuer (RFC 5019): a <c>GET</c> when the URL is short enough, otherwise a <c>POST</c>. Every request goes
+/// certificate's authority information access names, with one request for one certificate identified by SHA-1 hashes of
+/// its issuer (RFC 5019): a <c>GET</c> when the URL is short enough, otherwise a <c>POST</c>. Every request goes
 /// through <see cref="RevocationDataFetcher"/>, the outbound-request guard. A response is used only when it is well
 /// formed, answers for the certificate, is current, and is signed by the issuing certificate or by a delegated
 /// responder the issuing certificate authorized; the revocation of a delegated responder that lacks the
 /// <c>id-pkix-ocsp-nocheck</c> extension is checked through <see cref="CrlClientCertificateRevocationSource"/>. A
-/// verified answer is cached per responder, issuer, and serial number until its next update, for at most the
-/// configured maximum cache duration; a response without a next update is not cached. A failure or an
-/// <c>unknown</c> answer is <see cref="ClientCertificateRevocationStatus.Unknown"/>, which leaves the decision to the
-/// sources that follow.
+/// verified answer is cached per responder, issuer, and serial number until its next update, for at most the configured
+/// maximum cache duration; a response without a next update is not cached. A failure or an <c>unknown</c> answer is
+/// <see cref="ClientCertificateRevocationStatus.Unknown"/>, which leaves the decision to the sources that follow.
 /// </summary>
 // See ADR-1259.
 internal sealed class OcspClientCertificateRevocationSource(
@@ -154,8 +153,8 @@ internal sealed class OcspClientCertificateRevocationSource(
         AbsoluteUri.TryParse(value, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    // A delegated responder that lacks id-pkix-ocsp-nocheck is checked by the CRL source only, so the check cannot
-    // loop back through OCSP. See ADR-1259.
+    // A delegated responder that lacks id-pkix-ocsp-nocheck is checked by the CRL source only, so the check cannot loop
+    // back through OCSP. See ADR-1259.
     private async ValueTask<bool> IsResponderGoodAsync(
         ReadOnlyMemory<byte> encoded,
         ClientCertificateRevocationContext context,

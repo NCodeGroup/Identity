@@ -96,8 +96,8 @@ internal sealed class DefaultTenantPlacer(
                 // on its own token bounded as work that follows a commit, and a release that fails or outlasts its
                 // bound is logged, so the failure that ended the creation surfaces. A release frees only a tenant that
                 // is not placed, so it never frees the placement of a concurrent creator of the tenant in this cell,
-                // and a placement whose acknowledgement was lost stays for the next creation of the tenant in this
-                // cell to complete. See ADR-1351 and ADR-1411.
+                // and a placement whose acknowledgement was lost stays for the next creation of the tenant in this cell
+                // to complete. See ADR-1351 and ADR-1411.
                 try
                 {
                     await PostCommitWork.RunAsync(

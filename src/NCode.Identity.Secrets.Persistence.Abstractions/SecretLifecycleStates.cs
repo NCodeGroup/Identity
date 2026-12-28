@@ -28,8 +28,8 @@ public static class SecretLifecycleStates
     public const string Active = "active";
 
     /// <summary>
-    /// The secret's active window has closed and its validity window has not: it verifies or decrypts what it signed
-    /// or what was encrypted to it, and is still published, but signs or encrypts nothing more.
+    /// The secret's active window has closed and its validity window has not: it verifies or decrypts what it signed or
+    /// what was encrypted to it, and is still published, but signs or encrypts nothing more.
     /// </summary>
     public const string Retired = "retired";
 

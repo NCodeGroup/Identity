@@ -161,8 +161,8 @@ public sealed class TenantKeySeedHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenThePlanChangesKeys_PublishesTheAuditEventsOnlyAfterTheCommit()
     {
-        // The publisher is strict with no setup until the step runs: an event published before the commit fails
-        // the test, and a seed that loses its commit never runs the step.
+        // The publisher is strict with no setup until the step runs: an event published before the commit fails the
+        // test, and a seed that loses its commit never runs the step.
         var held = CreateSecret("held");
         var tenant = CreateTenant([held]);
         SetupSpecifications(Rs256);

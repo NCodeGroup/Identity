@@ -10,8 +10,8 @@ using NCode.Identity.OpenId.Serialization;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Serialization;
 
 /// <summary>
-/// Provides <see cref="JsonConverter"/> instances for authorization-related types used during
-/// the OAuth 2.0 / OpenID Connect authorization endpoint processing.
+/// Provides <see cref="JsonConverter"/> instances for authorization-related types used during the OAuth 2.0 / OpenID
+/// Connect authorization endpoint processing.
 /// </summary>
 internal class AuthorizationJsonConverterProvider : IOpenIdJsonConverterProvider
 {

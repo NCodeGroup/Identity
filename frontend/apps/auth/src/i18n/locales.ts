@@ -9,8 +9,8 @@ export const DEFAULT_LOCALE = 'en';
 
 /**
  * The catalogs the bundle renders, by BCP 47 language tag in lower case. Adding a language is one entry here and one
- * catalog file; the host selects the page's language from the locales it registers, and this map decides which of
- * those the bundle can draw itself.
+ * catalog file; the host selects the page's language from the locales it registers, and this map decides which of those
+ * the bundle can draw itself.
  */
 const CATALOGS: Readonly<Record<string, Messages>> = { de, en, es, fr };
 

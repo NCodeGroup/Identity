@@ -7,8 +7,8 @@ namespace NCode.Identity.Bff;
 
 /// <summary>
 /// Shapes the claims of a session once, at login: after the ID token validates and before the login gates run, so a
-/// gate judges the session as it will be created. A good place for an expensive lookup, such as roles from a
-/// directory, because the session keeps the result. Every registered contributor runs, in registration order.
+/// gate judges the session as it will be created. A good place for an expensive lookup, such as roles from a directory,
+/// because the session keeps the result. Every registered contributor runs, in registration order.
 /// </summary>
 // See ADR-1290.
 [PublicAPI]

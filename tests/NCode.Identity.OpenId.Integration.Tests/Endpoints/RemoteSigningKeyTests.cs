@@ -85,8 +85,8 @@ public class RemoteSigningKeyTests
             }
         );
 
-        // A seed that loses its commit generates again from what the winner wrote, so the provider may hold keys that no
-        // secret references; every stored reference names a key that the provider created.
+        // A seed that loses its commit generates again from what the winner wrote, so the provider may hold keys that
+        // no secret references; every stored reference names a key that the provider created.
         var created = provider.CreatedKeyIds;
         Assert.All(secrets, secret => Assert.Contains(ParseKeyId(secret), created));
         Assert.Equal(3, secrets.Select(secret => ParseKeyId(secret)).Distinct().Count());
@@ -570,8 +570,8 @@ public class RemoteSigningKeyTests
             BinaryTextEncoding.DecodeToArray(jwt.Split('.')[0], BinaryTextFormat.Base64UrlStrict)
         );
 
-    // Verifies the JWS signature with the published key that the header's kid names. It verifies with the published
-    // JWK through the platform's primitives, independent of the JOSE stack, so a shared misreading in the stack cannot
+    // Verifies the JWS signature with the published key that the header's kid names. It verifies with the published JWK
+    // through the platform's primitives, independent of the JOSE stack, so a shared misreading in the stack cannot
     // pass.
     private static bool VerifyJwt(string jwt, IReadOnlyList<JsonElement> keys)
     {
@@ -642,8 +642,8 @@ public class RemoteSigningKeyTests
         }
     }
 
-    // A change of the platform's settings reconciles every team in the background, so the keys of the tenants
-    // arrive after the change that asks for them returns.
+    // A change of the platform's settings reconciles every team in the background, so the keys of the tenants arrive
+    // after the change that asks for them returns.
     private static async ValueTask<List<PersistedSecret>> WaitForSecretsAsync(
         HostApplicationFactory factory,
         string tenantId,

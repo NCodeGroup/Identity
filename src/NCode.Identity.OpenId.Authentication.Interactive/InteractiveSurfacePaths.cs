@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// Locates the interactive surface for a request. The surface is served under the tenant route, like the protocol
-/// endpoints, so every redirect it issues and the session cookie it scopes start from the path the request's
-/// tenant is served under.
+/// endpoints, so every redirect it issues and the session cookie it scopes start from the path the request's tenant is
+/// served under.
 /// </summary>
 // See ADR-1165.
 internal sealed class InteractiveSurfacePaths(
@@ -24,12 +24,13 @@ internal sealed class InteractiveSurfacePaths(
     private TemplateBinder? TenantRouteBinderOrNull { get; set; }
 
     /// <summary>
-    /// Gets the path the request's tenant is served under: the request's path base followed by the tenant route,
-    /// bound from a copy of the request's values for that route's own parameters (for example <c>/acme</c>). A request
-    /// that does not carry the tenant route's values yields the path base alone.
+    /// Gets the path the request's tenant is served under: the request's path base followed by the tenant route, bound
+    /// from a copy of the request's values for that route's own parameters (for example <c>/acme</c>). A request that
+    /// does not carry the tenant route's values yields the path base alone.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
-    /// <returns>The tenant's path, which is empty for a tenant served at the root of a host with no path base.</returns>
+    /// <returns>The tenant's path, which is empty for a tenant served at the root of a host with no path
+    /// base.</returns>
     public PathString GetTenantPath(HttpContext httpContext)
     {
         var request = httpContext.Request;
@@ -75,8 +76,8 @@ internal sealed class InteractiveSurfacePaths(
 
     /// <summary>
     /// Gets the base of the interactive surface as the request's tenant serves it (for example <c>/acme/account/</c>):
-    /// the <c>&lt;base href&gt;</c> of every page the surface serves, against which the bundle resolves its assets,
-    /// API calls, and page links.
+    /// the <c>&lt;base href&gt;</c> of every page the surface serves, against which the bundle resolves its assets, API
+    /// calls, and page links.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
     /// <returns>The surface's base path, ending with <c>/</c>.</returns>

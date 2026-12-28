@@ -22,7 +22,8 @@ public static class OpenIdEndpointConventionBuilderExtensions
         where TBuilder : IEndpointConventionBuilder
     {
         /// <summary>
-        /// Adds <see cref="IOpenIdEndpointDiscoverableMetadata"/> to the <see cref="IEndpointConventionBuilder"/> to indicate whether the endpoint is discoverable.
+        /// Adds <see cref="IOpenIdEndpointDiscoverableMetadata"/> to the <see cref="IEndpointConventionBuilder"/> to
+        /// indicate whether the endpoint is discoverable.
         /// </summary>
         /// <param name="isDiscoverable">Specifies whether the endpoint is discoverable. Default is <c>true</c>.</param>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
@@ -36,11 +37,12 @@ public static class OpenIdEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Adds <see cref="IOpenIdEndpointMeteredMetadata"/> to the <see cref="IEndpointConventionBuilder"/> to indicate
-        /// whether requests to the endpoint are the tenant's metered usage, counted against its daily request quota and
-        /// recorded in its usage ledger. An endpoint without the metadata is metered.
+        /// Adds <see cref="IOpenIdEndpointMeteredMetadata"/> to the <see cref="IEndpointConventionBuilder"/> to
+        /// indicate whether requests to the endpoint are the tenant's metered usage, counted against its daily request
+        /// quota and recorded in its usage ledger. An endpoint without the metadata is metered.
         /// </summary>
-        /// <param name="isMetered">Specifies whether requests to the endpoint are metered. Default is <c>true</c>.</param>
+        /// <param name="isMetered">Specifies whether requests to the endpoint are metered. Default is
+        /// <c>true</c>.</param>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder WithOpenIdMetered(bool isMetered = true)
         {
@@ -49,8 +51,9 @@ public static class OpenIdEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Adds <see cref="IOpenIdEndpointResourceServerClientMetadata"/> to the <see cref="IEndpointConventionBuilder"/>
-        /// so that the endpoint accepts a client bound to a resource server. Every other endpoint refuses such a client.
+        /// Adds <see cref="IOpenIdEndpointResourceServerClientMetadata"/> to the
+        /// <see cref="IEndpointConventionBuilder"/> so that the endpoint accepts a client bound to a resource server.
+        /// Every other endpoint refuses such a client.
         /// </summary>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder AcceptResourceServerClients()
@@ -60,7 +63,8 @@ public static class OpenIdEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Adds <see cref="IOpenIdEndpointExceptionHandlerMetadata"/> to the <see cref="IEndpointConventionBuilder"/> to indicate the exception handler for the endpoint.
+        /// Adds <see cref="IOpenIdEndpointExceptionHandlerMetadata"/> to the <see cref="IEndpointConventionBuilder"/>
+        /// to indicate the exception handler for the endpoint.
         /// </summary>
         /// <param name="getter">The delegate to get the <see cref="IOpenIdExceptionHandler"/> instance.</param>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
@@ -78,7 +82,8 @@ public static class OpenIdEndpointConventionBuilderExtensions
         }
 
         /// <summary>
-        /// Adds <see cref="IOpenIdExceptionHandler"/> to the <see cref="IEndpointConventionBuilder"/> to indicate the exception handler for the endpoint.
+        /// Adds <see cref="IOpenIdExceptionHandler"/> to the <see cref="IEndpointConventionBuilder"/> to indicate the
+        /// exception handler for the endpoint.
         /// </summary>
         /// <param name="exceptionHandler">The <see cref="IOpenIdExceptionHandler"/> instance.</param>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
@@ -87,10 +92,11 @@ public static class OpenIdEndpointConventionBuilderExtensions
 
         /// <summary>
         /// Adds an <see cref="OpenApiOperation"/> to the <see cref="IEndpointConventionBuilder"/> describing an
-        /// <c>application/x-www-form-urlencoded</c> request body whose properties are all the known <c>OAuth</c>
-        /// and <c>OpenID Connect</c> parameters.
+        /// <c>application/x-www-form-urlencoded</c> request body whose properties are all the known <c>OAuth</c> and
+        /// <c>OpenID Connect</c> parameters.
         /// </summary>
-        /// <param name="knownParameterCollectionProvider">The <see cref="IKnownParameterCollectionProvider"/> used to enumerate the known parameters.</param>
+        /// <param name="knownParameterCollectionProvider">The <see cref="IKnownParameterCollectionProvider"/> used to
+        /// enumerate the known parameters.</param>
         /// <param name="operationId">The unique identifier for the OpenAPI operation.</param>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder WithOpenIdFormParameters(

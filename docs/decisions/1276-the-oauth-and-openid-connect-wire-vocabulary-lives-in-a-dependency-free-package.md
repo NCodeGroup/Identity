@@ -6,15 +6,16 @@
 
 ## Context
 
-The protocol client ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
+The protocol client
+([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
 and the backend-for-frontend ([design](../backend-for-frontend.md), §4.1) are relying parties: they speak the OAuth 2.0
 and OpenID Connect wire protocol, but they are not part of an OpenID Provider. The design forbids them from depending on
 the OP's packages.
 
 The protocol's names (parameter names, error codes, grant types, discovery members, media types) are constants, and
 `OpenIdConstants` in `NCode.Identity.OpenId.Abstractions` is the OP's home for constants. That package pulls in
-persistence, settings, ASP.NET Core, mediator and property-bag abstractions, so a relying party cannot reference it.
-A relying party that cannot reach the constants repeats the names as string literals or as constant classes of its own,
+persistence, settings, ASP.NET Core, mediator and property-bag abstractions, so a relying party cannot reference it. A
+relying party that cannot reach the constants repeats the names as string literals or as constant classes of its own,
 and each name then exists in more than one copy (issue #353).
 
 ## Decision
@@ -33,15 +34,15 @@ and the BFF all read it from there.**
    `ParameterSeparatorString`, `PushedAuthorizationRequestUriPrefix`, and the groups `Parameters`, `ErrorCodes`,
    `GrantTypes`, `ResponseTypes`, `ResponseModes`, `CodeChallengeMethods`, `TokenTypes`, `TokenTypeIdentifiers`,
    `TokenTypeHints`, `ClientAuthenticationMethods`, `ClientAssertionTypes`, `PromptTypes`, `DisplayTypes`, `ScopeTypes`,
-   `SubjectTypes`, `BackchannelTokenDeliveryModes`, `DPoP`, `ConfirmationMethods`, `MediaTypes` (with
-   `FormUrlEncoded`, so all media types sit in one group), `ClaimTypes`, `AuthenticationMethods`,
-   `AuthenticationContextClassReferences`, `MetadataNames`, `WellKnownPaths` and `BackChannelLogout`.
+   `SubjectTypes`, `BackchannelTokenDeliveryModes`, `DPoP`, `ConfirmationMethods`, `MediaTypes` (with `FormUrlEncoded`,
+   so all media types sit in one group), `ClaimTypes`, `AuthenticationMethods`, `AuthenticationContextClassReferences`,
+   `MetadataNames`, `WellKnownPaths` and `BackChannelLogout`.
 3. **`OpenIdConstants` holds only the OP's own names:** `EndpointNames`, `EndpointPaths`, `EndpointTags`,
-   `TenantStrategyCodes`, `ContinueCodes`, `PersistedGrantTypes`, `SecurityTokenTypes`, the `RefreshToken*Policy` groups,
-   `ClientCertificateRevocationMode`, `SecurityProfiles`, `TenantEnvironmentTypes`, `AuthenticationPropertyItems`,
-   `AuthenticationContextClassReferencePrefixes`, `ClaimsByScope`, `ProtocolClaims`, `DefaultSubjectClaimTypes`,
-   `RedirectUriKinds`, `SystemResourceServerIdentifiers` and `InternalParameters`. `InternalParameters` holds the
-   `$`-prefixed parameters that never cross the wire.
+   `TenantStrategyCodes`, `ContinueCodes`, `PersistedGrantTypes`, `SecurityTokenTypes`, the `RefreshToken*Policy`
+   groups, `ClientCertificateRevocationMode`, `SecurityProfiles`, `TenantEnvironmentTypes`,
+   `AuthenticationPropertyItems`, `AuthenticationContextClassReferencePrefixes`, `ClaimsByScope`, `ProtocolClaims`,
+   `DefaultSubjectClaimTypes`, `RedirectUriKinds`, `SystemResourceServerIdentifiers` and `InternalParameters`.
+   `InternalParameters` holds the `$`-prefixed parameters that never cross the wire.
 4. **Claim names come from `JoseClaimNames`.** A claim name is JOSE vocabulary, so `OpenIdProtocol` does not duplicate
    it: the back-channel logout `events` claim is `JoseClaimNames.Payload.Events` (RFC 8417), and `OpenIdProtocol` keeps
    only the event name.

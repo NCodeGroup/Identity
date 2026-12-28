@@ -39,7 +39,8 @@ public interface IBffFrontendSelector
     /// </summary>
     /// <param name="first">The selection of the first frontend.</param>
     /// <param name="second">The selection of the second frontend.</param>
-    /// <returns><see langword="true"/> when one request could belong to both frontends; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when one request could belong to both frontends; otherwise,
+    /// <see langword="false"/>.</returns>
     bool Overlaps(BffFrontendSelection first, BffFrontendSelection second);
 
     /// <summary>
@@ -47,6 +48,7 @@ public interface IBffFrontendSelector
     /// </summary>
     /// <param name="request">The current HTTP request.</param>
     /// <param name="selection">The selection of the frontend.</param>
-    /// <returns><see langword="true"/> when the request belongs to the frontend; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the request belongs to the frontend; otherwise,
+    /// <see langword="false"/>.</returns>
     bool IsMatch(HttpRequest request, BffFrontendSelection selection);
 }

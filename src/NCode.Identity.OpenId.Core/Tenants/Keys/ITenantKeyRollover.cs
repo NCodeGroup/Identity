@@ -8,9 +8,9 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// Applies a <see cref="TenantKeyRolloverPlan"/> to a tenant's keys in the caller's unit of work: generates, activates,
-/// retires, extends and removes keys through the tenant store, and describes each change as an audit event. The
-/// caller commits the unit of work and publishes the events once it has, so the audit trail never records a change a
-/// lost race discarded.
+/// retires, extends and removes keys through the tenant store, and describes each change as an audit event. The caller
+/// commits the unit of work and publishes the events once it has, so the audit trail never records a change a lost race
+/// discarded.
 /// </summary>
 // See ADR-1404.
 internal interface ITenantKeyRollover

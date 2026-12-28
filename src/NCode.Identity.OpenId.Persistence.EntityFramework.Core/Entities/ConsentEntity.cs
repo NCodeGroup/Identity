@@ -33,8 +33,8 @@ public sealed class ConsentEntity : ISupportTenantEntity, ISupportConcurrencyTok
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -62,8 +62,8 @@ public sealed class ConsentEntity : ISupportTenantEntity, ISupportConcurrencyTok
     public required string NormalizedSubjectId { get; init; }
 
     /// <summary>
-    /// Gets or sets the JSON-serialized array of scopes the subject was asked to decide on (the "decided" universe,
-    /// a superset of <see cref="GrantedScopesJson"/>). A request whose scopes are all contained here has already been
+    /// Gets or sets the JSON-serialized array of scopes the subject was asked to decide on (the "decided" universe, a
+    /// superset of <see cref="GrantedScopesJson"/>). A request whose scopes are all contained here has already been
     /// decided and does not re-prompt the subject.
     /// </summary>
     public required JsonElement RequestedScopesJson { get; set; }

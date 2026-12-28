@@ -18,8 +18,8 @@ public static class DefaultRegistration
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Registers the default claims service and claims serializer, minting the <see cref="ClaimsLibrary"/>
-        /// marker that the libraries built on claims require.
+        /// Registers the default claims service and claims serializer, minting the <see cref="ClaimsLibrary"/> marker
+        /// that the libraries built on claims require.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> for the claims library so that calls can be chained.</returns>
         [PublicAPI]

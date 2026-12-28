@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Contracts.Capabilities;
 
 /// <summary>
-/// Describes one signature or key-management algorithm a remote key provider holds keys for, with the use and the
-/// type, size and curve of the key, which a request that creates or binds a key in the provider names.
+/// Describes one signature or key-management algorithm a remote key provider holds keys for, with the use and the type,
+/// size and curve of the key, which a request that creates or binds a key in the provider names.
 /// </summary>
 // See ADR-1476.
 // See ADR-1471.

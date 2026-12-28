@@ -15,8 +15,10 @@ internal static class TeamNodes
     /// Gets the node above a team: its parent team, or the platform for a top-level team.
     /// </summary>
     /// <param name="controlPlaneTenantId">The identifier of the control plane tenant that owns the nodes.</param>
-    /// <param name="parentTeamId">The identifier of the team's parent team, or <c>null</c> for a top-level team.</param>
-    /// <returns>The parent team's node when <paramref name="parentTeamId"/> is not <c>null</c>; otherwise the platform node.</returns>
+    /// <param name="parentTeamId">The identifier of the team's parent team, or <c>null</c> for a top-level
+    /// team.</param>
+    /// <returns>The parent team's node when <paramref name="parentTeamId"/> is not <c>null</c>; otherwise the platform
+    /// node.</returns>
     internal static ResourceNode GetNodeAbove(string controlPlaneTenantId, string? parentTeamId) =>
         parentTeamId is null
             ? ResourceNode.For(

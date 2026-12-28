@@ -103,8 +103,8 @@ internal class DirectoryOutboxStore(
             revisions[(entity.Kind, entity.Key)] = entity.Revision;
         }
 
-        // A document whose rows exist and that no source revision names has never been published: its rows were
-        // written while the cell did not publish, so the publisher republishes it from its current rows (ADR-1536).
+        // A document whose rows exist and that no source revision names has never been published: its rows were written
+        // while the cell did not publish, so the publisher republishes it from its current rows (ADR-1536).
         var sources = await ListSourceDocumentsAsync(cancellationToken);
         foreach (var source in sources)
         {

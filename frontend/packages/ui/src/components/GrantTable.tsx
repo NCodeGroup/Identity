@@ -51,9 +51,9 @@ function formatInstant(value: string): string {
 }
 
 /**
- * Stateless grants table. Grants are read-only administratively; the only action is revocation of an
- * active grant (revoked/expired rows expose no control). Receives rows and a callback as props; holds
- * no state and does no fetching, so it renders directly in Storybook and under RTL.
+ * Stateless grants table. Grants are read-only administratively; the only action is revocation of an active grant
+ * (revoked/expired rows expose no control). Receives rows and a callback as props; holds no state and does no fetching,
+ * so it renders directly in Storybook and under RTL.
  */
 export function GrantTable({ grants, now, onRevoke }: GrantTableProps) {
   const showActions = Boolean(onRevoke);

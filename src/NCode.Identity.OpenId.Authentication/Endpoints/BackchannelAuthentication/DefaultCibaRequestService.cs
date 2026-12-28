@@ -252,8 +252,8 @@ internal sealed class DefaultCibaRequestService(
         if (!updated)
             return false;
 
-        // Only the call that decides a pending request notifies, so a concurrent decision sends no second
-        // notification. See ADR-1085.
+        // Only the call that decides a pending request notifies, so a concurrent decision sends no second notification.
+        // See ADR-1085.
         await NotifyDeniedAsync(openIdClient, authReqId, pendingOrNull.Value, cancellationToken);
 
         return true;

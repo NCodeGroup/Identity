@@ -41,8 +41,8 @@ public class TokenIntrospectionEndpointTests
 
     #region Scaffolding
 
-    // The tenant's provisioned keys sign and encrypt its tokens, and the bootstrap administrator creates the clients that
-    // act for resource servers through the management API.
+    // The tenant's provisioned keys sign and encrypt its tokens, and the bootstrap administrator creates the clients
+    // that act for resource servers through the management API.
     private static async ValueTask<BootstrapAdminApplicationFactory> CreateFactoryAsync(
         IReadOnlyDictionary<string, object> tenantSettings,
         CancellationToken cancellationToken

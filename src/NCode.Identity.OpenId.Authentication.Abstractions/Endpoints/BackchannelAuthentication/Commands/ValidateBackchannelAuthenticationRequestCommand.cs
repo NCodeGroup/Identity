@@ -15,7 +15,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthenticati
 /// completes without a result.
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-/// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the backchannel authentication request.</param>
+/// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the backchannel authentication
+/// request.</param>
 /// <param name="Request">The <see cref="IBackchannelAuthenticationRequest"/> being validated.</param>
 [PublicAPI]
 public readonly record struct ValidateBackchannelAuthenticationRequestCommand(

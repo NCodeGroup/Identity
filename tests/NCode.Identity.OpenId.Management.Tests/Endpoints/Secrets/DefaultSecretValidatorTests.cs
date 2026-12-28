@@ -41,14 +41,15 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
 
     public DefaultSecretValidatorTests()
     {
-        // Resolve the real algorithm collection and key-type catalog so the test asserts against the exact set
-        // of algorithms and key types the server supports — the same source of truth the validator reads.
+        // Resolve the real algorithm collection and key-type catalog so the test asserts against the exact set of
+        // algorithms and key types the server supports — the same source of truth the validator reads.
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
         var secrets = serviceCollection.AddSecretsLibrary();
         secrets.AddPersistenceLibrary();
         secrets.AddJoseLibrary();
-        // A second 256-bit curve and an ECDSA algorithm bound to it, as the opt-in secp256k1 package contributes ES256K.
+        // A second 256-bit curve and an ECDSA algorithm bound to it, as the opt-in secp256k1 package contributes
+        // ES256K.
         serviceCollection.AddSingleton(Brainpool256);
         serviceCollection.AddSingleton(
             new EccSignatureAlgorithmSpecification

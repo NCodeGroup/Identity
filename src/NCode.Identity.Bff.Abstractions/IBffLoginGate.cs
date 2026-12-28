@@ -9,8 +9,8 @@ namespace NCode.Identity.Bff;
 /// Decides whether a validated login may create a session.
 /// </summary>
 /// <remarks>
-/// Gates run after the ID token validates and before a session exists. A gate can only reject a login; every
-/// registered gate must allow it.
+/// Gates run after the ID token validates and before a session exists. A gate can only reject a login; every registered
+/// gate must allow it.
 /// </remarks>
 [PublicAPI]
 public interface IBffLoginGate

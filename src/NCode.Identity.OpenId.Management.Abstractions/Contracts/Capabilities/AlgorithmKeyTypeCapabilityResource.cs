@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Management.Contracts.Capabilities;
 
 /// <summary>
 /// Describes one secret type an algorithm accepts and the key sizes and curves it accepts keys of that type on. An
-/// algorithm whose name serves several key types, such as <c>ECDH-ES</c> over <c>EC</c> and <c>OKP</c> keys
-/// (RFC 8037 §3.2), lists one per secret type, each with its own sizes and curves.
+/// algorithm whose name serves several key types, such as <c>ECDH-ES</c> over <c>EC</c> and <c>OKP</c> keys (RFC 8037
+/// §3.2), lists one per secret type, each with its own sizes and curves.
 /// </summary>
 // See NCodeGroup/Jose ADR-1389: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1389-one-algorithm-name-serves-every-key-type-and-curve-it-declares-and-ecdh-es-agreements-are-registered.md
 [PublicAPI]

@@ -72,7 +72,8 @@ public static class TrustedForwardedHeadersRegistration
         /// one stops the host with an error naming the entry, rather than leaving the application trusting less than
         /// the operator configured.
         /// </remarks>
-        /// <param name="configuration">The <see cref="IConfiguration"/> read for the <c>ForwardedHeaders</c> section.</param>
+        /// <param name="configuration">The <see cref="IConfiguration"/> read for the <c>ForwardedHeaders</c>
+        /// section.</param>
         /// <returns>The same <see cref="IServiceCollection"/> instance for method chaining.</returns>
         public IServiceCollection AddTrustedForwardedHeaders(IConfiguration configuration)
         {
@@ -83,8 +84,8 @@ public static class TrustedForwardedHeadersRegistration
                 TrustedForwardedHeadersOptions.DefaultSectionName
             );
 
-            // ValidateOnStart materializes the options as the host starts, so an entry that cannot be honored stops
-            // the host before it accepts traffic (ADR-1137).
+            // ValidateOnStart materializes the options as the host starts, so an entry that cannot be honored stops the
+            // host before it accepts traffic (ADR-1137).
             serviceCollection.AddStrictOptions<TrustedForwardedHeadersOptions>(section);
             serviceCollection.AddOptionsValidator<
                 TrustedForwardedHeadersOptions,

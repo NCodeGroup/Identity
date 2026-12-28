@@ -54,8 +54,8 @@ internal sealed class TenantChangedHandler(
         {
             await PostCommitWork.RunAsync(TimeProvider, EvictAsync, command.TenantId);
 
-            // Only a settings change can make the tenant need a key it lacks. Seeding after any other change would, say,
-            // provision again at once the key a secret delete just removed.
+            // Only a settings change can make the tenant need a key it lacks. Seeding after any other change would,
+            // say, provision again at once the key a secret delete just removed.
             if (!command.SettingsChanged)
             {
                 return;
@@ -106,9 +106,9 @@ internal sealed class TenantChangedHandler(
         }
         catch (Exception exception)
         {
-            // No caller token reaches the announcement, so every failure, its timeout included, is logged.
-            // The change is already committed and this replica already evicted the tenant, so a failed announcement
-            // only delays the other replicas until their polls.
+            // No caller token reaches the announcement, so every failure, its timeout included, is logged. The change
+            // is already committed and this replica already evicted the tenant, so a failed announcement only delays
+            // the other replicas until their polls.
             Logger.TenantChangeNotificationFailed(tenantId, exception);
         }
     }

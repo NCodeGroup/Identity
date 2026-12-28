@@ -17,15 +17,15 @@ namespace NCode.Identity.OpenId;
 /// <remarks>
 /// Provisioning only fills gaps: a key the tenant already holds for an algorithm, whether imported or generated
 /// earlier, suppresses generation for that algorithm and is never replaced, rotated, or removed — not even when it can
-/// no longer be unprotected, which signals a lost or changed master key or root key and fails the tenant instead.
-/// A deployment that brings its own keys either imports one for each configured algorithm or disables provisioning.
+/// no longer be unprotected, which signals a lost or changed master key or root key and fails the tenant instead. A
+/// deployment that brings its own keys either imports one for each configured algorithm or disables provisioning.
 /// </remarks>
 [PublicAPI]
 public sealed class OpenIdTenantKeyProvisioningOptions
 {
     /// <summary>
-    /// Gets or sets a value indicating whether tenants are provisioned with keys when they are seeded.
-    /// The default value is <c>true</c>.
+    /// Gets or sets a value indicating whether tenants are provisioned with keys when they are seeded. The default
+    /// value is <c>true</c>.
     /// </summary>
     public bool Enabled { get; set; } = true;
 
@@ -45,10 +45,9 @@ public sealed class OpenIdTenantKeyProvisioningOptions
     /// <summary>
     /// Gets or sets the names of the settings that list the algorithms a tenant uses its own keys with: the lists it
     /// signs ID tokens, UserInfo responses, introspection responses, JWT-secured authorization responses (JARM), and
-    /// access tokens with, and the lists of the
-    /// key-management algorithms it decrypts request objects and access tokens encrypted to it with. A configured key
-    /// is provisioned for a tenant only when one of these lists, as the tenant's effective settings have it, names its
-    /// algorithm.
+    /// access tokens with, and the lists of the key-management algorithms it decrypts request objects and access tokens
+    /// encrypted to it with. A configured key is provisioned for a tenant only when one of these lists, as the tenant's
+    /// effective settings have it, names its algorithm.
     /// </summary>
     /// <remarks>
     /// A package that signs or decrypts with the tenant's keys under another setting adds that setting's name here.

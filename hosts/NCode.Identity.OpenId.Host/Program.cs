@@ -20,23 +20,23 @@ using NCode.Identity.Secrets.RemoteKeys;
 using NCode.Identity.Server;
 using NCode.Identity.Server.Recovery;
 
-// COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or
-// developer-only startup logic does NOT belong here — put it in the owning package as an extension
-// (dev helpers live in NCode.Identity.Server/DevelopmentEnvironment, e.g. AddDeveloperCors). If a step
-// needs an `if`, a `foreach`, a policy builder, or config parsing, move it to a package extension.
-// See csharp-production.instructions.md §4. This file keeps two branches, for the same reason: only the entry point can
-// return an exit code. They are the standalone 'directory-client-jwks' command, which runs in a host of its own before
-// the builder, and the dispatch of the built host's offline commands.
+// COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or developer-only startup
+// logic does NOT belong here — put it in the owning package as an extension (dev helpers live in
+// NCode.Identity.Server/DevelopmentEnvironment, e.g. AddDeveloperCors). If a step needs an `if`, a `foreach`, a policy
+// builder, or config parsing, move it to a package extension. See csharp-production.instructions.md §4. This file keeps
+// two branches, for the same reason: only the entry point can return an exit code. They are the standalone
+// 'directory-client-jwks' command, which runs in a host of its own before the builder, and the dispatch of the built
+// host's offline commands.
 
-// OFFLINE COMMANDS: HostCommands.Select picks the one command the first argument names, and the host is built with
-// the arguments it returns, none for a command, whose own arguments a command-line configuration provider would read as
-// configuration. 'secret-protection rewrap|rewrap-recovery' rewraps the master keys (ADR-1408), 'setup' creates the root
-// administrator of an uninitialized instance from the 'Setup:Root' configuration (ADR-1512), 'revoke-management-key
-// <kid>' refuses a management key in a workload cell, 'recover-admin' creates or restores the control-plane cell's
-// administrator from the 'Recovery:Admin' configuration and 'recover-sign-in' repairs a sign-in that a setting blocks,
-// each exiting without serving, for a one-off Job that runs this image.
-// 'directory-client-jwks [--key-ring <name>]' writes a key ring's public JWK Set to standard output (ADR-1536); it needs
-// only a key ring, so it runs in a host of its own, before the deployment's settings exist, and is dispatched first.
+// OFFLINE COMMANDS: HostCommands.Select picks the one command the first argument names, and the host is built with the
+// arguments it returns, none for a command, whose own arguments a command-line configuration provider would read as
+// configuration. 'secret-protection rewrap|rewrap-recovery' rewraps the master keys (ADR-1408), 'setup' creates the
+// root administrator of an uninitialized instance from the 'Setup:Root' configuration (ADR-1512),
+// 'revoke-management-key <kid>' refuses a management key in a workload cell, 'recover-admin' creates or restores the
+// control-plane cell's administrator from the 'Recovery:Admin' configuration and 'recover-sign-in' repairs a sign-in
+// that a setting blocks, each exiting without serving, for a one-off Job that runs this image. 'directory-client-jwks
+// [--key-ring <name>]' writes a key ring's public JWK Set to standard output (ADR-1536); it needs only a key ring, so
+// it runs in a host of its own, before the deployment's settings exist, and is dispatched first.
 if (DirectoryClientJwksCommandLine.Parse(args) is not null)
 {
     return await DirectoryClientJwksCommandLine.RunStandaloneAsync(
@@ -60,12 +60,12 @@ var serviceCollection = builder.Services;
 // debugger providers are left out. See project-template ADR-0115.
 builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();
 
-// SAFETY GATE: refuse to start a deployment that still has development-only conveniences enabled
-// (developer signing keys, a wildcard host filter, developer CORS configuration, seeded accounts) or that does not serve
-// HTTPS only with a usable certificate. Every one of them is silent — the server would start, serve traffic, and look
-// healthy — so the configuration checks fail before the port is bound and the transport check fails as the host
-// finishes starting, before any probe passes.
-// Runs in every host environment; a local inner-loop host turns it off with 'LocalDevelopment:Enabled'.
+// SAFETY GATE: refuse to start a deployment that still has development-only conveniences enabled (developer signing
+// keys, a wildcard host filter, developer CORS configuration, seeded accounts) or that does not serve HTTPS only with a
+// usable certificate. Every one of them is silent — the server would start, serve traffic, and look healthy — so the
+// configuration checks fail before the port is bound and the transport check fails as the host finishes starting,
+// before any probe passes. Runs in every host environment; a local inner-loop host turns it off with
+// 'LocalDevelopment:Enabled'.
 serviceCollection.AddDeploymentSafety(configuration);
 
 serviceCollection.AddAntiforgery();
@@ -89,9 +89,9 @@ serviceCollection.AddTrustedForwardedHeaders(configuration);
 // 'ProxyClientCertificate' section (ADR-1506). Inert unless 'ProxyClientCertificate:Required' is true.
 serviceCollection.AddProxyClientCertificate(configuration);
 
-// Send Strict-Transport-Security on every HTTPS response unless 'LocalDevelopment:Enabled' is set, as configured by
-// the 'StrictTransportSecurity' section (one year with includeSubDomains by default). A deployment whose
-// TLS-terminating proxy sends the header sets StrictTransportSecurity:Enabled to false. See ADR-1447.
+// Send Strict-Transport-Security on every HTTPS response unless 'LocalDevelopment:Enabled' is set, as configured by the
+// 'StrictTransportSecurity' section (one year with includeSubDomains by default). A deployment whose TLS-terminating
+// proxy sends the header sets StrictTransportSecurity:Enabled to false. See ADR-1447.
 serviceCollection.AddStrictTransportSecurity(configuration);
 
 // Send no Server response header, in every environment. See ADR-1511.
@@ -99,9 +99,9 @@ serviceCollection.AddServerHeaderSuppression();
 
 // Receive mutual-TLS client certificates when this host terminates TLS itself: an endpoint configured to request one
 // (Kestrel:EndpointDefaults:ClientCertificateMode) accepts any certificate at the handshake, and the client-
-// authentication handlers and certificate-bound tokens validate it (RFC 8705, ADR-1202). Kestrel's own validation
-// would refuse every self-signed or tenant-PKI certificate first. Inert while no endpoint requests one. The host owns
-// this hook: ConfigureHttpsDefaults keeps only the last action, so every HTTPS default belongs in this one call, which
+// authentication handlers and certificate-bound tokens validate it (RFC 8705, ADR-1202). Kestrel's own validation would
+// refuse every self-signed or tenant-PKI certificate first. Inert while no endpoint requests one. The host owns this
+// hook: ConfigureHttpsDefaults keeps only the last action, so every HTTPS default belongs in this one call, which
 // HostHttpsDefaults holds. The handshake also accepts only TLS 1.2 and 1.3, and only AEAD cipher suites with forward
 // secrecy where the platform lets a process choose them (ADR-1499).
 var proxyClientCertificate = configuration.GetProxyClientCertificateOptions();
@@ -131,8 +131,8 @@ identityServer.AddFrontendBootstrap(configuration);
 serviceCollection.AddIdentityCoordination(configuration, "openid");
 
 // Mail — verification, password-reset and sign-in codes — goes to the SMTP server the 'Mail:Smtp' section names, or
-// through Amazon SES when the 'Mail:AmazonSes' section names its region; a host configures one. Without either
-// section the host sends no mail, and each failed delivery is logged (ADR-1532).
+// through Amazon SES when the 'Mail:AmazonSes' section names its region; a host configures one. Without either section
+// the host sends no mail, and each failed delivery is logged (ADR-1532).
 identityServer.MailLibraryBuilder.AddSmtpMailTransport(configuration);
 identityServer.MailLibraryBuilder.AddAmazonSesMailTransport(configuration);
 
@@ -169,24 +169,23 @@ identityServer.OpenIdManagementLibraryBuilder.AddLocalAccountManagement(localAcc
 identityServer.OpenIdManagementLibraryBuilder.AddInstanceSetup(configuration, hostEnvironment);
 
 // DEVELOPMENT CONVENIENCE: everything that is only correct on a developer's machine — the Vite CORS policy, the
-// developer and conformance seeders, and the developer key pruning — behind one call. Each piece stays inert unless
-// its own configuration section is present, and AddDeploymentSafety refuses each of those sections in a deployment.
+// developer and conformance seeders, and the developer key pruning — behind one call. Each piece stays inert unless its
+// own configuration section is present, and AddDeploymentSafety refuses each of those sections in a deployment.
 identityServer.AddDevelopmentEnvironment(configuration);
 
 serviceCollection.AddDatabaseDeveloperPageExceptionFilter();
 
-// The dev database is Postgres, orchestrated by the Aspire AppHost (ADR-1073): the AppHost provisions the container
-// and hands this host the runtime role's 'OpenIdDatabase' parts and the migration worker the owner's 'openiddb'
-// connection string (an operator's Secret supplies the parts too, ADR-1509),
-// and a dedicated migration worker applies the schema before this host starts — so the api never bootstraps the
-// database itself. The developer data-protection key ring is persisted in the same database, so one purge resets the
-// OpenID data, the seeded signing key, the tenants' master keys, and the ring together. Stored secrets are encrypted
-// under their owners' master keys and the ring under the platform master key, whose root key lives outside the database
-// (the 'SecretProtection' section); AddDeploymentSafety refuses to start without a real root key unless
-// 'LocalDevelopment:Enabled' is set (ADR-1235).
-// AddHostDatabase registers both contexts and the key ring over that database, its readiness check, and a startup check
-// that refuses a runtime role that is not subject to row-level security ('LocalDevelopment:Enabled' only warns,
-// ADR-1370); without a connection, as in hermetic test hosts, the OpenID context is in memory.
+// The dev database is Postgres, orchestrated by the Aspire AppHost (ADR-1073): the AppHost provisions the container and
+// hands this host the runtime role's 'OpenIdDatabase' parts and the migration worker the owner's 'openiddb' connection
+// string (an operator's Secret supplies the parts too, ADR-1509), and a dedicated migration worker applies the schema
+// before this host starts — so the api never bootstraps the database itself. The developer data-protection key ring is
+// persisted in the same database, so one purge resets the OpenID data, the seeded signing key, the tenants' master
+// keys, and the ring together. Stored secrets are encrypted under their owners' master keys and the ring under the
+// platform master key, whose root key lives outside the database (the 'SecretProtection' section); AddDeploymentSafety
+// refuses to start without a real root key unless 'LocalDevelopment:Enabled' is set (ADR-1235). AddHostDatabase
+// registers both contexts and the key ring over that database, its readiness check, and a startup check that refuses a
+// runtime role that is not subject to row-level security ('LocalDevelopment:Enabled' only warns, ADR-1370); without a
+// connection, as in hermetic test hosts, the OpenID context is in memory.
 serviceCollection.AddHostDatabase(configuration);
 
 // RunAsync disposes the app when the host stops or fails to start, and each command disposes it when the command ends.
@@ -218,12 +217,12 @@ app.UseTrustedForwardedHeaders();
 // 'LocalDevelopment:Enabled' is set. See ADR-1447.
 app.UseStrictTransportSecurity();
 
-// The OpenAPI document and the Scalar API reference page, mapped only where the ApiReference section enables them.
-// Both are off by default and the local development profile's configuration turns both on (ADR-1481).
+// The OpenAPI document and the Scalar API reference page, mapped only where the ApiReference section enables them. Both
+// are off by default and the local development profile's configuration turns both on (ADR-1481).
 app.MapIdentityServerApiReference();
 
-// A deployment binds HTTPS endpoints only (AddDeploymentSafety refuses to start otherwise), so it adds no redirect;
-// a host with 'LocalDevelopment:Enabled' set keeps it.
+// A deployment binds HTTPS endpoints only (AddDeploymentSafety refuses to start otherwise), so it adds no redirect; a
+// host with 'LocalDevelopment:Enabled' set keeps it.
 app.UseLocalDevelopmentHttpsRedirection();
 
 app.UseRouting();
@@ -238,19 +237,17 @@ app.UseDeveloperCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// UseAntiforgery MUST run after UseAuthentication/UseAuthorization so the antiforgery middleware
-// validates the token against the SAME HttpContext.User that was authenticated for the request. The
-// interactive login tokens are claims-bound: the login page (GET) mints the token after authentication
-// (so against the signed-in user when an Identity.Application cookie already exists), and placing this
-// before UseAuthentication would validate the POST against an anonymous user — failing with
-// "The provided antiforgery token was meant for a different claims-based user than the current user"
-// on every login after the first.
+// UseAntiforgery MUST run after UseAuthentication/UseAuthorization so the antiforgery middleware validates the token
+// against the SAME HttpContext.User that was authenticated for the request. The interactive login tokens are
+// claims-bound: the login page (GET) mints the token after authentication (so against the signed-in user when an
+// Identity.Application cookie already exists), and placing this before UseAuthentication would validate the POST
+// against an anonymous user — failing with "The provided antiforgery token was meant for a different claims-based user
+// than the current user" on every login after the first.
 app.UseAntiforgery();
 
 app.MapEndpointGroups();
 
-// Liveness runs no checks, so a dependency outage never restarts a replica.
-// Readiness runs the checks tagged ready.
+// Liveness runs no checks, so a dependency outage never restarts a replica. Readiness runs the checks tagged ready.
 app.MapHealthProbes();
 
 await app.RunAsync();

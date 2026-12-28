@@ -592,8 +592,8 @@ public class TenantRootKeyTests
 
     /// <summary>
     /// A factory that selects the tenant by path, with the bootstrap administrator in the control-plane tenant,
-    /// <see cref="TestReferencedKeyWrapper"/> registered and
-    /// allowed as the key wrapper of an owner's root key, and an audit recorder registered.
+    /// <see cref="TestReferencedKeyWrapper"/> registered and allowed as the key wrapper of an owner's root key, and an
+    /// audit recorder registered.
     /// </summary>
     private sealed class TenantRootKeyHostApplicationFactory(
         TestReferencedKeyWrapper wrapper,

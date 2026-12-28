@@ -13,8 +13,8 @@ An OpenID Provider publishes absolute URLs: the discovery endpoints, `jwks_uri`,
 header lets a caller steer those URLs, and two tenants that share an issuer issue tokens that cannot be told apart.
 
 A tenant is reached by a path (`/{tenantId}/oauth2/token`), by a host, or as the only tenant of a deployment, and its
-strategy decides which. Mutual-TLS clients ([RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) §5) reach copies of
-the tenant's discoverable endpoints on a second host, because a deployment often terminates client certificates on a
+strategy decides which. Mutual-TLS clients ([RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) §5) reach copies of the
+tenant's discoverable endpoints on a second host, because a deployment often terminates client certificates on a
 separate listener. That host is routed like the first, so it needs the same care: a stored value, validated, held by one
 tenant.
 
@@ -86,11 +86,10 @@ label of the cell that hosts it. The hosted platform's templates are `https://{t
 `https://{tenantId}.mtls.{region}.ncodeid.net` and, for the root tenant, `https://auth.ncodeid.net`, which give the
 hostnames of
 [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md).
-A cell's templates name its own region, so the stored issuer of every tenant carries the region label its data lives
-in. A move between cells of one region leaves the stored issuer unchanged, because both cells serve the same region
-label; the operator points the host at the target cell with an explicit DNS record.
-A tenant of a dedicated cell keeps its issuer the same way. A custom domain is an explicit issuer. The frontend
-bootstrap `issuer` is the serving tenant's
+A cell's templates name its own region, so the stored issuer of every tenant carries the region label its data lives in.
+A move between cells of one region leaves the stored issuer unchanged, because both cells serve the same region label;
+the operator points the host at the target cell with an explicit DNS record. A tenant of a dedicated cell keeps its
+issuer the same way. A custom domain is an explicit issuer. The frontend bootstrap `issuer` is the serving tenant's
 ([ADR-1182](1182-the-frontend-bootstraps-issuer-is-the-serving-tenants-and-its-api-base-is-root-relative.md)).
 
 ## Options considered
@@ -135,13 +134,14 @@ bootstrap `issuer` is the serving tenant's
 - [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570) — URI templates, level 1.
 - [project-template ADR-0126](project-template/0126-published-urls-come-from-a-configured-origin.md) — published URLs
   come from a configured origin.
-- [ADR-1097](1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md) — sender-constrained access tokens.
-- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md) — a tenant's
-  address is validated by the strategy that serves it.
-- [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — the root tenant and the
-  provisioning pipeline.
-- [ADR-1182](1182-the-frontend-bootstraps-issuer-is-the-serving-tenants-and-its-api-base-is-root-relative.md) — the frontend bootstrap
-  issuer.
+- [ADR-1097](1097-access-tokens-are-sender-constrained-by-dpop-or-mutual-tls-through-one-proof-of-possession-seam.md) —
+  sender-constrained access tokens.
+- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md) — a tenant's address
+  is validated by the strategy that serves it.
+- [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — the root
+  tenant and the provisioning pipeline.
+- [ADR-1182](1182-the-frontend-bootstraps-issuer-is-the-serving-tenants-and-its-api-base-is-root-relative.md) — the
+  frontend bootstrap issuer.
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
   The hosted platform runs customer environments as tenants on production under the ncodeid.net platform domain — the
   hosted platform's domains.

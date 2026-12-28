@@ -27,8 +27,8 @@ Dynamic client registration carries RFC 7591 metadata and a requested `scope`. T
 stored, and scope entitlement comes from resource servers and client grants, so a stored `scope` would never be
 consulted.
 
-The project is pre-release: no stored document or configuration file has a reader that must keep working. A setting
-that changes therefore changes outright, and the design carries no retired state for a setting nothing reads.
+The project is pre-release: no stored document or configuration file has a reader that must keep working. A setting that
+changes therefore changes outright, and the design carries no retired state for a setting nothing reads.
 
 ## Decision
 
@@ -52,8 +52,8 @@ stored or skipped.**
    failure answers `400` with a validation problem keyed by setting name, and nothing is stored.
 5. **Stored documents fail closed when read.** `ISettingSerializer.DeserializeSettings` throws for a document it cannot
    honor. A protocol request that loads such a document fails, and a management request answers `409`
-   ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)). A stored
-   document that names an unregistered setting stays `409` until a settings write replaces it, and
+   ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)).
+   A stored document that names an unregistered setting stays `409` until a settings write replaces it, and
    `build/dev-db-reset.ps1` resets a developer database that holds one.
 6. **A setting changes outright.** Until the first stable release a setting is renamed, removed, or narrowed in scope or
    domain by editing or deleting its descriptor and the code that reads it. No descriptor stays registered for a name
@@ -70,9 +70,10 @@ stored or skipped.**
    `PersistedTenant.MtlsEndpointAliasAuthority`
    ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
 9. **One outcome at every entry point.** A value's domain
-   ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)) and the scopes a setting applies to
-   ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)) are checked at the same entry points with the same
-   outcome. A composed-server test pins every setting name the library defines to a registered descriptor.
+   ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)) and the scopes a setting
+   applies to ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md))
+   are checked at the same entry points with the same outcome. A composed-server test pins every setting name the
+   library defines to a registered descriptor.
 10. **A stored settings document is a JSON object.** Every writer stores a document with no settings as the empty
     object, never as `null`: a management create whose `settings` is `null`, the platform row, the teams and tenants the
     provisioners create and the resource servers a seed adds. `ISettingSerializer` reads a `null` document as one with
@@ -107,8 +108,8 @@ stored or skipped.**
 - A vocabulary change touches nothing under the host's `Migrations/` folder.
 - A misspelled name, a stale name and a setting whose extension is not composed are caught at the first start or write
   instead of passing as working configuration.
-- A developer database that holds a document naming a removed setting answers `409` until a settings write replaces
-  the document or `build/dev-db-reset.ps1` resets the database.
+- A developer database that holds a document naming a removed setting answers `409` until a settings write replaces the
+  document or `build/dev-db-reset.ps1` resets the database.
 - Tests cover the reader, the validator, `ValidateSettings` on each create and update, the fail-closed read, and the
   composed-server test that pins each defined setting name to a descriptor.
 - A team, tenant, platform or resource server that the server creates on its own stores the same settings document as a

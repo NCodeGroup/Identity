@@ -9,9 +9,9 @@ using NCode.Identity.Secrets.KeyWrapping;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Provides an implementation of <see cref="IKeyWrapper"/> that generates a random root key when it is created
-/// and keeps the key in memory for the lifetime of the object. A key that this key wrapper wrapped can only be unwrapped
-/// by the same instance, so it is suitable for development and tests but not for data that must survive a restart.
+/// Provides an implementation of <see cref="IKeyWrapper"/> that generates a random root key when it is created and
+/// keeps the key in memory for the lifetime of the object. A key that this key wrapper wrapped can only be unwrapped by
+/// the same instance, so it is suitable for development and tests but not for data that must survive a restart.
 /// </summary>
 /// <remarks>
 /// The root key is a <see cref="Secret{T}"/> of bytes, held in a pinned buffer from the secure memory pool so that the

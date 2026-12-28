@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Authentication.ResourceServers;
 /// <summary>
 /// The result of resolving the resource servers an access token targets: they bind the token's audience, their settings
 /// bound the token together with the client's, and their own keys are the ones a token encrypted to one of them uses.
-/// Each resolved resource server's secret-key provider is owned by this instance and released on disposal. Access tokens
-/// are always signed with the tenant's key, never a resource server's.
+/// Each resolved resource server's secret-key provider is owned by this instance and released on disposal. Access
+/// tokens are always signed with the tenant's key, never a resource server's.
 /// </summary>
 // See ADR-1158.
 // See NCodeGroup/Jose ADR-1154: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md

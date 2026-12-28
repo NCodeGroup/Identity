@@ -10,8 +10,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.DeviceCode;
 
 /// <summary>
-/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message
-/// with <see cref="DeviceCodeGrant"/>.
+/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message with
+/// <see cref="DeviceCodeGrant"/>.
 /// </summary>
 internal class DefaultValidateDeviceCodeGrantHandler
     : ICommandHandler<ValidateTokenGrantCommand<DeviceCodeGrant>>,

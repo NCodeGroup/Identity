@@ -58,8 +58,8 @@ public interface ICryptoService
     /// <param name="data">The <see cref="string"/> to hash.</param>
     /// <param name="hashAlgorithm">The hash algorithm, such as <see cref="HashAlgorithmName.SHA256"/>.</param>
     /// <param name="format">The text format of the hash.</param>
-    /// <param name="encoding">Specifies the encoding to use when converting the string to bytes.
-    /// If <c>null</c>, a secure implementation of UTF-8 will be used that throws when invalid bytes are encountered.</param>
+    /// <param name="encoding">Specifies the encoding to use when converting the string to bytes. If <c>null</c>, a
+    /// secure implementation of UTF-8 will be used that throws when invalid bytes are encountered.</param>
     /// <returns>The hash of the input value encoded as a string.</returns>
     string HashValue(
         string data,

@@ -9,9 +9,9 @@
 
 The backend-for-frontend (BFF) design (§10) asks for a browser suite and for an OpenID Provider (OP) that is not NCode
 (goal G3). The browser suite checks what only a browser enforces: the session cookie's attributes, `SameSite` on
-cross-site navigation and form posts, CORS preflight denial and Fetch Metadata rejection. The interop suite checks
-login (PAR, PKCE `S256`, `private_key_jwt`, RFC 9207, PS256 ID tokens), DPoP, refresh-token rotation, RP-initiated
-logout and back-channel logout against an OP built by someone else, using only its discovery metadata.
+cross-site navigation and form posts, CORS preflight denial and Fetch Metadata rejection. The interop suite checks login
+(PAR, PKCE `S256`, `private_key_jwt`, RFC 9207, PS256 ID tokens), DPoP, refresh-token rotation, RP-initiated logout and
+back-channel logout against an OP built by someone else, using only its discovery metadata.
 
 The OP host and the management console's host serve the built `apps/auth`, `apps/setup` and `apps/mgmt` bundles under a
 strict Content-Security-Policy
@@ -67,9 +67,9 @@ built frontend bundles in the same browsers.**
    the Node major `.node-version` pins and the pnpm `frontend/package.json` pins with the actions and pins of Frontend
    CI, and caches the pnpm store.
 
-5. **Playwright for .NET, driven by xUnit.** The BFF, the origin pages and the fixtures run in the test process, in
-   one language and one runner, with the existing JUnit logger. The suites do not use Node Playwright in
-   `frontend`, which is the console's workspace.
+5. **Playwright for .NET, driven by xUnit.** The BFF, the origin pages and the fixtures run in the test process, in one
+   language and one runner, with the existing JUnit logger. The suites do not use Node Playwright in `frontend`, which
+   is the console's workspace.
 
 6. **Browsers.** Tests are theories over `BrowserNames.All`, in the support project
    `NCode.Identity.EndToEnd.TestSupport`: Chromium and Firefox on every operating system, and WebKit except on Windows.
@@ -93,9 +93,9 @@ built frontend bundles in the same browsers.**
 
 9. **Sites and TLS.** The BFFs listen on `https://localhost:<port>`. Keycloak and the cross-site pages are reached at
    `https://127.0.0.1:<port>`, and the same-site sibling pages at other `localhost` ports. One self-signed certificate
-   per run covers `localhost`, `host.testcontainers.internal`, `127.0.0.1` and `::1`. Kestrel serves it, Keycloak
-   serves it and trusts it, the BFF's provider `HttpClient` trusts exactly it, and browsers ignore certificate errors.
-   Every host is HTTPS, because `__Host-` cookies need `Secure`.
+   per run covers `localhost`, `host.testcontainers.internal`, `127.0.0.1` and `::1`. Kestrel serves it, Keycloak serves
+   it and trusts it, the BFF's provider `HttpClient` trusts exactly it, and browsers ignore certificate errors. Every
+   host is HTTPS, because `__Host-` cookies need `Secure`.
 
 10. **Two BFF instances share one realm.** `bff-strict` uses the default `SameSite=Strict` and `bff-lax` uses `Lax`.
     Each has the same deliberately broad CORS policy: it admits the two same-site siblings and one cross-site origin,
@@ -107,12 +107,11 @@ built frontend bundles in the same browsers.**
     tokens and revokes on reuse, so two calls with different token fingerprints prove rotation.
 
 12. **An imported user is granted its default roles.** Keycloak gives a user imported from a realm file no default
-    roles, so the realm grants `alice` `default-roles-bff-e2e` explicitly. She then holds what a registered user
-    holds.
+    roles, so the realm grants `alice` `default-roles-bff-e2e` explicitly. She then holds what a registered user holds.
 
 13. **A form post waits for the response, not a navigation.** `BrowserFlows.SubmitFormAsync` waits for the response to
-    its `POST`. Firefox turns an error response with an empty body into a failed navigation, so a navigation wait
-    cannot observe a refusal in every browser.
+    its `POST`. Firefox turns an error response with an empty body into a failed navigation, so a navigation wait cannot
+    observe a refusal in every browser.
 
 14. **The login requests `offline_access` only when the deployment lists it.** The interop suite runs the BFF as
     [ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)
@@ -148,8 +147,8 @@ built frontend bundles in the same browsers.**
   excludes its tests.
 - **Running the suites in the Definition of Done.** Rejected: Docker and about 500 MB of browsers become prerequisites
   of the gate every developer, agent and CI run uses.
-- **Node Playwright in `frontend`.** Rejected: it splits the suites across two languages and two runners, and the
-  BFF host, the origin pages and the container fixtures would have to start from Node.
+- **Node Playwright in `frontend`.** Rejected: it splits the suites across two languages and two runners, and the BFF
+  host, the origin pages and the container fixtures would have to start from Node.
 - **The NCode OP as the BFF's provider in the tier.** Rejected: an NCode OP proves the BFF only against its own
   implementation of the standards.
 - **The pages checked in `NCode.Identity.OpenId.Integration.Tests`.** Rejected: its hosts run on `TestServer`, which no

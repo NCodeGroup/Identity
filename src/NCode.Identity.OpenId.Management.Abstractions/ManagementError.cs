@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management;
 
 /// <summary>
-/// Represents a validation failure produced by a management operation. It carries the HTTP status code and a
-/// fixed, safe detail message that is returned to the caller (never a raw exception message).
+/// Represents a validation failure produced by a management operation. It carries the HTTP status code and a fixed,
+/// safe detail message that is returned to the caller (never a raw exception message).
 /// </summary>
 [PublicAPI]
 public sealed class ManagementError

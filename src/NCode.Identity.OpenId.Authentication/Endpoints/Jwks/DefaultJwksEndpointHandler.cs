@@ -14,12 +14,11 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Jwks;
 
 /// <summary>
-/// Provides a default implementation of the required services and handlers used by the
-/// <c>JSON Web Key Set (JWKS)</c> endpoint. This endpoint publishes the tenant's asymmetric
-/// public keys so that relying parties can validate the signatures of (and encrypt payloads to)
-/// tokens issued by this authorization server. Every key in its validity window is published, the upcoming and the
-/// retired ones included, so a verifier holds a key before the first token it signs and after the last; an expired
-/// key is not.
+/// Provides a default implementation of the required services and handlers used by the <c>JSON Web Key Set (JWKS)</c>
+/// endpoint. This endpoint publishes the tenant's asymmetric public keys so that relying parties can validate the
+/// signatures of (and encrypt payloads to) tokens issued by this authorization server. Every key in its validity window
+/// is published, the upcoming and the retired ones included, so a verifier holds a key before the first token it signs
+/// and after the last; an expired key is not.
 /// </summary>
 /// <seealso href="https://datatracker.ietf.org/doc/html/rfc7517">RFC 7517 - JSON Web Key (JWK)</seealso>
 // See ADR-1403.
@@ -64,9 +63,9 @@ internal class DefaultJwksEndpointHandler(
         var openIdEnvironment = openIdContext.Environment;
         var secretKeys = openIdContext.Tenant.SecretsProvider.Collection;
 
-        // Each key type's JSON Web Key projection produces its public JWK; keys with no exportable public material
-        // (for example symmetric keys) are omitted, and so is an expired key, which verifies nothing a relying party
-        // could still accept (ADR-1403).
+        // Each key type's JSON Web Key projection produces its public JWK; keys with no exportable public material (for
+        // example symmetric keys) are omitted, and so is an expired key, which verifies nothing a relying party could
+        // still accept (ADR-1403).
         // See NCodeGroup/Jose ADR-1592: https://github.com/NCodeGroup/Jose/blob/v0.9.0/docs/decisions/1592-the-key-model-is-the-product-ncode-secrets-in-a-repository-of-its-own-and-a-keys-json-web-key-form-is-ncode-joses.md
         var now = TimeProvider.GetUtcNow();
         var result = JsonWebKeyProjectionCatalog.ExportPublicKeySet(

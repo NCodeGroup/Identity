@@ -74,7 +74,8 @@ public class DefaultOpenIdTenantFactory(
     protected IOpenIdTenantCache TenantCache { get; } = tenantCache;
 
     /// <summary>
-    /// Gets the <see cref="IReadOnlySettingCollectionProviderFactory"/> used to create <see cref="IReadOnlySettingCollectionProvider"/> instances.
+    /// Gets the <see cref="IReadOnlySettingCollectionProviderFactory"/> used to create
+    /// <see cref="IReadOnlySettingCollectionProvider"/> instances.
     /// </summary>
     protected IReadOnlySettingCollectionProviderFactory SettingCollectionProviderFactory { get; } =
         settingCollectionProviderFactory;
@@ -90,18 +91,21 @@ public class DefaultOpenIdTenantFactory(
     protected ISecretSerializer SecretSerializer { get; } = secretSerializer;
 
     /// <summary>
-    /// Gets the <see cref="ISecretProtectorProvider"/> used to get the <see cref="ISecretProtector"/> that unprotects a tenant's secrets.
+    /// Gets the <see cref="ISecretProtectorProvider"/> used to get the <see cref="ISecretProtector"/> that unprotects a
+    /// tenant's secrets.
     /// </summary>
     protected ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
 
     /// <summary>
-    /// Gets the <see cref="ISecretKeyCollectionProviderFactory"/> used to create <see cref="ISecretKeyCollectionProvider"/> instances.
+    /// Gets the <see cref="ISecretKeyCollectionProviderFactory"/> used to create
+    /// <see cref="ISecretKeyCollectionProvider"/> instances.
     /// </summary>
     protected ISecretKeyCollectionProviderFactory SecretKeyCollectionProviderFactory { get; } =
         secretKeyCollectionProviderFactory;
 
     /// <summary>
-    /// Gets the <see cref="ICollectionDataSourceFactory"/> used to create <see cref="ICollectionDataSource{T}"/> instances.
+    /// Gets the <see cref="ICollectionDataSourceFactory"/> used to create <see cref="ICollectionDataSource{T}"/>
+    /// instances.
     /// </summary>
     protected ICollectionDataSourceFactory CollectionDataSourceFactory { get; } =
         collectionDataSourceFactory;
@@ -129,9 +133,9 @@ public class DefaultOpenIdTenantFactory(
     )
     {
         // Probe the cache before any store round-trip when the tenant's identity can be determined from the request
-        // alone (static/path strategies). Host-based tenancy must map its domain to a tenant via the store, so it
-        // falls through to a full resolve. A cache hit intentionally serves the cached tenant without re-reading the
-        // store. A committed change announces the tenant (TenantChangedCommand), and every replica evicts it when the
+        // alone (static/path strategies). Host-based tenancy must map its domain to a tenant via the store, so it falls
+        // through to a full resolve. A cache hit intentionally serves the cached tenant without re-reading the store. A
+        // committed change announces the tenant (TenantChangedCommand), and every replica evicts it when the
         // announcement arrives (ADR-1205). A replica that may have missed an announcement evicts each cached tenant
         // whose stored row changed when its subscription is restored (ADR-1416), and a cached tenant lives at most
         // OpenIdTenantOptions.TenantCacheLifetime (ADR-1412).
@@ -179,9 +183,9 @@ public class DefaultOpenIdTenantFactory(
         CancellationToken cancellationToken
     )
     {
-        // The control-plane tenant is identified by configuration rather than from the request, and it is shared through
-        // the same cache as when a request addresses it. The cache is probed before any store round-trip, so a cache hit
-        // serves it as a request tenant is served (see CreateTenantForRequestAsync).
+        // The control-plane tenant is identified by configuration rather than from the request, and it is shared
+        // through the same cache as when a request addresses it. The cache is probed before any store round-trip, so a
+        // cache hit serves it as a request tenant is served (see CreateTenantForRequestAsync).
         var tenantId = TenantResolver.GetControlPlaneTenantId();
 
         await using var cachedTenantReference = await TenantCache.TryGetAsync(
@@ -236,10 +240,11 @@ public class DefaultOpenIdTenantFactory(
         );
 
         // A tenant is seeded whenever it is materialized: the bootstrap of a tenant created on demand, and the
-        // reconciliation that brings an existing tenant up to date with the seed contributors (ADR-1166). The provisioner
-        // is scoped (its mediator is request-scoped), so it is resolved from the request's services. The seed returns the
-        // tenant row it committed, so the tenant carries the row, settings and secrets concurrency tokens of its own seed,
-        // and a replica that revalidates its cached tenants after a missed announcement keeps it (ADR-1416, ADR-1166).
+        // reconciliation that brings an existing tenant up to date with the seed contributors (ADR-1166). The
+        // provisioner is scoped (its mediator is request-scoped), so it is resolved from the request's services. The
+        // seed returns the tenant row it committed, so the tenant carries the row, settings and secrets concurrency
+        // tokens of its own seed, and a replica that revalidates its cached tenants after a missed announcement keeps
+        // it (ADR-1416, ADR-1166).
         var provisioner = httpContext.RequestServices.GetRequiredService<ITenantProvisioner>();
         var persistedTenant = await provisioner.SeedAsync(tenantId, cancellationToken);
 
@@ -457,12 +462,16 @@ public class DefaultOpenIdTenantFactory(
     }
 
     /// <param name="httpContext">The <see cref="HttpContext"/> instance associated with current request.</param>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current request.</param>
-    /// <param name="openIdTeam">The <see cref="OpenIdTeam"/> the current tenant belongs to; its settings are the parent of the tenant's settings.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> instance associated with the current
+    /// request.</param>
+    /// <param name="openIdTeam">The <see cref="OpenIdTeam"/> the current tenant belongs to; its settings are the parent
+    /// of the tenant's settings.</param>
     /// <param name="persistedTenant">The <see cref="PersistedTenant"/> for the current tenant.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's <see cref="IReadOnlySettingCollectionProvider"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's
+    /// <see cref="IReadOnlySettingCollectionProvider"/> instance.</returns>
     protected virtual ValueTask<
         AsyncSharedReferenceLease<IReadOnlySettingCollectionProvider>
     > GetTenantSettingsAsync(
@@ -551,10 +560,13 @@ public class DefaultOpenIdTenantFactory(
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current HTTP request.</param>
     /// <param name="persistedTenant">The <see cref="PersistedTenant"/> for the current tenant.</param>
-    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current tenant.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current operation.</param>
+    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current
+    /// tenant.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's <c>issuer identifier</c>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's
+    /// <c>issuer identifier</c>.</returns>
     /// <exception cref="InvalidOperationException">The tenant has no issuer.</exception>
     // See ADR-1165 (the issuer is the single authoritative origin).
     protected virtual ValueTask<string> GetTenantIssuerAsync(
@@ -570,18 +582,21 @@ public class DefaultOpenIdTenantFactory(
     }
 
     /// <summary>
-    /// Used to get the tenant's base address, the <see cref="UriDescriptor"/> every absolute URL the server publishes for
-    /// the tenant is built from — the discovery endpoint URLs, the <c>registration_client_uri</c>, the device
-    /// <c>verification_uri</c>. The default implementation parses it from the tenant's issuer, which names exactly where
-    /// the tenant is served, tenant route included.
+    /// Used to get the tenant's base address, the <see cref="UriDescriptor"/> every absolute URL the server publishes
+    /// for the tenant is built from — the discovery endpoint URLs, the <c>registration_client_uri</c>, the device
+    /// <c>verification_uri</c>. The default implementation parses it from the tenant's issuer, which names exactly
+    /// where the tenant is served, tenant route included.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current HTTP request.</param>
     /// <param name="persistedTenant">The <see cref="PersistedTenant"/> for the current tenant.</param>
     /// <param name="tenantIssuer">The <c>issuer identifier</c> for the current tenant.</param>
-    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current tenant.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current operation.</param>
+    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current
+    /// tenant.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's <see cref="UriDescriptor"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's
+    /// <see cref="UriDescriptor"/> instance.</returns>
     // See ADR-1165.
     protected virtual ValueTask<UriDescriptor> GetTenantBaseAddressAsync(
         HttpContext httpContext,
@@ -597,17 +612,20 @@ public class DefaultOpenIdTenantFactory(
     }
 
     /// <summary>
-    /// Used to get the tenant's <see cref="ISecretKeyCollectionProvider"/> instance.
-    /// The default implementation uses a periodic polling collection data source to periodically refresh the collection of secrets.
+    /// Used to get the tenant's <see cref="ISecretKeyCollectionProvider"/> instance. The default implementation uses a
+    /// periodic polling collection data source to periodically refresh the collection of secrets.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> instance associated with the current request.</param>
     /// <param name="persistedTenant">The <see cref="PersistedTenant"/> for the current tenant.</param>
     /// <param name="tenantIssuer">The <c>issuer identifier</c> for the current tenant.</param>
     /// <param name="tenantBaseAddress">The <see cref="UriDescriptor"/> instance for the current tenant.</param>
-    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current tenant.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current operation.</param>
+    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current
+    /// tenant.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's <see cref="ISecretKeyCollectionProvider"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the tenant's
+    /// <see cref="ISecretKeyCollectionProvider"/> instance.</returns>
     /// <exception cref="InvalidOperationException">A key of the tenant cannot be unprotected.</exception>
     protected virtual async ValueTask<
         AsyncSharedReferenceLease<ISecretKeyCollectionProvider>
@@ -640,8 +658,8 @@ public class DefaultOpenIdTenantFactory(
     }
 
     // A tenant key that cannot be unprotected means the master key that protected it, or the root key that wraps that
-    // master key, is missing or has changed. The server never discards or replaces such a key (ADR-1169), so the
-    // tenant fails with a reason an operator can act on instead of the bare cryptographic error.
+    // master key, is missing or has changed. The server never discards or replaces such a key (ADR-1169), so the tenant
+    // fails with a reason an operator can act on instead of the bare cryptographic error.
     private async ValueTask<IReadOnlyCollection<SecretKey>> DeserializeTenantSecretsAsync(
         PersistedTenant persistedTenant,
         CancellationToken cancellationToken
@@ -715,12 +733,15 @@ public class DefaultOpenIdTenantFactory(
     /// <param name="team">The lease on the <see cref="OpenIdTeam"/> the current tenant belongs to.</param>
     /// <param name="tenantIssuer">The <c>issuer identifier</c> for the current tenant.</param>
     /// <param name="tenantBaseAddress">The <see cref="UriDescriptor"/> instance for the current tenant.</param>
-    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current tenant.</param>
-    /// <param name="tenantSecrets">The <see cref="ISecretKeyCollectionProvider"/> instance for the current tenant.</param>
+    /// <param name="tenantSettings">The <see cref="IReadOnlySettingCollectionProvider"/> instance for the current
+    /// tenant.</param>
+    /// <param name="tenantSecrets">The <see cref="ISecretKeyCollectionProvider"/> instance for the current
+    /// tenant.</param>
     /// <param name="propertyBag">The <see cref="IPropertyBag"/> of the current operation, which an override can read;
     /// the default implementation gives the tenant a clone of the team's bag and stores none of this one.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="OpenIdTenant"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="OpenIdTenant"/> instance.</returns>
     protected virtual ValueTask<AsyncSharedReferenceLease<OpenIdTenant>> CreateOpenIdTenantAsync(
         HttpContext httpContext,
         PersistedTenant persistedTenant,

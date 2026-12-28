@@ -28,8 +28,8 @@ internal sealed class DPoPBoundAccessTokenCoherenceRule : IClientCoherenceRule
     public IReadOnlyCollection<string> SettingNames => BindingSettingNames;
 
     /// <summary>
-    /// Finds the requirement for DPoP-bound access tokens that a client registers when its effective settings permit
-    /// no DPoP proof signing algorithm.
+    /// Finds the requirement for DPoP-bound access tokens that a client registers when its effective settings permit no
+    /// DPoP proof signing algorithm.
     /// </summary>
     /// <param name="context">The registered and effective settings of the client.</param>
     /// <returns>The violation, or an empty list when the requirement is supported or not made.</returns>

@@ -6,13 +6,13 @@
 
 ## Context
 
-A setting that merges with a meet bounds every scope beneath the one that sets it: the platform's value caps a team's,
-a team's caps its tenants', and a tenant's caps its clients'
-([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)). The bound holds only
-while the scope that wrote it is the one that can change it. A node's administrators write the node's whole settings
-document, so a team's administrators raise or remove a `max_tenants` or a quota the platform wrote on the team, a
-tenant's owners do the same to the rate limits a team wrote on the tenant, and a client's owners do the same to the
-rate limit a tenant wrote on the client. A value set above is advice, not a limit.
+A setting that merges with a meet bounds every scope beneath the one that sets it: the platform's value caps a team's, a
+team's caps its tenants', and a tenant's caps its clients'
+([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+The bound holds only while the scope that wrote it is the one that can change it. A node's administrators write the
+node's whole settings document, so a team's administrators raise or remove a `max_tenants` or a quota the platform wrote
+on the team, a tenant's owners do the same to the rate limits a team wrote on the tenant, and a client's owners do the
+same to the rate limit a tenant wrote on the client. A value set above is advice, not a limit.
 
 The settings merge declares which scopes a setting applies to
 ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)). It does not
@@ -21,9 +21,9 @@ declare who may write the setting in a given scope's document, and the plan tier
 limits ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) are the
 settings that most need a writer above their scope.
 
-A console that edits the whole document would also offer limits the caller cannot change, and the caller would learn
-so only from the `403` after saving. The settings document resource cannot carry the answer: it is the audit snapshot
-of the document and carries the document's ETag, while whether a caller may change a limit depends on the caller.
+A console that edits the whole document would also offer limits the caller cannot change, and the caller would learn so
+only from the `403` after saving. The settings document resource cannot carry the answer: it is the audit snapshot of
+the document and carries the document's ETag, while whether a caller may change a limit depends on the caller.
 
 ## Decision
 
@@ -33,16 +33,16 @@ change them.**
 
 1. **`SettingDescriptor.IsLimit` marks a limit.** Any package marks its own settings. A limit in a team's document is
    set by the authority over the platform for a top-level team, or over the parent team for a nested one
-   ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)); in a tenant's document by the authority over its team;
-   and in a client's or resource server's document by the authority over its tenant. The platform's own document is
-   the root: its administrators write its limits.
+   ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)); in a tenant's
+   document by the authority over its team; and in a client's or resource server's document by the authority over its
+   tenant. The platform's own document is the root: its administrators write its limits.
 2. **A limit merges with a meet.** A limit descriptor whose merge is not a meet (`HasMeetMerge`) is refused when the
    descriptor collection is built, because a scope beneath could otherwise override the value.
 3. **A write that changes a limit needs `Update` at the node above.** A management settings write adds, changes or
-   removes a limit when the limit is added, removed, or its JSON value differs
-   (`ISettingSerializer.GetChangedLimits`, which compares JSON values). The write is refused with `403` naming the
-   limits unless the caller holds `Update` at the node above. The node's own administrators cannot lower a limit
-   either, so each value has one author. A value written differently but equal counts as a change, which fails closed.
+   removes a limit when the limit is added, removed, or its JSON value differs (`ISettingSerializer.GetChangedLimits`,
+   which compares JSON values). The write is refused with `403` naming the limits unless the caller holds `Update` at
+   the node above. The node's own administrators cannot lower a limit either, so each value has one author. A value
+   written differently but equal counts as a change, which fails closed.
 4. **A tenant's creation checks the limits it writes, and other creations need no separate check.** A tenant created
    with a limit in its settings needs `Update` at its team's node, as any write of a limit does: a team's administrators
    hold it, and a workload cell's `CellAdmin`, whom a team grants the creation of its tenants
@@ -70,14 +70,14 @@ change them.**
 
 ## Options considered
 
-- **A platform-authored layer per team.** A separate document the platform writes for each team doubles every
-  document, store, endpoint and cache entry, and binds only the platform. Rejected.
+- **A platform-authored layer per team.** A separate document the platform writes for each team doubles every document,
+  store, endpoint and cache entry, and binds only the platform. Rejected.
 - **A fixed writing scope per setting.** A descriptor that names the tier that writes it ties a setting to the tier
   names and denies a team the ability to limit its own tenants. Rejected.
 - **Letting a node lower its own limits.** A node that may lower a limit makes the value have two authors, and equal
   values written differently cannot be told from a change. Rejected.
-- **Fields on the settings document resource.** The document is the audit snapshot and carries its ETag, and the
-  answer is specific to the caller. Rejected.
+- **Fields on the settings document resource.** The document is the audit snapshot and carries its ETag, and the answer
+  is specific to the caller. Rejected.
 - **A setting catalog in the capabilities document, with authority computed in the browser.** It duplicates the
   authority chain, nested teams included. Rejected.
 - **Hiding the limits from a caller who may not change them.** The reader needs the values that bound its scope.
@@ -102,13 +102,14 @@ change them.**
   declare the scopes they apply to
 - [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) — tenants are rate
   limited through shared counters
-- [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — plan-tier quotas are daily UTC
-  counts enforced at the quota
+- [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md) — plan-tier quotas
+  are daily UTC counts enforced at the quota
 - [ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md):
   The management console addresses every owner's secrets, settings and roles through one owner value — the management
   console reaches every owner's secrets and settings through one endpoint per operation
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the platform is the
-  deployment root and a team groups a customer's tenants
-- [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest beneath a parent team
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the platform is the deployment root and a team groups a customer's tenants
+- [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest
+  beneath a parent team
 - `SettingDescriptor.IsLimit`, `ISettingSerializer.GetChangedLimits`, `ISettingSerializer.GetLimits`,
   `SettingLimitsResource`

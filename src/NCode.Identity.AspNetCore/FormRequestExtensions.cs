@@ -7,8 +7,7 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Provides the extension method that reads a request's form body without turning a malformed body into a server
-/// error.
+/// Provides the extension method that reads a request's form body without turning a malformed body into a server error.
 /// </summary>
 // One contract for every package that reads a form post, the OpenID endpoints and the BFF alike. See ADR-1500.
 [PublicAPI]
@@ -18,9 +17,9 @@ public static class FormRequestExtensions
     extension(HttpRequest request)
     {
         /// <summary>
-        /// Reads the form body, or returns <c>null</c> when the request carries no form or its body is malformed or over
-        /// the form limits — the client's error, which an endpoint answers with <c>400</c>. A parsed form is cached on
-        /// the request.
+        /// Reads the form body, or returns <c>null</c> when the request carries no form or its body is malformed or
+        /// over the form limits — the client's error, which an endpoint answers with <c>400</c>. A parsed form is
+        /// cached on the request.
         /// </summary>
         /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
         /// <returns>The form, or <c>null</c> when the request carries no readable form.</returns>

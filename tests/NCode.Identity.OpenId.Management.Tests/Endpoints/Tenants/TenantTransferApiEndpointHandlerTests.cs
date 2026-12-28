@@ -289,8 +289,8 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         return key.Object;
     }
 
-    // The serializer encrypts to the recipient key with the algorithms the export names and hands over the encoder
-    // that captures the payload.
+    // The serializer encrypts to the recipient key with the algorithms the export names and hands over the encoder that
+    // captures the payload.
     private void SetupEncoder(SecretKey recipient)
     {
         KeyManagementAlgorithm? keyManagement = MockKeyManagement.Object;
@@ -1090,9 +1090,9 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        // The strict mocks refuse any call that no setup names. The directory is only read, the master keys are
-        // neither exported nor removed, and the store only removes the moved tenant, so no retirement happens and no
-        // master key or remote key is destroyed.
+        // The strict mocks refuse any call that no setup names. The directory is only read, the master keys are neither
+        // exported nor removed, and the store only removes the moved tenant, so no retirement happens and no master key
+        // or remote key is destroyed.
         MockTenantDirectory.Verify(
             x => x.GetPlacementOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()),
             Times.Once

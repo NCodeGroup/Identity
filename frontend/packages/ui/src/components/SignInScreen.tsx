@@ -14,8 +14,8 @@ export type SignInScreenProps = {
 };
 
 /**
- * Stateless sign-in screen. Renders a single call-to-action that the container wires to the
- * authorization-code + PKCE redirect; holds no state and performs no navigation itself.
+ * Stateless sign-in screen. Renders a single call-to-action that the container wires to the authorization-code + PKCE
+ * redirect; holds no state and performs no navigation itself.
  */
 export function SignInScreen({
   productName = 'Management',

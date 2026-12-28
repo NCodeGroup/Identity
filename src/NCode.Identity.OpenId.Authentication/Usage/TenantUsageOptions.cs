@@ -15,9 +15,9 @@ public sealed class TenantUsageOptions
     public const string SectionName = "TenantUsage";
 
     /// <summary>
-    /// Gets or sets how often each replica adds the usage it recorded to the ledger. A replica that stops abruptly loses
-    /// at most this much of its usage. The default is one minute. It is at least one millisecond and at most about 49.7
-    /// days, the periods a timer accepts.
+    /// Gets or sets how often each replica adds the usage it recorded to the ledger. A replica that stops abruptly
+    /// loses at most this much of its usage. The default is one minute. It is at least one millisecond and at most
+    /// about 49.7 days, the periods a timer accepts.
     /// </summary>
     public TimeSpan FlushInterval { get; set; } = TimeSpan.FromMinutes(1);
 

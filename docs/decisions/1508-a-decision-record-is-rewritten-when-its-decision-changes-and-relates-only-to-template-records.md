@@ -12,7 +12,8 @@ A record that another record amends or supersedes makes a reader assemble one de
 out of date. A chain of `Amends`, `Amended by`, `Superseded by` and `Supersedes` lines grows with every change, and a
 reader who stops at the first file reads a decision the code does not hold.
 
-The family is pre-release ([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md),
+The family is pre-release
+([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md),
 [project-template ADR-0015](project-template/0015-a-pre-release-project-describes-the-product-as-it-is.md)): nothing it
 decided has a released reader that must keep working, and git history keeps every earlier text of a record.
 
@@ -51,8 +52,8 @@ decided and recorded before it is built holds in full.
 
 - **Superseding records.** Rejected: this is the chain this record removes. Every change adds a file, and a reader
   assembles the decision from all of them.
-- **Amending records in place while keeping the amendment history in the Status line.** Rejected: the history belongs
-  to git, and the Status line grows without bound.
+- **Amending records in place while keeping the amendment history in the Status line.** Rejected: the history belongs to
+  git, and the Status line grows without bound.
 - **One record per area.** Rejected: an area holds many independent decisions, and a citation must name one.
 - **A record rewritten in place, related only to template records.** Chosen: it leaves one current file per decision,
   and a citation names the decision it relies on.

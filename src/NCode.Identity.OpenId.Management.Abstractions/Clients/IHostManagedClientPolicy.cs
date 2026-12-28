@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Management.Clients;
 
 /// <summary>
-/// Names the clients whose credentials and authority the host configures. The management API refuses every change to
-/// a client that any registered policy names, so authority over a tenant's clients never yields the tokens of a client
+/// Names the clients whose credentials and authority the host configures. The management API refuses every change to a
+/// client that any registered policy names, so authority over a tenant's clients never yields the tokens of a client
 /// the host configures. A package that configures a client's credentials and authority registers a policy for it.
 /// </summary>
 // See ADR-1417.

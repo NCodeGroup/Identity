@@ -6,8 +6,8 @@
 
 ## Context
 
-The management console (`apps/mgmt`) is a single-page app that serves a platform, a team and a tenant. A view that
-lives only in React state cannot be bookmarked, linked or restored on reload, and the browser's back button leaves the
+The management console (`apps/mgmt`) is a single-page app that serves a platform, a team and a tenant. A view that lives
+only in React state cannot be bookmarked, linked or restored on reload, and the browser's back button leaves the
 console. Auth0's dashboard addresses a tenant in its route (`manage.auth0.com/dashboard/{region}/{tenant}/…`), and
 tenant identifiers are readable names
 ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)), so they fit in a
@@ -44,8 +44,8 @@ same scope and surface.
   surfaces are the same in every cell.
 - **The surface selects what a page renders.** `TenantOwnSurface` (`secrets`, `encryption-keys`, `settings`, `access`
   and `usage`) is the type of the tenant surfaces that show the tenant itself rather than the resources it holds.
-  `TenantDetailPage` takes a `surface` prop of that type, renders that surface and holds no tab state, so each tab change
-  is a history entry.
+  `TenantDetailPage` takes a `surface` prop of that type, renders that surface and holds no tab state, so each tab
+  change is a history entry.
 - **The scope is derived from the route, never held separately.** `routeScope(route)` yields the `ManagementScope`, so
   the containers cannot disagree with the address bar, and every address shows the platform, team or tenant boundary.
 - **A team or tenant id is one percent-encoded segment.** `encodeURIComponent` on format and `decodeURIComponent` on
@@ -60,8 +60,7 @@ same scope and surface.
   opens the default range.
 - **No router dependency.** A parse/format pair plus a history binding covers the grammar, and every rule is
   unit-tested. A nested route would extend `ConsoleRoute` and its grammar. The console's host answers every non-file
-  path with `index.html`
-  ([ADR-1438](1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
+  path with `index.html` ([ADR-1438](1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 
 ## Options considered
 
@@ -76,8 +75,8 @@ same scope and surface.
 
 ## Consequences
 
-- Every view of a platform, a team and a tenant can be bookmarked, shared and reloaded, and back and forward move between
-  surfaces and scopes.
+- Every view of a platform, a team and a tenant can be bookmarked, shared and reloaded, and back and forward move
+  between surfaces and scopes.
 - After sign-in the console returns to the page the sign-in started from, rather than to the origin.
 - The route grammar is covered by unit tests of `routes.ts`, with no UI in the way.
 - The usage surface's date range is not addressable.
@@ -88,8 +87,8 @@ same scope and surface.
   cohesive frontend presentation platform.
 - [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md): tenant identifiers
   are readable names.
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md): the
-  platform, its teams and its tenants.
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
+  the platform, its teams and its tenants.
 - [ADR-1465](1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md): a
   caller discovers its own assignments.
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md): tenant usage is a

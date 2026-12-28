@@ -15,8 +15,8 @@ namespace NCode.Identity.Server.SecretProtection;
 /// </summary>
 /// <remarks>
 /// Data Protection calls this encryptor synchronously, so it uses the protector that was loaded when the host started.
-/// The XML of a key is written to a sensitive buffer and never becomes a string; only the protected value, which is
-/// not secret, is stored in the element that is returned.
+/// The XML of a key is written to a sensitive buffer and never becomes a string; only the protected value, which is not
+/// secret, is stored in the element that is returned.
 /// </remarks>
 /// <param name="holder">The holder of the protector of the platform.</param>
 // See ADR-1235.

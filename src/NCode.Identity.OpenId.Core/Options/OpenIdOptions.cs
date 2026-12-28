@@ -45,8 +45,8 @@ public sealed class OpenIdOptions
     /// Gets or sets a delegate that extracts the subject id from a <see cref="ClaimsPrincipal"/> given an ordered list
     /// of candidate claim types. The default implementation returns the value of the first non-empty matching claim,
     /// honoring the order of the supplied claim types. The claim types are supplied per call: the tenant's
-    /// <c>subject_claim_types</c> setting for an end-user, or
-    /// <see cref="OpenIdConstants.DefaultSubjectClaimTypes"/> for an app-level caller.
+    /// <c>subject_claim_types</c> setting for an end-user, or <see cref="OpenIdConstants.DefaultSubjectClaimTypes"/>
+    /// for an app-level caller.
     /// </summary>
     public GetSubjectIdDelegate GetSubjectId { get; set; } = DefaultSubjectDelegates.GetSubjectId;
 

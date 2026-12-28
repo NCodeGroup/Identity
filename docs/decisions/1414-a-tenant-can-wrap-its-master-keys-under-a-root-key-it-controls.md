@@ -61,8 +61,8 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
      records.
 
    `ReferencedKey(string KeyReference, KeyAccess? Access)` and `KeyAccess(string Identity, string Binding)` are records
-   in the same namespace. A `null` access is the deployment's own identity and is `IKeyWrapper.UnwrapAsync`. The reported
-   `WrappedKey.KeyId` is the identifier that addresses the key without configuration.
+   in the same namespace. A `null` access is the deployment's own identity and is `IKeyWrapper.UnwrapAsync`. The
+   reported `WrappedKey.KeyId` is the identifier that addresses the key without configuration.
 5. **Three adapters implement it, and process and deployment secrets do not.** `AwsKmsKeyWrapper` takes a KMS key or
    alias ARN (`AwsKmsKeyArn.IsValid`), `GoogleCloudKmsKeyWrapper` a crypto key name without a version
    (`GoogleCloudKmsKeyName.IsCryptoKeyName`; a foreign version the service reports throws `IOException`) and
@@ -101,9 +101,10 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
 11. **A master key under an owner root key has no recovery copy.** `MasterKeyFactory` wraps through
     `IReferencedKeyWrapper.WrapAsync(ReferencedKey, ...)` and stores no recovery wrap whatever the recovery options say.
     The root context is the same key-id-and-owner binding, so a tenant key never unwraps another owner's rows.
-12. **Setting or changing the key rotates.** `IOwnerRootKeyManager.SetAsync(owner, OwnerRootKeyRequest, cancellationToken)`
-    takes the provider, reference and access identity. It checks the rotation spacing, probes the key, stores it
-    `active`, marks the tenant's secrets changed
+12. **Setting or changing the key rotates.**
+    `IOwnerRootKeyManager.SetAsync(owner, OwnerRootKeyRequest, cancellationToken)` takes the provider, reference and
+    access identity. It checks the rotation spacing, probes the key, stores it `active`, marks the tenant's secrets
+    changed
     ([ADR-1416](1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md)),
     notifies the observers, rotates with the reason `root_key_changed` so the successor is created under the tenant key,
     and rewraps retired rows with the engine of
@@ -122,8 +123,8 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     `IMasterKeyStore.GetWrappedByKeyPageAsync` and the index `IX_MasterKeys_RootKeyProvider_RootKeyReference` on the
     master keys' root key provider and reference. Rows that cannot be unwrapped keep it in `removing` and the validation
     service retries.
-15. **A probe validates the key.** The server wraps and unwraps a random 32-byte value under the owner context through the
-    key and access identity, compares in constant time and zeroes both. Any failure fails closed.
+15. **A probe validates the key.** The server wraps and unwraps a random 32-byte value under the owner context through
+    the key and access identity, compares in constant time and zeroes both. Any failure fails closed.
 16. **The rewrap engine wraps each row under its owner's root.** The manager moves only nonconforming rows whose root
     the changed key can be, with the engine of
     [ADR-1408](1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md). A
@@ -142,14 +143,14 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); a protocol endpoint
     answers `temporarily_unavailable` with `503` and `Retry-After` through `OwnerRootKeyUnavailableExceptionTranslator`
     ([ADR-1428](1428-a-package-translates-the-exceptions-it-owns-into-protocol-errors-through-registered-translators.md)).
-19. **Audit.** `root_key.set`, `.removed`, `.unavailable` and `.restored` carry the provider, reference, `access_identity`,
-    state and failure, never material; a rotation records `master_key.rotated` with the reason `root_key_changed`, and
-    `master_key.*` events carry `root_key_access_identity`. The validation service records its events with the system
-    actor.
+19. **Audit.** `root_key.set`, `.removed`, `.unavailable` and `.restored` carry the provider, reference,
+    `access_identity`, state and failure, never material; a rotation records `master_key.rotated` with the reason
+    `root_key_changed`, and `master_key.*` events carry `root_key_access_identity`. The validation service records its
+    events with the system actor.
 20. **The management API.** `GET .../encryption-keys` reports the root key (provider, reference, access identity, state,
     times, failure), `rootKeyAccessBinding`, the allowed providers and each master key's `rootKeyAccessIdentity`. `PUT`
-    accepts `accessIdentity` and answers `200`, `400` (field blank, not allowed, not registered or malformed), `409` with
-    `Retry-After` (rotated within twice the refresh interval), `412` (lost race) or `422` (probe failed). `DELETE`
+    accepts `accessIdentity` and answers `200`, `400` (field blank, not allowed, not registered or malformed), `409`
+    with `Retry-After` (rotated within twice the refresh interval), `412` (lost race) or `422` (probe failed). `DELETE`
     answers `204`, or `202` while master keys remain under the tenant key. `POST .../root-key/validate` answers `200`,
     or `404` with no root key. The console's tenant encryption keys tab offers set, validate and remove.
 21. **A team holds one root key per region.** The `Team` value is a secret owner type, and its root key is set per
@@ -169,10 +170,9 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     the owners under the team, found through `IMasterKeyStore.GetOwnerPageAsync`, never every master key. The cell's
     directory change feed also reconciles every mirrored team's key for its region every 15 minutes, so a key that
     failed its probe or its rotation cooldown is applied once it can be, and it removes the owner root key of a team
-    whose row is gone.
-    The console shows a team's root keys per region.
-22. **A key stays in the cell's cloud regions.** The AWS and Google Cloud adapters refuse a key reference whose region or
-    location is not in `Cell:CloudRegions`, so a key outside them is never used by the cell.
+    whose row is gone. The console shows a team's root keys per region.
+22. **A key stays in the cell's cloud regions.** The AWS and Google Cloud adapters refuse a key reference whose region
+    or location is not in `Cell:CloudRegions`, so a key outside them is never used by the cell.
 
 ## Options considered
 
@@ -188,9 +188,9 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
 - **Every registered wrapper as a choice.** `local` and `ephemeral` are deployment secrets.
 - **Destroying master keys when the key is unavailable.** The tenant may restore it, and the KMS already shreds.
 - **A bring-your-own key for the platform owner.** Its master keys protect the host's own data.
-- **A reference parameter on `IKeyWrapper.WrapAsync`, a wrapper per reference, or a marker interface.** The first
-  forces wrappers that give it no meaning to throw, the second duplicates client caches, and the third has no members
-  (as [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)
+- **A reference parameter on `IKeyWrapper.WrapAsync`, a wrapper per reference, or a marker interface.** The first forces
+  wrappers that give it no meaning to throw, the second duplicates client caches, and the third has no members (as
+  [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)
   concludes).
 - **Stored credentials, the identity only on the owner record, or a random external ID.** A stored secret can leak; a
   row under an earlier identity could not be read mid-rewrap; a random ID must be shown anyway, while the owner-derived
@@ -207,10 +207,10 @@ rotating on every change of key.
 - A third-party wrapper becomes a candidate by implementing the four members.
 - The cost is one probe (two KMS calls) per owner root key per `ValidationInterval` by one replica, and one unwrap per
   cached master key per replica per `ValidationInterval`.
-- A tenant administrator may name any key the deployment's identity can use, and with Google Cloud or Azure any
-  identity another tenant granted to the deployment, because only AWS checks the binding; the owner-bound context keeps
-  either from unwrapping another owner's rows, so an operator grants its identity a tenant's key only through that
-  tenant's own key policy.
+- A tenant administrator may name any key the deployment's identity can use, and with Google Cloud or Azure any identity
+  another tenant granted to the deployment, because only AWS checks the binding; the owner-bound context keeps either
+  from unwrapping another owner's rows, so an operator grants its identity a tenant's key only through that tenant's own
+  key policy.
 - Changing only the access identity creates no master key material.
 - A team's root key reaches every cell of its region through the team document, and a cell holds no key of another
   region.

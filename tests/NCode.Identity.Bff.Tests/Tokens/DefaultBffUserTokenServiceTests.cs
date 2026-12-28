@@ -1311,9 +1311,9 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     private static BffTokenRequest CreateRequest(string resource) =>
         new(BffTokenRequirementNames.User) { Resource = resource, Scope = "read" };
 
-    // The backoff waits on the fake clock: advance it in small steps until the call completes. The
-    // continuations run on the thread pool, so a step count says nothing about progress; a wall-clock
-    // deadline turns a call that never completes into a failure instead of a hung test run.
+    // The backoff waits on the fake clock: advance it in small steps until the call completes. The continuations run on
+    // the thread pool, so a step count says nothing about progress; a wall-clock deadline turns a call that never
+    // completes into a failure instead of a hung test run.
     private async ValueTask<BffTokenResult> AdvanceUntilCompletedAsync(
         ValueTask<BffTokenResult> call,
         CancellationToken cancellationToken

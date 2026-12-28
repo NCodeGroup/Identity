@@ -140,8 +140,8 @@ internal class DefaultAuthorizationRequestProcessor(
 
         if (!authenticateSubjectDisposition.IsAuthenticated)
         {
-            // prompt=none forbids interactive authentication, so report login_required back to the client instead
-            // of redirecting the user-agent to the interactive login surface.
+            // prompt=none forbids interactive authentication, so report login_required back to the client instead of
+            // redirecting the user-agent to the interactive login surface.
             if (authorizationRequest.PromptTypes.Contains(OpenIdProtocol.PromptTypes.None))
             {
                 var loginRequiredError = openIdContext
@@ -211,8 +211,8 @@ internal class DefaultAuthorizationRequestProcessor(
                 return consentDisposition;
             }
 
-            // No interactive consent surface is registered to render the consent screen, so the request cannot
-            // obtain consent and the client is told interaction is required.
+            // No interactive consent surface is registered to render the consent screen, so the request cannot obtain
+            // consent and the client is told interaction is required.
             var interactionRequiredError = openIdContext
                 .ErrorFactory.InteractionRequired()
                 .WithState(state);

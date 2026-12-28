@@ -46,9 +46,9 @@ public static class EndpointProblemMetadata
     /// <summary>
     /// Maps <paramref name="provider"/> and returns the problem statuses, in ascending order, that the route with the
     /// given HTTP method and pattern declares and that its own documentation leaves undescribed. It leaves out the
-    /// statuses that the route group describes for every route and the binding <c>400</c> that the route group
-    /// appends to a handler that binds a body or a non-string parameter, and it leaves out the statuses that the
-    /// handler method documents with a <c>response</c> element.
+    /// statuses that the route group describes for every route and the binding <c>400</c> that the route group appends
+    /// to a handler that binds a body or a non-string parameter, and it leaves out the statuses that the handler method
+    /// documents with a <c>response</c> element.
     /// </summary>
     public static async ValueTask<IReadOnlyList<int>> ReadUndescribedStatusCodesAsync(
         IEndpointProvider provider,

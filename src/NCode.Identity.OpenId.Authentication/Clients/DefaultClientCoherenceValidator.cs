@@ -12,10 +12,10 @@ namespace NCode.Identity.OpenId.Authentication.Clients;
 
 /// <summary>
 /// Provides a default implementation of the <see cref="IClientCoherenceValidator"/> abstraction that checks the
-/// settings of a client against every registered <see cref="IClientCoherenceRule"/>. A change is detected
-/// generically from the <see cref="IClientCoherenceRule.SettingNames"/> of the rules: a setting that is present in only
-/// one of the collections has changed, two lists of strings are compared as ordinal sets so that their order is
-/// ignored, and any other pair of values is compared with <see cref="object.Equals(object?, object?)"/>.
+/// settings of a client against every registered <see cref="IClientCoherenceRule"/>. A change is detected generically
+/// from the <see cref="IClientCoherenceRule.SettingNames"/> of the rules: a setting that is present in only one of the
+/// collections has changed, two lists of strings are compared as ordinal sets so that their order is ignored, and any
+/// other pair of values is compared with <see cref="object.Equals(object?, object?)"/>.
 /// </summary>
 // See ADR-1206.
 internal sealed class DefaultClientCoherenceValidator : IClientCoherenceValidator
@@ -38,9 +38,10 @@ internal sealed class DefaultClientCoherenceValidator : IClientCoherenceValidato
     /// <param name="rules">The registered <see cref="IClientCoherenceRule"/> instances.</param>
     /// <param name="openIdEnvironmentProvider">The <see cref="IOpenIdEnvironmentProvider"/> that supplies the JSON
     /// serializer options.</param>
-    /// <param name="settingSerializer">The <see cref="ISettingSerializer"/> that reads a client's settings document.</param>
-    /// <param name="settingCollectionFactory">The <see cref="ISettingCollectionFactory"/> that creates the collection of
-    /// registered settings.</param>
+    /// <param name="settingSerializer">The <see cref="ISettingSerializer"/> that reads a client's settings
+    /// document.</param>
+    /// <param name="settingCollectionFactory">The <see cref="ISettingCollectionFactory"/> that creates the collection
+    /// of registered settings.</param>
     /// <param name="effectiveSettingsResolver">The <see cref="IEffectiveSettingsResolver"/> that resolves the effective
     /// settings of a client.</param>
     public DefaultClientCoherenceValidator(

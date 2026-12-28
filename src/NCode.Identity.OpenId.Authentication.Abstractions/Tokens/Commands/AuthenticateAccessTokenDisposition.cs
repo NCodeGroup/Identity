@@ -48,7 +48,8 @@ public readonly record struct AuthenticateAccessTokenDisposition(
     }
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AuthenticateAccessTokenDisposition"/> for when authentication succeeded.
+    /// Initializes a new instance of <see cref="AuthenticateAccessTokenDisposition"/> for when authentication
+    /// succeeded.
     /// </summary>
     /// <param name="principal">The authenticated <see cref="ClaimsPrincipal"/> for a successful result.</param>
     public AuthenticateAccessTokenDisposition(ClaimsPrincipal principal)

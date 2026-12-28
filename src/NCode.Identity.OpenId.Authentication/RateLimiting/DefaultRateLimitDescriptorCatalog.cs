@@ -20,9 +20,9 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// <para>
 /// The constructor throws an <see cref="InvalidOperationException"/> that names the descriptor when the registered
 /// descriptors are inconsistent: a name or a stage is empty or contains whitespace, two descriptors share a name, a
-/// window is not positive, a selector is missing, a limit or overage key does not name a registered <c>int</c>
-/// setting, a sliding window has an overage, an overage meter has no overage setting, or a usage meter is empty or
-/// longer than <see cref="OpenIdMaxLengths.UsageMeter"/> characters.
+/// window is not positive, a selector is missing, a limit or overage key does not name a registered <c>int</c> setting,
+/// a sliding window has an overage, an overage meter has no overage setting, or a usage meter is empty or longer than
+/// <see cref="OpenIdMaxLengths.UsageMeter"/> characters.
 /// </para>
 /// </remarks>
 // See ADR-1246.

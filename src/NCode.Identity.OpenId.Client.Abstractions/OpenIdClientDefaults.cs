@@ -12,8 +12,7 @@ namespace NCode.Identity.OpenId.Client;
 public static class OpenIdClientDefaults
 {
     /// <summary>
-    /// The name of the <c>IHttpClientFactory</c> client that the protocol client sends its
-    /// requests through.
+    /// The name of the <c>IHttpClientFactory</c> client that the protocol client sends its requests through.
     /// </summary>
     public const string HttpClientName = "NCode.Identity.OpenId.Client";
 

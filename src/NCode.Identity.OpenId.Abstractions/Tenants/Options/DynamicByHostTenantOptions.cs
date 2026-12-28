@@ -13,15 +13,13 @@ namespace NCode.Identity.OpenId.Tenants;
 public sealed class DynamicByHostTenantOptions
 {
     /// <summary>
-    /// Gets or sets the regex pattern to extract the domain name.
-    /// The default pattern uses the entire value.
+    /// Gets or sets the regex pattern to extract the domain name. The default pattern uses the entire value.
     /// </summary>
     public string RegexPattern { get; set; } = ".*";
 
     /// <summary>
-    /// Gets or sets the relative base path for the tenant.
-    /// When specified, this value must include a leading slash.
-    /// The default value is undefined (empty).
+    /// Gets or sets the relative base path for the tenant. When specified, this value must include a leading slash. The
+    /// default value is undefined (empty).
     /// </summary>
     public PathString TenantPath { get; set; }
 
@@ -35,9 +33,10 @@ public sealed class DynamicByHostTenantOptions
 
     /// <summary>
     /// Gets or sets the template a tenant's mutual-TLS endpoint-alias authority (RFC 8705 §5) is derived from when the
-    /// tenant is written without one — an https origin that carries <see cref="TenantResolutionOptions.TenantIdPlaceholder"/>
-    /// in its host, for example <c>https://{tenantId}.mtls.example</c>. The derived alias is stored with the tenant, so
-    /// changing the template never moves an existing tenant. When unset, a tenant has an alias only when it is given one.
+    /// tenant is written without one — an https origin that carries
+    /// <see cref="TenantResolutionOptions.TenantIdPlaceholder"/> in its host, for example
+    /// <c>https://{tenantId}.mtls.example</c>. The derived alias is stored with the tenant, so changing the template
+    /// never moves an existing tenant. When unset, a tenant has an alias only when it is given one.
     /// </summary>
     public string? MtlsEndpointAliasTemplate { get; set; }
 }

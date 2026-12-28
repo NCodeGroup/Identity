@@ -144,9 +144,9 @@ internal sealed class LocalManagementTokenValidator(
         if (requiresDPoP && !HasConfirmationThumbprint(disposition.Principal))
             return ManagementTokenValidation.Unauthenticated;
 
-        // The call is kept for the answer the request remembers, which the audit recorder reads after the
-        // commit, so a change the request commits, such as a machine client deleting itself, does not alter
-        // the actor its audit records.
+        // The call is kept for the answer the request remembers, which the audit recorder reads after the commit, so a
+        // change the request commits, such as a machine client deleting itself, does not alter the actor its audit
+        // records.
         // See ADR-1466.
         _ = await ClientPrincipalResolver.GetActingClientOrDefaultAsync(
             openIdContext,

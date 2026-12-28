@@ -64,8 +64,8 @@ public class DefaultOwnerRootKeyManagerTests : BaseTests
             .Returns(new ValueTask<IReadOnlyList<SecretOwner>>([SecretOwner.Platform]))
             .Verifiable(Times.AtMost(int.MaxValue));
 
-    // The in-memory stores do not page master keys, so the manager reads the master keys through a store that lists
-    // an owner's rows from them and pages the stored rows under a root key, of every owner, in pages of the requested
+    // The in-memory stores do not page master keys, so the manager reads the master keys through a store that lists an
+    // owner's rows from them and pages the stored rows under a root key, of every owner, in pages of the requested
     // size. It sets up no other page, so a read of every master key fails the strict mock.
     private void SetupPagingMasterKeys()
     {

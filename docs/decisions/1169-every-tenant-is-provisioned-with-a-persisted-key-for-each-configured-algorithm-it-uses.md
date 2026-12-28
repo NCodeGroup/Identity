@@ -7,8 +7,8 @@
 ## Context
 
 A tenant signs with the keys in its persisted secrets, and the JSON Web Key Set publishes the same keys. Outside
-development, nothing would create such a key unless the server did. Creating keys by default is open to three
-objections ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)):
+development, nothing would create such a key unless the server did. Creating keys by default is open to three objections
+([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)):
 
 - keys regenerated on every restart invalidate every issued token;
 - replicas would each mint their own keys;
@@ -38,7 +38,8 @@ management API read that one source.**
 1. **One seed contributor in the core library.** `NCode.Identity.OpenId.Core` registers `TenantKeySeedHandler` by
    default, beside the tenant seed pipeline and the tenant options it owns. It generates each key through
    `ISecretGenerator` and stores it as a tenant secret. The seed applies the rollover plan, which holds key lifetimes,
-   successors and retirement ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
+   successors and retirement
+   ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
 2. **Keys are named by algorithm, an open vocabulary.** `OpenId:Tenant:KeyProvisioning:Keys` lists
    `OpenIdTenantKeyOptions { Algorithm, KeySizeBits?, Curve?, SecretType? }` entries.
    - A key's use follows its algorithm: a signature algorithm yields a `sig` key and a key-management algorithm an `enc`
@@ -49,8 +50,9 @@ management API read that one source.**
    - An unset size is the smallest the algorithm accepts.
    - A configured list is the whole set; it does not add to the defaults.
    - A key may name its `SecretType` among the key types its algorithm accepts and its `Curve` among that type's curves;
-     otherwise it takes the first of them ([NCodeGroup/Jose ADR-1389](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1389-one-algorithm-name-serves-every-key-type-and-curve-it-declares-and-ecdh-es-agreements-are-registered.md)). A
-     key is generated on the curve its algorithm is bound to
+     otherwise it takes the first of them
+     ([NCodeGroup/Jose ADR-1389](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1389-one-algorithm-name-serves-every-key-type-and-curve-it-declares-and-ecdh-es-agreements-are-registered.md)).
+     A key is generated on the curve its algorithm is bound to
      ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)).
 3. **One rule set for validation and seeding.** `ITenantKeyPolicy`, implemented by `DefaultTenantKeyPolicy`, is the rule
    set of both `TenantKeyProvisioningOptionsValidator`
@@ -109,8 +111,8 @@ management API read that one source.**
 
 ## Options considered
 
-- **Keep keys an operator-only decision and document an import path.** Rejected: importing needs a management token,
-  and a token needs a key, so the deployment deadlocks. Breaking the cycle would take an out-of-band tool. The
+- **Keep keys an operator-only decision and document an import path.** Rejected: importing needs a management token, and
+  a token needs a key, so the deployment deadlocks. Breaking the cycle would take an out-of-band tool. The
   generated-by-default model is what Auth0 and Keycloak offer.
 - **Provision keys at startup.** Rejected: tenants are created at runtime and materialized lazily, and the seed path is
   the one boundary every tenant passes through.
@@ -170,5 +172,4 @@ management API read that one source.**
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — keys named by an open vocabulary.
 - Code: `NCode.Identity.OpenId.Tenants.Keys.TenantKeySeedHandler`, `DefaultTenantKeyPolicy`,
   `TenantKeyProvisioningOptionsValidator`, `NCode.Identity.OpenId.OpenIdTenantKeyProvisioningOptions`,
-  `NCode.Identity.OpenId.Tenants.DefaultTenantProvisioner.SeedAsync`,
-  `NCode.Identity.Server.DeveloperKeysRegistration`.
+  `NCode.Identity.OpenId.Tenants.DefaultTenantProvisioner.SeedAsync`, `NCode.Identity.Server.DeveloperKeysRegistration`.

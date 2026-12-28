@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// <summary>
 /// Validates the options for retrieving and caching revocation information when the host starts, so a timeout that a
 /// timer refuses, a limit that is not positive, or a selection of sources that names an unregistered source or one
-/// source twice stops the host instead of failing the first time a certificate is checked. The sources are read from the
-/// source catalog, which is built from descriptors, so validation constructs no source.
+/// source twice stops the host instead of failing the first time a certificate is checked. The sources are read from
+/// the source catalog, which is built from descriptors, so validation constructs no source.
 /// </summary>
 /// <param name="catalog">The catalog of the registered revocation-source descriptors.</param>
 // See ADR-1400.

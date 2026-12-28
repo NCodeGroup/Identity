@@ -6,10 +6,12 @@ using System.Net;
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// One request a client sent through a <see cref="RecordingHttpMessageHandler"/>, with the parts of the response it received.
+/// One request a client sent through a <see cref="RecordingHttpMessageHandler"/>, with the parts of the response it
+/// received.
 /// </summary>
 /// <param name="Path">The absolute path of the request URI, such as <c>/oauth2/par</c>.</param>
-/// <param name="AuthorizationScheme">The scheme of the request's <c>Authorization</c> header, or <see langword="null"/>.</param>
+/// <param name="AuthorizationScheme">The scheme of the request's <c>Authorization</c> header, or
+/// <see langword="null"/>.</param>
 /// <param name="Body">The request's body as text, or <see langword="null"/> when it has none.</param>
 /// <param name="StatusCode">The response's status code.</param>
 /// <param name="DPoPProof">The request's <c>DPoP</c> header, or <see langword="null"/> when it has none.</param>

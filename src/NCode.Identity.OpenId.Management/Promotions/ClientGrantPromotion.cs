@@ -7,8 +7,8 @@ using NCode.Identity.OpenId.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Management.Promotions;
 
 /// <summary>
-/// Contains what a promotion does for one grant of a source client: the grant the target holds, the resource server
-/// the grant reaches in the target tenant, and the errors that refuse it.
+/// Contains what a promotion does for one grant of a source client: the grant the target holds, the resource server the
+/// grant reaches in the target tenant, and the errors that refuse it.
 /// </summary>
 // See ADR-1425.
 internal sealed class ClientGrantPromotion
@@ -24,8 +24,8 @@ internal sealed class ClientGrantPromotion
     public required TenantConfigurationClientGrant Source { get; init; }
 
     /// <summary>
-    /// Gets the grant of the target tenant for the same client and resource server, or <c>null</c> when the
-    /// promotion creates it.
+    /// Gets the grant of the target tenant for the same client and resource server, or <c>null</c> when the promotion
+    /// creates it.
     /// </summary>
     public required PersistedClientGrant? Target { get; init; }
 

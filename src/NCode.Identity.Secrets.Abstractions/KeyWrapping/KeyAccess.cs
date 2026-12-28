@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Secrets.KeyWrapping;
 
 /// <summary>
-/// Describes the identity that a referenced key wrapper takes on to reach a key, and the value that binds the access
-/// to the owner the server acts for.
+/// Describes the identity that a referenced key wrapper takes on to reach a key, and the value that binds the access to
+/// the owner the server acts for.
 /// </summary>
 /// <param name="Identity">The identity that the holder of the key grants access to, such as an IAM role ARN, a service
 /// account email or a Microsoft Entra tenant ID.</param>

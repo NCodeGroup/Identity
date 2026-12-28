@@ -70,10 +70,10 @@ public static class FrontChannelEndpointConventionBuilderExtensions
         where TBuilder : IEndpointConventionBuilder
     {
         /// <summary>
-        /// Adds <see cref="IFrontChannelEndpointMetadata"/> to the <see cref="IEndpointConventionBuilder"/> so
-        /// that no CORS policy applies to the endpoint: the user agent navigates to it, and a script never calls it.
-        /// The endpoint also receives its CORS preflight requests and refuses them with <c>405</c>, so a CORS
-        /// middleware never answers them either.
+        /// Adds <see cref="IFrontChannelEndpointMetadata"/> to the <see cref="IEndpointConventionBuilder"/> so that no
+        /// CORS policy applies to the endpoint: the user agent navigates to it, and a script never calls it. The
+        /// endpoint also receives its CORS preflight requests and refuses them with <c>405</c>, so a CORS middleware
+        /// never answers them either.
         /// </summary>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder WithFrontChannel()
@@ -87,12 +87,14 @@ public static class FrontChannelEndpointConventionBuilderExtensions
         }
     }
 
-    /// <param name="endpoint">The <see cref="Endpoint"/> instance, or <see langword="null"/> when none is selected.</param>
+    /// <param name="endpoint">The <see cref="Endpoint"/> instance, or <see langword="null"/> when none is
+    /// selected.</param>
     extension(Endpoint? endpoint)
     {
         /// <summary>
         /// Gets a value indicating whether the endpoint is a front-channel endpoint that no CORS policy applies to: its
-        /// last <see cref="IFrontChannelEndpointMetadata"/> sets <see cref="IFrontChannelEndpointMetadata.IsFrontChannel"/>.
+        /// last <see cref="IFrontChannelEndpointMetadata"/> sets
+        /// <see cref="IFrontChannelEndpointMetadata.IsFrontChannel"/>.
         /// </summary>
         public bool IsFrontChannel =>
             endpoint?.Metadata.GetMetadata<IFrontChannelEndpointMetadata>()?.IsFrontChannel

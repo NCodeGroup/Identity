@@ -11,8 +11,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Drives a host whose tenants keep their keys in a key management service: every key the host creates is tagged
-/// with the deployment and listed under it.
+/// Drives a host whose tenants keep their keys in a key management service: every key the host creates is tagged with
+/// the deployment and listed under it.
 /// </summary>
 // See ADR-1478.
 // See NCodeGroup/Secrets ADR-1577: https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1577-a-remote-key-provider-lists-only-its-configured-locations-keys-retags-a-key-by-its-identifier-and-destroys-keys-recoverably.md

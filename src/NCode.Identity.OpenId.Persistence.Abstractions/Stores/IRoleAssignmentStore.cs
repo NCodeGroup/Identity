@@ -8,8 +8,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Persistence.Stores;
 
 /// <summary>
-/// Provides an abstraction for a store which persists <see cref="PersistedRoleAssignment"/> instances: grants of a
-/// role to a principal at a node of the resource hierarchy (resource-scoped role assignments, including ownership).
+/// Provides an abstraction for a store which persists <see cref="PersistedRoleAssignment"/> instances: grants of a role
+/// to a principal at a node of the resource hierarchy (resource-scoped role assignments, including ownership).
 /// Assignments are immutable records; to change one, remove it and add a replacement.
 /// </summary>
 [PublicAPI]

@@ -19,8 +19,8 @@ decision 6).
 
 ## Decision
 
-**NCode.Identity takes each release of the NCode.Jose and NCode.Secrets products from nuget.org by pinning every
-package of that product at that release in `Directory.Packages.props`.**
+**NCode.Identity takes each release of the NCode.Jose and NCode.Secrets products from nuget.org by pinning every package
+of that product at that release in `Directory.Packages.props`.**
 
 1. **One release per product.** Every package of a product is pinned at one version, the newest stable one nuget.org
    lists when a plan takes it, also a package no project references. NCode.Secrets is pinned at the release the pinned

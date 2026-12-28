@@ -8,8 +8,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Password;
 
 /// <summary>
-/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message
-/// with <see cref="PasswordGrant"/>.
+/// Provides a default implementation of a handler for the <see cref="ValidateTokenGrantCommand{TGrant}"/> message with
+/// <see cref="PasswordGrant"/>.
 /// </summary>
 internal class DefaultValidatePasswordGrantHandler
     : ICommandHandler<ValidateTokenGrantCommand<PasswordGrant>>,

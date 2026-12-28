@@ -13,9 +13,10 @@ using NCode.PropertyBag;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="IOpenIdTenantCache"/> abstraction that uses <see cref="IMemoryCache"/>
-/// with an absolute lifetime to cache <see cref="OpenIdTenant"/> instances. Each tenant is cached for at most
-/// <see cref="OpenIdTenantOptions.TenantCacheLifetime"/>, or until <see cref="ClearAsync"/> evicts every cached tenant.
+/// Provides a default implementation of the <see cref="IOpenIdTenantCache"/> abstraction that uses
+/// <see cref="IMemoryCache"/> with an absolute lifetime to cache <see cref="OpenIdTenant"/> instances. Each tenant is
+/// cached for at most <see cref="OpenIdTenantOptions.TenantCacheLifetime"/>, or until <see cref="ClearAsync"/> evicts
+/// every cached tenant.
 /// </summary>
 internal class DefaultOpenIdTenantCache(
     IOptions<OpenIdOptions> optionsAccessor,

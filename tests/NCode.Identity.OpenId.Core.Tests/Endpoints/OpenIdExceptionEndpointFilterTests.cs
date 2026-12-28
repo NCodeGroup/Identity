@@ -58,8 +58,8 @@ public class OpenIdExceptionEndpointFilterTests : BaseTests
         var httpContext = CreateHttpContext(mockRecorder.Object, mockContext.Object);
         var filterContext = EndpointFilterInvocationContext.Create(httpContext);
 
-        // A redirect-delivered authorization error is carried by AuthorizationResult (ISupportOpenIdError),
-        // not an OpenIdResult; the funnel must still audit it from the returned result.
+        // A redirect-delivered authorization error is carried by AuthorizationResult (ISupportOpenIdError), not an
+        // OpenIdResult; the funnel must still audit it from the returned result.
         var authorizationResult = new AuthorizationResult(
             mockContext.Object,
             CreateLooseMock<OpenIdClient>().Object,

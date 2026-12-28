@@ -15,8 +15,8 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
-// A tenant signs users in through connections: an account belongs to one connection, and a client's
-// allowed_connections decides which connections it accepts (ADR-1535).
+// A tenant signs users in through connections: an account belongs to one connection, and a client's allowed_connections
+// decides which connections it accepts (ADR-1535).
 public class ConnectionLifecycleTests
 {
     private const string OpenClientId = "it-connection-open-client";

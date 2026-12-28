@@ -34,9 +34,9 @@ POST   api/tenants/{tenantId}/grants/initial-access-tokens
 */
 
 /// <summary>
-/// Provides the API endpoints for administering persisted OpenID grants: listing, retrieving, and
-/// revoking grants, and minting initial access tokens for protected dynamic client registration. Grants are
-/// addressed by their opaque <c>GrantId</c>; the internal <c>HashedKey</c> is never exposed.
+/// Provides the API endpoints for administering persisted OpenID grants: listing, retrieving, and revoking grants, and
+/// minting initial access tokens for protected dynamic client registration. Grants are addressed by their opaque
+/// <c>GrantId</c>; the internal <c>HashedKey</c> is never exposed.
 /// </summary>
 internal class GrantApiEndpointHandler(
     IStoreManagerFactory storeManagerFactory,
@@ -133,7 +133,8 @@ internal class GrantApiEndpointHandler(
     /// <param name="clientId">When specified, restricts the page to grants for this client.</param>
     /// <param name="sessionId">When specified, restricts the page to grants issued under this session.</param>
     /// <param name="grantType">When specified, restricts the page to grants of this type.</param>
-    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first page.</param>
+    /// <param name="cursor">The opaque continuation token from a previous page, or <c>null</c> for the first
+    /// page.</param>
     /// <param name="limit">The maximum number of grants to return on the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">A page of grants.</response>
@@ -393,8 +394,8 @@ internal class GrantApiEndpointHandler(
 
     // A token scoped to a resource server registers a client that introspects for it and reads every token issued to
     // it, so minting one is a change to the resource server, exactly like binding a client through the management API:
-    // the caller must be authorized to update the resource server at the node the request names before it is read,
-    // and the resource server must exist in the tenant and must not be a system resource server (ADR-1168, ADR-1192,
+    // the caller must be authorized to update the resource server at the node the request names before it is read, and
+    // the resource server must exist in the tenant and must not be a system resource server (ADR-1168, ADR-1192,
     // ADR-1424).
     private async ValueTask<IResult?> AuthorizeResourceServerScopeAsync(
         HttpContext httpContext,
@@ -461,8 +462,8 @@ internal class GrantApiEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        // Grants carry an optional tenant, so authorization is evaluated against the addressed tenant scope (the
-        // query filter guarantees a returned grant belongs to that tenant) rather than the grant instance.
+        // Grants carry an optional tenant, so authorization is evaluated against the addressed tenant scope (the query
+        // filter guarantees a returned grant belongs to that tenant) rather than the grant instance.
         var tenantScope = TenantScopeResource.For(tenantId);
         var authorizationResult = await AuthorizationService.AuthorizeAsync(
             httpContext.User,

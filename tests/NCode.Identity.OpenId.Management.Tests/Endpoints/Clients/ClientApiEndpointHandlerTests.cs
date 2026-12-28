@@ -438,7 +438,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             .ReturnsAsync(result)
             .Verifiable();
 
-    // The authorization of the client's node for one operation, which the caller's authority for that operation decides.
+    // The authorization of the client's node for one operation, which the caller's authority for that operation
+    // decides.
     private void SetupClientNodeAuthorization(
         IAuthorizationRequirement operation,
         AuthorizationResult result
@@ -2434,8 +2435,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             .Verifiable();
     }
 
-    // The client's effective token_endpoint_auth_method, which the client-secret issuer is handed to decide the form its
-    // shared secret is issued in. See ADR-1391.
+    // The client's effective token_endpoint_auth_method, which the client-secret issuer is handed to decide the form
+    // its shared secret is issued in. See ADR-1391.
     private void SetupRegisteredAuthenticationMethod(bool usesClientSecretAsKey) =>
         SetupRegisteredAuthenticationMethod(
             usesClientSecretAsKey
@@ -3070,7 +3071,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             OpenIdProtocol.ClientAuthenticationMethods.ClientSecretPost
         );
 
-        // Strict mocks: no UpdateSettingsAsync / AddSecretAsync / SaveChangesAsync setup, so a write would fail the test.
+        // Strict mocks: no UpdateSettingsAsync / AddSecretAsync / SaveChangesAsync setup, so a write would fail the
+        // test.
         var result = await Handler.UpdateSettingsAsync(
             CreateHttpContext(authenticated: true),
             TenantId,
@@ -3523,7 +3525,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupClientNodeAuthorization(AuthorizationResult.Success());
         SetupOwningNodeAuthorization(AuthorizationResult.Failed());
 
-        // Strict mocks: no validation, generation, AddSecretAsync or SaveChangesAsync setup, so a write would fail the test.
+        // Strict mocks: no validation, generation, AddSecretAsync or SaveChangesAsync setup, so a write would fail the
+        // test.
         var result = await Handler.CreateSecretAsync(
             CreateHttpContext(authenticated: true),
             TenantId,
@@ -5192,8 +5195,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
     [Fact]
     public async Task RotateSecretAsync_WhenRotatedExpiresWhenPrecedesTheSecretsCreation_StopsItAtItsCreation()
     {
-        // A value in the past stops the rotated secret at once; its creation is the earliest instant its lifecycle
-        // can hold, and its active window collapses with its expiry so the instants stay in order.
+        // A value in the past stops the rotated secret at once; its creation is the earliest instant its lifecycle can
+        // hold, and its active window collapses with its expiry so the instants stay in order.
         SetupSecretCreateValidation();
         SetupClientSecretChangedAudit();
         await RotateWithGraceAsync(DateTimeOffset.UnixEpoch.AddDays(-1), CancellationToken.None);

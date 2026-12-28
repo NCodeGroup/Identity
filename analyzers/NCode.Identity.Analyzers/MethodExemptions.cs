@@ -25,11 +25,12 @@ internal static class MethodExemptions
     /// Determines whether a framework contract fixes a method's shape.
     /// </summary>
     /// <param name="method">The method to examine.</param>
-    /// <param name="compilationAssemblyName">The name of the assembly being compiled, which is always the family's.</param>
+    /// <param name="compilationAssemblyName">The name of the assembly being compiled, which is always the
+    /// family's.</param>
     /// <returns>
-    /// <see langword="true"/> when the method is an entry point, the dispose pattern's <c>DisposeAsyncCore</c>, an xUnit
-    /// test method, an ASP.NET Core middleware <c>Invoke</c> or <c>InvokeAsync</c> method, or overrides or implements a
-    /// member that an assembly outside the family declares; otherwise <see langword="false"/>.
+    /// <see langword="true"/> when the method is an entry point, the dispose pattern's <c>DisposeAsyncCore</c>, an
+    /// xUnit test method, an ASP.NET Core middleware <c>Invoke</c> or <c>InvokeAsync</c> method, or overrides or
+    /// implements a member that an assembly outside the family declares; otherwise <see langword="false"/>.
     /// </returns>
     public static bool IsFrameworkContract(IMethodSymbol method, string? compilationAssemblyName)
     {

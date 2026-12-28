@@ -14,11 +14,11 @@ without it the provider binds keys a key management service (KMS) already holds 
 ([NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)).
 
 The host chart refuses a release the host would refuse
-([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md))
-and mounts a vendor's workload credentials only into pods that use the vendor
+([ADR-1458](1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)) and
+mounts a vendor's workload credentials only into pods that use the vendor
 ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md),
-[ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). Every chart value has a default,
-so a vendor's values under `secretProtection.remoteKeyProviders` always exist and cannot stand for a section that is
+[ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). Every chart value has a default, so
+a vendor's values under `secretProtection.remoteKeyProviders` always exist and cannot stand for a section that is
 absent. A chart that renders a provider only when its location is set gives a least-privilege identity, one without
 `kms:CreateKey` or `kms:ListKeys`, no way to bind keys.
 
@@ -31,8 +31,8 @@ exist only as PEM files keeps its private keys in the memory of every replica. T
 only when its section exists and reads each key where the key's own identifier names it, so the console needs a section
 without a key-creation location for each provider its keys name.
 
-The server's workload identity under `secretProtection` creates, uses and destroys tenants' keys and wraps the root
-key. The console has its own ServiceAccount.
+The server's workload identity under `secretProtection` creates, uses and destroys tenants' keys and wraps the root key.
+The console has its own ServiceAccount.
 
 ## Decision
 
@@ -48,18 +48,17 @@ identity of its own in the server's shapes.**
    when set. `awsKms.pendingWindowInDays` and the `hardwareProtected` of `azureKeyVault` and `googleCloudKms` render
    whenever the vendor is enabled, so the section exists without a location. A vendor without a location binds
    operator-created keys and creates, lists and sweeps none.
-3. **Server credentials follow the switch.** A server pod carries a vendor's workload credentials when the vendor is
-   the root key provider, is listed in `secretProtection.ownerRootKeys.providers` or is enabled under
+3. **Server credentials follow the switch.** A server pod carries a vendor's workload credentials when the vendor is the
+   root key provider, is listed in `secretProtection.ownerRootKeys.providers` or is enabled under
    `secretProtection.remoteKeyProviders` (`identity-host.usesKeyManagementService`).
 4. **Server refusals.** The chart refuses a location on a vendor that is not enabled, because a location registers
    nothing on its own, and a half-set workload identity. The schema refuses an `enabled` that is not a boolean, a
-   malformed location and a
-   `pendingWindowInDays` outside 7 to 30. The tag of the keys a vendor with a location creates is `cell.name`, which the
-   host reads as `Cell:Name`
+   malformed location and a `pendingWindowInDays` outside 7 to 30. The tag of the keys a vendor with a location creates
+   is `cell.name`, which the host reads as `Cell:Name`
    ([ADR-1478](1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md)).
-5. **Console key rings.** `managementConsole.keyRings.client` (`KeyRings:mgmt-client`, PEM file `mgmt-client.pem`)
-   and `managementConsole.keyRings.dpop` (`KeyRings:mgmt-dpop`, PEM file `mgmt-dpop.pem`) each have `pemSecret`, a
-   Secret that holds the PEM file, and `remoteKeys`, a map from key id (`kid`) to `provider`, `keyId`, `algorithm`,
+5. **Console key rings.** `managementConsole.keyRings.client` (`KeyRings:mgmt-client`, PEM file `mgmt-client.pem`) and
+   `managementConsole.keyRings.dpop` (`KeyRings:mgmt-dpop`, PEM file `mgmt-dpop.pem`) each have `pemSecret`, a Secret
+   that holds the PEM file, and `remoteKeys`, a map from key id (`kid`) to `provider`, `keyId`, `algorithm`,
    `secretType`, `keySizeBits` and an optional `curve`. A ring may have either or both. The chart renders each remote
    key as `KeyRings__mgmt-<ring>__RemoteKeys__<kid>__*`. A map cannot name one id twice.
 6. **A provider section for each vendor a console remote key names.** The console host registers a provider only when
@@ -124,9 +123,9 @@ identity of its own in the server's shapes.**
   section per vendor, so a switch in each vendor's block renders exactly that section and keeps every value of a vendor
   in one place.
 - **`extraEnv`.** Rejected: it bypasses the chart's refusals and its credential mounts.
-- **The server's workload identity for the console.** Rejected: it creates and destroys tenants' keys and wraps the
-  root key, its federated credentials trust the server's ServiceAccount, and the console has its own ServiceAccount, so
-  least privilege gives the console an identity of its own.
+- **The server's workload identity for the console.** Rejected: it creates and destroys tenants' keys and wraps the root
+  key, its federated credentials trust the server's ServiceAccount, and the console has its own ServiceAccount, so least
+  privilege gives the console an identity of its own.
 - **`secretProtection.remoteKeyProviders` for the console.** Rejected: tenants could then hold keys there, and
   `cell.name` is required.
 - **A list of remote keys with a `kid` field.** Rejected: a map cannot name one id twice, and the list can.
@@ -146,9 +145,9 @@ identity of its own in the server's shapes.**
 - A vendor that stays enabled after its location is cleared still reads the keys it created and leaves them unswept.
 - A deployment keeps the console's private keys out of its pods, and each console start reads and proves every remote
   key.
-- The operator creates the keys, the identities and the grants: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt`
-  or `kms:DeriveSharedSecret`; Azure `Key Vault Crypto User` on each key; Google
-  `cloudkms.cryptoKeyVersions.viewPublicKey` plus `.useToSign` or `.useToDecrypt`.
+- The operator creates the keys, the identities and the grants: AWS `kms:GetPublicKey` plus `kms:Sign`, `kms:Decrypt` or
+  `kms:DeriveSharedSecret`; Azure `Key Vault Crypto User` on each key; Google `cloudkms.cryptoKeyVersions.viewPublicKey`
+  plus `.useToSign` or `.useToDecrypt`.
 - A remote DPoP key costs a KMS signature per proof, so the DPoP ring usually keeps its PEM Secret.
 - `ci/bind-only-remote-key-providers-values.yaml` and the `Host chart` workflow check a bind-only release and every
   refusal.

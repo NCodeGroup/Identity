@@ -45,9 +45,10 @@ internal static class SecretProtectionRegistration
 
     /// <summary>
     /// Binds the options that configure how stored secrets are protected from <paramref name="configuration"/> and
-    /// encrypts the Data Protection key ring under the master key of the platform. The platform's protector is loaded by a
-    /// hosted service that is placed before every other one, and the key ring gate is placed right after it, so the
-    /// protector is ready and every live key of the ring is known to decrypt before Data Protection loads the key ring.
+    /// encrypts the Data Protection key ring under the master key of the platform. The platform's protector is loaded
+    /// by a hosted service that is placed before every other one, and the key ring gate is placed right after it, so
+    /// the protector is ready and every live key of the ring is known to decrypt before Data Protection loads the key
+    /// ring.
     /// </summary>
     /// <remarks>
     /// Binding is strict and checked when the host starts: a key that maps to no option stops the host with an error
@@ -58,8 +59,8 @@ internal static class SecretProtectionRegistration
     /// <param name="builder">The <see cref="IIdentityServerBuilder"/> whose services are configured.</param>
     /// <param name="configuration">The <see cref="IConfiguration"/> that holds the
     /// <see cref="SecretProtectionOptions.DefaultSectionName"/> section.</param>
-    /// <exception cref="InvalidOperationException">The section has a direct child other than the root key provider,
-    /// the recovery options, the master key options, the owner root key options, the remote key options, the root key
+    /// <exception cref="InvalidOperationException">The section has a direct child other than the root key provider, the
+    /// recovery options, the master key options, the owner root key options, the remote key options, the root key
     /// provider options and the remote key provider options.</exception>
     public static void AddSecretProtection(
         IIdentityServerBuilder builder,
@@ -122,8 +123,8 @@ internal static class SecretProtectionRegistration
         >();
         serviceCollection.TryAddSingleton(TimeProvider.System);
 
-        // The warmup and the key ring gate read the mode; a host that composes this without AddIdentityServer()
-        // still resolves one, and the host's AddLocalDevelopmentOptions call replaces it.
+        // The warmup and the key ring gate read the mode; a host that composes this without AddIdentityServer() still
+        // resolves one, and the host's AddLocalDevelopmentOptions call replaces it.
         var localDevelopmentMode = new LocalDevelopmentMode(false);
         serviceCollection.TryAddSingleton(localDevelopmentMode);
 

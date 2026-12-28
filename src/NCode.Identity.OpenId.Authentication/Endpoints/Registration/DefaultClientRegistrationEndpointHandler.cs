@@ -145,11 +145,10 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// Dynamic client registration endpoint (RFC 7591).
     /// </summary>
     /// <remarks>
-    /// Registers a new OpenID client from the submitted JSON client metadata and returns the assigned
-    /// <c>client_id</c>, an optional <c>client_secret</c> for a confidential client, and the
-    /// <c>registration_access_token</c> and <c>registration_client_uri</c> the client uses to manage its own
-    /// registration (RFC 7592). When the tenant does not allow anonymous registration, the caller must present a
-    /// valid initial access token as a Bearer credential.
+    /// Registers a new OpenID client from the submitted JSON client metadata and returns the assigned <c>client_id</c>,
+    /// an optional <c>client_secret</c> for a confidential client, and the <c>registration_access_token</c> and
+    /// <c>registration_client_uri</c> the client uses to manage its own registration (RFC 7592). When the tenant does
+    /// not allow anonymous registration, the caller must present a valid initial access token as a Bearer credential.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -647,9 +646,9 @@ internal class DefaultClientRegistrationEndpointHandler(
 
     /// <summary>
     /// Replaces the public keys stored for a client with the keys of its updated registration, returning the client's
-    /// secrets afterward. An update replaces all of a client's metadata, its keys included (RFC 7592 §2.2): the keys
-    /// of the request's <c>jwks</c> take the place of every stored public key, and none remain when the client
-    /// publishes a <c>jwks_uri</c> instead. The secrets the client shares with the server are kept.
+    /// secrets afterward. An update replaces all of a client's metadata, its keys included (RFC 7592 §2.2): the keys of
+    /// the request's <c>jwks</c> take the place of every stored public key, and none remain when the client publishes a
+    /// <c>jwks_uri</c> instead. The secrets the client shares with the server are kept.
     /// </summary>
     // See ADR-1161.
     private async ValueTask<List<PersistedSecret>> ReplacePublicKeysAsync(
@@ -909,8 +908,8 @@ internal class DefaultClientRegistrationEndpointHandler(
             );
         }
 
-        // A response type is stored in the canonical form the server compares, because the order of its names does
-        // not matter (RFC 6749 §3.1.1).
+        // A response type is stored in the canonical form the server compares, because the order of its names does not
+        // matter (RFC 6749 §3.1.1).
         var requestedResponseTypes = request.ResponseTypes is { Count: > 0 }
             ? CanonicalizeResponseTypes(request.ResponseTypes)
             : null;
@@ -1039,8 +1038,8 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// <summary>
     /// Verifies that every grant type a registered response type uses is registered (OpenID Connect Dynamic Client
     /// Registration 1.0 §2), returning an <c>invalid_client_metadata</c> error for the first response type whose grant
-    /// type is missing (RFC 7591 §2.1), or <see langword="null"/> when the registration is consistent. Without the grant
-    /// type the authorization endpoint would refuse the response type, so the client could never use it.
+    /// type is missing (RFC 7591 §2.1), or <see langword="null"/> when the registration is consistent. Without the
+    /// grant type the authorization endpoint would refuse the response type, so the client could never use it.
     /// </summary>
     private static IOpenIdError? ValidateGrantTypesOfResponseTypes(
         IOpenIdErrorFactory errorFactory,
@@ -1068,10 +1067,10 @@ internal class DefaultClientRegistrationEndpointHandler(
 
     /// <summary>
     /// Verifies that the settings of the client being registered satisfy every registered
-    /// <see cref="IClientCoherenceRule"/>, including the values the client's own lists register: the validator
-    /// resolves the client's settings document onto the tenant's effective settings as the runtime resolves it, so the
-    /// tenant's ceilings (and those of the security profiles it selects) decide which values the client may register.
-    /// Returns an <c>invalid_redirect_uri</c> error (RFC 7591 §3.2.2) when a redirect URI is refused, else an
+    /// <see cref="IClientCoherenceRule"/>, including the values the client's own lists register: the validator resolves
+    /// the client's settings document onto the tenant's effective settings as the runtime resolves it, so the tenant's
+    /// ceilings (and those of the security profiles it selects) decide which values the client may register. Returns an
+    /// <c>invalid_redirect_uri</c> error (RFC 7591 §3.2.2) when a redirect URI is refused, else an
     /// <c>invalid_client_metadata</c> error, or <see langword="null"/> when the client settings are coherent.
     /// </summary>
     /// <param name="errorFactory">The <see cref="IOpenIdErrorFactory"/> that creates the error.</param>
@@ -1196,8 +1195,8 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// with a registered certificate when given by value, for <c>self_signed_tls_client_auth</c>; and exactly one
     /// <c>tls_client_auth_*</c> certificate identity for <c>tls_client_auth</c>, which is refused for any other method.
     /// A registering client never supplies trust anchors: a <c>tls_client_auth</c> certificate chains to the tenant's
-    /// anchors, and with none configured the method fails closed. Returns an <c>invalid_client_metadata</c>
-    /// error, or <see langword="null"/> when the metadata is consistent.
+    /// anchors, and with none configured the method fails closed. Returns an <c>invalid_client_metadata</c> error, or
+    /// <see langword="null"/> when the metadata is consistent.
     /// </summary>
     /// <param name="errorFactory">The <see cref="IOpenIdErrorFactory"/> that creates the error.</param>
     /// <param name="request">The registration request.</param>
@@ -1270,11 +1269,12 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// <summary>
     /// Verifies the logout metadata a client registers. A <c>backchannel_logout_uri</c> is an absolute <c>https</c> URI
     /// without a fragment: Back-Channel Logout 1.0 §2.2 allows <c>http</c> only for a confidential client that the OP
-    /// allows it for, and this OP never sends a self-registered client's <c>logout_token</c> in clear; operator-configured
-    /// clients are governed by the setting's own rule. Each <c>post_logout_redirect_uris</c> value is an absolute URI
-    /// without a fragment (RP-Initiated Logout 1.0 §3.1). A <c>frontchannel_logout_uri</c> is an absolute URI without a
-    /// fragment whose scheme, host and port are those of a registered redirect URI (Front-Channel Logout 1.0 §2).
-    /// Returns an <c>invalid_client_metadata</c> error, or <see langword="null"/> when the metadata is acceptable.
+    /// allows it for, and this OP never sends a self-registered client's <c>logout_token</c> in clear;
+    /// operator-configured clients are governed by the setting's own rule. Each <c>post_logout_redirect_uris</c> value
+    /// is an absolute URI without a fragment (RP-Initiated Logout 1.0 §3.1). A <c>frontchannel_logout_uri</c> is an
+    /// absolute URI without a fragment whose scheme, host and port are those of a registered redirect URI
+    /// (Front-Channel Logout 1.0 §2). Returns an <c>invalid_client_metadata</c> error, or <see langword="null"/> when
+    /// the metadata is acceptable.
     /// </summary>
     /// <param name="errorFactory">The <see cref="IOpenIdErrorFactory"/> that creates the error.</param>
     /// <param name="request">The registration request.</param>
@@ -1460,9 +1460,9 @@ internal class DefaultClientRegistrationEndpointHandler(
     }
 
     /// <summary>
-    /// Imports the public keys of the <c>jwks</c> set a registration request carries, under the client-key policy: every
-    /// key is a public key of a supported type with a <c>kid</c> unique within the set and metadata that agrees with the
-    /// key. Returns an <c>invalid_client_metadata</c> error result when the set is refused; otherwise
+    /// Imports the public keys of the <c>jwks</c> set a registration request carries, under the client-key policy:
+    /// every key is a public key of a supported type with a <c>kid</c> unique within the set and metadata that agrees
+    /// with the key. Returns an <c>invalid_client_metadata</c> error result when the set is refused; otherwise
     /// <see langword="null"/> with the imported keys, which are empty when the request carries no <c>jwks</c>.
     /// </summary>
     // See ADR-1161.
@@ -1535,8 +1535,8 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// <summary>
     /// Validates the settings document a registration stores against the registered setting descriptors, returning an
     /// error result when the document cannot be honored — a value outside a setting's domain, such as an unsupported
-    /// grant type or a <c>jwks_uri</c> that is not https — so the registration is refused rather than stored as a client
-    /// that fails every request that loads it; otherwise <see langword="null"/>.
+    /// grant type or a <c>jwks_uri</c> that is not https — so the registration is refused rather than stored as a
+    /// client that fails every request that loads it; otherwise <see langword="null"/>.
     /// </summary>
     // See ADR-1140.
     private IResult? ValidateSettings(
@@ -1575,10 +1575,10 @@ internal class DefaultClientRegistrationEndpointHandler(
     }
 
     /// <summary>
-    /// Projects the submitted metadata and the resolved values into the client's persisted settings document. Every
-    /// key is a registered client setting. The requested <c>scope</c> is not stored: the scopes a client may request
-    /// come from the tenant's resource servers and the client's grants, and the registration response reports those.
-    /// The <c>jwks</c> set is not stored either: its keys are imported as the client's secrets, and the registration
+    /// Projects the submitted metadata and the resolved values into the client's persisted settings document. Every key
+    /// is a registered client setting. The requested <c>scope</c> is not stored: the scopes a client may request come
+    /// from the tenant's resource servers and the client's grants, and the registration response reports those. The
+    /// <c>jwks</c> set is not stored either: its keys are imported as the client's secrets, and the registration
     /// response projects them back.
     /// </summary>
     internal virtual JsonObject BuildSettingsObject(
@@ -1626,8 +1626,8 @@ internal class DefaultClientRegistrationEndpointHandler(
         if (request.TlsClientCertificateBoundAccessTokens is { } bound)
             settings[OpenIdSettingNames.RequireTlsClientCertificateBoundAccessTokens] = bound;
 
-        // The RFC 9449 §5.2 member is the client's requirement. ValidateCoherence refuses it when the tenant permits
-        // no DPoP proof algorithm.
+        // The RFC 9449 §5.2 member is the client's requirement. ValidateCoherence refuses it when the tenant permits no
+        // DPoP proof algorithm.
         if (request.DPoPBoundAccessTokens is { } dpopBound)
             settings[OpenIdSettingNames.RequireDPoPBoundAccessTokens] = dpopBound;
 
@@ -1769,8 +1769,8 @@ internal class DefaultClientRegistrationEndpointHandler(
     /// <summary>
     /// Builds the client information response for a persisted client: the registered metadata reconstructed from its
     /// settings document, and a <c>scope</c> listing the scopes the client may currently request — the scopes of the
-    /// tenant's system resource servers and of the resource servers the client is granted. A requested <c>scope</c>
-    /// is replaced by that set (RFC 7591 §3.2.1), so the response never claims a scope the client cannot obtain.
+    /// tenant's system resource servers and of the resource servers the client is granted. A requested <c>scope</c> is
+    /// replaced by that set (RFC 7591 §3.2.1), so the response never claims a scope the client cannot obtain.
     /// </summary>
     internal virtual async ValueTask<RegisterClientResponse> ToResponseAsync(
         PersistedClient client,
@@ -1796,9 +1796,9 @@ internal class DefaultClientRegistrationEndpointHandler(
     }
 
     /// <summary>
-    /// Reconstructs the registered metadata of a client information response from a persisted client: the metadata
-    /// from its settings document, and the <c>jwks</c> set from the public keys stored for it, which are read without
-    /// a protector.
+    /// Reconstructs the registered metadata of a client information response from a persisted client: the metadata from
+    /// its settings document, and the <c>jwks</c> set from the public keys stored for it, which are read without a
+    /// protector.
     /// </summary>
     internal virtual RegisterClientResponse ToResponse(PersistedClient client)
     {
@@ -1943,8 +1943,8 @@ internal class DefaultClientRegistrationEndpointHandler(
 
     /// <summary>
     /// Projects the public keys stored for a client into the JSON Web Key Set its registration reports, or returns
-    /// <see langword="null"/> when it has none. A secret without readable public key material — the client secret, or
-    /// a private key stored without its public key — is skipped and never deserialized.
+    /// <see langword="null"/> when it has none. A secret without readable public key material — the client secret, or a
+    /// private key stored without its public key — is skipped and never deserialized.
     /// </summary>
     // See ADR-1161 and ADR-1268.
     private JsonElement? ExportPublicKeys(IEnumerable<PersistedSecret> secrets)

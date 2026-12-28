@@ -68,8 +68,8 @@ internal class TenantEnvironmentSettingDescriptorDataSource(
                 OnMerge = SettingMerge.Replace,
             };
 
-            // deletion_protection: whether deleting the tenant is refused while the value is true. Off by default;
-            // the production security profile turns it on. Override (Replace): a child fully replaces the parent value.
+            // deletion_protection: whether deleting the tenant is refused while the value is true. Off by default; the
+            // production security profile turns it on. Override (Replace): a child fully replaces the parent value.
             yield return new SettingDescriptor<bool>
             {
                 Name = OpenIdSettingNames.DeletionProtection,

@@ -6,19 +6,21 @@
 
 ## Context
 
-The OpenID Connect `claims` request parameter ([OIDC Core 5.5](https://openid.net/specs/openid-connect-core-1_0.html#ClaimsParameter))
-lets a client request individual claims, with optional `essential`, `value` and `values` constraints, for the ID Token
-(`claims.id_token`) and the UserInfo endpoint (`claims.userinfo`), additive to the claims a scope implies. The ID Token
-is minted during token issuance, where the authorization request is still in hand. The UserInfo endpoint is reached
-later with only an access token, so honoring `claims.userinfo` needs the requested claims to survive to that call.
+The OpenID Connect `claims` request parameter
+([OIDC Core 5.5](https://openid.net/specs/openid-connect-core-1_0.html#ClaimsParameter)) lets a client request
+individual claims, with optional `essential`, `value` and `values` constraints, for the ID Token (`claims.id_token`) and
+the UserInfo endpoint (`claims.userinfo`), additive to the claims a scope implies. The ID Token is minted during token
+issuance, where the authorization request is still in hand. The UserInfo endpoint is reached later with only an access
+token, so honoring `claims.userinfo` needs the requested claims to survive to that call.
 
 Two authentication-context claims depend on what happened at authentication. `acr` is an opaque string, agreed between
 the OP and the relying party, that names the authentication context class a login satisfied. OpenID Connect Core 1.0 §2
 defers its meaning and its set of values to the deployment; the conventions are the `0` value and the PAPE policy URNs
 such as `http://schemas.openid.net/pape/policies/2007/06/multi-factor`. `amr` (RFC 8176) lists the methods performed,
-and only the authenticating component knows them. `auth_time` is mandatory in the ID token only when a `max_age`
-request is made or `auth_time` is requested as an essential claim; otherwise it is optional. RFC 9068 includes it in the
-access token only when available. The session ([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)) carries
+and only the authenticating component knows them. `auth_time` is mandatory in the ID token only when a `max_age` request
+is made or `auth_time` is requested as an essential claim; otherwise it is optional. RFC 9068 includes it in the access
+token only when available. The session
+([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)) carries
 `auth_time`, `amr` and `idp` on the `SessionGrant`, and the authentication context is recorded beside them.
 
 ## Decision
@@ -28,9 +30,9 @@ authentication happens, and emit `auth_time` when it is known or required.**
 
 - **The parameter.** The `claims` parameter is parsed into `IRequestClaims`, exposed as `IAuthorizationRequest.Claims`
   and persisted with the authorization code. `claims_parameter_supported` applies to tenants and clients, defaults to
-  `true`, merges with `And` (a tenant or client may opt out but cannot enable beyond the server) and is advertised.
-  When it is `false`, `DefaultValidateAuthorizationRequestHandler` refuses a request that carries `claims` as not
-  supported, so the parameter is never accepted and ignored.
+  `true`, merges with `And` (a tenant or client may opt out but cannot enable beyond the server) and is advertised. When
+  it is `false`, `DefaultValidateAuthorizationRequestHandler` refuses a request that carries `claims` as not supported,
+  so the parameter is never accepted and ignored.
 - **ID Token (`claims.id_token`).** `CreateSecurityTokenRequest` carries the request's `IRequestClaims`, and
   `DefaultGetIdTokenSubjectClaimsHandler` adds the requested claims on top of the scope-driven claims.
 - **UserInfo (`claims.userinfo`).** The requested claims are persisted as a `userinfo_claims` grant
@@ -60,8 +62,8 @@ authentication happens, and emit `auth_time` when it is known or required.**
 
 ## Options considered
 
-- **Embed the requested claims in the access token.** Rejected: it bloats a token presented to every resource server
-  and leaks request intent broadly.
+- **Embed the requested claims in the access token.** Rejected: it bloats a token presented to every resource server and
+  leaks request intent broadly.
 - **Reuse the refresh-token grant.** Rejected: a refresh token is issued only with `offline_access`, so it cannot carry
   UserInfo state for every access token.
 - **Hard-code an `acr` level at login.** Rejected: it fabricates a deployment policy that the specification defers to
@@ -98,9 +100,14 @@ authentication happens, and emit `auth_time` when it is known or required.**
   `DefaultValidateSubjectAuthenticationHandler`, `SessionGrant`.
 - Issues: [#49](https://github.com/NCodeGroup/Identity/issues/49),
   [#57](https://github.com/NCodeGroup/Identity/issues/57).
-- Records: [ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) (the UserInfo enricher seam),
+- Records:
+  [ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md)
+  (the UserInfo enricher seam),
   [ADR-1028](1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)
-  (persisted grants), [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md) (the session),
-  [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) (the session's lifetime).
-- Specifications: [OIDC Core 5.5](https://openid.net/specs/openid-connect-core-1_0.html#ClaimsParameter), OpenID
-  Connect Core 1.0 §2 and §5.5.1.1, RFC 8176, RFC 9068.
+  (persisted grants),
+  [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)
+  (the session),
+  [ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md) (the
+  session's lifetime).
+- Specifications: [OIDC Core 5.5](https://openid.net/specs/openid-connect-core-1_0.html#ClaimsParameter), OpenID Connect
+  Core 1.0 §2 and §5.5.1.1, RFC 8176, RFC 9068.

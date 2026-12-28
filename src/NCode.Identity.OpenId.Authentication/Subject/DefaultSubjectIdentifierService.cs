@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Authentication.Subject;
 
 /// <summary>
 /// Provides the default implementation of <see cref="ISubjectIdentifierService"/>. The pairwise projection is a
-/// stateless, deterministic derivation (OpenID Connect Core 1.0 §8.1): the SHA-256 hash of the client's pairwise
-/// sector identifier, the stable principal identifier, the tenant identifier, and an optional secret salt, encoded as
+/// stateless, deterministic derivation (OpenID Connect Core 1.0 §8.1): the SHA-256 hash of the client's pairwise sector
+/// identifier, the stable principal identifier, the tenant identifier, and an optional secret salt, encoded as
 /// Base64Url. Because it is deterministic, the same <c>(sector, principal)</c> pair always yields the same pseudonym
 /// without a persisted mapping.
 /// </summary>

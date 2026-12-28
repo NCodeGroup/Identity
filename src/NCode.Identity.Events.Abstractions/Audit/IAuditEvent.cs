@@ -6,13 +6,13 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// An <see cref="IEvent"/> that carries the security-grade envelope every audit record needs, so a
-/// single audit sink registered for this contract observes every audit event.
+/// An <see cref="IEvent"/> that carries the security-grade envelope every audit record needs, so a single audit sink
+/// registered for this contract observes every audit event.
 /// </summary>
 /// <remarks>
-/// An audit event carries identifiers and metadata, never secret material: no raw tokens, client
-/// secrets, key material, or authorization codes ever appear on an audit event. Use
-/// <see cref="AuditEvent"/> as the base for concrete audit events.
+/// An audit event carries identifiers and metadata, never secret material: no raw tokens, client secrets, key material,
+/// or authorization codes ever appear on an audit event. Use <see cref="AuditEvent"/> as the base for concrete audit
+/// events.
 /// </remarks>
 [PublicAPI]
 public interface IAuditEvent : IEvent
@@ -28,81 +28,75 @@ public interface IAuditEvent : IEvent
     DateTimeOffset EventTime { get; }
 
     /// <summary>
-    /// Gets the stable, dotted name that identifies the audited operation (for example
-    /// <c>token.issued</c>).
+    /// Gets the stable, dotted name that identifies the audited operation (for example <c>token.issued</c>).
     /// </summary>
     string EventName { get; }
 
     /// <summary>
-    /// Gets the category that groups the audited operation (for example
-    /// <see cref="AuditEventCategories.Token"/>). This is an extensible string vocabulary, not a
-    /// closed set.
+    /// Gets the category that groups the audited operation (for example <see cref="AuditEventCategories.Token"/>). This
+    /// is an extensible string vocabulary, not a closed set.
     /// </summary>
     string EventCategory { get; }
 
     /// <summary>
     /// Gets the service or component family that produced the audited event (for example
-    /// <see cref="AuditEventSources.OpenId"/>). This is an extensible string vocabulary, not a closed
-    /// set.
+    /// <see cref="AuditEventSources.OpenId"/>). This is an extensible string vocabulary, not a closed set.
     /// </summary>
     string EventSource { get; }
 
     /// <summary>
     /// Gets the severity of the audited operation, such as <see cref="AuditSeverities.Info"/> or
-    /// <see cref="AuditSeverities.Warning"/>. This is an extensible string vocabulary, not a closed
-    /// set.
+    /// <see cref="AuditSeverities.Warning"/>. This is an extensible string vocabulary, not a closed set.
     /// </summary>
     string Severity { get; }
 
     /// <summary>
-    /// Gets the identifier of the tenant the audited operation belongs to, or <see langword="null"/>
-    /// when not tenant-scoped.
+    /// Gets the identifier of the tenant the audited operation belongs to, or <see langword="null"/> when not
+    /// tenant-scoped.
     /// </summary>
     string? TenantId { get; }
 
     /// <summary>
-    /// Gets the registered environment type of the tenant the audited operation belongs to, such as
-    /// <c>production</c>, or <see langword="null"/> when the operation is not tenant-scoped or the
-    /// environment type is not known. This is a bounded value drawn from the registered environment
-    /// types.
+    /// Gets the registered environment type of the tenant the audited operation belongs to, such as <c>production</c>,
+    /// or <see langword="null"/> when the operation is not tenant-scoped or the environment type is not known. This is
+    /// a bounded value drawn from the registered environment types.
     /// </summary>
     string? TenantEnvironmentType { get; }
 
     /// <summary>
-    /// Gets the identifier of the subject (actor) the audited operation acted on behalf of, or
-    /// <see langword="null"/> when there is no subject.
+    /// Gets the identifier of the subject (actor) the audited operation acted on behalf of, or <see langword="null"/>
+    /// when there is no subject.
     /// </summary>
     string? SubjectId { get; }
 
     /// <summary>
-    /// Gets the identifier of the client involved in the audited operation, or <see langword="null"/>
-    /// when there is no client.
+    /// Gets the identifier of the client involved in the audited operation, or <see langword="null"/> when there is no
+    /// client.
     /// </summary>
     string? ClientId { get; }
 
     /// <summary>
-    /// Gets the caller that performed the audited operation, such as an end user, a client or an
-    /// administrator. This is <see cref="AuditActor.Anonymous"/> when the caller has not been
-    /// identified.
+    /// Gets the caller that performed the audited operation, such as an end user, a client or an administrator. This is
+    /// <see cref="AuditActor.Anonymous"/> when the caller has not been identified.
     /// </summary>
     AuditActor Actor { get; }
 
     /// <summary>
-    /// Gets the context of the request that the audited operation was part of (trace, network and
-    /// endpoint details), captured at publish time, or <see langword="null"/> when the operation was
-    /// not performed in the context of a request.
+    /// Gets the context of the request that the audited operation was part of (trace, network and endpoint details),
+    /// captured at publish time, or <see langword="null"/> when the operation was not performed in the context of a
+    /// request.
     /// </summary>
     AuditRequest? Request { get; }
 
     /// <summary>
-    /// Gets the entities the audited operation acted on. The target comes first, followed by the
-    /// resources that own it. This is empty when the operation acted on no distinct entity.
+    /// Gets the entities the audited operation acted on. The target comes first, followed by the resources that own it.
+    /// This is empty when the operation acted on no distinct entity.
     /// </summary>
     IReadOnlyList<AuditResource> Resources { get; }
 
     /// <summary>
-    /// Gets the machine-readable error that caused the audited operation to fail, or
-    /// <see langword="null"/> when the operation did not fail.
+    /// Gets the machine-readable error that caused the audited operation to fail, or <see langword="null"/> when the
+    /// operation did not fail.
     /// </summary>
     AuditError? Error { get; }
 

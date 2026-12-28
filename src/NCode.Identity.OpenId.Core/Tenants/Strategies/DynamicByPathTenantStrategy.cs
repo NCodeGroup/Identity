@@ -12,8 +12,8 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.Tenants.Strategies;
 
 /// <summary>
-/// Provides a tenant-selection strategy that resolves the tenant dynamically from a route parameter in the
-/// request's path.
+/// Provides a tenant-selection strategy that resolves the tenant dynamically from a route parameter in the request's
+/// path.
 /// </summary>
 internal class DynamicByPathTenantStrategy(
     IStoreManagerFactory storeManagerFactory,
@@ -51,8 +51,8 @@ internal class DynamicByPathTenantStrategy(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The tenant route carries only the tenant parameter, which is validated when the host starts, so binding it
-    /// with the tenant's identifier yields the exact path the tenant is served under (for example <c>/acme</c>).
+    /// The tenant route carries only the tenant parameter, which is validated when the host starts, so binding it with
+    /// the tenant's identifier yields the exact path the tenant is served under (for example <c>/acme</c>).
     /// </remarks>
     protected override string GetTenantRoutePath(string tenantId)
     {

@@ -34,8 +34,8 @@ internal sealed class LogoutTokenTestOptions
     public TimeSpan? IssuedOffset { get; init; }
 
     /// <summary>
-    /// Gets how long after issuance the logout token expires, or <see langword="null"/> for the default lifetime of
-    /// the tests.
+    /// Gets how long after issuance the logout token expires, or <see langword="null"/> for the default lifetime of the
+    /// tests.
     /// </summary>
     public TimeSpan? Lifetime { get; init; }
 

@@ -49,9 +49,9 @@ export type SecretsManagerProps = {
   /** Reads an asymmetric secret's public key; must reject with an {@link ApiError}-shaped error on failure. */
   readonly onExportPublicKey: (secretId: string) => Promise<PublicKeyResource>;
   /**
-   * Rotates a shared secret: adds a replacement and keeps the rotated secret until it expires or is deleted
-   * (ADR-1320); must reject with an {@link ApiError}-shaped error on failure. The rotate action is shown only when
-   * this is supplied.
+   * Rotates a shared secret: adds a replacement and keeps the rotated secret until it expires or is deleted (ADR-1320);
+   * must reject with an {@link ApiError}-shaped error on failure. The rotate action is shown only when this is
+   * supplied.
    */
   readonly onRotate?: (
     secretId: string,
@@ -60,8 +60,8 @@ export type SecretsManagerProps = {
   readonly isRotating?: boolean;
   /**
    * Creates a tenant's signing or encryption key in a remote key provider's key management service, which keeps the
-   * private half; must reject with an {@link ApiError}-shaped error on failure. The custody choice is offered only
-   * when this is supplied (ADR-1476, ADR-1471).
+   * private half; must reject with an {@link ApiError}-shaped error on failure. The custody choice is offered only when
+   * this is supplied (ADR-1476, ADR-1471).
    */
   readonly onCreateRemote?: (body: CreateRemoteSecretRequest) => Promise<SecretResource>;
   /**
@@ -119,11 +119,11 @@ function defaultBindValues(): RemoteSecretBindValues {
 }
 
 /**
- * Container-agnostic secrets surface shared by every secret owner (tenant, client, resource server). It owns only
- * the tab's dialog/form/error state and the one-time reveal (ADR-1050: the create response's material is
- * shown once in {@link RevealSecretDialog} and never re-fetched); the owner-specific RTK Query data and
- * mutations are injected so the same UI serves each owner's nested path. {@link SecretsManagerProps.onCreate}
- * and {@link SecretsManagerProps.onDelete} reject with an {@link ApiError} that is shaped for display.
+ * Container-agnostic secrets surface shared by every secret owner (tenant, client, resource server). It owns only the
+ * tab's dialog/form/error state and the one-time reveal (ADR-1050: the create response's material is shown once in
+ * {@link RevealSecretDialog} and never re-fetched); the owner-specific RTK Query data and mutations are injected so the
+ * same UI serves each owner's nested path. {@link SecretsManagerProps.onCreate} and
+ * {@link SecretsManagerProps.onDelete} reject with an {@link ApiError} that is shaped for display.
  */
 export function SecretsManager({
   ownerLabel,

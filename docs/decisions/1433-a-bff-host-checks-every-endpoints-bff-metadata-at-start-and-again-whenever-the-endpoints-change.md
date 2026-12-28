@@ -18,8 +18,8 @@ More facts make a start-time check worth having:
 - The BFF's cookie boundary holds only with `AddReverseProxy().AddBffTransforms()`. A YARP route mapped without it
   forwards the BFF's cookies to the upstream.
 - A frontend name on an endpoint is a string
-  ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)), so a misspelled name
-  selects no frontend and the endpoint is never reached.
+  ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)), so
+  a misspelled name selects no frontend and the endpoint is never reached.
 - A host that maps YARP routes names its conventions in code, and a route that names a frontend has to be limited to it
   with the same `AsBffRemoteApis()` convention.
 - An opt-in package can require another registration of its host. `AsBffComponents()` without `AddBffBlazorLibrary()`
@@ -59,10 +59,10 @@ the request-time refusals stay the backstop.**
 5. **After start.** The check subscribes to the change token of the endpoint data source and of the frontend catalog. On
    a change, for example a dynamic `IProxyConfigProvider` that loads a new route or a changed `Bff:Frontends`, it checks
    the endpoints again and logs each failure at `Error` as event 19007 (`EventIds.EndpointCheckFailed`). A started host
-   is not stopped by a later change, so the re-check only reports it. The subscription is disposed at `StoppingAsync` and
-   on `Dispose`.
-6. **The backstop.** The request-time refusals stay: the token accessor answers `502` for an unguarded route that names a
-   requirement, and routing answers `404` for an endpoint limited to a frontend that the request does not select. The
+   is not stopped by a later change, so the re-check only reports it. The subscription is disposed at `StoppingAsync`
+   and on `Dispose`.
+6. **The backstop.** The request-time refusals stay: the token accessor answers `502` for an unguarded route that names
+   a requirement, and routing answers `404` for an endpoint limited to a frontend that the request does not select. The
    start-time check moves the failure earlier and does not replace them.
 
 ## Options considered

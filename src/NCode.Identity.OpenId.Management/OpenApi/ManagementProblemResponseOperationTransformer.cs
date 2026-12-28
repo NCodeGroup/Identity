@@ -48,8 +48,8 @@ internal class ManagementProblemResponseOperationTransformer : IOpenApiOperation
         "The request's content type is not JSON.";
 
     /// <summary>
-    /// The sentence appended to the description of a <c>400</c> response of an operation that binds a request body or
-    /// a parameter that can fail to parse.
+    /// The sentence appended to the description of a <c>400</c> response of an operation that binds a request body or a
+    /// parameter that can fail to parse.
     /// </summary>
     internal const string BindingFailureDescription =
         "The request body is not valid JSON for this operation, or a parameter is missing or cannot be parsed.";

@@ -7,10 +7,10 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// Classifies the registered algorithms that the algorithm settings (<c>*_alg_values_supported</c>,
-/// <c>*_enc_values_supported</c>, and the client's <c>*_response_alg</c> / <c>*_response_enc</c> registrations) may name.
-/// The server's advertised defaults and the values those settings accept are both derived from this one classification,
-/// so they cannot drift apart. No setting names a compression algorithm: the server neither compresses what it encrypts
-/// nor accepts a compressed JWT (<c>RFC 8725</c> §3.6).
+/// <c>*_enc_values_supported</c>, and the client's <c>*_response_alg</c> / <c>*_response_enc</c> registrations) may
+/// name. The server's advertised defaults and the values those settings accept are both derived from this one
+/// classification, so they cannot drift apart. No setting names a compression algorithm: the server neither compresses
+/// what it encrypts nor accepts a compressed JWT (<c>RFC 8725</c> §3.6).
 /// </summary>
 internal static class SettingAlgorithms
 {

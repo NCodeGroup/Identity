@@ -19,9 +19,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// Hosts the management console's reference host in-process on a <see cref="TestServer"/>. The console's bundle is a
-/// small page, one script and three icons in a temporary directory, its two key rings are in-memory P-256 keys, and, when a
-/// <see cref="HostApplicationFactory"/> is given, the console reaches that provider's endpoints and its management API
-/// through its test server.
+/// small page, one script and three icons in a temporary directory, its two key rings are in-memory P-256 keys, and,
+/// when a <see cref="HostApplicationFactory"/> is given, the console reaches that provider's endpoints and its
+/// management API through its test server.
 /// </summary>
 public class ManagementConsoleApplicationFactory
     : WebApplicationFactory<ManagementConsoleHostMarker>
@@ -88,7 +88,8 @@ public class ManagementConsoleApplicationFactory
     /// Initializes a new instance of the <see cref="ManagementConsoleApplicationFactory"/> class.
     /// </summary>
     /// <param name="provider">The OpenID provider that the console reaches in-process, or <c>null</c> for none.</param>
-    /// <param name="clientKey">The console's private_key_jwt key, or <c>null</c> to create one that the factory owns.</param>
+    /// <param name="clientKey">The console's private_key_jwt key, or <c>null</c> to create one that the factory
+    /// owns.</param>
     public ManagementConsoleApplicationFactory(
         HostApplicationFactory? provider = null,
         ECDsa? clientKey = null

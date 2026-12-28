@@ -414,8 +414,8 @@ public class DirectoryOutboxPublisherTests : BaseTests, IAsyncLifetime
             .Returns(
                 (TimeSpan _, CancellationToken cancellationToken) =>
                 {
-                    // The wait lasts until the publisher stops, as the real signal's does, so the loop arms no
-                    // second timer before the test stops it.
+                    // The wait lasts until the publisher stops, as the real signal's does, so the loop arms no second
+                    // timer before the test stops it.
                     published.TrySetResult();
                     var wait = Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
                     return new ValueTask(wait);

@@ -9,8 +9,8 @@ using NCode.Identity.Bff.Blazor.Client.Options;
 namespace NCode.Identity.Bff.Blazor.Client;
 
 /// <summary>
-/// Sends the BFF's anti-forgery header on every request to the application's own origin and re-probes the session
-/// when such a request is answered with <c>401</c>. Requests to any other origin pass untouched.
+/// Sends the BFF's anti-forgery header on every request to the application's own origin and re-probes the session when
+/// such a request is answered with <c>401</c>. Requests to any other origin pass untouched.
 /// </summary>
 internal sealed class BffAntiforgeryHeaderHandler(
     NavigationManager navigation,

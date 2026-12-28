@@ -28,7 +28,8 @@ public sealed class OwnerRootKeyUnavailableException : Exception
     /// Initializes a new instance of the <see cref="OwnerRootKeyUnavailableException"/> class.
     /// </summary>
     /// <param name="owner">The owner whose root key is unavailable.</param>
-    /// <param name="innerException">The exception that is the cause of this exception, or <see langword="null"/>.</param>
+    /// <param name="innerException">The exception that is the cause of this exception, or
+    /// <see langword="null"/>.</param>
     public OwnerRootKeyUnavailableException(SecretOwner owner, Exception? innerException)
         : base(
             $"The root key of owner '{owner}' is unavailable: its master keys cannot be unwrapped until the key is restored and validated again.",

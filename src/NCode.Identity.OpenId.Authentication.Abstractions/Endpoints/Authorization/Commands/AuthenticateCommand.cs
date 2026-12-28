@@ -17,7 +17,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the authorization request.</param>
-/// <param name="AuthorizationRequest">The <see cref="IAuthorizationRequest"/> the end-user is being authenticated for.</param>
+/// <param name="AuthorizationRequest">The <see cref="IAuthorizationRequest"/> the end-user is being authenticated
+/// for.</param>
 [PublicAPI]
 public readonly record struct AuthenticateCommand(
     OpenIdContext OpenIdContext,

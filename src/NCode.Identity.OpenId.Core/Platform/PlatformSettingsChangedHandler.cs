@@ -66,8 +66,8 @@ internal sealed class PlatformSettingsChangedHandler(
         catch (Exception exception)
         {
             // The change is committed, so a failed refresh only delays this replica until its next poll. The
-            // announcement still goes out. No caller token reaches the refresh, so every failure, its timeout
-            // included, is logged.
+            // announcement still goes out. No caller token reaches the refresh, so every failure, its timeout included,
+            // is logged.
             Logger.PlatformSettingsChangeRefreshFailed(exception);
         }
     }
@@ -88,9 +88,9 @@ internal sealed class PlatformSettingsChangedHandler(
         }
         catch (Exception exception)
         {
-            // The change is already committed and this replica already applied it, so a failed announcement only
-            // delays the other replicas until their polls. No caller token reaches the announcement, so every failure,
-            // its timeout included, is logged.
+            // The change is already committed and this replica already applied it, so a failed announcement only delays
+            // the other replicas until their polls. No caller token reaches the announcement, so every failure, its
+            // timeout included, is logged.
             Logger.PlatformSettingsChangeNotificationFailed(exception);
         }
     }

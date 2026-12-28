@@ -228,9 +228,9 @@ internal sealed class DirectoryOutboxPublisher(
     {
         var stored = await Directory.PublishAsync(document, cancellationToken);
 
-        // A higher stored revision means the directory holds a document newer than the local source, as after a
-        // restore of the database, so the current local document is enqueued above it and sent in the next drain.
-        // The enqueue comes before the acknowledgement, so a failure leaves the pending row in place.
+        // A higher stored revision means the directory holds a document newer than the local source, as after a restore
+        // of the database, so the current local document is enqueued above it and sent in the next drain. The enqueue
+        // comes before the acknowledgement, so a failure leaves the pending row in place.
         if (stored > document.Revision)
         {
             var atRevision = stored + 1;

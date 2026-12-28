@@ -17,7 +17,8 @@ internal class DefaultSettingCollection : ISettingCollection
     /// <summary>
     /// Initializes a new instance of the <see cref="DefaultSettingCollection"/> class that is empty.
     /// </summary>
-    /// <param name="settingDescriptorCollectionProvider">The <see cref="ISettingDescriptorCollectionProvider"/> instance.</param>
+    /// <param name="settingDescriptorCollectionProvider">The <see cref="ISettingDescriptorCollectionProvider"/>
+    /// instance.</param>
     public DefaultSettingCollection(
         ISettingDescriptorCollectionProvider settingDescriptorCollectionProvider
     )
@@ -29,8 +30,10 @@ internal class DefaultSettingCollection : ISettingCollection
     /// <summary>
     /// Initializes a new instance of the <see cref="DefaultSettingCollection"/> class with the specified settings.
     /// </summary>
-    /// <param name="settingDescriptorCollectionProvider">The <see cref="ISettingDescriptorCollectionProvider"/> instance.</param>
-    /// <param name="settings">The collection of <see cref="Setting"/> instances to initialize the collection with.</param>
+    /// <param name="settingDescriptorCollectionProvider">The <see cref="ISettingDescriptorCollectionProvider"/>
+    /// instance.</param>
+    /// <param name="settings">The collection of <see cref="Setting"/> instances to initialize the collection
+    /// with.</param>
     public DefaultSettingCollection(
         ISettingDescriptorCollectionProvider settingDescriptorCollectionProvider,
         IEnumerable<Setting> settings

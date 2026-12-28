@@ -615,8 +615,8 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
             Endpoint = "https://example.com/audit",
         };
 
-        // Strict mocks: no store setup and no guard removal, so counting or releasing a guard that
-        // another create holds would fail the test.
+        // Strict mocks: no store setup and no guard removal, so counting or releasing a guard that another create holds
+        // would fail the test.
         var httpContext = CreateHttpContext();
         var result = await Handler.CreateAsync(
             httpContext,

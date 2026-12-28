@@ -66,8 +66,8 @@ public static class GuardedHttpLoggingRegistration
             >();
             serviceCollection.AddOptions<HttpLoggingOptions>().ValidateOnStart();
 
-            // The hosting layer's request lines carry the query string, and HTTP logging's records take their place.
-            // A rule scoped to a provider outranks one that is not, so the cap is added for each provider that has a
+            // The hosting layer's request lines carry the query string, and HTTP logging's records take their place. A
+            // rule scoped to a provider outranks one that is not, so the cap is added for each provider that has a
             // rule, and as a post-configuration it follows every configuration section and every filter.
             var loggerFilterBuilder = serviceCollection.AddOptions<LoggerFilterOptions>();
             loggerFilterBuilder.PostConfigure(CapHostingDiagnostics);

@@ -24,9 +24,9 @@ them.
 ## Decision
 
 **A team can sit beneath a parent team: settings and limits cascade through every ancestor, authority flows down the
-chain, disabling a team suspends everything beneath it, quotas and usage roll up, and reconciliation, cache eviction
-and missed-announcement revalidation reach every descendant. A team's subtree is walked depth first, one page of child
-teams per level, and `ITeamStore` has no read of a whole subtree.**
+chain, disabling a team suspends everything beneath it, quotas and usage roll up, and reconciliation, cache eviction and
+missed-announcement revalidation reach every descendant. A team's subtree is walked depth first, one page of child teams
+per level, and `ITeamStore` has no read of a whole subtree.**
 
 ### The tree
 
@@ -39,8 +39,8 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
    closure table is needed. `PersistedTeam` exposes `ParentTeamId`, set at creation, and `AncestorTeamIds`, top-level
    first.
 3. **Depth is bounded.** A top-level team is at depth 1. `TeamPaths.MaxDepth = 8` is the store's hard bound. The
-   platform-scoped setting `max_team_depth` (an integer between 1 and 8, unset meaning 8, not discoverable, not a
-   limit) bounds the depth a team is created at, and a creation past it answers `409`.
+   platform-scoped setting `max_team_depth` (an integer between 1 and 8, unset meaning 8, not discoverable, not a limit)
+   bounds the depth a team is created at, and a creation past it answers `409`.
 
 ### Settings and limits
 
@@ -55,8 +55,8 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
    node above a child team's settings document is its parent team's node, and every limit merges with a meet, so a
    parent's limit caps every team and tenant beneath it. `max_teams` (a team-scoped limit, an integer of at least 0, not
    discoverable) bounds the teams beneath a team at every level. `max_tenants` bounds the tenants of a team and of every
-   team beneath it. A creation is refused when any team on the lineage is full; the check runs before the insert, so
-   two racing creations may overshoot by one. Top-level team creation is platform authority and is not bounded by
+   team beneath it. A creation is refused when any team on the lineage is full; the check runs before the insert, so two
+   racing creations may overshoot by one. Top-level team creation is platform authority and is not bounded by
    `max_teams`.
 
 ### Authority and lifecycle
@@ -64,11 +64,11 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
 6. **Authority flows down the chain.** A role at a team reaches every team and tenant beneath it. Creating a child team
    is `Operations.Create` at the parent team, and listing its child teams is `Operations.List` at the team. A team's
    lifecycle (create, disable, restore, delete) is authority at the node above it. `TenantAdmin`
-   ([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)) never reaches a team, because
-   the chain of a team node holds team nodes and the platform, never a tenant node. Every team route authorizes at the
-   node it names before it reads
-   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)), and then
-   authorizes a disable, a restore or a delete at the node above against the stored parent.
+   ([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md))
+   never reaches a team, because the chain of a team node holds team nodes and the platform, never a tenant node. Every
+   team route authorizes at the node it names before it reads
+   ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)),
+   and then authorizes a disable, a restore or a delete at the node above against the stored parent.
 7. **A disabled team suspends everything beneath it.** `OpenIdTeam.IsDisabled` is true when the team or any ancestor is
    disabled, so every tenant beneath answers `404`, and the ended-session sweep and the key rollover skip them. A team
    with tenants or child teams cannot be deleted (`409`).
@@ -99,12 +99,11 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
 12. **The store has no read of a whole subtree.** `ITeamStore` serves the tree through `GetChildPageAsync`,
     `GetLineageAsync` and `CountDescendantsAsync`; `GetChildPageAsync` is one untracked query.
 13. **Callers keep little state.** `TeamSettingsReconciliationService` remembers only the requested teams it reconciled
-    and declines a requested team's subtree that another walk reaches, so each team is reconciled once per pass.
-    Each team beneath is reconciled under its own lease and fingerprint. A team that does not settle is retried with
-    its own subtree, and a walk that fails leaves the team it started from unsettled, so the retry walks its subtree
-    again.
-    `DefaultTeamClientCoherenceChecker` holds only the settings on the path to the visited team and declines the
-    subtree of a team whose document cannot be honored.
+    and declines a requested team's subtree that another walk reaches, so each team is reconciled once per pass. Each
+    team beneath is reconciled under its own lease and fingerprint. A team that does not settle is retried with its own
+    subtree, and a walk that fails leaves the team it started from unsettled, so the retry walks its subtree again.
+    `DefaultTeamClientCoherenceChecker` holds only the settings on the path to the visited team and declines the subtree
+    of a team whose document cannot be honored.
 
 ### The API
 
@@ -123,8 +122,8 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
 - **Unbounded depth.** Every walk of the lineage is bounded by `TeamPaths.MaxDepth`. Rejected.
 - **One list of the whole subtree.** Simple, but its memory and result size grow with the number of teams beneath the
   team. Rejected.
-- **Breadth-first walking.** A level's frontier is unbounded, and the coherence check needs each team's parent
-  settings, which a level-wide pass would hold for the whole level. Rejected.
+- **Breadth-first walking.** A level's frontier is unbounded, and the coherence check needs each team's parent settings,
+  which a level-wide pass would hold for the whole level. Rejected.
 - **A keyset over `Path`.** The order of a path column depends on the database collation, so a page boundary could skip
   or repeat a team. Rejected.
 - **A tree of teams with immutable parents, bounded depth, a stored path and a paged depth-first walk.** Chosen.
@@ -132,8 +131,8 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
 ## Consequences
 
 - A customer's policy, administrators, quota and usage live at one team, and each product's at a team beneath it.
-- A subtree's teams and tenants are counted, and its usage listed, with one prefix match on the stored path. The path
-  is built once, so no query follows parent links.
+- A subtree's teams and tenants are counted, and its usage listed, with one prefix match on the stored path. The path is
+  built once, so no query follows parent links.
 - A change to a team's settings, a disable or an eviction fans out to every team and tenant beneath it, bounded by the
   depth limit.
 - A walk costs one child-page read per team walked, and its memory is bounded by the depth times the page size.
@@ -147,17 +146,17 @@ teams per level, and `ITeamStore` has no read of a whole subtree.**
 
 - [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — tenant usage is a
   daily ledger that replicas add to
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the
-  platform is the deployment root and a team groups a customer's tenants
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the platform is the deployment root and a team groups a customer's tenants
 - [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) —
   settings are reconciled per team
 - [ADR-1416](1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md) — a
   replica that may have missed a team announcement evicts only the teams whose row changed
-- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — a tenant administrator is a
-  role assignment at the tenant's node
+- [ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md) — a
+  tenant administrator is a role assignment at the tenant's node
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — a
   limit is set by the authority above the scope whose document carries it
-- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md) — a management
-  route authorizes the caller at the node it names before it reads
+- [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)
+  — a management route authorizes the caller at the node it names before it reads
 - [ADR-1425](1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md) — a team
   promotes one tenant's configuration to another and environment-bound values stay

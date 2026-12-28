@@ -15,12 +15,15 @@ namespace NCode.Identity.OpenId.Teams;
 public interface IOpenIdTeamCache
 {
     /// <summary>
-    /// Attempts to get an <see cref="OpenIdTeam"/> instance from the cache using the specified <paramref name="teamId"/>.
+    /// Attempts to get an <see cref="OpenIdTeam"/> instance from the cache using the specified
+    /// <paramref name="teamId"/>.
     /// </summary>
     /// <param name="teamId">The identifier of the team to get from the cache.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="OpenIdTeam"/> instance.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="OpenIdTeam"/> instance.</returns>
     ValueTask<AsyncSharedReferenceLease<OpenIdTeam>> TryGetAsync(
         string teamId,
         IPropertyBag propertyBag,
@@ -32,7 +35,8 @@ public interface IOpenIdTeamCache
     /// </summary>
     /// <param name="teamId">The identifier of the team to set in the cache.</param>
     /// <param name="team">The <see cref="OpenIdTeam"/> instance to set in the cache.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask SetAsync(
@@ -48,7 +52,8 @@ public interface IOpenIdTeamCache
     /// them materializes it again from the store. A lease already handed out stays usable until its holder releases it.
     /// </summary>
     /// <param name="teamId">The identifier of the team to remove from the cache.</param>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask RemoveAsync(
@@ -58,10 +63,11 @@ public interface IOpenIdTeamCache
     );
 
     /// <summary>
-    /// Removes every cached <see cref="OpenIdTeam"/> instance, so the next request for any team materializes it
-    /// again from the store. A lease already handed out stays usable until its holder releases it.
+    /// Removes every cached <see cref="OpenIdTeam"/> instance, so the next request for any team materializes it again
+    /// from the store. A lease already handed out stays usable until its holder releases it.
     /// </summary>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask ClearAsync(IPropertyBag propertyBag, CancellationToken cancellationToken);
@@ -69,9 +75,11 @@ public interface IOpenIdTeamCache
     /// <summary>
     /// Gets the revision of every cached team and the revision of every team above it that it was materialized over.
     /// </summary>
-    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined information about the current instance or operation.</param>
+    /// <param name="propertyBag">The <see cref="IPropertyBag"/> instance that can provide additional user-defined
+    /// information about the current instance or operation.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="TeamRevision"/> of each cached team.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="TeamRevision"/> of each cached team.</returns>
     ValueTask<IReadOnlyCollection<TeamRevision>> GetRevisionsAsync(
         IPropertyBag propertyBag,
         CancellationToken cancellationToken

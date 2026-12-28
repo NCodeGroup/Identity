@@ -38,8 +38,8 @@ public sealed class FrontendBrandingOptions
     public string? Mode { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether any branding token has been set, so an all-empty section is omitted
-    /// from the published document.
+    /// Gets a value indicating whether any branding token has been set, so an all-empty section is omitted from the
+    /// published document.
     /// </summary>
     public bool IsEmpty =>
         string.IsNullOrWhiteSpace(DisplayName)

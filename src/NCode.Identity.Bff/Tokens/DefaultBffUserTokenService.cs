@@ -403,8 +403,8 @@ internal class DefaultBffUserTokenService(
         TokenResult result;
         try
         {
-            // The lease is won: a caller that aborts now must not lose the rotated refresh token, so nothing
-            // but the client's request timeout ends the request or the write-back. See ADR-1291.
+            // The lease is won: a caller that aborts now must not lose the rotated refresh token, so nothing but the
+            // client's request timeout ends the request or the write-back. See ADR-1291.
             result = await TokenClient.RequestTokenAsync(
                 frontend.Registration,
                 refreshRequest,

@@ -31,8 +31,8 @@ The decryption keys are the client's own private keys, which the client holds in
 ## Decision
 
 **The protocol client validates every JWT the provider issues through one core, under the signature, key management and
-content encryption algorithms the client registered, and decrypts with the asymmetric keys of the client's key ring. When
-the client registered encryption, every token must be encrypted.**
+content encryption algorithms the client registered, and decrypts with the asymmetric keys of the client's key ring.
+When the client registered encryption, every token must be encrypted.**
 
 1. **One validator, one profile per kind.** The internal `ProviderJwtValidator` validates every provider-issued JWT
    against an internal `ProviderJwtProfile`. The profile (`ForIdToken`, `ForLogoutToken`, `ForUserInfo`) names the
@@ -56,8 +56,8 @@ the client registered encryption, every token must be encrypted.**
    empty content encryption list means `A128CBC-HS256`, the registration default (OpenID Connect Dynamic Client
    Registration §2, as the NCode OP does). A content encryption list without a key management list throws
    `InvalidOperationException`, a configuration error
-   ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)). The UserInfo
-   counterparts follow the same rules.
+   ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)).
+   The UserInfo counterparts follow the same rules.
 5. **Only asymmetric key management is permitted.** The internal `ClientDecryptionPolicy` permits the registered key
    management algorithms whose key type is `AsymmetricSecretKey` (RSA-OAEP\*, ECDH-ES\*): never `RSA1_5` (RFC 8725
    §3.2), never `dir`, AES key wrap or PBES2, because the OP encrypts only to a public key the client published. It
@@ -69,9 +69,9 @@ the client registered encryption, every token must be encrypted.**
    one is a downgrade.
 7. **The decryption keys are the key ring's asymmetric keys.** They are the `AsymmetricSecretKey`s of
    `registration.KeyRing`
-   ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)), passed to the JWT
-   validator with `UseDecryptionKeys`. A decryption key carries `use` `enc`. A client that registered encryption but has
-   no key ring throws `InvalidOperationException`.
+   ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)),
+   passed to the JWT validator with `UseDecryptionKeys`. A decryption key carries `use` `enc`. A client that registered
+   encryption but has no key ring throws `InvalidOperationException`.
 8. **A replicated claim must be the payload's.** The core adds NCode.Jose's `ValidateReplicatedClaims()` to the
    requirements of every profile: when the JWE header replicates `iss`, `sub` or `aud` (RFC 7519 §5.3, OpenID Connect
    Back-Channel Logout 1.0 §2.4), it must be identical to the payload's claim of the same name, or the token fails with
@@ -132,14 +132,14 @@ the client registered encryption, every token must be encrypted.**
 - [ADR-1123](1123-a-numericdate-and-a-whole-number-a-remote-party-sends-are-read-strictly-through-shared-readers.md) and
   [NCodeGroup/Jose ADR-1563](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1563-a-numericdate-and-a-whole-number-a-remote-party-sends-are-read-strictly-through-the-readers-of-ncode-jose-json.md)
   — the validators read `auth_time` and the logout `exp` through the strict NumericDate readers
-- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md) —
-  JWTs are validated only through `IJwtValidator` under explicit algorithm and key policy
-- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the client's named
-  key rings
+- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)
+  — JWTs are validated only through `IJwtValidator` under explicit algorithm and key policy
+- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) —
+  the client's named key rings
 - [ADR-1273](1273-the-protocol-client-validates-id-tokens-and-their-token-hashes-under-openid-connect-core.md) — the
   ID-token claim checks
-- [ADR-1274](1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md) — the
-  logout-token claim checks
+- [ADR-1274](1274-the-protocol-client-validates-logout-tokens-and-records-each-only-after-the-client-handles-it.md) —
+  the logout-token claim checks
 - [ADR-1278](1278-token-validation-failures-carry-a-machine-readable-code-set-where-the-failure-is-detected.md) — the
   failure codes
 - [ADR-1301](1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md) —

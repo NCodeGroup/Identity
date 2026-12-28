@@ -21,7 +21,8 @@ public static class ClientIdRules
     /// unreserved character of RFC 3986 section 2.3 (<c>A-Z a-z 0-9 - . _ ~</c>).
     /// </summary>
     /// <param name="clientId">The value to check.</param>
-    /// <returns><see langword="true"/> when the value is a valid <c>client_id</c>; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value is a valid <c>client_id</c>; otherwise,
+    /// <see langword="false"/>.</returns>
     public static bool IsValid([NotNullWhen(true)] string? clientId)
     {
         if (clientId is null || clientId.Length is 0 or > MaxLength)

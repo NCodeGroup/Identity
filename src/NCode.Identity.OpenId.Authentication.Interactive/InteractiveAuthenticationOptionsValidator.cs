@@ -7,11 +7,11 @@ using NCode.Identity.OpenId.Locales;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// Checks when the host starts that every registered UI locale is an <see cref="InteractiveLocale"/>, since the
-/// surface renders every locale the catalog can select: a locale registered without the surface's messages stops
-/// the host with an error naming its tag, never serves a page in the wrong language, and never waits for the first
-/// request to be found. The check runs as a validation of <see cref="InteractiveAuthenticationOptions"/>, which the
-/// surface's registration validates on start.
+/// Checks when the host starts that every registered UI locale is an <see cref="InteractiveLocale"/>, since the surface
+/// renders every locale the catalog can select: a locale registered without the surface's messages stops the host with
+/// an error naming its tag, never serves a page in the wrong language, and never waits for the first request to be
+/// found. The check runs as a validation of <see cref="InteractiveAuthenticationOptions"/>, which the surface's
+/// registration validates on start.
 /// </summary>
 // See ADR-1402.
 internal sealed class InteractiveAuthenticationOptionsValidator(IUiLocaleCatalog uiLocaleCatalog)

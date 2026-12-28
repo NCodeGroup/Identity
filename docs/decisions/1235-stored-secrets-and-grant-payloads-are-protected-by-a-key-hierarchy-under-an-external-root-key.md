@@ -12,10 +12,10 @@ keys, client secrets and resource-server keys. ASP.NET Core Data Protection keep
 every persisted grant (authorization codes, refresh tokens, sessions, device, CIBA and pushed authorization requests,
 DCR tokens and continue envelopes) keeps a payload that carries issued tokens, personal data and request parameters.
 Protecting all of it with a key ring that sits beside it only moves the problem: whoever holds a database dump or backup
-holds the keys. A certificate-wrapped key ring puts one long-lived, hand-rotated secret outside the database, gives every
-tenant the same keys, and relies on an API that Microsoft documents as not primarily intended for indefinite
-persistence. The project template decides that the Data Protection key ring is encrypted at rest under a master key whose
-root is outside the store
+holds the keys. A certificate-wrapped key ring puts one long-lived, hand-rotated secret outside the database, gives
+every tenant the same keys, and relies on an API that Microsoft documents as not primarily intended for indefinite
+persistence. The project template decides that the Data Protection key ring is encrypted at rest under a master key
+whose root is outside the store
 ([project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md));
 this record decides what that hierarchy is, and that it covers grant payloads as well as secrets.
 
@@ -30,16 +30,15 @@ root lives outside the database.
 
 1. **Root key.** One per deployment, held by the key wrapper that `SecretProtection:RootKeyProvider` names: `ephemeral`,
    `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms` or any wrapper a package registers
-   ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)). No provider is a default, and a
-   host always names one
+   ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)).
+   No provider is a default, and a host always names one
    ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
    The root key only wraps master keys, binding the owner and key id as associated data (the KMS encryption context)
    where the service supports it. Each cell holds its own, in its own region
    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 2. **Master keys.** One 256-bit, versioned key per owner, where the owners are the platform (`SecretOwner.Platform`),
    each team (the `Team` owner type) and each tenant (`SecretOwner.ForTenant`). Clients and resource servers use their
-   tenant's key. The platform's key
-   protects only the Data Protection key ring and the host's own data
+   tenant's key. The platform's key protects only the Data Protection key ring and the host's own data
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
    Each master key is stored wrapped in `MasterKeys`, bound to its owner and version by an HMAC key-check value, and,
    when configured, wrapped a second time under an offline recovery RSA public key. A partial unique index on an owner's
@@ -49,8 +48,8 @@ root lives outside the database.
    `persisted-secret`, `grant-payload` and `data-protection-key-ring`. They are never stored.
 4. **Envelopes.** Each protect call draws a fresh 256-bit data key, encrypts the value with AES-256-GCM, and wraps the
    data key with the purpose key into an `nce1.` envelope. Associated data binds every envelope to its owner, purpose
-   and item id, so a value moved to another row, tenant or purpose does not decrypt. Owner type, owner id and item id are
-   lower-cased with `ToLowerInvariant`, as the stores normalize them; purposes compare ordinally.
+   and item id, so a value moved to another row, tenant or purpose does not decrypt. Owner type, owner id and item id
+   are lower-cased with `ToLowerInvariant`, as the stores normalize them; purposes compare ordinally.
 5. **Unprotected values.** Public material (`spki`, `x509`) and remote references are stored unencrypted
    (`SecretEncodings.IsUnprotected`). Every other encoding, verifiers included, is an envelope.
 6. **Acquisition is asynchronous, cryptography synchronous.** `ISecretProtectorProvider.GetProtectorAsync` loads or
@@ -64,18 +63,18 @@ root lives outside the database.
    payload copied to another grant row does not decrypt. It layers over `IPersistedPayloadSerializer`, which keeps the
    schema versioning
    ([ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md));
-   the protector encrypts the versioned document. `PersistedGrant.ProtectedPayload` and `GrantEntity` hold the
-   envelope, and both readers of grant payloads, `DefaultPersistedGrantService` and
-   `DefaultSessionService.GetSessionsAsync`, go through the protector.
+   the protector encrypts the versioned document. `PersistedGrant.ProtectedPayload` and `GrantEntity` hold the envelope,
+   and both readers of grant payloads, `DefaultPersistedGrantService` and `DefaultSessionService.GetSessionsAsync`, go
+   through the protector.
 8. **Unreadable means absent.** A payload that fails to unprotect (a `CryptographicException` from `GetProtectorAsync`
    or `Unprotect`) makes the grant absent (`null`, `false` or skipped) and logs the Warning event
    `GrantPayloadUnreadable`. This fails closed: an altered or foreign row never authorizes anything.
    `ConsumeOnceOrDefault` checks the payload before it marks a grant consumed.
 9. **A deployment** refuses the `ephemeral` provider, an inline local key under any provider (an unused root key in
-   configuration is still a leaked key), and a missing decision about recovery, reporting them together with every
-   other deployment-safety finding.
-10. **Deletion.** Deleting a tenant deletes its master keys, so its secrets and grant payloads are unreadable in the live
-    database. A backup that holds the wrapped master key stays readable until it expires.
+   configuration is still a leaked key), and a missing decision about recovery, reporting them together with every other
+   deployment-safety finding.
+10. **Deletion.** Deleting a tenant deletes its master keys, so its secrets and grant payloads are unreadable in the
+    live database. A backup that holds the wrapped master key stays readable until it expires.
 11. **Buffers** follow
     [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md):
     producers write into caller-supplied writers or spans with a sizing method beside them, transient buffers are
@@ -92,12 +91,12 @@ root lives outside the database.
     have missed a notification evicts every owner's, and a load that an eviction overtakes is not cached. Evicting does
     not zero a key, because a protector handed out earlier may still be using it. Entries reload after `RefreshInterval`
     ([ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
-14. **The nearest root key wraps.** `ISecretOwnerParentResolver` gives an owner's parents, and
-    `DefaultMasterKeyManager` wraps an owner's master keys under the nearest root key: the owner's own, then the nearest
-    ancestor's (a tenant's ancestors are its team chain), then the platform's. A team's root key is one per region and is held as an owner root key
-    ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). A host that supplies its own
-    resolver registers it after `AddIdentityServer()`, and the registration of the team chain wins over the library's
-    default in either order.
+14. **The nearest root key wraps.** `ISecretOwnerParentResolver` gives an owner's parents, and `DefaultMasterKeyManager`
+    wraps an owner's master keys under the nearest root key: the owner's own, then the nearest ancestor's (a tenant's
+    ancestors are its team chain), then the platform's. A team's root key is one per region and is held as an owner root
+    key ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). A host that supplies its
+    own resolver registers it after `AddIdentityServer()`, and the registration of the team chain wins over the
+    library's default in either order.
 15. **A KMS key stays in the cell's cloud regions.** `Cell:CloudRegions` lists the cloud regions a cell may use. The AWS
     KMS adapter refuses a key ARN whose region is not listed, and the Google Cloud KMS adapter refuses a crypto key
     location that is not listed. The server's `AddConfiguration` names `Cell:CloudRegions` as the
@@ -135,10 +134,10 @@ root lives outside the database.
 
 ## Consequences
 
-- A database dump or backup exposes no secret and no grant payload without the root key, and key management service audit
-  logs record every unwrap.
-- The vendor choice shrinks to keyless authentication, region, deletion protection and cost. AWS web identity
-  federation needs a publicly discoverable service-account issuer; a cluster without one uses the `local` provider.
+- A database dump or backup exposes no secret and no grant payload without the root key, and key management service
+  audit logs record every unwrap.
+- The vendor choice shrinks to keyless authentication, region, deletion protection and cost. AWS web identity federation
+  needs a publicly discoverable service-account issuer; a cluster without one uses the `local` provider.
 - The Helm chart mounts AWS web identity credentials only in a pod that selects `aws-kms`, and refuses a malformed key
   ARN before the release renders.
 - Losing the root key without a recovery key loses every stored secret and grant payload; Production makes operators
@@ -149,18 +148,19 @@ root lives outside the database.
 - A grant whose master key was lost or replaced reads as absent and logs a warning rather than failing the request.
 - A team's root key covers the master keys of every tenant of the team that holds no root key of its own, and a KMS key
   outside the cell's cloud regions is refused.
-- Tests cover the envelope binding to owner, purpose and item id, the case-insensitive binding, the partial unique index,
-  unreadable-payload handling and the deployment-safety findings.
+- Tests cover the envelope binding to owner, purpose and item id, the case-insensitive binding, the partial unique
+  index, unreadable-payload handling and the deployment-safety findings.
 
 ## References
 
-- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — open vocabularies (root key providers, owner
-  types, purposes).
+- [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md) — open vocabularies (root key providers, owner types,
+  purposes).
 - [ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md) — persisted
   tenant keys.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) — no long-lived
   credentials; recoverable, off-vendor backups.
-- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md) — the root key providers.
+- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md) — the
+  root key providers.
 - [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md):
   Grant payloads have one versioned serializer, and a stored record missing written members fails closed — the versioned
   payload document.

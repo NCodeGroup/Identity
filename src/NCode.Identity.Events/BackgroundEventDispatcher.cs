@@ -6,8 +6,8 @@ using Microsoft.Extensions.Hosting;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Drains the <see cref="DefaultBackgroundEventQueue"/> and delivers each event to the handlers that
-/// opted into background delivery, each in its own scope, using the application-lifetime token.
+/// Drains the <see cref="DefaultBackgroundEventQueue"/> and delivers each event to the handlers that opted into
+/// background delivery, each in its own scope, using the application-lifetime token.
 /// </summary>
 internal sealed class BackgroundEventDispatcher(
     DefaultBackgroundEventQueue queue,

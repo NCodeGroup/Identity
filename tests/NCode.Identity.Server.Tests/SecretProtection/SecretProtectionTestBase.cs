@@ -41,13 +41,14 @@ public abstract class SecretProtectionTestBase : BaseTests, IAsyncLifetime
     /// <summary>
     /// Builds a service provider with the real secret services whose master key store holds no key for the owner.
     /// </summary>
-    /// <param name="owner">The owner whose first master key the ring creates when its protector is first requested.</param>
+    /// <param name="owner">The owner whose first master key the ring creates when its protector is first
+    /// requested.</param>
     /// <returns>The service provider, which is disposed with the test.</returns>
     protected ServiceProvider CreateSecretServices(SecretOwner owner)
     {
-        // The members that take a span (ImportSharedSecretVerifier, Unprotect) cannot be set up on a Moq mock, so a test
-        // of code that calls them uses the real services, built through the public registration. Only the master key
-        // store, which would otherwise be the database, is a strict mock that expects the ring to create the first
+        // The members that take a span (ImportSharedSecretVerifier, Unprotect) cannot be set up on a Moq mock, so a
+        // test of code that calls them uses the real services, built through the public registration. Only the master
+        // key store, which would otherwise be the database, is a strict mock that expects the ring to create the first
         // master key of the owner and to save it.
         var store = CreateStrictMock<IMasterKeyStore>();
         store

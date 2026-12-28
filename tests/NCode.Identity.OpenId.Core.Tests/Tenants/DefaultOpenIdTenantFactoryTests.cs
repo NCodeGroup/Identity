@@ -498,8 +498,8 @@ public sealed class DefaultOpenIdTenantFactoryTests
             .ReturnsAsync(CreatePersistedTenant("https://op.example/acme"))
             .Verifiable();
 
-        // The tenant is enabled and its team is disabled; the strict collaborators have no other setup, so serving
-        // the tenant any further would fail the test too.
+        // The tenant is enabled and its team is disabled; the strict collaborators have no other setup, so serving the
+        // tenant any further would fail the test too.
         var teamProvider = CreateTeamProvider(mocks, isDisabled: true);
 
         var factory = CreateFactory(

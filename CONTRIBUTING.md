@@ -29,15 +29,15 @@ Elsewhere, install all of this list.
 - Git hooks: run `git config core.hooksPath .githooks` once after cloning to enable the repo-versioned
   `.githooks/pre-push` hook, which refuses a push to the default branch when the Landing section of `AGENTS.md` says
   `protect: hook`.
-- Windows: run `git config --global core.longpaths true` once. A plan's worktree under
-  `.claude/worktrees/` adds enough depth that some paths pass Windows' 260-character limit, and without it
-  `git worktree remove` fails with "Filename too long" and leaves the folder behind.
+- Windows: run `git config --global core.longpaths true` once. A plan's worktree under `.claude/worktrees/` adds enough
+  depth that some paths pass Windows' 260-character limit, and without it `git worktree remove` fails with "Filename too
+  long" and leaves the folder behind.
 - Node.js, the release `.node-version` names, on `PATH`: the `brand kit` stage of `./build/dod.ps1` runs
   `brand/vendor-brand.mjs` with it, and its `markdown` stage runs `.template/check-markdown.mjs`, as CI's
   `Markdown checks` job does. `./.template/Initialize-Nvs.ps1` installs [nvs](https://github.com/jasongin/nvs) on Linux
   and macOS (on Windows it names the winget command), sets it up in the bash and PowerShell profiles and installs that
-  release; `. ./.template/Use-Node.ps1` puts it on `PATH` in the current PowerShell session, as the Landing
-  section's prelude in `AGENTS.md` does before an agent runs the gate.
+  release; `. ./.template/Use-Node.ps1` puts it on `PATH` in the current PowerShell session, as the Landing section's
+  prelude in `AGENTS.md` does before an agent runs the gate.
 - Frontend / full-stack (Aspire F5): `build/frontend-install.ps1` puts the pinned Node on `PATH` through nvs and
   installs the pinned pnpm and the pnpm workspace — see [`frontend/README.md`](frontend/README.md).
 - End-to-end suites only: a running Docker engine for the BFF suite, which starts Keycloak in a container, and pnpm on
@@ -79,11 +79,12 @@ Every gate run clears and rewrites `artifacts/test-results/` (one JUnit report p
 of a full run) and prints a test digest and a per-stage duration table; a full run also writes the merged coverage
 report to `artifacts/coverage/` — open `index.html` to browse it. In CI the same results appear on the run's summary
 page, failed tests and the failing stage are annotated, and coverage is uploaded to Codecov
-([ADR-1143](docs/decisions/1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)). The frontend workspace's equivalent is
-`pnpm run test:report` (in `frontend`), which adds per-package JUnit and coverage output to `pnpm test`.
+([ADR-1143](docs/decisions/1143-ci-presents-test-results-and-hand-written-code-coverage-through-job-summaries-annotations-and-codecov.md)).
+The frontend workspace's equivalent is `pnpm run test:report` (in `frontend`), which adds per-package JUnit and coverage
+output to `pnpm test`.
 
-The Definition of Done gates the .NET tier only. A change under `frontend` also runs that workspace's gates before
-it is pushed — `pnpm check:brand`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` in
+The Definition of Done gates the .NET tier only. A change under `frontend` also runs that workspace's gates before it is
+pushed — `pnpm check:brand`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` in
 `frontend` — the same gates CI's frontend workflow runs. Every text file is LF with a final newline (`.editorconfig`,
 `.gitattributes`), and the format gates read the working tree, not the normalized index: a file an editor or tool wrote
 with CRLF fails Prettier until it is converted.
@@ -94,8 +95,12 @@ point `GITHUB_STEP_SUMMARY` at an empty temporary file, then read that file. The
 nodes tore that file and failed the job
 ([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)).
 
-When adding a project, place it in the solution folder that mirrors its directory — `/src/` for `src/**`, `/hosts/` for `hosts/**`, `/analyzers/` for `analyzers/**`, `/tests/` for `tests/**` and `/benchmarks/` for `benchmarks/**` (e.g. `dotnet sln add src/Foo/Foo.csproj --solution-folder src`)
-— never at the solution root. A published package goes under `src/` and packs; any other project goes under the folder of its role, whose `Directory.Build.props` turns packing off, and the build fails a project whose folder and packing disagree ([ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)).
+When adding a project, place it in the solution folder that mirrors its directory — `/src/` for `src/**`, `/hosts/` for
+`hosts/**`, `/analyzers/` for `analyzers/**`, `/tests/` for `tests/**` and `/benchmarks/` for `benchmarks/**` (e.g.
+`dotnet sln add src/Foo/Foo.csproj --solution-folder src`) — never at the solution root. A published package goes under
+`src/` and packs; any other project goes under the folder of its role, whose `Directory.Build.props` turns packing off,
+and the build fails a project whose folder and packing disagree
+([ADR-1501](docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md)).
 
 ## Benchmarks
 
@@ -165,11 +170,12 @@ marked tool-enforced or review-only. Every rule lives in one of them, once. The 
   descriptors or strategies — and an `enum` only for a provably closed set
   ([ADR-1150](docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
 - No behavior-selecting flag arguments; split into intention-revealing methods instead.
-- **No cross-assembly `InternalsVisibleTo`** in production — packages compose through public contracts; a package
-  grants only its `.Tests` project, `DynamicProxyGenAssembly2` and its `.Benchmarks` project
+- **No cross-assembly `InternalsVisibleTo`** in production — packages compose through public contracts; a package grants
+  only its `.Tests` project, `DynamicProxyGenAssembly2` and its `.Benchmarks` project
   ([project-template ADR-0104](docs/decisions/project-template/0104-no-cross-assembly-internalsvisibleto.md)).
 - One type per file; the single canonical implementation of `IFoo` is `DefaultFoo`
-  ([project-template ADR-0105](docs/decisions/project-template/0105-the-canonical-implementation-is-named-defaultfoo.md)); C# 14 `extension` syntax.
+  ([project-template ADR-0105](docs/decisions/project-template/0105-the-canonical-implementation-is-named-defaultfoo.md));
+  C# 14 `extension` syntax.
 
 ## Making a change
 
@@ -200,10 +206,9 @@ marked tool-enforced or review-only. Every rule lives in one of them, once. The 
    or run the workflows by hand (`workflow_dispatch`).
 
 An agent-assisted change of more than a few steps runs as **plan-and-execute**: Claude Opus plans it into `PLAN.md`,
-Claude Sonnet 5.5 executes one verified step at a time, and Opus re-plans any step that comes back — in VS Code,
-Copilot CLI or Claude Code. The workflow files come from the project template; update them with
-`/plan-template-update`, which plans and runs `./.template/Update-Project.ps1`, never by hand. See
-[AGENTS.md](AGENTS.md#plan-and-execute-workflow) and
+Claude Sonnet 5.5 executes one verified step at a time, and Opus re-plans any step that comes back — in VS Code, Copilot
+CLI or Claude Code. The workflow files come from the project template; update them with `/plan-template-update`, which
+plans and runs `./.template/Update-Project.ps1`, never by hand. See [AGENTS.md](AGENTS.md#plan-and-execute-workflow) and
 [ADR-1170](docs/decisions/1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md).
 
 See [GOVERNANCE.md](GOVERNANCE.md) for ownership, the release lifecycle, and how versions map onto tags.
@@ -226,12 +231,11 @@ the merge queue then runs the full gate and squash-merges it
 
 ## Commit attribution
 
-A commit records the **people** who authored it. **Avoid agent attribution in a commit message** — a
-`Co-authored-by:` trailer naming an agent account (`Copilot`, `copilot-swe-agent[bot]`, Claude's
-`noreply@anthropic.com`, or any other tooling identity), a `Claude-Session:` trailer, or a "Generated with" line: the
-repository host reads such a trailer as authorship and lists the agent in the contributor graph, which can only be
-undone by rewriting published history. Which tools produced a change belongs in the pull request, not in the commit's
-authorship record.
+A commit records the **people** who authored it. **Avoid agent attribution in a commit message** — a `Co-authored-by:`
+trailer naming an agent account (`Copilot`, `copilot-swe-agent[bot]`, Claude's `noreply@anthropic.com`, or any other
+tooling identity), a `Claude-Session:` trailer, or a "Generated with" line: the repository host reads such a trailer as
+authorship and lists the agent in the contributor graph, which can only be undone by rewriting published history. Which
+tools produced a change belongs in the pull request, not in the commit's authorship record.
 
 The editor settings keep the tools from adding it: `attribution` in [`.claude/settings.json`](.claude/settings.json)
 keeps Claude Code's commit and pull request attribution empty, and `git.addAICoAuthor` is `off` in
@@ -259,8 +263,9 @@ it in a comment beside the code, so the next dismissal takes a minute.
 
 ## Package versions — Central Package Management (CPM)
 
-Package **versions live in one place** ([`Directory.Packages.props`](Directory.Packages.props)) and are not repeated
-per project ([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)).
+Package **versions live in one place** ([`Directory.Packages.props`](Directory.Packages.props)) and are not repeated per
+project
+([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from-one-version-json-and-ships-source-linked-symbol-packages.md)).
 
 - A `<PackageVersion Include="X" Version="1.2.3" />` in `Directory.Packages.props` says **which version**.
 - A `<PackageReference Include="X" />` (no `Version`) in a `.csproj` says **which project uses it**. NuGet errors with
@@ -269,7 +274,8 @@ per project ([ADR-1003](docs/decisions/1003-the-family-versions-in-lockstep-from
   [`Directory.Build.props`](Directory.Build.props); provenance/analyzer references sit in
   [`Directory.Build.targets`](Directory.Build.targets), gated on `IsPackable`.
 
-To upgrade a package, change its single `Version` in `Directory.Packages.props` — every consuming project moves together.
+To upgrade a package, change its single `Version` in `Directory.Packages.props` — every consuming project moves
+together.
 
 The Microsoft.Extensions, ASP.NET Core and EF Core packages and the .NET release's System packages stay on the target
 framework's band, at one patch. The build's `RequireRuntimeBand` guard fails a project that resolves one from another
@@ -302,10 +308,10 @@ directories. Dependabot starts with no cache, and a warm local metadata cache ca
 `dependabot.yml` starts an update run for every ecosystem right away, so expect one when you change it.
 
 When an upgrade **cannot land yet** (the upstream ecosystem has not caught up), hold it with an `ignore` rule in
-`dependabot.yml` that explains why, plus an issue for lifting it. That is how TypeScript majors and `@types/node`
-majors are held today
-([ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)). Without the rule,
-every weekly group PR fails on the same package.
+`dependabot.yml` that explains why, plus an issue for lifting it. That is how TypeScript majors and `@types/node` majors
+are held today
+([ADR-1152](docs/decisions/1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md)).
+Without the rule, every weekly group PR fails on the same package.
 
 The frontend has no lockfile-free path: after changing a `package.json`, run `pnpm install` in `frontend` and commit
 `pnpm-lock.yaml`, because CI installs with `--frozen-lockfile`. Frontend versions must be three days old before anyone
@@ -323,8 +329,9 @@ review; a commit cannot. Dependabot's GitHub Actions group updates the SHA and t
 Because these libraries are built for publication, an accidental change to the public API surface would break every
 consumer. The
 [`Microsoft.CodeAnalysis.PublicApiAnalyzers`](https://github.com/dotnet/roslyn-analyzers/blob/main/src/PublicApiAnalyzers/PublicApiAnalyzers.Help.md)
-Roslyn analyzer makes the surface explicit and reviewable via a `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`
-pair per packable project ([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)):
+Roslyn analyzer makes the surface explicit and reviewable via a `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` pair
+per packable project
+([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)):
 
 - Add public API → add its lines to `PublicAPI.Unshipped.txt` (the IDE's _"Add to public API"_ code fix generates them).
 - Remove public API → prefix the removed line with `*REMOVED*` in `PublicAPI.Unshipped.txt`.

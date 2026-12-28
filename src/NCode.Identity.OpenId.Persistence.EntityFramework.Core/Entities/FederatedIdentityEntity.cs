@@ -49,8 +49,8 @@ public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConc
     public required Guid TenantId { get; init; }
 
     /// <summary>
-    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global
-    /// query filter compares a single indexed column without a navigation join.
+    /// Gets the owning tenant's normalized identifier, denormalized onto this entity so the tenant-scoping global query
+    /// filter compares a single indexed column without a navigation join.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -84,8 +84,8 @@ public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConc
     public required string Subject { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="Subject"/> in lowercase so that lookups can be sargable for DBMS engines that
-    /// don't support case-insensitive indices.
+    /// Gets the value of <see cref="Subject"/> in lowercase so that lookups can be sargable for DBMS engines that don't
+    /// support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.SubjectId)]
@@ -101,8 +101,8 @@ public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConc
     public required string? JoinKey { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="JoinKey"/> in lowercase so that lookups can be sargable for DBMS engines that
-    /// don't support case-insensitive indices.
+    /// Gets the value of <see cref="JoinKey"/> in lowercase so that lookups can be sargable for DBMS engines that don't
+    /// support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.JoinKey)]

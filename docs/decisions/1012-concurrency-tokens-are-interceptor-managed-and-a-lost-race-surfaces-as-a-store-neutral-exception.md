@@ -36,8 +36,8 @@ one, which carries its protocol error.
 **A save regenerates the row-level concurrency tokens in one interceptor, a slice column is set only by the operation
 that changes its slice, and a lost race surfaces as a store-neutral `StoreConcurrencyException`.**
 
-1. **The interceptor owns the row-level tokens.** `ConcurrencyTokenSaveChangesInterceptor`, which `OpenIdDbContext` adds,
-   overrides `SavingChanges` and `SavingChangesAsync` with one implementation, so every save, synchronous or
+1. **The interceptor owns the row-level tokens.** `ConcurrencyTokenSaveChangesInterceptor`, which `OpenIdDbContext`
+   adds, overrides `SavingChanges` and `SavingChangesAsync` with one implementation, so every save, synchronous or
    asynchronous, regenerates every string concurrency token. It always assigns a new value on `Modified` or `Deleted`,
    so the row version changes. On `Added` it assigns one only when the token is empty, because a new row cannot conflict
    and a caller may pre-seed it.
@@ -48,8 +48,8 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
 3. **A create returns its token; an update does not.** A create assigns its token up front and returns it on the DTO, so
    a `POST` builds its `201` and `ETag` without a re-read. An update's token is assigned at save, after the store method
    returns, so the DTO cannot carry it: an updating caller re-reads or answers `204`.
-4. **Only the operation that changes a slice sets its column.** `UpdateSettingsAsync` sets `SettingsConcurrencyToken` and
-   the secret operations set `SecretsConcurrencyToken`. The interceptor never touches them, and they are not marked
+4. **Only the operation that changes a slice sets its column.** `UpdateSettingsAsync` sets `SettingsConcurrencyToken`
+   and the secret operations set `SecretsConcurrencyToken`. The interceptor never touches them, and they are not marked
    `[ConcurrencyCheck]`.
 5. **`IStoreManager` owns `SaveChangesAsync`,** so several store operations commit as one unit of work, and
    `BaseStore.GetLocalOrDefault` finds an already-tracked entity before it queries, so a load-then-update flow, such as
@@ -66,8 +66,8 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
    the stored one throws a `StoreConcurrencyException` when they differ: `PlatformStore`, `TeamStore`, `TenantStore`,
    `ClientStore`, `ClientGrantStore`, `GrantStore`, `ResourceServerStore`, `MasterKeyStore`, `OwnerRootKeyStore` and
    `SecretEnvelopeStore`. The management API checks a caller's staleness at the edge with `If-Match`, and answers a lost
-   write `412` ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); the stores' own check is the
-   second line.
+   write `412` ([ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); the stores'
+   own check is the second line.
 9. **`ConsumeOnceOrDefault` answers the loser as a second spend.** It catches `StoreConcurrencyException` around its
    update and save and returns `null`, as it does for a grant that is unknown, expired or already consumed. Every caller
    answers `null` as a second spend, concurrent or sequential, never `500`:
@@ -84,13 +84,13 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
 
 - **Manual tokens without the interceptor.** Rejected: it duplicates the read, compare, assign and copy-to-DTO steps in
   every `AddAsync` and `UpdateAsync`, and a new store must remember them.
-- **The interceptor also manages the slice columns.** Rejected: they are not row-level concurrency tokens and must change
-  per slice, not per mutation. Marking them `[ConcurrencyCheck]` would make EF put every one in the `WHERE` clause and
-  bump them on unrelated edits.
-- **A store calls `SaveChanges` to back-fill the DTO's token.** Rejected: it breaks the unit of work, which `IStoreManager`
-  owns so that several store operations commit together.
-- **Surrogate ids on the DTOs, so a store can re-read by id.** Rejected: the `Local`-first lookup removes the re-read and
-  keeps the DTO and entity boundary intact.
+- **The interceptor also manages the slice columns.** Rejected: they are not row-level concurrency tokens and must
+  change per slice, not per mutation. Marking them `[ConcurrencyCheck]` would make EF put every one in the `WHERE`
+  clause and bump them on unrelated edits.
+- **A store calls `SaveChanges` to back-fill the DTO's token.** Rejected: it breaks the unit of work, which
+  `IStoreManager` owns so that several store operations commit together.
+- **Surrogate ids on the DTOs, so a store can re-read by id.** Rejected: the `Local`-first lookup removes the re-read
+  and keeps the DTO and entity boundary intact.
 - **A conditional `ExecuteUpdateAsync` that spends the grant row.** Rejected: the EF InMemory provider does not support
   it, and it bypasses the interceptor-managed token.
 - **A coordination record of the spend.** Rejected: the grant already has a row, and a second record would have to agree
@@ -106,12 +106,13 @@ that changes its slice, and a lost race surfaces as a store-neutral `StoreConcur
   `[ConcurrencyCheck]` in the `WHERE` clause, so the conflict test runs on SQLite (`GrantStoreConcurrencyTests`).
 - Of two requests that spend one grant at the same moment, one receives the grant and the other receives the error of a
   second spend. No request reaches its client as `500` for it.
-- Callers such as `NCode.Identity.OpenId.Authentication` handle a lost race without a dependency on Entity Framework, and
-  a store built on another technology throws the same type.
+- Callers such as `NCode.Identity.OpenId.Authentication` handle a lost race without a dependency on Entity Framework,
+  and a store built on another technology throws the same type.
 - A caller handles a lost race around a store method or around `IStoreManager.SaveChangesAsync` by catching
   `StoreConcurrencyException`, never Entity Framework's `DbUpdateConcurrencyException`.
 - Refresh-token rotation spends the presented token with its successor in one unit of work
-  ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)), and a revocation retries a lost race
+  ([ADR-1216](1216-a-refresh-token-rotates-unless-it-is-bound-and-rotation-spends-it-with-its-successor-atomically.md)),
+  and a revocation retries a lost race
   ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)).
 
 ## References

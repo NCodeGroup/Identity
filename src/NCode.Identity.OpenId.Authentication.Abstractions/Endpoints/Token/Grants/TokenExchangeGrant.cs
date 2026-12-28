@@ -7,10 +7,9 @@ using NCode.Identity.OpenId.Authentication.Subject;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
 
 /// <summary>
-/// Represents an OAuth 2.0 Token Exchange grant
-/// (<see href="https://datatracker.ietf.org/doc/html/rfc8693">RFC 8693</see>). When
-/// <see cref="ActorAuthentication"/> is present the exchange is a <em>delegation</em> (the issued token carries an
-/// <c>act</c> claim identifying the acting party); otherwise it is an <em>impersonation</em>.
+/// Represents an OAuth 2.0 Token Exchange grant (<see href="https://datatracker.ietf.org/doc/html/rfc8693">RFC
+/// 8693</see>). When <see cref="ActorAuthentication"/> is present the exchange is a <em>delegation</em> (the issued
+/// token carries an <c>act</c> claim identifying the acting party); otherwise it is an <em>impersonation</em>.
 /// </summary>
 [PublicAPI]
 public readonly record struct TokenExchangeGrant

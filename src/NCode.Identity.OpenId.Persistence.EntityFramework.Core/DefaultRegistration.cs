@@ -46,8 +46,8 @@ public static class DefaultRegistration
                 CoreModelContributor
             >();
 
-            // The outbox interceptor runs in every save of the context and does nothing unless the policy says the
-            // cell publishes. TryAdd lets the directory client's policy and notifier win.
+            // The outbox interceptor runs in every save of the context and does nothing unless the policy says the cell
+            // publishes. TryAdd lets the directory client's policy and notifier win.
             serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdSaveChangesInterceptor,
                 ReplicatedDocumentOutboxInterceptor
@@ -58,8 +58,8 @@ public static class DefaultRegistration
                 NoOpDirectoryOutboxNotifier
             >();
 
-            // The team store and the local team directory write and read the root keys of each team row through the
-            // one serializer of the payloads stored at rest. TryAdd keeps a serializer registered first.
+            // The team store and the local team directory write and read the root keys of each team row through the one
+            // serializer of the payloads stored at rest. TryAdd keeps a serializer registered first.
             serviceCollection.AddPersistedPayloadSerializer();
 
             // The audit record store stamps the time it stores each batch. TryAdd keeps a clock registered first.

@@ -61,7 +61,8 @@ internal abstract class PagedProtectedValueSource(
     /// <summary>
     /// Writes a rewrapped value.
     /// </summary>
-    /// <returns><see langword="true"/> when the value was written, or <see langword="false"/> when its row is gone.</returns>
+    /// <returns><see langword="true"/> when the value was written, or <see langword="false"/> when its row is
+    /// gone.</returns>
     protected abstract ValueTask<bool> UpdateAsync(
         IStoreManager storeManager,
         PersistedProtectedValue value,
@@ -160,8 +161,8 @@ internal abstract class PagedProtectedValueSource(
         ProtectorProvider.TryReadMasterKeyId(value.ProtectedValue, out var keyId)
         && masterKeyIds.Contains(keyId);
 
-    // Rewraps the values of one page that name a key, and returns how many were written, how many failed and the
-    // cursor of the next page.
+    // Rewraps the values of one page that name a key, and returns how many were written, how many failed and the cursor
+    // of the next page.
     private async ValueTask<(int Rewrapped, int Failed, string? NextCursor)> RewrapPageAsync(
         SecretOwner owner,
         string tenantId,

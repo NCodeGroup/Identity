@@ -24,7 +24,8 @@ namespace NCode.Identity.AspNetCore.Options;
 public sealed class StrictTransportSecurityOptions
 {
     /// <summary>
-    /// The configuration section (<c>StrictTransportSecurity</c>) bound to <see cref="StrictTransportSecurityOptions"/>.
+    /// The configuration section (<c>StrictTransportSecurity</c>) bound to
+    /// <see cref="StrictTransportSecurityOptions"/>.
     /// </summary>
     public const string DefaultSectionName = "StrictTransportSecurity";
 
@@ -41,8 +42,8 @@ public sealed class StrictTransportSecurityOptions
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(365);
 
     /// <summary>
-    /// Gets or sets a value indicating whether the <c>includeSubDomains</c> directive is sent. Defaults to
-    /// <c>true</c>. Set it to <c>false</c> only when a subdomain of the host is served over plain HTTP.
+    /// Gets or sets a value indicating whether the <c>includeSubDomains</c> directive is sent. Defaults to <c>true</c>.
+    /// Set it to <c>false</c> only when a subdomain of the host is served over plain HTTP.
     /// </summary>
     public bool IncludeSubDomains { get; set; } = true;
 

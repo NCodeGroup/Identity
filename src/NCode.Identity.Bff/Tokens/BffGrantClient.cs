@@ -27,8 +27,8 @@ internal class BffGrantClient(
     private ILogger<BffGrantClient> Logger { get; } = logger;
 
     /// <summary>
-    /// Requests an access token as the frontend's client registration, answering <c>503</c> when the provider cannot
-    /// be reached and <c>502</c> when it refuses the request or answers without an access token.
+    /// Requests an access token as the frontend's client registration, answering <c>503</c> when the provider cannot be
+    /// reached and <c>502</c> when it refuses the request or answers without an access token.
     /// </summary>
     /// <param name="frontend">The frontend whose client registration makes the request.</param>
     /// <param name="request">The token request.</param>

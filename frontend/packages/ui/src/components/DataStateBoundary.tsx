@@ -15,8 +15,8 @@ export type DataStateBoundaryProps = {
 };
 
 /**
- * Stateless wrapper that renders the correct loading / error / empty / content state. Keeping this
- * out of every screen's container keeps presentational components prop-driven and Storybook-friendly.
+ * Stateless wrapper that renders the correct loading / error / empty / content state. Keeping this out of every
+ * screen's container keeps presentational components prop-driven and Storybook-friendly.
  */
 export function DataStateBoundary({
   isLoading,

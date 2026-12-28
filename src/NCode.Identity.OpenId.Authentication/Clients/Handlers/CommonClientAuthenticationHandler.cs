@@ -18,9 +18,9 @@ namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
 
 /// <summary>
 /// Provides a common base for <see cref="IClientAuthenticationHandler"/> implementations. A handler authenticates only
-/// a client registered to use its <see cref="AuthenticationMethod"/> whose ceiling permits it, so the credential a client
-/// presents never authenticates it with a method other than the one it is registered for. Before a handler of a method
-/// that verifies a credential resolves the client or verifies the credential, it asks the
+/// a client registered to use its <see cref="AuthenticationMethod"/> whose ceiling permits it, so the credential a
+/// client presents never authenticates it with a method other than the one it is registered for. Before a handler of a
+/// method that verifies a credential resolves the client or verifies the credential, it asks the
 /// <see cref="IClientAuthenticationAttemptLimiter"/> whether the request's remote address may still try, and every
 /// failure it reports is counted; a handler of a method that verifies none (<see cref="VerifiesCredential"/>) neither
 /// asks nor counts.
@@ -69,8 +69,8 @@ internal abstract class CommonClientAuthenticationHandler(
     public abstract string AuthenticationMethod { get; }
 
     /// <summary>
-    /// Gets whether this handler's method verifies a credential, which the limit of failed client authentications bounds
-    /// the guessing of. The default is <see langword="true"/>. A handler of a method that verifies none, such as
+    /// Gets whether this handler's method verifies a credential, which the limit of failed client authentications
+    /// bounds the guessing of. The default is <see langword="true"/>. A handler of a method that verifies none, such as
     /// <c>none</c>, whose <c>client_id</c> is no secret, is neither refused at the limit nor counted, so an address at
     /// its limit cannot deny the public clients behind it.
     /// </summary>
@@ -105,13 +105,13 @@ internal abstract class CommonClientAuthenticationHandler(
     /// <summary>
     /// Refuses the request when its remote address, or its remote address and <paramref name="clientId"/>, reached the
     /// tenant's limit of failed client authentications: the refusal is audited and answered with
-    /// <c>429 Too Many Requests</c>, <c>temporarily_unavailable</c> and a <c>Retry-After</c> until the window ends, as a
-    /// rate limit answers. A handler calls this before it verifies a credential, so a refused request costs no
+    /// <c>429 Too Many Requests</c>, <c>temporarily_unavailable</c> and a <c>Retry-After</c> until the window ends, as
+    /// a rate limit answers. A handler calls this before it verifies a credential, so a refused request costs no
     /// verification and reveals nothing about the credential; a handler whose method verifies none never refuses.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
-    /// <param name="clientId">Contains the unverified client identifier, or <see langword="null"/> when the request names
-    /// none that can be read.</param>
+    /// <param name="clientId">Contains the unverified client identifier, or <see langword="null"/> when the request
+    /// names none that can be read.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the refusal, or
     /// <see langword="null"/> when the request may authenticate.</returns>
@@ -144,14 +144,14 @@ internal abstract class CommonClientAuthenticationHandler(
     /// <summary>
     /// Resolves the client named by <paramref name="clientId"/>, once the request is not refused at the limit of failed
     /// client authentications, so a refused request costs no lookup. The result contains the client, the refusal, or
-    /// the conclusive <c>invalid_client</c> failure when no enabled client with that identifier belongs to the tenant or
-    /// its stored credentials cannot be read.
+    /// the conclusive <c>invalid_client</c> failure when no enabled client with that identifier belongs to the tenant
+    /// or its stored credentials cannot be read.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="clientId">Contains the client identifier.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="ClientAuthenticationResult"/>
-    /// with the resolved client or the failure.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ClientAuthenticationResult"/> with the resolved client or the failure.</returns>
     protected async ValueTask<ClientAuthenticationResult> ResolveClientAsync(
         OpenIdContext openIdContext,
         string clientId,
@@ -178,8 +178,8 @@ internal abstract class CommonClientAuthenticationHandler(
                         or InvalidOperationException
             )
         {
-            // A stored credential could not be deserialized (for example a secret protected by a master key or root
-            // key that is no longer available); surface it as invalid_client with a diagnostic.
+            // A stored credential could not be deserialized (for example a secret protected by a master key or root key
+            // that is no longer available); surface it as invalid_client with a diagnostic.
             Logger.ClientAuthenticationCredentialDeserializationFailed(clientId, exception);
             return await FailAsync(
                 openIdContext,
@@ -206,8 +206,9 @@ internal abstract class CommonClientAuthenticationHandler(
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="client">The client presenting this handler's credentials.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <c>invalid_client</c>
-    /// failure, or <see langword="null"/> when the client may authenticate with this handler's method.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <c>invalid_client</c> failure, or <see langword="null"/> when the client may authenticate with this handler's
+    /// method.</returns>
     // See ADR-1145.
     protected async ValueTask<ClientAuthenticationResult?> RejectUnlessRegisteredAsync(
         OpenIdContext openIdContext,
@@ -235,15 +236,16 @@ internal abstract class CommonClientAuthenticationHandler(
     }
 
     /// <summary>
-    /// Rejects the <paramref name="client"/> unless its <c>token_endpoint_auth_methods_supported</c> ceiling permits the
-    /// client-authentication method it is registered to use. A handler that owns a request only for the clients
+    /// Rejects the <paramref name="client"/> unless its <c>token_endpoint_auth_methods_supported</c> ceiling permits
+    /// the client-authentication method it is registered to use. A handler that owns a request only for the clients
     /// registered for its method checks the registration itself and the ceiling with this.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="client">The client registered for this handler's method.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <c>invalid_client</c>
-    /// failure, or <see langword="null"/> when the ceiling permits the client's registered method.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <c>invalid_client</c> failure, or <see langword="null"/> when the ceiling permits the client's registered
+    /// method.</returns>
     protected async ValueTask<ClientAuthenticationResult?> RejectUnlessPermittedAsync(
         OpenIdContext openIdContext,
         OpenIdClient client,
@@ -276,8 +278,8 @@ internal abstract class CommonClientAuthenticationHandler(
     /// <see langword="null"/> when the request names none that can be read.</param>
     /// <param name="reason">Contains the audited reason for the failure.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <c>invalid_client</c>
-    /// <see cref="ClientAuthenticationResult"/>.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <c>invalid_client</c> <see cref="ClientAuthenticationResult"/>.</returns>
     protected async ValueTask<ClientAuthenticationResult> FailAsync(
         OpenIdContext openIdContext,
         string? clientId,
@@ -312,7 +314,8 @@ internal abstract class CommonClientAuthenticationHandler(
     /// <param name="clientId">Contains the client identifier.</param>
     /// <param name="clientSecret">Contains the client secret.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the <see cref="ClientAuthenticationResult"/>.</returns>
+    /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ClientAuthenticationResult"/>.</returns>
     protected async ValueTask<ClientAuthenticationResult> AuthenticateClientSecretAsync(
         OpenIdContext openIdContext,
         string clientId,

@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 /// </summary>
 /// <remarks>
 /// This is the trust-boundary seam for token exchange. The default implementation validates only tokens this
-/// authorization server itself issued (self-issued JWTs validated against the tenant's own signing keys and issuer).
-/// A host that federates with external/enterprise identity providers replaces or decorates this service to additionally
+/// authorization server itself issued (self-issued JWTs validated against the tenant's own signing keys and issuer). A
+/// host that federates with external/enterprise identity providers replaces or decorates this service to additionally
 /// accept tokens minted by trusted upstream issuers.
 /// </remarks>
 [PublicAPI]
@@ -27,7 +27,8 @@ public interface ISubjectTokenValidator
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> making the token-exchange request.</param>
     /// <param name="token">The encoded token value to validate.</param>
-    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that describes <paramref name="token"/>.</param>
+    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that describes
+    /// <paramref name="token"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// <see cref="SubjectTokenValidationResult"/>.</returns>

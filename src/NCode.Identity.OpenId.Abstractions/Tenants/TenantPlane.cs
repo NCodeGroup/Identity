@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
-/// Identifies the deployment plane a tenant belongs to, so that seeding contributors can target the control plane
-/// and the workload plane consistently.
+/// Identifies the deployment plane a tenant belongs to, so that seeding contributors can target the control plane and
+/// the workload plane consistently.
 /// </summary>
 [PublicAPI]
 public enum TenantPlane

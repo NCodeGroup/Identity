@@ -12,7 +12,8 @@ namespace NCode.Identity.Persistence.Stores;
 public interface IStoreProvider : IServiceProvider
 {
     /// <summary>
-    /// Gets an <see cref="IStore{T}"/> instance of the specified type that can be used to query a database using the unit-of-work pattern.
+    /// Gets an <see cref="IStore{T}"/> instance of the specified type that can be used to query a database using the
+    /// unit-of-work pattern.
     /// </summary>
     /// <typeparam name="TStore">The type of the store.</typeparam>
     TStore GetStore<TStore>()

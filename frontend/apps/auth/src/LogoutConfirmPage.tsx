@@ -25,8 +25,8 @@ export type LogoutConfirmPageProps = {
 /**
  * The logout confirmation page, which the end-session endpoint redirects to when a logout carries no valid
  * `id_token_hint` for the current session (RP-Initiated Logout 1.0 §2). The decision submits as a native HTML form
- * POST. The stable element ids (`logout-confirm`, `logout-cancel`) are the automation contract and are set
- * explicitly; they match the server-rendered form the bundle replaces on mount.
+ * POST. The stable element ids (`logout-confirm`, `logout-cancel`) are the automation contract and are set explicitly;
+ * they match the server-rendered form the bundle replaces on mount.
  */
 export function LogoutConfirmPage({
   returnUrl,

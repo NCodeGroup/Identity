@@ -10,8 +10,8 @@ using NCode.Registration;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Provides extension methods for <see cref="IServiceCollection"/> to register the event publishing
-/// services and event handlers.
+/// Provides extension methods for <see cref="IServiceCollection"/> to register the event publishing services and event
+/// handlers.
 /// </summary>
 [PublicAPI]
 public static class DefaultRegistration
@@ -34,8 +34,8 @@ public static class DefaultRegistration
             // The metrics subscriber creates its meter through the IMeterFactory (ADR-1197).
             serviceCollection.AddMetrics();
 
-            // Register the concrete publisher so the background dispatcher can reach its internal
-            // background-dispatch path, and expose it through the IEventPublisher contract.
+            // Register the concrete publisher so the background dispatcher can reach its internal background-dispatch
+            // path, and expose it through the IEventPublisher contract.
             serviceCollection.TryAddSingleton<DefaultEventPublisher>();
             serviceCollection.TryAddSingleton<IEventPublisher>(serviceProvider =>
                 serviceProvider.GetRequiredService<DefaultEventPublisher>()

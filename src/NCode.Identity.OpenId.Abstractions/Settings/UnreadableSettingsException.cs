@@ -31,8 +31,8 @@ public sealed class UnreadableSettingsException(
         return $"The stored settings document of {scopeName} '{ownerId}' cannot be honored: {innerException.Message}";
     }
 
-    // The property initializers run before the base constructor's arguments are evaluated, so the arguments are
-    // guarded here.
+    // The property initializers run before the base constructor's arguments are evaluated, so the arguments are guarded
+    // here.
     /// <summary>
     /// Gets the registered scope name of the document.
     /// </summary>

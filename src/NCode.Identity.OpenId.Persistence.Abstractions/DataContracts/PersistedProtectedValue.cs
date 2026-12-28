@@ -22,8 +22,8 @@ public sealed class PersistedProtectedValue
     public required string RecordId { get; init; }
 
     /// <summary>
-    /// Gets the identifier of the item that the value is bound to, which is the item identifier of the
-    /// protection context: a secret identifier or the hashed key of a grant.
+    /// Gets the identifier of the item that the value is bound to, which is the item identifier of the protection
+    /// context: a secret identifier or the hashed key of a grant.
     /// </summary>
     public required string ItemId { get; init; }
 

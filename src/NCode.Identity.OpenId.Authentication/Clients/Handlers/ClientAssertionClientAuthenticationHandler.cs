@@ -25,8 +25,8 @@ namespace NCode.Identity.OpenId.Authentication.Clients.Handlers;
 /// <see href="https://datatracker.ietf.org/doc/html/rfc7523">RFC 7523</see>. The client presents a signed JWT
 /// (<c>client_assertion</c>) whose <c>iss</c> and <c>sub</c> both equal the <c>client_id</c>; the handler verifies the
 /// signature against the client's registered keys, enforces the audience/lifetime/single-use rules, and promotes the
-/// client to a confidential client on success. The two concrete handlers differ only in the signing-key family they
-/// own (asymmetric for <c>private_key_jwt</c>, symmetric for <c>client_secret_jwt</c>), selected from the assertion's
+/// client to a confidential client on success. The two concrete handlers differ only in the signing-key family they own
+/// (asymmetric for <c>private_key_jwt</c>, symmetric for <c>client_secret_jwt</c>), selected from the assertion's
 /// <c>alg</c> header so each assertion is handled exactly once; the handler that owns it authenticates only a client
 /// registered for its method.
 /// </summary>
@@ -274,8 +274,8 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
             );
         }
 
-        // Retain the replay record until the assertion can no longer be accepted ('exp' plus the clock skew), saturating
-        // rather than overflowing at the edge of the representable range.
+        // Retain the replay record until the assertion can no longer be accepted ('exp' plus the clock skew),
+        // saturating rather than overflowing at the edge of the representable range.
         var retentionMargin = clockSkew > TimeSpan.Zero ? clockSkew : TimeSpan.Zero;
         var expiresWhen =
             expiresAt > DateTimeOffset.MaxValue - retentionMargin
@@ -330,8 +330,8 @@ internal abstract class ClientAssertionClientAuthenticationHandler(
     private static IReadOnlyCollection<string> GetValidAudiences(OpenIdContext openIdContext)
     {
         // OpenID Connect Core §9 accepts either the issuer identifier or the URL of the endpoint receiving the request;
-        // a security profile may further restrict this (see IClientAuthenticationProfileRequirement). The endpoint's URL
-        // is one the tenant publishes, never one built from the request's Host (ADR-1365).
+        // a security profile may further restrict this (see IClientAuthenticationProfileRequirement). The endpoint's
+        // URL is one the tenant publishes, never one built from the request's Host (ADR-1365).
         return [openIdContext.Tenant.Issuer, .. TenantRequestUri.GetPublishedUris(openIdContext)];
     }
 }

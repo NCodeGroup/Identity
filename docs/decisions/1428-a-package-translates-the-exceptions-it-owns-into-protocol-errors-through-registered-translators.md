@@ -22,8 +22,8 @@ limits and the client secret verifier do
 1. **`IOpenIdExceptionTranslator` is an open collection.** It lives in `NCode.Identity.OpenId.Abstractions` and maps an
    exception that a package owns to an `IOpenIdError`. A package registers its translator with `TryAddEnumerable`. The
    first translator that answers wins, and an exception that no translator answers is a `server_error`
-   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). A package that owns an exception adds a translator
-   for it without a change to Core.
+   ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). A package that owns an exception adds a
+   translator for it without a change to Core.
 2. **Three places translate.**
    - `OpenIdEnvironmentEndpointFilter`, shared by the protocol and the interactive endpoint groups, translates an
      exception thrown while it creates the request context. It uses the platform's `OpenIdEnvironment` from

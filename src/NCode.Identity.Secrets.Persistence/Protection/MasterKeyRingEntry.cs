@@ -14,8 +14,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// loaded.</param>
 /// <param name="IsOwnerRooted">Whether an owner root key wraps a master key of the entry, so the entry has to be
 /// unwrapped again every validation interval.</param>
-/// <param name="UnwrappedTimestamp">The <see cref="TimeProvider.GetTimestamp"/> value of the moment the oldest
-/// material of the entry came from its root key provider.</param>
+/// <param name="UnwrappedTimestamp">The <see cref="TimeProvider.GetTimestamp"/> value of the moment the oldest material
+/// of the entry came from its root key provider.</param>
 // See ADR-1235, ADR-1407 and ADR-1414.
 internal sealed record MasterKeyRingEntry(
     MasterKey Active,
@@ -26,8 +26,8 @@ internal sealed record MasterKeyRingEntry(
 )
 {
     /// <summary>
-    /// Determines whether the entry holds material that an owner root key wrapped and that came from that key longer ago
-    /// than a validation interval, so that every key of the entry has to be unwrapped again.
+    /// Determines whether the entry holds material that an owner root key wrapped and that came from that key longer
+    /// ago than a validation interval, so that every key of the entry has to be unwrapped again.
     /// </summary>
     /// <param name="timeProvider">The clock that produced <see cref="UnwrappedTimestamp"/>.</param>
     /// <param name="validationInterval">How long material unwrapped under an owner root key may be used.</param>

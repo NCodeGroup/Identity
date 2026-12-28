@@ -313,7 +313,8 @@ internal class DefaultClientKeyImporter(
 
     /// <summary>
     /// Gets a value indicating whether the key declares a usable <c>kid</c>: a non-empty string, or a value of another
-    /// JSON type that the member validation reports. An absent member, JSON <c>null</c> and an empty string declare none.
+    /// JSON type that the member validation reports. An absent member, JSON <c>null</c> and an empty string declare
+    /// none.
     /// </summary>
     private static bool DeclaresKeyId(JsonWebKey key)
     {
@@ -439,8 +440,8 @@ internal class DefaultClientKeyImporter(
 
     /// <summary>
     /// Validates the metadata members a key declares about itself: <c>kid</c>, <c>use</c>, and <c>alg</c> are strings,
-    /// <c>use</c> is <c>sig</c> or <c>enc</c>, and <c>key_ops</c> is an array of distinct strings whose known operations
-    /// all belong to one use, which agrees with <c>use</c> when both are present (RFC 7517 §4.3).
+    /// <c>use</c> is <c>sig</c> or <c>enc</c>, and <c>key_ops</c> is an array of distinct strings whose known
+    /// operations all belong to one use, which agrees with <c>use</c> when both are present (RFC 7517 §4.3).
     /// </summary>
     private static bool TryValidateKeyMembers(
         JsonWebKey key,

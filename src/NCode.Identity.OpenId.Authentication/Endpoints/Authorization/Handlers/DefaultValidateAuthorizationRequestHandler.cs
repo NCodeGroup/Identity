@@ -136,8 +136,8 @@ internal class DefaultValidateAuthorizationRequestHandler(
             throw openIdContext.ErrorFactory.InvalidRequest(errorDescription).AsException();
     }
 
-    // The effective request carries response_type and redirect_uri: the request object's values when there is one
-    // (RFC 9101 §6.3), which may be its only copy, as in a pushed request whose body is only the object and client
+    // The effective request carries response_type and redirect_uri: the request object's values when there is one (RFC
+    // 9101 §6.3), which may be its only copy, as in a pushed request whose body is only the object and client
     // authentication (RFC 9126 §3).
     [AssertionMethod]
     private static void ValidateRequiredParameters(
@@ -196,8 +196,8 @@ internal class DefaultValidateAuthorizationRequestHandler(
                 )
                 .AsException();
 
-        // The parameters a request object must carry, and how an outer copy of each relates to them, are declared in one
-        // table (RFC 9101 §5, §6.3; ADR-1202).
+        // The parameters a request object must carry, and how an outer copy of each relates to them, are declared in
+        // one table (RFC 9101 §5, §6.3; ADR-1202).
         RequestObjectParameterPolicy.Validate(
             errorFactory,
             errorCode,
@@ -399,8 +399,7 @@ internal class DefaultValidateAuthorizationRequestHandler(
     /// Validates the PKCE parameters (RFC 7636). A request whose response type issues an authorization code carries a
     /// <c>code_challenge</c> unless <see cref="CodeChallengeRequirement"/> exempts it. A <c>code_challenge</c> has the
     /// RFC 7636 syntax and names its <c>code_challenge_method</c>, which has no default, and the method must be one of
-    /// the client's <c>code_challenge_methods_supported</c>. Each refusal is <c>invalid_request</c>
-    /// (RFC 7636 §4.4.1).
+    /// the client's <c>code_challenge_methods_supported</c>. Each refusal is <c>invalid_request</c> (RFC 7636 §4.4.1).
     /// </summary>
     /// <param name="errorFactory">The <see cref="IOpenIdErrorFactory"/> that creates the refusal.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> whose registration and settings decide the
@@ -542,7 +541,7 @@ internal class DefaultValidateAuthorizationRequestHandler(
         // scopes_supported is enforced in HandleAsync via IClientScopeService (ADR-1026), and so are the RFC 8707
         // resource indicators
 
-        // ui_locales is a preference, so a locale outside ui_locales_supported never fails the request
-        // (OpenID Connect Core 1.0 §3.1.2.1)
+        // ui_locales is a preference, so a locale outside ui_locales_supported never fails the request (OpenID Connect
+        // Core 1.0 §3.1.2.1)
     }
 }

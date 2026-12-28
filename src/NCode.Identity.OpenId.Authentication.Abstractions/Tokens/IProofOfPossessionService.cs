@@ -28,7 +28,8 @@ public interface IProofOfPossessionService
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The authenticated <see cref="OpenIdClient"/> making the token request.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ProofOfPossessionBinding"/> describing the token type and confirmation to issue.</returns>
+    /// <returns>The <see cref="ProofOfPossessionBinding"/> describing the token type and confirmation to
+    /// issue.</returns>
     ValueTask<ProofOfPossessionBinding> EvaluateTokenRequestAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -37,16 +38,19 @@ public interface IProofOfPossessionService
 
     /// <summary>
     /// Verifies that the current request legitimately presents a sender-constrained access token: a DPoP-bound token
-    /// (<c>cnf.jkt</c>) requires a valid DPoP proof whose key, <c>htm</c>/<c>htu</c>, and <c>ath</c> match
-    /// (RFC 9449 §7.1); a certificate-bound token (<c>cnf.x5t#S256</c>) requires the matching client certificate
-    /// (RFC 8705 §3). Returns the <see cref="IOpenIdError"/> describing the failure, or <see langword="null"/> when the
-    /// presentation is valid (including for an unbound bearer token).
+    /// (<c>cnf.jkt</c>) requires a valid DPoP proof whose key, <c>htm</c>/<c>htu</c>, and <c>ath</c> match (RFC 9449
+    /// §7.1); a certificate-bound token (<c>cnf.x5t#S256</c>) requires the matching client certificate (RFC 8705 §3).
+    /// Returns the <see cref="IOpenIdError"/> describing the failure, or <see langword="null"/> when the presentation
+    /// is valid (including for an unbound bearer token).
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-    /// <param name="accessToken">The access token being presented (used to verify the proof's <c>ath</c> claim).</param>
-    /// <param name="confirmation">The <see cref="TokenConfirmation"/> read from the access token's <c>cnf</c> claim.</param>
+    /// <param name="accessToken">The access token being presented (used to verify the proof's <c>ath</c>
+    /// claim).</param>
+    /// <param name="confirmation">The <see cref="TokenConfirmation"/> read from the access token's <c>cnf</c>
+    /// claim.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>An <see cref="IOpenIdError"/> when the proof of possession is missing or invalid; otherwise <see langword="null"/>.</returns>
+    /// <returns>An <see cref="IOpenIdError"/> when the proof of possession is missing or invalid; otherwise
+    /// <see langword="null"/>.</returns>
     ValueTask<IOpenIdError?> ValidateResourceAccessAsync(
         OpenIdContext openIdContext,
         string accessToken,

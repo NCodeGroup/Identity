@@ -38,13 +38,12 @@ keyed `ISecretKeyCollectionProvider` named after the key ring, and a BFF host po
 section. A BFF refuses a set of frontends that names a key ring it does not find. A host that needs another source
 registers the keyed provider in code.**
 
-1. **The section.** `AddOpenIdClientKeyRings(configuration)` on the protocol client's builder binds the named key
-   rings under the top-level `KeyRings` section of the configuration it is given
-   (`OpenIdClientDefaults.KeyRingsSectionName`) and registers one keyed provider for each. The BFF host's composition
-   root, `AddIdentityBff`, the identity server and the directory host each pass their configuration, so each
-   `KeyRings:{name}` entry registers one provider. `{name}` is the key ring's name, and a frontend's
-   `ClientAuthentication:KeyRing` or `DPoP:KeyRing` refers to it. A ring lists `PemFiles`, `RemoteKeys` or both. Remote
-   keys that a key management service holds are described in
+1. **The section.** `AddOpenIdClientKeyRings(configuration)` on the protocol client's builder binds the named key rings
+   under the top-level `KeyRings` section of the configuration it is given (`OpenIdClientDefaults.KeyRingsSectionName`)
+   and registers one keyed provider for each. The BFF host's composition root, `AddIdentityBff`, the identity server and
+   the directory host each pass their configuration, so each `KeyRings:{name}` entry registers one provider. `{name}` is
+   the key ring's name, and a frontend's `ClientAuthentication:KeyRing` or `DPoP:KeyRing` refers to it. A ring lists
+   `PemFiles`, `RemoteKeys` or both. Remote keys that a key management service holds are described in
    [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md).
 2. **The file formats.** Each PEM file holds one private key, which the key factory's `CreatePem` (NCode.Secrets) reads:
    PKCS#8 of any key family the key model has, SEC1 (EC) or PKCS#1 (RSA). It skips a block of another label, such as a
@@ -67,7 +66,8 @@ registers the keyed provider in code.**
    for it fails the startup validation, and the provider registered in code stays the one resolved. The configuration is
    the built-in source, and keyed dependency injection is the open seam.
 9. **The provider says whether a ring exists.** `IClientKeyRingProvider.HasKeyRing(keyRing)` says whether `GetKeyRing`
-   finds the key ring, and loads no key. `DefaultClientKeyRingProvider` answers through `IServiceProviderIsKeyedService`.
+   finds the key ring, and loads no key. `DefaultClientKeyRingProvider` answers through
+   `IServiceProviderIsKeyedService`.
 10. **`BffKeyRingCheck` refuses an unknown ring.** The library registers it as an `IBffFrontendSetCheck`. It refuses a
     set in which a non-blank `ClientAuthentication:KeyRing` or `DPoP:KeyRing` names a ring that `HasKeyRing` does not
     find, and reports one failure for each such key. A blank name is left to the options validators. At start the
@@ -96,8 +96,8 @@ registers the keyed provider in code.**
 - A key's id comes from its file name, so renaming a file changes the `kid` that a published JWKS carries and that a
   client's registration refers to.
 - A key ring's files are read once, when the host starts, so a rotation takes effect when the process starts again.
-- A host configures a key ring in one place only: a `KeyRings` entry for a name that a keyed provider registered in
-  code already provides stops the host when it starts.
+- A host configures a key ring in one place only: a `KeyRings` entry for a name that a keyed provider registered in code
+  already provides stops the host when it starts.
 - The validator checks that each file exists and the loader checks that each file parses; a wrong key type stops the
   host when it starts.
 - A misspelled key ring name never reaches a token request.

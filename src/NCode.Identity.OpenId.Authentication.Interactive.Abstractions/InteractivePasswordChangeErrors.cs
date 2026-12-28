@@ -6,10 +6,10 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// Contains the known error codes the change-password page receives in its <c>error</c> query parameter. The
-/// vocabulary is open: a credential backend (<see cref="IInteractivePasswordChanger"/>) may report a code of its own,
-/// such as the password policy's <c>password_too_short</c>, <c>password_too_long</c> or <c>password_blocklisted</c>,
-/// and the page shows a general message for a code it does not know.
+/// Contains the known error codes the change-password page receives in its <c>error</c> query parameter. The vocabulary
+/// is open: a credential backend (<see cref="IInteractivePasswordChanger"/>) may report a code of its own, such as the
+/// password policy's <c>password_too_short</c>, <c>password_too_long</c> or <c>password_blocklisted</c>, and the page
+/// shows a general message for a code it does not know.
 /// </summary>
 // See ADR-1230.
 [PublicAPI]

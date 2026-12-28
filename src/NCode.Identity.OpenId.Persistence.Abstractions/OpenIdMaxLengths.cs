@@ -19,14 +19,14 @@ public static class OpenIdMaxLengths
     public const int TenantIssuerHost = 300;
 
     /// <summary>
-    /// Specifies the maximum length of a <c>SubjectId</c>: the upstream subject value carried by an external
-    /// connection identity (the OpenID <c>sub</c> as issued by an upstream issuer).
+    /// Specifies the maximum length of a <c>SubjectId</c>: the upstream subject value carried by an external connection
+    /// identity (the OpenID <c>sub</c> as issued by an upstream issuer).
     /// </summary>
     public const int SubjectId = 300;
 
     /// <summary>
-    /// Specifies the maximum length of a <c>PrincipalId</c>: the server-generated opaque identifier of a principal
-    /// (the stable public id that authority references and that is emitted as the <c>sub</c> claim).
+    /// Specifies the maximum length of a <c>PrincipalId</c>: the server-generated opaque identifier of a principal (the
+    /// stable public id that authority references and that is emitted as the <c>sub</c> claim).
     /// </summary>
     public const int PrincipalId = 300;
 
@@ -110,8 +110,8 @@ public static class OpenIdMaxLengths
     public const int UsageMeter = 100;
 
     /// <summary>
-    /// Gets the max length of a name from an audit record's open vocabularies: its event name, category, outcome, severity,
-    /// actor type and resource type.
+    /// Gets the max length of a name from an audit record's open vocabularies: its event name, category, outcome,
+    /// severity, actor type and resource type.
     /// </summary>
     // See ADR-1303.
     public const int AuditName = 100;

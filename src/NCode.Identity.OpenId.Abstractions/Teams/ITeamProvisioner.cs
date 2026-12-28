@@ -18,10 +18,11 @@ public interface ITeamProvisioner
     /// Ensures the team with the specified identifier exists, creating it with empty settings when it does not.
     /// </summary>
     /// <param name="teamId">The identifier of the team to create.</param>
-    /// <param name="displayName">The display name applied when the team is created; an existing team keeps its own.</param>
+    /// <param name="displayName">The display name applied when the team is created; an existing team keeps its
+    /// own.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the existing or newly
-    /// created <see cref="PersistedTeam"/>.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the existing or
+    /// newly created <see cref="PersistedTeam"/>.</returns>
     ValueTask<PersistedTeam> EnsureCreatedAsync(
         string teamId,
         string displayName,

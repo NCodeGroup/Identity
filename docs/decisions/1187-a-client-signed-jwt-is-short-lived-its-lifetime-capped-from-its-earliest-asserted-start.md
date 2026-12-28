@@ -8,8 +8,8 @@
 
 A client signs a JWT for the server in three places: the client assertion of `private_key_jwt` and `client_secret_jwt`
 (RFC 7523, OpenID Connect Core §9), the request object of the authorization endpoint, inline as `request` or by
-reference as `request_uri` (RFC 9101, JAR), and the signed authentication request of the CIBA backchannel endpoint
-(CIBA Core §7.1.1). A token that is valid until whatever `exp` its signer chose stays usable that long, and a client
+reference as `request_uri` (RFC 9101, JAR), and the signed authentication request of the CIBA backchannel endpoint (CIBA
+Core §7.1.1). A token that is valid until whatever `exp` its signer chose stays usable that long, and a client
 assertion's `jti` stays in the replay cache until then. RFC 7523 §3 lets the server reject a token whose `exp` is
 unreasonably far in the future or whose `iat` is unreasonably far in the past, and mainstream providers bound assertion
 lifetime: Auth0 accepts at most five minutes, and Okta rejects an `exp` more than an hour ahead.
@@ -49,7 +49,8 @@ kind of client-signed JWT uses it through a lattice-bounded setting.**
   `TokenLifetimeRequirement` and `ValidateTokenLifetimeOptions` make those claims mandatory, and a token without a
   required claim fails with a message that names it.
 - **`client_assertion_max_lifetime` bounds a client assertion.** It is a non-discoverable `TimeSpan` setting with a
-  `Min` merge ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)),
+  `Min` merge
+  ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)),
   so a tenant or client may only shorten it, and an operator who must accept longer-lived assertions raises the server
   value. It defaults to 5 minutes, Auth0's maximum. The client-assertion handlers pass it as `MaxLifetime`, so an
   over-long assertion is refused `invalid_client` with the audit reason `assertion_invalid`, and the logged validation
@@ -70,10 +71,10 @@ kind of client-signed JWT uses it through a lattice-bounded setting.**
   `request_object_nbf_required` `true` as ceilings, so raising a platform-wide value never extends to a FAPI client.
   FAPI defines no client-assertion lifetime, so the profiles do not go below the default. Their 60-second `clock_skew`
   ceiling covers the `iat` half of FAPI 2.0 §5.3.2.1.
-- **The authorization endpoint always validates a request object's `aud`.** It expects `request_object_expected_audience`
-  when that is set and the tenant's issuer otherwise, and refuses a request object without it with
-  `invalid_request_object`. Under `fapi1-advanced` and `fapi2`, `IssuerOnlyRequestObjectAudienceRequirement` refuses a
-  client that sets `request_object_expected_audience`
+- **The authorization endpoint always validates a request object's `aud`.** It expects
+  `request_object_expected_audience` when that is set and the tenant's issuer otherwise, and refuses a request object
+  without it with `invalid_request_object`. Under `fapi1-advanced` and `fapi2`,
+  `IssuerOnlyRequestObjectAudienceRequirement` refuses a client that sets `request_object_expected_audience`
   ([ADR-1202](1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
 - **A CIBA signed authentication request carries every claim CIBA requires.** The loader requires `iat`, `nbf`, `exp`
   and a non-empty `jti`, applies `request_object_max_lifetime` and validates with the client's `clock_skew`, the same as

@@ -7,9 +7,9 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
-/// Provides the ability to import a caller-supplied <b>public</b> asymmetric key (JWK, PEM, or X.509 certificate) as
-/// a new <see cref="PersistedSecret"/>. Only public material is accepted — a private or symmetric key is rejected —
-/// so no secret material is ever supplied to, or revealed by, this path.
+/// Provides the ability to import a caller-supplied <b>public</b> asymmetric key (JWK, PEM, or X.509 certificate) as a
+/// new <see cref="PersistedSecret"/>. Only public material is accepted — a private or symmetric key is rejected — so no
+/// secret material is ever supplied to, or revealed by, this path.
 /// </summary>
 // See ADR-1104.
 [PublicAPI]

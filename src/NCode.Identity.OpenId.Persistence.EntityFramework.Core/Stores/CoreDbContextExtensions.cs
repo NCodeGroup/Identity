@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core;
 
 /// <summary>
 /// Provides typed <see cref="DbSet{TEntity}"/> accessors for the core OpenID schema over the framework's
-/// <c>DbSet</c>-less <see cref="OpenIdDbContext"/>. The accessors live with the slice that owns the entities,
-/// so the framework context stays schema-agnostic while core store code keeps its readable table access.
+/// <c>DbSet</c>-less <see cref="OpenIdDbContext"/>. The accessors live with the slice that owns the entities, so the
+/// framework context stays schema-agnostic while core store code keeps its readable table access.
 /// </summary>
 internal static class CoreDbContextExtensions
 {

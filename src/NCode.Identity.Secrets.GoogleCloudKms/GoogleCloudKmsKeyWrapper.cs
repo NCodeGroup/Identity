@@ -19,9 +19,9 @@ namespace NCode.Identity.Secrets.GoogleCloudKms;
 
 /// <summary>
 /// Provides an implementation of <see cref="IReferencedKeyWrapper"/> that wraps keys with a symmetric encryption key
-/// held in Google Cloud Key Management Service, so the root key never leaves the service. It wraps under the
-/// configured crypto key, or under the crypto key that the caller names, reaching a named crypto key through the
-/// service account that the holder of the key grants when the caller names one.
+/// held in Google Cloud Key Management Service, so the root key never leaves the service. It wraps under the configured
+/// crypto key, or under the crypto key that the caller names, reaching a named crypto key through the service account
+/// that the holder of the key grants when the caller names one.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -36,12 +36,12 @@ namespace NCode.Identity.Secrets.GoogleCloudKms;
 /// </para>
 /// <para>
 /// Every request and response carries CRC32C checksums, so a value corrupted in transit is detected. A response that
-/// fails its check, or that names a version of another crypto key, fails with an <see cref="IOException"/>, because
-/// the call can be retried. The service reports a request that fails its check with the <c>InvalidArgument</c>
-/// status, the same status as a ciphertext or additional authenticated data that does not match, so decryption is
-/// tried at most twice, and a second <c>InvalidArgument</c> fails with a <see cref="CryptographicException"/>. Every
-/// other failure, such as throttling, an outage, or a disabled or missing key, propagates unchanged, so that a failure
-/// to reach the service is never mistaken for a wrong key.
+/// fails its check, or that names a version of another crypto key, fails with an <see cref="IOException"/>, because the
+/// call can be retried. The service reports a request that fails its check with the <c>InvalidArgument</c> status, the
+/// same status as a ciphertext or additional authenticated data that does not match, so decryption is tried at most
+/// twice, and a second <c>InvalidArgument</c> fails with a <see cref="CryptographicException"/>. Every other failure,
+/// such as throttling, an outage, or a disabled or missing key, propagates unchanged, so that a failure to reach the
+/// service is never mistaken for a wrong key.
 /// </para>
 /// </remarks>
 // See ADR-1260, ADR-1414.
@@ -348,8 +348,8 @@ internal class GoogleCloudKmsKeyWrapper(
         }
         catch (RpcException exception) when (exception.StatusCode == StatusCode.InvalidArgument)
         {
-            // Cloud KMS reports a request whose checksum does not match with the same status as a wrong ciphertext,
-            // so one retry tells a corrupted request from a wrong key.
+            // Cloud KMS reports a request whose checksum does not match with the same status as a wrong ciphertext, so
+            // one retry tells a corrupted request from a wrong key.
             try
             {
                 return await client.DecryptAsync(request, cancellationToken);
@@ -358,8 +358,8 @@ internal class GoogleCloudKmsKeyWrapper(
                 when (retryException.StatusCode == StatusCode.InvalidArgument)
             {
                 // Only a ciphertext or additional authenticated data that the service rejects is a cryptographic
-                // failure. Anything else propagates unchanged. An outage must not look like a wrong key: callers
-                // delete keys on CryptographicException in Development.
+                // failure. Anything else propagates unchanged. An outage must not look like a wrong key: callers delete
+                // keys on CryptographicException in Development.
                 throw new CryptographicException(
                     $"Google Cloud KMS key '{request.Name}' did not unwrap the master key: the ciphertext or its additional authenticated data does not match.",
                     retryException

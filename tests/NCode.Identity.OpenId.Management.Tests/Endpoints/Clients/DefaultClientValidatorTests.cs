@@ -494,7 +494,8 @@ public sealed class DefaultClientValidatorTests : IDisposable
             IsSystem = isSystem,
         }.Build();
 
-    // The client create is judged against the stored rows only; the caller's authority is asserted before any row is read.
+    // The client create is judged against the stored rows only; the caller's authority is asserted before any row is
+    // read.
     private void SetupBoundClientCreate(PersistedResourceServer? resourceServer)
     {
         SetupClientStore();

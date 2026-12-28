@@ -7,8 +7,8 @@ using NCode.Jose.Algorithms;
 namespace NCode.Identity.OpenId.Client.Options;
 
 /// <summary>
-/// Validates <see cref="OpenIdClientOptions"/> when the host starts, so an interval or limit that cannot work stops
-/// the host instead of failing on the first request.
+/// Validates <see cref="OpenIdClientOptions"/> when the host starts, so an interval or limit that cannot work stops the
+/// host instead of failing on the first request.
 /// </summary>
 internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClientOptions>
 {

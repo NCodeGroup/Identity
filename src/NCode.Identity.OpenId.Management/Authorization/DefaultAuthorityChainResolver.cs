@@ -33,8 +33,8 @@ internal class DefaultAuthorityChainResolver(
     {
         // A resource's authority chain is fixed: the node itself, its tenant, its team, every team above that team,
         // then the platform root. The platform, team and tenant nodes have globally unique identifiers, so the node
-        // itself joins this set only when it is one of them; any other node is matched within its tenant by the
-        // caller. A team node adds no tenant node, so a tenant administrator never reaches a team.
+        // itself joins this set only when it is one of them; any other node is matched within its tenant by the caller.
+        // A team node adds no tenant node, so a tenant administrator never reaches a team.
         // See ADR-1426.
         HashSet<(string ResourceType, string NormalizedResourceId)> nodes =
         [
@@ -86,7 +86,8 @@ internal class DefaultAuthorityChainResolver(
 
         if (string.Equals(node.ResourceType, ResourceNodeTypes.Client, StringComparison.Ordinal))
         {
-            // A machine client sits beneath the node that owns it, so that node's administrators hold authority over it.
+            // A machine client sits beneath the node that owns it, so that node's administrators hold authority over
+            // it.
             // See ADR-1466.
             string? owningTeamId = null;
             using (AmbientTenantAccessor.BeginScope(node.TenantId))

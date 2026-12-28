@@ -38,11 +38,11 @@ type DialogState =
 const closed: DialogState = { kind: 'none' };
 
 /**
- * Container: browses and administers the resource servers (APIs) within a tenant. Wires the RTK
- * Query resource-server list and mutations to the stateless {@link ResourceServerTable},
- * {@link ResourceServerFormDialog}, and {@link ConfirmDialog}; owns only dialog/error and drill-in
- * state. Selecting a resource server drills into its scopes ({@link ResourceServerScopesPage}), which
- * reads the embedded scopes from this same list query so a scope mutation refreshes both views.
+ * Container: browses and administers the resource servers (APIs) within a tenant. Wires the RTK Query resource-server
+ * list and mutations to the stateless {@link ResourceServerTable}, {@link ResourceServerFormDialog}, and
+ * {@link ConfirmDialog}; owns only dialog/error and drill-in state. Selecting a resource server drills into its scopes
+ * ({@link ResourceServerScopesPage}), which reads the embedded scopes from this same list query so a scope mutation
+ * refreshes both views.
  */
 export function ResourceServersPage({ tenantId }: ResourceServersPageProps) {
   const cell = useTenantCell();

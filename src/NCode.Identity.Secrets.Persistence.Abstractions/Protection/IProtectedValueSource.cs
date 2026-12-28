@@ -21,8 +21,8 @@ public interface IProtectedValueSource
 {
     /// <summary>
     /// Rewraps, under the active master key of the owner, every value of the source that one of the master keys
-    /// protects, in one pass over the source. A value that cannot be rewrapped is counted failed and the pass continues.
-    /// The call is idempotent: a rewrapped value names none of the keys.
+    /// protects, in one pass over the source. A value that cannot be rewrapped is counted failed and the pass
+    /// continues. The call is idempotent: a rewrapped value names none of the keys.
     /// </summary>
     /// <param name="owner">The owner whose values are rewrapped.</param>
     /// <param name="masterKeyIds">The identifiers of the master keys whose values are rewrapped.</param>

@@ -19,8 +19,8 @@ namespace NCode.Identity.OpenId.Authentication.ResourceServers;
 public interface IResourceServerCredentialResolver
 {
     /// <summary>
-    /// Resolves the resource servers that own at least one of the specified effective scopes within the current
-    /// tenant, returning their audiences, effective settings, and own secret-key providers. When
+    /// Resolves the resource servers that own at least one of the specified effective scopes within the current tenant,
+    /// returning their audiences, effective settings, and own secret-key providers. When
     /// <paramref name="requestedResources"/> is non-empty (RFC 8707 Resource Indicators), the result is narrowed to
     /// those resource servers; a requested resource that does not correspond to an enabled resource server owning one
     /// of the effective scopes is rejected with an <c>invalid_target</c> error.
@@ -31,7 +31,8 @@ public interface IResourceServerCredentialResolver
     /// an empty collection to target every resource server owning an effective scope.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="ResourceServerCredentialResolution"/>. The caller owns the returned resolution and must dispose it.</returns>
+    /// <see cref="ResourceServerCredentialResolution"/>. The caller owns the returned resolution and must dispose
+    /// it.</returns>
     ValueTask<ResourceServerCredentialResolution> ResolveAsync(
         OpenIdContext openIdContext,
         IReadOnlyCollection<string> effectiveScopes,

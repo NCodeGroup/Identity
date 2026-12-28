@@ -10,9 +10,9 @@
 whether a token is active and returns its metadata. The response is a flat JSON object with a required boolean `active`
 member and any number of optional claims, and an inactive token returns just `{"active": false}`, so the endpoint never
 discloses why a token failed. The server issues two token shapes with different natures
-([ADR-1028](1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)): an access
-token is a self-contained, signed JWT, and a refresh token is a persisted grant whose active state is the status of a
-server-side row. Introspection must answer for both, and it composes services the server already has.
+([ADR-1028](1028-the-revocation-endpoint-revokes-refresh-tokens-and-their-families-and-always-answers-200.md)): an
+access token is a self-contained, signed JWT, and a refresh token is a persisted grant whose active state is the status
+of a server-side row. Introspection must answer for both, and it composes services the server already has.
 
 The specifications do not leave the caller rule optional:
 
@@ -47,23 +47,23 @@ that consumes it.**
 2. **Resource-server clients.** A client may be bound to one non-system resource server of its tenant, a
    *resource-server client*, the way RFC 9701 §3 treats a resource server as a client. It authenticates through the
    ordinary client authentication path, so every method, the registered-method rule
-   ([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)), key policy, `jwks_uri` and mTLS apply
-   unchanged. A resource-server client must be confidential, and its resource server enabled; otherwise introspection
-   answers `invalid_client`.
+   ([ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md)), key
+   policy, `jwks_uri` and mTLS apply unchanged. A resource-server client must be confidential, and its resource server
+   enabled; otherwise introspection answers `invalid_client`.
 3. **The binding is set once, through the management API.**
    - `CreateClientRequest.resourceServerId` binds the client, and the binding cannot change later. Dynamic client
      registration binds a client to the resource server its initial access token is scoped to
      ([ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
    - The resource server must exist in the client's tenant and must not be a system resource server (`400`).
-   - The caller must be authorized to update that resource server (`401` / `403`), since a bound client reads every token
-     issued to it.
+   - The caller must be authorized to update that resource server (`401` / `403`), since a bound client reads every
+     token issued to it.
    - The binding is a relational foreign key, `ClientResource.resourceServerId` reports it, and
      `GET …/clients?resourceServerId=` lists a resource server's clients.
 4. **A resource-server client is accepted only where an endpoint opts in.** The client resolver refuses a bound client
-   unless the matched endpoint carries `IOpenIdEndpointResourceServerClientMetadata` with
-   `AcceptsResourceServerClients` (`AcceptResourceServerClients()` on the route). Only introspection opts in, so a bound
-   client cannot obtain tokens, authorize, or call any endpoint added later; the restriction fails closed. A request
-   without an endpoint, such as background work, never resolves a bound client.
+   unless the matched endpoint carries `IOpenIdEndpointResourceServerClientMetadata` with `AcceptsResourceServerClients`
+   (`AcceptResourceServerClients()` on the route). Only introspection opts in, so a bound client cannot obtain tokens,
+   authorize, or call any endpoint added later; the restriction fails closed. A request without an endpoint, such as
+   background work, never resolves a bound client.
 5. **The disclosure rule.**
    - An **access token** is validated through `IIssuedTokenValidator`
      ([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)) for a resource-server client only,
@@ -80,8 +80,8 @@ that consumes it.**
    ([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)); an access
    token already carries the projected `sub`.
 7. **JWT responses (RFC 9701).**
-   - **Selection:** a resource-server client receives `application/token-introspection+jwt` when it lists that media type
-     in `Accept`.
+   - **Selection:** a resource-server client receives `application/token-introspection+jwt` when it lists that media
+     type in `Accept`.
    - **Shape:** `typ` is `token-introspection+jwt`. The top-level claims are `iss` (the tenant), `aud` (the resource
      server's identifier) and `iat`, and the response sits under `token_introspection`. There is no top-level `sub` or
      `exp`, so the response cannot pass for an access token.

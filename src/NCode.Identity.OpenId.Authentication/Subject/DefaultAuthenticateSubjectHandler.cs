@@ -24,11 +24,11 @@ namespace NCode.Identity.OpenId.Authentication.Subject;
 /// <summary>
 /// Provides a default implementation of the handlers for the <see cref="AuthenticateSubjectCommand"/> and
 /// <see cref="AuthenticateResourceRequestCommand"/> messages. An interactive endpoint authenticates the request's
-/// session through the host's default authentication scheme (the session cookie). A protected resource such as
-/// UserInfo authenticates only the access token the request presents, validated in-environment against the resolved
-/// tenant's keys, issuer, and the required audience — the same in-environment validation the management API uses,
-/// because the per-tenant signing keys and issuer are only known after the request environment resolves the tenant, so
-/// a pre-routing authentication scheme cannot validate it. Applications replace these handlers to change how the
+/// session through the host's default authentication scheme (the session cookie). A protected resource such as UserInfo
+/// authenticates only the access token the request presents, validated in-environment against the resolved tenant's
+/// keys, issuer, and the required audience — the same in-environment validation the management API uses, because the
+/// per-tenant signing keys and issuer are only known after the request environment resolves the tenant, so a
+/// pre-routing authentication scheme cannot validate it. Applications replace these handlers to change how the
 /// subject's credentials are validated.
 /// </summary>
 // See ADR-1044 and ADR-1155.
@@ -225,8 +225,8 @@ internal class DefaultAuthenticateSubjectHandler(
         }
 
         // Resolve the authenticated subject to a stable, server-owned principal id, provisioning a federated principal
-        // (and its connection identity) on first sight. This is the value carried into grants and emitted as the
-        // `sub` claim, so authority and tokens reference the durable principal rather than the raw external subject
+        // (and its connection identity) on first sight. This is the value carried into grants and emitted as the `sub`
+        // claim, so authority and tokens reference the durable principal rather than the raw external subject
         // (ADR-1035). A subject with no resolvable upstream identity falls back to its raw subject id.
         var principalId = await ResolvePrincipalIdAsync(
             openIdContext,

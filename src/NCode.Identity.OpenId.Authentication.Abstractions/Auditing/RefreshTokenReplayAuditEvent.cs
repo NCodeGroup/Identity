@@ -7,9 +7,8 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// An audit event raised when a refresh token is presented whose grant has already been revoked
-/// (typically rotated away). Presenting a revoked refresh token is a recognized token-theft signal and
-/// is distinct from a benign expiry.
+/// An audit event raised when a refresh token is presented whose grant has already been revoked (typically rotated
+/// away). Presenting a revoked refresh token is a recognized token-theft signal and is distinct from a benign expiry.
 /// </summary>
 [PublicAPI]
 public sealed record RefreshTokenReplayAuditEvent : AuditEvent

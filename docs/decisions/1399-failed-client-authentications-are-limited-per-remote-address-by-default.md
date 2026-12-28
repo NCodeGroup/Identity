@@ -10,10 +10,10 @@
 A client authenticates at the token, pushed authorization, introspection, revocation, device authorization and
 backchannel authentication endpoints with a credential that a caller can guess online: a `client_secret` an operator
 supplied, an assertion signed with it, or a certificate matched against a registration. A public client presents no
-credential: its `client_id` is not a secret (RFC 6749 §2.2), so a lookup that fails guesses nothing. The server stores a supplied
-secret as a PBKDF2 verifier and bounds the concurrent derivations
-([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), which bounds the processors
-a flood of guesses takes, not the number of guesses.
+credential: its `client_id` is not a secret (RFC 6749 §2.2), so a lookup that fails guesses nothing. The server stores a
+supplied secret as a PBKDF2 verifier and bounds the concurrent derivations
+([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), which bounds
+the processors a flood of guesses takes, not the number of guesses.
 
 The request rate limits
 ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)) do not bound
@@ -22,9 +22,11 @@ guessing either:
 - `rate_limit_client_per_minute` is judged at the `client_authentication` stage, which a request reaches only once its
   client has authenticated, so a wrong guess never counts against it.
 - `rate_limit_address_per_minute` and `rate_limit_tenant_per_minute` count every request, successful ones included, and
-  have no default ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)). A value low enough to bound
-  guessing, such as ten a minute, refuses the legitimate traffic of a busy client or of every client behind one NAT
-  gateway, and a value that admits that traffic, thousands a minute, admits millions of guesses a day.
+  have no default
+  ([ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md)).
+  A value low enough to bound guessing, such as ten a minute, refuses the legitimate traffic of a busy client or of
+  every client behind one NAT gateway, and a value that admits that traffic, thousands a minute, admits millions of
+  guesses a day.
 
 A limit keyed by the `client_id` alone is a lever: anyone who knows a public `client_id`, such as the bootstrap
 administrator's, could keep that client locked out from anywhere. RFC 9700 §4.10 and OWASP's guidance on credential
@@ -53,8 +55,8 @@ rate limit refuses.**
    before the client is looked up, so a refused request of `client_secret_basic`, `client_secret_post`,
    `private_key_jwt` or `client_secret_jwt` costs no lookup; the assertion handlers also ask before they refuse an
    assertion whose `iss` and `sub` name no client. The mutual-TLS handlers ask once the resolved client's registration
-   says the request is theirs, because until then a request that carries only a `client_id` is a public client's as
-   much as a mutual-TLS client's, so a refusal is audited with the method the client is registered for and costs no
+   says the request is theirs, because until then a request that carries only a `client_id` is a public client's as much
+   as a mutual-TLS client's, so a refusal is audited with the method the client is registered for and costs no
    certificate verification. `FailAsync`, which every refused credential goes through, the identifier of a client that
    cannot be found included, counts the failure first, with `CancellationToken.None` and before the audit, so a caller
    that disconnects after it sends a guess is still counted even when a replaced audit recorder honours the request's
@@ -63,8 +65,8 @@ rate limit refuses.**
    is `false` for its handler, so it neither asks nor counts); a Basic header that is empty, not Base64 or without a
    colon, which carries no secret and is answered `invalid_client` without an audit or a count; a verification that the
    PBKDF2 gate refuses (`503`), because the secret was never compared; a refusal at the limit; and a failure after a
-   credential verified, such as a method the client is not registered for that the authentication service refuses,
-   which is not a guess.
+   credential verified, such as a method the client is not registered for that the authentication service refuses, which
+   is not a guess.
 3. **Two partitions, never the `client_id` alone.** One counter holds the failures of a remote address for every
    `client_id`, limited by `client_authentication_failed_attempts_address_limit`, and one the failures of the remote
    address with one `client_id`, limited by `client_authentication_failed_attempts_limit`. An address is partitioned as
@@ -72,9 +74,9 @@ rate limit refuses.**
    it maps (`RemoteAddressPartition`). A request without a remote address, which a host sees when its proxy does not
    forward the client's address or Kestrel listens on a socket, is not limited, and the limiter logs
    `ClientAuthenticationAttemptLimitSkippedWithoutRemoteAddress` (event 2073) at `Warning` once per process, naming the
-   tenant, so the operator learns that the limit is off. A caller at another address
-   can never refuse a client's own requests, so the limit is no lockout lever; the address partition bounds one address
-   that tries many `client_id`s, and the narrower partition bounds one address that guesses one client's credential.
+   tenant, so the operator learns that the limit is off. A caller at another address can never refuse a client's own
+   requests, so the limit is no lockout lever; the address partition bounds one address that tries many `client_id`s,
+   and the narrower partition bounds one address that guesses one client's credential.
 4. **Fixed windows that hold by default.** The counters count in fixed windows of
    `client_authentication_failed_attempts_window` that start at multiples of its length, as the rate limits' windows do,
    so a refusal's `Retry-After` is exactly the time until the window ends. The three settings apply to tenants, are not
@@ -86,15 +88,15 @@ rate limit refuses.**
    | `client_authentication_failed_attempts_address_limit` | 1 to 10,000           | 100        | `Min` |
    | `client_authentication_failed_attempts_window`        | one minute to one day | 15 minutes | `Max` |
 
-   With the defaults, one address tries at most 960 credentials of one client a day and 9,600 across clients. A
-   narrower scope may only lower a limit or lengthen the window. The ceiling of 100 on
-   `client_authentication_failed_attempts_limit` is NIST SP 800-63B-4 §3.2.2's bound on the consecutive failures
-   against one account's secret, as it is on `password_failed_attempts_limit`
-   ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md)); the address limit bounds an aggregate
-   across clients, each of which the narrower limit already caps, so its ceiling of 10,000 admits the confidential
-   clients behind one large NAT gateway or proxy without raising the guesses one client's credential is exposed to. A
-   successful authentication clears nothing: clearing would cost a write on every authentication, and a client that
-   holds its credential does not fail.
+   With the defaults, one address tries at most 960 credentials of one client a day and 9,600 across clients. A narrower
+   scope may only lower a limit or lengthen the window. The ceiling of 100 on
+   `client_authentication_failed_attempts_limit` is NIST SP 800-63B-4 §3.2.2's bound on the consecutive failures against
+   one account's secret, as it is on `password_failed_attempts_limit`
+   ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md));
+   the address limit bounds an aggregate across clients, each of which the narrower limit already caps, so its ceiling
+   of 10,000 admits the confidential clients behind one large NAT gateway or proxy without raising the guesses one
+   client's credential is exposed to. A successful authentication clears nothing: clearing would cost a write on every
+   authentication, and a client that holds its credential does not fail.
 5. **One read for a clean address, one write per failure.** A failure increments both counters of its window in one
    `ICounterService.IncrementBatchAsync` batch, address first, with each limit as the batch's limit, so the counter of
    an address and a `client_id` never exceeds the address's. A check therefore reads the address's counter and reads the
@@ -121,20 +123,20 @@ rate limit refuses.**
   successful requests (Context); they remain capacity limits a tenant sets.
 - **Limit failures per `client_id`.** Rejected: anyone who knows a `client_id` could lock the client out from anywhere
   (ADR-1391).
-- **Limit failures per remote address only.** Rejected: one limit would have to be high enough for every client behind
-  a NAT gateway together and so would let an address guess one client's credential that often; the narrower partition
+- **Limit failures per remote address only.** Rejected: one limit would have to be high enough for every client behind a
+  NAT gateway together and so would let an address guess one client's credential that often; the narrower partition
   bounds that with a low limit.
 - **Register the failure limits as `RateLimitDescriptor`s.** Rejected: a descriptor counts every request in one
   increment before the endpoint runs, records usage, and fails open; a failure limit reads before the verification,
   increments after a refusal, records no usage and fails closed.
-- **Count the attempts, successful ones included, before the verification.** Rejected: a busy client would spend its
-  own allowance and refuse itself.
+- **Count the attempts, successful ones included, before the verification.** Rejected: a busy client would spend its own
+  allowance and refuse itself.
 - **Clear the narrower counter on a successful authentication.** Rejected: a write on every authentication, for a client
   that does not fail.
 - **Windows that start at the first failure, as the password limit's do.** Rejected: `Retry-After` could only be an
   upper bound; aligned windows give the exact time.
-- **Answer a refusal with `invalid_client`.** Rejected: a legitimate client behind the address would read its
-  credential as wrong and stop instead of retrying.
+- **Answer a refusal with `invalid_client`.** Rejected: a legitimate client behind the address would read its credential
+  as wrong and stop instead of retrying.
 - **Fail open with a breaker, as the rate limits do.** Rejected: an outage of the coordination provider would lift the
   limit exactly when an attacker can cause one (project-template ADR-0144).
 - **Audit only the failure that reaches a limit.** Rejected: an operator investigating a refused client needs each
@@ -153,16 +155,16 @@ rate limit refuses.**
 
 ## Consequences
 
-- Online guessing of a client's credential is bounded by default, for every method and every endpoint that
-  authenticates a client, without a per-`client_id` lockout.
+- Online guessing of a client's credential is bounded by default, for every method and every endpoint that authenticates
+  a client, without a per-`client_id` lockout.
 - Every client authentication from an address costs one read of the coordination counters, and each failure one batched
   write; on a networked provider each is a round trip.
-- Every confidential client behind one address shares the address's allowance: an attacker behind a client's NAT
-  gateway can make that client wait until the window ends. A public client is never refused. A host behind a reverse
-  proxy must trust it through the `ForwardedHeaders` section
+- Every confidential client behind one address shares the address's allowance: an attacker behind a client's NAT gateway
+  can make that client wait until the window ends. A public client is never refused. A host behind a reverse proxy must
+  trust it through the `ForwardedHeaders` section
   ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)),
-  or every caller shares the proxy's address; a host that
-  sees no remote address at all is not limited, and its log says so once.
+  or every caller shares the proxy's address; a host that sees no remote address at all is not limited, and its log says
+  so once.
 - A failed lookup of a public `client_id` is not bounded; the response tells a caller whether a `client_id` exists and
   is public, which a public `client_id` reveals anyway.
 - Concurrent failures can exceed a limit by the number in flight, because the count is read before the verification and

@@ -7,14 +7,14 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// A universal subscriber that records each published event as an <see cref="ActivityEvent"/> on the
-/// current <see cref="Activity"/>, so published events appear on distributed traces alongside the same
-/// seam that drives logging, audit, and metrics. It is a no-op when there is no current activity.
+/// A universal subscriber that records each published event as an <see cref="ActivityEvent"/> on the current
+/// <see cref="Activity"/>, so published events appear on distributed traces alongside the same seam that drives
+/// logging, audit, and metrics. It is a no-op when there is no current activity.
 /// </summary>
 /// <remarks>
-/// Unlike metric dimensions, span-event attributes may carry higher-cardinality fields (such as
-/// subject, client, and tenant), so the flattened audit record (<c>audit.*</c> keys, the same ones the
-/// audit log entry carries) is attached for correlation.
+/// Unlike metric dimensions, span-event attributes may carry higher-cardinality fields (such as subject, client, and
+/// tenant), so the flattened audit record (<c>audit.*</c> keys, the same ones the audit log entry carries) is attached
+/// for correlation.
 /// </remarks>
 internal class DefaultEventTracingHandler : IEventHandler<IEvent>, ISupportHandlerPriority
 {

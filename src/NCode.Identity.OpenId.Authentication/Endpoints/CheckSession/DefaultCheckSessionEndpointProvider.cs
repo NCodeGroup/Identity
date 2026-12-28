@@ -12,10 +12,10 @@ using NCode.Identity.Registration.AspNetCore;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.CheckSession;
 
 /// <summary>
-/// Serves the OpenID Connect Session Management 1.0 <c>check_session_iframe</c>: an OP-hosted HTML document whose script
-/// recomputes the <c>session_state</c> from the OP browser-state cookie and replies <c>changed</c>/<c>unchanged</c> to
-/// the relying party's <c>postMessage</c> poll. The endpoint is only advertised in discovery when the
-/// <c>session_management_supported</c> setting is enabled (see
+/// Serves the OpenID Connect Session Management 1.0 <c>check_session_iframe</c>: an OP-hosted HTML document whose
+/// script recomputes the <c>session_state</c> from the OP browser-state cookie and replies
+/// <c>changed</c>/<c>unchanged</c> to the relying party's <c>postMessage</c> poll. The endpoint is only advertised in
+/// discovery when the <c>session_management_supported</c> setting is enabled (see
 /// <see cref="Discovery.Handlers.DefaultDiscoverSessionManagementHandler"/>).
 /// </summary>
 internal class DefaultCheckSessionEndpointProvider : IEndpointProvider

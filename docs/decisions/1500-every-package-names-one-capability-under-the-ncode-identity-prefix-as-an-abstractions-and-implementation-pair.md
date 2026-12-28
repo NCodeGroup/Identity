@@ -10,10 +10,10 @@ Every project of the family versions in lockstep from one `version.json`, and a 
 nuget.org. A name without the `NCode.Identity` prefix claims a scope of its own, which lockstep versioning from this
 repository does not give it.
 
-The family is for developers who tweak and extend it
-([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). A consumer implements, decorates or replaces one
-capability by taking one package pair, so a package that mixes capabilities forces a consumer to take several to replace
-one. Contracts that carry a heavy framework dependency force every consumer of the contract to take that framework too.
+The family is for developers who tweak and extend it ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
+A consumer implements, decorates or replaces one capability by taking one package pair, so a package that mixes
+capabilities forces a consumer to take several to replace one. Contracts that carry a heavy framework dependency force
+every consumer of the contract to take that framework too.
 
 Some building blocks serve one technology for every package: JSON values, time periods and ASP.NET Core helpers. Two
 packages that cannot reference each other need a shared home, and shared code that is not in a public package is copied
@@ -32,8 +32,8 @@ any package may reference.**
    with its own versioning. The packages of the NCode.Jose product, which
    [NCodeGroup/Jose ADR-1538](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1538-the-jose-stack-is-the-ncode-jose-product-and-its-packages-are-named-for-the-specifications-they-implement.md)
    names, carry that product's names in the same places, and
-   [ADR-1544](1544-ncode-identity-references-the-ncode-jose-product-only-as-packages-from-nuget-org.md)
-   bounds what they reference.
+   [ADR-1544](1544-ncode-identity-references-the-ncode-jose-product-only-as-packages-from-nuget-org.md) bounds what they
+   reference.
 2. **Pairs.** A capability's `.Abstractions` package holds contracts and data, and the form rules of the values its
    contracts carry: pure checks and builders over the BCL and the family's `NCode.Buffers` library, such as
    `TenantIdentifierRules`, `CellLabelRules`, `AbsoluteUri`, `DatabaseRoleNameRules` with the Postgres identifier
@@ -65,9 +65,9 @@ any package may reference.**
 4. **The layered references.** An Entity Framework slice references the Entity Framework framework it plugs into
    ([ADR-1052](1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)). A mail
    transport that submits MIME references `NCode.Identity.Mail.Mime`, registers through its `AddMimeMailTransport` and
-   takes its `IMimeMessageFactory`, which builds the MIME form of a mail message that the SMTP and Amazon SES
-   transports share, by constructor injection. Every other collaboration between implementations is through
-   abstractions resolved from DI: `NCode.Identity.OpenId.Authentication` uses the OpenID core's services through
+   takes its `IMimeMessageFactory`, which builds the MIME form of a mail message that the SMTP and Amazon SES transports
+   share, by constructor injection. Every other collaboration between implementations is through abstractions resolved
+   from DI: `NCode.Identity.OpenId.Authentication` uses the OpenID core's services through
    `NCode.Identity.OpenId.Abstractions`, and the Entity Framework accounts slice uses the `IPasswordHasher` that a host
    registers with `AddDefaultPasswordHasher()` from `NCode.Identity.OpenId.Accounts`.
 5. **Foundation packages.** `NCode.Identity.Json`, `NCode.Identity.Time` and `NCode.Identity.AspNetCore(.Abstractions)`
@@ -109,17 +109,17 @@ any package may reference.**
     ([ADR-1517](1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
     `PageCursorProtectorExtensions` is the form rule of a surrogate key's cursor position, 16 big-endian bytes, so every
     store and every `IPageCursorProtector` share it. `ISupportClone` lives in `NCode.Identity.OpenId.Abstractions`,
-    namespace `NCode.Identity.OpenId.Messages`, beside `IOpenIdMessage`. The serializer of the payloads stored at rest as
-    JSON is the JSON foundation's (decision 6).
+    namespace `NCode.Identity.OpenId.Messages`, beside `IOpenIdMessage`. The serializer of the payloads stored at rest
+    as JSON is the JSON foundation's (decision 6).
 11. **Settings, claims and cryptography.** `NCode.Identity.Settings`, `NCode.Identity.Claims` and
     `NCode.Identity.Cryptography`, each with its `.Abstractions` package, are flat, single-purpose pairs with the
     markers `SettingsLibrary`, `ClaimsLibrary` and `CryptographyLibrary`. Each `Add…Library()` extends a bare
     `IServiceCollection`, mints its marker and registers with `TryAdd*`; `AddSettingsLibrary()` also calls
     `AddLiveCollections()`. `CryptoServiceExtensions` lives in `NCode.Identity.Cryptography.Abstractions`.
 12. **The OpenID composition.** `AddOpenIdCoreLibrary(claimsBuilder, cryptographyBuilder)` extends
-    `IServiceBuilder<SettingsLibrary>`; `AddOpenIdAuthenticationLibrary(joseBuilder)` and
-    `AddOpenIdManagementLibrary()` extend `IServiceBuilder<OpenIdCoreLibrary>`. `IIdentityServerBuilder` exposes
-    `SettingsLibraryBuilder`, `ClaimsLibraryBuilder` and `CryptographyLibraryBuilder`.
+    `IServiceBuilder<SettingsLibrary>`; `AddOpenIdAuthenticationLibrary(joseBuilder)` and `AddOpenIdManagementLibrary()`
+    extend `IServiceBuilder<OpenIdCoreLibrary>`. `IIdentityServerBuilder` exposes `SettingsLibraryBuilder`,
+    `ClaimsLibraryBuilder` and `CryptographyLibraryBuilder`.
 13. **Names and placement.** No package is named for who uses it (`.Common`, `.Shared`, `.Utilities`, `.Helpers`); it is
     named for its capability. Shared code lives in a public package, never in linked source. A type lives in the package
     whose capability it is, and a public type stays public. Where a package's repository and artifacts live is

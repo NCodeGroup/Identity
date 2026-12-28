@@ -8,10 +8,10 @@ using NCode.Identity.OpenId.Contexts;
 namespace NCode.Identity.OpenId.Authentication.Subject;
 
 /// <summary>
-/// Runs the security effects that follow a committed change to an end user: ending its sessions and clearing its
-/// failed password attempts. Each effect runs on its own token, bounded by <c>PostCommitWork.Timeout</c>, so the
-/// request's cancellation reaches none of it and a hung store cannot hold the response; an effect that fails or times
-/// out is logged and never thrown, so the committed change answers success and its audit record follows.
+/// Runs the security effects that follow a committed change to an end user: ending its sessions and clearing its failed
+/// password attempts. Each effect runs on its own token, bounded by <c>PostCommitWork.Timeout</c>, so the request's
+/// cancellation reaches none of it and a hung store cannot hold the response; an effect that fails or times out is
+/// logged and never thrown, so the committed change answers success and its audit record follows.
 /// </summary>
 // See ADR-1351.
 [PublicAPI]
@@ -25,16 +25,19 @@ public interface IPostCommitSecurityEffects
     /// <summary>
     /// Terminates every session of the subject through <c>ISessionService.RevokeAllAsync</c>.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="subjectId">The identifier of the subject whose sessions end.</param>
     /// <param name="reason">The reason that is recorded for the termination.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask TerminateSessionsAsync(OpenIdContext openIdContext, string subjectId, string reason);
 
     /// <summary>
-    /// Terminates every session of the subject except the current one through <c>ISessionService.RevokeAllExceptAsync</c>.
+    /// Terminates every session of the subject except the current one through
+    /// <c>ISessionService.RevokeAllExceptAsync</c>.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
     /// <param name="subjectId">The identifier of the subject whose other sessions end.</param>
     /// <param name="currentSessionId">The identifier of the session that stays active.</param>
     /// <param name="reason">The reason that is recorded for the termination.</param>

@@ -41,12 +41,11 @@ export type TeamsPageProps = {
 };
 
 /**
- * Container: the team browser and CRUD surface. Teams group tenants and child teams under one
- * administrative boundary. Without `parentTeamId` this is the platform scope's list of every team;
- * with it, the child teams of that team. It wires the create/edit/delete mutations to the stateless
- * {@link TeamTable}, {@link TeamFormDialog}, and {@link ConfirmDialog}, and hands a selected team to
- * the caller. Owns only dialog/error state; all persistence, cache invalidation, and error shaping
- * come from the store layer.
+ * Container: the team browser and CRUD surface. Teams group tenants and child teams under one administrative boundary.
+ * Without `parentTeamId` this is the platform scope's list of every team; with it, the child teams of that team. It
+ * wires the create/edit/delete mutations to the stateless {@link TeamTable}, {@link TeamFormDialog}, and
+ * {@link ConfirmDialog}, and hands a selected team to the caller. Owns only dialog/error state; all persistence, cache
+ * invalidation, and error shaping come from the store layer.
  */
 export function TeamsPage({ onOpenTeam, parentTeamId }: TeamsPageProps) {
   const isChildList = parentTeamId !== undefined;

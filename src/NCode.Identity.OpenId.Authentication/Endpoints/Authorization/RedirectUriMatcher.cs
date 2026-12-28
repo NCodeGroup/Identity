@@ -50,8 +50,10 @@ internal static class RedirectUriMatcher
     /// Splits a loopback IP redirect URI into its loopback prefix and the part that follows its optional port.
     /// </summary>
     /// <param name="value">The redirect URI as written.</param>
-    /// <param name="prefix">The loopback prefix, or empty when <paramref name="value"/> is not a loopback IP redirect URI.</param>
-    /// <param name="rest">A span over <paramref name="value"/> for the part after the optional port (empty, or starting with <c>/</c> or <c>?</c>), or empty when <paramref name="value"/> is not a loopback IP redirect URI.</param>
+    /// <param name="prefix">The loopback prefix, or empty when <paramref name="value"/> is not a loopback IP redirect
+    /// URI.</param>
+    /// <param name="rest">A span over <paramref name="value"/> for the part after the optional port (empty, or starting
+    /// with <c>/</c> or <c>?</c>), or empty when <paramref name="value"/> is not a loopback IP redirect URI.</param>
     /// <returns><see langword="true"/> when <paramref name="value"/> is a loopback IP redirect URI.</returns>
     private static bool TrySplitLoopback(
         string value,

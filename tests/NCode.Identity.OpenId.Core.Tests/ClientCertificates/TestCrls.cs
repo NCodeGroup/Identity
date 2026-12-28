@@ -10,8 +10,8 @@ using System.Security.Cryptography.X509Certificates;
 namespace NCode.Identity.OpenId.Core.Tests.ClientCertificates;
 
 /// <summary>
-/// Builds the certificate revocation lists the CRL tests parse, byte by byte, so a test can include an extension or
-/// a malformed field that <see cref="CertificateRevocationListBuilder"/> cannot produce. Every list is signed with an
+/// Builds the certificate revocation lists the CRL tests parse, byte by byte, so a test can include an extension or a
+/// malformed field that <see cref="CertificateRevocationListBuilder"/> cannot produce. Every list is signed with an
 /// ECDSA P-256 issuer key and SHA-256.
 /// </summary>
 internal static class TestCrls

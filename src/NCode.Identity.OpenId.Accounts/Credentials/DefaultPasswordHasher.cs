@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Accounts.Credentials;
 
 /// <summary>
 /// Provides the default implementation of <see cref="IPasswordHasher"/> using PBKDF2-HMAC-SHA256 over the modern,
-/// span-based <see cref="Rfc2898DeriveBytes.Pbkdf2(ReadOnlySpan{byte}, ReadOnlySpan{byte}, Span{byte}, int, HashAlgorithmName)"/>
+/// span-based
+/// <see cref="Rfc2898DeriveBytes.Pbkdf2(ReadOnlySpan{byte}, ReadOnlySpan{byte}, Span{byte}, int, HashAlgorithmName)"/>
 /// primitive. The produced hash is a self-describing string carrying the scheme, iteration count, salt, and derived key
 /// so that iteration counts can be upgraded over time (rehash-on-verify). It hashes and verifies the Unicode
 /// Normalization Form C (NFC) of the password, and verifies a stored hash of the password as submitted as a fallback
@@ -50,8 +51,8 @@ internal sealed class DefaultPasswordHasher : IPasswordHasher
 
     private static string CreateDummyPasswordHash(PasswordHasherOptions options)
     {
-        // A random salt and key at the current iterations: verifying against it costs what verifying a stored hash
-        // of the current parameters costs, and no known password matches it. See ADR-1239.
+        // A random salt and key at the current iterations: verifying against it costs what verifying a stored hash of
+        // the current parameters costs, and no known password matches it. See ADR-1239.
         Span<byte> salt = stackalloc byte[options.SaltByteCount];
         Span<byte> key = stackalloc byte[options.HashByteCount];
         RandomNumberGenerator.Fill(salt);
@@ -93,8 +94,8 @@ internal sealed class DefaultPasswordHasher : IPasswordHasher
             return result;
         }
 
-        // A stored hash of the password as submitted still verifies and is reported for a rehash, so the store
-        // replaces it with a hash of the NFC form. See ADR-1238.
+        // A stored hash of the password as submitted still verifies and is reported for a rehash, so the store replaces
+        // it with a hash of the NFC form. See ADR-1238.
         var submittedResult = VerifyCore(hashedPassword, password);
         return submittedResult == PasswordVerificationResult.Failed
             ? PasswordVerificationResult.Failed
@@ -183,9 +184,9 @@ internal sealed class DefaultPasswordHasher : IPasswordHasher
         ReadOnlySpan<byte> password
     )
     {
-        // The stored salt and derived key are as sensitive as the computed key, so every buffer is zeroed.
-        // The buffers have the fixed size MaxByteCount, so the stack use of a verification does not depend on the stored
-        // text, and each result is sliced by the length the decoder wrote.
+        // The stored salt and derived key are as sensitive as the computed key, so every buffer is zeroed. The buffers
+        // have the fixed size MaxByteCount, so the stack use of a verification does not depend on the stored text, and
+        // each result is sliced by the length the decoder wrote.
         Span<byte> saltBuffer = stackalloc byte[MaxByteCount];
         using var saltLifetime = saltBuffer.GetSecureLifetime();
         Span<byte> hashBuffer = stackalloc byte[MaxByteCount];

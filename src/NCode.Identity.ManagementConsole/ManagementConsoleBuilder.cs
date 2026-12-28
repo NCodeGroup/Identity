@@ -70,7 +70,8 @@ internal sealed class ManagementConsoleBuilder : IManagementConsoleBuilder
     /// Creates the console's single-page bundle from the configured bundle root, resolved against the host's content
     /// root.
     /// </summary>
-    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> that supplies the options and the host environment.</param>
+    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> that supplies the options and the host
+    /// environment.</param>
     /// <returns>The <see cref="SinglePageBundle{TIndex}"/> for the console.</returns>
     private static SinglePageBundle<ManagementConsolePage> CreateBundle(
         IServiceProvider serviceProvider

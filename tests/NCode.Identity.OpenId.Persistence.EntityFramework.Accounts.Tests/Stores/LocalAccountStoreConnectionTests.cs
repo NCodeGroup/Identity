@@ -13,8 +13,8 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
-// A local account belongs to one connection, whose user names and email addresses are unique within it. SQLite
-// enforces the unique indexes, which the in-memory provider does not.
+// A local account belongs to one connection, whose user names and email addresses are unique within it. SQLite enforces
+// the unique indexes, which the in-memory provider does not.
 public sealed class LocalAccountStoreConnectionTests : IDisposable, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";

@@ -19,8 +19,8 @@ Clearing every cached team, tenant and master key whenever a topic may have miss
 the replica serves, with its store reads, settings providers and key collections, for changes that mostly did not
 happen.
 
-Every committed change to a team or tenant modifies its row, and the interceptor regenerates the row's concurrency
-token on save
+Every committed change to a team or tenant modifies its row, and the interceptor regenerates the row's concurrency token
+on save
 ([ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md)).
 A cached copy whose token equals the stored token has not changed.
 
@@ -31,16 +31,15 @@ and tenant it serves with the store's and evicts only those whose token differs 
 
 1. **A materialized team and tenant carry their row token.** `OpenIdTeam.ConcurrencyToken` and
    `OpenIdTenant.ConcurrencyToken` are the concurrency token of the row the object was materialized from.
-2. **A tenant exposes its team.** `OpenIdTenant.Team` is the team the tenant was materialized under. A cached tenant
-   can outlive its team's cache entry, because both lifetimes are counted from different instants, and it holds that
-   team's settings provider.
-3. **A cache reports the revisions it serves.** `TeamRevision(TeamId, ConcurrencyToken)` pairs a team with its token
-   and `TenantRevision(TenantId, ConcurrencyToken)` pairs a tenant with its token.
-   - `IOpenIdTeamCache.GetRevisionsAsync` returns a `TeamRevision` for every team a cached team was materialized
-     over, its own team and then each parent
+2. **A tenant exposes its team.** `OpenIdTenant.Team` is the team the tenant was materialized under. A cached tenant can
+   outlive its team's cache entry, because both lifetimes are counted from different instants, and it holds that team's
+   settings provider.
+3. **A cache reports the revisions it serves.** `TeamRevision(TeamId, ConcurrencyToken)` pairs a team with its token and
+   `TenantRevision(TenantId, ConcurrencyToken)` pairs a tenant with its token.
+   - `IOpenIdTeamCache.GetRevisionsAsync` returns a `TeamRevision` for every team a cached team was materialized over,
+     its own team and then each parent
      ([ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)).
-   - `IOpenIdTenantCache.GetTeamRevisionsAsync` returns the same for every team a cached tenant was materialized
-     over.
+   - `IOpenIdTenantCache.GetTeamRevisionsAsync` returns the same for every team a cached tenant was materialized over.
    - `IOpenIdTenantCache.GetRevisionsAsync` returns a `TenantRevision` for every cached tenant.
 4. **The store answers the current tokens in one query.** `ITeamStore.GetConcurrencyTokensAsync` and
    `ITenantStore.GetConcurrencyTokensAsync` take identifiers and return the row token of each listed row that exists,
@@ -79,12 +78,12 @@ and tenant it serves with the store's and evicts only those whose token differs 
 
 ## Options considered
 
-- **Clear every cache.** Simple and always correct, but every missed message costs a full re-materialization of what
-  the replica serves. Rejected.
-- **A root key revision carried by the cached tenant.** The tenant cache would read the secrets layer's root key
-  records and compare two stores, where the tenant row already commits to every change. Rejected.
-- **A change journal read since the disconnect.** It needs a change-time column on the row, the instant the
-  subscription dropped and a margin for clock skew between replicas. Rejected.
+- **Clear every cache.** Simple and always correct, but every missed message costs a full re-materialization of what the
+  replica serves. Rejected.
+- **A root key revision carried by the cached tenant.** The tenant cache would read the secrets layer's root key records
+  and compare two stores, where the tenant row already commits to every change. Rejected.
+- **A change journal read since the disconnect.** It needs a change-time column on the row, the instant the subscription
+  dropped and a margin for clock skew between replicas. Rejected.
 - **Polling a version column.**
   [ADR-1205](1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)
   rejects continuous polling. Rejected.
@@ -92,10 +91,9 @@ and tenant it serves with the store's and evicts only those whose token differs 
 
 ## Consequences
 
-- A mirrored team that the directory changes costs a cell one write of its row and one announcement, and a replica
-  that misses the announcement evicts the team at its next reconciliation.
-- A restored connection costs one indexed query per 500 served rows, and evicts only the teams and tenants that
-  changed.
+- A mirrored team that the directory changes costs a cell one write of its row and one announcement, and a replica that
+  misses the announcement evicts the team at its next reconciliation.
+- A restored connection costs one indexed query per 500 served rows, and evicts only the teams and tenants that changed.
 - A reconciliation record write changes a team's token, so that team is evicted too, which is conservative.
 - A root key change makes every replica's secrets poll read the tenant's secrets again.
 - A management write that read the tenant row before a root key change is answered `412`
@@ -116,14 +114,15 @@ and tenant it serves with the store's and evicts only those whose token differs 
   manages concurrency tokens
 - [ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md) — store
   query methods push filtering to the DBMS
-- [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest beneath a parent team
+- [ADR-1426](1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) — a team can nest
+  beneath a parent team
 - [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md): A master key
   rotates, its data keys are rewrapped, and it is destroyed once unnamed — a master key rotates, and its data keys are
   rewrapped in the background
-- [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — a tenant is provisioned
-  through one pipeline
-- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md) — a management write that loses a
-  concurrency race is answered 412
+- [ADR-1166](1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md) — a tenant
+  is provisioned through one pipeline
+- [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md) — a management write that
+  loses a concurrency race is answered 412
 - [project-template ADR-0140](project-template/0140-replicas-converge-through-reconciliation.md) — replicas converge
   through reconciliation
 - [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — a

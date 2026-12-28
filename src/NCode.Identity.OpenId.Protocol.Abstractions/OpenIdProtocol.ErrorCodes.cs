@@ -10,8 +10,7 @@ public static partial class OpenIdProtocol
     /// </summary>
     public static class ErrorCodes
     {
-        // OAuth 2.0 Authorization/Token Error Responses
-        // https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1
+        // OAuth 2.0 Authorization/Token Error Responses https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1
         // https://datatracker.ietf.org/doc/html/rfc6749#section-5.2
 
         /// <summary>
@@ -49,13 +48,15 @@ public static partial class OpenIdProtocol
 
         /// <summary>
         /// Contains the error code for <c>authorization_pending</c>, returned while the end user has not yet completed
-        /// the device authorization (<see href="https://datatracker.ietf.org/doc/html/rfc8628#section-3.5">RFC 8628</see>).
+        /// the device authorization (<see href="https://datatracker.ietf.org/doc/html/rfc8628#section-3.5">RFC
+        /// 8628</see>).
         /// </summary>
         public const string AuthorizationPending = "authorization_pending";
 
         /// <summary>
         /// Contains the error code for <c>slow_down</c>, returned when the device polls faster than the permitted
-        /// interval and must increase its polling interval (<see href="https://datatracker.ietf.org/doc/html/rfc8628#section-3.5">RFC 8628</see>).
+        /// interval and must increase its polling interval
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc8628#section-3.5">RFC 8628</see>).
         /// </summary>
         public const string SlowDown = "slow_down";
 
@@ -73,7 +74,8 @@ public static partial class OpenIdProtocol
 
         /// <summary>
         /// Contains the error code for <c>invalid_token</c>, used when a bearer access token is missing, malformed,
-        /// expired, revoked, or otherwise invalid (<see href="https://datatracker.ietf.org/doc/html/rfc6750#section-3.1">RFC 6750</see>).
+        /// expired, revoked, or otherwise invalid
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc6750#section-3.1">RFC 6750</see>).
         /// </summary>
         public const string InvalidToken = "invalid_token";
 
@@ -156,7 +158,8 @@ public static partial class OpenIdProtocol
 
         /// <summary>
         /// Contains the error code for <c>invalid_redirect_uri</c>, returned when one or more redirection URIs in a
-        /// dynamic client registration request are invalid (<see href="https://datatracker.ietf.org/doc/html/rfc7591#section-3.2.2">RFC 7591</see>).
+        /// dynamic client registration request are invalid
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc7591#section-3.2.2">RFC 7591</see>).
         /// </summary>
         public const string InvalidRedirectUri = "invalid_redirect_uri";
 

@@ -118,8 +118,8 @@ internal class DefaultAuthorizeHandler(
                 return Failed(standing.Error);
             }
 
-            // A no-prompt request that cannot interact is a genuine denial; otherwise the user agent is
-            // challenged to interact, which is not an authorization decision.
+            // A no-prompt request that cannot interact is a genuine denial; otherwise the user agent is challenged to
+            // interact, which is not an authorization decision.
             if (noPrompt)
             {
                 await AuditEventRecorder.RecordAuthorizationDeniedAsync(

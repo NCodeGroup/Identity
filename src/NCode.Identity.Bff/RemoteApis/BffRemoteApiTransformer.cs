@@ -10,9 +10,9 @@ using Yarp.ReverseProxy.Forwarder;
 namespace NCode.Identity.Bff.RemoteApis;
 
 /// <summary>
-/// Shapes a request that the BFF forwards to a remote API: it targets the destination with the rest of the local
-/// path, strips the browser's credentials and forwarding headers, and hands the resolved token to the token handler;
-/// it also strips <c>Set-Cookie</c> from the upstream response.
+/// Shapes a request that the BFF forwards to a remote API: it targets the destination with the rest of the local path,
+/// strips the browser's credentials and forwarding headers, and hands the resolved token to the token handler; it also
+/// strips <c>Set-Cookie</c> from the upstream response.
 /// </summary>
 /// <param name="remainder">The part of the local path after the remote API's prefix.</param>
 /// <param name="token">The token that the forwarded request carries.</param>

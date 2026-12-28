@@ -22,7 +22,8 @@ public static class AbsoluteUri
     /// </summary>
     /// <param name="value">The text to parse.</param>
     /// <param name="uri">When this method returns <see langword="true"/>, the parsed URI.</param>
-    /// <returns><see langword="true"/> when the text is such an absolute URI; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the text is such an absolute URI; otherwise,
+    /// <see langword="false"/>.</returns>
     public static bool TryParse([NotNullWhen(true)] string? value, [NotNullWhen(true)] out Uri? uri)
     {
         if (
@@ -41,7 +42,8 @@ public static class AbsoluteUri
     }
 
     /// <summary>
-    /// Parses the specified text as an absolute URI, as <see cref="TryParse"/> does, that also names the <c>https</c> scheme.
+    /// Parses the specified text as an absolute URI, as <see cref="TryParse"/> does, that also names the <c>https</c>
+    /// scheme.
     /// </summary>
     /// <param name="value">The text to parse.</param>
     /// <param name="uri">When this method returns <see langword="true"/>, the parsed URI.</param>

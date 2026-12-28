@@ -26,26 +26,26 @@ management API returns once, and the claims of userinfo and the BFF's user endpo
 ## Decision
 
 **HTTP logging writes request and response properties, allow-listed headers and the duration, and a body only for an
-endpoint that opts in to it in code; an endpoint whose bodies carry credentials can never opt in, and no setting
-enables a body.**
+endpoint that opts in to it in code; an endpoint whose bodies carry credentials can never opt in, and no setting enables
+a body.**
 
 1. **Permitted fields.** `AddGuardedHttpLogging()` (`NCode.Identity.AspNetCore`) sets
    `RequestPropertiesAndHeaders | ResponsePropertiesAndHeaders | Duration`, removes `Location` from the response-header
-   allow-list and keeps the framework's request-header allow-list. It caps `Microsoft.AspNetCore.Hosting.Diagnostics`
-   at `Warning`, because that logger's `Request starting` and `Request finished` lines carry the full URL, query string
+   allow-list and keeps the framework's request-header allow-list. It caps `Microsoft.AspNetCore.Hosting.Diagnostics` at
+   `Warning`, because that logger's `Request starting` and `Request finished` lines carry the full URL, query string
    included, and HTTP logging's request and response records take their place. The cap is added for every logging
    provider's rules, so a provider-scoped level, such as `Logging:Console:LogLevel`, does not raise it.
 2. **An endpoint opts in, in code.** `WithRequestBodyLogging()` and `WithResponseBodyLogging()` opt an endpoint or route
    group in. A registered `IHttpLoggingInterceptor` gives each request the permitted fields plus exactly the bodies its
-   endpoint opts into, and strips every other field, including what `[HttpLogging]` or `WithHttpLogging(...)` enables.
-   A request that selects no endpoint logs no body.
+   endpoint opts into, and strips every other field, including what `[HttpLogging]` or `WithHttpLogging(...)` enables. A
+   request that selects no endpoint logs no body.
 3. **A credential-bearing endpoint can never opt in.** `WithConfidentialBodies()` marks an endpoint or route group. The
    interceptor logs no body for it, and an endpoint with both the mark and an opt-in throws `InvalidOperationException`
    naming it when its endpoints are built. The family marks the OpenID protocol group, the management API's root group,
    the interactive surface group and every BFF frontend's endpoints, so a later endpoint inherits the mark. Discovery
    and JWKS are public and lose nothing.
-4. **The options are validated in every environment.** The `HttpLoggingOptions` validator refuses, when the host
-   starts, a body, query or trailer field and an allow-listed `Authorization`, `Proxy-Authorization`, `Cookie`, `DPoP`,
+4. **The options are validated in every environment.** The `HttpLoggingOptions` validator refuses, when the host starts,
+   a body, query or trailer field and an allow-listed `Authorization`, `Proxy-Authorization`, `Cookie`, `DPoP`,
    `Set-Cookie` or `Location`. `AddDeploymentSafety` adds no check, because a refusal that `LocalDevelopment:Enabled`
    skips leaves local-development logs, which collectors ship too, open, and the opt-in is reviewed code rather than an
    operator's setting.
@@ -56,8 +56,8 @@ enables a body.**
 - **Local-development-only body logging behind a configuration section that `AddDeploymentSafety` refuses in a
   deployment.** Rejected: it decides per host, not per endpoint, a local-development host logs passwords, and a
   deployment is one setting away.
-- **The framework's own endpoint metadata as the opt-in.** Rejected: it enables any field, the query string included,
-  on any endpoint, a credential-bearing one too.
+- **The framework's own endpoint metadata as the opt-in.** Rejected: it enables any field, the query string included, on
+  any endpoint, a credential-bearing one too.
 - **Marking each credential-bearing endpoint.** Rejected: a missed or later endpoint could opt in. Marking route groups
   fails safe.
 

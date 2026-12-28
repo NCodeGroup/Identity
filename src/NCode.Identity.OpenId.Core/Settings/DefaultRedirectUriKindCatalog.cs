@@ -9,13 +9,14 @@ namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
 /// Provides the default implementation of <see cref="IRedirectUriKindCatalog"/> over the registered
-/// <see cref="IRedirectUriKind"/> strategy collection. Kinds are keyed by their <see cref="IRedirectUriKind.KindName"/>.
+/// <see cref="IRedirectUriKind"/> strategy collection. Kinds are keyed by their
+/// <see cref="IRedirectUriKind.KindName"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A redirect URI is permitted when it is of a registered kind that <c>redirect_uri_kinds_supported</c> lists, or of any
-/// registered kind while the setting is unset. A value that is not an absolute URI, or a URI of no registered kind, is
-/// never permitted.
+/// A redirect URI is permitted when it is of a registered kind that <c>redirect_uri_kinds_supported</c> lists, or of
+/// any registered kind while the setting is unset. A value that is not an absolute URI, or a URI of no registered kind,
+/// is never permitted.
 /// </para>
 /// <para>
 /// A listed kind name that matches no registered kind matches no redirect URI, so a stale or misspelled name can only

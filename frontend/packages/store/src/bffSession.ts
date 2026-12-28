@@ -22,8 +22,8 @@ function requireNumber(value: unknown): number {
 }
 
 /**
- * Validates the JSON the BFF's user endpoint answers with. `name` is kept only when it is a non-empty
- * string; every other field is required.
+ * Validates the JSON the BFF's user endpoint answers with. `name` is kept only when it is a non-empty string; every
+ * other field is required.
  */
 export function parseBffUser(raw: unknown): BffUser {
   if (!isRecord(raw) || !isRecord(raw.session) || !isRecord(raw.claims)) {
@@ -48,9 +48,8 @@ export function parseBffUser(raw: unknown): BffUser {
 }
 
 /**
- * Probes the BFF's user endpoint with the session cookie. Answers the signed-in user, or `null` when
- * the BFF answers `401` (no session). Any other failure throws. The probe never slides the session's
- * idle window (ADR-1434).
+ * Probes the BFF's user endpoint with the session cookie. Answers the signed-in user, or `null` when the BFF answers
+ * `401` (no session). Any other failure throws. The probe never slides the session's idle window (ADR-1434).
  */
 export async function fetchBffUser(
   runtime: BffRuntimeConfig,

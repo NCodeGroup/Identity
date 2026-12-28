@@ -137,9 +137,9 @@ internal class DefaultTokenEndpointProvider(
                 .AsHttpResult();
         }
 
-        // The daily token-request quota counts only confidential clients, which proved their identity. A public client is
-        // named by its client_id alone, so counting it would let anyone spend the tenant's quota and refuse every client
-        // until midnight UTC (ADR-1198).
+        // The daily token-request quota counts only confidential clients, which proved their identity. A public client
+        // is named by its client_id alone, so counting it would let anyone spend the tenant's quota and refuse every
+        // client until midnight UTC (ADR-1198).
         if (authResult.IsConfidential)
         {
             var rateLimitContext = new RateLimitContext
@@ -160,8 +160,8 @@ internal class DefaultTokenEndpointProvider(
 
         var openIdClient = authResult.Client;
 
-        // Evaluate sender-constraining proof of possession (DPoP / mutual-TLS) once for the request; the binding
-        // flows to the selected grant handler so token issuance applies the token_type and cnf confirmation uniformly.
+        // Evaluate sender-constraining proof of possession (DPoP / mutual-TLS) once for the request; the binding flows
+        // to the selected grant handler so token issuance applies the token_type and cnf confirmation uniformly.
         var proofOfPossessionBinding = await ProofOfPossessionService.EvaluateTokenRequestAsync(
             openIdContext,
             openIdClient,

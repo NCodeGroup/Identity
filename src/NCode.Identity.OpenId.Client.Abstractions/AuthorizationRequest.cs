@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Client;
 
 /// <summary>
-/// Represents an authorization code request with PKCE <c>S256</c> (RFC 6749 section 4.1.1, RFC 7636). The client
-/// writes <c>response_type=code</c>, <c>client_id</c> and the <c>S256</c> code challenge itself.
+/// Represents an authorization code request with PKCE <c>S256</c> (RFC 6749 section 4.1.1, RFC 7636). The client writes
+/// <c>response_type=code</c>, <c>client_id</c> and the <c>S256</c> code challenge itself.
 /// </summary>
 /// <param name="redirectUri">The <c>redirect_uri</c> the provider redirects the user agent back to.</param>
 /// <param name="state">The <c>state</c> value that binds the response to the request.</param>
@@ -72,7 +72,8 @@ public sealed class AuthorizationRequest(string redirectUri, string state, strin
 
     /// <summary>
     /// Gets extension parameters such as <c>prompt</c>, <c>max_age</c> or <c>login_hint</c>. The client writes
-    /// <c>dpop_jkt</c> itself. Names the client writes itself are rejected with <see cref="ArgumentException"/>. The dictionary is copied.
+    /// <c>dpop_jkt</c> itself. Names the client writes itself are rejected with <see cref="ArgumentException"/>. The
+    /// dictionary is copied.
     /// </summary>
     public IReadOnlyDictionary<string, string>? AdditionalParameters
     {

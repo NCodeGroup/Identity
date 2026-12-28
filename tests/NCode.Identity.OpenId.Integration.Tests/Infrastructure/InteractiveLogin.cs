@@ -102,13 +102,14 @@ public static class InteractiveLogin
 
     /// <summary>
     /// Posts a form of the interactive surface the way a browser does: it loads the page to obtain the antiforgery
-    /// cookies (a page the host serves no bundle for answers <c>503</c> but still sets them), then posts the fields with
-    /// the antiforgery token. The caller disposes the response.
+    /// cookies (a page the host serves no bundle for answers <c>503</c> but still sets them), then posts the fields
+    /// with the antiforgery token. The caller disposes the response.
     /// </summary>
     /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
     /// <param name="pageUrl">The URL of the page that renders the form.</param>
     /// <param name="actionPath">The path the form posts to.</param>
-    /// <param name="sessionCookie">The value of the session cookie to send, or <see langword="null"/> to send none.</param>
+    /// <param name="sessionCookie">The value of the session cookie to send, or <see langword="null"/> to send
+    /// none.</param>
     /// <param name="fields">The form fields, without the antiforgery token.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The response of the form post.</returns>
@@ -155,7 +156,8 @@ public static class InteractiveLogin
     /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
     /// <param name="endSessionUrl">The URL of the end-session request, with its query.</param>
     /// <param name="sessionCookie">The value of the session cookie to send.</param>
-    /// <param name="action">The <c>action</c> the form posts, <c>logout</c> to confirm or <c>cancel</c> to decline.</param>
+    /// <param name="action">The <c>action</c> the form posts, <c>logout</c> to confirm or <c>cancel</c> to
+    /// decline.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The response of the confirmation form post.</returns>
     public static async ValueTask<HttpResponseMessage> AnswerEndSessionConfirmationAsync(

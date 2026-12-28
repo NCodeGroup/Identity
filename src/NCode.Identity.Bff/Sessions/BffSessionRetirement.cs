@@ -16,8 +16,7 @@ namespace NCode.Identity.Bff.Sessions;
 /// <remarks>
 /// <para>
 /// The pass reads the store, not a remembered set of frontends, so a restart or an interrupted pass converges on the
-/// next run. The pass decides from each record's own metadata and ends the session without any request to the
-/// provider.
+/// next run. The pass decides from each record's own metadata and ends the session without any request to the provider.
 /// </para>
 /// <para>
 /// The pass names the clients that its frontends are configured as to the store, which skips them without reading their

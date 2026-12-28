@@ -5,8 +5,8 @@
  * - a **team** scope (`api/teams/{teamId}/...`) — administration of one team and its tenants, and
  * - a **tenant** scope (`api/tenants/{tenantId}/...`) — administration of one tenant.
  *
- * Treating these as one list with a filter hides the boundary; the UI models them as distinct
- * browsing contexts (see docs/decisions/1064). This module is UI-free so the boundary rules are unit-tested.
+ * Treating these as one list with a filter hides the boundary; the UI models them as distinct browsing contexts (see
+ * docs/decisions/1064). This module is UI-free so the boundary rules are unit-tested.
  */
 
 export type ManagementScope =
@@ -53,10 +53,10 @@ export function isPlatformScope(scope: ManagementScope): scope is { kind: 'platf
 export const LIST_TAG = 'LIST';
 
 /**
- * Builds a cache-tag id that names a resource within its scope (for example `platform:LIST`,
- * `team:core:LIST`, `tenant:acme:LIST`, or `tenant:acme:client:web`), so a mutation in one scope never
- * invalidates another scope's caches. The team or tenant id is URI-encoded, so it can never contain the
- * `:` separator and two scopes can never produce the same id.
+ * Builds a cache-tag id that names a resource within its scope (for example `platform:LIST`, `team:core:LIST`,
+ * `tenant:acme:LIST`, or `tenant:acme:client:web`), so a mutation in one scope never invalidates another scope's
+ * caches. The team or tenant id is URI-encoded, so it can never contain the `:` separator and two scopes can never
+ * produce the same id.
  */
 export function scopeTagId(scope: ManagementScope, id: string): string {
   return `${scopeTagPrefix(scope)}:${id}`;

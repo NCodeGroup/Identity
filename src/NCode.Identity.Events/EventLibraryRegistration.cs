@@ -9,8 +9,8 @@ using NCode.Registration;
 namespace NCode.Identity.Events;
 
 /// <summary>
-/// Provides opt-in extension methods for the <see cref="EventsLibrary"/> builder, so handler and
-/// background-delivery registrations cannot be added without first calling <c>AddEventServices</c>.
+/// Provides opt-in extension methods for the <see cref="EventsLibrary"/> builder, so handler and background-delivery
+/// registrations cannot be added without first calling <c>AddEventServices</c>.
 /// </summary>
 [PublicAPI]
 public static class EventLibraryRegistration
@@ -35,8 +35,8 @@ public static class EventLibraryRegistration
         }
 
         /// <summary>
-        /// Enables background delivery so handlers that implement <see cref="ISupportBackgroundDelivery"/>
-        /// are invoked on a background worker instead of inline on the publishing path.
+        /// Enables background delivery so handlers that implement <see cref="ISupportBackgroundDelivery"/> are invoked
+        /// on a background worker instead of inline on the publishing path.
         /// </summary>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> so that calls can be chained.</returns>
         [PublicAPI]

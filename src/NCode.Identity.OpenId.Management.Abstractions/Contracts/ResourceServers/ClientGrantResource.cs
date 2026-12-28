@@ -9,8 +9,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Management.Contracts.ResourceServers;
 
 /// <summary>
-/// Represents the REST resource for a client grant (in Auth0 terms): a client's authorization to a resource server
-/// with a set of granted scopes.
+/// Represents the REST resource for a client grant (in Auth0 terms): a client's authorization to a resource server with
+/// a set of granted scopes.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

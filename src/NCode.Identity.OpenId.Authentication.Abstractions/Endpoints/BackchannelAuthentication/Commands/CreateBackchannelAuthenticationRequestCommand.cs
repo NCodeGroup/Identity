@@ -16,9 +16,11 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthenticati
 /// the authentication device, and produce the <see cref="BackchannelAuthenticationResult"/>.
 /// </summary>
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-/// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the backchannel authentication request.</param>
+/// <param name="OpenIdClient">The <see cref="OpenIdClient"/> that initiated the backchannel authentication
+/// request.</param>
 /// <param name="Request">The validated <see cref="IBackchannelAuthenticationRequest"/> to persist.</param>
-/// <param name="SubjectAuthentication">The <see cref="SubjectAuthentication"/> identifying the resolved end-user the request authenticates.</param>
+/// <param name="SubjectAuthentication">The <see cref="SubjectAuthentication"/> identifying the resolved end-user the
+/// request authenticates.</param>
 [PublicAPI]
 public readonly record struct CreateBackchannelAuthenticationRequestCommand(
     OpenIdContext OpenIdContext,

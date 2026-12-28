@@ -97,8 +97,7 @@ public sealed class DirectoryHostTests
     [Fact]
     public async Task Services_WhenTheHostStarts_RegistersNoDataProtection()
     {
-        // The directory protects nothing that outlives the pod, so it carries no Data Protection key ring
-        // (issue #920).
+        // The directory protects nothing that outlives the pod, so it carries no Data Protection key ring (issue #920).
         await using var factory = new DirectoryHostFactory();
 
         var services = factory.Services;

@@ -100,7 +100,8 @@ public class RateLimitTests
     [Fact]
     public async Task Discovery_WhenTheTenantIsOverItsRateLimit_ReturnsTooManyRequests()
     {
-        // The platform's settings cascade into the tenant, so a platform-wide limit of two applies to the static tenant.
+        // The platform's settings cascade into the tenant, so a platform-wide limit of two applies to the static
+        // tenant.
         await using var factory = new ConfiguredHostApplicationFactory(
             new Dictionary<string, string?>
             {
@@ -271,8 +272,8 @@ public class RateLimitTests
 
     #endregion
 
-    // A host with a rate limit of one request a minute per value of the X-Test-Partition request header, registered
-    // the way a package contributes its own limit: a setting descriptor and a rate-limit descriptor.
+    // A host with a rate limit of one request a minute per value of the X-Test-Partition request header, registered the
+    // way a package contributes its own limit: a setting descriptor and a rate-limit descriptor.
     private sealed class RegisteredLimitApplicationFactory : HostApplicationFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)

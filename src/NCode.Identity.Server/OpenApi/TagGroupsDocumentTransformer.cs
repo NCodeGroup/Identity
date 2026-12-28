@@ -35,8 +35,8 @@ internal sealed class TagGroupsDocumentTransformer : IOpenApiDocumentTransformer
                 .ToList()
             ?? [];
 
-        // The single OIDC tag forms the OAuth root; known management tags form the Management root; the rest fall
-        // into the Other root.
+        // The single OIDC tag forms the OAuth root; known management tags form the Management root; the rest fall into
+        // the Other root.
         var oauthTags = tagNames
             .Where(name => name == OpenIdConstants.EndpointTags.OpenId)
             .ToList();

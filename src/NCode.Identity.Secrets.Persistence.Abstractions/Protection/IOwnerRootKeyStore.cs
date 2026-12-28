@@ -52,12 +52,13 @@ public interface IOwnerRootKeyStore : IStore<PersistedOwnerRootKey>
 
     /// <summary>
     /// Gets a page of the owner root keys that are due for a probe, ordered by an opaque row identifier. A key is due
-    /// when it is <see cref="OwnerRootKeyStates.Active"/> and was last validated before <paramref name="validatedBefore"/>
-    /// or never, or when it is <see cref="OwnerRootKeyStates.Unavailable"/> or <see cref="OwnerRootKeyStates.Removing"/>
-    /// and last failed before <paramref name="retryBefore"/> or never.
+    /// when it is <see cref="OwnerRootKeyStates.Active"/> and was last validated before
+    /// <paramref name="validatedBefore"/> or never, or when it is <see cref="OwnerRootKeyStates.Unavailable"/> or
+    /// <see cref="OwnerRootKeyStates.Removing"/> and last failed before <paramref name="retryBefore"/> or never.
     /// </summary>
     /// <param name="validatedBefore">The instant before which an active key's last validation makes it due.</param>
-    /// <param name="retryBefore">The instant before which an unavailable or removing key's last failure makes it due.</param>
+    /// <param name="retryBefore">The instant before which an unavailable or removing key's last failure makes it
+    /// due.</param>
     /// <param name="page">The <see cref="PageRequest"/> that selects the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page.</returns>
@@ -87,11 +88,12 @@ public interface IOwnerRootKeyStore : IStore<PersistedOwnerRootKey>
     /// <summary>
     /// Removes a <see cref="PersistedOwnerRootKey"/> from the store.
     /// </summary>
-    /// <param name="item">The <see cref="PersistedOwnerRootKey"/> to remove, carrying the concurrency token it was
-    /// read with.</param>
+    /// <param name="item">The <see cref="PersistedOwnerRootKey"/> to remove, carrying the concurrency token it was read
+    /// with.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing
-    /// <see langword="true"/> when the root key is removed, or <see langword="false"/> when it is not in the store.</returns>
+    /// <see langword="true"/> when the root key is removed, or <see langword="false"/> when it is not in the
+    /// store.</returns>
     /// <exception cref="StoreConcurrencyException">
     /// Thrown when the root key changed since the item was read.
     /// </exception>

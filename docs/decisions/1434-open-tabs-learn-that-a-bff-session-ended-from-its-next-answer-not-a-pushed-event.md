@@ -7,24 +7,24 @@
 ## Context
 
 A BFF session ends in four ways: the user logs out, the OP posts a back-channel logout
-([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)), a refresh
-comes back `invalid_grant`, or the idle or absolute timeout passes. Only the first happens in the tab that is open. The
-other tabs of the same browser keep showing a signed-in page until they make a call. Whether the BFF should push the
-end of a session to open tabs, for example through a server-sent-events endpoint, or the next guarded call's `401` is
-soon enough, is a choice the BFF has to make.
+([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)), a
+refresh comes back `invalid_grant`, or the idle or absolute timeout passes. Only the first happens in the tab that is
+open. The other tabs of the same browser keep showing a signed-in page until they make a call. Whether the BFF should
+push the end of a session to open tabs, for example through a server-sent-events endpoint, or the next guarded call's
+`401` is soon enough, is a choice the BFF has to make.
 
 A push endpoint would have to keep every guarantee of the BFF's other endpoints:
 
 - It is guarded by the session cookie, the anti-forgery header and Fetch Metadata
-  ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)). A browser's
-  `EventSource` cannot send a custom header, so the endpoint needs `fetch` streaming or a second guard.
+  ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
+  A browser's `EventSource` cannot send a custom header, so the endpoint needs `fetch` streaming or a second guard.
 - It carries no token in the stream.
 - It bounds the number of connections per session, because HTTP/1.1 allows six connections per origin and a few open
   streams starve the application's own calls.
 - It serves from every replica, so the end of a session on one replica reaches the stream held by another.
 
-The session record already ends on every replica the moment it is removed, no token is in the browser, and every
-guarded call answers `401`. A push changes only how soon a stale page clears.
+The session record already ends on every replica the moment it is removed, no token is in the browser, and every guarded
+call answers `401`. A push changes only how soon a stale page clears.
 
 ## Decision
 
@@ -43,10 +43,10 @@ between tabs.**
    - probes when the clock reaches `session.idleExpiresAt` and `session.expiresAt`, which `GET /bff/user` returns, and
      rereads them after every answer;
    - checks again on `visibilitychange` when a hidden tab becomes visible, because a hidden tab's timers are throttled;
-   - tells its other tabs through a `BroadcastChannel` when a call answers `401` or when the user logs out, so one
-     tab's answer clears every tab;
-   - sends the user to the BFF's login when it learns that the session ended, directly or through a sign-in screen
-     whose click starts it, as the management console does
+   - tells its other tabs through a `BroadcastChannel` when a call answers `401` or when the user logs out, so one tab's
+     answer clears every tab;
+   - sends the user to the BFF's login when it learns that the session ended, directly or through a sign-in screen whose
+     click starts it, as the management console does
      ([ADR-1438](1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 4. **Freshness is the frontend's choice.** The BFF sets no polling interval. A frontend that accepts a stale page until
    the next call polls nothing and handles the `401` of that call.
@@ -70,8 +70,8 @@ between tabs.**
 ## Consequences
 
 - The BFF adds no endpoint and no coordination primitive, and a replica holds no connection per tab.
-- A frontend chooses how fresh its signed-in state is: no polling, a probe at the expiry times, a poll at an interval, or
-  any mix.
+- A frontend chooses how fresh its signed-in state is: no polling, a probe at the expiry times, a poll at an interval,
+  or any mix.
 - Telling other open tabs that the session ended is the frontend's work; a tab that does nothing learns it from its next
   guarded call, which answers `401`.
 

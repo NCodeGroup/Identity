@@ -15,7 +15,8 @@ namespace NCode.Identity.Bff;
 [PublicAPI]
 public static class BffLibraryRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> to configure services for <see cref="BffLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> to configure services for
+    /// <see cref="BffLibrary"/>.</param>
     extension(IServiceBuilder<BffLibrary> builder)
     {
         /// <summary>

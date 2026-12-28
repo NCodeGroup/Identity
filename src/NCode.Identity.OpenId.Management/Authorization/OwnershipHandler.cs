@@ -221,9 +221,9 @@ internal sealed class OwnershipHandler(
         }
     }
 
-    // The teams the control plane is asked about: a team node's own team, otherwise the tenant's team and, for a
-    // client node, the team that owns the client. A platform or cell node has no team, so the control plane is asked
-    // once for the platform's roles alone.
+    // The teams the control plane is asked about: a team node's own team, otherwise the tenant's team and, for a client
+    // node, the team that owns the client. A platform or cell node has no team, so the control plane is asked once for
+    // the platform's roles alone.
     private async ValueTask<IReadOnlyList<string?>> GetTeamIdsAsync(
         IResourceNode node,
         IStoreManager storeManager,

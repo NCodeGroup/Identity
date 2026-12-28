@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff.Options;
 
 /// <summary>
-/// Configures the security headers that <c>UseBffSecurityHeaders()</c> writes on every response that does not set
-/// them itself. The defaults are a strict starting point; the Content-Security-Policy depends on the application.
+/// Configures the security headers that <c>UseBffSecurityHeaders()</c> writes on every response that does not set them
+/// itself. The defaults are a strict starting point; the Content-Security-Policy depends on the application.
 /// </summary>
 [PublicAPI]
 public sealed class BffSecurityHeadersOptions
@@ -23,8 +23,8 @@ public sealed class BffSecurityHeadersOptions
         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
     /// <summary>
-    /// Gets or sets the <c>Referrer-Policy</c> header. The default is <c>same-origin</c>, so no other origin learns
-    /// the frontend's URLs. The configuration key is <c>Bff:Frontends:{name}:SecurityHeaders:ReferrerPolicy</c>.
+    /// Gets or sets the <c>Referrer-Policy</c> header. The default is <c>same-origin</c>, so no other origin learns the
+    /// frontend's URLs. The configuration key is <c>Bff:Frontends:{name}:SecurityHeaders:ReferrerPolicy</c>.
     /// </summary>
     public string ReferrerPolicy { get; set; } = "same-origin";
 

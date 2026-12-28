@@ -8,17 +8,19 @@
 
 The backend-for-frontend ([design](../backend-for-frontend.md), issue #123) must validate the ID token the OP returns
 before it trusts the user's identity. The OpenID protocol client
-([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)) needs an ID-token
-validator, and issue #335 asks for the `at_hash`, `c_hash` and `s_hash` checks on top of it. The server that issues the
-hash claims and the client that checks them must compute them the same way for every signing algorithm, including
-Ed25519 and Ed448, whose hash is not named by the `alg` suffix.
+([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
+needs an ID-token validator, and issue #335 asks for the `at_hash`, `c_hash` and `s_hash` checks on top of it. The
+server that issues the hash claims and the client that checks them must compute them the same way for every signing
+algorithm, including Ed25519 and Ed448, whose hash is not named by the `alg` suffix.
 
 The signature policy, the provider keys and their rotation, the failure of a provider and the text of a failure reason
 are those of the shared provider-JWT core in
-[ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md). A JWT is validated only under
-an explicit policy ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)),
-and [NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md) makes
-`SignatureAlgorithm.GetTokenHashFunction` the source of the hash each signing algorithm defines.
+[ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md).
+A JWT is validated only under an explicit policy
+([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)),
+and
+[NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)
+makes `SignatureAlgorithm.GetTokenHashFunction` the source of the hash each signing algorithm defines.
 
 ## Decision
 
@@ -71,8 +73,9 @@ Connect claims and the token hashes, and returns an invalid token as data.**
 ## Options considered
 
 - **Deriving the hash from the `alg` name.** Rejected: the digest named by the `alg` suffix is wrong for Ed25519 and
-  Ed448, which [NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md) defines through
-  `GetTokenHashFunction`.
+  Ed448, which
+  [NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)
+  defines through `GetTokenHashFunction`.
 - **Requiring the hash claims.** Rejected: they are optional in the code flow, so requiring them would reject valid
   tokens from conforming providers.
 - **Throwing on an invalid token.** Rejected: the BFF needs the outcome as a value, as it does for an OAuth error
@@ -86,21 +89,22 @@ Connect claims and the token hashes, and returns an invalid token as data.**
 
 - A consumer calls `IIdTokenValidator` after the token request, with the values it holds, and reads
   `IdTokenValidationResult`.
-- The server that issues `at_hash`, `c_hash` and `s_hash` and the client that checks them compute them the same way
-  for every algorithm.
+- The server that issues `at_hash`, `c_hash` and `s_hash` and the client that checks them compute them the same way for
+  every algorithm.
 - A symmetric or `none` ID token is refused whatever the provider advertises.
 - The tests cover each claim check and its failure code, the three hash claims present, absent and wrong, and
   `TokenHash` round trips for every registered hash function, including non-ASCII input.
 
 ## References
 
-- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md) — JWT validation
-  policy
-- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
-- [NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md) — fully specified signature
-  algorithms and their token hash; the token hash
-  function of a signature algorithm
-- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md) — the shared provider-JWT core
+- [NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)
+  — JWT validation policy
+- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) —
+  the protocol client
+- [NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md)
+  — fully specified signature algorithms and their token hash; the token hash function of a signature algorithm
+- [ADR-1280](1280-the-protocol-client-validates-and-decrypts-every-provider-issued-jwt-through-one-core-under-registered-algorithms.md)
+  — the shared provider-JWT core
 - OpenID Connect Core 1.0 §3.1.3.6–3.1.3.8 (ID token validation) and §12.2 (refresh token response)
 - [NCodeGroup/Jose ADR-1643](https://github.com/NCodeGroup/Jose/blob/v1.0.0/docs/decisions/1643-a-token-profile-is-one-validation-extension-method-and-one-encoding-builder-and-adds-a-handler-only-for-a-rule-no-requirement-expresses.md)
   — a token profile is one validation method and one builder

@@ -237,8 +237,7 @@ public class BffEndToEndTests
         Assert.Contains("client_assertion=", token.Body, StringComparison.Ordinal);
         Assert.NotNull(token.DPoPProof);
 
-        // The KMS signs once for each client assertion and each DPoP proof the BFF sent,
-        // and decrypts the ID token.
+        // The KMS signs once for each client assertion and each DPoP proof the BFF sent, and decrypts the ID token.
         var expectedSignatures =
             exchanges.Count(exchange =>
                 exchange.Body?.Contains("client_assertion=", StringComparison.Ordinal) == true
@@ -417,8 +416,8 @@ public class BffEndToEndTests
             CancellationToken.None
         );
 
-        // The request names another host; the redirect_uri still comes from the frontend's PublicOrigin, so the provider accepts it
-        // and sends the browser back to the registered callback.
+        // The request names another host; the redirect_uri still comes from the frontend's PublicOrigin, so the
+        // provider accepts it and sends the browser back to the registered callback.
         var loginUri =
             $"https://attacker.example{BffDefaults.EndpointPrefix}/login?returnUrl=%2F&{OpenIdProtocol.Parameters.Prompt}={OpenIdProtocol.PromptTypes.None}";
         using var login = await host.SendAsync(

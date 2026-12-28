@@ -14,7 +14,8 @@ namespace NCode.Identity.OpenId.Management.Contracts.Caller;
 public sealed class CallerResource
 {
     /// <summary>
-    /// Gets the identifier of the caller's principal, or <see langword="null"/> when the caller resolves to no principal.
+    /// Gets the identifier of the caller's principal, or <see langword="null"/> when the caller resolves to no
+    /// principal.
     /// </summary>
     public string? PrincipalId { get; init; }
 

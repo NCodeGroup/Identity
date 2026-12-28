@@ -17,14 +17,16 @@ namespace NCode.Identity.OpenId.Settings;
 /// </summary>
 internal static class DefaultRegistration
 {
-    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for <see cref="OpenIdCoreLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder"/> to configure services for
+    /// <see cref="OpenIdCoreLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
-        /// Configures the base setting-descriptor catalog, the built-in default settings provider, and the validation of
-        /// the platform's configured settings. The catalog is a composable collection; the authentication slice contributes
-        /// its protocol-specific descriptors additively. Setting names are a closed vocabulary, so a configured setting
-        /// with no registered descriptor, or a value that does not convert to its type, stops the host when it starts.
+        /// Configures the base setting-descriptor catalog, the built-in default settings provider, and the validation
+        /// of the platform's configured settings. The catalog is a composable collection; the authentication slice
+        /// contributes its protocol-specific descriptors additively. Setting names are a closed vocabulary, so a
+        /// configured setting with no registered descriptor, or a value that does not convert to its type, stops the
+        /// host when it starts.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdCoreLibrary> AddSettingServices()
@@ -95,8 +97,8 @@ internal static class DefaultRegistration
             // inside options validation (ADR-1402).
             serviceCollection.TryAddSingleton<IUiLocaleCatalog, DefaultUiLocaleCatalog>();
 
-            // The tenant environment catalog resolves the registered types by name, and the settings that govern them are
-            // contributed beside it as descriptors.
+            // The tenant environment catalog resolves the registered types by name, and the settings that govern them
+            // are contributed beside it as descriptors.
             serviceCollection.TryAddSingleton<
                 ITenantEnvironmentCatalog,
                 DefaultTenantEnvironmentCatalog

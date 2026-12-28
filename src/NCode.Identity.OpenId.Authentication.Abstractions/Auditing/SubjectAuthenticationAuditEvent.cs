@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
 /// An audit event raised when the server authenticates an end-user subject for a protocol flow. The
-/// <see cref="IAuditEvent.Outcome"/> distinguishes a successful authentication from a failed one;
-/// requests that present no credentials at all are not audited.
+/// <see cref="IAuditEvent.Outcome"/> distinguishes a successful authentication from a failed one; requests that present
+/// no credentials at all are not audited.
 /// </summary>
 [PublicAPI]
 public sealed record SubjectAuthenticationAuditEvent : AuditEvent, ISupportAuditDetails
@@ -22,8 +22,8 @@ public sealed record SubjectAuthenticationAuditEvent : AuditEvent, ISupportAudit
     public override string EventCategory => AuditEventCategories.Authentication;
 
     /// <summary>
-    /// Gets the unverified user name a failed attempt presented, or <see langword="null"/> when none was presented.
-    /// It is kept out of <see cref="IAuditEvent.SubjectId"/>, which holds only verified subject identifiers.
+    /// Gets the unverified user name a failed attempt presented, or <see langword="null"/> when none was presented. It
+    /// is kept out of <see cref="IAuditEvent.SubjectId"/>, which holds only verified subject identifiers.
     /// </summary>
     public string? AttemptedUsername { get; init; }
 

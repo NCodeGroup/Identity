@@ -11,8 +11,10 @@ Several flows perform an outbound side effect after the request that triggered t
 it succeeds:
 
 - the CIBA ping and push delivery to a client's `client_notification_endpoint`
-  ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)); a push-mode client never polls, so a lost push is unrecoverable;
-- the back-channel logout notification ([ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md));
+  ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)); a push-mode client
+  never polls, so a lost push is unrecoverable;
+- the back-channel logout notification
+  ([ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md));
 - the key maintenance that runs in the background: the rewrap of data keys under a new master key and the sweep of
   remote keys that no stored secret names.
 
@@ -20,8 +22,8 @@ These are one problem, reliable and retrying out-of-band execution of a unit of 
 deployment wants the work run: a single-node development host is content with an in-process worker, while a clustered
 production deployment wants its existing durable orchestrator (a transactional outbox, a broker, a scheduler cluster),
 so that the work survives a crash, is not duplicated across nodes and is observable in the operator's tooling. The
-producers should say "deliver this, reliably" once, against an abstraction, and a deployment should choose the
-execution backend without touching them.
+producers should say "deliver this, reliably" once, against an abstraction, and a deployment should choose the execution
+backend without touching them.
 
 Three properties of an in-process worker make the behavior of one endpoint the problem of every delivery:
 
@@ -58,9 +60,9 @@ adapter runs jobs in process, concurrently up to a limit, and its options bind f
   `BackoffFactor` (2.0), `MaxBackoff` (5 min) and an initial `Delay`.
 - A deployment replaces the port by registering its own `IJobDispatcher` (a transactional outbox, a broker such as
   RabbitMQ, a scheduler cluster such as Quartz) and omitting the in-process adapter. Producers and handlers do not
-  change. An outbox adapter writes the serialized job with the state change and drains it after commit; a broker
-  adapter publishes the job and a consumer runs the handler; a scheduler adapter persists the job and fires it on a
-  worker, honoring `Delay` natively.
+  change. An outbox adapter writes the serialized job with the state change and drains it after commit; a broker adapter
+  publishes the job and a consumer runs the handler; a scheduler adapter persists the job and fires it on a worker,
+  honoring `Delay` natively.
 - A job type is internal to the package that produces it, so no job type is part of the public surface.
 
 ### The consumers
@@ -74,8 +76,7 @@ adapter runs jobs in process, concurrently up to a limit, and its options bind f
 - `MasterKeyRewrapJob` and `RemoteKeySweepJob`, the key maintenance of the Secrets library.
 
 A push job carries the issued tokens, because composing the token response at approval keeps the job serializable
-without rebuilding a request context on a worker. A durable adapter that persists the job protects that payload at
-rest.
+without rebuilding a request context on a worker. A durable adapter that persists the job protects that payload at rest.
 
 ### The in-process default
 
@@ -85,8 +86,8 @@ rest.
 1. **Consumers share one bounded channel.** `JobDispatchWorker` starts `MaxConcurrentJobs` consumer loops over the one
    bounded channel of `InProcessJobQueue`, which has several readers (`SingleReader = false`). Each consumer runs one
    job at a time, so a job that waits holds one consumer while the others drain the queue. A dispatch writes to the
-   channel without waiting, so a full queue never blocks the dispatching path: under `Wait`, a job dispatched to a
-   full queue, first, after its initial delay or as a retry, is dropped and logged.
+   channel without waiting, so a full queue never blocks the dispatching path: under `Wait`, a job dispatched to a full
+   queue, first, after its initial delay or as a retry, is dropped and logged.
 2. **A failed attempt is any error while the host is not stopping.** An attempt fails when resolving or running the
    job's handlers throws and the stopping token is not cancelled, a handler's own `OperationCanceledException` from its
    timeout included. Only a cancelled stopping token ends a consumer, quietly, so a timeout never stops the host.
@@ -186,10 +187,12 @@ effort
   `NCode.Identity.Server.IdentityServerBuilderExtensions`.
 - Issue [#25](https://github.com/NCodeGroup/Identity/issues/25), the durable adapter, and
   [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md).
-- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md) — the CIBA grant whose delivery the dispatcher carries.
-- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md) — the back-channel logout notification the dispatcher delivers.
-- [ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md) — the events background-delivery pattern the in-process
-  dispatcher generalizes.
+- [ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md) — the CIBA grant whose
+  delivery the dispatcher carries.
+- [ADR-1380](1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md) —
+  the back-channel logout notification the dispatcher delivers.
+- [ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md) —
+  the events background-delivery pattern the in-process dispatcher generalizes.
 - [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) —
   configuration binds strictly and is validated when the host starts.
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — the inline, bounded

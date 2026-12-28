@@ -33,7 +33,8 @@ that loses a concurrency race with `412`, from one endpoint filter on the API's 
 - **The router answers some errors with no route endpoint at all.** A body with the wrong content type is answered
   `415`, a wrong method `405` and an unknown path `404`, each with no body and no endpoint that a convention could wrap.
 - **The root group's filters answer for state any route may read.** A stored settings document a route cannot honor
-  answers `409` ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)),
+  answers `409`
+  ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)),
   and an unavailable root key answers `503`
   ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)); both arise from reads through
   shared services whose reach no route owns.
@@ -58,11 +59,11 @@ answers `404` and `409` from the rows it read, and each route declares every pro
    ([ADR-1513](1513-management-responses-carry-strong-entity-tags-that-preconditions-compare-as-rfc-9110-says.md)).
 2. **One middleware answers every bodyless error under the management prefix.** `ManagementProblemResponseMiddleware`,
    added by `ManagementProblemResponseStartupFilter` (an `IStartupFilter`) as the outermost middleware, answers every
-   response under `ManagementApiDefaults.RoutePrefix`, the one source of the prefix, that ends with a status of `400`
-   to `599` and no body (not started, no `Content-Length`, no `Content-Type`: the rule the status-code pages
-   middleware uses) with `TypedResults.Problem(statusCode: …)`. A handler's result, a failed binding's `400`, the
-   router's `404`, `405` and `415`, and any endpoint a host maps under the prefix are therefore problem documents, in
-   every host, and a host adds nothing.
+   response under `ManagementApiDefaults.RoutePrefix`, the one source of the prefix, that ends with a status of `400` to
+   `599` and no body (not started, no `Content-Length`, no `Content-Type`: the rule the status-code pages middleware
+   uses) with `TypedResults.Problem(statusCode: …)`. A handler's result, a failed binding's `400`, the router's `404`,
+   `405` and `415`, and any endpoint a host maps under the prefix are therefore problem documents, in every host, and a
+   host adds nothing.
 3. **The root group converts a thrown binding failure.** `BindingExceptionEndpointConvention` answers a
    `BadHttpRequestException` that `ThrowOnBadRequest` throws with its status and no body, before a host exception
    handler renders it, and the middleware writes the problem. `ManagementFailureEndpointFilter` returns an
@@ -79,9 +80,9 @@ answers `404` and `409` from the rows it read, and each route declares every pro
    tenant group. It answers a `StoreConcurrencyException` with a `412` problem ("The resource was changed by another
    request after this request read it. Read it again and retry.") and logs it at Debug (`LostConcurrencyRace`). No
    endpoint catches the exception itself. A grant or session revocation retries a lost race
-   ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)) and declares no `412`; when its last attempt
-   loses, `StoreConcurrencyEndpointFilter` still answers `412`. The filter covers the management API only: a protocol
-   endpoint answers a lost race as its specification requires.
+   ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)) and declares
+   no `412`; when its last attempt loses, `StoreConcurrencyEndpointFilter` still answers `412`. The filter covers the
+   management API only: a protocol endpoint answers a lost race as its specification requires.
 6. **The scope routes check the loaded scopes.** The resource-server scope routes check the loaded
    `resourceServer.Scopes`, comparing a value `OrdinalIgnoreCase`. They write the stored scope's own `Value` (its
    casing) and `IsSystem`, not the route value. Removing a system scope answers `409` with the fixed detail "A reserved
@@ -95,7 +96,8 @@ answers `404` and `409` from the rows it read, and each route declares every pro
    - `400`, once, for a route with a `[FromBody]` parameter, a `[FromQuery]`, `[FromHeader]` or `[FromRoute]` parameter
      whose type is not `string`, or a required `string` query or header parameter, unless it already declares `400`.
 8. **The route group declares the answers of its state filters.** `ManagementRootGroup` declares once, for every route,
-   the `409` of `UnreadableSettingsEndpointFilter` ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md))
+   the `409` of `UnreadableSettingsEndpointFilter`
+   ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md))
    and the `503` of `OwnerRootKeyUnavailableEndpointFilter`
    ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). A route declares its own `409`s
    and no `503`.
@@ -140,8 +142,8 @@ answers `404` and `409` from the rows it read, and each route declares every pro
   reaches routing with candidates, so each misses some answers.
 - **`AddProblemDetails` and `UseStatusCodePages` in the host.** Each host would have to opt in, so the answer differs by
   host, while the library answers the same in every host.
-- **The middleware catching `BadHttpRequestException`.** A host's exception handler sits inside the outermost
-  middleware and renders the exception first, so the middleware never sees it.
+- **The middleware catching `BadHttpRequestException`.** A host's exception handler sits inside the outermost middleware
+  and renders the exception first, so the middleware never sees it.
 - **A base-query wrapper that reads the `Retry-After` header.** Only the console gains the wait, and any other client
   that cannot read headers still lacks it.
 - **The wait in the detail prose.** It is not machine-readable, and every change of wording breaks the clients that
@@ -168,7 +170,8 @@ answers `404` and `409` from the rows it read, and each route declares every pro
 
 - [ADR-1012](1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md):
   a lost race is a `StoreConcurrencyException`.
-- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md): a revocation retries a lost race.
+- [ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md): a revocation
+  retries a lost race.
 - [ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md):
   the route group's `409`.
 - [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md): the route group's `503`.

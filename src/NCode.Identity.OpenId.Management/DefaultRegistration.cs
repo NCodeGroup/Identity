@@ -89,7 +89,8 @@ public static class DefaultRegistration
         /// remote adapters registered under <see cref="ControlPlaneServiceKeys.Remote"/>, falling back to the local
         /// adapters when none is registered.
         /// </summary>
-        /// <returns>An <see cref="IServiceBuilder{TLibrary}"/> for the registered <see cref="OpenIdManagementLibrary"/>.</returns>
+        /// <returns>An <see cref="IServiceBuilder{TLibrary}"/> for the registered
+        /// <see cref="OpenIdManagementLibrary"/>.</returns>
         [PublicAPI]
         public IServiceBuilder<OpenIdManagementLibrary> AddOpenIdManagementLibrary()
         {
@@ -141,8 +142,8 @@ public static class DefaultRegistration
                 >(serviceProvider)
             );
 
-            // Answers the platform and team roles of a caller, from the local adapter or the remote adapter on the
-            // same terms as the token validator.
+            // Answers the platform and team roles of a caller, from the local adapter or the remote adapter on the same
+            // terms as the token validator.
             serviceCollection.TryAddSingleton<LocalControlPlaneAuthority>();
             serviceCollection.TryAddSingleton<IControlPlaneAuthority>(serviceProvider =>
                 ResolveControlPlaneAdapter<IControlPlaneAuthority, LocalControlPlaneAuthority>(

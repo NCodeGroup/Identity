@@ -19,12 +19,12 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// Handles <see cref="ReconcileTeamSettingsCommand"/> by seeding, through a <see cref="TenantChangedCommand"/> with
 /// <see cref="TenantChangedCommand.SettingsChanged"/>, every tenant whose effective settings use a configured algorithm
 /// that the tenant holds no satisfying key for that serves, or will serve, it. The announcement evicts the tenant,
-/// seeds it, and tells the other replicas, so the key the team's settings permit is provisioned without waiting for
-/// the tenant to be materialized again. A tenant that already holds every key its settings use is not evicted.
-/// A tenant that holds no key is left to its first materialization, which seeds it in full.
-/// When the command carries the settings it was last reconciled against, a tenant's keys are read only if the tenant
-/// uses, under the current settings, a configured algorithm that it did not use under those: a tenant that used every
-/// one of them was reconciled with them already. Without them every tenant that uses a configured algorithm is read.
+/// seeds it, and tells the other replicas, so the key the team's settings permit is provisioned without waiting for the
+/// tenant to be materialized again. A tenant that already holds every key its settings use is not evicted. A tenant
+/// that holds no key is left to its first materialization, which seeds it in full. When the command carries the
+/// settings it was last reconciled against, a tenant's keys are read only if the tenant uses, under the current
+/// settings, a configured algorithm that it did not use under those: a tenant that used every one of them was
+/// reconciled with them already. Without them every tenant that uses a configured algorithm is read.
 /// </summary>
 /// <remarks>
 /// The handler checks the invariant from the current state rather than from a change, so it provisions the keys that a
@@ -147,8 +147,8 @@ internal sealed class TenantKeyReconciliationHandler(
         // custody lacks the key. See ADR-1471.
         var tenantSpecifications = TenantKeyPolicy.ForTenant(used, settings);
 
-        // A tenant that used every one of these algorithms before the change, in the custody it has now, was
-        // reconciled with them already. See ADR-1412.
+        // A tenant that used every one of these algorithms before the change, in the custody it has now, was reconciled
+        // with them already. See ADR-1412.
         if (command.PreviousSettings is { } previousTeamSettings)
         {
             var previousSettings = EffectiveSettingsResolver.Resolve(
@@ -178,13 +178,13 @@ internal sealed class TenantKeyReconciliationHandler(
         IReadOnlyCollection<PersistedSecret> held = secrets is null ? [] : secrets.Value;
 
         // A tenant that holds no key has never been seeded, or is being seeded right now by its first materialization,
-        // which seeds every key it uses through the one pipeline; the reconciliation fills only a gap in a seeded tenant,
-        // so it never seeds a tenant concurrently with its first request. See ADR-1166 and ADR-1412.
+        // which seeds every key it uses through the one pipeline; the reconciliation fills only a gap in a seeded
+        // tenant, so it never seeds a tenant concurrently with its first request. See ADR-1166 and ADR-1412.
         if (held.Count == 0)
             return false;
 
-        // A key that has retired or expired serves the algorithm no more, so a tenant whose only key for it has
-        // retired lacks the key as much as one that never held it (ADR-1404).
+        // A key that has retired or expired serves the algorithm no more, so a tenant whose only key for it has retired
+        // lacks the key as much as one that never held it (ADR-1404).
         var now = TimeProvider.GetUtcNow();
         return tenantSpecifications.Any(specification =>
             !Planner.HasServingKey(specification, held, now)

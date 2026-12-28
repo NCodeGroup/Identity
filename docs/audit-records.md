@@ -1,14 +1,15 @@
 # Audit records
 
-Every audited operation produces one audit record: a single JSON object with a fixed, versioned, snake_case envelope.
-It is the reviewed contract that log pipelines, trace backends and incident runbooks are built against: adding or
-renaming a field or an event changes this document in the same change.
+Every audited operation produces one audit record: a single JSON object with a fixed, versioned, snake_case envelope. It
+is the reviewed contract that log pipelines, trace backends and incident runbooks are built against: adding or renaming
+a field or an event changes this document in the same change.
 
 ## Overview
 
 An operation that is audited (a token issued, a client that failed to authenticate, a configuration change) publishes an
-audit event through the event seam ([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md)). Which
-operations are audited, and their outcomes, are the same whatever sink receives the event.
+audit event through the event seam
+([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md)).
+Which operations are audited, and their outcomes, are the same whatever sink receives the event.
 
 One record shape serves every sink:
 
@@ -252,18 +253,18 @@ Notes on the protocol events:
   completed second factor also shows as `otp` and `mfa` in the session's `amr`.
 - `session.terminated` has no `session` resource for a subject-wide termination. `details.termination_reason` is a
   session termination reason or an extension's own name.
-- `userinfo.accessed` is published only when the `audit_userinfo_access` setting is on, for the tenant or for the
-  client the access token was issued to; the setting merges with `Or`, so a client cannot turn off its tenant's
-  choice. On `success` its `subject_id` is the subject whose claims were disclosed, its `client_id` the client that read
-  them, and `details.claim_names` the names of the claims in the response in ordinal order; no claim value and no token
-  is written. It is `denied`, with no details, when the access token authenticated but names no client the tenant
-  serves, and then only the tenant's setting decides. A request whose token does not authenticate is audited as
+- `userinfo.accessed` is published only when the `audit_userinfo_access` setting is on, for the tenant or for the client
+  the access token was issued to; the setting merges with `Or`, so a client cannot turn off its tenant's choice. On
+  `success` its `subject_id` is the subject whose claims were disclosed, its `client_id` the client that read them, and
+  `details.claim_names` the names of the claims in the response in ordinal order; no claim value and no token is
+  written. It is `denied`, with no details, when the access token authenticated but names no client the tenant serves,
+  and then only the tenant's setting decides. A request whose token does not authenticate is audited as
   `subject.authentication` instead.
 - `client.authentication` with `attempt_limit_reached` records a client authentication refused because its remote
-  address, or its remote address with the presented `client_id`, reached its limit of failed client authentications;
-  no credential was verified, and `client_id` is the unverified one the request presented, or `unknown`.
-- `token.issued`'s `details.token_type` is the issued token's type, such as `access_token` or `id_token`; the token value
-  is never written.
+  address, or its remote address with the presented `client_id`, reached its limit of failed client authentications; no
+  credential was verified, and `client_id` is the unverified one the request presented, or `unknown`.
+- `token.issued`'s `details.token_type` is the issued token's type, such as `access_token` or `id_token`; the token
+  value is never written.
 
 ### Key lifecycle
 
@@ -286,22 +287,21 @@ Every key lifecycle event writes the same `details`: `reason` (one of `TenantKey
 `key_id` (the `kid` the key is published under), `secret_type`, `algorithm` and `use` (when the key declares them), and
 the instants `activates_when`, `retires_when` and `expires_when` (RFC 3339), as the key stands after the change. A key
 held in a key management service also writes `remote_key_provider`, the name of its provider
-([ADR-1471](decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)).
-Only a key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret) is the subject of these events;
-a key an operator creates, imports, updates or deletes through the management API is recorded as a `tenant.secret.*`
-resource-change event with the `administrator` actor instead.
+([ADR-1471](decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)). Only a
+key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret) is the subject of these
+events; a key an operator creates, imports, updates or deletes through the management API is recorded as a
+`tenant.secret.*` resource-change event with the `administrator` actor instead.
 
 #### Master keys
 
 Every master key event is a `MasterKeyAuditEvent` with `event_category` `key` and the outcome `success`
-([ADR-1407](decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
-It lists the `master_key` first and the owner second (`tenant` or `platform`, with the owner's id), carries no key
+([ADR-1407](decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)). It
+lists the `master_key` first and the owner second (`tenant` or `platform`, with the owner's id), carries no key
 material, wrapped key or key check, and is published once the change has committed. An administrator's rekey through the
 management API has `event_source` `management`, the `administrator` actor and the request; the background pass has
-`event_source` `openid` and the `system` actor.
-A tenant's master key event is recorded in that tenant, and a platform master key event, from a rekey or from the
-background pass, is recorded in the control-plane tenant.
-A read of the encryption keys is not audited.
+`event_source` `openid` and the `system` actor. A tenant's master key event is recorded in that tenant, and a platform
+master key event, from a rekey or from the background pass, is recorded in the control-plane tenant. A read of the
+encryption keys is not audited.
 
 | `event_name`           | Resources                         | `details.reason`                                                                                                                       |
 | ---------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -310,8 +310,8 @@ A read of the encryption keys is not audited.
 
 Both events write `details.reason` (an open vocabulary, `MasterKeyChangeReasons`), `key_id`, `version` and
 `root_key_provider`, and `root_key_reference` when a root key a tenant brings wraps the master key, and
-`root_key_access_identity` when the tenant's key is reached through an identity it grants. A rotation also
-writes `retired_key_id` and `retired_version` when it retired a key.
+`root_key_access_identity` when the tenant's key is reached through an identity it grants. A rotation also writes
+`retired_key_id` and `retired_version` when it retired a key.
 
 #### Root keys
 
@@ -331,9 +331,9 @@ validation makes has `event_source` `openid` and the `system` actor. A read of t
 | `root_key.restored`  | `root_key`, `tenant`   | `success` | `validation_succeeded`: a probe through an `unavailable` key succeeded; `requested`: an administrator set the same key again and it succeeded                         |
 
 Every root key event writes `details.reason` (an open vocabulary, `RootKeyChangeReasons`), `provider` (the key wrapper
-name, such as `aws-kms`), `key_reference`, `access_identity` (the role, service account or directory the key is
-reached through, when the tenant names one), `state` (`active`, `unavailable` or `removing`, after the change) and
-`failure` (the description of the failed probe, when there is one). A rotation onto the key is recorded separately as
+name, such as `aws-kms`), `key_reference`, `access_identity` (the role, service account or directory the key is reached
+through, when the tenant names one), `state` (`active`, `unavailable` or `removing`, after the change) and `failure`
+(the description of the failed probe, when there is one). A rotation onto the key is recorded separately as
 `master_key.rotated` with the reason `root_key_changed`.
 
 #### Remote keys
@@ -370,15 +370,14 @@ known. None carries a resource.
 Notes on the BFF events:
 
 - `bff.login.failed` codes are the names in `BffLoginFailureReasons`: `unknown_state`, `initiator_mismatch`,
-  `issuer_mismatch`, `authorization_error`, `authorization_request_failed`, `provider_unavailable`,
-  `invalid_response`, `token_error`, `id_token_invalid`, `nonce_mismatch`, `userinfo_failed`, `frontend_mismatch` and
-  `rejected_by_gate`.
+  `issuer_mismatch`, `authorization_error`, `authorization_request_failed`, `provider_unavailable`, `invalid_response`,
+  `token_error`, `id_token_invalid`, `nonce_mismatch`, `userinfo_failed`, `frontend_mismatch` and `rejected_by_gate`.
 - `bff.session.ended`'s `details.reason` is a name in `BffSessionEndReasons`: `logged_out`, `idle_timeout`,
   `absolute_expiry`, `refresh_failed`, `backchannel_logout`, `replaced` or `ended_by_validator`.
 - `bff.backchannel_logout.received` is published once for each logout token handled, after the sessions it names have
   ended.
-- No token, refresh token, session handle, cookie value, `state`, code, initiator secret or logout guard is ever
-  written to a BFF event.
+- No token, refresh token, session handle, cookie value, `state`, code, initiator secret or logout guard is ever written
+  to a BFF event.
 
 ### Management plane
 
@@ -422,9 +421,9 @@ promotion's report. An export and a release are recorded in the source cell and 
 | `local_account`                     | none                                                                           |
 | `audit_stream`                      | none                                                                           |
 
-For example, `client.secret.created` lists the secret first and its client second. An initial access token is recorded as
-`initial_access_token.created`; the record never carries the token itself. A role a principal is granted or revoked is
-recorded as `role_assignment.created` or `role_assignment.deleted`: `subject_id` is the principal, `resource_values`
+For example, `client.secret.created` lists the secret first and its client second. An initial access token is recorded
+as `initial_access_token.created`; the record never carries the token itself. A role a principal is granted or revoked
+is recorded as `role_assignment.created` or `role_assignment.deleted`: `subject_id` is the principal, `resource_values`
 carries the `assignmentId`, `principalId` and `roleName`, and a grant the principal already holds records nothing.
 
 ## Where records go
@@ -432,10 +431,10 @@ carries the `assignmentId`, `principalId` and `roleName`, and a grant the princi
 ### Logs
 
 `DefaultAuditLoggingHandler` writes one log entry for each audit event to the category `NCode.Identity.Audit`, with the
-event id `14005` (`AuditRecorded`). The message is `Audit '<event_name>' <outcome>.`, and its level follows the
-severity (`info` is Information, `warning` is Warning, `critical` is Critical). A host routes the audit trail on its own
-by the category. Because the level follows the severity, a category filter at `Warning` keeps failures and critical
-events and drops routine successes.
+event id `14005` (`AuditRecorded`). The message is `Audit '<event_name>' <outcome>.`, and its level follows the severity
+(`info` is Information, `warning` is Warning, `critical` is Critical). A host routes the audit trail on its own by the
+category. Because the level follows the severity, a category filter at `Warning` keeps failures and critical events and
+drops routine successes.
 
 The entry's state is the record flattened into `audit.<json path>` key/value pairs, so the host's JSON console formatter
 or an OpenTelemetry log exporter emits indexable fields:
@@ -468,10 +467,10 @@ attributes; a tenant, client, subject or network address never is. See [metrics.
 ### Custom sinks
 
 An audit sink is an `IEventHandler<IAuditEvent>`: register it with `AddEventHandler<IAuditEvent, THandler>()` on the
-events library builder, and call `AuditRecordWriter.Write` (into a `Utf8JsonWriter`, or into any
-`IBufferWriter<byte>`, ref structs included, through a pooled staging buffer) for the record. The request context is
-captured when the event is published, so a sink that runs in the background after the request has completed still sees
-it. A handler that throws neither fails the audited operation nor stops the other handlers
+events library builder, and call `AuditRecordWriter.Write` (into a `Utf8JsonWriter`, or into any `IBufferWriter<byte>`,
+ref structs included, through a pooled staging buffer) for the record. The request context is captured when the event is
+published, so a sink that runs in the background after the request has completed still sees it. A handler that throws
+neither fails the audited operation nor stops the other handlers
 ([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md)).
 
 ## Indexing
@@ -550,8 +549,8 @@ the retired identifiers hold no personal data. Backups expire on their own sched
 the tenant held its own root key and revokes it
 ([ADR-1303](decisions/1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md),
 [ADR-1212](decisions/1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md),
-[ADR-1414](decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). The erasure of a tenant reaches its own cell alone,
-because the directory holds no personal data.
+[ADR-1414](decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). The erasure of a tenant
+reaches its own cell alone, because the directory holds no personal data.
 
 Every audit event of one session within a tenant, oldest first, found through the session's `AuditRecordResources` item:
 

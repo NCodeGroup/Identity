@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Client;
 
 /// <summary>
-/// Represents a request to the token endpoint of an OpenID provider. The client writes the
-/// <c>grant_type</c>, <c>scope</c> and <c>resource</c> parameters; a subclass writes only its own parameters.
+/// Represents a request to the token endpoint of an OpenID provider. The client writes the <c>grant_type</c>,
+/// <c>scope</c> and <c>resource</c> parameters; a subclass writes only its own parameters.
 /// </summary>
 [PublicAPI]
 public abstract class TokenRequest

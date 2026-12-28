@@ -9,8 +9,7 @@ namespace NCode.Identity.Bff;
 /// The known event source and event names of the audit events that the <c>Backend for Frontend (BFF)</c> raises.
 /// </summary>
 /// <remarks>
-/// The values are an open vocabulary: a host may raise other events, so a value that is not listed here is not
-/// invalid.
+/// The values are an open vocabulary: a host may raise other events, so a value that is not listed here is not invalid.
 /// </remarks>
 [PublicAPI]
 public static class BffAuditEventNames

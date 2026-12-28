@@ -24,9 +24,9 @@ public static class SecretVerifierSchemes
 
     /// <summary>
     /// Indicates a PBKDF2-HMAC-SHA256 derivation of the secret,
-    /// <c>$ncode-pbkdf2-sha256$&lt;iterations&gt;$&lt;salt&gt;$&lt;derived key&gt;</c> with the salt and the derived key
-    /// base64url-encoded: the format of the family's password hashes. It verifies a secret someone chose, whose entropy
-    /// is unknown.
+    /// <c>$ncode-pbkdf2-sha256$&lt;iterations&gt;$&lt;salt&gt;$&lt;derived key&gt;</c> with the salt and the derived
+    /// key base64url-encoded: the format of the family's password hashes. It verifies a secret someone chose, whose
+    /// entropy is unknown.
     /// </summary>
     public const string Pbkdf2Sha256 = "ncode-pbkdf2-sha256";
 }

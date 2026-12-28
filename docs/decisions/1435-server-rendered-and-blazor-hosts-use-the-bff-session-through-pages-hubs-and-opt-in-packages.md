@@ -69,8 +69,8 @@ package that depends on nothing but the runtime.**
    circuit out when the session ended, or when revalidating it fails for any reason but an unavailable store, and a
    `CircuitHandler` that makes the connection current for inbound activity. Prerendering persists the `/bff/user`
    document for WebAssembly. `AsBffComponents()` marks component pages as BFF pages and the Blazor hub as a
-   self-revalidating BFF hub that admits anonymous circuits. A Razor Components convention sees no application
-   services, so `AsBffComponents()` attaches an `IBffEndpointStartupRequirement`, which is endpoint metadata that
+   self-revalidating BFF hub that admits anonymous circuits. A Razor Components convention sees no application services,
+   so `AsBffComponents()` attaches an `IBffEndpointStartupRequirement`, which is endpoint metadata that
    `BffEndpointStartupCheck`
    ([ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md))
    evaluates with the application's services once the host has started. A host that maps `AsBffComponents()` without
@@ -106,8 +106,8 @@ package that depends on nothing but the runtime.**
   services, and the WebAssembly half cannot reference the ASP.NET Core shared framework.
 - **One package for both halves.** Rejected: the WebAssembly half runs in the browser and cannot reference the server
   half's dependencies.
-- **`IHttpContextAccessor` in circuits.** Rejected: Microsoft documents it as unavailable in interactive components,
-  and the hub's response has started.
+- **`IHttpContextAccessor` in circuits.** Rejected: Microsoft documents it as unavailable in interactive components, and
+  the hub's response has started.
 - **A token store keyed by `sub` or `sid`.** Rejected: the session record is keyed and encrypted under the handle, so
   only the handle opens it.
 - **The anti-forgery header on hubs.** Rejected: a browser `WebSocket` cannot send it. Fetch Metadata and the origin

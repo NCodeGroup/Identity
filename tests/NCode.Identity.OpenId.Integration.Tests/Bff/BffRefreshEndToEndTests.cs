@@ -11,8 +11,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 
 /// <summary>
-/// Proves that the backend-for-frontend (BFF) refreshes a session single-flight across replicas, so the provider
-/// never sees a refresh token presented twice.
+/// Proves that the backend-for-frontend (BFF) refreshes a session single-flight across replicas, so the provider never
+/// sees a refresh token presented twice.
 /// </summary>
 public class BffRefreshEndToEndTests
 {

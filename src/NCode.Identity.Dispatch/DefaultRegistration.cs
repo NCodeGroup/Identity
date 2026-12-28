@@ -21,7 +21,8 @@ public static class DefaultRegistration
         /// adapter by itself; call <c>AddInProcessJobDispatcher</c> for the built-in in-process adapter, or register a
         /// custom <see cref="IJobDispatcher"/> for a durable or distributed backend.
         /// </summary>
-        /// <returns>The <see cref="IServiceBuilder{T}"/> for the dispatch library so that calls can be chained.</returns>
+        /// <returns>The <see cref="IServiceBuilder{T}"/> for the dispatch library so that calls can be
+        /// chained.</returns>
         [PublicAPI]
         public IServiceBuilder<DispatchLibrary> AddDispatchServices()
         {

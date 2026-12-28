@@ -23,8 +23,8 @@ Three more forces shape the images:
 
 ## Decision
 
-The host image, the console image and the directory image are chiseled, non-root, multi-arch and digest-pinned, and
-they write one-line JSON logs.
+The host image, the console image and the directory image are chiseled, non-root, multi-arch and digest-pinned, and they
+write one-line JSON logs.
 
 ### The runtime image
 
@@ -97,24 +97,23 @@ publishes the image adds its source, version and revision.
 ### Logs
 
 - The final stage of every image sets `Logging__Console__FormatterName=json`,
-  `Logging__Console__FormatterOptions__UseUtcTimestamp=true` and `Logging__Console__FormatterOptions__TimestampFormat=O`.
-  Each entry is one JSON object on one line, holding the timestamp (UTC, `+00:00`), level, category, event id, message,
-  state and an escaped exception.
-- The migration worker logs the same way from `/app/migrations`. The `base` stage, the AppHost and
-  `dotnet run` keep `simple`. An operator overrides the image with `Logging__Console__FormatterName=simple` through the
-  chart's `extraEnv`, and the chart sets no logging value.
+  `Logging__Console__FormatterOptions__UseUtcTimestamp=true` and
+  `Logging__Console__FormatterOptions__TimestampFormat=O`. Each entry is one JSON object on one line, holding the
+  timestamp (UTC, `+00:00`), level, category, event id, message, state and an escaped exception.
+- The migration worker logs the same way from `/app/migrations`. The `base` stage, the AppHost and `dotnet run` keep
+  `simple`. An operator overrides the image with `Logging__Console__FormatterName=simple` through the chart's
+  `extraEnv`, and the chart sets no logging value.
 
 ### The checks
 
 Each Dockerfile has a check beside it, `Dockerfile.test.ps1`, which runs `build/image-contract.ps1` against a built
 image given `-Image` and `-Platform`. `build/image-contract.psd1` holds what every host image keeps, the three logging
-settings, the TLS contract of
-[ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md), port 8443 and the license
-label, and each check names only its image's bundle paths and title label. The check fails unless
-`docker image inspect` shows the platform asked for, a numeric non-root user, every setting and label both name, and
-only the contract's port exposed. project-template's `Container image` check, a required check, builds each image for
-`linux/amd64` and `linux/arm64` on every pull request and in the merge queue, runs the image's check and scans it with
-Grype, failing on a vulnerability of high severity or above that has a fix
+settings, the TLS contract of [ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md),
+port 8443 and the license label, and each check names only its image's bundle paths and title label. The check fails
+unless `docker image inspect` shows the platform asked for, a numeric non-root user, every setting and label both name,
+and only the contract's port exposed. project-template's `Container image` check, a required check, builds each image
+for `linux/amd64` and `linux/arm64` on every pull request and in the merge queue, runs the image's check and scans it
+with Grype, failing on a vulnerability of high severity or above that has a fix
 ([project-template ADR-0064](project-template/0064-the-merge-gate-keeps-defects-off-the-default-branch-and-is-held-to-that-all-the-time.md),
 [project-template ADR-0073](project-template/0073-each-image-is-built-for-every-platform-checked-signed-and-attested-before-release-workflows-start.md));
 `publish-image.yml` does the same before it pushes a release's images. The Definition of Done's `image checks` stage
@@ -151,10 +150,10 @@ Dockerfile sets what its check requires. `ProgramTests` pins the `json` formatte
 
 - [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md): the shipped artifact
   is the one that is run.
-- [ADR-1152](1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md): the Node major has one
-  source.
-- [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md): the
-  protected key ring that production settings require.
+- [ADR-1152](1152-the-frontend-pins-node-and-pnpm-once-gates-dependencies-by-release-age-and-tracks-supported-upstreams.md):
+  the Node major has one source.
+- [ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md):
+  the protected key ring that production settings require.
 - [project-template ADR-0008](project-template/0008-external-inputs-are-pinned-and-kept-current.md): external inputs are
   pinned and kept current.
 - [project-template ADR-0115](project-template/0115-a-host-logs-to-standard-output.md): logs go to standard output, and

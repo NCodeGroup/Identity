@@ -38,8 +38,8 @@ public static class HostFilteringRegistration
 
             serviceCollection.AddLocalDevelopmentOptions(configuration);
 
-            // ValidateOnStart materializes the options as the host starts, so a wildcard list stops the host before
-            // it accepts traffic (ADR-1137).
+            // ValidateOnStart materializes the options as the host starts, so a wildcard list stops the host before it
+            // accepts traffic (ADR-1137).
             serviceCollection.AddOptionsValidator<
                 HostFilteringOptions,
                 HostFilteringOptionsValidator

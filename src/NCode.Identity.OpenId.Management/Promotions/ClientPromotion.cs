@@ -19,8 +19,8 @@ internal sealed class ClientPromotion
     public required TenantConfigurationClient Source { get; init; }
 
     /// <summary>
-    /// Gets the client of the target tenant that has the source's client identifier, or <c>null</c> when the
-    /// promotion creates it.
+    /// Gets the client of the target tenant that has the source's client identifier, or <c>null</c> when the promotion
+    /// creates it.
     /// </summary>
     public required PersistedClient? Target { get; init; }
 

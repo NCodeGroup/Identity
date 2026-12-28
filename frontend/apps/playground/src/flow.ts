@@ -82,8 +82,8 @@ export function isCallback(search: string): boolean {
 
 /**
  * Begins an authorization-code + PKCE (S256) request: generates the verifier/challenge, `state` (CSRF), and `nonce`
- * (OIDC replay binding), persists the transaction for the redirect, and returns the `/authorize` URL plus the full
- * set of artifacts so the explorer can display every step. UI-free so it is unit-testable.
+ * (OIDC replay binding), persists the transaction for the redirect, and returns the `/authorize` URL plus the full set
+ * of artifacts so the explorer can display every step. UI-free so it is unit-testable.
  */
 export async function beginFlow(
   runtime: OpenIdRuntimeConfig,
@@ -148,8 +148,8 @@ export type CallbackResult = {
 
 /**
  * Validates a redirect callback against the persisted transaction: surfaces a server `error`, requires a matching
- * in-flight transaction, and enforces the `state` match (CSRF guard). Does not consume the transaction, so the
- * caller can still display the PKCE verifier used for the subsequent code exchange.
+ * in-flight transaction, and enforces the `state` match (CSRF guard). Does not consume the transaction, so the caller
+ * can still display the PKCE verifier used for the subsequent code exchange.
  */
 export function readCallback(search: string, deps: FlowDeps): CallbackResult {
   const result = parseCallbackParams(search);
@@ -202,8 +202,8 @@ export function refreshTokens(
 }
 
 /**
- * Calls the UserInfo endpoint with the access token as a Bearer credential. Throws when the OpenID Provider
- * advertises no `userinfo_endpoint` or the call fails.
+ * Calls the UserInfo endpoint with the access token as a Bearer credential. Throws when the OpenID Provider advertises
+ * no `userinfo_endpoint` or the call fails.
  */
 export async function fetchUserInfo(
   runtime: OpenIdRuntimeConfig,
@@ -244,8 +244,8 @@ function decodeJwtHeader(token: string): Record<string, unknown> {
 }
 
 /**
- * Decodes (does **not** verify) a token's header and payload for display, or returns `null` when the token is not a
- * JWT (for example, an opaque access token). Signature verification is the resource server's responsibility.
+ * Decodes (does **not** verify) a token's header and payload for display, or returns `null` when the token is not a JWT
+ * (for example, an opaque access token). Signature verification is the resource server's responsibility.
  */
 export function inspectJwt(token: string): DecodedJwt | null {
   try {
@@ -257,8 +257,8 @@ export function inspectJwt(token: string): DecodedJwt | null {
 
 /**
  * Builds the OpenID Connect RP-Initiated Logout URL from the discovered config, or returns `null` when the OpenID
- * Provider advertises no `end_session_endpoint`. Replays the ID token as `id_token_hint` and requests the app origin
- * as the post-logout redirect.
+ * Provider advertises no `end_session_endpoint`. Replays the ID token as `id_token_hint` and requests the app origin as
+ * the post-logout redirect.
  */
 export function endSessionUrl(
   runtime: OpenIdRuntimeConfig,

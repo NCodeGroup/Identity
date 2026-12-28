@@ -44,8 +44,8 @@ internal class DynamicByHostTenantStrategy(
 
     /// <inheritdoc />
     /// <remarks>
-    /// A request to the host of the root tenant's issuer finds the root tenant even on a fresh deployment: it is created
-    /// on demand.
+    /// A request to the host of the root tenant's issuer finds the root tenant even on a fresh deployment: it is
+    /// created on demand.
     /// </remarks>
     public override async ValueTask<PersistedTenant> ResolveTenantAsync(
         HttpContext httpContext,
@@ -74,10 +74,10 @@ internal class DynamicByHostTenantStrategy(
 
     /// <inheritdoc />
     /// <remarks>
-    /// A tenant is reached only through the host of its issuer — and of its mutual-TLS endpoint-alias authority, when it
-    /// has one — so it needs an issuer, the configured host pattern must map each of those hosts to itself, and no other
-    /// tenant may hold either of them as its issuer host or its alias host: a request to a shared host could not tell the
-    /// tenants apart.
+    /// A tenant is reached only through the host of its issuer — and of its mutual-TLS endpoint-alias authority, when
+    /// it has one — so it needs an issuer, the configured host pattern must map each of those hosts to itself, and no
+    /// other tenant may hold either of them as its issuer host or its alias host: a request to a shared host could not
+    /// tell the tenants apart.
     /// </remarks>
     // See ADR-1165 (host uniqueness is a rule of the host strategy, not the schema) and ADR-1160.
     public override async ValueTask<IReadOnlyList<TenantValidationFailure>> ValidateTenantAsync(

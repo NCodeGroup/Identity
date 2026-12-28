@@ -49,9 +49,9 @@ internal static partial class TenantAddressRules
         + $"template expression, and whose expansion for a tenant identifier is {MtlsEndpointAliasAuthorityRequirement}";
 
     /// <summary>
-    /// Gets the tenant identifiers an issuer template is expanded with to prove it yields a valid issuer, and a distinct
-    /// one per tenant. An expansion that is valid for these can still be too long for a long identifier — a template that
-    /// embeds the identifier in a longer host label — which is reported when that tenant is written.
+    /// Gets the tenant identifiers an issuer template is expanded with to prove it yields a valid issuer, and a
+    /// distinct one per tenant. An expansion that is valid for these can still be too long for a long identifier — a
+    /// template that embeds the identifier in a longer host label — which is reported when that tenant is written.
     /// </summary>
     public static IReadOnlyList<string> ProbeTenantIds { get; } = ["a", "b"];
 
@@ -59,8 +59,8 @@ internal static partial class TenantAddressRules
 
     private const int MaxHostLabelLength = 63;
 
-    // Top-level path segments the host maps, which a path-strategy tenant would be shadowed by: api (the management
-    // API root group prefix), setup (SetupDefaults.PathPrefix), bff (BffDefaults.EndpointPrefix), health (the health
+    // Top-level path segments the host maps, which a path-strategy tenant would be shadowed by: api (the management API
+    // root group prefix), setup (SetupDefaults.PathPrefix), bff (BffDefaults.EndpointPrefix), health (the health
     // probes), openapi and scalar (the API reference).
     private static FrozenSet<string> ReservedTenantIds { get; } =
         new[] { "api", "setup", "bff", "health", "openapi", "scalar" }.ToFrozenSet(
@@ -71,7 +71,8 @@ internal static partial class TenantAddressRules
     /// Determines whether the specified value is a valid tenant identifier: <see cref="TenantIdRequirement"/>.
     /// </summary>
     /// <param name="tenantId">The tenant identifier to check.</param>
-    /// <returns><see langword="true"/> when the value is a valid tenant identifier; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value is a valid tenant identifier; otherwise,
+    /// <see langword="false"/>.</returns>
     public static bool IsValidTenantId([NotNullWhen(true)] string? tenantId) =>
         TenantIdentifierRules.IsValidTenantId(tenantId) && !ReservedTenantIds.Contains(tenantId);
 
@@ -116,11 +117,12 @@ internal static partial class TenantAddressRules
 
     /// <summary>
     /// Parses the specified mutual-TLS endpoint-alias authority (RFC 8705 §5): an <c>https</c> origin — a scheme and
-    /// authority with no path, query, fragment, or user information — whose host is a valid DNS host. Unlike an issuer, a
-    /// loopback <c>http</c> origin is not accepted: the alias exists only to request a client certificate over TLS.
+    /// authority with no path, query, fragment, or user information — whose host is a valid DNS host. Unlike an issuer,
+    /// a loopback <c>http</c> origin is not accepted: the alias exists only to request a client certificate over TLS.
     /// </summary>
     /// <param name="authority">The authority to parse.</param>
-    /// <param name="authorityUri">When this method returns <see langword="true"/>, contains the parsed authority.</param>
+    /// <param name="authorityUri">When this method returns <see langword="true"/>, contains the parsed
+    /// authority.</param>
     /// <returns><see langword="true"/> when the authority is valid; otherwise, <see langword="false"/>.</returns>
     public static bool TryParseMtlsEndpointAliasAuthority(
         [NotNullWhen(true)] string? authority,
@@ -145,9 +147,9 @@ internal static partial class TenantAddressRules
         return true;
     }
 
-    // A host name whose labels exceed 63 characters, or whose whole exceeds 253, parses as a URI (the parser reports it as
-    // a basic rather than a DNS host) but cannot be resolved or certified — the shape a template produces when it embeds
-    // a long tenant identifier in a longer label.
+    // A host name whose labels exceed 63 characters, or whose whole exceeds 253, parses as a URI (the parser reports it
+    // as a basic rather than a DNS host) but cannot be resolved or certified — the shape a template produces when it
+    // embeds a long tenant identifier in a longer label.
     private static bool IsValidHost(Uri uri)
     {
         if (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6)
@@ -167,10 +169,11 @@ internal static partial class TenantAddressRules
     }
 
     /// <summary>
-    /// Expands the specified issuer template for the specified tenant. A tenant identifier is a lowercase host label, so
-    /// it needs no escaping in either the host or the path of a URL.
+    /// Expands the specified issuer template for the specified tenant. A tenant identifier is a lowercase host label,
+    /// so it needs no escaping in either the host or the path of a URL.
     /// </summary>
-    /// <param name="issuerTemplate">The issuer template, carrying <see cref="TenantResolutionOptions.TenantIdPlaceholder"/>.</param>
+    /// <param name="issuerTemplate">The issuer template, carrying
+    /// <see cref="TenantResolutionOptions.TenantIdPlaceholder"/>.</param>
     /// <param name="tenantId">The identifier of the tenant.</param>
     /// <returns>The issuer for the tenant.</returns>
     public static string ExpandIssuerTemplate(string issuerTemplate, string tenantId) =>
@@ -213,8 +216,8 @@ internal static partial class TenantAddressRules
 
     /// <summary>
     /// Validates that the specified configured mutual-TLS endpoint-alias template is
-    /// <see cref="MtlsEndpointAliasTemplateRequirement"/>, recording a failure under the specified configuration key when
-    /// it is not. The rules of the strategy that uses the template are checked separately, against its expansions.
+    /// <see cref="MtlsEndpointAliasTemplateRequirement"/>, recording a failure under the specified configuration key
+    /// when it is not. The rules of the strategy that uses the template are checked separately, against its expansions.
     /// </summary>
     /// <param name="aliasTemplate">The configured alias template.</param>
     /// <param name="key">The configuration key the template was bound from, used in the failure message.</param>
@@ -256,8 +259,8 @@ internal static partial class TenantAddressRules
     }
 
     /// <summary>
-    /// Maps the specified request host to the issuer host it routes to under the host strategy: the part of the host the
-    /// configured pattern matches, or the whole host when the pattern does not match.
+    /// Maps the specified request host to the issuer host it routes to under the host strategy: the part of the host
+    /// the configured pattern matches, or the whole host when the pattern does not match.
     /// </summary>
     /// <param name="hostPattern">The configured host pattern.</param>
     /// <param name="host">The request host.</param>
@@ -275,8 +278,10 @@ internal static partial class TenantAddressRules
     /// has to end with the route rather than equal it.
     /// </summary>
     /// <param name="issuer">The issuer to check.</param>
-    /// <param name="routePath">The route path, with a leading slash, or empty when the tenant is served at the root.</param>
-    /// <returns><see langword="true"/> when the issuer ends with the route path; otherwise, <see langword="false"/>.</returns>
+    /// <param name="routePath">The route path, with a leading slash, or empty when the tenant is served at the
+    /// root.</param>
+    /// <returns><see langword="true"/> when the issuer ends with the route path; otherwise,
+    /// <see langword="false"/>.</returns>
     public static bool IssuerEndsWithRoutePath(Uri issuer, string? routePath)
     {
         var issuerPath = PathString.FromUriComponent(issuer).Value?.TrimEnd('/') ?? string.Empty;
@@ -285,8 +290,8 @@ internal static partial class TenantAddressRules
     }
 
     /// <summary>
-    /// Parses the specified configured route, recording a failure under the specified configuration key when it is
-    /// not a valid route pattern.
+    /// Parses the specified configured route, recording a failure under the specified configuration key when it is not
+    /// a valid route pattern.
     /// </summary>
     /// <param name="path">The configured route.</param>
     /// <param name="key">The configuration key the route was bound from, used in the failure message.</param>

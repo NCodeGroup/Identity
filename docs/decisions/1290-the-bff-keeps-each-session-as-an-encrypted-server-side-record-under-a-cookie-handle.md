@@ -39,8 +39,8 @@ without the cookie.**
    binds the `Bff` section strictly. The `NCode.Identity.Bff.Server` composition root, the one package that references
    the implementations, composes all of it with `AddIdentityBff(configuration)`, as `AddIdentityServer()` composes the
    OP.
-2. **The handle.** 32 random bytes in unpadded base64url (43 characters), minted afresh at every login. A cookie value of
-   any other length is ignored.
+2. **The handle.** 32 random bytes in unpadded base64url (43 characters), minted afresh at every login. A cookie value
+   of any other length is ignored.
 3. **The store key** is base64url(HKDF-SHA-256(handle, info `ncode.bff.session.id`, 32 bytes)). The store never sees the
    handle, so a leaked store key does not open the cookie.
 4. **The payload** (claims, ID token, refresh token, access tokens, the DPoP `jkt` and the logout guard) is encrypted
@@ -86,9 +86,9 @@ without the cookie.**
    handle. A provider that cannot be reached or read at login or at the callback (its metadata, its keys or its token
    endpoint, an `OpenIdProviderException`, an `HttpRequestException` or a timeout the caller did not cause) fails the
    login as `provider_unavailable`, the classification the refresh, logout and back-channel logout share.
-8. **The session cookie** is `__Host-Http-bff.<frontend>`: `Secure`, `HttpOnly`, `Path=/`, no `Domain`, `SameSite=Strict`
-   by default (`Lax` selectable, `None` refused, design D4), and a `Max-Age` that ends with the session. A page reached
-   without its Strict cookie reloads itself once
+8. **The session cookie** is `__Host-Http-bff.<frontend>`: `Secure`, `HttpOnly`, `Path=/`, no `Domain`,
+   `SameSite=Strict` by default (`Lax` selectable, `None` refused, design D4), and a `Max-Age` that ends with the
+   session. A page reached without its Strict cookie reloads itself once
    ([ADR-1292](1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 9. **Lifetimes.** `Session:AbsoluteLifetime` is 8 hours and `Session:IdleTimeout` 1 hour, per frontend. The stored value
    expires at the earlier of the idle and absolute expiry, and the index entries at the absolute expiry. The idle window
@@ -100,12 +100,12 @@ without the cookie.**
    read-modify-write that compares the record's revision and swaps it (`CompareAndSwapAsync`), so a write another node
    made since the read is refused, retried up to five times on a version conflict.
 10. **The session principal** is the ID token's claims as the family's JWT stack maps them
-    ([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)): the protocol client exposes
-    `IdTokenValidationResult.Identity`, so the BFF never maps JSON to claims itself. The BFF drops `nonce`, `at_hash`,
-    `c_hash`, `s_hash`, `exp`, `iat`, `nbf`, `aud` and `azp`, stores each remaining claim as its type, value and value
-    type, and rebuilds `ClaimsIdentity(claims, "Bff", "name", "role")` per request, with the reserved `bff_logout_url`
-    and `bff_logout_sid` claims (`BffClaimTypes`). `/bff/user` returns `sub`, `name`, the claims that `UserClaims`
-    lists, and the session's expiries and logout URL.
+    ([NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)):
+    the protocol client exposes `IdTokenValidationResult.Identity`, so the BFF never maps JSON to claims itself. The BFF
+    drops `nonce`, `at_hash`, `c_hash`, `s_hash`, `exp`, `iat`, `nbf`, `aud` and `azp`, stores each remaining claim as
+    its type, value and value type, and rebuilds `ClaimsIdentity(claims, "Bff", "name", "role")` per request, with the
+    reserved `bff_logout_url` and `bff_logout_sid` claims (`BffClaimTypes`). `/bff/user` returns `sub`, `name`, the
+    claims that `UserClaims` lists, and the session's expiries and logout URL.
 11. **Seams.** `IBffLoginGate` is a strategy collection that can only reject a login after the ID token validates, and
     `IBffSessionValidator` one that can only end a session (`ended_by_validator`). `IBffSessionClaimContributor` shapes
     a session's claims once, at login, after the ID token validates and before the gates, so a gate judges the session
@@ -122,9 +122,9 @@ without the cookie.**
 
 ## Options considered
 
-- **An encrypted cookie that carries the tokens (design D1 (b)).** Rejected: two parallel requests hold the same
-  refresh token, so it cannot be made correct with rotation and reuse detection, and back-channel logout would need a
-  shared deny-list anyway.
+- **An encrypted cookie that carries the tokens (design D1 (b)).** Rejected: two parallel requests hold the same refresh
+  token, so it cannot be made correct with rotation and reuse detection, and back-channel logout would need a shared
+  deny-list anyway.
 - **ASP.NET Core Data Protection for the cookie and the login state (design D2 (b)).** Rejected: it needs a shared,
   persistent, rotated key ring that silently breaks every other replica's cookies when it is missing, and it makes
   single-use `state` a per-replica check instead of an atomic take.
@@ -151,13 +151,16 @@ without the cookie.**
 ## References
 
 - [Backend-for-frontend design](../backend-for-frontend.md) §5.2–§5.4, §5.7, §5.11, §11.5, D1, D2 and D4
-- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md) — abstractions-only dependencies
+- [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  — abstractions-only dependencies
 - [NCodeGroup/Jose ADR-1122](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1122-jwt-claim-values-map-to-and-from-json-by-their-declared-type-alone.md)
   — claim mapping
 - [ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)
   — records, transactions and leases
-- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) — the protocol client
-- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) — frontends
+- [ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md) —
+  the protocol client
+- [ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md) —
+  frontends
 - RFC 5869 (HKDF), RFC 6265bis (`__Host-` prefix, `SameSite`), RFC 9207 (`iss`), RFC 7636 (PKCE)
 - Issue #123
 - Issues [#1219](https://github.com/NCodeGroup/Identity/issues/1219) and

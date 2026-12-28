@@ -25,16 +25,16 @@ public sealed class MasterKeyRotationTooSoonException : InvalidOperationExceptio
         : base("The master key rotated too recently to rotate again.") { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MasterKeyRotationTooSoonException"/> class with the specified
-    /// error message.
+    /// Initializes a new instance of the <see cref="MasterKeyRotationTooSoonException"/> class with the specified error
+    /// message.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
     public MasterKeyRotationTooSoonException(string message)
         : base(message) { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MasterKeyRotationTooSoonException"/> class with the specified
-    /// error message and inner exception.
+    /// Initializes a new instance of the <see cref="MasterKeyRotationTooSoonException"/> class with the specified error
+    /// message and inner exception.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
     /// <param name="innerException">The exception that is the cause of this exception.</param>

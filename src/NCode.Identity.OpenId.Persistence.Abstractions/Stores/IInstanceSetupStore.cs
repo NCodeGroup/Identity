@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 /// </summary>
 /// <remarks>
 /// <see cref="IStore{T}.UpdateAsync"/> throws <see cref="StoreConcurrencyException"/> when the item's
-/// <see cref="PersistedInstanceSetup.ConcurrencyToken"/> does not match the stored token, so two replicas
-/// can never both complete setup.
+/// <see cref="PersistedInstanceSetup.ConcurrencyToken"/> does not match the stored token, so two replicas can never
+/// both complete setup.
 /// </remarks>
 [PublicAPI]
 public interface IInstanceSetupStore : IStore<PersistedInstanceSetup>

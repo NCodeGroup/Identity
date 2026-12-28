@@ -28,10 +28,11 @@ public interface IMasterKeyRewrapper
     /// </summary>
     /// <param name="request">The <see cref="MasterKeyRewrapRequest"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the counts.</returns>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// counts.</returns>
     /// <exception cref="InvalidOperationException">
-    /// Thrown before any row is read when the request is recovery-only and no recovery public key is configured, or when
-    /// the recovery private key is not a valid RSA key.
+    /// Thrown before any row is read when the request is recovery-only and no recovery public key is configured, or
+    /// when the recovery private key is not a valid RSA key.
     /// </exception>
     ValueTask<MasterKeyRewrapResult> RewrapAsync(
         MasterKeyRewrapRequest request,

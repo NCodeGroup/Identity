@@ -100,8 +100,8 @@ function deferred<T>(): Deferred<T> {
 }
 
 /**
- * Renders the manager against a store whose capabilities cache is already populated, so the discovery query is
- * served from the cache and never reaches the network. `null` leaves the capabilities undiscovered.
+ * Renders the manager against a store whose capabilities cache is already populated, so the discovery query is served
+ * from the cache and never reaches the network. `null` leaves the capabilities undiscovered.
  */
 async function renderManager(
   props: Partial<SecretsManagerProps> = {},

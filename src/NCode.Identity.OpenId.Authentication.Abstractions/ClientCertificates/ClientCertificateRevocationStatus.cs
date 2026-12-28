@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 /// Specifies the outcome of checking whether an issuer has revoked a client certificate.
 /// </summary>
 /// <remarks>
-/// The members are the outcomes of a revocation check, so the set is closed. The zero value is
-/// <see cref="Unknown"/>, so an unset or defaulted status fails closed.
+/// The members are the outcomes of a revocation check, so the set is closed. The zero value is <see cref="Unknown"/>,
+/// so an unset or defaulted status fails closed.
 /// </remarks>
 [PublicAPI]
 public enum ClientCertificateRevocationStatus

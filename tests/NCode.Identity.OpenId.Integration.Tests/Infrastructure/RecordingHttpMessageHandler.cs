@@ -7,10 +7,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// A <see cref="DelegatingHandler"/> that forwards every request and adds a <see cref="RecordedHttpExchange"/> for it
-/// to a shared queue, so a test can assert what a client sent over the wire (body, <c>DPoP</c> proof) and what the server answered (status,
-/// <c>DPoP-Nonce</c>, body). Register it
-/// with <c>AddHttpMessageHandler</c>: the client factory builds a new instance for each handler pipeline, and every
-/// instance records into the same queue.
+/// to a shared queue, so a test can assert what a client sent over the wire (body, <c>DPoP</c> proof) and what the
+/// server answered (status, <c>DPoP-Nonce</c>, body). Register it with <c>AddHttpMessageHandler</c>: the client factory
+/// builds a new instance for each handler pipeline, and every instance records into the same queue.
 /// </summary>
 /// <param name="exchanges">The queue the exchanges are added to, in the order their responses arrive.</param>
 internal sealed class RecordingHttpMessageHandler(ConcurrentQueue<RecordedHttpExchange> exchanges)

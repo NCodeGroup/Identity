@@ -44,8 +44,8 @@ public static class DefaultRegistration
     // See ADR-1533.
     private static TimeSpan PendingSignInLifetime { get; } = TimeSpan.FromMinutes(15);
 
-    // The index of the registered IUiLocale instance whose tag is languageTag, compared without regard to case as
-    // BCP 47 tags are, or -1 when none is registered.
+    // The index of the registered IUiLocale instance whose tag is languageTag, compared without regard to case as BCP
+    // 47 tags are, or -1 when none is registered.
     private static int FindUiLocale(IServiceCollection serviceCollection, string languageTag)
     {
         for (var index = 0; index < serviceCollection.Count; index++)
@@ -67,10 +67,10 @@ public static class DefaultRegistration
     }
 
     // Registers the IUiLocale instances again in the canonical order, a function of the set of registered locales
-    // alone: the shipped tags in the shipped order, each the registered locale of its tag, then the other tags in
-    // the order they were registered. Both registrations end with it, so the order is the same whichever of them
-    // comes first and however they interleave. The instances take the place of the first of them, so a locale
-    // registered through a type or a factory keeps its place among them.
+    // alone: the shipped tags in the shipped order, each the registered locale of its tag, then the other tags in the
+    // order they were registered. Both registrations end with it, so the order is the same whichever of them comes
+    // first and however they interleave. The instances take the place of the first of them, so a locale registered
+    // through a type or a factory keeps its place among them.
     private static void OrderUiLocales(IServiceCollection serviceCollection)
     {
         var registered = new List<(ServiceDescriptor Descriptor, IUiLocale Locale)>();
@@ -191,7 +191,8 @@ public static class DefaultRegistration
             ? bundleRootPath
             : Path.GetFullPath(bundleRootPath, contentRootPath);
 
-    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> for <see cref="OpenIdAuthenticationLibrary"/>.</param>
+    /// <param name="builder">The <see cref="IServiceBuilder{T}"/> for
+    /// <see cref="OpenIdAuthenticationLibrary"/>.</param>
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
@@ -203,14 +204,14 @@ public static class DefaultRegistration
         /// <paramref name="configureOptions"/>; a relative bundle path is resolved against the content root. Its
         /// endpoints register as an <see cref="InteractiveAuthenticationEndpointGroup"/> discovered by
         /// <c>MapEndpointGroups</c> alongside the protocol endpoints, and a second group serves the bundle's
-        /// content-hashed files beneath the tenant route without resolving the tenant, so no middleware is added to
-        /// the pipeline. The cookie scheme is registered as a named scheme and does not itself set the host's default
+        /// content-hashed files beneath the tenant route without resolving the tenant, so no middleware is added to the
+        /// pipeline. The cookie scheme is registered as a named scheme and does not itself set the host's default
         /// authentication scheme. Credential verification is deferred to a registered
         /// <see cref="IInteractiveCredentialVerifier"/>, which the host must supply separately. The locales of
         /// <see cref="InteractiveLocales"/> register as the surface's UI locales in one order whatever the order of
-        /// this call and <see cref="AddInteractiveLocale"/>: the shipped locales in their shipped order, English
-        /// first, each replaced by the host's locale of its tag, then the locales with other tags in the order the
-        /// host registered them.
+        /// this call and <see cref="AddInteractiveLocale"/>: the shipped locales in their shipped order, English first,
+        /// each replaced by the host's locale of its tag, then the locales with other tags in the order the host
+        /// registered them.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -222,8 +223,8 @@ public static class DefaultRegistration
         /// and consent forms submit claims-bound antiforgery tokens, and when this cookie is the only registered
         /// authentication scheme ASP.NET Core promotes it to the default — so once a session cookie exists the login
         /// page authenticates the user and mints the token bound to that user. Validating the POST before
-        /// authentication runs would compare an authenticated token against an anonymous user and throw
-        /// "The provided antiforgery token was meant for a different claims-based user than the current user".
+        /// authentication runs would compare an authenticated token against an anonymous user and throw "The provided
+        /// antiforgery token was meant for a different claims-based user than the current user".
         /// </para>
         /// </remarks>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the surface's settings.</param>
@@ -270,12 +271,12 @@ public static class DefaultRegistration
             });
             serviceCollection.TryAddSingleton<InteractiveSurfacePaths>();
 
-            // The locales the surface ships are the UI locales the tenant settings and discovery name, English first.
-            // A UI locale is registered data: each is registered as an instance, and the registration dedupes by tag,
+            // The locales the surface ships are the UI locales the tenant settings and discovery name, English first. A
+            // UI locale is registered data: each is registered as an instance, and the registration dedupes by tag,
             // which TryAddEnumerable cannot, since it dedupes by implementation type and every shipped locale is the
-            // one record type. The registered order is canonical, a function of the set of registered locales alone
-            // and never of the order of the calls, so English is the first registered locale, and the surface's
-            // default language, whether the host's AddInteractiveLocale calls come before or after this one. A locale
+            // one record type. The registered order is canonical, a function of the set of registered locales alone and
+            // never of the order of the calls, so English is the first registered locale, and the surface's default
+            // language, whether the host's AddInteractiveLocale calls come before or after this one. A locale
             // registered without the surface's messages stops the host (ADR-1402).
             foreach (var locale in InteractiveLocales.All)
             {
@@ -367,9 +368,9 @@ public static class DefaultRegistration
                 antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             });
 
-            // The session cookie is the host's default scheme only when the host names none; the pending sign-in
-            // scheme is never a default. Two registered schemes leave no implicit default, so the post-configuration
-            // names the session scheme and a host's own default keeps its place.
+            // The session cookie is the host's default scheme only when the host names none; the pending sign-in scheme
+            // is never a default. Two registered schemes leave no implicit default, so the post-configuration names the
+            // session scheme and a host's own default keeps its place.
             serviceCollection.PostConfigure<AuthenticationOptions>(options =>
                 options.DefaultScheme ??= InteractiveAuthenticationDefaults.CookieSchemeName
             );
@@ -444,17 +445,17 @@ public static class DefaultRegistration
         /// language tag: a host adds a language with a new tag, and changes the wording of a shipped locale by
         /// registering one built from it with its own <see cref="InteractiveMessages"/>, before or after
         /// <see cref="AddInteractiveAuthentication"/>. The registered order is the same whatever the order of the
-        /// calls: the shipped locales in their shipped order, English first, each replaced by the host's locale of
-        /// its tag, then the locales with other tags in the order the host registered them. So English stays the
-        /// surface's default language, unless a tenant's <c>default_ui_locale</c> names another, and a host that
-        /// rewords a shipped locale changes its wording and not its place.
+        /// calls: the shipped locales in their shipped order, English first, each replaced by the host's locale of its
+        /// tag, then the locales with other tags in the order the host registered them. So English stays the surface's
+        /// default language, unless a tenant's <c>default_ui_locale</c> names another, and a host that rewords a
+        /// shipped locale changes its wording and not its place.
         /// </summary>
         /// <remarks>
-        /// A UI locale is registered data, so this method and <see cref="AddInteractiveAuthentication"/> register
-        /// each locale as an instance, find the registered locale of a tag among the instances, and order the
-        /// instances. An <see cref="IUiLocale"/> a host registers through a type or a factory is outside this rule:
-        /// it keeps its own place, its tag is registered twice when a locale of the same tag is registered this way,
-        /// and the catalog refuses the duplicate tag when the host starts.
+        /// A UI locale is registered data, so this method and <see cref="AddInteractiveAuthentication"/> register each
+        /// locale as an instance, find the registered locale of a tag among the instances, and order the instances. An
+        /// <see cref="IUiLocale"/> a host registers through a type or a factory is outside this rule: it keeps its own
+        /// place, its tag is registered twice when a locale of the same tag is registered this way, and the catalog
+        /// refuses the duplicate tag when the host starts.
         /// </remarks>
         /// <param name="locale">The locale to register.</param>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>

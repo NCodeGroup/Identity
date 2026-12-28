@@ -46,7 +46,8 @@ tenant is created there instead.**
    (`ITenantResolver.IsRequiredTenant`: the root tenant, which under the static strategy is its tenant), which never
    leaves its cell, because it is part of its cell's deployment, which creates it on demand. The control-plane cell's
    root tenant is also the tenant the directory places in that cell from its own configuration
-   (`DirectoryServer:ControlPlane:TenantId`), and that cell creates, judges and keys it without the directory, so the directory refuses to offer or move it as well.
+   (`DirectoryServer:ControlPlane:TenantId`), and that cell creates, judges and keys it without the directory, so the
+   directory refuses to offer or move it as well.
 2. **The target publishes a transfer key.** `ITenantTransferKeyService` makes an EC P-256 key with a random `kid`, `use`
    `enc` and `alg` `ECDH-ES+A256KW`, keeps its private half protected by Data Protection in a coordination record that
    expires after one hour, and returns the public JWK. `POST api/tenant-imports/transfer-keys` serves it. Taking the key
@@ -61,12 +62,11 @@ tenant is created there instead.**
    claims and its password hash, through `ILocalAccountTransferStore`; `LocalAccountTransferRecord` carries the hash on
    the public surface because the stores that implement the seam and the contributor that reads it are separate
    packages, and it is a plain class whose `ToString()` writes none of it. Secret values stay as their protected
-   envelopes.
-   `IMasterKeyTransfer` seals the owner's master keys to the same recipient key, with the owner's root key reference
-   when the tenant holds its own. A package is at most 64 MiB (`TenantTransferLimits.MaxPackageBytes`), the tenant's
-   local accounts included, and the export answers `422` for a larger one, so a move's memory is bounded in both cells;
-   the move offer recorded for it expires unused. The route is authorized with `Operations.Update` at the platform node,
-   writes the audit record `tenant.exported` and never logs its response.
+   envelopes. `IMasterKeyTransfer` seals the owner's master keys to the same recipient key, with the owner's root key
+   reference when the tenant holds its own. A package is at most 64 MiB (`TenantTransferLimits.MaxPackageBytes`), the
+   tenant's local accounts included, and the export answers `422` for a larger one, so a move's memory is bounded in
+   both cells; the move offer recorded for it expires unused. The route is authorized with `Operations.Update` at the
+   platform node, writes the audit record `tenant.exported` and never logs its response.
 4. **The target imports the graph and rewraps the master key under its root.** `POST api/tenant-imports` takes the `kid`
    and the package in a request body of at most 64 MiB plus 64 KiB (`413` above it). It answers `422` for an empty
    `kid`, takes the private key once (`422` when it is gone), and answers `422` before it decrypts a package whose
@@ -170,8 +170,8 @@ tenant in the cell it moved to once the move completes.
   and is taken once, so the master keys travel sealed and a captured package cannot be opened twice. The target
   validates each section through its own stores, rewraps the keys under its own root, and the directory arbitrates the
   placement.
-- **A live move of an enabled tenant.** Rejected: writes during the export would be lost or need a replication
-  protocol. Disabling the tenant for the move is short, explicit and testable.
+- **A live move of an enabled tenant.** Rejected: writes during the export would be lost or need a replication protocol.
+  Disabling the tenant for the move is short, explicit and testable.
 - **A move across regions.** Rejected: a tenant's data stays in its cell's region, and the platform's hostnames carry
   the region. A new tenant is created in the other region.
 
@@ -185,7 +185,8 @@ tenant in the cell it moved to once the move completes.
 - A tenant the deployment requires never moves: a cell's root tenant stays in that cell, so a cell under the static
   strategy, whose one tenant is its root tenant, moves no tenant, and the control-plane cell's root tenant stays in the
   control-plane cell.
-- The source cell keeps the tenant's audit and usage records until their retention ends, while the target starts its own.
+- The source cell keeps the tenant's audit and usage records until their retention ends, while the target starts its
+  own.
 - The operator who moves a tenant holds the `Update` operation at the platform node in both cells, and each cell
   authenticates to the directory as its own machine client.
 - The transfer key lives in a record of the target cell's coordination, so a node other than the one that issued it can
@@ -196,12 +197,12 @@ tenant in the cell it moved to once the move completes.
   security stamp, and one update then writes its security stamp, lockout state and claims. ASP.NET Core Identity's store
   contracts read and write one user at a time, and the adapter goes through `UserManager<TUser>` so that it works over
   any ASP.NET Core Identity store; the Entity Framework local-account store reads a tenant's accounts and their claims
-  in a fixed number of queries. Only a move exports and imports a tenant's local accounts, while the tenant is
-  disabled, so the cost is accepted.
+  in a fixed number of queries. Only a move exports and imports a tenant's local accounts, while the tenant is disabled,
+  so the cost is accepted.
 - A failure after the import and before the release leaves the tenant in both cells with the directory naming the
-  target. The release at the source finishes it, and nothing serves the source's copy, because the tenant stays
-  disabled there. Neither the source's key rollover nor its seed changes the copy's keys while the directory places the
-  tenant in the target, because the tenant's key custody fence is `outgoing` or `incoming` there and refuses the change.
+  target. The release at the source finishes it, and nothing serves the source's copy, because the tenant stays disabled
+  there. Neither the source's key rollover nor its seed changes the copy's keys while the directory places the tenant in
+  the target, because the tenant's key custody fence is `outgoing` or `incoming` there and refuses the change.
 - A tenant moves only while its package is at most 64 MiB, its local accounts included, and a proxy in front of the
   target cell admits a request body of 64 MiB plus 64 KiB. A larger tenant cannot move.
 - An import whose move the directory does not confirm can end with the target holding the tenant while the directory

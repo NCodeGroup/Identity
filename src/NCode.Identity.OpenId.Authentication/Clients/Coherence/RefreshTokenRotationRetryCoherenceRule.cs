@@ -35,7 +35,8 @@ internal sealed class RefreshTokenRotationRetryCoherenceRule : IClientCoherenceR
     /// its effective settings turn the interval off.
     /// </summary>
     /// <param name="context">The registered and effective settings of the client.</param>
-    /// <returns>The violation, or an empty list when a retry is not required, cannot be needed, or is possible.</returns>
+    /// <returns>The violation, or an empty list when a retry is not required, cannot be needed, or is
+    /// possible.</returns>
     public IReadOnlyList<ClientCoherenceViolation> FindViolations(ClientCoherenceContext context)
     {
         var settings = context.EffectiveSettings;

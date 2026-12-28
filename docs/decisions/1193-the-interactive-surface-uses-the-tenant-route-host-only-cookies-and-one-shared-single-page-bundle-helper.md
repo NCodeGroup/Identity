@@ -17,9 +17,10 @@ interactive surface (login, consent, logout and the account pages) is served und
 - Tenants that share an origin would share one session, so a user signed in to one tenant would carry that session to
   every other.
 
-The surface also has cookies, and [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md)
-decision 4 gives a browser-facing cookie the `__Host-` prefix: `Secure`, `Path=/` and no `Domain`. A prefix of that kind
-forbids scoping a cookie by path, so tenants that share an origin have to be told apart by cookie name.
+The surface also has cookies, and
+[project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md) decision 4 gives
+a browser-facing cookie the `__Host-` prefix: `Secure`, `Path=/` and no `Domain`. A prefix of that kind forbids scoping
+a cookie by path, so tenants that share an origin have to be told apart by cookie name.
 
 The `apps/auth` bundle is built into content-hashed files. Four forces bear on how the host serves them:
 
@@ -57,9 +58,9 @@ named for its tenant, and one general helper reads a single-page bundle and serv
 
 4. **Every cookie is host-only**: `Path=/`, no `Domain` and a `__Host-` name.
    - `__Host-NCode.Identity.Interactive`: the interactive session. `Secure` always, `HttpOnly`, `SameSite=Lax`.
-   - `__Host-NCode.Identity.Antiforgery`: the antiforgery cookie token. `HttpOnly`, `SecurePolicy=SameAsRequest`, because
-     `Always` makes the antiforgery services refuse every request that is not HTTPS, and the `__Host-` prefix already
-     makes a browser refuse the cookie without `Secure`.
+   - `__Host-NCode.Identity.Antiforgery`: the antiforgery cookie token. `HttpOnly`, `SecurePolicy=SameAsRequest`,
+     because `Always` makes the antiforgery services refuse every request that is not HTTPS, and the `__Host-` prefix
+     already makes a browser refuse the cookie without `Secure`.
    - `__Host-XSRF-TOKEN`: the antiforgery request token that the pages echo back as a hidden field. Script-readable by
      design, `SameSite=Strict`.
    - `__Host-opbs`: the Session Management browser state. Script-readable, `Secure`, `SameSite=None`;
@@ -82,9 +83,10 @@ named for its tenant, and one general helper reads a single-page bundle and serv
 8. **The parsed index is cached per version of the file**, identified by its last-write time and length. A request
    revalidates that metadata; no file watcher runs.
 9. **Assets are served by their own group.** `InteractiveBundleAssetEndpointGroup` serves
-   `GET|HEAD {tenant route}/account/assets/{**asset}` with the surface's prefix and no `OpenIdEnvironmentEndpointFilter`,
-   so no tenant is resolved: any tenant segment, known or not, gets the same public files. It keeps the front-channel
-   marker (`WithFrontChannel()`, [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)).
+   `GET|HEAD {tenant route}/account/assets/{**asset}` with the surface's prefix and no
+   `OpenIdEnvironmentEndpointFilter`, so no tenant is resolved: any tenant segment, known or not, gets the same public
+   files. It keeps the front-channel marker (`WithFrontChannel()`,
+   [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)).
 10. **Only the `assets` directory is servable.** The bundle's file provider is rooted at `assets`, so a path that leaves
     it, a hidden file and a file of an unknown content type answer `404`, and `index.html` is never served.
 11. **`ServeAsset` sends `Cache-Control: public, max-age=31536000, immutable`** with `ETag`, `Last-Modified` and range
@@ -115,7 +117,8 @@ named for its tenant, and one general helper reads a single-page bundle and serv
 - **Static-file middleware.** Rejected: it serves the bundle at one path only and cannot take the tenant route.
 - **A checked-in copy of the built `index.html`.** Rejected: the copy drifts from the build, so the test would assert
   against a file the product never serves.
-- **A bundle reader copied into each surface.** Rejected: the copies drift. One general helper, tested once, serves both.
+- **A bundle reader copied into each surface.** Rejected: the copies drift. One general helper, tested once, serves
+  both.
 - **Parsing the index on every request.** Rejected: it repeats work for a file that changes once per build.
 - **A file watcher.** Rejected: it holds an operating-system handle for the lifetime of the host and behaves differently
   across container file systems.
@@ -126,8 +129,8 @@ named for its tenant, and one general helper reads a single-page bundle and serv
 
 - Interactive flows work under `DynamicByPath`: the login challenge, the login and consent pages, logout and the account
   pages are reached and redirected beneath `/{tenantId}`.
-- The `apps/auth` bundle works beneath any tenant path without a rebuild, and the host adds no static-file middleware
-  to serve it.
+- The `apps/auth` bundle works beneath any tenant path without a rebuild, and the host adds no static-file middleware to
+  serve it.
 - Tenants that share an origin keep separate sessions by name. Script on one tenant's path can still read another's
   pages, so a deployment whose tenants must be isolated selects them by host.
 - A hashed file is cached for a year and revalidated by the validators once it expires; a browser sends no request for a
@@ -141,14 +144,14 @@ named for its tenant, and one general helper reads a single-page bundle and serv
 
 ## References
 
-- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md): the
-  protocol endpoints are served under the tenant route.
-- [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md): every frontend workspace builds
-  from one Vite preset; bundles split into vendor and surface chunks.
-- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md): the bundle mounts over the
-  page the host rendered.
-- [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md): the
-  front-channel marker.
+- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md): the protocol
+  endpoints are served under the tenant route.
+- [ADR-1151](1151-every-frontend-workspace-builds-and-tests-from-one-preset-that-fails-on-warnings-and-oversized-chunks.md):
+  every frontend workspace builds from one Vite preset; bundles split into vendor and surface chunks.
+- [ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md): the
+  bundle mounts over the page the host rendered.
+- [ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md):
+  the front-channel marker.
 - [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
   every package names one capability.
 - [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md): browser-facing

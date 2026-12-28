@@ -186,8 +186,9 @@ internal sealed class MasterKeyMaintenanceService(
         }
     }
 
-    // Rewraps the values of every owner that has retired keys, then destroys the keys that nothing names. The owners are
-    // read in keyset pages that carry no key material, and an owner with retired keys on several pages is handled once.
+    // Rewraps the values of every owner that has retired keys, then destroys the keys that nothing names. The owners
+    // are read in keyset pages that carry no key material, and an owner with retired keys on several pages is handled
+    // once.
     private async ValueTask RewrapAndDestroyRetiredAsync(CancellationToken cancellationToken)
     {
         // The owners are normalized, so the default equality of the owner finds the ones already handled.
@@ -270,7 +271,8 @@ internal sealed class MasterKeyMaintenanceService(
         };
     }
 
-    // A tenant's event is recorded in that tenant, and a platform event, which no tenant owns, in the control-plane tenant.
+    // A tenant's event is recorded in that tenant, and a platform event, which no tenant owns, in the control-plane
+    // tenant.
     private string? GetTenantId(SecretOwner owner)
     {
         if (owner.TenantId is { } tenantId)

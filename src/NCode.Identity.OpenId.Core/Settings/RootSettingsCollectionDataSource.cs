@@ -13,9 +13,9 @@ using NCode.LiveCollections;
 namespace NCode.Identity.OpenId.Settings;
 
 /// <summary>
-/// Provides an implementation of <see cref="ICollectionDataSource{T}"/> for a collection of <see cref="Setting"/> instances
-/// that are loaded from the platform's configured settings (<see cref="OpenIdPlatformOptions.Settings"/>) and the default
-/// values from <see cref="ISettingDescriptorCollectionProvider"/>.
+/// Provides an implementation of <see cref="ICollectionDataSource{T}"/> for a collection of <see cref="Setting"/>
+/// instances that are loaded from the platform's configured settings (<see cref="OpenIdPlatformOptions.Settings"/>) and
+/// the default values from <see cref="ISettingDescriptorCollectionProvider"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -242,8 +242,8 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
             OpenIdSettingKeys.UserInfoSigningAlgValuesSupported,
             asymmetricSigningAlgValuesSupported
         );
-        // A JWT introspection response is addressed to a resource server across a trust boundary (RFC 9701), and a JWT-secured
-        // authorization response to a client (JARM).
+        // A JWT introspection response is addressed to a resource server across a trust boundary (RFC 9701), and a
+        // JWT-secured authorization response to a client (JARM).
         settings.Set(
             OpenIdSettingKeys.IntrospectionSigningAlgValuesSupported,
             asymmetricSigningAlgValuesSupported
@@ -273,9 +273,10 @@ internal class RootSettingsCollectionDataSource : IDisposableCollectionDataSourc
             signingAlgValuesSupported
         );
 
-        // ID tokens, UserInfo responses, JWT introspection responses, and JWT-secured authorization responses are encrypted to the client's public key, and
-        // request objects to the server's, so they advertise asymmetric key management only (ADR-1155). An access token
-        // may be encrypted to a resource server that holds a shared key, so it keeps the full set.
+        // ID tokens, UserInfo responses, JWT introspection responses, and JWT-secured authorization responses are
+        // encrypted to the client's public key, and request objects to the server's, so they advertise asymmetric key
+        // management only (ADR-1155). An access token may be encrypted to a resource server that holds a shared key, so
+        // it keeps the full set.
         settings.Set(
             OpenIdSettingKeys.IdTokenEncryptionAlgValuesSupported,
             asymmetricEncryptionAlgValuesSupported

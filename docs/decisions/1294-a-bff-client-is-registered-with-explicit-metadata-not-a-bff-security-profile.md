@@ -6,19 +6,19 @@
 
 ## Context
 
-The [backend-for-frontend design](../backend-for-frontend.md) §11.1 asks whether the NCode OP should offer a
-registered `bff` security profile that provisions a BFF client in one step: confidential `private_key_jwt`, PAR
-required, DPoP required, `backchannel_logout_session_required`, rotation, and a refresh-token absolute lifetime aligned
-with the BFF session. In this family a security profile is a ceiling over security settings, merged down the settings
-cascade ([ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)):
+The [backend-for-frontend design](../backend-for-frontend.md) §11.1 asks whether the NCode OP should offer a registered
+`bff` security profile that provisions a BFF client in one step: confidential `private_key_jwt`, PAR required, DPoP
+required, `backchannel_logout_session_required`, rotation, and a refresh-token absolute lifetime aligned with the BFF
+session. In this family a security profile is a ceiling over security settings, merged down the settings cascade
+([ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)):
 it forbids weaker values, it does not provision a client. The BFF itself must work against any standards-compliant
 provider (design goal G3).
 
 ## Decision
 
-**There is no `bff` security profile. A BFF client is an ordinary confidential client that registers the metadata
-below; a deployment that wants the OP to enforce a ceiling over such clients selects the `fapi2` profile or registers
-its own profile.**
+**There is no `bff` security profile. A BFF client is an ordinary confidential client that registers the metadata below;
+a deployment that wants the OP to enforce a ceiling over such clients selects the `fapi2` profile or registers its own
+profile.**
 
 Each frontend registers its own confidential client, with these values:
 
@@ -28,8 +28,8 @@ Each frontend registers its own confidential client, with these values:
   ([ADR-1300](1300-the-protocol-client-authenticates-with-a-key-rings-tls-client-certificate-and-its-issuers-certificates.md)).
 - `redirect_uris` holds exactly the frontend's callback, `PublicOrigin + PathPrefix + "/callback"`, compared exactly.
 - `post_logout_redirect_uris` holds the absolute forms of the frontend's `ReturnUrls`.
-- `backchannel_logout_uri` is the frontend's `/backchannel-logout`, and `backchannel_logout_session_required` is
-  `true` ([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).
+- `backchannel_logout_uri` is the frontend's `/backchannel-logout`, and `backchannel_logout_session_required` is `true`
+  ([ADR-1293](1293-the-bff-ends-sessions-by-a-guarded-logout-form-post-and-by-back-channel-logout-through-indexes.md)).
 - `require_pushed_authorization_requests` is `true`; the protocol client pushes whenever the provider offers PAR
   ([ADR-1275](1275-the-protocol-client-pushes-authorization-requests-whenever-the-provider-offers-par.md)).
 - `dpop_bound_access_tokens` is `true` when the frontend's `DPoP:Mode` is `required`
@@ -75,5 +75,6 @@ The reasons:
 ## References
 
 - [Backend-for-frontend design](../backend-for-frontend.md) §3.1 (G3), §5.1 and §11.1
-- [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md): profiles as ceilings down the cascade
+- [ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md):
+  profiles as ceilings down the cascade
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): open vocabularies

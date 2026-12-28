@@ -85,8 +85,8 @@ public class PushedAuthorizationEndpointTests(HostApplicationFactory factory)
     [Fact]
     public async Task PostPar_WithoutCodeChallenge_ReturnsInvalidRequest()
     {
-        // The pushed request is validated as the authorization endpoint would validate it, so a missing
-        // code_challenge is refused at the PAR endpoint with invalid_request (RFC 7636 §4.4.1).
+        // The pushed request is validated as the authorization endpoint would validate it, so a missing code_challenge
+        // is refused at the PAR endpoint with invalid_request (RFC 7636 §4.4.1).
         await Factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
 
         var client = Factory.CreateClient(
@@ -293,8 +293,8 @@ public class PushedAuthorizationEndpointTests(HostApplicationFactory factory)
 
         using var authorizeResponse = await client.GetAsync("/oauth2/authorize" + query);
 
-        // The pushed request is replayed and processed: with no authenticated end-user the
-        // authorization handler issues an interactive challenge (a redirect).
+        // The pushed request is replayed and processed: with no authenticated end-user the authorization handler issues
+        // an interactive challenge (a redirect).
         Assert.Equal(HttpStatusCode.Redirect, authorizeResponse.StatusCode);
     }
 

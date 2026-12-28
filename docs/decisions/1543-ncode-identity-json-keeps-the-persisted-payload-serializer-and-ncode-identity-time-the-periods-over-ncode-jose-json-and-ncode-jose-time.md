@@ -68,10 +68,12 @@ whole-second time helpers
   package naming rule
 - [NCodeGroup/Jose ADR-1538](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1538-the-jose-stack-is-the-ncode-jose-product-and-its-packages-are-named-for-the-specifications-they-implement.md)
   — the product's package names
-- [`JsonElements`](https://github.com/NCodeGroup/Jose/blob/v0.5.1/src/NCode.Jose.Json/JsonElements.cs) — the JSON helper home
+- [`JsonElements`](https://github.com/NCodeGroup/Jose/blob/v0.5.1/src/NCode.Jose.Json/JsonElements.cs) — the JSON helper
+  home
 - [`DefaultPersistedPayloadSerializer`](../../src/NCode.Identity.Json/DefaultPersistedPayloadSerializer.cs) — the
   persisted-payload serializer
-- [`TimeProviderExtensions`](https://github.com/NCodeGroup/Jose/blob/v0.5.1/src/NCode.Jose.Time/TimeProviderExtensions.cs) — the whole-second helpers
+- [`TimeProviderExtensions`](https://github.com/NCodeGroup/Jose/blob/v0.5.1/src/NCode.Jose.Time/TimeProviderExtensions.cs)
+  — the whole-second helpers
 - [`TimerPeriod`](../../src/NCode.Identity.Time/TimerPeriod.cs) — a period NCode.Identity keeps
 - [#1016](https://github.com/NCodeGroup/Identity/issues/1016) (builds this decision)
 - [#1012](https://github.com/NCodeGroup/Identity/issues/1012) (this decision)

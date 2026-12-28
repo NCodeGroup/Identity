@@ -11,32 +11,33 @@ consent outcome — so a protocol-correct authorization flow completes under aut
 ## The surface
 
 The interactive login/consent surface is the opt-in leaf capability package
-[`NCode.Identity.OpenId.Authentication.Interactive`](../../src/NCode.Identity.OpenId.Authentication.Interactive)
-(+ [`.Abstractions`](../../src/NCode.Identity.OpenId.Authentication.Interactive.Abstractions)). A single
+[`NCode.Identity.OpenId.Authentication.Interactive`](../../src/NCode.Identity.OpenId.Authentication.Interactive) (+
+[`.Abstractions`](../../src/NCode.Identity.OpenId.Authentication.Interactive.Abstractions)). A single
 `AddInteractiveAuthentication` registration
 ([`DefaultRegistration`](../../src/NCode.Identity.OpenId.Authentication.Interactive/DefaultRegistration.cs)) registers
 the `Identity.Application` cookie scheme (`LoginPath = /account/login`, `LogoutPath = /account/logout`) the authorize
 challenge redirects into, and maps the `/account/*` endpoints, which also serve the bundle's files, beneath the tenant
-route ([ADR-1193](../decisions/1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md)) through an
-`IEndpointProvider`
+route
+([ADR-1193](../decisions/1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md))
+through an `IEndpointProvider`
 ([`InteractiveAuthenticationEndpointHandler`](../../src/NCode.Identity.OpenId.Authentication.Interactive/InteractiveAuthenticationEndpointHandler.cs)).
-The `Identity.Application` name lines up with the `authorization_authenticate_scheme` /
-`authorization_challenge_scheme` setting defaults, so no per-client override is needed. The server-driven cookie
-challenge is the authentication model and the UI is only its form surface. The surface is served from the OP's own origin,
-so the `LoginPath` redirect, the antiforgery-protected POST and the `ReturnUrl` round-trip stay same-origin, and its
-forms submit as native HTML form POSTs, so the browser, and Selenium with it, follows the `Set-Cookie` and the redirect
+The `Identity.Application` name lines up with the `authorization_authenticate_scheme` / `authorization_challenge_scheme`
+setting defaults, so no per-client override is needed. The server-driven cookie challenge is the authentication model
+and the UI is only its form surface. The surface is served from the OP's own origin, so the `LoginPath` redirect, the
+antiforgery-protected POST and the `ReturnUrl` round-trip stay same-origin, and its forms submit as native HTML form
+POSTs, so the browser, and Selenium with it, follows the `Set-Cookie` and the redirect
 ([ADR-1062](../decisions/1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)).
 
 - **Credential verification** is a pluggable `IInteractiveCredentialVerifier` seam. Its local-account implementation
   ([`LocalAccountInteractiveCredentialVerifier`](../../src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountInteractiveCredentialVerifier.cs),
   registered by `AddLocalAccountInteractiveAuthentication()`) reuses the resource-owner-password credential path, so
   there is one credential verifier.
-- **The render surface** is the React + MUI `apps/auth` bundle ([`frontend/apps/auth`](../../frontend/apps/auth)),
-  an app on the family's shared frontend platform
-  ([ADR-1064](../decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)) and the real end-user login surface, not a
-  conformance-only one. It is served same-origin under `/account/*` and exposes the Appendix B locators (`username`,
-  `password`, `login`, `consent-allow`, `consent-deny`) as explicit ids, since MUI's generated ids are not stable
-  selectors.
+- **The render surface** is the React + MUI `apps/auth` bundle ([`frontend/apps/auth`](../../frontend/apps/auth)), an
+  app on the family's shared frontend platform
+  ([ADR-1064](../decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md))
+  and the real end-user login surface, not a conformance-only one. It is served same-origin under `/account/*` and
+  exposes the Appendix B locators (`username`, `password`, `login`, `consent-allow`, `consent-deny`) as explicit ids,
+  since MUI's generated ids are not stable selectors.
 - **Progressive enhancement.** `InteractiveAuthenticationEndpointHandler` server-renders a working no-JavaScript
   `<form>` with the same locators through
   [`InteractiveAuthenticationPageRenderer`](../../src/NCode.Identity.OpenId.Authentication.Interactive/InteractiveAuthenticationPageRenderer.cs),
@@ -46,18 +47,19 @@ forms submit as native HTML form POSTs, so the browser, and Selenium with it, fo
   to `Identity.Application` with the subject claim the OP expects, and redirects to the validated `ReturnUrl`; a
   `ReturnUrl` that leaves the OP is rejected (open-redirect guard).
 - **Consent** (`GET/POST /account/consent`, `consent-allow` / `consent-deny`) is durable and granular, enforced through
-  this same surface ([ADR-1081](../decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)). The authorize endpoint asks for
-  consent only when the client's `require_consent` setting is on or the request carries `prompt=consent`. The seeded
-  conformance clients leave `require_consent` at its default, `false`, so the suite's flows auto-approve and drive
-  fewer selectors that could break, while a `prompt=consent` request still reaches the page and its `consent-deny`
-  control for the negative tests. The conformance `browser` config marks its `Consent` task `optional` for the same
-  reason.
+  this same surface
+  ([ADR-1081](../decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).
+  The authorize endpoint asks for consent only when the client's `require_consent` setting is on or the request carries
+  `prompt=consent`. The seeded conformance clients leave `require_consent` at its default, `false`, so the suite's flows
+  auto-approve and drive fewer selectors that could break, while a `prompt=consent` request still reaches the page and
+  its `consent-deny` control for the negative tests. The conformance `browser` config marks its `Consent` task
+  `optional` for the same reason.
 - **Logout confirmation** (`/account/logout/confirm`,
-  [ADR-1380](../decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md)) is
-  served the same way and exposes `logout-confirm` and `logout-cancel`.
+  [ADR-1380](../decisions/1380-logout-ends-the-session-found-in-server-state-confirmed-when-unsure-and-notifies-relying-parties.md))
+  is served the same way and exposes `logout-confirm` and `logout-cancel`.
 
-The host opts in ([`Program.cs`](../../hosts/NCode.Identity.OpenId.Host/Program.cs)), and integration and unit tests cover
-the endpoints
+The host opts in ([`Program.cs`](../../hosts/NCode.Identity.OpenId.Host/Program.cs)), and integration and unit tests
+cover the endpoints
 ([`InteractiveLoginAntiforgeryTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/InteractiveLoginAntiforgeryTests.cs),
 [`InteractiveLogoutTests`](../../tests/NCode.Identity.OpenId.Integration.Tests/Endpoints/InteractiveLogoutTests.cs),
 [`InteractiveAuthenticationEndpointHandlerTests`](../../tests/NCode.Identity.OpenId.Authentication.Interactive.Tests/InteractiveAuthenticationEndpointHandlerTests.cs)).

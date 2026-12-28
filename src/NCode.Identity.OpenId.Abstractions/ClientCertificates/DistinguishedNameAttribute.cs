@@ -8,8 +8,8 @@ namespace NCode.Identity.OpenId.ClientCertificates;
 
 /// <summary>
 /// Represents one attribute type and value of a relative distinguished name, reduced to the form in which two
-/// attributes are compared: a character-string value is held as prepared text, and any other value is held as its
-/// exact encoding.
+/// attributes are compared: a character-string value is held as prepared text, and any other value is held as its exact
+/// encoding.
 /// </summary>
 /// <param name="Oid">The dotted object identifier of the attribute type.</param>
 /// <param name="PreparedText">
@@ -43,7 +43,8 @@ internal readonly record struct DistinguishedNameAttribute(
     /// </summary>
     /// <param name="oid">The dotted object identifier of the attribute type.</param>
     /// <param name="encodedValue">The BER encoding of exactly one value.</param>
-    /// <exception cref="AsnContentException">The <paramref name="encodedValue"/> is not exactly one valid value.</exception>
+    /// <exception cref="AsnContentException">The <paramref name="encodedValue"/> is not exactly one valid
+    /// value.</exception>
     public static DistinguishedNameAttribute FromEncodedValue(
         string oid,
         ReadOnlyMemory<byte> encodedValue
@@ -68,8 +69,8 @@ internal readonly record struct DistinguishedNameAttribute(
     }
 
     /// <summary>
-    /// Determines whether this attribute is equal to another one: the types are the same, and the values are either
-    /// the same prepared text or, for values that are not character strings, the same encoding.
+    /// Determines whether this attribute is equal to another one: the types are the same, and the values are either the
+    /// same prepared text or, for values that are not character strings, the same encoding.
     /// </summary>
     /// <param name="other">The attribute to compare with.</param>
     public bool Matches(DistinguishedNameAttribute other)

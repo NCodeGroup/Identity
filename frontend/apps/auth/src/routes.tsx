@@ -63,9 +63,8 @@ function productNameOf(branding: BrandingConfig | undefined): { productName?: st
 }
 
 /**
- * The declarative surface table, resolved top-to-bottom. Adding a surface is a single entry; the login
- * surface is the fallback, since the OP's challenge redirects to a surface path and any unmatched path
- * should still present a login.
+ * The declarative surface table, resolved top-to-bottom. Adding a surface is a single entry; the login surface is the
+ * fallback, since the OP's challenge redirects to a surface path and any unmatched path should still present a login.
  */
 const ROUTES: readonly Route[] = [
   {

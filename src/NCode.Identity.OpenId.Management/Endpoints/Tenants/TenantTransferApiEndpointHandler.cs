@@ -509,9 +509,9 @@ internal class TenantTransferApiEndpointHandler(
         return key;
     }
 
-    // Seals the export to the recipient key as a compact JWE: the package's format version, the cell's region, the
-    // cell that the package is offered to, the tenant's identifier, each section in order, and the master keys that
-    // were already sealed to the same key.
+    // Seals the export to the recipient key as a compact JWE: the package's format version, the cell's region, the cell
+    // that the package is offered to, the tenant's identifier, each section in order, and the master keys that were
+    // already sealed to the same key.
     private async ValueTask<string> EncodePackageAsync(
         string tenantId,
         string targetCell,

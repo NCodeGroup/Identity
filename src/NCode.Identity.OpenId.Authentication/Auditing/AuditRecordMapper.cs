@@ -11,10 +11,10 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// Maps an <see cref="IAuditEvent"/> to the <see cref="PersistedAuditRecord"/> the audit store keeps: the envelope fields
-/// it indexes and the whole record that <see cref="AuditRecordWriter"/> writes. An envelope value longer than its column
-/// is not indexed, so an optional field is <see langword="null"/> and a required one keeps its leading characters, while
-/// the record keeps it whole.
+/// Maps an <see cref="IAuditEvent"/> to the <see cref="PersistedAuditRecord"/> the audit store keeps: the envelope
+/// fields it indexes and the whole record that <see cref="AuditRecordWriter"/> writes. An envelope value longer than
+/// its column is not indexed, so an optional field is <see langword="null"/> and a required one keeps its leading
+/// characters, while the record keeps it whole.
 /// </summary>
 // See ADR-1303.
 internal static class AuditRecordMapper

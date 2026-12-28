@@ -14,14 +14,14 @@ namespace NCode.Identity.Dispatch;
 public sealed record DispatchOptions
 {
     /// <summary>
-    /// Gets the shared default options: five attempts with exponential back-off starting at two seconds, and no
-    /// initial delay.
+    /// Gets the shared default options: five attempts with exponential back-off starting at two seconds, and no initial
+    /// delay.
     /// </summary>
     public static DispatchOptions Default { get; } = new();
 
     /// <summary>
-    /// Gets the maximum number of execution attempts before the job is abandoned. Must be at least one. The default
-    /// is <c>5</c>.
+    /// Gets the maximum number of execution attempts before the job is abandoned. Must be at least one. The default is
+    /// <c>5</c>.
     /// </summary>
     public int MaxAttempts { get; init; } = 5;
 

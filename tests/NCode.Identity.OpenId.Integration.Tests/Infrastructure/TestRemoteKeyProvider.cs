@@ -12,8 +12,8 @@ using NCode.Secrets.RemoteKeys;
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// A remote key provider that stands in for a key management service: it holds each key it creates in memory, signs
-/// the digest it receives the way a service does (RSASSA-PSS for <c>PS256</c>, PKCS #1 v1.5 for <c>RS256</c> and a DER
+/// A remote key provider that stands in for a key management service: it holds each key it creates in memory, signs the
+/// digest it receives the way a service does (RSASSA-PSS for <c>PS256</c>, PKCS #1 v1.5 for <c>RS256</c> and a DER
 /// <c>SEQUENCE</c> for <c>ES256</c>), decrypts an RSA-OAEP ciphertext, agrees an ECDH shared secret, lists the keys it
 /// holds by deployment, and counts every signature, decryption, agreement and destruction so a test can tell that the
 /// service used or destroyed a key.
@@ -128,8 +128,8 @@ public sealed class TestRemoteKeyProvider
     public IReadOnlyList<string> RetaggedKeyIds => [.. RetaggedKeys];
 
     /// <summary>
-    /// Adds a key that the service already holds, one that the provider did not create, and returns its identifier.
-    /// The provider disposes the key.
+    /// Adds a key that the service already holds, one that the provider did not create, and returns its identifier. The
+    /// provider disposes the key.
     /// </summary>
     /// <param name="key">The key that the service holds.</param>
     /// <returns>The identifier of the key in the service.</returns>

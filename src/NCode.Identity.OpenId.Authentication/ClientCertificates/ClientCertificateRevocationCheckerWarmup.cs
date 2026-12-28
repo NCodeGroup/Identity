@@ -7,10 +7,10 @@ using Microsoft.Extensions.Hosting;
 namespace NCode.Identity.OpenId.Authentication.ClientCertificates;
 
 /// <summary>
-/// Resolves the <see cref="IClientCertificateRevocationChecker"/> as the host starts, so a registered revocation
-/// source that no descriptor names, a described source that is not registered, or two sources of one name stops the
-/// host rather than the first mutual-TLS authentication. The checker is resolved in <see cref="StartAsync"/>, after
-/// the host validates its options, so the sources it constructs read validated options.
+/// Resolves the <see cref="IClientCertificateRevocationChecker"/> as the host starts, so a registered revocation source
+/// that no descriptor names, a described source that is not registered, or two sources of one name stops the host
+/// rather than the first mutual-TLS authentication. The checker is resolved in <see cref="StartAsync"/>, after the host
+/// validates its options, so the sources it constructs read validated options.
 /// </summary>
 // See ADR-1400.
 internal sealed class ClientCertificateRevocationCheckerWarmup(IServiceProvider serviceProvider)

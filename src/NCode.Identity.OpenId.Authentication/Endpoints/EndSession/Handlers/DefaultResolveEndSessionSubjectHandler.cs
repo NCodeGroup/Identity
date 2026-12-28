@@ -23,13 +23,13 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Handlers;
 /// session being logged out from the current OP login cookie, falling back to the request's <c>id_token_hint</c>
 /// (validated as an ID token the tenant issued, except for its lifetime) when no login is present, and resolves the
 /// participating relying parties for back-channel notification. The stable subject (the internal <c>PrincipalId</c>
-/// used to key grants and re-projected per-client for
-/// back-channel logout) is recovered from server-owned state — the persisted session grant, falling back to the login
-/// cookie. The <c>sub</c> carried by the <c>id_token_hint</c> is deliberately never used as the subject identifier:
-/// for a <c>pairwise</c> client it is a per-sector pseudonym produced by a one-way projection
-/// (<see cref="NCode.Identity.OpenId.Authentication.Subject.ISubjectIdentifierService"/>) the OP cannot and
-/// must not reverse. Resolving the subject forward from the <c>sid</c> mirrors the one-way-hashed grant-key model where
-/// a presented value is matched forward, never reversed. It also reports whether the end-user must confirm the logout.
+/// used to key grants and re-projected per-client for back-channel logout) is recovered from server-owned state — the
+/// persisted session grant, falling back to the login cookie. The <c>sub</c> carried by the <c>id_token_hint</c> is
+/// deliberately never used as the subject identifier: for a <c>pairwise</c> client it is a per-sector pseudonym
+/// produced by a one-way projection
+/// (<see cref="NCode.Identity.OpenId.Authentication.Subject.ISubjectIdentifierService"/>) the OP cannot and must not
+/// reverse. Resolving the subject forward from the <c>sid</c> mirrors the one-way-hashed grant-key model where a
+/// presented value is matched forward, never reversed. It also reports whether the end-user must confirm the logout.
 /// </summary>
 // See ADR-1093, ADR-1380.
 internal class DefaultResolveEndSessionSubjectHandler(
@@ -60,8 +60,9 @@ internal class DefaultResolveEndSessionSubjectHandler(
         string? loginSessionId = null;
         HintClaims? hint = null;
 
-        // The id_token_hint identifies the session (sid) and the requesting client (azp/aud). Its `sub` is intentionally
-        // not read: for a pairwise client it is a per-sector pseudonym the OP cannot reverse to the stable subject.
+        // The id_token_hint identifies the session (sid) and the requesting client (azp/aud). Its `sub` is
+        // intentionally not read: for a pairwise client it is a per-sector pseudonym the OP cannot reverse to the
+        // stable subject.
         if (!string.IsNullOrEmpty(request.IdTokenHint))
         {
             hint = await TryReadIdTokenHintAsync(
@@ -79,8 +80,8 @@ internal class DefaultResolveEndSessionSubjectHandler(
 
         // The OP login is read from, and later cleared from, the schemes the authorize endpoint authenticates it with:
         // always the tenant's authorization_authenticate_scheme, and also the client's when the logout names a
-        // registered client that overrides it, so a host whose default scheme is not the OP login scheme still sees
-        // the login. The tenant's scheme is always read, so naming a client whose scheme holds no login never hides the
+        // registered client that overrides it, so a host whose default scheme is not the OP login scheme still sees the
+        // login. The tenant's scheme is always read, so naming a client whose scheme holds no login never hides the
         // end-user's login from the confirmation below.
         var loginSchemes = await GetLoginSchemesAsync(openIdContext, clientId, cancellationToken);
 

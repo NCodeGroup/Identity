@@ -9,22 +9,21 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// The branding of the tenant a page is served for, which the host embeds in every page it serves with the
-/// single-page bundle so the bundle themes itself without a request. It has the shape of the frontend bootstrap
-/// document's <c>branding</c> member, and a token the tenant leaves unset is omitted.
+/// The branding of the tenant a page is served for, which the host embeds in every page it serves with the single-page
+/// bundle so the bundle themes itself without a request. It has the shape of the frontend bootstrap document's
+/// <c>branding</c> member, and a token the tenant leaves unset is omitted.
 /// </summary>
 /// <param name="DisplayName">The name shown in place of the product's, or <see langword="null"/>.</param>
 /// <param name="LogoUrl">The absolute <c>https</c> URI of the logo, or <see langword="null"/>.</param>
 /// <param name="FaviconUrl">
-/// The absolute <c>https</c> URI of the tab icon, or <see langword="null"/>. It is written by the host into the
-/// page's head and never serialized into the branding block.
+/// The absolute <c>https</c> URI of the tab icon, or <see langword="null"/>. It is written by the host into the page's
+/// head and never serialized into the branding block.
 /// </param>
 /// <param name="PrimaryColor">The primary color, or <see langword="null"/>.</param>
 /// <param name="SecondaryColor">The secondary color, or <see langword="null"/>.</param>
 /// <param name="Mode">The color mode, <c>light</c> or <c>dark</c>, or <see langword="null"/>.</param>
 /// <param name="Environment">
-/// The tenant's environment when its effective environment type is not a production one, or
-/// <see langword="null"/>.
+/// The tenant's environment when its effective environment type is not a production one, or <see langword="null"/>.
 /// </param>
 // See ADR-1253 and ADR-1289.
 internal sealed record InteractiveBranding(
@@ -39,7 +38,8 @@ internal sealed record InteractiveBranding(
 )
 {
     /// <summary>
-    /// Gets the tab icon's absolute <c>https</c> URI, or <see langword="null"/> when <see cref="FaviconUrl"/> is not one.
+    /// Gets the tab icon's absolute <c>https</c> URI, or <see langword="null"/> when <see cref="FaviconUrl"/> is not
+    /// one.
     /// </summary>
     [JsonIgnore]
     public Uri? FaviconUri => AbsoluteUri.TryParseHttps(FaviconUrl, out var uri) ? uri : null;

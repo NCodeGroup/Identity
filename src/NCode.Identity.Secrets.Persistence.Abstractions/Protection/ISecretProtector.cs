@@ -30,8 +30,8 @@ public interface ISecretProtector
     int GetProtectedLength(int plaintextLength);
 
     /// <summary>
-    /// Gets an upper bound on the number of bytes that <see cref="Unprotect{TWriter}"/> writes for a protected value
-    /// of a given length.
+    /// Gets an upper bound on the number of bytes that <see cref="Unprotect{TWriter}"/> writes for a protected value of
+    /// a given length.
     /// </summary>
     /// <param name="protectedLength">The length of the protected value in characters.</param>
     /// <returns>
@@ -46,8 +46,8 @@ public interface ISecretProtector
     /// synchronous because the master keys of the owner are already loaded.
     /// </summary>
     /// <remarks>
-    /// Exactly <see cref="GetProtectedLength"/> characters are written to <paramref name="destination"/>. The
-    /// protected value is not secret, so the destination does not need to be a sensitive buffer.
+    /// Exactly <see cref="GetProtectedLength"/> characters are written to <paramref name="destination"/>. The protected
+    /// value is not secret, so the destination does not need to be a sensitive buffer.
     /// </remarks>
     /// <typeparam name="TWriter">The type of the buffer writer that receives the protected value.</typeparam>
     /// <param name="plaintext">The value to protect.</param>

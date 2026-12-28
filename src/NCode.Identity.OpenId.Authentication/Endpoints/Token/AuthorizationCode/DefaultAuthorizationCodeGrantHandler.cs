@@ -19,7 +19,8 @@ using NCode.Jose.Time;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.AuthorizationCode;
 
 /// <summary>
-/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Authorization Code</c> grant type.
+/// Provides a default implementation of the <see cref="ITokenGrantHandler"/> for the <c>Authorization Code</c> grant
+/// type.
 /// </summary>
 internal class DefaultAuthorizationCodeGrantHandler(
     TimeProvider timeProvider,

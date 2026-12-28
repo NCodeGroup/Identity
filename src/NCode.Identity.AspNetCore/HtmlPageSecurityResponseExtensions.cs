@@ -24,9 +24,9 @@ public static class HtmlPageSecurityResponseExtensions
         /// <c>X-Content-Type-Options</c>, <c>Referrer-Policy</c>, and the <c>Cache-Control</c> and <c>Pragma</c>
         /// headers that <c>SetNoStore</c> writes. The headers are assigned, so a value that another component wrote,
         /// such as the <c>SAMEORIGIN</c> frame option that antiforgery adds, is replaced. When
-        /// <see cref="HtmlPageSecurityPolicy.AllowsFraming"/> is set or <see cref="HtmlPageSecurityPolicy.FrameAncestors"/>
-        /// lists a source, the response carries no <c>X-Frame-Options</c> header, because that header cannot name an
-        /// origin; otherwise it is <c>DENY</c>.
+        /// <see cref="HtmlPageSecurityPolicy.AllowsFraming"/> is set or
+        /// <see cref="HtmlPageSecurityPolicy.FrameAncestors"/> lists a source, the response carries no
+        /// <c>X-Frame-Options</c> header, because that header cannot name an origin; otherwise it is <c>DENY</c>.
         /// </summary>
         /// <param name="policy">The <see cref="HtmlPageSecurityPolicy"/> that describes the page.</param>
         public void SetHtmlPageSecurity(HtmlPageSecurityPolicy policy)

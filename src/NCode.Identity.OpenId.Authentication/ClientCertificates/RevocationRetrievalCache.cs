@@ -47,7 +47,8 @@ internal sealed class RevocationRetrievalCache(
     /// <param name="key">The key of the retrieval.</param>
     /// <param name="location">The location that the log entries name.</param>
     /// <param name="subject">The subject of the certificate that the log entries name.</param>
-    /// <param name="retrieve">The retrieval to run when no value is cached and no failure is remembered; it receives its own token, never a caller's.</param>
+    /// <param name="retrieve">The retrieval to run when no value is cached and no failure is remembered; it receives
+    /// its own token, never a caller's.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to stop waiting for the retrieval.</param>
     /// <typeparam name="T">The type of the retrieved value.</typeparam>
     /// <returns>The value, or <see langword="null"/> when nothing usable is available.</returns>
@@ -60,8 +61,8 @@ internal sealed class RevocationRetrievalCache(
     )
         where T : class
     {
-        // A retrieval that yielded nothing usable is remembered, so an unreachable or misbehaving source is not
-        // asked again for every check. See ADR-1400.
+        // A retrieval that yielded nothing usable is remembered, so an unreachable or misbehaving source is not asked
+        // again for every check. See ADR-1400.
         if (TryGetRemembered(key, out T? remembered))
         {
             if (remembered is null)
@@ -76,8 +77,8 @@ internal sealed class RevocationRetrievalCache(
             return remembered;
         }
 
-        // Concurrent checks share one retrieval; it runs without the caller's token, so a caller that gives up does
-        // not break it for the others. See ADR-1400 and ADR-1315.
+        // Concurrent checks share one retrieval; it runs without the caller's token, so a caller that gives up does not
+        // break it for the others. See ADR-1400 and ADR-1315.
         var value = await Retrievals.RunAsync(
             key,
             retrievalToken => RetrieveAsync(key, retrieve, retrievalToken),

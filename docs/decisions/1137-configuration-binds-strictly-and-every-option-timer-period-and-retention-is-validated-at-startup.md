@@ -28,10 +28,10 @@ resolves a tenant, after health checks have already reported the instance ready.
 The values of timers fail in a third way. The refresh intervals, cache lifetimes and lease durations that timers and
 caches run on accept zero and negative values unless something refuses them. A refresh interval that is not positive
 stops a poll, a lease duration that is not positive keeps the reconciliation from holding its lease
-([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)), a cache lifetime that is not
-positive fails the first write to the tenant cache, and a zero flush interval faults a hosted service after the host has
-started and accepted traffic. The retention and prune options of the data that grows with use need the same protection,
-and an operator needs a configuration key for each.
+([ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md)), a
+cache lifetime that is not positive fails the first write to the tenant cache, and a zero flush interval faults a hosted
+service after the host has started and accepted traffic. The retention and prune options of the data that grows with use
+need the same protection, and an operator needs a configuration key for each.
 
 ## Decision
 
@@ -91,8 +91,8 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
 7. **The OpenID intervals are held to that range.** `OpenIdIntervalsOptionsValidator` checks
    `Platform.SettingsPeriodicRefreshInterval`, `Tenant.SettingsPeriodicRefreshInterval`,
    `Tenant.SecretsPeriodicRefreshInterval`, `Tenant.TenantCacheLifetime`, `Team.SettingsPeriodicRefreshInterval`,
-   `Team.TeamCacheLifetime` and `Team.ReconciliationLeaseDuration`. The cache lifetimes are held to the same range as the
-   timers, so one rule covers every one of them.
+   `Team.TeamCacheLifetime` and `Team.ReconciliationLeaseDuration`. The cache lifetimes are held to the same range as
+   the timers, so one rule covers every one of them.
 8. **Other timer periods are held to it by their own validators.** Among them are `GrantRetentionOptionsValidator`,
    `TenantUsageOptionsValidator`, `EndedSessionTerminationOptionsValidator`, `AuditRecordOptionsValidator`,
    `TenantKeyRolloverOptionsValidator` and `MasterKeyOptionsValidator`.
@@ -136,23 +136,26 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
 - A new options type is bound with `BindStrictly`, registered with `ValidateOnStart` and, when it holds a timer period,
   checked with `TimerPeriod.IsValid` by a validator of its own.
 - Setting names under the platform settings subsection are a closed vocabulary validated with the rest of the
-  configuration ([ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)).
+  configuration
+  ([ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)).
 
 ## References
 
 - [project-template ADR-0106](project-template/0106-configuration-binds-strictly-and-is-validated-at-startup.md) and
   [project-template ADR-0142](project-template/0142-data-that-grows-with-use-is-pruned-in-bounded-batches.md) — the
   general rules this record applies.
-- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md) — the tenant route the validator checks.
-- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md) — setting names and the remaining configuration inputs.
-- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md) — each tenant strategy validates its
-  own options.
-- [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger and the options that
-  configure it.
-- [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — ended grants are removed after a retention
-  period.
-- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) — the reconciliation that holds
-  a lease for `Team.ReconciliationLeaseDuration`.
+- [ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md) — the tenant
+  route the validator checks.
+- [ADR-1139](1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)
+  — setting names and the remaining configuration inputs.
+- [ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md) — each tenant
+  strategy validates its own options.
+- [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
+  and the options that configure it.
+- [ADR-1218](1218-ended-grants-are-removed-after-a-retention-period-in-bounded-batches.md) — ended grants are removed
+  after a retention period.
+- [ADR-1412](1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md) —
+  the reconciliation that holds a lease for `Team.ReconciliationLeaseDuration`.
 - Code: `NCode.Identity.Server.IdentityServerBuilderExtensions.AddConfiguration`,
   `NCode.Registration.StrictConfigurationBindingExtensions`, `NCode.Identity.Time.TimerPeriod`,
   `NCode.Identity.OpenId.OpenIdIntervalsOptionsValidator`,

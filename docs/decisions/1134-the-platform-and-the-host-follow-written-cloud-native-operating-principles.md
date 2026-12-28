@@ -6,9 +6,11 @@
 
 ## Context
 
-The hosted platform ([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)) is provisioned as public
-code ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) from
-the same artifacts offered to self-hosters
+The hosted platform
+([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md))
+is provisioned as public code
+([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) from the
+same artifacts offered to self-hosters
 ([ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)). Many choices (how a
 node is patched, where a cache lives, how a schema changes, whether a feature may keep in-memory state) need one shared
 answer rather than being argued case by case. An identity provider is also an availability dependency for every relying
@@ -23,19 +25,19 @@ a principle by number.
    hand; machines are replaced rather than patched in place. Interactive access (SSH, `kubectl exec`) is break-glass
    only, audited, and never a change mechanism.
 2. **Immutable artifacts.** One signed artifact (image digest, chart, module release) is built once and promoted through
-   lab, the production `canary` tenant and production. A change is a new release, never an in-place edit; containers
-   run with read-only root filesystems.
-3. **Everything as code, reconciled continuously.** Desired state lives in Git: OpenTofu for cloud resources and Flux for
-   the cluster. A scheduled plan finds drift, which is reconciled rather than hand-fixed. The only manual steps are the
-   documented bootstrap ones.
+   lab, the production `canary` tenant and production. A change is a new release, never an in-place edit; containers run
+   with read-only root filesystems.
+3. **Everything as code, reconciled continuously.** Desired state lives in Git: OpenTofu for cloud resources and Flux
+   for the cluster. A scheduled plan finds drift, which is reconciled rather than hand-fixed. The only manual steps are
+   the documented bootstrap ones.
 4. **Stateless services.** Processes keep no state that matters beyond a request. Durable state lives in PostgreSQL,
    shared ephemeral state in NCode.Coordination's primitives over a networked provider
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)),
    and keys under the secret-protection hierarchy or a KMS. Any replica serves any request: no sticky sessions.
    Configuration comes from the environment, logs go to stdout, and processes start fast and shut down gracefully.
 5. **Redundant by default.** Every service runs at least two replicas spread across nodes, with PodDisruptionBudgets and
-   readiness gates. Calls use timeouts and bounded retries with jitter. Remaining single points of failure are
-   accepted explicitly, not by accident.
+   readiness gates. Calls use timeouts and bounded retries with jitter. Remaining single points of failure are accepted
+   explicitly, not by accident.
 6. **Recoverable and proven.** Backups are encrypted, immutable and off-vendor. Restores and full rebuilds are drilled
    against written RPO and RTO targets.
 7. **Secure by default.** Least privilege everywhere, OIDC or workload identity instead of long-lived credentials, no
@@ -49,18 +51,20 @@ a principle by number.
     replaced by swapping a component module.
 11. **Cost-aware.** Sizes come from measurements, and every vendor has a budget alert.
 12. **Each cell deploys independently and fails alone.** A cell is a host, its database, its Valkey and its KMS keys in
-    one region ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
-    A cell is released, scaled, restored and drained on its own, and its outage leaves every other cell serving. No
-    cell holds state of another cell's tenants, and no cell calls another at run time: a cell's management is statically
+    one region
+    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+    A cell is released, scaled, restored and drained on its own, and its outage leaves every other cell serving. No cell
+    holds state of another cell's tenants, and no cell calls another at run time: a cell's management is statically
     stable, because it authenticates and authorizes from authority and keys replicated into its own database. The
-    directory and the control-plane cell are separate releases ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
+    directory and the control-plane cell are separate releases
+    ([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
 13. **Serving never calls the directory.** A cell serves a tenant's requests from its own tenant row. The directory is
-    called when a tenant or a team is created, deleted or moved, and when a cell registers or follows the change feed, so
-    an unreachable directory stops those operations with `503` and never stops a tenant that is already served or the
+    called when a tenant or a team is created, deleted or moved, and when a cell registers or follows the change feed,
+    so an unreachable directory stops those operations with `503` and never stops a tenant that is already served or the
     management of a cell.
 14. **Backups and telemetry stay in the region.** A cell's backups, logs, metrics and traces are written to a location
-    in the cell's region (`backup.location` and `telemetry.otlpEndpoint` in the chart), because a tenant's data stays
-    in its cell's region. The KMS adapters refuse a key outside the cell's cloud regions (`Cell:CloudRegions`).
+    in the cell's region (`backup.location` and `telemetry.otlpEndpoint` in the chart), because a tenant's data stays in
+    its cell's region. The KMS adapters refuse a key outside the cell's cloud regions (`Cell:CloudRegions`).
 
 ## Options considered
 

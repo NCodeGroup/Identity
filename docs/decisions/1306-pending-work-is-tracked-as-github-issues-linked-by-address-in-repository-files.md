@@ -20,9 +20,9 @@ Conventions, reasoning and recurring gotchas stay in the repository
 ([project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md)), so the tracker
 holds only work that is still to do.
 
-[project-template ADR-0007](project-template/0007-pending-work-is-tracked-as-issues.md) makes the host's issues that home
-and writes a reference as `#123` in Markdown and pull requests. GitHub turns `#123` into a link only in conversations
-(issues, pull requests, comments and commit messages), never in a file in a repository
+[project-template ADR-0007](project-template/0007-pending-work-is-tracked-as-issues.md) makes the host's issues that
+home and writes a reference as `#123` in Markdown and pull requests. GitHub turns `#123` into a link only in
+conversations (issues, pull requests, comments and commit messages), never in a file in a repository
 ([GitHub Docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/autolinked-references-and-urls)),
 and IDE previews and package pages do not link it either. The family's Markdown files (decision records, guides,
 `CHANGELOG.md`, instruction files) are read in all of those places.

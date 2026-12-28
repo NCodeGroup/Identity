@@ -18,8 +18,8 @@ upstream `sub` claim fails in three ways:
   treats each connection identity as the principal counts that human as several actors, so revocation, consent and
   billing split.
 
-A second force is that the principal must be the same value at every place an authenticated caller enters the system.
-If one entry point stamped the raw local account identifier into the token `sub` while another stamped the resolved
+A second force is that the principal must be the same value at every place an authenticated caller enters the system. If
+one entry point stamped the raw local account identifier into the token `sub` while another stamped the resolved
 principal, one human's grants, consent and sessions would be keyed two ways, "revoke everything for this subject" could
 not span both, and an internal identifier would leak as the `sub`.
 
@@ -43,9 +43,9 @@ external identities it authenticates through. Every authentication entry point r
 - A principal references everything else by its `PrincipalId`: role assignments, ownership, grants, consents, sessions
   and metering never hold an external value, so a human counts once.
 - Principals and identities are tenant-scoped with the fail-closed tenant filter
-  ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
-  Resolution runs in the ambient tenant, the `PrincipalId` and the `(ConnectionId, Subject)` key are unique per tenant,
-  and the same human in two tenants is two principals.
+  ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)). Resolution
+  runs in the ambient tenant, the `PrincipalId` and the `(ConnectionId, Subject)` key are unique per tenant, and the
+  same human in two tenants is two principals.
 - "Subject" names only the upstream value and the emitted `sub` claim. The `sub` value is the `PrincipalId` or its
   pairwise projection
   ([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)).
@@ -64,8 +64,8 @@ order:
    and never copy from an upstream claim.
 4. Otherwise it provisions the principal and its identity on first sight.
 
-A caller that has no subject, or whose connection claim names no enabled connection, is not provisioned: its raw
-subject is its principal reference, so non-federated schemes keep working.
+A caller that has no subject, or whose connection claim names no enabled connection, is not provisioned: its raw subject
+is its principal reference, so non-federated schemes keep working.
 
 `ResolvePrincipalIdOrDefaultAsync` only looks up. The overload
 `ResolvePrincipalIdAsync(OpenIdContext, ClaimsPrincipal, CancellationToken)` owns its store unit of work and has no
@@ -73,8 +73,8 @@ persistence types in its signature, so the persistence-free interactive package 
 
 ### Every entry point resolves
 
-- The interactive login resolves after the `IInteractiveCredentialVerifier` runs, so any pluggable verifier inherits
-  it, and before the session and the cookie exist. The cookie's subject claim is the `PrincipalId`, and the session and
+- The interactive login resolves after the `IInteractiveCredentialVerifier` runs, so any pluggable verifier inherits it,
+  and before the session and the cookie exist. The cookie's subject claim is the `PrincipalId`, and the session and
   every later authorization request key on it with a single resolution per login.
 - The password grant (`DefaultAuthenticatePasswordGrantHandler`), bearer and UserInfo re-authentication
   (`DefaultAuthenticateSubjectHandler`) and the management authorization path (`OwnershipHandler`,
@@ -86,8 +86,8 @@ persistence types in its signature, so the persistence-free interactive package 
   authentication material.
 - `SubjectAuthentication.Create` normalizes the raw principal's subject claim to the `PrincipalId` through
   `OpenIdContext.NormalizeSubjectId`, which calls `OpenIdEnvironment.NormalizeSubjectId` and is configured by the
-  `OpenIdOptions.NormalizeSubjectId` delegate. The seam is tenant-aware and host-replaceable, so `sub == PrincipalId`
-  at every ticket-construction site. No accessor reads the `sub` claim.
+  `OpenIdOptions.NormalizeSubjectId` delegate. The seam is tenant-aware and host-replaceable, so `sub == PrincipalId` at
+  every ticket-construction site. No accessor reads the `sub` claim.
 - The persisted subject fields (`PersistedGrant.SubjectId`, `GrantEntity.SubjectId`, `CreateSessionRequest.SubjectId`)
   hold the resolved `PrincipalId`.
 
@@ -105,8 +105,8 @@ that apply at the `connection` scope beneath `tenant`:
 Otherwise a new identity attaches to the principal of an existing identity with the same join key. Two established
 principals are never merged automatically, because that is where account-takeover risk concentrates.
 
-By default the join claim is `email`, the verified claim is `email_verified`, verification is required and
-explicit-only is off, so a new identity attaches only on a verified email.
+By default the join claim is `email`, the verified claim is `email_verified`, verification is required and explicit-only
+is off, so a new identity attaches only on a verified email.
 
 ## Options considered
 
@@ -119,10 +119,10 @@ explicit-only is off, so a new identity attaches only on a verified email.
   attachment on a verified join key is the default, and explicit-only is a setting.
 - **Naming the actor `Subject`.** Rejected: "subject" is the OpenID term for the upstream `sub`, so reusing it for the
   aggregate overloads the word.
-- **A getter that reads the `sub` claim.** Rejected: a second accessor beside the resolved field would restore a
-  second source of truth.
-- **A principal per human with many identities, resolved at every entry point (chosen).** One human is one principal
-  per tenant, account linking is the native data shape, and the identifier is ours and stable.
+- **A getter that reads the `sub` claim.** Rejected: a second accessor beside the resolved field would restore a second
+  source of truth.
+- **A principal per human with many identities, resolved at every entry point (chosen).** One human is one principal per
+  tenant, account linking is the native data shape, and the identifier is ours and stable.
 
 ## Consequences
 

@@ -22,10 +22,11 @@ public static class ProxyClientCertificateKestrelExtensions
         /// </summary>
         /// <remarks>
         /// The handshake accepts any certificate, or none, so that the kubelet's probes and the host's own loopback
-        /// connection succeed; the middleware added by <c>UseProxyClientCertificate</c> decides whether the
-        /// certificate is the proxy's.
+        /// connection succeed; the middleware added by <c>UseProxyClientCertificate</c> decides whether the certificate
+        /// is the proxy's.
         /// </remarks>
-        /// <param name="options">The <see cref="ProxyClientCertificateOptions"/> that decide whether to request it.</param>
+        /// <param name="options">The <see cref="ProxyClientCertificateOptions"/> that decide whether to request
+        /// it.</param>
         public void RequestProxyClientCertificate(ProxyClientCertificateOptions options)
         {
             ArgumentNullException.ThrowIfNull(https);

@@ -57,8 +57,7 @@ public sealed record PersistedTeamBuilder
     public JsonElement Settings { get; init; } = JsonElements.EmptyObject;
 
     /// <summary>
-    /// Gets the fingerprint of the settings the team was last reconciled against. Defaults to
-    /// <see langword="null"/>.
+    /// Gets the fingerprint of the settings the team was last reconciled against. Defaults to <see langword="null"/>.
     /// </summary>
     public string? ReconciledSettingsFingerprint { get; init; }
 

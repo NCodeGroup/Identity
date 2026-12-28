@@ -20,7 +20,8 @@ public interface IBffUserDocumentFactory
     /// <param name="httpContext">The request to an endpoint that the BFF guards.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The document, or <see langword="null"/> when the request has no session.</returns>
-    /// <exception cref="InvalidOperationException">The request is to an endpoint that the BFF does not guard.</exception>
+    /// <exception cref="InvalidOperationException">The request is to an endpoint that the BFF does not
+    /// guard.</exception>
     ValueTask<JsonElement?> CreateAsync(
         HttpContext httpContext,
         CancellationToken cancellationToken

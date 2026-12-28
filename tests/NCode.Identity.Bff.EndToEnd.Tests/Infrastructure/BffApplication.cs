@@ -20,8 +20,8 @@ using NCode.Jose;
 namespace NCode.Identity.Bff.EndToEnd.Tests.Infrastructure;
 
 /// <summary>
-/// Hosts a backend-for-frontend (BFF) application on Kestrel over HTTPS, wired to an OpenID Provider, so that
-/// real browsers can drive it.
+/// Hosts a backend-for-frontend (BFF) application on Kestrel over HTTPS, wired to an OpenID Provider, so that real
+/// browsers can drive it.
 /// </summary>
 public sealed class BffApplication : IAsyncDisposable
 {

@@ -27,6 +27,7 @@ public static class TimerPeriod
     /// Determines whether a period is one that a timer accepts.
     /// </summary>
     /// <param name="period">The period to check.</param>
-    /// <returns><see langword="true"/> if <paramref name="period"/> is between <see cref="MinValue"/> and <see cref="MaxValue"/>, inclusive; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if <paramref name="period"/> is between <see cref="MinValue"/> and
+    /// <see cref="MaxValue"/>, inclusive; otherwise, <see langword="false"/>.</returns>
     public static bool IsValid(TimeSpan period) => period >= MinValue && period <= MaxValue;
 }

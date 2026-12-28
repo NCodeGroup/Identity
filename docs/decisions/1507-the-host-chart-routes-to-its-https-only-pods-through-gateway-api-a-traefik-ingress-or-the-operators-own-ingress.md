@@ -16,13 +16,14 @@ Five facts shape how the chart does that (issue [#792](https://github.com/NCodeG
   fixes. A chart that rendered its annotations would point operators at software without security updates.
 - **Gateway API has a standard way to verify a backend.** `BackendTLSPolicy` is Standard since Gateway API v1.4. It
   targets a Service port, names the host name to check and takes the CA from a ConfigMap.
-- **A Gateway, not a route, presents a backend client certificate.** Gateway API places the client certificate a
-  Gateway presents to its backends on the Gateway (`spec.tls.backend.clientCertificateRef`, GEP-3155), which the
-  cluster's operator owns, and it applies to every backend of that Gateway.
+- **A Gateway, not a route, presents a backend client certificate.** Gateway API places the client certificate a Gateway
+  presents to its backends on the Gateway (`spec.tls.backend.clientCertificateRef`, GEP-3155), which the cluster's
+  operator owns, and it applies to every backend of that Gateway.
 - **The ingress controller has a Secret of its own.** The chart issues `<release>-ingress`, which holds the CA that
   signed the pods' certificates and the controller's client certificate, never a pod's key
-  ([ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md)). Traefik's
-  `ServersTransport` reads its CA (`rootCAs`) and its client certificate (`certificatesSecrets`) from a Secret.
+  ([ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md)).
+  Traefik's `ServersTransport` reads its CA (`rootCAs`) and its client certificate (`certificatesSecrets`) from a
+  Secret.
 - **cert-manager writes only Secrets.** `BackendTLSPolicy` reads only ConfigMaps, so the CA a Gateway verifies against
   is a ConfigMap that something other than cert-manager writes.
 
@@ -104,8 +105,8 @@ gives a router the pods' private key: the Gateway API mode verifies the pods aga
   `managementConsole.backendTls.caConfigMap` is empty, because the publisher writes only the chart's private CA.
 - The `cluster` job of the `Host chart` workflow proves both the Traefik mode and the Gateway API mode in kind. Behind
   Envoy Gateway, which implements the Gateway's backend client certificate, the `BackendTLSPolicy` verifies the pods'
-  certificate and the Gateway's `spec.tls.backend.clientCertificateRef` presents the ingress client certificate the
-  pods require.
+  certificate and the Gateway's `spec.tls.backend.clientCertificateRef` presents the ingress client certificate the pods
+  require.
 - The `directory-cluster` job of the `Host chart` workflow installs a control-plane cell with its directory behind
   Traefik in one release.
 - Each mode stays correct for one controller family, and a controller the chart does not configure uses

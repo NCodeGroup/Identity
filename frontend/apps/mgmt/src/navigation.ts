@@ -42,8 +42,8 @@ export function navigateTo(
 }
 
 /**
- * The route the address bar names. A path that is not its route's canonical path — the bare origin, a trailing slash,
- * a tenant without a surface, or an unknown path — is rewritten in place to the canonical one, without a new history
+ * The route the address bar names. A path that is not its route's canonical path — the bare origin, a trailing slash, a
+ * tenant without a surface, or an unknown path — is rewritten in place to the canonical one, without a new history
  * entry.
  */
 export function useConsoleRoute(): ConsoleRoute {

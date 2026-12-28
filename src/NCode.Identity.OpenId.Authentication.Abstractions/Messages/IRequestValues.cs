@@ -31,15 +31,19 @@ public interface IRequestValues : IEnumerable<KeyValuePair<string, StringValues>
     /// Determines whether the <see cref="IRequestValues"/> contains an element with the specified key.
     /// </summary>
     /// <param name="key">The key to locate in the <see cref="IRequestValues"/>.</param>
-    /// <returns><c>true</c> if the <see cref="IRequestValues"/> contains an element with the specified key; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if the <see cref="IRequestValues"/> contains an element with the specified key; otherwise,
+    /// <c>false</c>.</returns>
     bool ContainsKey(string key);
 
     /// <summary>
     /// Gets the value associated with the specified key.
     /// </summary>
     /// <param name="key">The key of the value to get.</param>
-    /// <param name="value">When this method returns, the value associated with the specified key, if the key is found; otherwise, the default value for the type of the value parameter. This parameter is passed uninitialized.</param>
-    /// <returns><c>true</c> if the <see cref="IRequestValues"/> contains an element with the specified key; otherwise, <c>false</c>.</returns>
+    /// <param name="value">When this method returns, the value associated with the specified key, if the key is found;
+    /// otherwise, the default value for the type of the value parameter. This parameter is passed
+    /// uninitialized.</param>
+    /// <returns><c>true</c> if the <see cref="IRequestValues"/> contains an element with the specified key; otherwise,
+    /// <c>false</c>.</returns>
     bool TryGetValue(string key, out StringValues value);
 
     /// <summary>

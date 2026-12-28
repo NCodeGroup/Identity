@@ -187,8 +187,8 @@ internal sealed class DefaultTeamSettingsReconciler(
         return await store.GetOrDefaultAsync(teamId, cancellationToken);
     }
 
-    // The mediator is scoped (its handlers' unit of work is), and the pass runs outside any request, so the command
-    // is sent in its own scope.
+    // The mediator is scoped (its handlers' unit of work is), and the pass runs outside any request, so the command is
+    // sent in its own scope.
     private async ValueTask SendAsync(
         ReconcileTeamSettingsCommand command,
         CancellationToken cancellationToken
@@ -199,8 +199,8 @@ internal sealed class DefaultTeamSettingsReconciler(
         await mediator.SendAsync(command, cancellationToken);
     }
 
-    // Records the fingerprint and the settings only while the row is unchanged since it was read; a change during the pass
-    // reconciles again.
+    // Records the fingerprint and the settings only while the row is unchanged since it was read; a change during the
+    // pass reconciles again.
     private async ValueTask<bool> TryRecordAsync(
         PersistedTeam persistedTeam,
         CancellationToken cancellationToken

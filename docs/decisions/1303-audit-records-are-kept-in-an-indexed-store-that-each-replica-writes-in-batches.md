@@ -13,13 +13,13 @@ so audit history that an operator can query by tenant, subject, client, actor, r
 own, and the management API needs a lookup over it.
 
 Every audited operation publishes its event inline. The events library's background delivery is a bounded queue that
-drops events when full, and the server does not enable it, so a handler that wrote to the database would add a round trip
-to every audited request.
+drops events when full, and the server does not enable it, so a handler that wrote to the database would add a round
+trip to every audited request.
 
 ## Decision
 
-**Each replica queues the record of every audit event in memory and writes the queue to an indexed `AuditRecords` table in
-batches; the store keeps a record for 90 days by default.**
+**Each replica queues the record of every audit event in memory and writes the queue to an indexed `AuditRecords` table
+in batches; the store keeps a record for 90 days by default.**
 
 1. **The store keeps the envelope and the whole record.** `IAuditRecordStore`
    (`NCode.Identity.OpenId.Persistence.Abstractions`) persists `PersistedAuditRecord`: the envelope fields ADR-1283
@@ -39,8 +39,8 @@ batches; the store keeps a record for 90 days by default.**
    that arrives when the queue is full is dropped and counted, and the count is logged once per flush: the log, which
    every audit event reaches whatever the store does, stays the complete record.
 3. **Batches, written once.** `AuditRecordFlushService` writes the queue every `FlushInterval` (five seconds) and once
-   more when the host stops, in batches of 256, each its own unit of work. A stop writes the held records once, even when
-   the host stops the service twice: concurrent stops share one final flush. A batch that fails is held and written
+   more when the host stops, in batches of 256, each its own unit of work. A stop writes the held records once, even
+   when the host stops the service twice: concurrent stops share one final flush. A batch that fails is held and written
    first next time. The store skips an event identifier it already holds, under a unique index on the event id, so a
    batch whose save committed but reported a failure adds nothing twice.
 4. **Retention.** `AuditRecordPruneService` removes the records older than `Retention` (90 days by default) every
@@ -56,8 +56,8 @@ batches; the store keeps a record for 90 days by default.**
    ([ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)):
    `FlushInterval` and `PruneInterval` are periods a timer accepts, `QueueCapacity` is at least one and `Retention` at
    least one day; `Enabled: false` keeps the records out of the store and leaves them in the log.
-6. **The management API looks records up newest first.** `GET api/tenants/{tenantId}/audit-records` returns a page of the
-   addressed tenant's records, newest first, filtered by a time range (`startTime` inclusive, `endTime` exclusive),
+6. **The management API looks records up newest first.** `GET api/tenants/{tenantId}/audit-records` returns a page of
+   the addressed tenant's records, newest first, filtered by a time range (`startTime` inclusive, `endTime` exclusive),
    `eventName`, `eventCategory`, `outcome`, `subjectId`, `clientId`, `actorId`, `traceId`, and a resource by
    `resourceType` and `resourceId`, which matches the target or any owner it names, as CloudTrail's `LookupEvents` does.
    It pages by event time, with the surrogate identifier breaking ties between records of the same instant, over the
@@ -89,12 +89,12 @@ batches; the store keeps a record for 90 days by default.**
 ## References
 
 - [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md) — the audit record
-- [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger and
-  its prune service, which the audit store mirrors
-- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) — the
-  startup validation of the options
-- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) — the
-  cell that holds the store
+- [ADR-1199](1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md) — the usage ledger
+  and its prune service, which the audit store mirrors
+- [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md) —
+  the startup validation of the options
+- [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md) —
+  the cell that holds the store
 - [project-template ADR-0142](project-template/0142-data-that-grows-with-use-is-pruned-in-bounded-batches.md) — bounded
   pruning of data that grows with use
 - Issue [#468](https://github.com/NCodeGroup/Identity/issues/468) — the prune interval and its own hosted service

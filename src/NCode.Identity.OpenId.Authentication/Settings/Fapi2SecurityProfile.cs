@@ -106,8 +106,8 @@ internal sealed class Fapi2SecurityProfile : ISecurityProfile
         var clientAssertionMaxLifetime = TimeSpan.FromMinutes(5);
         ceiling.Set(OpenIdSettingKeys.ClientAssertionMaxLifetime, clientAssertionMaxLifetime);
 
-        // A request object carries 'nbf' and 'exp', at most 60 minutes apart (FAPI 2.0 Message Signing §5.3.1,
-        // FAPI 1.0 Advanced §5.2.2); pinned so raising the platform-wide values never extends to a FAPI client (ADR-1187).
+        // A request object carries 'nbf' and 'exp', at most 60 minutes apart (FAPI 2.0 Message Signing §5.3.1, FAPI 1.0
+        // Advanced §5.2.2); pinned so raising the platform-wide values never extends to a FAPI client (ADR-1187).
         var requestObjectMaxLifetime = TimeSpan.FromMinutes(60);
         ceiling.Set(OpenIdSettingKeys.RequestObjectMaxLifetime, requestObjectMaxLifetime);
         ceiling.Set(OpenIdSettingKeys.RequestObjectNotBeforeRequired, true);
@@ -128,9 +128,9 @@ internal sealed class Fapi2SecurityProfile : ISecurityProfile
     /// <inheritdoc />
     public void ApplyDefaultSettings(ISecurityProfileDefaultsBuilder defaults)
     {
-        // The protocol default for both signed responses is RS256, which the signing ceilings above exclude, so a client
-        // that registers no algorithm would fail at issuance; PS256 is the compliant default, and a client may still
-        // register ES256 or Ed25519 (ADR-1148, ADR-1155).
+        // The protocol default for both signed responses is RS256, which the signing ceilings above exclude, so a
+        // client that registers no algorithm would fail at issuance; PS256 is the compliant default, and a client may
+        // still register ES256 or Ed25519 (ADR-1148, ADR-1155).
         defaults.Set(
             OpenIdSettingKeys.IdTokenSignedResponseAlg,
             AlgorithmNames.DigitalSignature.RsaSsaPssSha256
@@ -145,8 +145,8 @@ internal sealed class Fapi2SecurityProfile : ISecurityProfile
         );
 
         // FAPI 2.0 §5.3.2.1-9 forbids rotating the sender-constrained refresh tokens of its confidential clients except
-        // in extraordinary circumstances, so a platform-wide 'always' is not inherited; the scope that selects the profile
-        // may still choose 'always' (ADR-1216).
+        // in extraordinary circumstances, so a platform-wide 'always' is not inherited; the scope that selects the
+        // profile may still choose 'always' (ADR-1216).
         defaults.Set(
             OpenIdSettingKeys.RefreshTokenRotationPolicy,
             OpenIdConstants.RefreshTokenRotationPolicy.Unbound

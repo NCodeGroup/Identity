@@ -14,7 +14,8 @@ namespace NCode.Identity.AspNetCore;
 [PublicAPI]
 public static class ProxyClientCertificateConfiguration
 {
-    /// <param name="configuration">The <see cref="IConfiguration"/> to read the proxy client certificate options from.</param>
+    /// <param name="configuration">The <see cref="IConfiguration"/> to read the proxy client certificate options
+    /// from.</param>
     extension(IConfiguration configuration)
     {
         /// <summary>

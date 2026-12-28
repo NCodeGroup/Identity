@@ -23,11 +23,10 @@ export type OwnerSecretsTabProps = {
 };
 
 /**
- * Container: the secrets of any secret owner (a tenant, or a client or resource server in a scope; ADR-1257). The platform and a
- * team hold settings only,
- * wiring the owner-generic secret endpoints to the shared {@link SecretsManager}. Secrets honor the one-time
- * reveal (ADR-1050). The rotate action is offered only for a client owner, and creating and binding a KMS-held key only
- * for a tenant owner.
+ * Container: the secrets of any secret owner (a tenant, or a client or resource server in a scope; ADR-1257). The
+ * platform and a team hold settings only, wiring the owner-generic secret endpoints to the shared
+ * {@link SecretsManager}. Secrets honor the one-time reveal (ADR-1050). The rotate action is offered only for a client
+ * owner, and creating and binding a KMS-held key only for a tenant owner.
  */
 export function OwnerSecretsTab({ owner, ownerLabel }: OwnerSecretsTabProps) {
   const cell = useTenantCell();

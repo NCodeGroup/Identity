@@ -23,8 +23,8 @@ public sealed class LogoutTokenValidationResult
     /// <param name="subject">The <c>sub</c> claim of the logout token, if any.</param>
     /// <param name="sessionId">The <c>sid</c> claim of the logout token, if any.</param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="issuer"/> or <paramref name="tokenId"/> is null or empty, or both <paramref name="subject"/> and <paramref name="sessionId"/>
-    /// are null or empty.
+    /// <paramref name="issuer"/> or <paramref name="tokenId"/> is null or empty, or both <paramref name="subject"/> and
+    /// <paramref name="sessionId"/> are null or empty.
     /// </exception>
     public LogoutTokenValidationResult(
         JsonElement payload,

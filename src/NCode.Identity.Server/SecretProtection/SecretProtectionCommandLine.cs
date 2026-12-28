@@ -95,8 +95,8 @@ public sealed class SecretProtectionCommandLine : IHostCommand
     public bool DryRun { get; private init; }
 
     /// <summary>
-    /// Gets the reason the arguments are invalid, or <see langword="null"/> when they are. A command with an error
-    /// logs it with the <see cref="Usage"/> when it runs and exits with <c>2</c>.
+    /// Gets the reason the arguments are invalid, or <see langword="null"/> when they are. A command with an error logs
+    /// it with the <see cref="Usage"/> when it runs and exits with <c>2</c>.
     /// </summary>
     public string? Error { get; private init; }
 
@@ -300,8 +300,8 @@ public sealed class SecretProtectionCommandLine : IHostCommand
         return result.Failed == 0 ? 0 : 1;
     }
 
-    // Reads the recovery private key file into sensitive buffers, or returns null when no file is named or it cannot
-    // be read, which is logged.
+    // Reads the recovery private key file into sensitive buffers, or returns null when no file is named or it cannot be
+    // read, which is logged.
     private async ValueTask<RecoveryKeyLease?> ReadRecoveryPrivateKeyAsync(
         ILogger logger,
         CancellationToken cancellationToken

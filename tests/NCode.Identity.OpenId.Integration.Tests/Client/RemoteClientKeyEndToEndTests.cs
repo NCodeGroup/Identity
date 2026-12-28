@@ -19,8 +19,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Client;
 
 /// <summary>
-/// Proves the OpenID client library signs its <c>private_key_jwt</c> assertion and its DPoP proofs with keys that a
-/// key management service holds, against the NCode OpenID provider hosted in-process.
+/// Proves the OpenID client library signs its <c>private_key_jwt</c> assertion and its DPoP proofs with keys that a key
+/// management service holds, against the NCode OpenID provider hosted in-process.
 /// </summary>
 // See ADR-1479.
 public class RemoteClientKeyEndToEndTests

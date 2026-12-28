@@ -32,9 +32,11 @@ internal sealed class DefaultOpenIdError
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="DefaultOpenIdError"/> class with the specified <see cref="OpenIdEnvironment"/> and error code.
+    /// Initializes a new instance of the <see cref="DefaultOpenIdError"/> class with the specified
+    /// <see cref="OpenIdEnvironment"/> and error code.
     /// </summary>
-    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> associated with the current instance.</param>
+    /// <param name="openIdEnvironment">The <see cref="OpenIdEnvironment"/> associated with the current
+    /// instance.</param>
     /// <param name="errorCode">The value for the <c>error</c> parameter.</param>
     public DefaultOpenIdError(OpenIdEnvironment openIdEnvironment, string errorCode)
         : base(openIdEnvironment)

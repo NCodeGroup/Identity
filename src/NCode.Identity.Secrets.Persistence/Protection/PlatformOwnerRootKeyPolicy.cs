@@ -6,8 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Refuses the <c>platform</c> owner, whose master keys protect the deployment's Data Protection key ring and the host's
-/// own data and are therefore always wrapped by the deployment's root key.
+/// Refuses the <c>platform</c> owner, whose master keys protect the deployment's Data Protection key ring and the
+/// host's own data and are therefore always wrapped by the deployment's root key.
 /// </summary>
 // See ADR-1414.
 internal sealed class PlatformOwnerRootKeyPolicy : IOwnerRootKeyPolicy

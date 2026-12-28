@@ -1,4 +1,4 @@
-# 1515. Comments and Markdown prose fill their lines to 120 columns, and the Definition of Done checks the paragraphs a change touches
+# 1515. Comments and Markdown prose fill their lines to 120 columns, and the Definition of Done checks every paragraph
 
 - **Status:** Accepted
 - **Date:** 2026-11-16
@@ -19,13 +19,14 @@ review. Four forces shape the rule:
   breaks as written.
 - **The frontend's dominant comment width is 120.** More frontend files wrap their comments at 120 columns than at any
   other width, and 120 is the width the C# rule names.
-- **The tree holds lines no check has seen.** Many `///`, JSDoc, `//` and Markdown lines are under-filled or run past
-  120 columns, so a gate over the whole tree fails on lines no change touches.
+- **A check scoped to a change leaves the rest of the tree unchecked.** A paragraph that no change touches is never
+  judged, so it can break the rule indefinitely, and the change that next edits it meets a reflow it didn't cause
+  ([#857](https://github.com/NCodeGroup/Identity/issues/857)).
 
 ## Decision
 
 **A doc comment, a `//` comment and a Markdown paragraph fill their lines to 120 columns, and the Definition of Done
-checks the paragraphs a change adds or edits.**
+checks every paragraph in scope.**
 
 1. **One width, 120, for C# `///`, TypeScript JSDoc, `//` comments and Markdown prose.** Each paragraph fills its lines
    with as many whole words as fit, and no line runs past 120 columns. A `{@link …}`, a Markdown link and a backtick
@@ -35,22 +36,25 @@ checks the paragraphs a change adds or edits.**
    text is the response description in the served OpenAPI document.
 2. **A `//` paragraph is a run of `//` lines at one indent in a C# or TypeScript file.** A line whose text starts with
    white space or holds two spaces in a row keeps its layout, as a sample or an aligned listing does, and so do a fenced
-   code block, a directive such as `ReSharper` or `eslint-disable-next-line`, the file header's `Copyright` and
-   `SPDX-License-Identifier` lines, and a citation line, `// See ADR-NNNN` or `// See <owner>/<repo> ADR-NNNN`, which
-   keeps its link on its line. A line that starts with a list marker starts a paragraph of its own, and a line inside a
-   C# raw string literal is no comment.
+   code block, a directive such as `ReSharper` or `eslint-disable-next-line`, the `// Cross-tenant: <why>` line that the
+   `NCID0004` analyzer reads on the line directly above an `IgnoreQueryFilters()` call
+   ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)), the file
+   header's `Copyright` and `SPDX-License-Identifier` lines, and a citation line, `// See ADR-NNNN` or
+   `// See <owner>/<repo> ADR-NNNN`, which keeps its link on its line. A line that starts with a list marker starts a
+   paragraph of its own, and a line inside a C# raw string literal is no comment.
 3. **A Markdown paragraph is a paragraph, a list item or a blockquote's paragraph, and it keeps its prefix on every
    line.** A heading, a table row, a fenced or indented code block, an HTML line or comment, a link reference
    definition, a callout's `[!NOTE]` line, a thematic break, the front matter, a hard break and a metadata line of a
    decision record's header, such as `- **Status:** Accepted`, which `build/adr-index.ps1` reads whole, keep their
    lines. The files the project template owns keep the template's layout and are not checked, and neither is
    `frontend/AGENTS.md`, which `turbo` writes, or a file in a `vendor` folder.
-4. **`build/doc-comment-fill.ps1` checks the paragraphs a change adds or edits.** It measures from the merge base of
-   `HEAD` and `-Base`, and `-Fix` reflows the paragraphs it reports, except one whose reflow would start a line with a
-   word that opens a block, such as a list marker, which it leaves as written. `-All` checks every paragraph in scope.
-5. **The Definition of Done runs it as a build-free stage.** The `doc comment fill` stage of `build/dod.ps1` runs the
-   script after its own fixture tests.
-6. **`/audit-conventions` runs `-All`,** so the paragraphs no change has touched surface in an audit, not in review.
+4. **`build/doc-comment-fill.ps1` checks every paragraph in scope with `-All`, and the paragraphs a change adds or edits
+   without it.** Without `-All` it measures from the merge base of `HEAD` and `-Base`. `-Fix` reflows the paragraphs it
+   reports, except one whose reflow would start a line with a word that opens a block, such as a list marker, which it
+   leaves as written.
+5. **The Definition of Done runs it over the whole tree as a build-free stage.** The `doc comment fill` stage of
+   `build/dod.ps1` runs the script with `-All` after its own fixture tests, so a paragraph anywhere in scope that runs
+   past 120 columns or leaves room for the next line's first word fails the gate.
 
 `.github/instructions/csharp-production.instructions.md`, `.github/instructions/frontend.instructions.md` and
 `.github/instructions/markdown.instructions.md` hold the rules.
@@ -60,8 +64,8 @@ checks the paragraphs a change adds or edits.**
 - **Review only.** Rejected: every round spends findings on a rule a tool decides.
 - **Check the doc comments and review the rest.** Rejected: reviews kept finding the `//` comments and the Markdown
   paragraphs that no check covered.
-- **Gate the whole tree.** Rejected: the gate would fail on thousands of lines outside any change, so the rule is
-  checked where a change touches a paragraph and the rest is refilled by a follow-up.
+- **Check only the paragraphs a change touches.** Rejected: the paragraphs no change touches stay unchecked, and a
+  change beside one inherits its reflow.
 - **100 columns for the frontend.** Rejected: C# and TypeScript would hold two widths, and most frontend comments sit at
   120 columns.
 - **An analyzer, an ESLint rule or a Markdown linter.** Rejected: none fills a comment or a paragraph, and C#,
@@ -69,10 +73,14 @@ checks the paragraphs a change adds or edits.**
 
 ## Consequences
 
-- A change refills the paragraphs it touches, and `-Fix` does it without a hand edit.
-- The gate needs the merge base, so it runs on a checkout with full history; every workflow that runs the gate checks
-  out with `fetch-depth: 0`.
-- The paragraphs no change touches stay as written until a follow-up refills them, and `/audit-conventions` lists them.
+- Every paragraph in scope is filled, so a change refills only the paragraphs it edits, and `-Fix` does it without a
+  hand edit.
+- The stage reads the working tree and needs no merge base, so it gives the same answer on any branch and on a shallow
+  checkout.
+- A paragraph whose reflow would start a line with a word that opens a block, such as `1.` or `+`, fails the stage until
+  its author rewords it, since `-Fix` leaves it as written.
+- A `// Cross-tenant:` line keeps its line however long it runs, since `NCID0004` reads the comment on the one line
+  above the call.
 - A code block is neither checked nor reflowed, so its author keeps a sample's lines within 120 columns by hand.
 - A `//` line keeps its layout when its text starts with white space or holds two spaces in a row, so an aligned listing
   keeps its columns.

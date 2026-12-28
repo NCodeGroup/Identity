@@ -31,11 +31,11 @@ namespace NCode.Identity.Secrets.AzureKeyVault;
 /// zeroed once the call returns.
 /// </para>
 /// <para>
-/// The identifier of the root key is the identifier of the key version that the service reports, and a result without
-/// a version, or with the version of another key, is refused. Unwrapping names the recorded key version, so a
-/// configured identifier without a version wraps with the key's current version, and rotating the key in Key Vault
-/// leaves older master keys unwrapping under their own version. A wrapped key shorter than
-/// <see cref="MinimumWrappedKeySizeBytes"/> bytes, which an RSA key under 3072 bits produces, is refused when wrapping.
+/// The identifier of the root key is the identifier of the key version that the service reports, and a result without a
+/// version, or with the version of another key, is refused. Unwrapping names the recorded key version, so a configured
+/// identifier without a version wraps with the key's current version, and rotating the key in Key Vault leaves older
+/// master keys unwrapping under their own version. A wrapped key shorter than <see cref="MinimumWrappedKeySizeBytes"/>
+/// bytes, which an RSA key under 3072 bits produces, is refused when wrapping.
 /// </para>
 /// <para>
 /// A wrapped key that the service rejects with an HTTP 400 response when unwrapping fails with a
@@ -140,8 +140,8 @@ internal class AzureKeyVaultKeyWrapper(
             return false;
         }
 
-        // A reference that a caller names must stay on a Key Vault or Managed HSM host, so that the server's identity is
-        // never presented to another endpoint. The configured root key is not restricted.
+        // A reference that a caller names must stay on a Key Vault or Managed HSM host, so that the server's identity
+        // is never presented to another endpoint. The configured root key is not restricted.
         // See ADR-1414.
         var hostSuffixes = RootKeyOptions.Value.ReferencedKeyHostSuffixes;
         if (!IsOnHostEndingWith(keyReference, hostSuffixes))
@@ -385,8 +385,8 @@ internal class AzureKeyVaultKeyWrapper(
 
     private static void CopyPlaintext(byte[] plaintext, IBufferWriter<byte> destination)
     {
-        // The SDK hands over an array that nothing else references and leaves the unwrapped key in it, so it is
-        // zeroed once copied.
+        // The SDK hands over an array that nothing else references and leaves the unwrapped key in it, so it is zeroed
+        // once copied.
         var source = plaintext.AsSpan();
         using var lifetime = source.GetSecureLifetime();
 

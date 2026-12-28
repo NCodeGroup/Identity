@@ -4,15 +4,15 @@
 namespace NCode.Identity.OpenId.Teams;
 
 /// <summary>
-/// Brings everything derived from a team's effective settings in line with them whenever those settings differ from
-/// the ones they were last reconciled against.
+/// Brings everything derived from a team's effective settings in line with them whenever those settings differ from the
+/// ones they were last reconciled against.
 /// </summary>
 // See ADR-1411 and ADR-1412.
 internal interface ITeamSettingsReconciler
 {
     /// <summary>
-    /// Reconciles the team's effective settings when they differ from the ones recorded as reconciled, with one
-    /// replica per change.
+    /// Reconciles the team's effective settings when they differ from the ones recorded as reconciled, with one replica
+    /// per change.
     /// </summary>
     /// <param name="teamId">The identifier of the team whose effective settings are reconciled.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the operation.</param>

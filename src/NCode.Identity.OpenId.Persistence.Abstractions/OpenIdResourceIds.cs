@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Persistence;
 public static class OpenIdResourceIds
 {
     /// <summary>
-    /// Contains the identifier of the platform, the one deployment root: its settings document, its authority node
-    /// and its master-key owner all carry it.
+    /// Contains the identifier of the platform, the one deployment root: its settings document, its authority node and
+    /// its master-key owner all carry it.
     /// </summary>
     public const string Platform = "platform";
 }

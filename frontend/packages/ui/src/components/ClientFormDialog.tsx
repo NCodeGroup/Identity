@@ -29,10 +29,10 @@ export type ClientFormDialogProps = {
 export const emptyClientFormValues: ClientFormValues = { isDisabled: false };
 
 /**
- * Stateless client create/edit form rendered in a dialog. A client is server-identified (no display
- * name) and its settings/secrets are managed through their own endpoints, so the only field here is
- * the disabled toggle. The local field state is intrinsic to the control and reseeds on open, so the
- * component still renders in isolation under Storybook/RTL.
+ * Stateless client create/edit form rendered in a dialog. A client is server-identified (no display name) and its
+ * settings/secrets are managed through their own endpoints, so the only field here is the disabled toggle. The local
+ * field state is intrinsic to the control and reseeds on open, so the component still renders in isolation under
+ * Storybook/RTL.
  */
 export function ClientFormDialog({
   open,

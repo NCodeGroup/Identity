@@ -7,15 +7,15 @@ using NCode.Buffers;
 namespace NCode.Identity.Events.Audit;
 
 /// <summary>
-/// Flattens the canonical audit record of an <see cref="IAuditEvent"/> into <c>audit.*</c> key/value
-/// pairs, so the log entry and the span event index the same fields the record declares.
+/// Flattens the canonical audit record of an <see cref="IAuditEvent"/> into <c>audit.*</c> key/value pairs, so the log
+/// entry and the span event index the same fields the record declares.
 /// </summary>
 /// <remarks>
-/// The record is flattened from the JSON that <see cref="AuditRecordWriter"/> writes, so the keys cannot
-/// drift from the record. An object member recurses (<c>audit.actor.type</c>) and an array is kept as its
-/// raw JSON text. The open <c>details</c> object is flattened one level deep (<c>audit.details.token_type</c>)
-/// and a nested value in it is kept as raw JSON text, which bounds the number of index fields an event can
-/// create. A <see langword="null"/> member is omitted.
+/// The record is flattened from the JSON that <see cref="AuditRecordWriter"/> writes, so the keys cannot drift from the
+/// record. An object member recurses (<c>audit.actor.type</c>) and an array is kept as its raw JSON text. The open
+/// <c>details</c> object is flattened one level deep (<c>audit.details.token_type</c>) and a nested value in it is kept
+/// as raw JSON text, which bounds the number of index fields an event can create. A <see langword="null"/> member is
+/// omitted.
 /// </remarks>
 internal static class AuditRecordAttributes
 {
@@ -25,8 +25,8 @@ internal static class AuditRecordAttributes
     public const string Prefix = "audit";
 
     /// <summary>
-    /// Flattens the audit record of an audit event into <c>audit.*</c> key/value pairs, in the order of the
-    /// record's fields.
+    /// Flattens the audit record of an audit event into <c>audit.*</c> key/value pairs, in the order of the record's
+    /// fields.
     /// </summary>
     /// <param name="auditEvent">The audit event to flatten.</param>
     /// <returns>The key/value pairs of the audit record.</returns>

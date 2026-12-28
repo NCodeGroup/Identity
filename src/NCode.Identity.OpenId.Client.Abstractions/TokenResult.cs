@@ -7,7 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Client;
 
 /// <summary>
-/// Represents the outcome of a token endpoint request: either a <see cref="TokenResponse"/> or a <see cref="ProtocolError"/>.
+/// Represents the outcome of a token endpoint request: either a <see cref="TokenResponse"/> or a
+/// <see cref="ProtocolError"/>.
 /// </summary>
 [PublicAPI]
 public sealed class TokenResult

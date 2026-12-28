@@ -197,8 +197,8 @@ internal sealed class TenantKeyRolloverService(
                 }
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
-                    // One team that cannot be handled, say one with a settings document the platform's settings
-                    // reject, must not stop the pass: the other teams still need their tenants' keys rolled over.
+                    // One team that cannot be handled, say one with a settings document the platform's settings reject,
+                    // must not stop the pass: the other teams still need their tenants' keys rolled over.
                     Logger.TenantKeyRolloverTeamFailed(team.TeamId, exception);
                 }
             }
@@ -292,11 +292,11 @@ internal sealed class TenantKeyRolloverService(
     }
 
     // The change is committed, so its audit events are published and the tenant is announced on their own bounded
-    // tokens: the host's stopping token reaches neither, so a host that stops between the commit and the publish
-    // cannot leave a committed change unrecorded, and the announcement follows whatever the publishing did, because
-    // every replica must still evict the tenant and serve its keys as they are. A key the pass removed is destroyed in
-    // its key management service last, in a finally of its own, so a failed publish or announcement still destroys it;
-    // the destroyer runs through PostCommitWork and never throws. See ADR-1351 and ADR-1471.
+    // tokens: the host's stopping token reaches neither, so a host that stops between the commit and the publish cannot
+    // leave a committed change unrecorded, and the announcement follows whatever the publishing did, because every
+    // replica must still evict the tenant and serve its keys as they are. A key the pass removed is destroyed in its
+    // key management service last, in a finally of its own, so a failed publish or announcement still destroys it; the
+    // destroyer runs through PostCommitWork and never throws. See ADR-1351 and ADR-1471.
     [SuppressMessage(
         "Design",
         "NCID0003",
@@ -342,8 +342,8 @@ internal sealed class TenantKeyRolloverService(
     }
 
     // A change is audited once it is committed; a change a lost race discarded never is. No caller token reaches the
-    // publishing, so every failure, its timeout included, is logged: the change stands, and the audit trail is the
-    // one record that lacks it.
+    // publishing, so every failure, its timeout included, is logged: the change stands, and the audit trail is the one
+    // record that lacks it.
     private async ValueTask PublishAuditEventsAsync(
         (string TenantId, IReadOnlyList<TenantKeyAuditEvent> AuditEvents) state,
         CancellationToken cancellationToken
@@ -376,8 +376,8 @@ internal sealed class TenantKeyRolloverService(
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var tenantStore = storeManager.GetStore<ITenantStore>();
 
-        // A tenant that holds no key has never been seeded, or is being seeded right now by its first
-        // materialization, which gives it every key it uses; the pass only rolls over the keys of a seeded tenant.
+        // A tenant that holds no key has never been seeded, or is being seeded right now by its first materialization,
+        // which gives it every key it uses; the pass only rolls over the keys of a seeded tenant.
         var secrets = await tenantStore.GetSecretsOrDefaultAsync(tenantId, cancellationToken);
         if (secrets is null || secrets.Value.Count == 0)
             return null;
@@ -393,8 +393,8 @@ internal sealed class TenantKeyRolloverService(
         if (plan.IsEmpty)
             return null;
 
-        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one
-        // destroys a remote key that cell uses (ADR-1514).
+        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one destroys a
+        // remote key that cell uses (ADR-1514).
         var mayChangeKeys = await CustodyGuard.MayChangeKeysAsync(tenantId, cancellationToken);
         if (!mayChangeKeys)
             return null;

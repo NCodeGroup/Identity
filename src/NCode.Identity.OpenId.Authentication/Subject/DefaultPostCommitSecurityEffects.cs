@@ -12,8 +12,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Authentication.Subject;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IPostCommitSecurityEffects"/> that runs each effect in its
-/// own <see cref="PostCommitWork.RunAsync{TState}"/> step, logs a failure and never throws it.
+/// Provides the default implementation of <see cref="IPostCommitSecurityEffects"/> that runs each effect in its own
+/// <see cref="PostCommitWork.RunAsync{TState}"/> step, logs a failure and never throws it.
 /// </summary>
 // See ADR-1351.
 [SuppressMessage(
@@ -63,8 +63,8 @@ internal sealed class DefaultPostCommitSecurityEffects(
         }
         catch (Exception exception)
         {
-            // The change is committed and no caller token reaches the effect, so every failure, its bound
-            // included, is logged.
+            // The change is committed and no caller token reaches the effect, so every failure, its bound included, is
+            // logged.
             var tenantId = openIdContext.Tenant.TenantId;
             Logger.PostCommitSessionTerminationFailed(exception, tenantId, subjectId);
         }
@@ -103,8 +103,8 @@ internal sealed class DefaultPostCommitSecurityEffects(
         }
         catch (Exception exception)
         {
-            // The change is committed and no caller token reaches the effect, so every failure, its bound
-            // included, is logged.
+            // The change is committed and no caller token reaches the effect, so every failure, its bound included, is
+            // logged.
             var tenantId = openIdContext.Tenant.TenantId;
             Logger.PostCommitSessionTerminationFailed(exception, tenantId, subjectId);
         }
@@ -140,8 +140,8 @@ internal sealed class DefaultPostCommitSecurityEffects(
         }
         catch (Exception exception)
         {
-            // The change is committed and no caller token reaches the effect, so every failure, its bound
-            // included, is logged.
+            // The change is committed and no caller token reaches the effect, so every failure, its bound included, is
+            // logged.
             Logger.PostCommitPasswordAttemptResetFailed(exception, tenantId);
         }
     }

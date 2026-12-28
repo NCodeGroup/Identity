@@ -43,8 +43,8 @@ internal class ConcurrencyTokenSaveChangesInterceptor : SaveChangesInterceptor
 
         foreach (var entry in entries.Where(IsMutated))
         {
-            // On insert a caller may legitimately pre-seed the token (a new row cannot have a concurrency
-            // conflict), so respect it; on update/delete always force a new value so the row version changes.
+            // On insert a caller may legitimately pre-seed the token (a new row cannot have a concurrency conflict), so
+            // respect it; on update/delete always force a new value so the row version changes.
             var forceRegenerate = entry.State is not EntityState.Added;
             foreach (var property in entry.Properties.Where(IsConcurrencyToken))
             {

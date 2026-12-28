@@ -40,11 +40,11 @@ type DialogState =
 const closed: DialogState = { kind: 'none' };
 
 /**
- * Container: manages the scopes (permissions) owned by a single resource server. The resource server
- * (with its embedded scopes) is supplied by the parent's list query, so a scope mutation that
- * invalidates that list re-renders this view with fresh scopes. Wires the RTK Query scope mutations
- * to the stateless {@link ScopeTable}, {@link ScopeFormDialog}, and {@link ConfirmDialog}; owns only
- * dialog/error state. A scope update is a whole-resource PUT (the value is immutable).
+ * Container: manages the scopes (permissions) owned by a single resource server. The resource server (with its embedded
+ * scopes) is supplied by the parent's list query, so a scope mutation that invalidates that list re-renders this view
+ * with fresh scopes. Wires the RTK Query scope mutations to the stateless {@link ScopeTable}, {@link ScopeFormDialog},
+ * and {@link ConfirmDialog}; owns only dialog/error state. A scope update is a whole-resource PUT (the value is
+ * immutable).
  */
 export function ResourceServerScopesPage({
   tenantId,

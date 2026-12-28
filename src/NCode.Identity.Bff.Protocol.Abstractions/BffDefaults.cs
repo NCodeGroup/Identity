@@ -39,8 +39,7 @@ public static class BffDefaults
 
     /// <summary>
     /// The base name of the cookie that marks a page navigation the BFF has answered with a same-origin reload because
-    /// the browser withheld the session cookie. The cookie of a frontend appends <c>.</c> and the name of the
-    /// frontend.
+    /// the browser withheld the session cookie. The cookie of a frontend appends <c>.</c> and the name of the frontend.
     /// </summary>
     public const string PageReloadCookieName = "__Host-Http-bff-reload";
 
@@ -65,9 +64,9 @@ public static class BffDefaults
     public const string ConfigurationSectionName = "Bff";
 
     /// <summary>
-    /// The name of the <c>IHttpClientFactory</c> client that the BFF sends the requests of its remote APIs through.
-    /// A host adds handlers to the client, or replaces its primary handler, by configuring the client of this name
-    /// after the BFF's own registration.
+    /// The name of the <c>IHttpClientFactory</c> client that the BFF sends the requests of its remote APIs through. A
+    /// host adds handlers to the client, or replaces its primary handler, by configuring the client of this name after
+    /// the BFF's own registration.
     /// </summary>
     public const string RemoteApiHttpClientName = "NCode.Identity.Bff.RemoteApis";
 }

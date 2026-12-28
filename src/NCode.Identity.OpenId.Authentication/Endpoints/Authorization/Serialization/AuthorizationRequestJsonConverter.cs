@@ -9,8 +9,8 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Serialization;
 
 /// <summary>
-/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize <see cref="IAuthorizationRequest"/>
-/// instances to and from JSON.
+/// Provides a <see cref="JsonConverter"/> implementation that can serialize and deserialize
+/// <see cref="IAuthorizationRequest"/> instances to and from JSON.
 /// </summary>
 internal class AuthorizationRequestJsonConverter : JsonConverter<IAuthorizationRequest>
 {

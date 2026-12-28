@@ -50,8 +50,8 @@ Gated on `IsPackable` in [`Directory.Build.targets`](../../Directory.Build.targe
    debugger fetches with no symbol server and no authentication.
 2. **Tracked source is not embedded:** there is no `EmbedAllSources`. Because the repository is public and browsable,
    embedding tracked source in the PDB would only bloat every package.
-3. **`EmbedUntrackedSources` embeds only files that have no URL to point at,** such as the generated
-   `ThisAssembly` and `AssemblyInfo` files of Nerdbank.GitVersioning, so step-into works for them too.
+3. **`EmbedUntrackedSources` embeds only files that have no URL to point at,** such as the generated `ThisAssembly` and
+   `AssemblyInfo` files of Nerdbank.GitVersioning, so step-into works for them too.
 4. **`DebugType=portable`, `IncludeSymbols` and `SymbolPackageFormat=snupkg`** make each package ship a companion
    `.snupkg` for the NuGet.org symbol server. Publishing pushes the `.snupkg` beside the `.nupkg`.
 

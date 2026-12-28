@@ -30,33 +30,33 @@ all require using only the request object's parameters.
    - `response_types_supported` is `code` and `code id_token`;
    - `code_challenge_methods_supported` is `S256`, and `require_pkce` is on;
    - `require_pushed_authorization_requests` and `require_request_object` are on;
-   - `token_endpoint_auth_methods_supported` is `private_key_jwt`, `tls_client_auth` and
-     `self_signed_tls_client_auth`;
+   - `token_endpoint_auth_methods_supported` is `private_key_jwt`, `tls_client_auth` and `self_signed_tls_client_auth`;
    - the ID token, access token, UserInfo, introspection, authorization-response, request-object and client-assertion
      signing lists are `PS256` and `ES256`, with no EdDSA (§8.6);
    - the authorization code lives at most 60 seconds, a PAR `request_uri` at most 90 seconds and a client assertion at
      most 5 minutes;
    - `clock_skew` is at most 60 seconds;
-   - `redirect_uri_kinds_supported` is `https` only and `allow_loopback_redirect` is off
-     (FAPI 1.0 Part 1 §5.2.2-20 and §7.5, [ADR-1203](1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md));
+   - `redirect_uri_kinds_supported` is `https` only and `allow_loopback_redirect` is off (FAPI 1.0 Part 1 §5.2.2-20 and
+     §7.5, [ADR-1203](1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md));
    - a request object must carry `nbf` and live at most 60 minutes
      ([ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md)).
 
    PAR is optional in FAPI 1.0 Advanced, which requires PKCE `S256` whenever PAR is used. Requiring both matches the
    Consumer Data Right and the conformance suite's `pushed` variant. Because the baseline lists only `code`
-   ([ADR-1141](1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)), the effective default is `code` with JARM. A tenant serving a
-   hybrid-flow ecosystem lists `code id_token` itself, and the hybrid ID token carries `s_hash`.
+   ([ADR-1141](1141-a-response-type-is-a-whole-value-and-the-listed-values-alone-control-front-channel-tokens.md)), the
+   effective default is `code` with JARM. A tenant serving a hybrid-flow ecosystem lists `code id_token` itself, and the
+   hybrid ID token carries `s_hash`.
 3. **Access tokens are bound through mutual TLS, not DPoP.** FAPI 1.0 names mutual TLS (RFC 8705) as its
    sender-constraining mechanism. The ceiling sets `access_token_sender_constraint_required` and
-   `require_tls_client_certificate_bound_access_tokens`, so a token request without a client certificate fails even
-   when it carries a DPoP proof. A client that wants DPoP selects `fapi2`.
+   `require_tls_client_certificate_bound_access_tokens`, so a token request without a client certificate fails even when
+   it carries a DPoP proof. A client that wants DPoP selects `fapi2`.
 4. **Defaults.** The profile defaults `tls_client_certificate_bound_access_tokens`, the server's advertised support, to
    `true` where the platform, a team or a tenant selects it, because FAPI 1.0 Advanced §5.2.2-6 requires a server to
    support certificate-bound access tokens. It is a default and not a ceiling, so an operator can turn it off, and
    `CertificateBoundAccessTokenCoherenceRule` reports the clients that the profile makes require binding while it is off
-   ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)). The profile also defaults the
-   signed ID token, introspection response and authorization response to `PS256`, because the protocol default (RS256)
-   is outside the ceiling.
+   ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)).
+   The profile also defaults the signed ID token, introspection response and authorization response to `PS256`, because
+   the protocol default (RS256) is outside the ceiling.
 5. **Requirements.**
    - `ConfidentialClientRequirement` refuses a public client at the authorization endpoint.
    - `JwtSecuredAuthorizationResponseRequirement` answers `invalid_request` when a response type returns no
@@ -69,8 +69,8 @@ all require using only the request object's parameters.
      replace-merged, so no ceiling can cap it.
 
    The client-assertion audience is not narrowed to the issuer, because that rule belongs to FAPI 2.0.
-   `AuthorizationRequestProfileContext` carries the `IAuthorizationRequest` and the `AuthorizationResponseDelivery`, so a
-   requirement can judge the response type and response mode.
+   `AuthorizationRequestProfileContext` carries the `IAuthorizationRequest` and the `AuthorizationResponseDelivery`, so
+   a requirement can judge the response type and response mode.
 6. **A request object's parameters are the only parameters (RFC 9101 §6.3), for every request object.**
    `AuthorizationRequest` reads every value from the object. `client_id` alone may come from outside when the object
    omits it, and the object must carry a matching one. The object must carry `response_type`, `scope`, `redirect_uri`
@@ -79,8 +79,8 @@ all require using only the request object's parameters.
 
    An outer `response_type`, `redirect_uri` or `client_id` is optional, but one that is sent must equal the object's
    value, so a code is never sent to one URI and redeemable only with another. The `redirect_uri` is compared as
-   written, because the equality of a parsed `Uri` ignores the case of the host. An outer `scope` is ignored rather
-   than compared, because OpenID Connect Core §6.1 lets the object's value supersede it. The rules are one table,
+   written, because the equality of a parsed `Uri` ignores the case of the host. An outer `scope` is ignored rather than
+   compared, because OpenID Connect Core §6.1 lets the object's value supersede it. The rules are one table,
    `RequestObjectParameterPolicy.Rules`.
 7. **The response delivery is derived once per request.** `IAuthorizationResponseDeliveryResolver` derives the redirect
    target, the response mode and the state as one `AuthorizationResponseDelivery`.
@@ -94,12 +94,12 @@ all require using only the request object's parameters.
      refused at PAR (RFC 9126 §2.1).
 8. **Mutual TLS is host composition.** A host that terminates TLS calls `AllowAnyClientCertificate()` in its own
    `ConfigureKestrel(k => k.ConfigureHttpsDefaults(...))`, as the reference host's `HostHttpsDefaults` does. An endpoint
-   that requests a client certificate (`Kestrel:EndpointDefaults:ClientCertificateMode`) then accepts any certificate
-   at the handshake, and the OP validates it where its meaning is known: the client-authentication handler matches it
-   to the client's registered key or validates its chain against the configured trust anchors, and a
-   certificate-bound access token is bound to its thumbprint. It is not a library registration, because
-   `ConfigureHttpsDefaults` keeps only its last action, so a package that called it would silently replace, or be
-   replaced by, the host's own HTTPS defaults.
+   that requests a client certificate (`Kestrel:EndpointDefaults:ClientCertificateMode`) then accepts any certificate at
+   the handshake, and the OP validates it where its meaning is known: the client-authentication handler matches it to
+   the client's registered key or validates its chain against the configured trust anchors, and a certificate-bound
+   access token is bound to its thumbprint. It is not a library registration, because `ConfigureHttpsDefaults` keeps
+   only its last action, so a package that called it would silently replace, or be replaced by, the host's own HTTPS
+   defaults.
 
 ## Options considered
 
@@ -122,8 +122,8 @@ all require using only the request object's parameters.
   registered `jwks` so a key set the policy refuses stops the seeding, and its `SecurityProfiles`. Keys and certificates
   go to a gitignored folder so no private key is committed, and the coverage matrix has a `profile-fapi1-advanced` row.
   The first end-to-end run is pending in [#124](https://github.com/NCodeGroup/Identity/issues/124).
-- A host that omits `AllowAnyClientCertificate()` has Kestrel refuse every self-signed certificate and every
-  certificate from a tenant's own PKI before the OP sees it.
+- A host that omits `AllowAnyClientCertificate()` has Kestrel refuse every self-signed certificate and every certificate
+  from a tenant's own PKI before the OP sees it.
 
 ## References
 

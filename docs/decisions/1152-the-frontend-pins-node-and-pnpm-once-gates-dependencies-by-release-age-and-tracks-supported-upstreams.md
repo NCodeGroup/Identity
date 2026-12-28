@@ -97,8 +97,8 @@ newest major its upstream supports.
 9. **Lint is one flat `eslint.config.js` at the workspace root.** It composes `typescript-eslint` (recommended),
    `@eslint-react/eslint-plugin` (`recommended-typescript`), `eslint-plugin-react-hooks` with `@eslint-react`'s
    `disable-conflict-eslint-plugin-react-hooks` preset, and `eslint-config-prettier` last.
-10. **Test type entry points are Vitest-specific** (`@testing-library/jest-dom/vitest`, `vitest/config`), and a workspace
-    whose tests import `node:` lists `"node"` in `types`.
+10. **Test type entry points are Vitest-specific** (`@testing-library/jest-dom/vitest`, `vitest/config`), and a
+    workspace whose tests import `node:` lists `"node"` in `types`.
 11. **The frontend devDependencies update as one Dependabot group** (`frontend-dev-toolchain`), because Vite, Vitest and
     the ESLint plugins are coupled majors.
 
@@ -114,10 +114,10 @@ newest major its upstream supports.
   would stop security updates.
 - **Allow esbuild's build script.** Rejected: nothing needs it, and least privilege says a script runs only when a
   dependency cannot work without it.
-- **`eslint-plugin-react` behind `fixupPluginRules`.** Rejected: `@eslint-react` is built for flat config and TypeScript,
-  and needs no compatibility wrapper.
-- **Dropping `eslint-plugin-react-hooks`.** Rejected: the hooks rules stay enforced, with the conflicting `@eslint-react`
-  rules disabled by its preset.
+- **`eslint-plugin-react` behind `fixupPluginRules`.** Rejected: `@eslint-react` is built for flat config and
+  TypeScript, and needs no compatibility wrapper.
+- **Dropping `eslint-plugin-react-hooks`.** Rejected: the hooks rules stay enforced, with the conflicting
+  `@eslint-react` rules disabled by its preset.
 - **A separate npm-majors Dependabot group.** Rejected: the coupled majors must move in one pull request, which one
   devDependencies group does.
 - **A one-day release-age window.** Rejected: it is shorter than the template's cooldown, which ADR-0009 forbids.
@@ -132,10 +132,11 @@ newest major its upstream supports.
 
 ## Consequences
 
-- The runtime major is stated once. Moving to the next Node major means changing `.node-version`, `engines.node`, the two
-  `@types/node` ranges and the Dockerfiles' Node image, plus whatever code the new types break; CI, the AppHost, the
+- The runtime major is stated once. Moving to the next Node major means changing `.node-version`, `engines.node`, the
+  two `@types/node` ranges and the Dockerfiles' Node image, plus whatever code the new types break; CI, the AppHost, the
   bootstrap script and the documentation follow the file.
-- `apps/conformance-runner` types its JWKs as `webcrypto.JsonWebKey`, and `KeyObject.export({ format: 'jwk' })` is typed.
+- `apps/conformance-runner` types its JWKs as `webcrypto.JsonWebKey`, and `KeyObject.export({ format: 'jwk' })` is
+  typed.
 - The AppHost's NVS lookup covers the `x64`, `arm64` and `x86` installs under the nvs home on Windows, Linux and macOS;
   any other version manager works when `node` on `PATH` is the pinned major.
 - A new dependency with an install script fails `pnpm install` until someone records a decision in `allowBuilds`. pnpm

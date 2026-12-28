@@ -16,8 +16,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IAuditEventRecorder"/> that derives the audit
-/// envelope from the ambient request context and publishes through the event seam.
+/// Provides the default implementation of <see cref="IAuditEventRecorder"/> that derives the audit envelope from the
+/// ambient request context and publishes through the event seam.
 /// </summary>
 internal class DefaultAuditEventRecorder(
     IEventPublisher eventPublisher,

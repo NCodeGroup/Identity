@@ -15,10 +15,10 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// interval, so a verifier holds every successor for the whole delay before the first token it signs. A key the
 /// rollover provisioned for an algorithm the tenant's settings do not use retires now and expires at the end of the
 /// retirement grace; one whose retirement plus the grace, as it stands, reaches past its expiry expires at the end of
-/// the grace instead; and one that has expired is removed. A key the rollover did not provision keeps the lifecycle
-/// its creator gave it. When the tenant's settings choose another custody for a provisioned key, the key held by the
-/// new custody is generated to activate after the activation delay, and the key the rollover provisioned in the old
-/// custody retires then.
+/// the grace instead; and one that has expired is removed. A key the rollover did not provision keeps the lifecycle its
+/// creator gave it. When the tenant's settings choose another custody for a provisioned key, the key held by the new
+/// custody is generated to activate after the activation delay, and the key the rollover provisioned in the old custody
+/// retires then.
 /// </summary>
 // See ADR-1404.
 internal sealed class DefaultTenantKeyRolloverPlanner(
@@ -70,8 +70,8 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
 
     // A key the rollover provisioned for the algorithm signs nothing the tenant's settings permit, so it retires now
     // and stays published for the grace, which covers every token it signed and every message encrypted to it. A key
-    // published ahead of an activation that never comes activates and retires at the same instant, so its instants
-    // stay in order. A key the rollover did not provision is its creator's to retire.
+    // published ahead of an activation that never comes activates and retires at the same instant, so its instants stay
+    // in order. A key the rollover did not provision is its creator's to retire.
     private static void PlanUnusedSpecification(
         TenantKeyRolloverPlan plan,
         TenantKeySpecification specification,
@@ -125,8 +125,8 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
         ArgumentNullException.ThrowIfNull(held);
         ArgumentNullException.ThrowIfNull(settings);
 
-        // The tenant's custody choice is part of every provisioned key, so the plan is made for the keys as the
-        // tenant is provisioned with them.
+        // The tenant's custody choice is part of every provisioned key, so the plan is made for the keys as the tenant
+        // is provisioned with them.
         specifications = TenantKeyPolicy.ForTenant(specifications, settings);
 
         var options = Options;
@@ -136,8 +136,8 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
             options.KeyRollover.TokenLifetimeSettings
         );
 
-        // A successor generated now is published for the activation delay at least: the pass that generates it runs
-        // up to one interval after the predecessor enters the window.
+        // A successor generated now is published for the activation delay at least: the pass that generates it runs up
+        // to one interval after the predecessor enters the window.
         var horizon = now + lifetimes.ActivationDelay + options.KeyRollover.Interval;
 
         foreach (var specification in specifications)
@@ -174,8 +174,8 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
             }
 
             // The grace covers the tokens the key protected as the tenant's settings and token lifetimes stand, which
-            // may have grown since the key was generated; an expiry only ever moves later. A key activated in this
-            // plan is extended too: the rollover applies the extension to the key as the activation left it.
+            // may have grown since the key was generated; an expiry only ever moves later. A key activated in this plan
+            // is extended too: the rollover applies the extension to the key as the activation left it.
             var graceEnd = secret.RetiresWhen + lifetimes.RetirementGrace;
             if (graceEnd > secret.ExpiresWhen && !retiring.Contains(secret))
             {

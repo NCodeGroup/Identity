@@ -137,8 +137,8 @@ public class DefaultValidateSubjectAuthenticationHandlerTests : BaseTests
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
         var mockError = CreateLooseMock<IOpenIdError>();
 
-        // ErrorFactory and Settings are read before the has-error short-circuit on every path;
-        // Tenant/TenantId are read only past it, so the consuming tests set those up themselves.
+        // ErrorFactory and Settings are read before the has-error short-circuit on every path; Tenant/TenantId are read
+        // only past it, so the consuming tests set those up themselves.
         mockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
         mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();
         mockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(mockError.Object);
@@ -152,8 +152,8 @@ public class DefaultValidateSubjectAuthenticationHandlerTests : BaseTests
                 .Returns(true);
         }
 
-        // Parameters are read only once a request reaches the max_age/acr checks past the early
-        // short-circuits, so only those tests supply a collection.
+        // Parameters are read only once a request reaches the max_age/acr checks past the early short-circuits, so only
+        // those tests supply a collection.
         if (requestParameters is not null)
         {
             mockRequest.SetupGet(x => x.Parameters).Returns(requestParameters).Verifiable();

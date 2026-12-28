@@ -11,8 +11,8 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.Secrets.Persistence.DataContracts;
 
 /// <summary>
-/// Contains the data for a persisted master key, which is the key that protects the secrets of a single owner and
-/// that is itself stored only in a wrapped form.
+/// Contains the data for a persisted master key, which is the key that protects the secrets of a single owner and that
+/// is itself stored only in a wrapped form.
 /// </summary>
 /// <remarks>
 /// An owner has at most one active master key, which is the one that has not been retired, and zero or more retired
@@ -45,8 +45,8 @@ public sealed class PersistedMasterKey : ISupportConcurrencyToken
     public required string OwnerId { get; init; }
 
     /// <summary>
-    /// Gets the version of the master key, which starts at one and increases by one for each new master key of the
-    /// same owner.
+    /// Gets the version of the master key, which starts at one and increases by one for each new master key of the same
+    /// owner.
     /// </summary>
     public required int Version { get; init; }
 
@@ -62,8 +62,8 @@ public sealed class PersistedMasterKey : ISupportConcurrencyToken
     public DateTimeOffset? RetiredWhen { get; set; }
 
     /// <summary>
-    /// Gets or sets the name of the key wrapper that wrapped <see cref="RootWrappedKey"/>, such as one of the
-    /// values in <see cref="KeyWrapperNames"/>.
+    /// Gets or sets the name of the key wrapper that wrapped <see cref="RootWrappedKey"/>, such as one of the values in
+    /// <see cref="KeyWrapperNames"/>.
     /// </summary>
     public required string RootKeyProvider { get; set; }
 

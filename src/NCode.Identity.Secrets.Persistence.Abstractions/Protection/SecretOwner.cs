@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
 /// <summary>
-/// Identifies the owner of a set of persisted secrets by the kind of owner and the identifier of the owner within
-/// that kind, for example a tenant or the platform.
+/// Identifies the owner of a set of persisted secrets by the kind of owner and the identifier of the owner within that
+/// kind, for example a tenant or the platform.
 /// </summary>
 [PublicAPI]
 public readonly record struct SecretOwner
@@ -73,7 +73,8 @@ public readonly record struct SecretOwner
     /// </summary>
     /// <param name="value">The text to parse.</param>
     /// <param name="owner">The parsed owner, when the method returns <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> when both parts are present and not blank; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when both parts are present and not blank; otherwise
+    /// <see langword="false"/>.</returns>
     public static bool TryParse(string? value, out SecretOwner owner)
     {
         owner = default;
@@ -92,8 +93,8 @@ public readonly record struct SecretOwner
     }
 
     /// <summary>
-    /// Creates a copy of this owner with both the owner type and the owner identifier converted to lower case using
-    /// the invariant culture.
+    /// Creates a copy of this owner with both the owner type and the owner identifier converted to lower case using the
+    /// invariant culture.
     /// </summary>
     /// <returns>The normalized <see cref="SecretOwner"/>.</returns>
     public SecretOwner Normalize()

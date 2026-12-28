@@ -15,9 +15,9 @@ namespace NCode.Identity.Bff.Options;
 public sealed class BffIdTokenOptions
 {
     /// <summary>
-    /// Gets or sets the JWS algorithms the ID tokens may be signed with, the <c>id_token_signed_response_alg</c> the BFF
-    /// registered. Empty, the default, accepts any asymmetric algorithm the provider advertises. The configuration key
-    /// is <c>Bff:Frontends:{name}:IdToken:SigningAlgorithms</c>.
+    /// Gets or sets the JWS algorithms the ID tokens may be signed with, the <c>id_token_signed_response_alg</c> the
+    /// BFF registered. Empty, the default, accepts any asymmetric algorithm the provider advertises. The configuration
+    /// key is <c>Bff:Frontends:{name}:IdToken:SigningAlgorithms</c>.
     /// </summary>
     public List<string> SigningAlgorithms { get; set; } = [];
 

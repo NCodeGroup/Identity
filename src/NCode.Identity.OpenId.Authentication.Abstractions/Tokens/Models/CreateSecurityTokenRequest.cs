@@ -81,8 +81,8 @@ public readonly record struct CreateSecurityTokenRequest
     public DateTimeOffset? RefreshTokenLineageCreatedWhen { get; init; }
 
     /// <summary>
-    /// Gets the claims requested via the OpenID Connect <c>claims</c> request parameter, or <see langword="null"/>
-    /// when none were requested. Honored additively on top of the scope-driven claims.
+    /// Gets the claims requested via the OpenID Connect <c>claims</c> request parameter, or <see langword="null"/> when
+    /// none were requested. Honored additively on top of the scope-driven claims.
     /// </summary>
     public IRequestClaims? RequestClaims { get; init; }
 

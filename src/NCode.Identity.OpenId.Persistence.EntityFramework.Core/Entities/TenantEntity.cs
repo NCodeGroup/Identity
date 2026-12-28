@@ -12,8 +12,8 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 
 /// <summary>
-/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> tenant.
-/// The complimentary DTO for this entity is <see cref="PersistedTenant"/>.
+/// Represents an entity framework data contract for an <c>OAuth</c> or <c>OpenID Connect</c> tenant. The complimentary
+/// DTO for this entity is <see cref="PersistedTenant"/>.
 /// </summary>
 [Index(nameof(NormalizedTenantId), IsUnique = true)]
 [Index(nameof(KeyCustody))]
@@ -34,8 +34,8 @@ public sealed class TenantEntity : ISupportConcurrencyToken
     public required string TenantId { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="TenantId"/> in uppercase so that lookups can be sargable for DBMS
-    /// engines that don't support case-insensitive indices.
+    /// Gets the value of <see cref="TenantId"/> in uppercase so that lookups can be sargable for DBMS engines that
+    /// don't support case-insensitive indices.
     /// </summary>
     [Unicode(false)]
     [MaxLength(MaxLengths.ResourceId)]
@@ -45,8 +45,8 @@ public sealed class TenantEntity : ISupportConcurrencyToken
 
     /// <summary>
     /// Gets or sets the issuer identifier for this tenant — its request-independent identity, and therefore also the
-    /// origin of every absolute URL the server publishes for it. <c>null</c> only for a tenant no strategy serves; a served
-    /// tenant always has one, and nothing derives the origin from the incoming request.
+    /// origin of every absolute URL the server publishes for it. <c>null</c> only for a tenant no strategy serves; a
+    /// served tenant always has one, and nothing derives the origin from the incoming request.
     /// </summary>
     // See ADR-1165.
     [Unicode(false)]
@@ -83,8 +83,8 @@ public sealed class TenantEntity : ISupportConcurrencyToken
     public required string? MtlsEndpointAliasAuthority { get; set; }
 
     /// <summary>
-    /// Gets or sets the normalized host component of <see cref="MtlsEndpointAliasAuthority"/>, the second routing key of
-    /// the host-based tenant strategy. Derived from the authority on every write and never written independently.
+    /// Gets or sets the normalized host component of <see cref="MtlsEndpointAliasAuthority"/>, the second routing key
+    /// of the host-based tenant strategy. Derived from the authority on every write and never written independently.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.TenantIssuerHost)]

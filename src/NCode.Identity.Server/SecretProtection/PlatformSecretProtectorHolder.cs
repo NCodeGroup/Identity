@@ -6,9 +6,9 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.Server.SecretProtection;
 
 /// <summary>
-/// Holds the <see cref="ISecretProtector"/> of the platform so that code which cannot await, such as the Data Protection
-/// key ring, can protect and unprotect synchronously. The protector is loaded once when the host starts and is read
-/// from other threads afterwards.
+/// Holds the <see cref="ISecretProtector"/> of the platform so that code which cannot await, such as the Data
+/// Protection key ring, can protect and unprotect synchronously. The protector is loaded once when the host starts and
+/// is read from other threads afterwards.
 /// </summary>
 // See ADR-1235.
 internal class PlatformSecretProtectorHolder

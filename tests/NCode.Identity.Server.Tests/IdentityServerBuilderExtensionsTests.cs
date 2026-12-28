@@ -615,8 +615,8 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     public async Task AddConfiguration_WhenHostStartsWithUnknownKey_FailsToStart()
     {
         // The shape the reference host once shipped. Strict binding alone would only throw on first use; the host must
-        // refuse to start instead.
-        // The provider has no setup: the strict mock proves the warmup never runs for an invalid configuration.
+        // refuse to start instead. The provider has no setup: the strict mock proves the warmup never runs for an
+        // invalid configuration.
         using var host = BuildHost(
             new Dictionary<string, string?> { ["OpenId:Tenant:Mode"] = "StaticSingle" },
             out _

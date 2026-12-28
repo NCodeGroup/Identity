@@ -1,9 +1,9 @@
 # NCode.Identity.Secrets.Abstractions
 
-The contracts of NCode.Identity's secrets management, over the key model of `NCode.Secrets.Abstractions`: key
-wrapping under a root key (`IKeyWrapper`, `IReferencedKeyWrapper`, `WrappedKey`, `WrappedKeyCiphertext`,
-`ReferencedKey`, `KeyAccess`, `KeyWrapperNames` and `KeyAccessClientCache<TClient>`), the one-way client-secret
-verifiers (`SecretVerifier`, `ISecretVerifierScheme`, `ISecretVerifierSchemeCatalog`, `ISecretVerificationGate`,
+The contracts of NCode.Identity's secrets management, over the key model of `NCode.Secrets.Abstractions`: key wrapping
+under a root key (`IKeyWrapper`, `IReferencedKeyWrapper`, `WrappedKey`, `WrappedKeyCiphertext`, `ReferencedKey`,
+`KeyAccess`, `KeyWrapperNames` and `KeyAccessClientCache<TClient>`), the one-way client-secret verifiers
+(`SecretVerifier`, `ISecretVerifierScheme`, `ISecretVerifierSchemeCatalog`, `ISecretVerificationGate`,
 `SecretVerifierSchemes` and `SecretVerificationResult`), and the deployment's key residency (`KeyResidencyOptions`).
 
 ## Registration

@@ -8,10 +8,10 @@ using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole;
 using NCode.Identity.Secrets.RemoteKeys;
 
-// COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or
-// developer-only startup logic does NOT belong here — put it in the owning package as an extension
-// (the console's server lives in NCode.Identity.ManagementConsole). If a step needs an `if`, a `foreach`,
-// a policy builder, or config parsing, move it to a package extension. See csharp-production.instructions.md §4.
+// COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or developer-only startup
+// logic does NOT belong here — put it in the owning package as an extension (the console's server lives in
+// NCode.Identity.ManagementConsole). If a step needs an `if`, a `foreach`, a policy builder, or config parsing, move it
+// to a package extension. See csharp-production.instructions.md §4.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();
@@ -64,8 +64,8 @@ var app = builder.Build();
 // 'ProxyClientCertificate:Required' is true (ADR-1506).
 app.UseProxyClientCertificate();
 
-// Right after the proxy check: everything downstream that reads the scheme or host observes the original request
-// rather than the proxy-to-application hop.
+// Right after the proxy check: everything downstream that reads the scheme or host observes the original request rather
+// than the proxy-to-application hop.
 app.UseTrustedForwardedHeaders();
 app.UseStrictTransportSecurity();
 app.UseLocalDevelopmentHttpsRedirection();
@@ -76,8 +76,7 @@ app.UseAuthorization();
 
 app.MapManagementConsole();
 
-// Liveness runs no checks, so a dependency outage never restarts a replica.
-// Readiness runs the checks tagged ready.
+// Liveness runs no checks, so a dependency outage never restarts a replica. Readiness runs the checks tagged ready.
 app.MapHealthProbes();
 
 await app.RunAsync();

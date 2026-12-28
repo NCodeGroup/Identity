@@ -105,8 +105,8 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of the <c>default_acr</c> setting: the baseline <c>acr</c> value the authorization server
-    /// asserts for a single-factor authentication event when no stronger authentication context applies. Unset means
-    /// no baseline (the <c>acr</c> claim is omitted unless a stronger context — such as multi-factor — is resolved).
+    /// asserts for a single-factor authentication event when no stronger authentication context applies. Unset means no
+    /// baseline (the <c>acr</c> claim is omitted unless a stronger context — such as multi-factor — is resolved).
     /// </summary>
     public const string DefaultAcr = "default_acr";
 
@@ -262,7 +262,8 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of the server <c>backchannel_authentication_request_signing_alg_values_supported</c> discovery
-    /// setting (OpenID Connect CIBA / FAPI-CIBA): the permitted <c>alg</c> values for a signed backchannel request object.
+    /// setting (OpenID Connect CIBA / FAPI-CIBA): the permitted <c>alg</c> values for a signed backchannel request
+    /// object.
     /// </summary>
     public const string BackchannelAuthenticationRequestSigningAlgValuesSupported =
         "backchannel_authentication_request_signing_alg_values_supported";
@@ -491,8 +492,8 @@ public static class OpenIdSettingNames
     public const string RedirectUriKindsSupported = "redirect_uri_kinds_supported";
 
     /// <summary>
-    /// Contains the name of the per-client <c>post_logout_redirect_uris</c> setting (RP-Initiated Logout 1.0): the
-    /// URIs the end-session endpoint is permitted to redirect back to after logout.
+    /// Contains the name of the per-client <c>post_logout_redirect_uris</c> setting (RP-Initiated Logout 1.0): the URIs
+    /// the end-session endpoint is permitted to redirect back to after logout.
     /// </summary>
     public const string PostLogoutRedirectUris = "post_logout_redirect_uris";
 
@@ -557,8 +558,8 @@ public static class OpenIdSettingNames
     /// Contains the name of the server <c>session_management_supported</c> setting (OpenID Connect Session Management
     /// 1.0): whether the OP advertises the <c>check_session_iframe</c>, emits the <c>session_state</c> authorization
     /// response parameter, and maintains the OP browser-state cookie. Defaults to <see langword="false"/> — the
-    /// mechanism is available but disabled by default because it depends on third-party cookies the browser platform
-    /// is removing.
+    /// mechanism is available but disabled by default because it depends on third-party cookies the browser platform is
+    /// removing.
     /// </summary>
     public const string SessionManagementSupported = "session_management_supported";
 
@@ -571,8 +572,8 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of the tenant <c>session_idle_timeout</c> setting: the sliding inactivity window after which
-    /// an end-user session ends if it is not used. Each authorize request that resolves the session renews the
-    /// window. Between one second and 100 days; defaults to 3 days. Not advertised in discovery.
+    /// an end-user session ends if it is not used. Each authorize request that resolves the session renews the window.
+    /// Between one second and 100 days; defaults to 3 days. Not advertised in discovery.
     /// </summary>
     public const string SessionIdleTimeout = "session_idle_timeout";
 
@@ -585,25 +586,25 @@ public static class OpenIdSettingNames
     public const string MaxConcurrentSessions = "max_concurrent_sessions";
 
     /// <summary>
-    /// Contains the name of the tenant <c>tenant_key_lifetime</c> setting: how long a key the server provisions for
-    /// the tenant signs or encrypts before it retires and its successor takes over. Defaults to 90 days. Not
-    /// advertised in discovery.
+    /// Contains the name of the tenant <c>tenant_key_lifetime</c> setting: how long a key the server provisions for the
+    /// tenant signs or encrypts before it retires and its successor takes over. Defaults to 90 days. Not advertised in
+    /// discovery.
     /// </summary>
     public const string TenantKeyLifetime = "tenant_key_lifetime";
 
     /// <summary>
-    /// Contains the name of the tenant <c>tenant_key_activation_delay</c> setting: how long a key the server
-    /// provisions for the tenant is published in the tenant's JSON Web Key Set before it starts to sign or encrypt,
-    /// so every verifier that caches the set has fetched the key before the first token it signs. Defaults to 2 days.
-    /// Not advertised in discovery.
+    /// Contains the name of the tenant <c>tenant_key_activation_delay</c> setting: how long a key the server provisions
+    /// for the tenant is published in the tenant's JSON Web Key Set before it starts to sign or encrypt, so every
+    /// verifier that caches the set has fetched the key before the first token it signs. Defaults to 2 days. Not
+    /// advertised in discovery.
     /// </summary>
     public const string TenantKeyActivationDelay = "tenant_key_activation_delay";
 
     /// <summary>
-    /// Contains the name of the tenant <c>tenant_key_retirement_grace</c> setting: how long a key the server
-    /// provisions for the tenant stays published, and verifies or decrypts, after it stops signing or encrypting.
-    /// The server raises it to the longest lifetime of the tokens the tenant protects with its keys plus the tenant's
-    /// clock skew, so no token outlives the key that verifies it. Defaults to 7 days. Not advertised in discovery.
+    /// Contains the name of the tenant <c>tenant_key_retirement_grace</c> setting: how long a key the server provisions
+    /// for the tenant stays published, and verifies or decrypts, after it stops signing or encrypting. The server
+    /// raises it to the longest lifetime of the tokens the tenant protects with its keys plus the tenant's clock skew,
+    /// so no token outlives the key that verifies it. Defaults to 7 days. Not advertised in discovery.
     /// </summary>
     public const string TenantKeyRetirementGrace = "tenant_key_retirement_grace";
 
@@ -615,9 +616,8 @@ public static class OpenIdSettingNames
     public const string TenantKeyProvider = "tenant_key_provider";
 
     /// <summary>
-    /// Contains the name of the tenant <c>environment_type</c> setting: the name of the tenant's registered
-    /// environment type, which selects that type's security profiles. Defaults to <c>production</c>. Not advertised in
-    /// discovery.
+    /// Contains the name of the tenant <c>environment_type</c> setting: the name of the tenant's registered environment
+    /// type, which selects that type's security profiles. Defaults to <c>production</c>. Not advertised in discovery.
     /// </summary>
     public const string EnvironmentType = "environment_type";
 
@@ -628,8 +628,8 @@ public static class OpenIdSettingNames
     public const string EnvironmentName = "environment_name";
 
     /// <summary>
-    /// Contains the name of the tenant <c>deletion_protection</c> setting: whether deleting the tenant is refused
-    /// while the value is <c>true</c>. On by default under the <c>production</c> profile. Not advertised in discovery.
+    /// Contains the name of the tenant <c>deletion_protection</c> setting: whether deleting the tenant is refused while
+    /// the value is <c>true</c>. On by default under the <c>production</c> profile. Not advertised in discovery.
     /// </summary>
     public const string DeletionProtection = "deletion_protection";
 
@@ -979,23 +979,23 @@ public static class OpenIdSettingNames
     public const string UserInfoSigningAlgValuesSupported = "userinfo_signing_alg_values_supported";
 
     /// <summary>
-    /// Contains the name of <c>dpop_signing_alg_values_supported</c> setting (RFC 9449): the JWS signing algorithms
-    /// the server accepts in a DPoP proof JWT. Advertised in discovery metadata and used to reject proofs signed with
-    /// a non-permitted (or symmetric) algorithm.
+    /// Contains the name of <c>dpop_signing_alg_values_supported</c> setting (RFC 9449): the JWS signing algorithms the
+    /// server accepts in a DPoP proof JWT. Advertised in discovery metadata and used to reject proofs signed with a
+    /// non-permitted (or symmetric) algorithm.
     /// </summary>
     public const string DPoPSigningAlgValuesSupported = OpenIdProtocol
         .MetadataNames
         .DPoPSigningAlgValuesSupported;
 
     /// <summary>
-    /// Contains the name of <c>dpop_proof_lifetime</c> setting (RFC 9449): the acceptable age window of a DPoP
-    /// proof's <c>iat</c>, outside of which the proof is rejected as stale.
+    /// Contains the name of <c>dpop_proof_lifetime</c> setting (RFC 9449): the acceptable age window of a DPoP proof's
+    /// <c>iat</c>, outside of which the proof is rejected as stale.
     /// </summary>
     public const string DPoPProofLifetime = "dpop_proof_lifetime";
 
     /// <summary>
-    /// Contains the name of <c>dpop_nonce_required</c> setting (RFC 9449 §8): whether the server requires a DPoP
-    /// proof to carry a server-provided <c>nonce</c>, challenging the client with <c>use_dpop_nonce</c> otherwise.
+    /// Contains the name of <c>dpop_nonce_required</c> setting (RFC 9449 §8): whether the server requires a DPoP proof
+    /// to carry a server-provided <c>nonce</c>, challenging the client with <c>use_dpop_nonce</c> otherwise.
     /// </summary>
     public const string DPoPNonceRequired = "dpop_nonce_required";
 
@@ -1009,16 +1009,16 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of <c>require_tls_client_certificate_bound_access_tokens</c> setting: whether the client's
-    /// access tokens must be bound to the mutual-TLS certificate it presents (RFC 8705 §3), registered dynamically
-    /// as the client metadata <c>tls_client_certificate_bound_access_tokens</c>.
+    /// access tokens must be bound to the mutual-TLS certificate it presents (RFC 8705 §3), registered dynamically as
+    /// the client metadata <c>tls_client_certificate_bound_access_tokens</c>.
     /// </summary>
     public const string RequireTlsClientCertificateBoundAccessTokens =
         "require_tls_client_certificate_bound_access_tokens";
 
     /// <summary>
     /// Contains the name of <c>tls_client_certificate_bound_access_tokens</c> setting (RFC 8705 §3.3): whether the
-    /// server supports mutual-TLS client-certificate-bound access tokens, which discovery advertises; it never
-    /// requires a client to bind.
+    /// server supports mutual-TLS client-certificate-bound access tokens, which discovery advertises; it never requires
+    /// a client to bind.
     /// </summary>
     public const string TlsClientCertificateBoundAccessTokens =
         "tls_client_certificate_bound_access_tokens";
@@ -1224,8 +1224,8 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of the <c>max_tenants</c> setting: the most tenants a team may hold; a creation that would
-    /// exceed it is refused. Unset means unlimited. It applies to the team scope: the platform sets the
-    /// ceiling and a team can only lower it.
+    /// exceed it is refused. Unset means unlimited. It applies to the team scope: the platform sets the ceiling and a
+    /// team can only lower it.
     /// </summary>
     // See ADR-1010 (unset means unlimited).
     public const string MaxTenants = "max_tenants";
@@ -1239,16 +1239,16 @@ public static class OpenIdSettingNames
     public const string TenantCreationCells = "tenant_creation_cells";
 
     /// <summary>
-    /// Contains the name of the <c>max_teams</c> setting: the most teams that may sit beneath a team, at every level;
-    /// a creation that would exceed it is refused. Unset means unlimited. It is a limit on the team scope: the
+    /// Contains the name of the <c>max_teams</c> setting: the most teams that may sit beneath a team, at every level; a
+    /// creation that would exceed it is refused. Unset means unlimited. It is a limit on the team scope: the
     /// administrators above the team set it, and a team can only lower it for the teams beneath it.
     /// </summary>
     // See ADR-1426.
     public const string MaxTeams = "max_teams";
 
     /// <summary>
-    /// Contains the name of the <c>max_team_depth</c> setting: the deepest level a team is created at, a top-level
-    /// team being at level 1. It applies to the platform scope. Unset means the deepest level a team tree allows.
+    /// Contains the name of the <c>max_team_depth</c> setting: the deepest level a team is created at, a top-level team
+    /// being at level 1. It applies to the platform scope. Unset means the deepest level a team tree allows.
     /// </summary>
     // See ADR-1426.
     public const string MaxTeamDepth = "max_team_depth";
@@ -1277,8 +1277,8 @@ public static class OpenIdSettingNames
         "client_authentication_failed_attempts_window";
 
     /// <summary>
-    /// Contains the name of the <c>audit_userinfo_access</c> setting: whether each response of the UserInfo endpoint
-    /// is audited as a <c>userinfo.accessed</c> event that names the subject, the client and the claims disclosed.
+    /// Contains the name of the <c>audit_userinfo_access</c> setting: whether each response of the UserInfo endpoint is
+    /// audited as a <c>userinfo.accessed</c> event that names the subject, the client and the claims disclosed.
     /// </summary>
     public const string AuditUserInfoAccess = "audit_userinfo_access";
 }

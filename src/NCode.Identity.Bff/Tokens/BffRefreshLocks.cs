@@ -6,9 +6,9 @@ namespace NCode.Identity.Bff.Tokens;
 /// <summary>
 /// Reference-counted locks, one per purpose and key, that serialize the token work on one key inside one replica.
 /// </summary>
-// One registered table serves every token service, each in the key space its purpose names: the exchange service
-// holds its lock on a session while the user token service takes its own lock on the same session to refresh the
-// subject token, so the two must never share a key.
+// One registered table serves every token service, each in the key space its purpose names: the exchange service holds
+// its lock on a session while the user token service takes its own lock on the same session to refresh the subject
+// token, so the two must never share a key.
 internal sealed class BffRefreshLocks
 {
     /// <summary>

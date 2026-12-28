@@ -10,8 +10,8 @@ using NCode.Identity.AspNetCore.Options;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Provides the request-pipeline counterpart to <see cref="StrictTransportSecurityRegistration"/>: applies the
-/// HSTS middleware that sends the <c>Strict-Transport-Security</c> header.
+/// Provides the request-pipeline counterpart to <see cref="StrictTransportSecurityRegistration"/>: applies the HSTS
+/// middleware that sends the <c>Strict-Transport-Security</c> header.
 /// </summary>
 [PublicAPI]
 public static class StrictTransportSecurityApplicationBuilderExtensions
@@ -24,9 +24,9 @@ public static class StrictTransportSecurityApplicationBuilderExtensions
         /// <c>StrictTransportSecurity</c> configuration disables the header, so it is safe to leave wired.
         /// </summary>
         /// <remarks>
-        /// Call this right after <c>UseTrustedForwardedHeaders</c> and before HTTPS redirection, so a request that a trusted
-        /// proxy received over HTTPS counts as HTTPS. Requires <c>AddStrictTransportSecurity</c>, which also registers
-        /// the <c>LocalDevelopment</c> switch.
+        /// Call this right after <c>UseTrustedForwardedHeaders</c> and before HTTPS redirection, so a request that a
+        /// trusted proxy received over HTTPS counts as HTTPS. Requires <c>AddStrictTransportSecurity</c>, which also
+        /// registers the <c>LocalDevelopment</c> switch.
         /// </remarks>
         /// <returns>The same <see cref="IApplicationBuilder"/> instance for method chaining.</returns>
         public IApplicationBuilder UseStrictTransportSecurity()

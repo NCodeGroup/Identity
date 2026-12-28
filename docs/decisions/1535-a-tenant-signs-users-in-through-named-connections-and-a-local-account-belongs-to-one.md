@@ -11,10 +11,10 @@ enterprise IdP or a scheme the host registers. Each sign-in yields an identity t
 principal
 ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)), and
 a local account is an identity the server's own credential check verifies
-([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)). A tenant needs a
-record of the authorities it accepts, each with a name that clients and requests can use. It needs more than one
-namespace of local accounts, each behind a store of its choice, with user names and emails unique within a namespace.
-A client needs a list of the authorities it accepts, and the names in that list must be defined by something.
+([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)). A tenant
+needs a record of the authorities it accepts, each with a name that clients and requests can use. It needs more than one
+namespace of local accounts, each behind a store of its choice, with user names and emails unique within a namespace. A
+client needs a list of the authorities it accepts, and the names in that list must be defined by something.
 
 The forces:
 
@@ -53,10 +53,10 @@ the connections it accepts.**
 
 ### 1. A connection is a tenant-scoped resource
 
-The vocabulary (`IConnectionStrategy`, `IConnectionStrategyCatalog`, `IConnectionResolver`, `IConnectionDependentSource`,
-`ResolvedConnection`, `ConnectionSelection`, the name rules, the claim type and the default names) lives in
-`NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`. Its persistence contracts
-(`PersistedConnection`, `PersistedConnectionSettings`, `IConnectionStore`) live in
+The vocabulary (`IConnectionStrategy`, `IConnectionStrategyCatalog`, `IConnectionResolver`,
+`IConnectionDependentSource`, `ResolvedConnection`, `ConnectionSelection`, the name rules, the claim type and the
+default names) lives in `NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`. Its
+persistence contracts (`PersistedConnection`, `PersistedConnectionSettings`, `IConnectionStore`) live in
 `NCode.Identity.OpenId.Persistence.Abstractions` and their Entity Framework store in
 `NCode.Identity.OpenId.Persistence.EntityFramework.Core`. Its runtime (`DefaultConnectionStrategyCatalog`,
 `DefaultConnectionResolver` and the seed of the `local` connection) lives in `NCode.Identity.OpenId.Core`, and its
@@ -75,11 +75,11 @@ management API in `NCode.Identity.OpenId.Management`.
 
 A strategy is an `IConnectionStrategy` registered with `TryAddEnumerable`, one class per strategy, and indexed by
 `IConnectionStrategyCatalog`, which rejects a duplicate name, as the tenant environment types are
-([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)). A strategy has a
-`Name`, a `SignInMethod`, `ValidateOptions` and `ValidateOptionsChange`, which return an error description or
-`null`; the management API calls `ValidateOptionsChange` with an existing connection's current and proposed options, so
-the `store` of a `local` connection is fixed at create, because its accounts stay in that store. The sign-in method is an
-open vocabulary: `password` means the server verifies a password, so the interactive form serves the connection. No
+([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)). A strategy has a `Name`, a
+`SignInMethod`, `ValidateOptions` and `ValidateOptionsChange`, which return an error description or `null`; the
+management API calls `ValidateOptionsChange` with an existing connection's current and proposed options, so the `store`
+of a `local` connection is fixed at create, because its accounts stay in that store. The sign-in method is an open
+vocabulary: `password` means the server verifies a password, so the interactive form serves the connection. No
 host-scheme strategy ships; a host that delegates to its own ASP.NET Core authentication scheme registers a strategy
 whose options name that scheme, so every sign-in comes through a connection.
 
@@ -286,8 +286,8 @@ local-accounts section's records by connection id.
   [#64](https://github.com/NCodeGroup/Identity/issues/64): enterprise connections built on it.
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md):
   principals, identities, resolution and linking.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): local accounts and
-  `ILocalAccountStore`.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): local
+  accounts and `ILocalAccountStore`.
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md),
   [ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md),
   [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): setting merges, registered scopes and open

@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// Provides endpoint metadata that the BFF's startup check evaluates once the host has started, so a package that
-/// marks endpoints can refuse to start when its own registration is missing.
+/// Provides endpoint metadata that the BFF's startup check evaluates once the host has started, so a package that marks
+/// endpoints can refuse to start when its own registration is missing.
 /// </summary>
 [PublicAPI]
 public interface IBffEndpointStartupRequirement

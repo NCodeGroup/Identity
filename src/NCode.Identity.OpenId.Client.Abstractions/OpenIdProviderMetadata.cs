@@ -77,19 +77,22 @@ public sealed class OpenIdProviderMetadata
     public bool RequirePushedAuthorizationRequests { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the provider returns the <c>iss</c> parameter in authorization responses (RFC 9207).
+    /// Gets a value indicating whether the provider returns the <c>iss</c> parameter in authorization responses (RFC
+    /// 9207).
     /// </summary>
     [JsonPropertyName(OpenIdProtocol.MetadataNames.AuthorizationResponseIssParameterSupported)]
     public bool AuthorizationResponseIssParameterSupported { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the provider supports back-channel logout (OpenID Connect Back-Channel Logout 1.0).
+    /// Gets a value indicating whether the provider supports back-channel logout (OpenID Connect Back-Channel Logout
+    /// 1.0).
     /// </summary>
     [JsonPropertyName(OpenIdProtocol.MetadataNames.BackchannelLogoutSupported)]
     public bool BackchannelLogoutSupported { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the provider includes <c>sid</c> in logout tokens (OpenID Connect Back-Channel Logout 1.0).
+    /// Gets a value indicating whether the provider includes <c>sid</c> in logout tokens (OpenID Connect Back-Channel
+    /// Logout 1.0).
     /// </summary>
     [JsonPropertyName(OpenIdProtocol.MetadataNames.BackchannelLogoutSessionSupported)]
     public bool BackchannelLogoutSessionSupported { get; init; }
@@ -158,7 +161,8 @@ public sealed class OpenIdProviderMetadata
     public List<string>? DPoPSigningAlgValuesSupported { get; init; }
 
     /// <summary>
-    /// Gets the alternative endpoints a client using mutual TLS sends requests to, keyed by endpoint metadata name (RFC 8705 §5).
+    /// Gets the alternative endpoints a client using mutual TLS sends requests to, keyed by endpoint metadata name (RFC
+    /// 8705 §5).
     /// </summary>
     [JsonPropertyName(OpenIdProtocol.MetadataNames.MtlsEndpointAliases)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

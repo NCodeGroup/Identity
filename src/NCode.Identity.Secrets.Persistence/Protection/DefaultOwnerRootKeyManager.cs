@@ -605,8 +605,8 @@ internal sealed class DefaultOwnerRootKeyManager(
         return added;
     }
 
-    // Records that the key the owner already uses failed a probe, as a validation would, without hiding the failure that
-    // the caller reports. Returns the stored key when the failure made it unavailable.
+    // Records that the key the owner already uses failed a probe, as a validation would, without hiding the failure
+    // that the caller reports. Returns the stored key when the failure made it unavailable.
     private async ValueTask<OwnerRootKeyInfo?> RecordProbeFailureAsync(
         SecretOwner key,
         PersistedOwnerRootKey binding,

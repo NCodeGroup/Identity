@@ -23,21 +23,21 @@ namespace NCode.Identity.Server.DevelopmentEnvironment;
 
 /// <summary>
 /// A <strong>development-only</strong> seed handler that provisions the configured public (PKCE-only)
-/// single-page-application clients, the configured confidential BFF clients and a deterministic administrator user
-/// into the one tenant its options name, so a local host can exercise the interactive authorization-code + PKCE flow
-/// and every frontend surface end to end. It is idempotent and inert unless its inputs are configured.
+/// single-page-application clients, the configured confidential BFF clients and a deterministic administrator user into
+/// the one tenant its options name, so a local host can exercise the interactive authorization-code + PKCE flow and
+/// every frontend surface end to end. It is idempotent and inert unless its inputs are configured.
 /// </summary>
 /// <remarks>
-/// A seeded client's settings come from configuration, so the document is checked before it is stored: its settings
-/// are validated against the registered setting domains and against the client coherence rules of the tenant it is
-/// seeded into, and a failure stops the seeding with an error naming the client, rather than storing a client that
-/// fails every request that loads it. A BFF client's key set is imported under the client-key policy a dynamically
-/// registered <c>jwks</c> follows, and a key set the policy refuses stops the seeding the same way. A BFF client is
-/// owned by its configuration, which the AppHost writes from the key files it owns: a stored BFF client whose settings
-/// and keys match its configuration is left as it is, and one that differs is removed, with its grants, codes and
-/// tokens, and stored again from the configuration. A BFF client entry that names a client id but lacks its key set or
-/// its redirect URIs is skipped with a warning that names the missing configuration keys. The administrator's password
-/// must meet the tenant's password policy, and a refused one stops the seeding with an error naming the administrator.
+/// A seeded client's settings come from configuration, so the document is checked before it is stored: its settings are
+/// validated against the registered setting domains and against the client coherence rules of the tenant it is seeded
+/// into, and a failure stops the seeding with an error naming the client, rather than storing a client that fails every
+/// request that loads it. A BFF client's key set is imported under the client-key policy a dynamically registered
+/// <c>jwks</c> follows, and a key set the policy refuses stops the seeding the same way. A BFF client is owned by its
+/// configuration, which the AppHost writes from the key files it owns: a stored BFF client whose settings and keys
+/// match its configuration is left as it is, and one that differs is removed, with its grants, codes and tokens, and
+/// stored again from the configuration. A BFF client entry that names a client id but lacks its key set or its redirect
+/// URIs is skipped with a warning that names the missing configuration keys. The administrator's password must meet the
+/// tenant's password policy, and a refused one stops the seeding with an error naming the administrator.
 /// </remarks>
 // See ADR-1140 and ADR-1206.
 internal sealed class DeveloperInteractiveSeedHandler(
@@ -118,8 +118,8 @@ internal sealed class DeveloperInteractiveSeedHandler(
             return;
         }
 
-        // A BFF client is confidential: it authenticates with a signed assertion, pushes its authorization requests
-        // and holds sender-constrained tokens.
+        // A BFF client is confidential: it authenticates with a signed assertion, pushes its authorization requests and
+        // holds sender-constrained tokens.
         var settingValues = new Dictionary<string, object>
         {
             [OpenIdSettingNames.RedirectUris] = bffClient.RedirectUris,
@@ -179,8 +179,8 @@ internal sealed class DeveloperInteractiveSeedHandler(
                 return;
             }
 
-            // The removal also removes the client's grants, codes and tokens, none of which a changed key or
-            // redirect URI can keep using.
+            // The removal also removes the client's grants, codes and tokens, none of which a changed key or redirect
+            // URI can keep using.
             await store.RemoveAsync(clientId, cancellationToken);
             Logger.DeveloperBffClientReplaced(clientId);
         }
@@ -214,8 +214,8 @@ internal sealed class DeveloperInteractiveSeedHandler(
         JsonElement.DeepEquals(stored.Settings.Value, configured.Settings.Value)
         && KeysMatch(stored.Secrets.Value, configured.Secrets.Value);
 
-    // The keys are compared as an unordered set by what makes a key usable. The secret identifier, which the
-    // importer generates per import, and the timestamps are not part of the comparison.
+    // The keys are compared as an unordered set by what makes a key usable. The secret identifier, which the importer
+    // generates per import, and the timestamps are not part of the comparison.
     private static bool KeysMatch(
         IReadOnlyCollection<PersistedSecret> stored,
         IReadOnlyCollection<PersistedSecret> configured

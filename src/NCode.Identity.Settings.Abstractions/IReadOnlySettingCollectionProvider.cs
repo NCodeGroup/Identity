@@ -7,8 +7,8 @@ using NCode.LiveCollections;
 namespace NCode.Identity.Settings;
 
 /// <summary>
-/// Provides the composition root (i.e. top-level collection) of readonly <see cref="Setting"/> instances by
-/// aggregating multiple data sources and providing change notifications.
+/// Provides the composition root (i.e. top-level collection) of readonly <see cref="Setting"/> instances by aggregating
+/// multiple data sources and providing change notifications.
 /// </summary>
 [PublicAPI]
 public interface IReadOnlySettingCollectionProvider

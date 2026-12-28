@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using System.Globalization;
@@ -10,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Coordination;
@@ -25,12 +25,14 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
+using NCode.LiveCollections;
 using Xunit;
-using RateLimitingEventIds = NCode.Identity.RateLimiting.Logging.EventIds;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
 
-public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
+// The tenant rate limiter judges through the request rate limiter AddRateLimitingServices() registers, over the
+// descriptors and tenant limits of the test's own, as a node of a deployment does.
+public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
 
@@ -46,7 +48,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     // The one-day window that contains Now starts at midnight UTC.
     private static DateTimeOffset DayStart { get; } = new(2026, 10, 19, 0, 0, 0, TimeSpan.Zero);
 
-    private Mock<IRateLimitDescriptorCatalog> MockCatalog { get; }
+    private List<RateLimitDescriptor> Descriptors { get; } = [];
 
     private Mock<ICounterService> MockCounterService { get; }
 
@@ -71,7 +73,14 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     // One collector holds both loggers' entries, in the order they were logged.
     private FakeLogCollector LogCollector { get; } = new();
 
-    private DefaultTenantRateLimiter Limiter { get; }
+    private DefaultTenantRateLimiter? BuiltLimiter { get; set; }
+
+    // Each limiter's service provider, disposed with the test.
+    private List<ServiceProvider> LimiterServices { get; } = [];
+
+    // The limiter is built once the test has declared its descriptors, since the catalog reads them when it is built.
+    private DefaultTenantRateLimiter Limiter =>
+        BuiltLimiter ??= CreateLimiter(MockCounterService.Object);
 
     private ServiceProvider MetricsProvider { get; }
 
@@ -95,7 +104,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     private List<(int EventId, LogLevel Level)> LogEntries =>
         LogCollector.GetSnapshot().Select(record => (record.Id.Id, record.Level)).ToList();
 
-    public DefaultRequestRateLimiterTests()
+    public DefaultTenantRateLimiterTests()
     {
         // The meter factory scopes the meter to this test, so the collector sees only this limiter's measurements.
         MetricsProvider = new ServiceCollection().AddMetrics().BuildServiceProvider();
@@ -106,14 +115,12 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
             AuthenticationMetrics.RateLimitingRequestsName
         );
 
-        MockCatalog = CreateStrictMock<IRateLimitDescriptorCatalog>();
         MockCounterService = CreateStrictMock<ICounterService>();
         CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
         SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
         Metrics = new AuthenticationMetrics(meterFactory);
         MockContext = CreateStrictMock<OpenIdContext>();
         MockTenantSettings = CreateStrictMock<IReadOnlySettingCollection>();
-        Limiter = CreateLimiter(MockCounterService.Object);
 
         // Every judgement reads the request's HTTP context for its rate-limit state and its endpoint.
         MockContext.Setup(x => x.Http).Returns(HttpContext).Verifiable();
@@ -133,6 +140,9 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        foreach (var limiterServices in LimiterServices)
+            await limiterServices.DisposeAsync();
+
         await CoordinationServices.DisposeAsync();
         await MetricsProvider.DisposeAsync();
     }
@@ -154,14 +164,8 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         MockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
     }
 
-    private void SetupStage(params RateLimitDescriptor[] descriptors)
-    {
-        ImmutableArray<RateLimitDescriptor> stage = [.. descriptors];
-        MockCatalog
-            .Setup(x => x.GetStage(OpenIdRateLimitSurfaces.OpenId, Stage))
-            .Returns(stage)
-            .Verifiable();
-    }
+    private void SetupStage(params RateLimitDescriptor[] descriptors) =>
+        Descriptors.AddRange(descriptors);
 
     private static void SetupLimit(
         Mock<IReadOnlySettingCollection> mockSettings,
@@ -179,16 +183,21 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
             .Returns(OpenIdConstants.TenantEnvironmentTypes.Production)
             .Verifiable();
 
-    // The tenant rate limiter judges through a request rate limiter of its own, as a node of a deployment does.
+    // Each tenant rate limiter judges through a request rate limiter of its own, as a node of a deployment does.
     private DefaultTenantRateLimiter CreateLimiter(ICounterService counterService)
     {
-        var rateLimiterLogger = new FakeLogger<DefaultRequestRateLimiter>(LogCollector);
-        var rateLimiter = new DefaultRequestRateLimiter(
-            MockCatalog.Object,
-            counterService,
-            TimeProvider,
-            rateLimiterLogger
-        );
+        var dataSource = new StaticDataSource<RateLimitDescriptor>(Descriptors);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<TimeProvider>(TimeProvider);
+        serviceCollection.AddSingleton(counterService);
+        serviceCollection.AddLogging();
+        serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(dataSource);
+        serviceCollection.AddRateLimitingServices();
+        var options = new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true };
+        var serviceProvider = serviceCollection.BuildServiceProvider(options);
+        LimiterServices.Add(serviceProvider);
+
+        var rateLimiter = serviceProvider.GetRequiredService<IRequestRateLimiter>();
         var tenantCatalog = new DictionaryTenantRateLimitCatalog(TenantRateLimits);
         var logger = new FakeLogger<DefaultTenantRateLimiter>(LogCollector);
         return new DefaultTenantRateLimiter(rateLimiter, tenantCatalog, Keyspaces, Metrics, logger);
@@ -320,24 +329,6 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         return CoordinationKeys.Create(keyspace, "rate-limit", partition, value, ticks);
     }
 
-    private List<string> SetupManyLimits(int count)
-    {
-        var descriptors = Enumerable
-            .Range(0, count)
-            .Select(i => CreateDescriptor($"limit{i:D2}", order: i))
-            .ToArray();
-        SetupStage(descriptors);
-        SetupTenant();
-        foreach (var descriptor in descriptors)
-        {
-            SetupLimit(MockTenantSettings, GetLimitKey(descriptor.Name), 10);
-            SetupPrevious(descriptor.Name, 0);
-        }
-
-        SetupEnvironmentType(MockTenantSettings);
-        return [.. descriptors.Select(descriptor => descriptor.Name)];
-    }
-
     private RateLimitDescriptor SetupLimitedStage()
     {
         var descriptor = CreateDescriptor("limited", usageMeter: "limited_meter");
@@ -426,7 +417,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task AcquireAsync_WhenTheEstimateIsWithinTheLimit_AdmitsInOneBatch()
+    public async Task AcquireAsync_WhenALimitAdmits_AddsItsUsageMeterAndCountsTheJudgement()
     {
         var descriptor = CreateDescriptor("within", usageMeter: "within_meter");
         SetupStage(descriptor);
@@ -453,7 +444,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task AcquireAsync_WhenThePreviousWindowPushesTheEstimateOverTheLimit_RejectsUntilTheEstimateAdmitsAnother()
+    public async Task AcquireAsync_WhenALimitRejects_MarksTheRequestRefusedAndLogsTheRefusal()
     {
         var descriptor = CreateDescriptor("crowded", usageMeter: "crowded_meter");
         SetupStage(descriptor);
@@ -480,101 +471,8 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         Assert.Equal([(EventIds.RateLimitExceeded, LogLevel.Information)], LogEntries);
     }
 
-    [Theory]
-    [InlineData(16, new[] { 16 })]
-    [InlineData(17, new[] { 16, 1 })]
-    [InlineData(32, new[] { 16, 16 })]
-    public async Task AcquireAsync_WhenTheLimitsExceedOneBatch_IncrementsThemInBatchesOfAtMostTheMaximum(
-        int limitCount,
-        int[] batchSizes
-    )
-    {
-        var names = SetupManyLimits(limitCount);
-        var offset = 0;
-        foreach (var size in batchSizes)
-        {
-            var batch = names
-                .Skip(offset)
-                .Take(size)
-                .Select(name => CreateSlidingIncrement(name, bound: 10))
-                .ToList();
-            SetupIncrements(batch, null, Enumerable.Repeat(1L, size).ToArray());
-            offset += size;
-        }
-
-        var decision = await Limiter.AcquireAsync(
-            Stage,
-            MockContext.Object,
-            null,
-            CancellationToken.None
-        );
-
-        Assert.False(decision.IsRejected);
-        Assert.Equal(limitCount, Judgements.Count);
-        Assert.All(
-            Judgements,
-            judgement => Assert.Equal(RateLimitResults.Admitted, judgement.Result)
-        );
-    }
-
     [Fact]
-    public async Task AcquireAsync_WhenALimitInTheFirstBatchRejects_DoesNotIncrementTheLaterBatches()
-    {
-        var names = SetupManyLimits(32);
-        var batch = names.Take(16).Select(name => CreateSlidingIncrement(name, bound: 10)).ToList();
-        SetupIncrements(batch, 3, [1L, 1L, 1L, 11L]);
-
-        var decision = await Limiter.AcquireAsync(
-            Stage,
-            MockContext.Object,
-            null,
-            CancellationToken.None
-        );
-
-        Assert.True(decision.IsRejected);
-        Assert.Equal(
-            [
-                (names[0], RateLimitResults.Admitted),
-                (names[1], RateLimitResults.Admitted),
-                (names[2], RateLimitResults.Admitted),
-                (names[3], RateLimitResults.Rejected),
-            ],
-            Judgements
-        );
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenAnEarlierLimitRejects_StopsTheBatchThere()
-    {
-        var first = CreateDescriptor("first", order: 100, usageMeter: "first_meter");
-        var second = CreateDescriptor("second", order: 200, usageMeter: "second_meter");
-        SetupStage(first, second);
-        SetupTenant();
-        SetupLimit(MockTenantSettings, GetLimitKey(first.Name), 10);
-        SetupLimit(MockTenantSettings, GetLimitKey(second.Name), 20);
-        SetupEnvironmentType(MockTenantSettings);
-        SetupPrevious("first", 0);
-        SetupPrevious("second", 0);
-        var firstIncrement = CreateSlidingIncrement("first", bound: 10);
-        var secondIncrement = CreateSlidingIncrement("second", bound: 20);
-        SetupIncrements([firstIncrement, secondIncrement], 0, 11);
-
-        var decision = await Limiter.AcquireAsync(
-            Stage,
-            MockContext.Object,
-            null,
-            CancellationToken.None
-        );
-
-        var state = RateLimitRequestState.Get(HttpContext);
-        Assert.True(decision.IsRejected);
-        Assert.True(state.IsRefused);
-        Assert.Empty(state.UsageMeters);
-        Assert.Equal([("first", RateLimitResults.Rejected)], Judgements);
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenTheSelectorReturnsNull_SkipsTheDescriptor()
+    public async Task AcquireAsync_WhenTheSelectorReturnsNull_DoesNotAddItsUsageMeter()
     {
         var skipped = CreateDescriptor(
             "skipped",
@@ -689,7 +587,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task AcquireAsync_WhenAFixedWindowIsPastItsLimitAndOverage_RejectsUntilTheWindowEnds()
+    public async Task AcquireAsync_WhenAFixedWindowIsPastItsLimitAndOverage_MarksTheRequestRefused()
     {
         var descriptor = CreateFixedDescriptor("daily");
         SetupStage(descriptor);
@@ -717,7 +615,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task AcquireAsync_WhenTheStoreThrows_AdmitsEveryLimitUncountedAndLogsAWarning()
+    public async Task AcquireAsync_WhenTheStoreThrows_AddsTheUsageMeterAndCountsTheUncountedJudgement()
     {
         SetupLimitedStage();
         MockCounterService
@@ -737,223 +635,67 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         Assert.False(state.IsRefused);
         Assert.Equal(["limited_meter"], state.UsageMeters);
         Assert.Equal([("limited", RateLimitResults.StoreUnavailable)], Judgements);
-        Assert.Equal(
-            [(RateLimitingEventIds.RateLimitStoreUnavailable, LogLevel.Warning)],
-            LogEntries
-        );
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenTheStoreThrewWithinTheRetryInterval_AdmitsWithoutCallingIt()
-    {
-        SetupLimitedStage();
-        MockCounterService
-            .Setup(x => x.ReadAsync(It.IsAny<CoordinationKey>(), null, CancellationToken.None))
-            .ThrowsAsync(new InvalidOperationException("The store is unavailable."))
-            .Verifiable(Times.Once);
-
-        await Limiter.AcquireAsync(Stage, MockContext.Object, null, CancellationToken.None);
-        var decision = await Limiter.AcquireAsync(
-            Stage,
-            MockContext.Object,
-            null,
-            CancellationToken.None
-        );
-
-        var state = RateLimitRequestState.Get(HttpContext);
-        Assert.False(decision.IsRejected);
-        Assert.False(state.IsRefused);
-        Assert.Equal(["limited_meter"], state.UsageMeters);
-        Assert.Equal(
-            [
-                ("limited", RateLimitResults.StoreUnavailable),
-                ("limited", RateLimitResults.StoreUnavailable),
-            ],
-            Judgements
-        );
-        Assert.Equal(
-            [(RateLimitingEventIds.RateLimitStoreUnavailable, LogLevel.Warning)],
-            LogEntries
-        );
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenTheStoreAnswersAfterTheRetryInterval_EnforcesAndLogsTheRecovery()
-    {
-        SetupLimitedStage();
-        // The first call fails 50 seconds after Now; the retry interval then ends fifteen seconds into the next window.
-        TimeProvider.Advance(TimeSpan.FromSeconds(50));
-        var nextWindowStart = WindowStart.AddMinutes(1);
-        var previousKey = CreateKey("limited", PartitionValue, WindowStart);
-        var reads = 0;
-        MockCounterService
-            .Setup(x => x.ReadAsync(previousKey, null, CancellationToken.None))
-            .Returns(() =>
-            {
-                reads++;
-                return reads == 1
-                    ? ValueTask.FromException<long>(
-                        new InvalidOperationException("The store is unavailable.")
-                    )
-                    : ValueTask.FromResult(0L);
-            })
-            .Verifiable(Times.Exactly(2));
-        var increment = CreateSlidingIncrement("limited", 1, nextWindowStart);
-        SetupIncrements([increment], 0, 2);
-
-        await Limiter.AcquireAsync(Stage, MockContext.Object, null, CancellationToken.None);
-        TimeProvider.Advance(DefaultRequestRateLimiter.StoreRetryInterval);
-        var decision = await Limiter.AcquireAsync(
-            Stage,
-            MockContext.Object,
-            null,
-            CancellationToken.None
-        );
-
-        var state = RateLimitRequestState.Get(HttpContext);
-        Assert.True(decision.IsRejected);
-        Assert.True(state.IsRefused);
-        Assert.Equal(["limited_meter"], state.UsageMeters);
-        Assert.Equal(
-            [
-                ("limited", RateLimitResults.StoreUnavailable),
-                ("limited", RateLimitResults.Rejected),
-            ],
-            Judgements
-        );
-        Assert.Equal(
-            [
-                (RateLimitingEventIds.RateLimitStoreUnavailable, LogLevel.Warning),
-                (RateLimitingEventIds.RateLimitStoreRecovered, LogLevel.Information),
-                (EventIds.RateLimitExceeded, LogLevel.Information),
-            ],
-            LogEntries
-        );
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenTheStoreDoesNotAnswerInTime_Admits()
-    {
-        SetupLimitedStage();
-        var unanswered = new TaskCompletionSource<long>(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
-        var pendingRead = new ValueTask<long>(unanswered.Task);
-        MockCounterService
-            .Setup(x => x.ReadAsync(It.IsAny<CoordinationKey>(), null, CancellationToken.None))
-            .Returns(pendingRead)
-            .Verifiable();
-
-        var pending = Limiter.AcquireAsync(Stage, MockContext.Object, null, CancellationToken.None);
-        TimeProvider.Advance(DefaultRequestRateLimiter.StoreTimeout - TimeSpan.FromTicks(1));
-        Assert.False(pending.IsCompleted);
-        TimeProvider.Advance(TimeSpan.FromTicks(1));
-        var decision = await pending.AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-
-        // The abandoned call's eventual failure is observed rather than left unobserved.
-        unanswered.SetException(new TimeoutException("The store timed out."));
-
-        var state = RateLimitRequestState.Get(HttpContext);
-        Assert.False(decision.IsRejected);
-        Assert.Equal(["limited_meter"], state.UsageMeters);
-        Assert.Equal([("limited", RateLimitResults.StoreUnavailable)], Judgements);
-        Assert.Equal(
-            [(RateLimitingEventIds.RateLimitStoreUnavailable, LogLevel.Warning)],
-            LogEntries
-        );
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenTheStoreCallIsCancelled_Throws()
-    {
-        using var cancellationSource = new CancellationTokenSource();
-        await cancellationSource.CancelAsync();
-        SetupLimitedStage();
-        MockCounterService
-            .Setup(x => x.ReadAsync(It.IsAny<CoordinationKey>(), null, cancellationSource.Token))
-            .ThrowsAsync(new OperationCanceledException(cancellationSource.Token))
-            .Verifiable();
-
-        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await Limiter.AcquireAsync(Stage, MockContext.Object, null, cancellationSource.Token)
-        );
-
-        // A cancelled call is not a store failure: it opens no breaker and judges nothing.
-        Assert.Empty(Judgements);
         Assert.Empty(LogEntries);
     }
 
-    #endregion
-
-    #region Shared Store Tests
-
     [Fact]
-    public async Task AcquireAsync_WhenRequestsAreSpreadAcrossNodes_EnforcesOneSlidingLimit()
+    public async Task AcquireAsync_WhenNoTenantLimitIsRegistered_JudgesTheDescriptorDefaultLimit()
     {
-        SetupLimitedStage();
-        var nodeOne = CreateLimiter(SharedCounterService);
-        var nodeTwo = CreateLimiter(SharedCounterService);
+        var descriptor = new RateLimitDescriptor
+        {
+            Name = "defaulted",
+            Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+            Stage = Stage,
+            Window = TimeSpan.FromMinutes(1),
+            IsSliding = true,
+            DefaultLimit = 1,
+            PartitionValueSelector = static _ => PartitionValue,
+        };
+        SetupStage(descriptor);
+        SetupTenant();
+        SetupEnvironmentType(MockTenantSettings);
+        var limiter = CreateLimiter(SharedCounterService);
 
         var context = MockContext.Object;
-        var first = await nodeOne.AcquireAsync(Stage, context, null, CancellationToken.None);
-        var second = await nodeTwo.AcquireAsync(Stage, context, null, CancellationToken.None);
+        var first = await limiter.AcquireAsync(Stage, context, null, CancellationToken.None);
+        var second = await limiter.AcquireAsync(Stage, context, null, CancellationToken.None);
 
         Assert.False(first.IsRejected);
         Assert.True(second.IsRejected);
         Assert.Equal(
-            [("limited", RateLimitResults.Admitted), ("limited", RateLimitResults.Rejected)],
+            [("defaulted", RateLimitResults.Admitted), ("defaulted", RateLimitResults.Rejected)],
             Judgements
         );
     }
 
     [Fact]
-    public async Task AcquireAsync_WhenTheNextWindowBegins_WeighsThePreviousWindowCountedOnAnotherNode()
+    public async Task AcquireAsync_WhenNoTenantLimitIsRegisteredAndNoDefaultLimit_AdmitsWithoutTheStore()
     {
-        var descriptor = CreateDescriptor("sliding");
+        var descriptor = new RateLimitDescriptor
+        {
+            Name = "unregistered",
+            Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+            Stage = Stage,
+            Window = TimeSpan.FromMinutes(1),
+            IsSliding = true,
+            PartitionValueSelector = static _ => PartitionValue,
+        };
         SetupStage(descriptor);
-        SetupTenant();
-        SetupLimit(MockTenantSettings, GetLimitKey(descriptor.Name), 2);
-        SetupEnvironmentType(MockTenantSettings);
-        var nodeOne = CreateLimiter(SharedCounterService);
-        var nodeTwo = CreateLimiter(SharedCounterService);
 
-        var context = MockContext.Object;
-        await nodeOne.AcquireAsync(Stage, context, null, CancellationToken.None);
-        await nodeOne.AcquireAsync(Stage, context, null, CancellationToken.None);
-        var interval = TimeSpan.FromMinutes(1);
-        TimeProvider.Advance(interval);
-        var decision = await nodeTwo.AcquireAsync(Stage, context, null, CancellationToken.None);
+        // The counter service has no setup: a stage with no allowance never calls the store.
+        SetupTenant(readsTenantId: false);
 
-        Assert.True(decision.IsRejected);
-    }
-
-    [Fact]
-    public async Task AcquireAsync_WhenADailyQuotaIsSpreadAcrossNodes_CountsItsLimitAndOverageOnce()
-    {
-        var descriptor = CreateFixedDescriptor("daily");
-        SetupStage(descriptor);
-        SetupTenant();
-        SetupLimit(MockTenantSettings, GetLimitKey(descriptor.Name), 1);
-        var overageKey = GetOverageKey("daily");
-        SetupLimit(MockTenantSettings, overageKey, 1);
-        SetupEnvironmentType(MockTenantSettings);
-        var nodeOne = CreateLimiter(SharedCounterService);
-        var nodeTwo = CreateLimiter(SharedCounterService);
-
-        var context = MockContext.Object;
-        await nodeOne.AcquireAsync(Stage, context, null, CancellationToken.None);
-        await nodeTwo.AcquireAsync(Stage, context, null, CancellationToken.None);
-        var third = await nodeOne.AcquireAsync(Stage, context, null, CancellationToken.None);
-
-        Assert.True(third.IsRejected);
-        Assert.Equal(
-            [
-                ("daily", RateLimitResults.Admitted),
-                ("daily", RateLimitResults.Overage),
-                ("daily", RateLimitResults.Rejected),
-            ],
-            Judgements
+        var decision = await Limiter.AcquireAsync(
+            Stage,
+            MockContext.Object,
+            null,
+            CancellationToken.None
         );
+
+        var state = RateLimitRequestState.Get(HttpContext);
+        Assert.False(decision.IsRejected);
+        Assert.Empty(state.UsageMeters);
+        Assert.Empty(Judgements);
     }
 
     #endregion
@@ -964,5 +706,12 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     {
         public bool TryGet(string name, [NotNullWhen(true)] out TenantRateLimit? tenantRateLimit) =>
             tenantRateLimits.TryGetValue(name, out tenantRateLimit);
+    }
+
+    private sealed class StaticDataSource<T>(IEnumerable<T> items) : ICollectionDataSource<T>
+    {
+        public IEnumerable<T> Collection { get; } = items;
+
+        public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
     }
 }

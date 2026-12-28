@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Primitives;
-using NCode.Identity.RateLimiting;
 using NCode.LiveCollections;
 using Xunit;
 
-namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
+namespace NCode.Identity.RateLimiting.Tests;
 
 public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
 {
@@ -72,8 +71,10 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
         var first = catalog.GetStage(Surface, Stage);
         var second = catalog.GetStage("other_surface", Stage);
 
-        Assert.Same(descriptor, Assert.Single(first));
-        Assert.Same(descriptor, Assert.Single(second));
+        var firstDescriptor = Assert.Single(first);
+        var secondDescriptor = Assert.Single(second);
+        Assert.Same(descriptor, firstDescriptor);
+        Assert.Same(descriptor, secondDescriptor);
     }
 
     [Fact]
@@ -95,9 +96,10 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
     public void Constructor_WhenTwoDescriptorsShareAName_Throws()
     {
         var first = CreateDescriptor("shared");
+        var second = CreateDescriptor("shared", order: 1);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([first], [CreateDescriptor("shared", order: 1)])
+            CreateCatalog([first], [second])
         );
 
         Assert.Contains("'shared'", exception.Message);

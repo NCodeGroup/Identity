@@ -90,18 +90,31 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
     #region TryGet Tests
 
     [Fact]
-    public void TryGet_ReturnsTheTenantLimitOfTheDescriptor()
+    public void TryGet_WhenTheNameIsRegistered_ReturnsTheTenantLimit()
     {
         var tenantRateLimit = CreateTenantRateLimit("limited");
         RegisterSetting(tenantRateLimit.LimitKey);
-        var catalog = CreateCatalog([CreateDescriptor("limited")], [tenantRateLimit]);
+        var descriptor = CreateDescriptor("limited");
+        var catalog = CreateCatalog([descriptor], [tenantRateLimit]);
 
         var found = catalog.TryGet("limited", out var actual);
-        var missing = catalog.TryGet("other", out _);
 
         Assert.True(found);
         Assert.Same(tenantRateLimit, actual);
-        Assert.False(missing);
+    }
+
+    [Fact]
+    public void TryGet_WhenTheNameIsUnknown_ReturnsFalse()
+    {
+        var tenantRateLimit = CreateTenantRateLimit("limited");
+        RegisterSetting(tenantRateLimit.LimitKey);
+        var descriptor = CreateDescriptor("limited");
+        var catalog = CreateCatalog([descriptor], [tenantRateLimit]);
+
+        var found = catalog.TryGet("other", out var actual);
+
+        Assert.False(found);
+        Assert.Null(actual);
     }
 
     #endregion
@@ -124,10 +137,12 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
     public void Constructor_WhenTwoTenantLimitsShareAName_Throws()
     {
         var first = CreateTenantRateLimit("shared");
+        var second = CreateTenantRateLimit("shared");
         RegisterSetting(first.LimitKey);
+        var descriptor = CreateDescriptor("shared");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([CreateDescriptor("shared")], [first], [CreateTenantRateLimit("shared")])
+            CreateCatalog([descriptor], [first], [second])
         );
 
         Assert.Contains("'shared'", exception.Message);
@@ -138,9 +153,10 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
     {
         var tenantRateLimit = CreateTenantRateLimit("unregistered");
         RegisterSetting(tenantRateLimit.LimitKey, isRegistered: false);
+        var descriptor = CreateDescriptor("unregistered");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([CreateDescriptor("unregistered")], [tenantRateLimit])
+            CreateCatalog([descriptor], [tenantRateLimit])
         );
 
         Assert.Contains("'unregistered'", exception.Message);
@@ -153,9 +169,10 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
         var tenantRateLimit = CreateTenantRateLimit("sliding", overageKey: overageKey);
         RegisterSetting(tenantRateLimit.LimitKey);
         RegisterSetting(overageKey);
+        var descriptor = CreateDescriptor("sliding", isSliding: true);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([CreateDescriptor("sliding", isSliding: true)], [tenantRateLimit])
+            CreateCatalog([descriptor], [tenantRateLimit])
         );
 
         Assert.Contains("'sliding'", exception.Message);
@@ -166,9 +183,10 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
     {
         var tenantRateLimit = CreateTenantRateLimit("meter", overageUsageMeter: "meter_overage");
         RegisterSetting(tenantRateLimit.LimitKey);
+        var descriptor = CreateDescriptor("meter");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([CreateDescriptor("meter")], [tenantRateLimit])
+            CreateCatalog([descriptor], [tenantRateLimit])
         );
 
         Assert.Contains("'meter'", exception.Message);
@@ -180,9 +198,10 @@ public sealed class DefaultTenantRateLimitCatalogTests : BaseTests
         var meter = new string('m', OpenIdMaxLengths.UsageMeter + 1);
         var tenantRateLimit = CreateTenantRateLimit("long", usageMeter: meter);
         RegisterSetting(tenantRateLimit.LimitKey);
+        var descriptor = CreateDescriptor("long");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([CreateDescriptor("long")], [tenantRateLimit])
+            CreateCatalog([descriptor], [tenantRateLimit])
         );
 
         Assert.Contains("'long'", exception.Message);

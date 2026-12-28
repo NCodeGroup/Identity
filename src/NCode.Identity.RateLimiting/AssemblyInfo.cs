@@ -3,5 +3,5 @@
 
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("NCode.Identity.OpenId.Core.Tests")]
+[assembly: InternalsVisibleTo("NCode.Identity.RateLimiting.Tests")]
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]

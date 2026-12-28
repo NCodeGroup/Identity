@@ -216,10 +216,13 @@ calls of any C# file, and a call it names in test code needs no fix.
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques): swap in a new `CancellationTokenSource` before
   cancelling the old one (`TeamSettingsReconciliationServiceTests`).
-- 👁 **Test the rate limiter with descriptors of the test's own.** `DefaultRequestRateLimiterTests` judges through
-  `DefaultTenantRateLimiter` over `DefaultRequestRateLimiter`, mocks `IRateLimitDescriptorCatalog` and declares sliding
-  and fixed descriptors with tenant limits of its own, so the built-in table is tested only in
-  `DefaultRateLimitDescriptorDataSourceTests` and `DefaultTenantRateLimitDataSourceTests`; match the batch with
+- 👁 **Test the rate limiter with descriptors of the test's own.** `DefaultRequestRateLimiterTests`, in
+  `NCode.Identity.RateLimiting.Tests`, judges through `DefaultRequestRateLimiter` with a mocked
+  `IRateLimitDescriptorCatalog` and a recording `RateLimitScope` of its own that gives each descriptor its allowance.
+  `DefaultTenantRateLimiterTests`, in `NCode.Identity.OpenId.Core.Tests`, judges through `DefaultTenantRateLimiter` over
+  the request rate limiter that `AddRateLimitingServices()` registers, with sliding and fixed descriptors and tenant
+  limits of its own. The built-in table is tested only in `DefaultRateLimitDescriptorDataSourceTests` and
+  `DefaultTenantRateLimitDataSourceTests`; match the batch with
   `It.Is<IReadOnlyList<CounterIncrement>>(actual => IsSameBatch(actual, expected))`.
 - 👁 **Prove a shared retrieval with a gated stub handler.** The handler awaits a `TaskCompletionSource`: start two
   calls, release the gate, and assert one request; cancel the first caller and dispose the input it passed to prove that

@@ -58,7 +58,8 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         bool isSliding
     )
     {
-        Assert.Equal(OpenIdRateLimitSurfaces.OpenId, Assert.Single(actual.Surfaces));
+        var surface = Assert.Single(actual.Surfaces);
+        Assert.Equal(OpenIdRateLimitSurfaces.OpenId, surface);
         Assert.Equal(stage, actual.Stage);
         Assert.Equal(order, actual.Order);
         Assert.Equal(window, actual.Window);
@@ -120,9 +121,13 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
             window: TimeSpan.FromDays(1),
             isSliding: false
         );
-        Assert.Equal(string.Empty, descriptors[1].PartitionValueSelector(CreateContext()));
-        Assert.Equal(string.Empty, descriptors[2].PartitionValueSelector(CreateContext()));
-        Assert.Equal(string.Empty, descriptors[4].PartitionValueSelector(CreateContext()));
+        var context = CreateContext();
+        var tenantPartition = descriptors[1].PartitionValueSelector(context);
+        var dailyRequestsPartition = descriptors[2].PartitionValueSelector(context);
+        var dailyTokenRequestsPartition = descriptors[4].PartitionValueSelector(context);
+        Assert.Equal(string.Empty, tenantPartition);
+        Assert.Equal(string.Empty, dailyRequestsPartition);
+        Assert.Equal(string.Empty, dailyTokenRequestsPartition);
     }
 
     [Fact]

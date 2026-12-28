@@ -22,8 +22,8 @@ Forces:
   attributes; its **name** has to carry the frontend.
 - The ways to tell frontends apart differ by deployment (a host, a path prefix, and others that a host may add), so the
   rules are an open vocabulary ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
-- The callback, back-channel logout receiver and `/bff/jwks` are reached by the OP or a browser, so a frontend has to
-  be selectable by the URLs the OP is told, not only by routing.
+- The callback, back-channel logout receiver and `/bff/jwks` are reached by the OP or a browser, so a frontend has to be
+  selectable by the URLs the OP is told, not only by routing.
 - A request that matches two frontends, or none, must not reach a session or registration.
 - A frontend owns endpoints, a cache of client-credential tokens and derived values, so a change has to reach all of
   them at once, and a serving host cannot refuse to start, so an invalid change must not replace a working set.
@@ -61,8 +61,8 @@ effect only when the whole set is valid.**
    - **Overlap refuses the set**: two frontends of one rule whose values can match one request fail validation. A
      runtime ambiguity throws `InvalidOperationException` (`500`).
 4. **The host rule.** A value is a DNS name or an IPv4 address with an optional port; without a port it matches any
-   port. A value that names the default port of the `PublicOrigin`'s scheme is refused, because a browser's Host
-   header never carries it. The host of the frontend's `PublicOrigin` has to be one of its values, so the callback and
+   port. A value that names the default port of the `PublicOrigin`'s scheme is refused, because a browser's Host header
+   never carries it. The host of the frontend's `PublicOrigin` has to be one of its values, so the callback and
    back-channel URIs that the OP is told select the frontend.
 5. **The path rule.** The values are local path prefixes, compared at segment boundaries and ignoring case as routing
    does. They have to cover the frontend's `PathPrefix` and every one of its remote-API paths, so its endpoints select
@@ -92,14 +92,14 @@ effect only when the whole set is valid.**
 8. **Distinct callbacks.** Each frontend's callback, `PublicOrigin + PathPrefix + "/callback"`, is unique across the
    deployment, so the OP can tell the clients apart.
 9. **Security headers and keys.** `UseBffSecurityHeaders()` writes the selected frontend's headers
-   ([ADR-1382](1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)),
-   and the strict defaults of `BffSecurityHeadersOptions` for a request that selects no frontend. `/bff/jwks` publishes
-   the keys of the request's frontend.
+   ([ADR-1382](1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)), and
+   the strict defaults of `BffSecurityHeadersOptions` for a request that selects no frontend. `/bff/jwks` publishes the
+   keys of the request's frontend.
 10. **The set follows the configuration.** `BffFrontendCatalog` holds one immutable `BffFrontendSet` (the validated
     `BffOptions` and the frontends built from them). `AddBffConfiguration` registers the section's
     `IOptionsChangeTokenSource<BffOptions>`; when its change tokens fire, the catalog creates a candidate through
     `IOptionsFactory<BffOptions>` (strict binding and every `IValidateOptions<BffOptions>`), builds the frontends (each
-    selection rule must be registered), runs every `IBffFrontendSetCheck` and replaces the set atomically, logging
+    selection rule must be registered), runs every `IBffFrontendSetCheck` and replaces the set atomically, logging the
     event 19011. A candidate that fails never takes effect: the catalog keeps the last valid set and logs every failure
     at `Error` as event 19012. `BffStartupCheck` builds the first set the same way when the host starts, and a failure
     stops the host.
@@ -108,15 +108,15 @@ effect only when the whole set is valid.**
       `KeyRings` entries load once, when the host starts
       ([ADR-1439](1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md),
       [ADR-1479](1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)).
-11. **The set checks.** The checks are `BffClientAuthenticationCheck` (each frontend's client-authentication method has a
-    registered authenticator), `BffKeyRingCheck`, the `MapBffRemoteApi` overlap check (no frontend's `PathPrefix` and no
-    configured remote API overlaps its path) and the `MapBffRemoteApis()` requirement check (every configured remote API
-    names a registered token requirement). A check that a mapping adds runs at once against the current set, failing the
-    mapping, and against every later candidate. The endpoint check of
+11. **The set checks.** The checks are `BffClientAuthenticationCheck` (each frontend's client-authentication method has
+    a registered authenticator), `BffKeyRingCheck`, the `MapBffRemoteApi` overlap check (no frontend's `PathPrefix` and
+    no configured remote API overlaps its path) and the `MapBffRemoteApis()` requirement check (every configured remote
+    API names a registered token requirement). A check that a mapping adds runs at once against the current set, failing
+    the mapping, and against every later candidate. The endpoint check of
     [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)
     runs again when the frontends change.
-12. **Endpoints follow the set.** The group from `MapBffEndpoints()` and `MapBffRemoteApis()` is an
-    `EndpointDataSource` over the current set, so a convention the host adds to it applies to frontends added later.
+12. **Endpoints follow the set.** The group from `MapBffEndpoints()` and `MapBffRemoteApis()` is an `EndpointDataSource`
+    over the current set, so a convention the host adds to it applies to frontends added later.
 13. **YARP routes.** YARP reloads its own routes. `AddBffTransforms()` checks that a route's `BffFrontend` is a valid
     frontend name, so a route and its frontend can arrive in either order. A route that names a missing frontend serves
     nothing and the endpoint check reports it.
@@ -124,21 +124,20 @@ effect only when the whole set is valid.**
     client registration, cookie names and security headers are computed when it is built. Client-credential tokens are
     cached per frontend instance, resource and scope
     ([ADR-1381](1381-the-bff-serves-client-and-exchanged-tokens-without-a-lease-and-forwards-remote-apis-through-yarp.md)),
-    so a change drops them.
-    Key rings resolve by name on every use. The routing policy, the selection and every handler read the request's
-    frontend from the current set.
+    so a change drops them. Key rings resolve by name on every use. The routing policy, the selection and every handler
+    read the request's frontend from the current set.
 15. **A request keeps its frontend.** A request resolves its frontend once, so a change during a request never mixes two
-    sets. A connection, such as a Blazor circuit or a SignalR hub, looks its frontend up by name each time it is used, so
-    a removed frontend ends its connections at their next revalidation
+    sets. A connection, such as a Blazor circuit or a SignalR hub, looks its frontend up by name each time it is used,
+    so a removed frontend ends its connections at their next revalidation
     ([ADR-1443](1443-a-bff-session-ends-when-its-frontend-is-removed-or-registered-as-another-client.md)).
 
 ## Options considered
 
-- **One BFF deployment per frontend.** Rejected: it multiplies deployments, stores and keys, and cannot share one
-  host's path space between two apps.
+- **One BFF deployment per frontend.** Rejected: it multiplies deployments, stores and keys, and cannot share one host's
+  path space between two apps.
 - **Root settings that frontends inherit.** Rejected: inheritance hides which client a setting belongs to.
-- **Selection by routing alone (`RequireHost`).** Rejected: the callback and the back-channel receiver must also
-  resolve the frontend, and routing says nothing about a request that no endpoint or two endpoints claim.
+- **Selection by routing alone (`RequireHost`).** Rejected: the callback and the back-channel receiver must also resolve
+  the frontend, and routing says nothing about a request that no endpoint or two endpoints claim.
 - **First-match ordering.** Rejected: a reordered configuration would silently hand a request to another client.
 - **A cookie-name suffix only when several frontends exist.** Rejected: adding a second frontend would rename the first
   frontend's cookie and end its users' sessions. The suffix is always present.

@@ -24,6 +24,18 @@ internal static class EndpointGroupRegistrations
         where T : class, IEndpointGroup =>
         serviceCollection.Any(descriptor => IsGroupOfType<T>(descriptor, parentName));
 
+    /// <summary>
+    /// Returns whether <paramref name="descriptor"/> registers a group of exactly the type <typeparamref name="T"/>, as
+    /// an instance keyed under the group named <paramref name="parentName"/>, or as an unkeyed root group instance when
+    /// <paramref name="parentName"/> is <see langword="null"/>. A group of a type derived from <typeparamref name="T"/>
+    /// doesn't match.
+    /// </summary>
+    /// <typeparam name="T">The type of the group.</typeparam>
+    /// <param name="descriptor">The service descriptor to test.</param>
+    /// <param name="parentName">The name of the parent group, or <see langword="null"/> for a root group.</param>
+    /// <returns><see langword="true"/> when <paramref name="descriptor"/> registers an <see cref="IEndpointGroup"/>
+    /// instance whose type is exactly <typeparamref name="T"/> at that place in the tree; otherwise,
+    /// <see langword="false"/>.</returns>
     private static bool IsGroupOfType<T>(ServiceDescriptor descriptor, string? parentName)
         where T : class, IEndpointGroup
     {

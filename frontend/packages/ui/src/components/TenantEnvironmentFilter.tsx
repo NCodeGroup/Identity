@@ -30,8 +30,8 @@ export type TenantEnvironmentFilterProps = {
 };
 
 /**
- * Stateless environment filter for the tenant list. The vocabulary of environment types is open, so it offers the
- * types the listed tenants have rather than a fixed set.
+ * Stateless environment filter for the tenant list. The vocabulary of environment types is open, so it offers the types
+ * the listed tenants have rather than a fixed set.
  */
 export function TenantEnvironmentFilter({ types, value, onChange }: TenantEnvironmentFilterProps) {
   const selected = types.includes(value) ? value : allTenantEnvironments;

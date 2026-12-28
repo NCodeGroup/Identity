@@ -26,10 +26,9 @@ export type RevealInitialAccessTokenDialogProps = {
 };
 
 /**
- * Stateless one-time initial-access-token reveal dialog (RFC 7591). The server returns the plaintext token
- * exactly once at minting (only its salted hash is persisted); this surfaces it with a copy affordance and a
- * prominent warning that it can never be retrieved again. Holds only transient "copied" feedback; the
- * container owns the open flag.
+ * Stateless one-time initial-access-token reveal dialog (RFC 7591). The server returns the plaintext token exactly once
+ * at minting (only its salted hash is persisted); this surfaces it with a copy affordance and a prominent warning that
+ * it can never be retrieved again. Holds only transient "copied" feedback; the container owns the open flag.
  */
 export function RevealInitialAccessTokenDialog({
   open,

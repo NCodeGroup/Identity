@@ -1,9 +1,9 @@
 /**
  * Discovery-metadata security & conformance audit (UI-free, unit-tested).
  *
- * Evaluates an OpenID Provider's published `/.well-known/openid-configuration` against current, authoritative
- * guidance — OAuth 2.1, the OAuth 2.0 Security Best Current Practice (RFC 9700), OpenID Connect Core/Discovery, and
- * RFC 7636/8414/7009/7662/9126 — and the OpenID Foundation conformance Basic/Config OP profiles. Every rule is a plain
+ * Evaluates an OpenID Provider's published `/.well-known/openid-configuration` against current, authoritative guidance
+ * — OAuth 2.1, the OAuth 2.0 Security Best Current Practice (RFC 9700), OpenID Connect Core/Discovery, and RFC
+ * 7636/8414/7009/7662/9126 — and the OpenID Foundation conformance Basic/Config OP profiles. Every rule is a plain
  * function over the raw metadata so the posture is deterministic and testable without a browser.
  */
 

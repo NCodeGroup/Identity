@@ -29,11 +29,10 @@ export type ResourceServerTableProps = {
 };
 
 /**
- * Stateless resource-server (API) table. Receives rows and callbacks as props; holds no state and
- * does no fetching, so it renders directly in Storybook and under RTL. Selecting a row drills into
- * that resource server's scopes. The row-level edit/delete controls appear only when their callbacks
- * are supplied (and stop propagation so they never trigger selection); a system-owned resource server
- * exposes no delete control because it cannot be removed.
+ * Stateless resource-server (API) table. Receives rows and callbacks as props; holds no state and does no fetching, so
+ * it renders directly in Storybook and under RTL. Selecting a row drills into that resource server's scopes. The
+ * row-level edit/delete controls appear only when their callbacks are supplied (and stop propagation so they never
+ * trigger selection); a system-owned resource server exposes no delete control because it cannot be removed.
  */
 export function ResourceServerTable({
   resourceServers,

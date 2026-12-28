@@ -2,9 +2,8 @@ import Typography from '@mui/material/Typography';
 import { OwnerEncryptionKeysTab } from './OwnerEncryptionKeysTab.js';
 
 /**
- * Container: the platform's master keys, which protect the Data Protection key ring and the host's own
- * data, with a confirmed rekey action (ADR-1407). Wires the owner-generic {@link OwnerEncryptionKeysTab}
- * to the platform owner.
+ * Container: the platform's master keys, which protect the Data Protection key ring and the host's own data, with a
+ * confirmed rekey action (ADR-1407). Wires the owner-generic {@link OwnerEncryptionKeysTab} to the platform owner.
  */
 export function PlatformEncryptionKeysPage() {
   return (

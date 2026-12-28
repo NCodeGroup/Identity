@@ -24,10 +24,9 @@ export type ScopeTableProps = {
 };
 
 /**
- * Stateless scope (permission) table owned by a resource server. Receives rows and callbacks as
- * props; holds no state and does no fetching, so it renders directly in Storybook and under RTL. The
- * edit/delete controls appear only when their callbacks are supplied; a system-owned scope exposes no
- * delete control because it cannot be removed.
+ * Stateless scope (permission) table owned by a resource server. Receives rows and callbacks as props; holds no state
+ * and does no fetching, so it renders directly in Storybook and under RTL. The edit/delete controls appear only when
+ * their callbacks are supplied; a system-owned scope exposes no delete control because it cannot be removed.
  */
 export function ScopeTable({ scopes, onEdit, onDelete }: ScopeTableProps) {
   const showActions = Boolean(onEdit || onDelete);

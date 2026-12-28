@@ -83,9 +83,9 @@ export function ConnectionField({
 }
 
 /**
- * The stateless login form. It submits as a native HTML form POST so the browser follows the cookie
- * session and the server-validated return-URL redirect; the stable element ids (`username`, `password`,
- * `login`) are the automation contract and are set explicitly.
+ * The stateless login form. It submits as a native HTML form POST so the browser follows the cookie session and the
+ * server-validated return-URL redirect; the stable element ids (`username`, `password`, `login`) are the automation
+ * contract and are set explicitly.
  */
 export function LoginForm({
   returnUrl,

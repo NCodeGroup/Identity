@@ -1,10 +1,10 @@
 /**
- * UI-free helpers for the interactive login/consent surface: reading the return URL, the antiforgery
- * request token (echoed from a cookie the host sets), the error code, and which page to render. Every
- * path is relative to the surface: the host serves the bundle beneath the tenant's route and sets the
- * document's base to the surface there (`<base href="/{tenant}/account/">`), so the bundle resolves its
- * paths against `document.baseURI` and never assumes where it is mounted (ADR-1193). The helpers take
- * the base as a parameter, defaulting to the document's, so they are unit-testable.
+ * UI-free helpers for the interactive login/consent surface: reading the return URL, the antiforgery request token
+ * (echoed from a cookie the host sets), the error code, and which page to render. Every path is relative to the
+ * surface: the host serves the bundle beneath the tenant's route and sets the document's base to the surface there
+ * (`<base href="/{tenant}/account/">`), so the bundle resolves its paths against `document.baseURI` and never assumes
+ * where it is mounted (ADR-1193). The helpers take the base as a parameter, defaulting to the document's, so they are
+ * unit-testable.
  */
 
 import type { Messages } from './i18n/messages.js';
@@ -13,8 +13,8 @@ import type { Messages } from './i18n/messages.js';
 export const RETURN_URL_FIELD = 'ReturnUrl';
 
 /**
- * The form field that carries the language tag the host selected for the page back to it, so a page the host
- * redirects to after a failed sign-in renders in the same language; the authorization request's parameter name.
+ * The form field that carries the language tag the host selected for the page back to it, so a page the host redirects
+ * to after a failed sign-in renders in the same language; the authorization request's parameter name.
  */
 export const UI_LOCALES_FIELD = 'ui_locales';
 
@@ -39,7 +39,10 @@ export const CONSENT_DETAILS_ENDPOINT = 'consent/details';
 /** The surface path the account page's sign-out form posts to (first-party RP-Initiated Logout). */
 export const LOGOUT_ACTION = 'logout';
 
-/** The logout confirmation page, which an end-session request that needs the end-user's confirmation redirects to; its form posts to the same path. */
+/**
+ * The logout confirmation page, which an end-session request that needs the end-user's confirmation redirects to; its
+ * form posts to the same path.
+ */
 export const LOGOUT_CONFIRM_PATH = 'logout/confirm';
 
 /** The account/session ("me") page, served at the interactive surface root. */

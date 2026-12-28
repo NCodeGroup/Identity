@@ -1,7 +1,7 @@
 /**
  * The value the bundle's `index.html` carries in the `lang` attribute of its `html` element. The host writes the
- * language tag of the locale it selected for the page in its place (`InteractiveBundleShell.LanguagePlaceholder` in
- * the .NET host must stay equal), so a page that still carries it was served without the host's selection.
+ * language tag of the locale it selected for the page in its place (`InteractiveBundleShell.LanguagePlaceholder` in the
+ * .NET host must stay equal), so a page that still carries it was served without the host's selection.
  */
 export const LANGUAGE_PLACEHOLDER = '__NCODE_LANG__';
 

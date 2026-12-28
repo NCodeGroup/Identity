@@ -68,10 +68,10 @@ function JwtView({ label, token }: { label: string; token: string }) {
 }
 
 /**
- * Stateful flow explorer. Drives a live OAuth 2.1 / OpenID Connect authorization-code + PKCE (S256) walkthrough
- * against the discovered OpenID Provider — the only interactive flow modern guidance recommends — and surfaces every
- * artifact (PKCE challenge, `state`, `nonce`, the authorize URL, the token response, decoded claims). All environment
- * seams (origin, query string, navigation) are injectable so the orchestration is testable without the DOM globals.
+ * Stateful flow explorer. Drives a live OAuth 2.1 / OpenID Connect authorization-code + PKCE (S256) walkthrough against
+ * the discovered OpenID Provider — the only interactive flow modern guidance recommends — and surfaces every artifact
+ * (PKCE challenge, `state`, `nonce`, the authorize URL, the token response, decoded claims). All environment seams
+ * (origin, query string, navigation) are injectable so the orchestration is testable without the DOM globals.
  */
 export function FlowExplorer({
   runtime,

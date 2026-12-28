@@ -23,8 +23,8 @@ export type SettingsEditorProps = {
 };
 
 /**
- * Parses editor text into a plain JSON object, or returns an error message for the editor to show.
- * When {@link lockedNames} is given, text that carries one of those keys is refused.
+ * Parses editor text into a plain JSON object, or returns an error message for the editor to show. When
+ * {@link lockedNames} is given, text that carries one of those keys is refused.
  */
 function parseSettings(
   text: string,
@@ -48,12 +48,11 @@ function parseSettings(
 }
 
 /**
- * Stateless settings editor. The persisted settings are an opaque JSON object, so the editor exposes
- * them as editable JSON text alongside a read-only view of the effective (merged) settings the server
- * resolves at runtime. The text and parse-error state are intrinsic to the control (they reseed when
- * {@link SettingsEditorProps.initialJson} changes after a save), so the component still renders in
- * isolation under Storybook/RTL. Persistence (the JSON Patch diff) and server-error handling live in
- * the container; {@link SettingsEditorProps.onSave} receives the parsed desired object.
+ * Stateless settings editor. The persisted settings are an opaque JSON object, so the editor exposes them as editable
+ * JSON text alongside a read-only view of the effective (merged) settings the server resolves at runtime. The text and
+ * parse-error state are intrinsic to the control (they reseed when {@link SettingsEditorProps.initialJson} changes
+ * after a save), so the component still renders in isolation under Storybook/RTL. Persistence (the JSON Patch diff) and
+ * server-error handling live in the container; {@link SettingsEditorProps.onSave} receives the parsed desired object.
  */
 export function SettingsEditor({
   initialJson,

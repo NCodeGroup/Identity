@@ -12,8 +12,8 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 
 /**
- * The tenant form's own field shape. `issuer` and `mtlsEndpointAliasAuthority` are strings here; empty
- * means the tenant takes the one the server derives for it.
+ * The tenant form's own field shape. `issuer` and `mtlsEndpointAliasAuthority` are strings here; empty means the tenant
+ * takes the one the server derives for it.
  */
 export type TenantFormValues = {
   readonly tenantId: string;
@@ -32,9 +32,8 @@ export type TenantAddressPreviewFailure = {
 };
 
 /**
- * The server's preview of the address being entered (its tenant ID, issuer, and mTLS endpoint alias): the
- * issuer and alias the tenant would take, whether the ID is taken, and every reason the tenant could not
- * be served there.
+ * The server's preview of the address being entered (its tenant ID, issuer, and mTLS endpoint alias): the issuer and
+ * alias the tenant would take, whether the ID is taken, and every reason the tenant could not be served there.
  */
 export type TenantAddressPreview = {
   readonly issuer: string | null;
@@ -102,13 +101,12 @@ export function isValidTenantId(value: string): boolean {
 }
 
 /**
- * Stateless tenant create/edit form rendered in a dialog. The field state is local because it is
- * intrinsic to the controlled inputs (it reseeds from {@link TenantFormDialogProps.initialValues}
- * each time the dialog opens), so the component still renders in isolation under Storybook/RTL. All
- * persistence and server-error handling lives in the container that wires the mutation, as does the
- * address preview: the dialog reports the address as it is entered and renders the preview it is given
- * — the issuer and mTLS endpoint alias an empty field resolves to, a taken ID, and every reason the
- * address cannot be served.
+ * Stateless tenant create/edit form rendered in a dialog. The field state is local because it is intrinsic to the
+ * controlled inputs (it reseeds from {@link TenantFormDialogProps.initialValues} each time the dialog opens), so the
+ * component still renders in isolation under Storybook/RTL. All persistence and server-error handling lives in the
+ * container that wires the mutation, as does the address preview: the dialog reports the address as it is entered and
+ * renders the preview it is given — the issuer and mTLS endpoint alias an empty field resolves to, a taken ID, and
+ * every reason the address cannot be served.
  */
 export function TenantFormDialog({
   open,

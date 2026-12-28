@@ -26,8 +26,8 @@ const PROBE_FAILED = 'Unable to check your session.';
  * through the BFF's user endpoint. It renders the children while a session exists and the sign-in screen otherwise,
  * whose button navigates to the BFF's login endpoint.
  *
- * While signed in, the gate probes the session on an interval, shortly after the session's expiry and when a hidden
- * tab becomes visible, and it shares an end of the session with the console's other tabs (ADR-1434, ADR-1438).
+ * While signed in, the gate probes the session on an interval, shortly after the session's expiry and when a hidden tab
+ * becomes visible, and it shares an end of the session with the console's other tabs (ADR-1434, ADR-1438).
  */
 export function SessionGate({
   children,

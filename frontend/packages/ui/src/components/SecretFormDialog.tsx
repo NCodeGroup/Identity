@@ -122,8 +122,8 @@ const curvesFor = (
 /** The secret create form's own field shape. `expiresWhen` is a `datetime-local` string (local time). */
 export type SecretFormValues = {
   /**
-   * The preferred secret-type discriminator (e.g. `symmetric`, `rsa`, `ecc`, `okp`). The form offers only the types
-   * the server advertises, so a type it does not offer gives way to the first one it does.
+   * The preferred secret-type discriminator (e.g. `symmetric`, `rsa`, `ecc`, `okp`). The form offers only the types the
+   * server advertises, so a type it does not offer gives way to the first one it does.
    */
   readonly secretType: string;
   /** The key size, used when no curve is selected; a selected curve fixes the key size instead. */
@@ -152,8 +152,8 @@ export type SecretFormDialogProps = {
   /** The signature/key-management algorithms to offer, discovered from server capabilities. */
   readonly algorithms?: readonly AlgorithmOption[];
   /**
-   * The providers offered as custody, with the algorithms each holds keys for, discovered from server capabilities;
-   * no custody input is offered when none lists an algorithm.
+   * The providers offered as custody, with the algorithms each holds keys for, discovered from server capabilities; no
+   * custody input is offered when none lists an algorithm.
    */
   readonly remoteKeyProviders?: readonly RemoteKeyProviderOption[];
   readonly onSubmit: (values: SecretFormValues) => void;
@@ -172,11 +172,11 @@ export const emptySecretFormValues: SecretFormValues = {
 };
 
 /**
- * Stateless secret create form rendered in a dialog. Secret key material is generated server-side and
- * revealed exactly once (ADR-1050), so there is no edit path here — only create. The field state is
- * local because it is intrinsic to the controlled inputs (it reseeds on the rising edge of `open`), so
- * the component still renders in isolation under Storybook/RTL. Persistence, the one-time reveal, and
- * server-error handling live in the container that wires the mutation.
+ * Stateless secret create form rendered in a dialog. Secret key material is generated server-side and revealed exactly
+ * once (ADR-1050), so there is no edit path here — only create. The field state is local because it is intrinsic to the
+ * controlled inputs (it reseeds on the rising edge of `open`), so the component still renders in isolation under
+ * Storybook/RTL. Persistence, the one-time reveal, and server-error handling live in the container that wires the
+ * mutation.
  */
 export function SecretFormDialog({
   open,

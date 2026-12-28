@@ -1,9 +1,9 @@
 /**
  * Node-`crypto`-backed signer (UI-free, unit-tested) for the probe runner's asymmetric legs. Loads a PEM- or
  * JWK-encoded private key, infers (or accepts) its JWA signature algorithm, and produces the two compact JWS artifacts
- * the confidential probes need: a `private_key_jwt` client assertion (OpenID Connect Core §9) and a DPoP proof
- * (RFC 9449 §4, embedding the public JWK in the header). Every function is pure given the key material so the runner
- * stays deterministic and the signing is unit-tested with freshly generated keys — no network, no ambient key store.
+ * the confidential probes need: a `private_key_jwt` client assertion (OpenID Connect Core §9) and a DPoP proof (RFC
+ * 9449 §4, embedding the public JWK in the header). Every function is pure given the key material so the runner stays
+ * deterministic and the signing is unit-tested with freshly generated keys — no network, no ambient key store.
  */
 
 import {
@@ -73,8 +73,8 @@ export function isSupportedAlg(value: string): value is JwaSignatureAlg {
 /**
  * Loads a PEM- or JWK-encoded private key, resolving its signature algorithm. The algorithm is inferred from the key
  * (the curve for EC keys, `EdDSA` for Ed25519/Ed448, `PS256` for RSA) and can be overridden via {@link
- * LoadSigningKeyOptions.alg}; an override that contradicts the key material (wrong family or EC curve) is rejected.
- * RSA keys must be ordinary `rsaEncryption` keys: an RSA-PSS-restricted (`id-RSASSA-PSS`) key is rejected because its
+ * LoadSigningKeyOptions.alg}; an override that contradicts the key material (wrong family or EC curve) is rejected. RSA
+ * keys must be ordinary `rsaEncryption` keys: an RSA-PSS-restricted (`id-RSASSA-PSS`) key is rejected because its
  * public key cannot be published as a JWK, and the `PS*` algorithms already sign an ordinary RSA key with PSS padding.
  */
 export function loadSigningKey(material: string, options: LoadSigningKeyOptions = {}): SigningKey {

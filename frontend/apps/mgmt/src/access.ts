@@ -4,9 +4,9 @@ import { CELL_CONSOLE_KIND } from './consoleKind.js';
 import { HOME_ROUTE, platformRoute, teamRoute, tenantRoute, type ConsoleRoute } from './routes.js';
 
 /**
- * Where the signed-in caller holds authority (ADR-1465): whether it administers the platform, and the teams and
- * tenants at which it holds a role assignment. Authority stays per resource; the console only uses this to decide
- * where to send the caller and what its back controls lead to.
+ * Where the signed-in caller holds authority (ADR-1465): whether it administers the platform, and the teams and tenants
+ * at which it holds a role assignment. Authority stays per resource; the console only uses this to decide where to send
+ * the caller and what its back controls lead to.
  *
  * This module is UI-free so the access rules are unit-tested.
  */

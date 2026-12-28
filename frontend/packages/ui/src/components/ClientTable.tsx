@@ -24,11 +24,10 @@ export type ClientTableProps = {
 };
 
 /**
- * Stateless client table. A client has no display name, so it is identified by its id. Receives rows
- * and callbacks as props; holds no state and does no fetching, so it renders directly in Storybook
- * and under RTL. Selecting a row drills into that client's secrets and settings. The edit/delete
- * controls appear only when their callbacks are supplied (and stop propagation so they never trigger
- * selection).
+ * Stateless client table. A client has no display name, so it is identified by its id. Receives rows and callbacks as
+ * props; holds no state and does no fetching, so it renders directly in Storybook and under RTL. Selecting a row drills
+ * into that client's secrets and settings. The edit/delete controls appear only when their callbacks are supplied (and
+ * stop propagation so they never trigger selection).
  */
 export function ClientTable({ clients, onSelect, onEdit, onDelete }: ClientTableProps) {
   const showActions = Boolean(onEdit || onDelete);

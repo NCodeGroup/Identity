@@ -152,8 +152,8 @@ export async function checkToken(token: string): Promise<CheckTokenResult> {
 }
 
 /**
- * The address of the management console's public JWK Set: `/bff/jwks` on the origin of `baseUrl`.
- * Throws, as `new URL` does, for a value that is not a URL.
+ * The address of the management console's public JWK Set: `/bff/jwks` on the origin of `baseUrl`. Throws, as `new URL`
+ * does, for a value that is not a URL.
  */
 export function consoleKeySetUrl(baseUrl: string): string {
   return new URL(CONSOLE_JWKS_PATH, baseUrl).href;

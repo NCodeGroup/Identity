@@ -2,8 +2,8 @@ import Typography from '@mui/material/Typography';
 import { OwnerSettingsTab } from './OwnerSettingsTab.js';
 
 /**
- * Container: the platform's own settings, the baseline every team and tenant inherits. Wires the
- * owner-generic {@link OwnerSettingsTab} to the platform owner.
+ * Container: the platform's own settings, the baseline every team and tenant inherits. Wires the owner-generic
+ * {@link OwnerSettingsTab} to the platform owner.
  */
 export function PlatformSettingsPage() {
   return (

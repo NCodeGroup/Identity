@@ -27,10 +27,9 @@ export type TeamTableProps = {
 };
 
 /**
- * Stateless team table. Receives rows and callbacks as props; holds no state and does no fetching,
- * so it renders directly in Storybook and under RTL. Selecting a row drills into the team; the
- * row-level edit/delete controls appear only when their callbacks are supplied, and stop
- * propagation so they never trigger row selection.
+ * Stateless team table. Receives rows and callbacks as props; holds no state and does no fetching, so it renders
+ * directly in Storybook and under RTL. Selecting a row drills into the team; the row-level edit/delete controls appear
+ * only when their callbacks are supplied, and stop propagation so they never trigger row selection.
  */
 export function TeamTable({ teams, showParent, onSelect, onEdit, onDelete }: TeamTableProps) {
   const showActions = Boolean(onEdit || onDelete);

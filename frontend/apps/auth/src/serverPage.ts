@@ -120,9 +120,9 @@ export function readServerPage(container: HTMLElement, activeElement: Element | 
 }
 
 /**
- * Writes a value carried from the page the host rendered into an input, only when the input is empty. It writes the
- * DOM `value` property, never the `value` attribute that React's `defaultValue` writes, so a carried password stays
- * out of the markup.
+ * Writes a value carried from the page the host rendered into an input, only when the input is empty. It writes the DOM
+ * `value` property, never the `value` attribute that React's `defaultValue` writes, so a carried password stays out of
+ * the markup.
  */
 export function writeCarriedValue(input: HTMLInputElement | null, value: string | undefined): void {
   if (input !== null && value !== undefined && input.value === '') {

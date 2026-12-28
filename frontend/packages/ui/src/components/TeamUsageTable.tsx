@@ -22,8 +22,8 @@ const numberFormat = new Intl.NumberFormat();
 /**
  * Stateless per-day usage table for the usage ledgers of the tenants a team manages (ADR-1199). Meters are an open
  * vocabulary, so the columns after the team, tenant and day are the meters present in the entries, in name order; a
- * tenant's day without an entry for a meter shows zero. Rows are listed newest day first, then by team, then by
- * tenant, and a final row totals each meter over the range. Holds no state and does no fetching.
+ * tenant's day without an entry for a meter shows zero. Rows are listed newest day first, then by team, then by tenant,
+ * and a final row totals each meter over the range. Holds no state and does no fetching.
  */
 export function TeamUsageTable({ entries }: TeamUsageTableProps) {
   const meters = [...new Set(entries.map((entry) => entry.meter))].sort();

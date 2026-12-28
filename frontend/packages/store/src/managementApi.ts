@@ -334,11 +334,11 @@ const connectionLimitsTag = (tenantId: string, connectionId: string): string =>
 const callerTag = 'me';
 
 /**
- * The RTK Query client for the Management REST API. Co-located with the store (one RTK module
- * boundary) so its middleware/reducer types reconcile with `configureStore`. Every cache-tag id is
- * derived from the scope that owns the resource ({@link scopeTagId}), so the platform, team and
- * tenant boundaries invalidate independently (see docs/decisions/1064): a mutation in one scope never
- * invalidates the caches of the platform scope, another team or another tenant.
+ * The RTK Query client for the Management REST API. Co-located with the store (one RTK module boundary) so its
+ * middleware/reducer types reconcile with `configureStore`. Every cache-tag id is derived from the scope that owns the
+ * resource ({@link scopeTagId}), so the platform, team and tenant boundaries invalidate independently (see
+ * docs/decisions/1064): a mutation in one scope never invalidates the caches of the platform scope, another team or
+ * another tenant.
  */
 export const managementApi = createApi({
   reducerPath: 'managementApi',

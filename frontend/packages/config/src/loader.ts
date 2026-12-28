@@ -31,9 +31,9 @@ export type LoadRuntimeConfigOptions = {
    */
   readonly origin?: string;
   /**
-   * Which presentation surface is loading. When set, it is sent as the `surface` query parameter so the host can
-   * return surface-specific coordinates (for example, each SPA's own public client id) from the one bootstrap
-   * endpoint. Omit it to receive the host's default (base) document.
+   * Which presentation surface is loading. When set, it is sent as the `surface` query parameter so the host can return
+   * surface-specific coordinates (for example, each SPA's own public client id) from the one bootstrap endpoint. Omit
+   * it to receive the host's default (base) document.
    */
   readonly surface?: SurfaceKind;
   /** Injected fetch; defaults to global `fetch` in the browser. */
@@ -71,8 +71,8 @@ function resolveSource(options: Omit<LoadRuntimeConfigOptions, 'surface'>): {
 }
 
 /**
- * Discovers runtime configuration at boot. Fetches the host bootstrap document, then the OpenID
- * discovery metadata for the advertised issuer, and merges them into a validated {@link OpenIdRuntimeConfig}.
+ * Discovers runtime configuration at boot. Fetches the host bootstrap document, then the OpenID discovery metadata for
+ * the advertised issuer, and merges them into a validated {@link OpenIdRuntimeConfig}.
  */
 export async function loadRuntimeConfig(
   options: LoadRuntimeConfigOptions = {},
@@ -95,9 +95,9 @@ export async function loadRuntimeConfig(
 }
 
 /**
- * Loads the runtime configuration of a surface its own BFF host serves. Fetches only the host bootstrap document,
- * which names the surface's BFF, and resolves it into a validated {@link BffRuntimeConfig}: there is no surface
- * parameter and no OpenID discovery, because the browser holds no client and never talks to the issuer.
+ * Loads the runtime configuration of a surface its own BFF host serves. Fetches only the host bootstrap document, which
+ * names the surface's BFF, and resolves it into a validated {@link BffRuntimeConfig}: there is no surface parameter and
+ * no OpenID discovery, because the browser holds no client and never talks to the issuer.
  */
 export async function loadBffRuntimeConfig(
   options: Omit<LoadRuntimeConfigOptions, 'surface'> = {},

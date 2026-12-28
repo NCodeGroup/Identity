@@ -42,8 +42,7 @@ export type SessionsPageProps = {
 };
 
 /**
- * Default loader: loads the OP's active-sessions endpoint. The login redirect on a `401` comes from
- * `fetchSurfaceJson`.
+ * Default loader: loads the OP's active-sessions endpoint. The login redirect on a `401` comes from `fetchSurfaceJson`.
  */
 async function fetchSessions(): Promise<readonly ActiveSession[] | null> {
   const payload = await fetchSurfaceJson<{ sessions?: readonly ActiveSession[] }>(

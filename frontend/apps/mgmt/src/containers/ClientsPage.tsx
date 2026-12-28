@@ -22,9 +22,8 @@ import { useClientAdministration } from './useClientAdministration.js';
 export type ClientsPageProps = {
   readonly tenantId: string;
   /**
-   * The resource server whose clients the page administers: it lists only the clients that act for
-   * it and creates clients bound to it. When omitted, the page administers every client in the
-   * tenant.
+   * The resource server whose clients the page administers: it lists only the clients that act for it and creates
+   * clients bound to it. When omitted, the page administers every client in the tenant.
    */
   readonly resourceServerId?: string;
   /** When set, the page renders inside a parent's detail view and omits its own heading. */
@@ -32,13 +31,12 @@ export type ClientsPageProps = {
 };
 
 /**
- * Container: browses and administers the clients of a tenant. The tenant is passed down from the
- * stateful shell, so a tenant administrator view is always bound to its own tenant (the API path is
- * nested under the tenant — the boundary is structural, not a filter). Given a resource
- * server, it administers the clients that act for it — that resource server's credentials at the
- * token introspection endpoint. Wires the RTK Query client list and mutations to the stateless
- * {@link ClientTable}, {@link ClientFormDialog}, and {@link ConfirmDialog}; the dialog and error
- * state live in {@link useClientAdministration}.
+ * Container: browses and administers the clients of a tenant. The tenant is passed down from the stateful shell, so a
+ * tenant administrator view is always bound to its own tenant (the API path is nested under the tenant — the boundary
+ * is structural, not a filter). Given a resource server, it administers the clients that act for it — that resource
+ * server's credentials at the token introspection endpoint. Wires the RTK Query client list and mutations to the
+ * stateless {@link ClientTable}, {@link ClientFormDialog}, and {@link ConfirmDialog}; the dialog and error state live
+ * in {@link useClientAdministration}.
  */
 export function ClientsPage({ tenantId, resourceServerId, embedded = false }: ClientsPageProps) {
   const cell = useTenantCell();

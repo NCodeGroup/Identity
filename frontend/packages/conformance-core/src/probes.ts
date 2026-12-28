@@ -2,11 +2,11 @@
  * Active conformance probes (UI-free, unit-tested).
  *
  * Where the spec-coverage matrix ([coverage.ts](./coverage.ts)) reports what a provider *advertises*, these probes
- * actively exercise the browser-drivable, CORS-reachable endpoints to turn *advertised* into *verified* — or flag a
- * row as *advertised but broken*. They are the browser half of the active-probe track (ADR-1084); the legs that
- * require a confidential client, a client certificate, or an interactive login session belong to the headless probe
- * runner. Every probe is a plain async function over an injected fetch so the harness stays deterministic
- * and testable without a network.
+ * actively exercise the browser-drivable, CORS-reachable endpoints to turn *advertised* into *verified* — or flag a row
+ * as *advertised but broken*. They are the browser half of the active-probe track (ADR-1084); the legs that require a
+ * confidential client, a client certificate, or an interactive login session belong to the headless probe runner. Every
+ * probe is a plain async function over an injected fetch so the harness stays deterministic and testable without a
+ * network.
  */
 
 import type { RawDiscovery } from './audit.js';

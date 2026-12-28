@@ -131,8 +131,8 @@ function callerResponse(
 }
 
 /**
- * Serves the caller's access and the directory the console browses to reach a tenant: the teams, a team's tenants
- * and one tenant.
+ * Serves the caller's access and the directory the console browses to reach a tenant: the teams, a team's tenants and
+ * one tenant.
  */
 function directoryResponse(
   url: string,

@@ -20,8 +20,8 @@ public static class RateLimitStages
     public const string Request = "request";
 
     /// <summary>
-    /// A request whose caller a surface's own authentication has authenticated, judged with the caller as the
-    /// <see cref="RateLimitContext.Subject"/>.
+    /// The stage a surface's own authentication gate judges once it knows the request's caller, with the caller it has
+    /// authenticated as the <see cref="RateLimitContext.Subject"/>, so a limit can count each caller apart.
     /// </summary>
     public const string Authenticated = "authenticated";
 }

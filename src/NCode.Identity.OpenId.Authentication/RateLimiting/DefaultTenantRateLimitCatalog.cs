@@ -78,6 +78,15 @@ internal sealed class DefaultTenantRateLimitCatalog : ITenantRateLimitCatalog
     public bool TryGet(string name, [NotNullWhen(true)] out TenantRateLimit? tenantRateLimit) =>
         TenantRateLimits.TryGetValue(name, out tenantRateLimit);
 
+    /// <summary>
+    /// Checks one tenant limit against its descriptor and the registered setting descriptors.
+    /// </summary>
+    /// <param name="tenantRateLimit">The tenant limit to check.</param>
+    /// <param name="descriptor">The rate-limit descriptor the tenant limit names.</param>
+    /// <param name="settingDescriptors">The registered setting descriptors.</param>
+    /// <exception cref="InvalidOperationException">The limit or overage key names no registered <c>int</c> setting, the
+    /// descriptor's window is sliding and the tenant limit has an overage, the tenant limit has an overage usage meter
+    /// but no overage setting, or a usage meter is empty or too long.</exception>
     private static void Validate(
         TenantRateLimit tenantRateLimit,
         RateLimitDescriptor descriptor,
@@ -116,6 +125,14 @@ internal sealed class DefaultTenantRateLimitCatalog : ITenantRateLimitCatalog
         );
     }
 
+    /// <summary>
+    /// Checks the length of a usage meter of a tenant limit.
+    /// </summary>
+    /// <param name="name">The name of the tenant limit.</param>
+    /// <param name="property">The name of the property that holds the meter.</param>
+    /// <param name="meter">The usage meter, or <see langword="null"/> when the tenant limit has none.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="meter"/> is empty or longer than
+    /// <see cref="OpenIdMaxLengths.UsageMeter"/> characters.</exception>
     private static void ValidateUsageMeter(string name, string property, string? meter)
     {
         if (meter is null)

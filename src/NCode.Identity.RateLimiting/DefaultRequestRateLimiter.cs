@@ -18,15 +18,16 @@ namespace NCode.Identity.RateLimiting;
 /// the request rate over two fixed windows: a request increments the current window's counter after reading the
 /// previous window's, and is refused when <c>previous × (1 − elapsed / window) + current</c> exceeds the limit, and
 /// told to retry when the estimate would admit one more request. A fixed window counts exactly and may carry an
-/// overage: a request past the limit but within the overage is admitted and adds its overage usage meter, and a request
-/// past both is refused until the window ends. A counter is incremented before its limit is judged, so a refused
-/// request still counts, and the batch stops at the first limit that refuses. A counter store that throws, or does not
-/// answer the reads and the batch within <see cref="StoreTimeout"/>, admits the request: the limit protects capacity,
-/// so an outage of the store must not refuse every request, nor make every request wait for it. After a failure the
-/// store is not called again for <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per
-/// replica rather than one per check; a warning is logged when the store first fails and an information message when it
-/// answers again, so an outage is logged once rather than once per request. The scope observes the result of every
-/// judged limit, so the fail-open path is as visible as a refusal.
+/// overage: a request past the limit but within the overage is admitted with the result
+/// <see cref="RateLimitResults.Overage"/>, which the request's scope observes and may meter, and a request past both is
+/// refused until the window ends. A counter is incremented before its limit is judged, so a refused request still
+/// counts, and the batch stops at the first limit that refuses. A counter store that throws, or does not answer the
+/// reads and the batch within <see cref="StoreTimeout"/>, admits the request: the limit protects capacity, so an outage
+/// of the store must not refuse every request, nor make every request wait for it. After a failure the store is not
+/// called again for <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per replica
+/// rather than one per check; a warning is logged when the store first fails and an information message when it answers
+/// again, so an outage is logged once rather than once per request. The scope observes the result of every judged
+/// limit, so the fail-open path is as visible as a refusal.
 /// </summary>
 // See ADR-1246 and ADR-1198.
 internal class DefaultRequestRateLimiter(
@@ -71,9 +72,10 @@ internal class DefaultRequestRateLimiter(
     )
     {
         // A descriptor without a limit is still observed, so its scope can meter the request without a quota.
-        var judgements = new List<RateLimitJudgement>();
-        var limits = new List<JudgedRateLimit>();
-        foreach (var descriptor in Catalog.GetStage(context.Surface, stage))
+        var descriptors = Catalog.GetStage(context.Surface, stage);
+        var judgements = new List<RateLimitJudgement>(descriptors.Length);
+        var limits = new List<JudgedRateLimit>(descriptors.Length);
+        foreach (var descriptor in descriptors)
         {
             var partitionValue = descriptor.PartitionValueSelector(context);
             if (partitionValue is null)
@@ -139,10 +141,19 @@ internal class DefaultRequestRateLimiter(
         return Decide(scope, stage, judgements, RateLimitDecision.Admitted);
     }
 
+    /// <summary>
+    /// Hands a stage's judgements and decision to the request's scope to observe, then returns the decision.
+    /// </summary>
+    /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
+    /// <param name="stage">The name of the stage.</param>
+    /// <param name="judgements">The judgement of each descriptor that applies to the request, in the order the stage
+    /// judges them.</param>
+    /// <param name="decision">The <see cref="RateLimitDecision"/> of the stage.</param>
+    /// <returns>The <paramref name="decision"/>.</returns>
     private static RateLimitDecision Decide(
         RateLimitScope scope,
         string stage,
-        List<RateLimitJudgement> judgements,
+        IReadOnlyList<RateLimitJudgement> judgements,
         RateLimitDecision decision
     )
     {
@@ -187,7 +198,16 @@ internal class DefaultRequestRateLimiter(
             || TimeProvider.GetElapsedTime(breakerState) >= StoreRetryInterval;
     }
 
-    // A stage the store could not judge admits the request without counting any of its limits.
+    /// <summary>
+    /// Admits a request whose stage the store could not judge, without counting any of its limits: the judgement of
+    /// each limit is given the result <see cref="RateLimitResults.StoreUnavailable"/>.
+    /// </summary>
+    /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
+    /// <param name="stage">The name of the stage.</param>
+    /// <param name="judgements">The judgement of each descriptor that applies to the request, which this method updates
+    /// for each of the <paramref name="limits"/>.</param>
+    /// <param name="limits">The limits of the stage that the scope gave an allowance.</param>
+    /// <returns><see cref="RateLimitDecision.Admitted"/>.</returns>
     private static RateLimitDecision AdmitUncounted(
         RateLimitScope scope,
         string stage,

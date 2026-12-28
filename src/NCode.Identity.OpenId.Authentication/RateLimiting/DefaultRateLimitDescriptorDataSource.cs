@@ -68,7 +68,8 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             };
 
             // client, order 100: the only limit of the client-authentication stage, which a confidential client reaches
-            // once it has authenticated. A public client is no subject here, so it is not limited.
+            // once it has authenticated. A public client is not an authenticated subject, so the selector returns null
+            // for it and the limit does not apply.
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Client,
@@ -94,13 +95,26 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
         }
     }
 
-    // Every request counts in one partition, except one whose endpoint is not metered, such as public metadata.
+    /// <summary>
+    /// Selects the partition of the <c>daily_requests</c> quota: every metered request counts in one partition, and a
+    /// request whose endpoint is not metered, such as public metadata, is not counted.
+    /// </summary>
+    /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>
+    /// <returns>The empty partition value, or <see langword="null"/> when the request's endpoint is marked not metered,
+    /// so the quota does not apply to it.</returns>
     private static string? SelectMeteredRequest(RateLimitContext context) =>
         context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<IOpenIdEndpointMeteredMetadata>()
             is { IsMetered: false }
             ? null
             : string.Empty;
 
+    /// <summary>
+    /// Selects the partition of the <c>client</c> limit: the identifier of the confidential client the stage
+    /// authenticated.
+    /// </summary>
+    /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>
+    /// <returns>The client's identifier, or <see langword="null"/> when the context's subject is not an
+    /// <see cref="OpenIdClient"/>, so the limit does not apply to the request.</returns>
     private static string? SelectClient(RateLimitContext context) =>
         context.Subject is OpenIdClient client ? client.ClientId : null;
 }

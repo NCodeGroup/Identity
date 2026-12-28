@@ -115,6 +115,11 @@ internal sealed class TenantRateLimitScope(
         }
     }
 
+    /// <summary>
+    /// Counts each judged limit in <c>ncode.identity.rate_limiting.requests</c> with the tenant's environment type, and
+    /// logs each refusal with the tenant's identifier; a judgement without a result is neither counted nor logged.
+    /// </summary>
+    /// <param name="judgements">The judgements of the stage.</param>
     private void RecordJudgements(IReadOnlyList<RateLimitJudgement> judgements)
     {
         foreach (var judgement in judgements)
@@ -137,8 +142,12 @@ internal sealed class TenantRateLimitScope(
         }
     }
 
-    // Two registered descriptors, or a stage judged twice, may name one meter, and a request is billed for a meter
-    // once.
+    /// <summary>
+    /// Adds a usage meter to the request's rate-limit state unless the state holds it: two registered descriptors, or a
+    /// stage judged twice, may name one meter, and a request is billed for a meter once.
+    /// </summary>
+    /// <param name="state">The <see cref="RateLimitRequestState"/> of the request.</param>
+    /// <param name="usageMeter">The usage meter to add.</param>
     private static void AddUsageMeter(RateLimitRequestState state, string usageMeter)
     {
         if (!state.UsageMeters.Contains(usageMeter))

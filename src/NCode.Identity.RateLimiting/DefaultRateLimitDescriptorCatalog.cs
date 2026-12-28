@@ -73,9 +73,22 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     public ImmutableArray<RateLimitDescriptor> GetStage(string surface, string stage) =>
         DescriptorsByStage.TryGetValue((surface, stage), out var descriptors) ? descriptors : [];
 
+    /// <summary>
+    /// Determines whether a name of a descriptor, a surface or a stage is empty or contains whitespace.
+    /// </summary>
+    /// <param name="value">The name to check.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is <see langword="null"/>, empty or contains
+    /// whitespace; otherwise, <see langword="false"/>.</returns>
     private static bool IsBlank(string? value) =>
         string.IsNullOrEmpty(value) || value.Any(char.IsWhiteSpace);
 
+    /// <summary>
+    /// Checks one registered descriptor and adds its name to the names seen so far.
+    /// </summary>
+    /// <param name="descriptor">The descriptor to check.</param>
+    /// <param name="names">The names of the descriptors checked so far.</param>
+    /// <exception cref="InvalidOperationException">The descriptor is inconsistent, as the remarks of
+    /// <see cref="DefaultRateLimitDescriptorCatalog"/> list.</exception>
     private static void Validate(RateLimitDescriptor descriptor, HashSet<string> names)
     {
         var name = descriptor.Name;

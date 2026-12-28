@@ -75,8 +75,10 @@ to a tenant's key on its own is an audit event.**
      instants stay in order, and stays published for the grace because a client may have encrypted to it.
    - An expired managed key is removed.
    - A key the rollover did not provision, whether an operator generated it through the management API or imported it,
-     keeps the lifecycle its creator gave it and is never retired, extended or removed: it is its creator's to keep. The
-     operator's `DELETE` retires a key at once on suspicion of compromise, and the next seed or pass replaces it.
+     is never retired, extended or removed by the provisioned keys' rules: it is its creator's to keep, unless its
+     creator opted it in to roll over as itself, or rotates it on demand
+     ([ADR-1556](1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). The operator's
+     `DELETE` retires a key at once on suspicion of compromise, and the next seed or pass replaces it.
    - A key bound to no algorithm is never retired for an unused algorithm, because it serves any.
 5. **Two paths share one planner.** The seed contributor applies the plan whenever the tenant materializes, so a tenant
    that is served gets its first key, its successors, and the retirement and removal of what it does not need, in the

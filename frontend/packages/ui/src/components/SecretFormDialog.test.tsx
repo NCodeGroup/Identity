@@ -129,6 +129,20 @@ describe('SecretFormDialog', () => {
     expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
   });
 
+  it('offers no automatic rollover for a local key with an algorithm and no use', () => {
+    render(
+      <SecretFormDialog
+        open
+        offersAutomaticRollover
+        secretTypes={secretTypes}
+        initialValues={{ ...initial, secretType: 'rsa', algorithm: 'RS256', use: '' }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('secret-automatic-rollover')).not.toBeInTheDocument();
+  });
+
   it('offers no automatic rollover for a secret type that is not asymmetric', () => {
     const hs256: AlgorithmOption = {
       code: 'HS256',

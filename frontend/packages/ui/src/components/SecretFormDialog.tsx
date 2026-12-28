@@ -269,6 +269,7 @@ export function SecretFormDialog({
   const showsAutomaticRollover =
     offersAutomaticRollover &&
     values.algorithm.trim().length > 0 &&
+    (isRemote || values.use.trim().length > 0) &&
     (rolloverSecretTypes === undefined || rolloverSecretTypes.includes(rolloverType));
 
   const handleSubmit = () => {

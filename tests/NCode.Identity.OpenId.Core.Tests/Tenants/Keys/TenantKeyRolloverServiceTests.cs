@@ -484,7 +484,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         MockCustodyGuard
             .Setup(x => x.MayChangeKeysAsync(FirstTenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false)
-            .Verifiable(Times.Exactly(2)); // the tenant's own keys, then its resource servers'
+            .Verifiable(Times.Once); // the tenant's own keys; no resource server is listed to ask about
 
         await Service.RollOverAsync(CancellationToken.None);
     }
@@ -730,7 +730,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenAResourceServerHoldsNoOptedInKey_LeavesIt()
+    public async Task RollOverAsync_WhenAListedResourceServerIsSystem_LeavesIt()
     {
         SetupSpecifications();
         SetupClaim(claimed: true);
@@ -740,16 +740,21 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         SetupTenantSettings(FirstTenantId);
         SetupSecrets(FirstTenantId, secrets: null);
 
-        // The provisioned key of one resource server and the opted-in key of a system one are left as they are: the
-        // store is strict, so rereading either fails the test.
-        var provisioned = CreateSecret("provisioned");
-        var optedIn = CreateOptedInSecret("system-key");
-        SetupResourceServerPage(
-            CreateResourceServer("api", isSystem: false, provisioned),
-            CreateResourceServer("system", isSystem: true, optedIn)
+        // The planner has no setup, so planning a system resource server throws, and the pass would log it.
+        var system = CreateResourceServer(
+            "system",
+            isSystem: true,
+            CreateOptedInSecret("system-key")
         );
+        SetupResourceServerPage(system);
+        SetupResourceServer(system);
 
         await Service.RollOverAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(
+            Logger.Collector.GetSnapshot(),
+            record => record.Exception is not null
+        );
     }
 
     [Fact]
@@ -762,21 +767,25 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
         SetupTenantSettings(FirstTenantId);
         SetupSecrets(FirstTenantId, secrets: null);
+        var resourceServer = CreateResourceServer(
+            "api",
+            isSystem: false,
+            CreateOptedInSecret("api-key")
+        );
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
         MockCustodyGuard
             .Setup(x => x.MayChangeKeysAsync(FirstTenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false)
             .Verifiable(Times.Once);
 
+        // The rollover has no setup for the resource server, so applying the plan would throw and be logged.
         await Service.RollOverAsync(CancellationToken.None);
 
-        MockResourceServerStore.Verify(
-            x =>
-                x.GetIdPageByManagedSecretAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<PageRequest>(),
-                    It.IsAny<CancellationToken>()
-                ),
-            Times.Never
+        Assert.DoesNotContain(
+            Logger.Collector.GetSnapshot(),
+            record => record.Exception is not null
         );
     }
 

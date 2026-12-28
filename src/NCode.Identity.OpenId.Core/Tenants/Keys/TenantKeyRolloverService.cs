@@ -28,19 +28,19 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// Rolls the keys of every seeded tenant of every enabled team over in the background, once the replica's platform is
 /// materialized and then every <see cref="OpenIdTenantKeyRolloverOptions.Interval"/>: it generates the successor of a
 /// key that nears its retirement, activates a published key when no key signs, retires a key the tenant's settings do
-/// not use, and removes an expired key that the tenant's provisioning generated; a key that opted in to roll over as
-/// itself, whether the tenant's or one of its resource servers', is rolled over the same way even when provisioning is
-/// disabled. One replica runs each interval's pass, the one that claims the interval's window through
-/// <see cref="PeriodicPassClaims"/>, and each tenant is changed in its own unit of work under the tenant's optimistic
-/// concurrency, so a pass that overlaps a seed or another pass loses the race for that tenant and leaves it to the
-/// winner; the audit event of each change is published once the unit of work has committed, so a lost race records
-/// nothing. The pass runs team by team under the one platform-wide claim: it judges a team's tenants against that
-/// team's effective settings, skips a disabled team, and logs a team it cannot handle before it goes on to the next. A
-/// tenant that holds no key is left to its first materialization, which seeds it in full. A cell never changes the keys
-/// of a tenant whose key custody is fenced by a move to or from another cell, because removing one destroys a remote
-/// key that cell uses. A tenant the pass changed is announced, so every replica evicts it and serves its keys as they
-/// are. The publishing and the announcement follow a committed change, so each runs on its own bounded token, never the
-/// host's stopping token, and the announcement follows whatever the publishing did.
+/// not use, and removes an expired key it provisioned, all while key provisioning is enabled; a key that opted in to
+/// roll over as itself, whether the tenant's or one of its resource servers', is rolled over and removed the same way
+/// whether or not provisioning is enabled. One replica runs each interval's pass, the one that claims the interval's
+/// window through <see cref="PeriodicPassClaims"/>, and each tenant is changed in its own unit of work under the
+/// tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses the race for that tenant and
+/// leaves it to the winner; the audit event of each change is published once the unit of work has committed, so a lost
+/// race records nothing. The pass runs team by team under the one platform-wide claim: it judges a team's tenants
+/// against that team's effective settings, skips a disabled team, and logs a team it cannot handle before it goes on to
+/// the next. A tenant that holds no key is left to its first materialization, which seeds it in full. A cell never
+/// changes the keys of a tenant whose key custody is fenced by a move to or from another cell, because removing one
+/// destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica evicts it and serves
+/// its keys as they are. The publishing and the announcement follow a committed change, so each runs on its own bounded
+/// token, never the host's stopping token, and the announcement follows whatever the publishing did.
 /// </summary>
 // See ADR-1351 (an effect that follows a committed change runs on its own bounded token), ADR-1404 and ADR-1412.
 internal sealed class TenantKeyRolloverService(
@@ -320,7 +320,8 @@ internal sealed class TenantKeyRolloverService(
 
     /// <summary>
     /// Rolls over the keys that opted in to roll over as themselves in each of the tenant's resource servers, under the
-    /// tenant's effective settings and custody fence, each resource server in its own unit of work.
+    /// tenant's effective settings, each resource server in its own unit of work, and asks the custody fence only for a
+    /// resource server whose plan changes keys.
     /// </summary>
     /// <param name="tenantSettings">The settings of the tenant whose resource servers are rolled over.</param>
     /// <param name="parentSettings">The effective settings of the tenant's team.</param>
@@ -339,16 +340,11 @@ internal sealed class TenantKeyRolloverService(
             tenantSettings.Value
         );
 
-        // The same fence as the tenant's own keys: removing a key destroys a remote key the other cell uses.
-        var mayChangeKeys = await CustodyGuard.MayChangeKeysAsync(tenantId, cancellationToken);
-        if (!mayChangeKeys)
-            return;
-
         // The persistence layer scopes a resource server read to the ambient tenant.
         using var tenantScope = AmbientTenantAccessor.BeginScope(tenantId);
 
-        // The pass reads, per tenant, only the identifiers of the resource servers that hold an opted-in key, one page
-        // each interval, on the one replica that claims it, as it reads each tenant's own keys.
+        // Per tenant the pass reads one page of the identifiers of the resource servers that hold an opted-in key, and
+        // asks the custody fence only for a resource server whose plan changes keys.
         var page = new PageRequest { Limit = ResourceServerPageSize };
         do
         {
@@ -393,7 +389,8 @@ internal sealed class TenantKeyRolloverService(
     }
 
     /// <summary>
-    /// Changes one resource server's keys in its own unit of work.
+    /// Changes one resource server's keys in its own unit of work, unless it is a system resource server or the
+    /// tenant's key custody is fenced.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant that owns the resource server.</param>
     /// <param name="resourceServerId">The identifier of the resource server.</param>
@@ -418,10 +415,20 @@ internal sealed class TenantKeyRolloverService(
         if (resourceServer is null)
             return null;
 
+        // The platform owns a system resource server's keys.
+        if (resourceServer.IsSystem)
+            return null;
+
         var secrets = resourceServer.Secrets.Value;
         var now = TimeProvider.GetUtcNow();
         var plan = Planner.Plan([], secrets, settings, now);
         if (plan.IsEmpty)
+            return null;
+
+        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one destroys a
+        // remote key that cell uses (ADR-1514).
+        var mayChangeKeys = await CustodyGuard.MayChangeKeysAsync(tenantId, cancellationToken);
+        if (!mayChangeKeys)
             return null;
 
         var result = await Rollover.ApplyToResourceServerAsync(

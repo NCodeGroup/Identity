@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
+using NCode.Registration;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
@@ -336,12 +337,8 @@ public class TokenEndpointSecurityProfileTests
 
             builder.ConfigureTestServices(serviceCollection =>
             {
-                serviceCollection.TryAddEnumerable(
-                    ServiceDescriptor.Singleton<ISecurityProfile, RefusingProfile>()
-                );
-                serviceCollection.TryAddEnumerable(
-                    ServiceDescriptor.Singleton<ISecurityProfile, PermissiveProfile>()
-                );
+                serviceCollection.TryAddEnumerableSingleton<ISecurityProfile, RefusingProfile>();
+                serviceCollection.TryAddEnumerableSingleton<ISecurityProfile, PermissiveProfile>();
             });
         }
     }

@@ -7,14 +7,13 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Primitives;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
+using NCode.Registration;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
@@ -291,18 +290,14 @@ public class RateLimitTests
 
             builder.ConfigureTestServices(serviceCollection =>
             {
-                serviceCollection.TryAddEnumerable(
-                    ServiceDescriptor.Singleton<
-                        ICollectionDataSource<SettingDescriptor>,
-                        TestPartitionSettingDescriptorDataSource
-                    >()
-                );
-                serviceCollection.TryAddEnumerable(
-                    ServiceDescriptor.Singleton<
-                        ICollectionDataSource<RateLimitDescriptor>,
-                        TestPartitionRateLimitDescriptorDataSource
-                    >()
-                );
+                serviceCollection.TryAddEnumerableSingleton<
+                    ICollectionDataSource<SettingDescriptor>,
+                    TestPartitionSettingDescriptorDataSource
+                >();
+                serviceCollection.TryAddEnumerableSingleton<
+                    ICollectionDataSource<RateLimitDescriptor>,
+                    TestPartitionRateLimitDescriptorDataSource
+                >();
             });
         }
     }

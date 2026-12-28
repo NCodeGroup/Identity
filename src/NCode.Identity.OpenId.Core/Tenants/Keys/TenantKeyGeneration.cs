@@ -7,14 +7,14 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
-/// Describes a key the rollover generates for a tenant: the provisioned key it is generated as, the instants of its
-/// lifecycle, and why it is generated.
+/// Describes a key the rollover generates: the key it is generated as, the instants of its lifecycle, why it is
+/// generated and the component that manages it.
 /// </summary>
 // See ADR-1404.
 internal readonly record struct TenantKeyGeneration
 {
     /// <summary>
-    /// Gets the provisioned key the generated key satisfies.
+    /// Gets the key the generated key is generated as: its type, size, curve, algorithm, use and custody.
     /// </summary>
     public required TenantKeySpecification Specification { get; init; }
 
@@ -40,7 +40,8 @@ internal readonly record struct TenantKeyGeneration
 
     /// <summary>
     /// Gets the component that manages the generated key's lifecycle: one of the values in <see cref="SecretManagers"/>,
-    /// written to <see cref="PersistedSecret.ManagedBy"/>.
+    /// or <see langword="null"/> for a key with no manager, which keeps the lifecycle this generation gives it; written
+    /// to <see cref="PersistedSecret.ManagedBy"/>.
     /// </summary>
-    public required string ManagedBy { get; init; }
+    public required string? ManagedBy { get; init; }
 }

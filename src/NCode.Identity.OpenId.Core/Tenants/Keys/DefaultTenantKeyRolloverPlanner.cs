@@ -19,7 +19,11 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// the grace instead; and one that has expired is removed. A key the rollover did not provision keeps the lifecycle its
 /// creator gave it. When the tenant's settings choose another custody for a provisioned key, the key held by the new
 /// custody is generated to activate after the activation delay, and the key the rollover provisioned in the old custody
-/// retires then.
+/// retires then. A key that opted in to roll over as itself, managed by <see cref="SecretManagers.KeyRollover"/>, has a
+/// chain of its own: it is read as the specification it was generated as, successors are generated as for a provisioned
+/// key unless a provisioned key the tenant uses already serves the specification, and its removal and extension follow
+/// the same rules. A rotation an operator asks for is planned apart: one successor that takes over at the hand-over the
+/// operator chose.
 /// </summary>
 // See ADR-1404.
 internal sealed class DefaultTenantKeyRolloverPlanner(
@@ -33,6 +37,20 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
     /// </summary>
     private static bool IsManaged(PersistedSecret secret) =>
         string.Equals(secret.ManagedBy, SecretManagers.TenantKeyRollover, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Determines whether the rollover rolls the key over: a key it provisioned, or one that opted in to roll over as
+    /// itself, is removed and extended.
+    /// </summary>
+    private static bool IsRolledOver(PersistedSecret secret) =>
+        IsManaged(secret)
+        || string.Equals(secret.ManagedBy, SecretManagers.KeyRollover, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Determines whether the key opted in to roll over as itself.
+    /// </summary>
+    private static bool IsOptedIn(PersistedSecret secret) =>
+        string.Equals(secret.ManagedBy, SecretManagers.KeyRollover, StringComparison.Ordinal);
 
     /// <summary>
     /// Determines whether the key serves its algorithm at <paramref name="now"/>: it has neither retired nor expired,
@@ -58,7 +76,8 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
         DateTimeOffset activatesWhen,
         DateTimeOffset retiresWhen,
         TenantKeyLifetimes lifetimes,
-        string reason
+        string reason,
+        string? managedBy = SecretManagers.TenantKeyRollover
     ) =>
         new()
         {
@@ -67,7 +86,7 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
             RetiresWhen = retiresWhen,
             ExpiresWhen = retiresWhen + lifetimes.RetirementGrace,
             Reason = reason,
-            ManagedBy = SecretManagers.TenantKeyRollover,
+            ManagedBy = managedBy,
         };
 
     // A key the rollover provisioned for the algorithm signs nothing the tenant's settings permit, so it retires now
@@ -160,10 +179,12 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
             }
         }
 
+        PlanOptedInChains(plan, specifications, held, settings, lifetimes, horizon);
+
         var retiring = plan.Retirements.Select(retirement => retirement.Secret).ToHashSet();
         foreach (var secret in held)
         {
-            if (!IsManaged(secret))
+            if (!IsRolledOver(secret))
             {
                 continue;
             }
@@ -190,6 +211,72 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
     }
 
     /// <inheritdoc />
+    public TenantKeyRolloverPlan PlanRotation(
+        TenantKeyRotation rotation,
+        IReadOnlyCollection<PersistedSecret> held,
+        DateTimeOffset now
+    )
+    {
+        ArgumentNullException.ThrowIfNull(held);
+
+        var plan = new TenantKeyRolloverPlan { Now = now };
+        var grace = rotation.RetirementGrace;
+        var secret = rotation.Secret;
+
+        var generation = new TenantKeyGeneration
+        {
+            Specification = rotation.Specification,
+            ActivatesWhen = rotation.ActivatesWhen,
+            RetiresWhen = rotation.RetiresWhen,
+            ExpiresWhen = rotation.RetiresWhen + grace,
+            Reason = TenantKeyChangeReasons.Rotated,
+            ManagedBy = rotation.ManagedBy,
+        };
+        plan.Generations.Add(generation);
+
+        // The rotated key signs until the hand-over, unless it retires sooner on its own.
+        if (secret.RetiresWhen > rotation.ActivatesWhen)
+        {
+            var retirement = new TenantKeyRetirement
+            {
+                Secret = secret,
+                ActivatesWhen = Min(secret.ActivatesWhen, rotation.ActivatesWhen),
+                RetiresWhen = rotation.ActivatesWhen,
+                ExpiresWhen = Min(secret.ExpiresWhen, rotation.ActivatesWhen + grace),
+                Reason = TenantKeyChangeReasons.Rotated,
+            };
+            plan.Retirements.Add(retirement);
+        }
+
+        // A key of the kind that is published ahead of its activation would take over beside the successor, so it
+        // retires at once and one key of the kind takes over.
+        foreach (var other in held)
+        {
+            if (
+                ReferenceEquals(other, secret)
+                || other.ActivatesWhen <= now
+                || other.IsExpired(now)
+                || TenantKeyPolicy.Describe(other) != rotation.Specification
+            )
+            {
+                continue;
+            }
+
+            var pendingRetirement = new TenantKeyRetirement
+            {
+                Secret = other,
+                ActivatesWhen = now,
+                RetiresWhen = now,
+                ExpiresWhen = Min(other.ExpiresWhen, now + grace),
+                Reason = TenantKeyChangeReasons.Rotated,
+            };
+            plan.Retirements.Add(pendingRetirement);
+        }
+
+        return plan;
+    }
+
+    /// <inheritdoc />
     public bool HasServingKey(
         TenantKeySpecification specification,
         IReadOnlyCollection<PersistedSecret> held,
@@ -201,6 +288,73 @@ internal sealed class DefaultTenantKeyRolloverPlanner(
         return held.Any(secret =>
             IsServing(secret, now) && TenantKeyPolicy.IsSatisfiedBy(specification, secret)
         );
+    }
+
+    // A key that opted in to roll over as itself has no provisioned specification: it is read as the specification it
+    // was generated as, and its chain continues while the keys of that specification sign. A provisioned key the tenant
+    // uses that already serves the specification carries the chain, so a second chain would double the keys.
+    private void PlanOptedInChains(
+        TenantKeyRolloverPlan plan,
+        IReadOnlyList<TenantKeySpecification> specifications,
+        IReadOnlyCollection<PersistedSecret> held,
+        IReadOnlySettingCollection settings,
+        TenantKeyLifetimes lifetimes,
+        DateTimeOffset horizon
+    )
+    {
+        var now = plan.Now;
+        var chains = new Dictionary<TenantKeySpecification, List<PersistedSecret>>();
+        foreach (var secret in held)
+        {
+            if (!IsOptedIn(secret) || !IsServing(secret, now))
+            {
+                continue;
+            }
+
+            if (TenantKeyPolicy.Describe(secret) is not { } specification)
+            {
+                continue;
+            }
+
+            if (!chains.TryGetValue(specification, out var chain))
+            {
+                chain = [];
+                chains.Add(specification, chain);
+            }
+
+            chain.Add(secret);
+        }
+
+        foreach (var (specification, chain) in chains)
+        {
+            var isCarried = specifications.Any(provisioned =>
+                TenantKeyUsage.IsUsed(
+                    Options.KeyProvisioning.AlgorithmSettings,
+                    settings,
+                    provisioned.Algorithm
+                ) && chain.Any(secret => TenantKeyPolicy.IsSatisfiedBy(provisioned, secret))
+            );
+            if (isCarried)
+            {
+                continue;
+            }
+
+            var coverageEnd = chain.Max(secret => secret.RetiresWhen);
+            while (coverageEnd <= horizon)
+            {
+                var successorRetiresWhen = coverageEnd + lifetimes.Lifetime;
+                var successorGeneration = CreateGeneration(
+                    specification,
+                    coverageEnd,
+                    successorRetiresWhen,
+                    lifetimes,
+                    TenantKeyChangeReasons.Successor,
+                    SecretManagers.KeyRollover
+                );
+                plan.Generations.Add(successorGeneration);
+                coverageEnd = successorRetiresWhen;
+            }
+        }
     }
 
     private void PlanUsedSpecification(

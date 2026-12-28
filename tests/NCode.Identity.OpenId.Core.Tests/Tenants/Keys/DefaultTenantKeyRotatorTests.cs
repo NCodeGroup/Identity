@@ -93,7 +93,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     #region RotateAsync Tests
 
     [Fact]
-    public async Task RotateAsync_WhenTheKeyIsRotatable_AppliesTheRotationAndSaves()
+    public async Task RotateAsync_WhenTheKeyIsRotatable_ReturnsTheSuccessorAndTheRotatedKey()
     {
         var old = CreateSecret("old");
         var successor = CreateSecret("next");
@@ -106,10 +106,25 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.Equal(successor, result.Successor);
         Assert.Equal(old, result.Rotated);
         Assert.Null(result.Problem);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheKeyIsRotatable_PlansTheRotationOfThatKey()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old);
+        SetupSave();
+
+        await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
+
         Assert.NotNull(PlannedRotation);
         Assert.Equal(old, PlannedRotation.Value.Secret);
     }
@@ -121,7 +136,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.NotFound, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.NotFound, result.Status);
     }
 
     [Fact]
@@ -135,7 +150,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.Conflict, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Conflict, result.Status);
     }
 
     [Fact]
@@ -145,7 +160,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.Fenced, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Fenced, result.Status);
     }
 
     [Fact]
@@ -157,7 +172,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.NotRotatable, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.NotRotatable, result.Status);
         Assert.NotNull(result.Problem);
     }
 
@@ -174,7 +189,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.InvalidInstants, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.InvalidInstants, result.Status);
         Assert.Equal("activatesWhen is in the past.", result.Problem);
     }
 
@@ -216,24 +231,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     }
 
     [Fact]
-    public async Task RotateAsync_WhenTheSaveLosesTheRace_ReturnsConflict()
-    {
-        var old = CreateSecret("old");
-        SetupTenant(secrets: [old]);
-        SetupDescribe(old, TenantKeyTestData.Rs256);
-        SetupSettings();
-        SetupPlan();
-        SetupApply(old);
-        SetupSave(new StoreConcurrencyException());
-        SetupDestroy();
-
-        var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
-
-        Assert.Equal(TenantKeyRotationStatus.Conflict, result.Status);
-    }
-
-    [Fact]
-    public async Task RotateAsync_WhenTheSaveLosesTheRace_DestroysTheSuccessor()
+    public async Task RotateAsync_WhenTheSaveLosesTheRace_DestroysTheSuccessorAndRethrows()
     {
         var old = CreateSecret("old");
         var successor = CreateSecret("next");
@@ -245,9 +243,9 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
         SetupSave(new StoreConcurrencyException());
         SetupDestroy(successor);
 
-        var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
-
-        Assert.Equal(TenantKeyRotationStatus.Conflict, result.Status);
+        await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
+            await Rotator.RotateAsync(CreateRequest(), CancellationToken.None)
+        );
     }
 
     [Fact]
@@ -294,7 +292,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.Equal(successor, result.Successor);
         Assert.Equal([pending], result.Retired);
     }
@@ -314,7 +312,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.NotRotatable, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.NotRotatable, result.Status);
         Assert.Equal(
             "The key no longer signs or encrypts, so it has nothing to hand over.",
             result.Problem
@@ -336,7 +334,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.NotRotatable, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.NotRotatable, result.Status);
         Assert.Equal(
             "The key no longer signs or encrypts, so it has nothing to hand over.",
             result.Problem
@@ -357,7 +355,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.InvalidInstants, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.InvalidInstants, result.Status);
         Assert.Equal("retiresWhen must be after activatesWhen.", result.Problem);
     }
 
@@ -374,7 +372,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.InvalidInstants, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.InvalidInstants, result.Status);
         Assert.Equal("retiresWhen must be after activatesWhen.", result.Problem);
     }
 
@@ -394,7 +392,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.NotNull(PlannedRotation);
         Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
     }
@@ -415,7 +413,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.NotNull(PlannedRotation);
         Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
     }
@@ -433,7 +431,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.InvalidInstants, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.InvalidInstants, result.Status);
         Assert.Equal("Send activatesWhen or handOverNow, not both.", result.Problem);
     }
 
@@ -453,7 +451,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Equal(TenantKeyRotationStatus.Rotated, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.NotNull(PlannedRotation);
         Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
     }
@@ -468,7 +466,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.Equal(TenantKeyRotationStatus.NotFound, result.Status);
+        Assert.Equal(TenantKeyRotationStatuses.NotFound, result.Status);
     }
 
     [Fact]

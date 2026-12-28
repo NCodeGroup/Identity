@@ -15,9 +15,10 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 public sealed class TenantKeyRotationResult
 {
     /// <summary>
-    /// Gets the outcome of the rotation.
+    /// Gets the outcome of the rotation: one of the <see cref="TenantKeyRotationStatuses"/> names, or a name of a
+    /// replacement of <see cref="ITenantKeyRotator"/>.
     /// </summary>
-    public required TenantKeyRotationStatus Status { get; init; }
+    public required string Status { get; init; }
 
     /// <summary>
     /// Gets the generated successor, or <see langword="null"/> when the key was not rotated.
@@ -36,8 +37,8 @@ public sealed class TenantKeyRotationResult
     public IReadOnlyList<PersistedSecret> Retired { get; init; } = [];
 
     /// <summary>
-    /// Gets a sentence that says why the key was not rotated, for a <see cref="TenantKeyRotationStatus.NotRotatable"/>
-    /// or <see cref="TenantKeyRotationStatus.InvalidInstants"/> outcome, or <see langword="null"/> otherwise.
+    /// Gets a sentence that says why the key was not rotated, for a <see cref="TenantKeyRotationStatuses.NotRotatable"/>
+    /// or <see cref="TenantKeyRotationStatuses.InvalidInstants"/> outcome, or <see langword="null"/> otherwise.
     /// </summary>
     public string? Problem { get; init; }
 }

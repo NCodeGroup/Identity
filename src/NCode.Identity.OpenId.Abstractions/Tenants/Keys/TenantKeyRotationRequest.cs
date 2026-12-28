@@ -25,7 +25,7 @@ public sealed class TenantKeyRotationRequest
 
     /// <summary>
     /// Gets the concurrency token the caller read from the key, or <see langword="null"/> to rotate whatever the tenant
-    /// holds. A different stored token answers <see cref="TenantKeyRotationStatus.Conflict"/>.
+    /// holds. A different stored token answers <see cref="TenantKeyRotationStatuses.Conflict"/>.
     /// </summary>
     public string? ConcurrencyToken { get; init; }
 

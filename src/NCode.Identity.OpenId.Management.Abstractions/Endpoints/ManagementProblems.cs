@@ -65,4 +65,14 @@ public static class ManagementProblems
             detail: "The JSON Patch document could not be applied.",
             statusCode: StatusCodes.Status400BadRequest
         );
+
+    /// <summary>
+    /// Creates the <c>409 Conflict</c> problem for a change to a tenant's keys while the tenant's keys are fenced as it
+    /// moves to or from another cell.
+    /// </summary>
+    public static ProblemHttpResult TenantKeysFenced() =>
+        TypedResults.Problem(
+            detail: "The tenant's keys are fenced while it moves.",
+            statusCode: StatusCodes.Status409Conflict
+        );
 }

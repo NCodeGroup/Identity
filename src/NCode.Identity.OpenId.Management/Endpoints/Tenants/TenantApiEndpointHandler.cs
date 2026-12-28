@@ -2582,10 +2582,7 @@ internal class TenantApiEndpointHandler(
 
         if (!TenantKeyCustody.IsHeld(tenant.KeyCustody))
         {
-            return TypedResults.Problem(
-                detail: "The tenant's keys are fenced while it moves.",
-                statusCode: StatusCodes.Status409Conflict
-            );
+            return ManagementProblems.TenantKeysFenced();
         }
 
         var secretResource = ToSecretResource(secret);
@@ -2718,44 +2715,58 @@ internal class TenantApiEndpointHandler(
         var rotator = httpContext.RequestServices.GetRequiredService<ITenantKeyRotator>();
         var result = await rotator.RotateAsync(rotationRequest, cancellationToken);
 
-        switch (result.Status)
+        var status = result.Status;
+        if (string.Equals(status, TenantKeyRotationStatuses.NotFound, StringComparison.Ordinal))
+            return ManagementProblems.ResourceNotFound();
+
+        if (string.Equals(status, TenantKeyRotationStatuses.Fenced, StringComparison.Ordinal))
+            return ManagementProblems.TenantKeysFenced();
+
+        if (
+            string.Equals(status, TenantKeyRotationStatuses.NotRotatable, StringComparison.Ordinal)
+            || string.Equals(
+                status,
+                TenantKeyRotationStatuses.InvalidInstants,
+                StringComparison.Ordinal
+            )
+        )
         {
-            case TenantKeyRotationStatus.NotFound:
-                return ManagementProblems.ResourceNotFound();
-
-            case TenantKeyRotationStatus.Fenced:
-                return TypedResults.Problem(
-                    detail: "The tenant's keys are fenced while it moves.",
-                    statusCode: StatusCodes.Status409Conflict
-                );
-
-            case TenantKeyRotationStatus.NotRotatable:
-            case TenantKeyRotationStatus.InvalidInstants:
-                return TypedResults.Problem(
-                    detail: result.Problem,
-                    statusCode: StatusCodes.Status400BadRequest
-                );
-
-            case TenantKeyRotationStatus.Conflict:
-                return TypedResults.Problem(
-                    detail: "Another request changed the tenant's keys after this request read them.",
-                    statusCode: StatusCodes.Status412PreconditionFailed
-                );
-
-            case TenantKeyRotationStatus.Rotated
-                when result.Successor is { } successor && result.Rotated is { } rotated:
-                return await RecordRotationAsync(
-                    httpContext,
-                    tenantId,
-                    successor,
-                    rotated,
-                    result.Retired,
-                    cancellationToken
-                );
-
-            default:
-                return ManagementProblems.ResourceNotFound();
+            return TypedResults.Problem(
+                detail: result.Problem,
+                statusCode: StatusCodes.Status400BadRequest
+            );
         }
+
+        if (string.Equals(status, TenantKeyRotationStatuses.Conflict, StringComparison.Ordinal))
+        {
+            return TypedResults.Problem(
+                detail: "Another request changed the tenant's keys after this request read them.",
+                statusCode: StatusCodes.Status412PreconditionFailed
+            );
+        }
+
+        if (!string.Equals(status, TenantKeyRotationStatuses.Rotated, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The tenant key rotator returned the status '{status}', which the route does not know."
+            );
+        }
+
+        if (result.Successor is not { } successor || result.Rotated is not { } rotated)
+        {
+            throw new InvalidOperationException(
+                $"The tenant key rotator returned the status '{status}' without a successor or a rotated key."
+            );
+        }
+
+        return await RecordRotationAsync(
+            httpContext,
+            tenantId,
+            successor,
+            rotated,
+            result.Retired,
+            cancellationToken
+        );
     }
 
     /// <summary>

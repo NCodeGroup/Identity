@@ -2570,7 +2570,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     private static TenantKeyRotationResult CreateRotatedResult() =>
         new()
         {
-            Status = TenantKeyRotationStatus.Rotated,
+            Status = TenantKeyRotationStatuses.Rotated,
             Successor = CreatePersistedSecret("secret-2", "successor-ct"),
             Rotated = CreatePersistedSecret("secret-1", "rotated-ct"),
         };
@@ -2692,7 +2692,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         var rotator = MockRepository.Create<ITenantKeyRotator>();
         SetupRotation(
             rotator,
-            new TenantKeyRotationResult { Status = TenantKeyRotationStatus.Fenced }
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatuses.Fenced }
         );
 
         var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
@@ -2711,7 +2711,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             rotator,
             new TenantKeyRotationResult
             {
-                Status = TenantKeyRotationStatus.NotRotatable,
+                Status = TenantKeyRotationStatuses.NotRotatable,
                 Problem = "Only an asymmetric key rotates.",
             }
         );
@@ -2724,13 +2724,13 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task RotateSecretAsync_WhenTheRotatorLosesTheRace_ReturnsPreconditionFailed()
+    public async Task RotateSecretAsync_WhenTheRotatorFindsTheKeyChanged_ReturnsPreconditionFailed()
     {
         SetupRotatableSecret();
         var rotator = MockRepository.Create<ITenantKeyRotator>();
         SetupRotation(
             rotator,
-            new TenantKeyRotationResult { Status = TenantKeyRotationStatus.Conflict }
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatuses.Conflict }
         );
 
         var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
@@ -2741,6 +2741,75 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             "Another request changed the tenant's keys after this request read them.",
             problem.ProblemDetails.Detail
         );
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheInstantsAreInvalid_ReturnsBadRequest()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult
+            {
+                Status = TenantKeyRotationStatuses.InvalidInstants,
+                Problem = "retiresWhen must be after activatesWhen.",
+            }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal("retiresWhen must be after activatesWhen.", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheRotatorFindsNoKey_ReturnsNotFound()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatuses.NotFound }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal("The resource does not exist.", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheStatusIsUnknown_Throws()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(rotator, new TenantKeyRotationResult { Status = "awaiting_approval" });
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await RotateAsync(rotator, ifMatch: null, CancellationToken.None)
+        );
+
+        Assert.Contains("awaiting_approval", exception.Message);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenRotatedWithoutASuccessor_Throws()
+    {
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult { Status = TenantKeyRotationStatuses.Rotated }
+        );
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await RotateAsync(rotator, ifMatch: null, CancellationToken.None)
+        );
+
+        Assert.Contains(TenantKeyRotationStatuses.Rotated, exception.Message);
     }
 
     [Fact]
@@ -2821,7 +2890,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             rotator,
             new TenantKeyRotationResult
             {
-                Status = TenantKeyRotationStatus.Rotated,
+                Status = TenantKeyRotationStatuses.Rotated,
                 Successor = rotated.Successor,
                 Rotated = rotated.Rotated,
                 Retired = [CreatePersistedSecret("secret-3", "pending-ct")],

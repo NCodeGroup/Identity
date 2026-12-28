@@ -1198,17 +1198,17 @@ NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Retired.get -> System
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Retired.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Rotated.get -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Rotated.init -> void
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Status.get -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Status.get -> string!
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Status.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Successor.get -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Successor.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.TenantKeyRotationResult() -> void
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.Conflict = 5 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.Fenced = 2 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.InvalidInstants = 4 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.NotFound = 1 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.NotRotatable = 3 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus.Rotated = 0 -> NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatus
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.TenantCreationCells = "tenant_creation_cells" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.Conflict = "conflict" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.Fenced = "fenced" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.InvalidInstants = "invalid_instants" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.NotFound = "not_found" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.NotRotatable = "not_rotatable" -> string!
+const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.Rotated = "rotated" -> string!
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.TenantCreationCells.get -> NCode.Identity.Settings.SettingKey<System.Collections.Generic.IReadOnlyCollection<string!>!>

@@ -60,10 +60,8 @@ internal sealed class DefaultTenantKeyRotator(
     /// <param name="status">The outcome of the rotation.</param>
     /// <param name="problem">The sentence that says why the key was not rotated, if any.</param>
     /// <returns>The result that carries <paramref name="status"/> and <paramref name="problem"/>.</returns>
-    private static TenantKeyRotationResult Fail(
-        TenantKeyRotationStatus status,
-        string? problem = null
-    ) => new() { Status = status, Problem = problem };
+    private static TenantKeyRotationResult Fail(string status, string? problem = null) =>
+        new() { Status = status, Problem = problem };
 
     /// <summary>
     /// Gets the manager of the successor: omitted keeps the rotated key's manager, <see langword="true"/> gives
@@ -93,12 +91,12 @@ internal sealed class DefaultTenantKeyRotator(
         var tenantStore = storeManager.GetStore<ITenantStore>();
         var tenant = await tenantStore.GetOrDefaultAsync(tenantId, cancellationToken);
         if (tenant is null)
-            return Fail(TenantKeyRotationStatus.NotFound);
+            return Fail(TenantKeyRotationStatuses.NotFound);
 
         var held = tenant.Secrets.Value;
         var secret = FindSecret(held, request.SecretId);
         if (secret is null)
-            return Fail(TenantKeyRotationStatus.NotFound);
+            return Fail(TenantKeyRotationStatuses.NotFound);
 
         if (
             request.ConcurrencyToken is not null
@@ -109,25 +107,25 @@ internal sealed class DefaultTenantKeyRotator(
             )
         )
         {
-            return Fail(TenantKeyRotationStatus.Conflict);
+            return Fail(TenantKeyRotationStatuses.Conflict);
         }
 
         if (!TenantKeyCustody.IsHeld(tenant.KeyCustody))
-            return Fail(TenantKeyRotationStatus.Fenced);
+            return Fail(TenantKeyRotationStatuses.Fenced);
 
         var now = TimeProvider.GetUtcNow();
         var specification = TenantKeyPolicy.Describe(secret);
         if (specification is null)
-            return Fail(TenantKeyRotationStatus.NotRotatable, NotRotatableProblem);
+            return Fail(TenantKeyRotationStatuses.NotRotatable, NotRotatableProblem);
 
         if (secret.RetiresWhen <= now || secret.IsExpired(now))
-            return Fail(TenantKeyRotationStatus.NotRotatable, RetiredProblem);
+            return Fail(TenantKeyRotationStatuses.NotRotatable, RetiredProblem);
 
         var lifetimes = await ReadLifetimesAsync(tenant, cancellationToken);
         if (request.HandOverNow && request.ActivatesWhen is not null)
         {
             return Fail(
-                TenantKeyRotationStatus.InvalidInstants,
+                TenantKeyRotationStatuses.InvalidInstants,
                 "Send activatesWhen or handOverNow, not both."
             );
         }
@@ -144,7 +142,7 @@ internal sealed class DefaultTenantKeyRotator(
             if (requested < now - lifetimes.ClockSkew)
             {
                 return Fail(
-                    TenantKeyRotationStatus.InvalidInstants,
+                    TenantKeyRotationStatuses.InvalidInstants,
                     "activatesWhen is in the past."
                 );
             }
@@ -157,7 +155,7 @@ internal sealed class DefaultTenantKeyRotator(
         if (retiresWhen <= activatesWhen)
         {
             return Fail(
-                TenantKeyRotationStatus.InvalidInstants,
+                TenantKeyRotationStatuses.InvalidInstants,
                 "retiresWhen must be after activatesWhen."
             );
         }
@@ -184,10 +182,11 @@ internal sealed class DefaultTenantKeyRotator(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception exception)
+        catch
         {
             // The successor's key exists in its key management service before the save, and a save that does not commit
-            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556).
+            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is rethrown, a lost race included, so the
+            // route group's StoreConcurrencyEndpointFilter answers it with its 412.
             var generated = new List<PersistedSecret>();
             foreach (var candidate in result.Secrets)
             {
@@ -196,9 +195,6 @@ internal sealed class DefaultTenantKeyRotator(
             }
 
             await RemoteSecretDestroyer.DestroyAsync(generated);
-
-            if (exception is StoreConcurrencyException)
-                return Fail(TenantKeyRotationStatus.Conflict);
 
             throw;
         }
@@ -224,7 +220,7 @@ internal sealed class DefaultTenantKeyRotator(
 
         return new TenantKeyRotationResult
         {
-            Status = TenantKeyRotationStatus.Rotated,
+            Status = TenantKeyRotationStatuses.Rotated,
             Successor = successor,
             Rotated = rotated,
             Retired = retired,

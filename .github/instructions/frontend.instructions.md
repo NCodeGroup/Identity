@@ -8,13 +8,13 @@ applyTo: "frontend/**/*.{ts,tsx}"
 - ✅ **A JSDoc comment fits within 120 columns.** Each paragraph fills its lines with as many whole words as fit, a
   `{@link …}` and a backtick code span counting as one word. Prettier's `printWidth` of 100 governs code and never
   rewraps comments, so the width is held by the author or by `./build/doc-comment-fill.ps1 -Fix`. The `doc comment fill`
-  stage of [`build/dod.ps1`](../../build/dod.ps1) checks the paragraphs that a change adds or edits. See
+  stage of [`build/dod.ps1`](../../build/dod.ps1) checks every paragraph under `frontend/`. See
   [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - ✅ **A `//` comment fills its lines to 120 columns too.** A paragraph of `//` lines at one indent fills each line with
   as many whole words as fit within 120 columns, like a JSDoc paragraph. Prettier never rewraps a comment, so the
-  `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) checks the `//` paragraphs that a change adds or
-  edits, and `./build/doc-comment-fill.ps1 -Fix` reflows them. A line whose text starts with white space or holds two
-  spaces in a row keeps its layout, as a sample or an aligned listing does, and so do a directive, such as
+  `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) checks every `//` paragraph, and
+  `./build/doc-comment-fill.ps1 -Fix` reflows them. A line whose text starts with white space or holds two spaces in a
+  row keeps its layout, as a sample or an aligned listing does, and so do a directive, such as
   `eslint-disable-next-line` or `@ts-expect-error`, and a `// See ADR-NNNN` citation line. See
   [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - 👁 **Every route of the management console has its row in the route table of ADR-1255.** A change that adds a route to

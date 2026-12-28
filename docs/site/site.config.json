@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/NCodeGroup/docs/main/schema/site.config.schema.json",
+  "title": "NCode Identity",
+  "description": "An OpenID Connect and OAuth 2.x provider for .NET, built as a family of packages and a reference server you run and deploy yourself.",
+  "product": "Identity",
+  "mark": "ncode-identity",
+  "kind": "product",
+  "repository": { "url": "https://github.com/NCodeGroup/Identity", "branch": "main" },
+  "site": { "url": "https://identity.ncode.io" },
+  "sidebar": [
+    { "label": "Start", "items": [{ "slug": "index", "label": "Overview" }, "start/quick-start", "start/what-it-is-and-is-not"] }
+  ],
+  "social": [
+    { "label": "GitHub", "href": "https://github.com/NCodeGroup/Identity" },
+    { "label": "Releases", "href": "https://github.com/NCodeGroup/Identity/releases" }
+  ],
+  "samples": ["tests/NCode.Identity.Site.Tests/**/*.cs"]
+}

@@ -1,0 +1,46 @@
+---
+title: What it is and is not
+description: What NCode Identity is, what it does today, and what it leaves to you.
+---
+
+## What it is
+
+NCode Identity is an OpenID Connect and OAuth 2.x provider for .NET 10. It is built as a family of packages, each
+published on its own, and a reference server composed from them. The protocol model, the cryptography, the persistence
+and the composition are separate packages, so a host takes the layers it needs and replaces the rest through public
+contracts.
+
+Every seam is a public contract with a default implementation. Behavior is a service, a strategy collection or a
+mediator, chosen by one rule, so you know how to replace each part before you read it.
+
+## What it does today
+
+- **Grants and endpoints:** authorization code with PKCE, refresh tokens with rotation and reuse detection, client
+  credentials, device authorization, CIBA, token exchange, pushed authorization requests, dynamic client registration,
+  revocation, introspection, UserInfo, discovery, JWKS and logout.
+- **Client authentication:** `private_key_jwt`, `client_secret_basic`, `client_secret_post`, `client_secret_jwt` and
+  mutual TLS.
+- **Token security:** DPoP and certificate-bound access tokens, resource indicators, pairwise subject identifiers and a
+  FAPI 2.0 security profile.
+- **Encryption at rest:** every stored secret is encrypted under a root key held in AWS KMS, Azure Key Vault or Google
+  Cloud KMS, and each tenant has its own master key, so deleting a tenant crypto-shreds its data.
+- **Operations:** durable auditing, tenant-scoped data access enforced at the persistence layer, and a management API.
+
+## Secure by default
+
+Authorization code with PKCE is the interactive path. The implicit and hybrid flows, anonymous dynamic client
+registration and the resource-owner password grant are off until an operator turns them on. Settings merge from the
+platform down to each client as floors and ceilings, so a tenant cannot configure its way out of a decision made above
+it.
+
+## What it is not
+
+- **Not stable.** NCode Identity is pre-release: every release is a `0.x.y` version, and the public API, the settings,
+  the database schema and the token formats change without a deprecation cycle or a migration path. Don't run it in
+  production.
+- **Not certified.** OpenID Foundation conformance testing is in progress, and nothing here claims certification.
+- **Not the hosted service.** This site documents the product you run yourself: the packages, the reference server, its
+  images and its charts. The hosted platform runs the same published artifacts, and its own documentation covers only
+  what the hosted service adds.
+- **Not open to code contributions yet.** Issues and discussion are welcome; code is by invitation while the design
+  settles.

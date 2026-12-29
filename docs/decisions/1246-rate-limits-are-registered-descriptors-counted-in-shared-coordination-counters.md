@@ -58,11 +58,13 @@ bounded cost.**
 1. **The capability is a surface-neutral package pair.** `NCode.Identity.RateLimiting.Abstractions` holds
    `RateLimitDescriptor`, `IRateLimitSurface`, `RateLimitScope`, `RateLimitContext`, `RateLimitStages`,
    `RateLimitDecision`, `RateLimitSelectors` and `IRequestRateLimiter`. `NCode.Identity.RateLimiting` holds the limiter
-   over `ICounterService`, the descriptor catalog, `RateLimitGate`, the host scope and the extensions
-   `WithRateLimiting(surface)` and `WithoutRateLimiting()`, and references no OpenID package. What is tenant- and
-   OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the tenant
-   scope, which reads the per-tenant limit settings and records tenant usage, the tenant, client and daily selectors,
-   the stages `client_authentication` and `token_request`, and the `openid` surface.
+   over `ICounterService`, the descriptor and surface catalogs, `RateLimitGate`, the host scope and the extension
+   `WithRateLimiting(surface)`, and references no OpenID package. The endpoint metadata `RateLimitingMetadata`, which
+   names an endpoint's surface or opts it out, and `WithoutRateLimiting()` are `NCode.Identity.AspNetCore`'s, so an
+   endpoint that package maps, such as a health probe, opts out without a reference to the capability. What is tenant-
+   and OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the
+   tenant scope, which reads the per-tenant limit settings and records tenant usage, the tenant, client and daily
+   selectors, the stages `client_authentication` and `token_request`, and the `openid` surface.
    `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way.
 2. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class, contributed through
    `ICollectionDataSource<RateLimitDescriptor>` like the descriptors of
@@ -105,21 +107,31 @@ bounded cost.**
    stage's `Subject`, the caller it has authenticated, if any.
 5. **One gate judges every endpoint.** `RateLimitGate` is an `IEndpointGate` that judges the `request` stage of the
    endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards, a
-   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first place it is
-   added. A refusal is answered before any endpoint work.
-6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` adds `WithRateLimiting(<the group's Name>)`
-   to each root endpoint group after the group's own conventions, so the group's own gates, such as one that resolves
-   the tenant its surface counts in, run first; its child groups and endpoints inherit it. A group that must judge
-   before one of its own gates calls `WithRateLimiting` there, as the management API does before `ManagementCallerGate`,
-   so a refused request spends no authentication. A host's map extension outside the group tree names its surface
-   itself: `MapDirectory()`, `MapBffEndpoints()`, `MapBffRemoteApi()`, `MapBffRemoteApis()`, `AsBffRemoteApis()`,
-   `AsBffComponents()` and `MapManagementConsole()`. `WithoutRateLimiting()` opts an endpoint or a group out, and the
-   later of the two in an endpoint's metadata wins. The opted-out endpoints are the health probes (`MapHealthProbes()`),
-   whose callers are the platform's own and which must answer during a flood; the OpenAPI document and the API reference
-   (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; and the interactive
-   bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates every
-   endpoint each host maps and fails on one that names neither a surface nor the opt-out, and the catalog throws an
-   `InvalidOperationException` naming a surface that an endpoint names and no `IRateLimitSurface` registers.
+   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first gate that finds
+   its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's before
+   a child group's, leaves the request to the later gate. A refusal is answered before any endpoint work.
+6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` limits each root endpoint group by the
+   surface its `Name` names, through an `IRootEndpointGroupConvention` that the rate-limiting library registers and that
+   runs after the group's own conventions: it adds the rate-limit gate after the group's own gates, so a gate that
+   resolves the tenant its surface counts in runs first, and it names the surface as the endpoints' first
+   `RateLimitingMetadata`, so a `WithRateLimiting` or `WithoutRateLimiting()` that the group, a child group or an
+   endpoint adds wins over it. Its child groups and endpoints inherit it. A group that must judge before one of its own
+   gates calls `WithRateLimiting` there, as the management API does before `ManagementCallerGate`, so a refused request
+   spends no authentication. A host's map extension outside the group tree names its surface itself: `MapDirectory()`,
+   `MapBffEndpoints()`, `MapBffRemoteApi()`, `MapBffRemoteApis()`, `AsBffRemoteApis()`, `AsBffComponents()` and
+   `MapManagementConsole()`. `WithoutRateLimiting()` opts an endpoint or a group out, and the later of the two in an
+   endpoint's metadata wins. The opted-out endpoints are the health probes (`MapHealthProbes()`), whose callers are the
+   platform's own and which must answer during a flood; the OpenAPI document and the API reference
+   (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; the frontend
+   bootstrap document (`/config/bootstrap.json`), public metadata the same for every caller of a tier; and the
+   interactive bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates
+   every endpoint each host maps and fails on one that names neither a registered surface nor the opt-out. A host that
+   registers the rate-limiting library refuses to start when an endpoint names a surface that no `IRateLimitSurface`
+   registers, such as a root group named for no surface that does not opt out: `RateLimitSurfaceStartupCheck` checks
+   every endpoint once the host has started, as
+   [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)'s
+   BFF check does, and the catalog throws an `InvalidOperationException` naming such a surface at its first request, the
+   backstop for an endpoint added after start.
 7. **The surfaces.** Each surface's descriptors, in its scope, with each window's default limit:
 
    | Surface                      | Endpoints                                                                                      | Scope  | `request` stage                                              | After authentication                                                                 |
@@ -192,7 +204,9 @@ bounded cost.**
     [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); and the
     `interactive-authentication` and `bff` surfaces a page under the surface's content security policy
     ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
-    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and no body otherwise. The refusal is logged as
+    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and none of their own otherwise. A refusal whose
+    surface writes no body gets the gate's: a `Too Many Requests` problem document whose `retryAfterSeconds` member
+    repeats `Retry-After`, so every refusal the gate answers has a body. The refusal is logged as
     `RateLimitExceeded(surface, partition, limit, window)`, with the tenant's identifier where the scope has a tenant,
     never with an address, a client ID, a subject or a session, and the request is never handled.
 15. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the
@@ -307,6 +321,8 @@ bounded cost.**
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
 - Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`, `RateLimitGate`,
+  `NCode.Identity.AspNetCore.RateLimitingMetadata`,
+  `NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention`,
   `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,
   `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,
   `NCode.Coordination.ICounterService`

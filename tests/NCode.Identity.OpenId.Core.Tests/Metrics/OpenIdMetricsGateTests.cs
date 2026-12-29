@@ -10,11 +10,11 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Metrics;
 
-public sealed class OpenIdMetricsEndpointFilterTests : BaseTests
+public sealed class OpenIdMetricsGateTests : BaseTests
 {
     private const string EndpointName = "token_endpoint";
 
-    private OpenIdMetricsEndpointFilter Filter { get; } = new();
+    private OpenIdMetricsGate Gate { get; } = new();
 
     #region Scaffolding
 
@@ -28,20 +28,6 @@ public sealed class OpenIdMetricsEndpointFilterTests : BaseTests
         return httpContext;
     }
 
-    private static ValueTask<object?> InvokeAsync(
-        OpenIdMetricsEndpointFilter filter,
-        HttpContext httpContext,
-        object? result,
-        CancellationToken cancellationToken
-    )
-    {
-        httpContext.RequestAborted = cancellationToken;
-        return filter.InvokeAsync(
-            new DefaultEndpointFilterInvocationContext(httpContext),
-            _ => ValueTask.FromResult(result)
-        );
-    }
-
     #endregion
 
     #region InvokeAsync Tests
@@ -52,11 +38,10 @@ public sealed class OpenIdMetricsEndpointFilterTests : BaseTests
         var httpContext = CreateHttpContext(EndpointName);
         var tagsFeature = new TestHttpMetricsTagsFeature();
         httpContext.Features.Set<IHttpMetricsTagsFeature>(tagsFeature);
-        var expectedResult = new object();
 
-        var result = await InvokeAsync(Filter, httpContext, expectedResult, CancellationToken.None);
+        var result = await Gate.InvokeAsync(httpContext, CancellationToken.None);
 
-        Assert.Same(expectedResult, result);
+        Assert.Null(result);
         var tag = Assert.Single(tagsFeature.Tags);
         Assert.Equal(OpenIdMetricAttributes.Endpoint, tag.Key);
         Assert.Equal(EndpointName, tag.Value);
@@ -69,20 +54,19 @@ public sealed class OpenIdMetricsEndpointFilterTests : BaseTests
         var tagsFeature = new TestHttpMetricsTagsFeature();
         httpContext.Features.Set<IHttpMetricsTagsFeature>(tagsFeature);
 
-        await InvokeAsync(Filter, httpContext, result: null, CancellationToken.None);
+        await Gate.InvokeAsync(httpContext, CancellationToken.None);
 
         Assert.Empty(tagsFeature.Tags);
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenNoMetricsAreCollected_InvokesTheEndpoint()
+    public async Task InvokeAsync_WhenNoMetricsAreCollected_LetsTheEndpointRun()
     {
         var httpContext = CreateHttpContext(EndpointName);
-        var expectedResult = new object();
 
-        var result = await InvokeAsync(Filter, httpContext, expectedResult, CancellationToken.None);
+        var result = await Gate.InvokeAsync(httpContext, CancellationToken.None);
 
-        Assert.Same(expectedResult, result);
+        Assert.Null(result);
     }
 
     #endregion

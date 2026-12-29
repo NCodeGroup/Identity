@@ -72,7 +72,9 @@ internal sealed class ManagementRootGroup : IEndpointGroup
             .WithMetadata(requestSizeLimit)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .AddOpenApiOperationTransformer(problemResponseTransformer.TransformAsync);
+            .AddOpenApiOperationTransformer(problemResponseTransformer.TransformAsync)
+            // The management API opts out of rate limiting until its rate-limit surface is registered (issue #1270).
+            .WithoutRateLimiting();
 
         ((IEndpointConventionBuilder)group).Add(BindingExceptionEndpointConvention.Apply);
     }

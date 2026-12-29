@@ -43,3 +43,5 @@ NCode.Identity.Registration.AspNetCore.ReadOnlyOperationDisposition<TError>.Succ
 static NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition.Handled() -> NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition
 static NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition.Handled(Microsoft.AspNetCore.Http.IResult! httpResult) -> NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition
 static NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition.UnHandled() -> NCode.Identity.Registration.AspNetCore.ReadOnlyEndpointDisposition
+NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention
+NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention.Apply(NCode.Identity.Registration.AspNetCore.IEndpointGroup! group, Microsoft.AspNetCore.Routing.RouteGroupBuilder! routeGroup) -> void

@@ -1,13 +1,16 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
+using NCode.Identity.OpenId.Authentication.Admission;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
@@ -272,24 +275,54 @@ public class RateLimitTests
         Assert.Equal(HttpStatusCode.OK, noPartition.StatusCode);
     }
 
+    [Fact]
+    public async Task PostToken_WhenTheReplicaShedsTheRequest_SpendsNoRateLimitCount()
+    {
+        // A concurrency limit of one, held by the test, sheds the next metered request before the rate-limit gate runs,
+        // so the shed request spends no count of its partition's limit of one a minute and the partition's next request
+        // is admitted.
+        await using var factory = new RegisteredLimitApplicationFactory(concurrencyLimit: 1);
+        var client = CreateClient(factory);
+        var admissionGate = factory.Services.GetRequiredService<IRequestAdmissionGate>();
+        Assert.True(admissionGate.TryEnter(100));
+
+        using var shedRequest = new HttpRequestMessage(HttpMethod.Post, TokenPath);
+        shedRequest.Headers.Add(TestPartitionHeaderName, "a");
+        shedRequest.Content = AnonymousBody();
+        using var shed = await client.SendAsync(shedRequest, CancellationToken.None);
+        admissionGate.Exit();
+
+        using var admitted = await GetDiscoveryAsync(client, "a", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, shed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, admitted.StatusCode);
+    }
+
     #endregion
 
     // A host with a rate limit of one request a minute per value of the X-Test-Partition request header, registered the
     // way a package contributes its own limit: a setting descriptor, a rate-limit descriptor and the tenant limit that
-    // reads the setting.
-    private sealed class RegisteredLimitApplicationFactory : HostApplicationFactory
+    // reads the setting; and the replica's concurrency limit, when one is given.
+    private sealed class RegisteredLimitApplicationFactory(int? concurrencyLimit = null)
+        : HostApplicationFactory
     {
+        private int? ConcurrencyLimit { get; } = concurrencyLimit;
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
 
+            var settings = new Dictionary<string, string?>
+            {
+                [$"OpenId:Platform:Settings:{TestPartitionSettingName}"] = "1",
+            };
+            if (ConcurrencyLimit is { } limit)
+                settings["OpenId:Admission:ConcurrencyLimit"] = limit.ToString(
+                    CultureInfo.InvariantCulture
+                );
+
             builder.ConfigureAppConfiguration(configurationBuilder =>
-                configurationBuilder.AddInMemoryCollection(
-                    new Dictionary<string, string?>
-                    {
-                        [$"OpenId:Platform:Settings:{TestPartitionSettingName}"] = "1",
-                    }
-                )
+                configurationBuilder.AddInMemoryCollection(settings)
             );
 
             builder.ConfigureTestServices(serviceCollection =>

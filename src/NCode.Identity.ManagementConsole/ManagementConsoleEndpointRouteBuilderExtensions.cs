@@ -44,7 +44,8 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
                     api.Resource = ManagementConsoleDefaults.ManagementApiResource;
                 }
             )
-            .RequireBffFrontend(ManagementConsoleDefaults.FrontendName);
+            .RequireBffFrontend(ManagementConsoleDefaults.FrontendName)
+            .WithoutRateLimiting();
     }
 
     /// <param name="endpoints">The <see cref="IEndpointRouteBuilder"/> instance to map the endpoints to.</param>
@@ -75,8 +76,10 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
-            endpoints.MapBffEndpoints();
-            endpoints.MapBffRemoteApis();
+            // The console's endpoints opt out of rate limiting until the bff rate-limit surface is registered (issue
+            // #1273).
+            endpoints.MapBffEndpoints().WithoutRateLimiting();
+            endpoints.MapBffRemoteApis().WithoutRateLimiting();
 
             var options = endpoints
                 .ServiceProvider.GetRequiredService<IOptions<ManagementConsoleOptions>>()
@@ -107,7 +110,7 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
                 );
             }
 
-            var group = endpoints.MapGroup(string.Empty).AllowAnonymous();
+            var group = endpoints.MapGroup(string.Empty).AllowAnonymous().WithoutRateLimiting();
 
             group
                 .MapGet(

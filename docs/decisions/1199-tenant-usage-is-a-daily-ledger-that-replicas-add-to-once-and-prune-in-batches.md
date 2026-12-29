@@ -39,8 +39,8 @@ prunes the days past retention in bounded batches.**
    records `requests`, `token_requests`, `requests_overage` and `token_requests_overage` (`TenantUsageMeters`), and a
    package records its own through `ITenantUsageRecorder.Record`, which refuses a name the ledger cannot store, so a bad
    name fails at its caller rather than at every flush.
-3. **Every tenant is metered, with or without a quota.** `RateLimitEndpointFilter` records the meters that the limiter's
-   stages added once the endpoint has run, unless a stage refused the request
+3. **Every tenant is metered, with or without a quota.** `TenantUsageEndpointFilter` records the meters that the
+   limiter's stages added once the endpoint has run, unless a stage refused the request
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). Public metadata
    and refused requests are not usage. Each meter is recorded at most once per request.
 4. **Replicas count in memory and add to the ledger.** `ITenantUsageRecorder.Record` increments an in-memory count under

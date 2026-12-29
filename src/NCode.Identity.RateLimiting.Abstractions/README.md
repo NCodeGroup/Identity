@@ -1,16 +1,18 @@
 # NCode.Identity.RateLimiting.Abstractions
 
 The contracts of NCode.Identity's rate limiting, for any endpoint group: the `RateLimitDescriptor` a package registers
-for each limit, the `RateLimitContext` and `RateLimitScope` of a request, the `RateLimitStages`, the `RateLimitDecision`
-and `IRequestRateLimiter`, the remote-address selector `RateLimitSelectors.RemoteAddress`, and the `RateLimitingLibrary`
-marker.
+for each limit, the `IRateLimitSurface` a package registers for each surface it names, the `RateLimitContext` and
+`RateLimitScope` of a request, the `RateLimitStages`, the `RateLimitDecision` and `IRequestRateLimiter`, the
+remote-address selector `RateLimitSelectors.RemoteAddress`, and the `RateLimitingLibrary` marker.
 
 ## Registration
 
 The package holds contracts only and registers nothing: `AddRateLimitingServices()` from `NCode.Identity.RateLimiting`
-registers the limiter. A package adds a limit by contributing a `RateLimitDescriptor` through
-`ICollectionDataSource<RateLimitDescriptor>`, and judges a stage of its own by calling
-`IRequestRateLimiter.AcquireAsync` with the `RateLimitScope` that gives the request's keyspace and limits.
+registers the limiter and the rate-limit gate. A package adds a surface by registering an `IRateLimitSurface`, which
+gives the `RateLimitScope` of each request the gate judges and the body of the answer to a request it refuses, adds a
+limit by contributing a `RateLimitDescriptor` through `ICollectionDataSource<RateLimitDescriptor>`, and judges a stage
+of its own by calling `IRequestRateLimiter.AcquireAsync` with the `RateLimitScope` that gives the request's keyspace and
+limits.
 
 ## Related Packages
 

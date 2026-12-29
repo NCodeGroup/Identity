@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Registration.AspNetCore;
 
 namespace NCode.Identity.Server.Frontend;
@@ -15,9 +16,10 @@ namespace NCode.Identity.Server.Frontend;
 /// Maps the frontend runtime bootstrap document at <see cref="EndpointPath"/>. Registered as an
 /// <see cref="IEndpointProvider"/> so the host's single <c>MapEndpointGroups</c> call maps it alongside every other
 /// endpoint; the tier-agnostic bundles fetch this document from their serving host at boot to discover their deployment
-/// coordinates (API base, issuer, client id, feature flags, branding), so one bundle serves every tier.
+/// coordinates (API base, issuer, client id, feature flags, branding), so one bundle serves every tier. The document is
+/// public metadata, the same for every caller of a tier, so it is not rate limited.
 /// </summary>
-// See ADR-1064.
+// See ADR-1064 and ADR-1246.
 internal sealed class FrontendBootstrapEndpointProvider : IEndpointProvider
 {
     /// <summary>
@@ -30,7 +32,8 @@ internal sealed class FrontendBootstrapEndpointProvider : IEndpointProvider
         endpoints
             .MapGet(EndpointPath, GetFrontendBootstrap)
             .WithName("frontend_bootstrap_endpoint")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithoutRateLimiting();
 
     private static async Task<
         Results<JsonHttpResult<FrontendBootstrapDocument>, ProblemHttpResult>

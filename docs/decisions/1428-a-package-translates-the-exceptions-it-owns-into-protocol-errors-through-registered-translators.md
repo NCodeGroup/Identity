@@ -25,10 +25,9 @@ limits and the client secret verifier do
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). A package that owns an exception adds a
    translator for it without a change to Core.
 2. **Three places translate.**
-   - `OpenIdEnvironmentEndpointFilter`, shared by the protocol and the interactive endpoint groups, translates an
-     exception thrown while it creates the request context. It uses the platform's `OpenIdEnvironment` from
-     `IOpenIdEnvironmentProvider`, because no tenant context exists yet, and it answers the error without an audit
-     record.
+   - `OpenIdEnvironmentGate`, shared by the protocol and the interactive endpoint groups, translates an exception thrown
+     while it creates the request context. It uses the platform's `OpenIdEnvironment` from `IOpenIdEnvironmentProvider`,
+     because no tenant context exists yet, and it answers the error without an audit record.
    - `OpenIdExceptionEndpointFilter` translates an exception that an endpoint throws before it audits the exception and
      picks the exception handler, so an endpoint-specific handler also sees an `OpenIdException`.
    - `DefaultAuthorizationRequestProcessor` translates in its catch-all and delivers the error to the client's redirect

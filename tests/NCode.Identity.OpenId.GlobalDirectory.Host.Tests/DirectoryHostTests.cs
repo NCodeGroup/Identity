@@ -5,6 +5,7 @@ using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -119,6 +120,26 @@ public sealed class DirectoryHostTests
         using var response = await client.GetAsync("/directory/v1/tenants/acme");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    #endregion
+
+    #region Endpoints Tests
+
+    [Fact]
+    public async Task Endpoints_InTheHost_AreEachOptedOutOfRateLimiting()
+    {
+        // The directory host registers no rate-limit surface, so an endpoint that names one would fail its first
+        // request, and one that names neither a surface nor the opt-out would go unlimited: each endpoint opts out.
+        await using var factory = new DirectoryHostFactory();
+
+        var unlimited = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.Where(endpoint => endpoint.RateLimiting is not { Surface: null })
+            .Select(endpoint => endpoint.DisplayName ?? "(unnamed)")
+            .ToList();
+
+        Assert.Empty(unlimited);
     }
 
     #endregion

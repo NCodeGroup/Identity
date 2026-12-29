@@ -2067,10 +2067,12 @@ public static class DirectoryEndpoints
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
+            // The directory API opts out of rate limiting until its rate-limit surface is registered (issue #1274).
             var root = endpoints
                 .MapGroup(RoutePrefix)
                 .AddEndpointGate<RouteGroupBuilder, DirectoryAnchorGate>()
-                .WithConfidentialBodies();
+                .WithConfidentialBodies()
+                .WithoutRateLimiting();
 
             // The token endpoint is outside the authentication gate: its client assertion is its authentication.
             var tokenRequestSizeLimit = new RequestSizeLimitAttribute(

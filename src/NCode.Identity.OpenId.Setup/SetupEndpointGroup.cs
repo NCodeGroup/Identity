@@ -36,7 +36,12 @@ internal sealed class SetupEndpointGroup : IEndpointGroup
     /// <inheritdoc />
     public void ConfigureRoutes(RouteGroupBuilder group)
     {
-        group.WithFrontChannel().WithConfidentialBodies().ExcludeFromDescription();
+        // The setup surface opts out of rate limiting until its rate-limit surface is registered (issue #1272).
+        group
+            .WithFrontChannel()
+            .WithConfidentialBodies()
+            .ExcludeFromDescription()
+            .WithoutRateLimiting();
 
         group.MapGet("/", HandlePageAsync);
         group.MapGet("/{**rest}", HandlePageAsync);

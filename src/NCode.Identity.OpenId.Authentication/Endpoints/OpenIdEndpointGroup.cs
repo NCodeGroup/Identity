@@ -34,19 +34,23 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints;
 /// strategy declares (for example <c>/{tenantId}</c>, a fixed path such as <c>/identity</c>, or the empty route of a
 /// single tenant served at the root). Each endpoint's own route (for example <c>/oauth2/token</c>) is relative to that
 /// tenant route, so a tenant's discovery document is served beneath its issuer as OpenID Connect Discovery requires.
-/// Grouping also scopes the shared pipeline filters to the OpenID endpoints: the
-/// <see cref="OpenIdEnvironmentEndpointFilter"/> that materializes the request environment (and opens the resolved
-/// tenant's ambient scope) and the <see cref="OpenIdExceptionEndpointFilter"/> that renders exceptions as standard
-/// OpenID error responses. The group declares the protocol endpoints it contains by invoking each endpoint family's own
-/// registration, which adds the endpoint provider and the services it depends on. Its endpoints have confidential
+/// Grouping also scopes the shared pipeline to the OpenID endpoints: the gates that run before an endpoint binds its
+/// parameters, among them the <see cref="OpenIdEnvironmentGate"/> that materializes the request environment, and the
+/// filters that wrap the endpoint, among them the <see cref="OpenIdEnvironmentEndpointFilter"/> that opens the resolved
+/// tenant's ambient scope and the <see cref="OpenIdExceptionEndpointFilter"/> that renders exceptions as standard
+/// OpenID error responses. <c>MapEndpointGroups()</c> limits the group by the <c>openid</c> rate-limit surface, its
+/// name, after its own gates. The group declares the protocol endpoints it contains by invoking each endpoint family's
+/// own registration, which adds the endpoint provider and the services it depends on. Its endpoints have confidential
 /// bodies, so HTTP logging never writes their request or response bodies.
 /// </summary>
+// See ADR-1246.
 internal sealed class OpenIdEndpointGroup : IEndpointGroup
 {
     /// <summary>
-    /// The <see cref="IEndpointGroup.Name"/> of the OpenID protocol group.
+    /// The <see cref="IEndpointGroup.Name"/> of the OpenID protocol group, which is the name of the rate-limit surface
+    /// <c>MapEndpointGroups()</c> limits the group by.
     /// </summary>
-    public const string GroupName = "openid";
+    public const string GroupName = OpenIdRateLimitSurfaces.OpenId;
 
     /// <inheritdoc />
     public string Name => GroupName;
@@ -65,18 +69,23 @@ internal sealed class OpenIdEndpointGroup : IEndpointGroup
         // (ADR-1503).
         group.WithConfidentialBodies();
 
-        // The environment filter is outermost so the ambient tenant scope it opens is still active while the exception
-        // filter renders an error. The rate-limit filter needs the tenant the environment resolves and sits outside the
-        // exception filter, so a refused request is answered before any endpoint work and is not audited. The metrics
-        // filter wraps them all, so even a request the environment refuses is tagged with its endpoint. The
-        // interaction-id filter sits just inside the metrics filter, so every response, including a refused request's,
-        // carries the x-fapi-interaction-id header. The admission filter sits between them, so a request the replica
-        // sheds under load spends no rate-limit count or quota.
-        group.AddEndpointFilter<RouteGroupBuilder, OpenIdMetricsEndpointFilter>();
-        group.AddEndpointFilter(FapiInteractionIdEndpointFilter.Instance);
+        // The gates run in order before the endpoint binds its parameters, and the rate-limit gate that
+        // MapEndpointGroups adds runs after them. The metrics gate is first, so every request, a refused one included,
+        // is tagged with its endpoint, and the interaction-id gate is next, so every response carries the
+        // x-fapi-interaction-id header. The environment gate resolves the tenant the rate limits count in, and the
+        // admission gate sheds a request under load before any rate limit counts it. A refusal from a gate is answered
+        // before any endpoint work and is not audited as a protocol error, so an attacker flooding the endpoints does
+        // not flood the audit log.
+        group
+            .AddEndpointGate<RouteGroupBuilder, OpenIdMetricsGate>()
+            .AddEndpointGate<RouteGroupBuilder, FapiInteractionIdGate>()
+            .AddEndpointGate<RouteGroupBuilder, OpenIdEnvironmentGate>()
+            .AddEndpointGate<RouteGroupBuilder, AdmissionEndpointGate>();
+
+        // The environment filter is outermost, so the ambient tenant scope it opens is still active while the exception
+        // filter renders an error. The usage filter records the tenant's usage once the endpoint has run.
         group.AddEndpointFilter<RouteGroupBuilder, OpenIdEnvironmentEndpointFilter>();
-        group.AddEndpointFilter<RouteGroupBuilder, AdmissionEndpointFilter>();
-        group.AddEndpointFilter<RouteGroupBuilder, RateLimitEndpointFilter>();
+        group.AddEndpointFilter<RouteGroupBuilder, TenantUsageEndpointFilter>();
         group.AddEndpointFilter<RouteGroupBuilder, OpenIdExceptionEndpointFilter>();
     }
 

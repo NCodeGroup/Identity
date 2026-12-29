@@ -44,9 +44,11 @@ count reaches the tenant's share of the replica's concurrency limit, so a tier w
    goes through Valkey, because a shed decision must cost nothing on an overloaded replica.
 5. **Only metered requests count.** The discovery document and the JSON Web Key Set (`IOpenIdEndpointMeteredMetadata`
    false) are never counted or shed, because they are cheap and every relying party's token validation needs them.
-6. **Where it runs.** `AdmissionEndpointFilter` runs inside the environment filter, which resolves the tenant, and
-   outside the rate-limit filter, so a shed request spends no rate-limit count, no quota and no counter-store round
-   trip, and is neither handled, audited nor recorded as usage.
+6. **Where it runs.** `AdmissionEndpointGate` is an endpoint gate
+   ([ADR-1520](1520-a-caller-is-authenticated-before-its-request-body-is-read.md)) after the environment gate, which
+   resolves the tenant, and before the rate-limit gate, so a shed request spends no rate-limit count, no quota and no
+   counter-store round trip, and is neither handled, audited nor recorded as usage. An admitted request holds its place
+   until its response completes.
 7. **The answer.** A shed request is answered `503 Service Unavailable`
    ([RFC 9110 §15.6.4](https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4)) with the `temporarily_unavailable` error
    code, `Retry-After` in whole seconds from `OpenId:Admission:RetryAfter` (one second by default, from one second to

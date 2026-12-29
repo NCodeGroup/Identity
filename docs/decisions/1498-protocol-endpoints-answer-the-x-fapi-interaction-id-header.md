@@ -25,11 +25,12 @@ FAPI plans.
 1. **A UUID is echoed as written.** When the request's `x-fapi-interaction-id` header is a UUID in its canonical
    hyphenated form (RFC 4122), the response carries the same text, in the same letter case.
 2. **Anything else is replaced.** When the header is absent, empty or not a UUID, the response carries a new UUID.
-3. **The header is set before the endpoint runs.** `FapiInteractionIdEndpointFilter` sets it before it calls the next
-   delegate, so a success and an error result alike carry it.
-4. **One filter covers the protocol endpoints.** The filter is registered on the OpenID endpoint group, just inside the
-   metrics filter, so every endpoint of the group carries the header, including a request the environment or the rate
-   limiter refuses.
+3. **The header is set before the endpoint runs.** `FapiInteractionIdGate`, an endpoint gate
+   ([ADR-1520](1520-a-caller-is-authenticated-before-its-request-body-is-read.md)), sets it before the gates after it
+   and the endpoint run, so a refusal, a success and an error result alike carry it.
+4. **One gate covers the protocol endpoints.** The gate is registered on the OpenID endpoint group, right after the
+   metrics gate, so every endpoint of the group carries the header, including a request the environment, admission or
+   rate-limit gate refuses.
 
 ## Options considered
 
@@ -48,7 +49,7 @@ FAPI plans.
 
 ## References
 
-- `FapiInteractionIdEndpointFilter` and `OpenIdEndpointGroup` in `NCode.Identity.OpenId.Authentication`
+- `FapiInteractionIdGate` and `OpenIdEndpointGroup` in `NCode.Identity.OpenId.Authentication`
 - Issue [#124](https://github.com/NCodeGroup/Identity/issues/124)
 - [FAPI 1.0 Part 1: Baseline](https://openid.net/specs/openid-financial-api-part-1-1_0.html)
 - [RFC 4122](https://www.rfc-editor.org/rfc/rfc4122)

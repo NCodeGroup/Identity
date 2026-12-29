@@ -22,7 +22,7 @@ public static class HealthProbeEndpointRouteBuilderExtensions
     {
         /// <summary>
         /// Maps the liveness probe at <see cref="HealthProbeDefaults.LivenessPath"/> and the readiness probe at
-        /// <see cref="HealthProbeDefaults.ReadinessPath"/>.
+        /// <see cref="HealthProbeDefaults.ReadinessPath"/>, neither of which is rate limited.
         /// </summary>
         /// <returns>
         /// The <see cref="RouteGroupBuilder"/> that holds both probes, so the caller can apply a convention, such as
@@ -32,7 +32,9 @@ public static class HealthProbeEndpointRouteBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
-            var group = endpoints.MapGroup(string.Empty);
+            // The probes' callers are the platform's own, and the probes must answer during a flood, so they are not
+            // rate limited.
+            var group = endpoints.MapGroup(string.Empty).WithoutRateLimiting();
 
             var livenessOptions = new HealthCheckOptions { Predicate = static _ => false };
             group

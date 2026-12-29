@@ -40,11 +40,6 @@ internal sealed class BffRateLimitPage(TimeSpan retryAfter) : IResult
     private static HtmlPageSecurityPolicy Policy { get; } = new();
 
     /// <summary>
-    /// Gets how long the user waits before retrying.
-    /// </summary>
-    public TimeSpan RetryAfter { get; } = retryAfter;
-
-    /// <summary>
     /// Gets the page's text, which tells the user the whole seconds to wait, as <c>Retry-After</c> counts them.
     /// </summary>
     /// <param name="retryAfter">How long the user waits before retrying.</param>
@@ -55,6 +50,11 @@ internal sealed class BffRateLimitPage(TimeSpan retryAfter) : IResult
         var text = seconds.ToString(CultureInfo.InvariantCulture);
         return PageTemplate.Replace(SecondsPlaceholder, text, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Gets how long the user waits before retrying.
+    /// </summary>
+    public TimeSpan RetryAfter { get; } = retryAfter;
 
     /// <inheritdoc />
     public Task ExecuteAsync(HttpContext httpContext)

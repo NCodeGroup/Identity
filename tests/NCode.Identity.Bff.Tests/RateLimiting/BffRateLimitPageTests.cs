@@ -26,6 +26,21 @@ public sealed class BffRateLimitPageTests
         return SecureEncoding.UTF8.GetString(body.ToArray());
     }
 
+    private static async ValueTask<DefaultHttpContext> ExecuteAsync(
+        string method,
+        TimeSpan retryAfter,
+        CancellationToken cancellationToken
+    )
+    {
+        var httpContext = CreateContext(method);
+        httpContext.RequestAborted = cancellationToken;
+        var result = new BffRateLimitPage(retryAfter);
+
+        await result.ExecuteAsync(httpContext);
+
+        return httpContext;
+    }
+
     #endregion
 
     #region GetPage Tests
@@ -43,34 +58,92 @@ public sealed class BffRateLimitPageTests
     #region ExecuteAsync Tests
 
     [Fact]
-    public async Task ExecuteAsync_ForAGet_WritesThePageUnderAPolicyThatAllowsNothing()
+    public async Task ExecuteAsync_ForAGet_WritesTheHtmlContentType()
     {
-        var httpContext = CreateContext(HttpMethods.Get);
-        var result = new BffRateLimitPage(TimeSpan.FromSeconds(30));
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
 
-        await result.ExecuteAsync(httpContext);
-
-        var headers = httpContext.Response.Headers;
         Assert.Equal("text/html; charset=utf-8", httpContext.Response.ContentType);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ForAGet_WritesAContentSecurityPolicyThatAllowsNothing()
+    {
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
+
         Assert.Equal(
             "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-            headers.ContentSecurityPolicy.ToString()
+            httpContext.Response.Headers.ContentSecurityPolicy.ToString()
         );
-        Assert.Equal("DENY", headers.XFrameOptions.ToString());
-        Assert.Equal("nosniff", headers.XContentTypeOptions.ToString());
-        Assert.Equal("no-store, no-cache, max-age=0", headers.CacheControl.ToString());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ForAGet_DeniesFraming()
+    {
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
+
+        Assert.Equal("DENY", httpContext.Response.Headers.XFrameOptions.ToString());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ForAGet_ForbidsContentTypeSniffing()
+    {
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
+
+        Assert.Equal("nosniff", httpContext.Response.Headers.XContentTypeOptions.ToString());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ForAGet_ForbidsCaching()
+    {
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
+
+        Assert.Equal(
+            "no-store, no-cache, max-age=0",
+            httpContext.Response.Headers.CacheControl.ToString()
+        );
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ForAGet_WritesThePage()
+    {
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Get,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
+
         Assert.Equal(BffRateLimitPage.GetPage(TimeSpan.FromSeconds(30)), ReadBody(httpContext));
     }
 
     [Fact]
-    public async Task ExecuteAsync_ForAHead_WritesTheHeadersAndNoBody()
+    public async Task ExecuteAsync_ForAHead_WritesNoBody()
     {
-        var httpContext = CreateContext(HttpMethods.Head);
-        var result = new BffRateLimitPage(TimeSpan.FromSeconds(30));
+        var httpContext = await ExecuteAsync(
+            HttpMethods.Head,
+            TimeSpan.FromSeconds(30),
+            CancellationToken.None
+        );
 
-        await result.ExecuteAsync(httpContext);
-
-        Assert.Equal("text/html; charset=utf-8", httpContext.Response.ContentType);
         Assert.Empty(ReadBody(httpContext));
     }
 

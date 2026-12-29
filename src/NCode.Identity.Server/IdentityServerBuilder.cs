@@ -13,6 +13,7 @@ using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Server.DevelopmentEnvironment.OpenApi;
 using NCode.Identity.Server.OpenApi;
@@ -89,6 +90,10 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
         // Mail is queued through the job dispatcher; the host registers the transport that delivers it (ADR-1532).
         MailLibraryBuilder = serviceCollection.AddMailServices();
 
+        // The request rate limiter judges the limits every endpoint group registers, in the shared coordination
+        // counters (ADR-1246).
+        var rateLimitingLibraryBuilder = serviceCollection.AddRateLimitingServices();
+
         DataProtectionBuilder = serviceCollection.AddDataProtection();
         SecretsLibraryBuilder = serviceCollection.AddSecretsLibrary();
         SecretPersistenceLibraryBuilder = SecretsLibraryBuilder.AddPersistenceLibrary();
@@ -106,7 +111,10 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
             CryptographyLibraryBuilder
         );
         OpenIdAuthenticationLibraryBuilder =
-            OpenIdCoreLibraryBuilder.AddOpenIdAuthenticationLibrary(JoseLibraryBuilder);
+            OpenIdCoreLibraryBuilder.AddOpenIdAuthenticationLibrary(
+                JoseLibraryBuilder,
+                rateLimitingLibraryBuilder
+            );
         OpenIdManagementLibraryBuilder = OpenIdCoreLibraryBuilder.AddOpenIdManagementLibrary();
 
         // Every configuration seeder checks the clients it creates with this validator before it stores them.

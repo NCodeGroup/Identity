@@ -117,9 +117,9 @@ any package may reference.**
     `IServiceCollection`, mints its marker and registers with `TryAdd*`; `AddSettingsLibrary()` also calls
     `AddLiveCollections()`. `CryptoServiceExtensions` lives in `NCode.Identity.Cryptography.Abstractions`.
 12. **The OpenID composition.** `AddOpenIdCoreLibrary(claimsBuilder, cryptographyBuilder)` extends
-    `IServiceBuilder<SettingsLibrary>`; `AddOpenIdAuthenticationLibrary(joseBuilder)` and `AddOpenIdManagementLibrary()`
-    extend `IServiceBuilder<OpenIdCoreLibrary>`. `IIdentityServerBuilder` exposes `SettingsLibraryBuilder`,
-    `ClaimsLibraryBuilder` and `CryptographyLibraryBuilder`.
+    `IServiceBuilder<SettingsLibrary>`; `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` and
+    `AddOpenIdManagementLibrary()` extend `IServiceBuilder<OpenIdCoreLibrary>`. `IIdentityServerBuilder` exposes
+    `SettingsLibraryBuilder`, `ClaimsLibraryBuilder` and `CryptographyLibraryBuilder`.
 13. **Names and placement.** No package is named for who uses it (`.Common`, `.Shared`, `.Utilities`, `.Helpers`); it is
     named for its capability. Shared code lives in a public package, never in linked source. A type lives in the package
     whose capability it is, and a public type stays public. Where a package's repository and artifacts live is

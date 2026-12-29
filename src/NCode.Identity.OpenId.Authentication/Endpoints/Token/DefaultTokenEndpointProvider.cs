@@ -34,7 +34,7 @@ internal class DefaultTokenEndpointProvider(
     IClientAuthenticationService clientAuthenticationService,
     IKnownParameterCollectionProvider knownParameterCollectionProvider,
     IProofOfPossessionService proofOfPossessionService,
-    IRequestRateLimiter requestRateLimiter,
+    ITenantRateLimiter tenantRateLimiter,
     ILogger<DefaultTokenEndpointProvider> logger
 ) : IEndpointProvider
 {
@@ -43,7 +43,7 @@ internal class DefaultTokenEndpointProvider(
     private IKnownParameterCollectionProvider KnownParameterCollectionProvider { get; } =
         knownParameterCollectionProvider;
     private IProofOfPossessionService ProofOfPossessionService { get; } = proofOfPossessionService;
-    private IRequestRateLimiter RequestRateLimiter { get; } = requestRateLimiter;
+    private ITenantRateLimiter TenantRateLimiter { get; } = tenantRateLimiter;
     private ILogger<DefaultTokenEndpointProvider> Logger { get; } = logger;
 
     /// <inheritdoc />
@@ -142,14 +142,10 @@ internal class DefaultTokenEndpointProvider(
         // client until midnight UTC (ADR-1198).
         if (authResult.IsConfidential)
         {
-            var rateLimitContext = new RateLimitContext
-            {
-                OpenIdContext = openIdContext,
-                Client = authResult.ConfidentialClient,
-            };
-            var quotaDecision = await RequestRateLimiter.AcquireAsync(
-                RateLimitStages.TokenRequest,
-                rateLimitContext,
+            var quotaDecision = await TenantRateLimiter.AcquireAsync(
+                OpenIdRateLimitStages.TokenRequest,
+                openIdContext,
+                authResult.ConfidentialClient,
                 cancellationToken
             );
             if (quotaDecision.RetryAfter is { } retryAfter)

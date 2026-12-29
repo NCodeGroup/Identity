@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-namespace NCode.Identity.OpenId.Authentication.RateLimiting;
+namespace NCode.Identity.RateLimiting;
 
 /// <summary>
 /// What the store answered for one limit: the count after the increment, the previous window's count a sliding limit

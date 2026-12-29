@@ -34,6 +34,7 @@
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Accounts.Abstractions\NCode.Identity.OpenId.Accounts.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Accounts.Authentication\NCode.Identity.OpenId.Accounts.Authentication.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Authentication\NCode.Identity.OpenId.Authentication.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.RateLimiting\NCode.Identity.RateLimiting.csproj" />
         <!-- The algorithm setting rules are evaluated against the real registered JOSE algorithms. -->
         <PackageReference Include="NCode.Jose" />
         <PackageReference Include="NCode.Jose.EdDsa" />

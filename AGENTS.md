@@ -150,6 +150,10 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the
   NCode.Coordination product, its provider binding and each need's guarantees —
   [ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
+- **Rate limiting** — `NCode.Identity.RateLimiting(.Abstractions)`: the surface-neutral rate-limit descriptors, scope,
+  stages and decision, and the limiter that counts them in the shared NCode.Coordination counters, which the OpenID
+  provider and every other endpoint group register their limits into
+  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md))
 - **Composition** — the registration builder `IServiceBuilder<TMarker>`, from the `NCode.Registration` package that
   `NCodeGroup/Registration` publishes
   ([ADR-1541](docs/decisions/1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)),

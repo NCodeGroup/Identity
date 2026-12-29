@@ -1,0 +1,32 @@
+# NCode.Identity.RateLimiting
+
+Rate limiting for NCode.Identity's endpoint groups. The request rate limiter judges the rate-limit descriptors that
+packages register for a surface and a stage in batches of atomic increments to the shared
+[NCode.Coordination](https://github.com/NCodeGroup/Coordination#readme) counters, in the keyspace the request's scope
+gives, so a limit holds across every replica that shares the coordination store. A sliding window estimates the last
+window's count from two fixed windows, and a fixed window counts exactly and may admit a bounded overage. When the
+counter store does not answer within 100 ms the limiter admits the request uncounted and stops calling the store for 10
+seconds.
+
+## Registration
+
+`builder.Services.AddRateLimitingServices()` registers the request rate limiter and the catalog of the registered
+descriptors, and returns the `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges
+takes as the proof that the limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)`
+from `NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's
+`AddIdentityCoordination()` registers. `builder.Services.AddIdentityServer()` from `NCode.Identity.Server` makes this
+call for you.
+
+## Related Packages
+
+- `NCode.Identity.RateLimiting.Abstractions` holds the contracts.
+- `NCode.Identity.Coordination` composes the counter store the limiter counts in.
+
+## Documentation
+
+- [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
+  how they compose.
+- [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
+  rate limits are registered descriptors counted in shared coordination counters.
+- NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
+  ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

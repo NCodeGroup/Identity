@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using NCode.Identity.OpenId.Authentication.Usage;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Results;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
@@ -19,11 +20,11 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// </summary>
 // See ADR-1246 and ADR-1198; a request every stage admits is the tenant's usage (ADR-1199).
 internal sealed class RateLimitEndpointFilter(
-    IRequestRateLimiter rateLimiter,
+    ITenantRateLimiter rateLimiter,
     ITenantUsageRecorder usageRecorder
 ) : IEndpointFilter
 {
-    private IRequestRateLimiter RateLimiter { get; } = rateLimiter;
+    private ITenantRateLimiter RateLimiter { get; } = rateLimiter;
 
     private ITenantUsageRecorder UsageRecorder { get; } = usageRecorder;
 
@@ -41,10 +42,10 @@ internal sealed class RateLimitEndpointFilter(
             return await next(context);
 
         var openIdContext = feature.OpenIdContext;
-        var rateLimitContext = new RateLimitContext { OpenIdContext = openIdContext };
         var decision = await RateLimiter.AcquireAsync(
             RateLimitStages.Request,
-            rateLimitContext,
+            openIdContext,
+            client: null,
             httpContext.RequestAborted
         );
         if (decision.RetryAfter is { } retryAfter)

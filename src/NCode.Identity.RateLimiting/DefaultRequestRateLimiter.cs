@@ -2,44 +2,38 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
 using NCode.Identity.Coordination;
-using NCode.Identity.OpenId.Authentication.Coordination;
-using NCode.Identity.OpenId.Authentication.Endpoints;
-using NCode.Identity.OpenId.Authentication.Logging;
-using NCode.Identity.OpenId.Authentication.Metrics;
-using NCode.Identity.OpenId.Settings;
+using NCode.Identity.RateLimiting.Logging;
 
-namespace NCode.Identity.OpenId.Authentication.RateLimiting;
+namespace NCode.Identity.RateLimiting;
 
 /// <summary>
-/// Provides the default <see cref="IRequestRateLimiter"/>: it judges the limits registered for a stage in one batch of
-/// increments to the coordination store's <see cref="ICounterService"/>, in the tenant's keyspace, so a limit holds
-/// across every node of a deployment; the reads of the previous windows of the sliding limits are separate calls,
-/// started together before the batch. A window starts at a multiple of its length counted from the first tick, so a
-/// one-day window starts at midnight UTC. A sliding window estimates the request rate over two fixed windows: a request
-/// increments the current window's counter after reading the previous window's, and is refused when
-/// <c>previous × (1 − elapsed / window) + current</c> exceeds the limit, and told to retry when the estimate would
-/// admit one more request. A fixed window counts exactly and may carry an overage: a request past the limit but within
-/// the overage is admitted and adds its overage usage meter, and a request past both is refused until the window ends.
-/// A counter is incremented before its limit is judged, so a refused request still counts, and the batch stops at the
-/// first limit that refuses. A counter store that throws, or does not answer the reads and the batch within
-/// <see cref="StoreTimeout"/>, admits the request: the limit protects capacity, so an outage of the store must not
-/// refuse every request, nor make every request wait for it. After a failure the store is not called again for
-/// <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per replica rather than one per
-/// check; a warning is logged when the store first fails and an information message when it answers again, so an outage
-/// is logged once rather than once per request. Every judged limit is counted in
-/// <c>ncode.identity.rate_limiting.requests</c> with its result, so the fail-open path is as visible as a refusal.
+/// Provides the default <see cref="IRequestRateLimiter"/>: it judges the limits registered for a surface's stage in one
+/// batch of increments to the coordination store's <see cref="ICounterService"/>, in the keyspace the request's
+/// <see cref="RateLimitScope"/> gives, so a limit holds across every node of a deployment; the reads of the previous
+/// windows of the sliding limits are separate calls, started together before the batch. A window starts at a multiple
+/// of its length counted from the first tick, so a one-day window starts at midnight UTC. A sliding window estimates
+/// the request rate over two fixed windows: a request increments the current window's counter after reading the
+/// previous window's, and is refused when <c>previous × (1 − elapsed / window) + current</c> exceeds the limit, and
+/// told to retry when the estimate would admit one more request. A fixed window counts exactly and may carry an
+/// overage: a request past the limit but within the overage is admitted with the result
+/// <see cref="RateLimitResults.Overage"/>, which the request's scope observes and may meter, and a request past both is
+/// refused until the window ends. A counter is incremented before its limit is judged, so a refused request still
+/// counts, and the batch stops at the first limit that refuses. A counter store that throws, or does not answer the
+/// reads and the batch within <see cref="StoreTimeout"/>, admits the request: the limit protects capacity, so an outage
+/// of the store must not refuse every request, nor make every request wait for it. After a failure the store is not
+/// called again for <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per replica
+/// rather than one per check; a warning is logged when the store first fails and an information message when it answers
+/// again, so an outage is logged once rather than once per request. The scope observes the result of every judged
+/// limit, so the fail-open path is as visible as a refusal.
 /// </summary>
 // See ADR-1246 and ADR-1198.
 internal class DefaultRequestRateLimiter(
     IRateLimitDescriptorCatalog catalog,
     ICounterService counterService,
-    TenantKeyspaces keyspaces,
     TimeProvider timeProvider,
-    AuthenticationMetrics metrics,
     ILogger<DefaultRequestRateLimiter> logger
 ) : IRequestRateLimiter
 {
@@ -65,11 +59,7 @@ internal class DefaultRequestRateLimiter(
 
     private ICounterService CounterService { get; } = counterService;
 
-    private TenantKeyspaces Keyspaces { get; } = keyspaces;
-
     private TimeProvider TimeProvider { get; } = timeProvider;
-
-    private AuthenticationMetrics Metrics { get; } = metrics;
 
     private ILogger<DefaultRequestRateLimiter> Logger { get; } = logger;
 
@@ -77,61 +67,49 @@ internal class DefaultRequestRateLimiter(
     public async ValueTask<RateLimitDecision> AcquireAsync(
         string stage,
         RateLimitContext context,
+        RateLimitScope scope,
         CancellationToken cancellationToken
     )
     {
-        var openIdContext = context.OpenIdContext;
-        var httpContext = openIdContext.Http;
-        var state = RateLimitRequestState.Get(httpContext);
-        var isMetered =
-            httpContext.GetEndpoint()?.Metadata.GetMetadata<IOpenIdEndpointMeteredMetadata>()
-            is not { IsMetered: false };
-
-        // A client's effective settings merge its tenant's, so a context that names a client reads them instead.
-        var settings = context.Client?.Settings ?? openIdContext.Tenant.SettingsProvider.Collection;
-
-        // A descriptor whose limit is unset still adds its usage meter: the tenant's usage is metered without a quota.
-        var limits = new List<JudgedRateLimit>();
-        var usageMeters = new List<string>();
-        foreach (var descriptor in Catalog.GetStage(stage))
+        // A descriptor without a limit is still observed, so its scope can meter the request without a quota.
+        var descriptors = Catalog.GetStage(context.Surface, stage);
+        var judgements = new List<RateLimitJudgement>(descriptors.Length);
+        var limits = new List<JudgedRateLimit>(descriptors.Length);
+        foreach (var descriptor in descriptors)
         {
-            if (descriptor.IsMeteredOnly && !isMetered)
-                continue;
-
             var partitionValue = descriptor.PartitionValueSelector(context);
             if (partitionValue is null)
                 continue;
 
-            if (descriptor.UsageMeter is { } usageMeter)
-                usageMeters.Add(usageMeter);
+            var allowance = scope.GetAllowance(descriptor);
+            var judgement = new RateLimitJudgement(descriptor, partitionValue, allowance, null);
+            judgements.Add(judgement);
 
-            if (!settings.TryGetValue(descriptor.LimitKey, out var limit))
+            if (allowance is not { } limitedAllowance)
                 continue;
 
-            var overage =
-                descriptor.OverageKey is { } overageKey
-                && settings.TryGetValue(overageKey, out var overageLimit)
-                    ? overageLimit
-                    : 0;
-
-            var judgedLimit = new JudgedRateLimit(descriptor, partitionValue, limit, overage);
+            var judgedLimit = new JudgedRateLimit(
+                judgements.Count - 1,
+                descriptor,
+                partitionValue,
+                limitedAllowance.Limit,
+                limitedAllowance.Overage
+            );
             limits.Add(judgedLimit);
         }
 
         if (limits.Count == 0)
-            return Admit(state, usageMeters);
+            return Decide(scope, stage, judgements, RateLimitDecision.Admitted);
 
-        var environmentType = settings.GetValue(OpenIdSettingKeys.EnvironmentType);
-        var tenantId = openIdContext.Tenant.TenantId;
+        var keyspace = scope.Keyspace;
         var now = TimeProvider.GetUtcNow();
 
         if (!IsStoreAvailable(out var breakerState))
-            return AdmitUncounted(state, limits, usageMeters, environmentType);
+            return AdmitUncounted(scope, stage, judgements, limits);
 
         IReadOnlyList<CountedRateLimit> counts;
         try
         {
-            var keyspace = Keyspaces.ForTenant(tenantId);
             var operation = CountAsync(keyspace, limits, now, cancellationToken);
             counts = await WithStoreTimeoutAsync(operation, cancellationToken);
         }
@@ -140,8 +118,8 @@ internal class DefaultRequestRateLimiter(
                 || !cancellationToken.IsCancellationRequested
             )
         {
-            RecordStoreFailure(tenantId, stage, exception);
-            return AdmitUncounted(state, limits, usageMeters, environmentType);
+            RecordStoreFailure(stage, exception);
+            return AdmitUncounted(scope, stage, judgements, limits);
         }
 
         OnStoreAnswered(breakerState);
@@ -151,28 +129,36 @@ internal class DefaultRequestRateLimiter(
         {
             var judged = limits[index];
             var (result, retryAfter) = Judge(judged, counts[index], now);
-            Metrics.RateLimitJudged(judged.Descriptor.Name, result, environmentType);
-
-            if (
-                result == AuthenticationMetrics.OverageResult
-                && judged.Descriptor.OverageUsageMeter is { } overageUsageMeter
-            )
-                usageMeters.Add(overageUsageMeter);
+            judgements[judged.Index] = judgements[judged.Index] with { Result = result };
 
             if (retryAfter is not { } wait)
                 continue;
 
-            Logger.RateLimitExceeded(
-                tenantId,
-                judged.Descriptor.Name,
-                judged.Limit,
-                judged.Descriptor.Window
-            );
-            state.IsRefused = true;
-            return new RateLimitDecision(wait);
+            var refusal = new RateLimitDecision(wait);
+            return Decide(scope, stage, judgements, refusal);
         }
 
-        return Admit(state, usageMeters);
+        return Decide(scope, stage, judgements, RateLimitDecision.Admitted);
+    }
+
+    /// <summary>
+    /// Hands a stage's judgements and decision to the request's scope to observe, then returns the decision.
+    /// </summary>
+    /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
+    /// <param name="stage">The name of the stage.</param>
+    /// <param name="judgements">The judgement of each descriptor that applies to the request, in the order the stage
+    /// judges them.</param>
+    /// <param name="decision">The <see cref="RateLimitDecision"/> of the stage.</param>
+    /// <returns>The <paramref name="decision"/>.</returns>
+    private static RateLimitDecision Decide(
+        RateLimitScope scope,
+        string stage,
+        IReadOnlyList<RateLimitJudgement> judgements,
+        RateLimitDecision decision
+    )
+    {
+        scope.OnJudged(stage, judgements, decision);
+        return decision;
     }
 
     // A call that has already completed, as every call to the in-process store has, is not given a timer. A call that
@@ -212,45 +198,47 @@ internal class DefaultRequestRateLimiter(
             || TimeProvider.GetElapsedTime(breakerState) >= StoreRetryInterval;
     }
 
-    // A stage the store could not judge admits the request without counting it, and still records its usage.
-    private RateLimitDecision AdmitUncounted(
-        RateLimitRequestState state,
-        List<JudgedRateLimit> limits,
-        List<string> usageMeters,
-        string environmentType
+    /// <summary>
+    /// Admits a request whose stage the store could not judge, without counting any of its limits: the judgement of
+    /// each limit is given the result <see cref="RateLimitResults.StoreUnavailable"/>.
+    /// </summary>
+    /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
+    /// <param name="stage">The name of the stage.</param>
+    /// <param name="judgements">The judgement of each descriptor that applies to the request, which this method updates
+    /// for each of the <paramref name="limits"/>.</param>
+    /// <param name="limits">The limits of the stage that the scope gave an allowance.</param>
+    /// <returns><see cref="RateLimitDecision.Admitted"/>.</returns>
+    private static RateLimitDecision AdmitUncounted(
+        RateLimitScope scope,
+        string stage,
+        List<RateLimitJudgement> judgements,
+        List<JudgedRateLimit> limits
     )
     {
         foreach (var judged in limits)
-            Metrics.RateLimitJudged(
-                judged.Descriptor.Name,
-                AuthenticationMetrics.StoreUnavailableResult,
-                environmentType
-            );
-
-        return Admit(state, usageMeters);
-    }
-
-    private static RateLimitDecision Admit(RateLimitRequestState state, List<string> usageMeters)
-    {
-        // Two registered descriptors, or a stage judged twice, may name one meter, and a request is billed for a meter
-        // once.
-        foreach (var usageMeter in usageMeters)
         {
-            if (!state.UsageMeters.Contains(usageMeter))
-                state.UsageMeters.Add(usageMeter);
+            judgements[judged.Index] = judgements[judged.Index] with
+            {
+                Result = RateLimitResults.StoreUnavailable,
+            };
         }
 
-        return RateLimitDecision.Admitted;
+        return Decide(scope, stage, judgements, RateLimitDecision.Admitted);
     }
 
-    // Only the failure of a store that was answering logs a warning; a retry that fails again extends the pause
-    // quietly, so an outage is logged once per replica rather than once per request.
-    private void RecordStoreFailure(string tenantId, string stage, Exception exception)
+    /// <summary>
+    /// Opens the breaker for <see cref="StoreRetryInterval"/> from now. Only the failure of a store that was answering
+    /// logs a warning; a retry that fails again extends the pause quietly, so an outage is logged once per replica
+    /// rather than once per request.
+    /// </summary>
+    /// <param name="stage">The name of the stage whose store call failed.</param>
+    /// <param name="exception">The exception the store call failed with.</param>
+    private void RecordStoreFailure(string stage, Exception exception)
     {
         var timestamp = TimeProvider.GetTimestamp();
         var previous = Interlocked.Exchange(ref _storeFailedTimestamp, timestamp);
         if (previous == BreakerClosed)
-            Logger.RateLimitStoreUnavailable(tenantId, stage, StoreRetryInterval, exception);
+            Logger.RateLimitStoreUnavailable(stage, StoreRetryInterval, exception);
     }
 
     // A store that keeps answering costs no write to the shared field.
@@ -293,7 +281,7 @@ internal class DefaultRequestRateLimiter(
     /// started together so they cost one round trip, and a batch that stops at a limit ends the count, as one batch
     /// would.
     /// </summary>
-    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="keyspace">The keyspace the request's scope counts it in.</param>
     /// <param name="limits">The limits to count, in the order the store judges them.</param>
     /// <param name="now">The time the request is judged at.</param>
     /// <param name="cancellationToken">The token that cancels the store calls.</param>
@@ -357,7 +345,7 @@ internal class DefaultRequestRateLimiter(
     /// Reads the count of the previous window of a limit; a fixed window reads nothing, as it counts its own counter
     /// only.
     /// </summary>
-    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="keyspace">The keyspace the request's scope counts it in.</param>
     /// <param name="judged">The limit to read the previous window of.</param>
     /// <param name="now">The time the request is judged at.</param>
     /// <param name="cancellationToken">The token that cancels the store call.</param>
@@ -391,7 +379,7 @@ internal class DefaultRequestRateLimiter(
     /// limit: a count above previous × weight + count ≤ limit is a count above the floor of limit − previous × weight,
     /// never below zero.
     /// </summary>
-    /// <param name="keyspace">The keyspace of the tenant the request counts in.</param>
+    /// <param name="keyspace">The keyspace the request's scope counts it in.</param>
     /// <param name="judged">The limit to increment.</param>
     /// <param name="previousCount">The previous window's count a sliding limit read; zero for a fixed window.</param>
     /// <param name="now">The time the request is judged at.</param>
@@ -440,7 +428,7 @@ internal class DefaultRequestRateLimiter(
         {
             // The store judged the count against the bound the previous window left, so the decision is its decision.
             if (counted.Count <= counted.Bound)
-                return (AuthenticationMetrics.AdmittedResult, null);
+                return (RateLimitResults.Admitted, null);
 
             var retryAt = GetRetryAt(
                 windowStart,
@@ -449,16 +437,16 @@ internal class DefaultRequestRateLimiter(
                 counted.PreviousCount,
                 judged.Limit
             );
-            return (AuthenticationMetrics.RejectedResult, retryAt - now);
+            return (RateLimitResults.Rejected, retryAt - now);
         }
 
         if (counted.Count <= judged.Limit)
-            return (AuthenticationMetrics.AdmittedResult, null);
+            return (RateLimitResults.Admitted, null);
 
         if (counted.Count <= (long)judged.Limit + judged.Overage)
-            return (AuthenticationMetrics.OverageResult, null);
+            return (RateLimitResults.Overage, null);
 
-        return (AuthenticationMetrics.RejectedResult, windowStart + window - now);
+        return (RateLimitResults.Rejected, windowStart + window - now);
     }
 
     private static CoordinationKey CreateKey(

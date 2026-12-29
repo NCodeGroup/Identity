@@ -11,6 +11,7 @@ using Microsoft.Extensions.Primitives;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
 using NCode.Registration;
@@ -31,6 +32,7 @@ public class RateLimitTests
     private const string DiscoveryPath = "/.well-known/openid-configuration";
     private const string TestPartitionSettingName = "test_partition_per_minute";
     private const string TestPartitionHeaderName = "X-Test-Partition";
+    private const string TestPartitionName = "test_partition";
 
     private static ConfiguredHostApplicationFactory CreateFactory(
         string settingName,
@@ -273,7 +275,8 @@ public class RateLimitTests
     #endregion
 
     // A host with a rate limit of one request a minute per value of the X-Test-Partition request header, registered the
-    // way a package contributes its own limit: a setting descriptor and a rate-limit descriptor.
+    // way a package contributes its own limit: a setting descriptor, a rate-limit descriptor and the tenant limit that
+    // reads the setting.
     private sealed class RegisteredLimitApplicationFactory : HostApplicationFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -298,6 +301,10 @@ public class RateLimitTests
                 serviceCollection.TryAddEnumerableSingleton<
                     ICollectionDataSource<RateLimitDescriptor>,
                     TestPartitionRateLimitDescriptorDataSource
+                >();
+                serviceCollection.TryAddEnumerableSingleton<
+                    ICollectionDataSource<TenantRateLimit>,
+                    TestPartitionTenantRateLimitDataSource
                 >();
             });
         }
@@ -334,18 +341,36 @@ public class RateLimitTests
             {
                 yield return new RateLimitDescriptor
                 {
-                    Name = "test_partition",
+                    Name = TestPartitionName,
+                    Surfaces = [OpenIdRateLimitSurfaces.OpenId],
                     Stage = RateLimitStages.Request,
                     Order = 150,
                     Window = TimeSpan.FromMinutes(1),
                     IsSliding = true,
-                    LimitKey = new SettingKey<int>(TestPartitionSettingName),
                     PartitionValueSelector = static context =>
                     {
-                        var headers = context.OpenIdContext.Http.Request.Headers;
+                        var headers = context.HttpContext.Request.Headers;
                         var value = headers[TestPartitionHeaderName].ToString();
                         return string.IsNullOrEmpty(value) ? null : value;
                     },
+                };
+            }
+        }
+    }
+
+    private sealed class TestPartitionTenantRateLimitDataSource
+        : ICollectionDataSource<TenantRateLimit>
+    {
+        public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+
+        public IEnumerable<TenantRateLimit> Collection
+        {
+            get
+            {
+                yield return new TenantRateLimit
+                {
+                    Name = TestPartitionName,
+                    LimitKey = new SettingKey<int>(TestPartitionSettingName),
                 };
             }
         }

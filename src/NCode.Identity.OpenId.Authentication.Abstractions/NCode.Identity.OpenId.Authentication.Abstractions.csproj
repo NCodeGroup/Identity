@@ -12,6 +12,7 @@
         <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Jwt.Abstractions" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Abstractions\NCode.Identity.OpenId.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.RateLimiting.Abstractions\NCode.Identity.RateLimiting.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Time\NCode.Identity.Time.csproj" />
     </ItemGroup>
 

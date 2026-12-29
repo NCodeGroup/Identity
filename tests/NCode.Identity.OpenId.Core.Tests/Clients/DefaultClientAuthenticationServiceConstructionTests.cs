@@ -15,12 +15,12 @@ namespace NCode.Identity.OpenId.Core.Tests.Clients;
 public class DefaultClientAuthenticationServiceConstructionTests : BaseTests
 {
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
-    private Mock<IRequestRateLimiter> MockRateLimiter { get; }
+    private Mock<ITenantRateLimiter> MockRateLimiter { get; }
 
     public DefaultClientAuthenticationServiceConstructionTests()
     {
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
-        MockRateLimiter = CreateStrictMock<IRequestRateLimiter>();
+        MockRateLimiter = CreateStrictMock<ITenantRateLimiter>();
     }
 
     #region Scaffolding

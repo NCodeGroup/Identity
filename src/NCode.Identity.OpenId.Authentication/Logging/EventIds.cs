@@ -54,10 +54,8 @@ internal static class EventIds
     public const int ClientCertificateTrustAnchorsMissing = Base + 40;
     public const int ClientCertificateUntrusted = Base + 41;
     public const int RateLimitExceeded = Base + 42;
-    public const int RateLimitStoreUnavailable = Base + 43;
     public const int TenantUsageFlushFailed = Base + 45;
     public const int TenantUsagePruneFailed = Base + 46;
-    public const int RateLimitStoreRecovered = Base + 47;
     public const int EndSessionPostLogoutRedirectUriKindRejected = Base + 48;
     public const int ClientCertificateRevocationFailed = Base + 49;
     public const int RevocationInformationUnavailable = Base + 50;

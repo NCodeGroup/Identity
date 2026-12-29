@@ -1012,7 +1012,7 @@
       "signatures": [
         "public static class BffEndpointConventionBuilderExtensions"
       ],
-      "summary": "Provides the ability to mark minimal-API endpoints as local backend-for-frontend (BFF) APIs or pages.",
+      "summary": "Provides the ability to mark minimal-API endpoints as local backend-for-frontend (BFF) APIs, pages or hubs, each limited by the `Surface` rate-limit surface.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff"
     },
@@ -1457,6 +1457,18 @@
         "public static class BffProblemTypes"
       ],
       "summary": "The known `type` values of the `application/problem+json` responses of the BFF.",
+      "page": "/packages/backend-for-frontend/",
+      "package": "NCode.Identity.Bff.Abstractions"
+    },
+    {
+      "id": "ncode-identity-bff-bffratelimits",
+      "group": "ncode-identity-bff-abstractions",
+      "type": "BffRateLimits",
+      "member": null,
+      "signatures": [
+        "public static class BffRateLimits"
+      ],
+      "summary": "Defines the name of the backend for frontend's rate-limit surface and the names of its rate limits, which an operator names in `RateLimiting:Limits` to set a limit. The surface counts its requests in the host scope, by remote address and, once a session is resolved, by the session's user.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff.Abstractions"
     },

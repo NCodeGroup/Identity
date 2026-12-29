@@ -38,9 +38,15 @@ internal sealed class DefaultTenantKeyRotator(
     TimeProvider timeProvider
 ) : ITenantKeyRotator
 {
+    /// <summary>
+    /// The problem of a key the server cannot generate a successor for.
+    /// </summary>
     private const string NotRotatableProblem =
-        "Only an asymmetric key the server generated, bound to an algorithm, rotates; replace an imported or bound key by importing or binding its successor.";
+        "Only an asymmetric key the server generated, bound to an algorithm and a use, rotates; replace an imported or bound key by importing or binding its successor.";
 
+    /// <summary>
+    /// The problem of a key that has retired or expired.
+    /// </summary>
     private const string RetiredProblem =
         "The key no longer signs or encrypts, so it has nothing to hand over.";
 

@@ -2623,9 +2623,9 @@ internal class TenantApiEndpointHandler(
     /// instant, and retires the rotated key at that instant.
     /// </summary>
     /// <remarks>
-    /// Only an asymmetric key the server generated and bound to an algorithm rotates. Rotation is authorized as the
-    /// create and the update it performs. The successor takes the rotated key's rollover choice unless the request says
-    /// otherwise.
+    /// Only an asymmetric key the server generated, bound to an algorithm and a use, rotates. Rotation is authorized as
+    /// the create and the update it performs. The successor takes the rotated key's rollover choice unless the request
+    /// says otherwise.
     /// </remarks>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>

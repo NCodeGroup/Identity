@@ -88,12 +88,12 @@ as an opt-in package where the platform supports the curve, and **ML-DSA** post-
 **COSE / CWT** — CBOR Object Signing and Encryption (`NCode.Cose`) from the NCode.Jose product and CBOR Web Tokens
 (`NCode.Cwt`) from the NCode.Jose product as opt-in packages over the JOSE algorithms and the family's keys: all six
 COSE message types, public COSE_Key conversion, and fail-closed CWT issuance and validation; see
-[COSE and CWT](docs/capabilities/cose-and-cwt.md).
+[COSE and CWT](https://identity.ncode.io/concepts/capabilities/).
 
 **Encryption at rest:** every stored secret is encrypted under a root key held in AWS KMS, Azure Key Vault or Google
 Cloud KMS. That covers private keys, client secrets, grant payloads and the Data Protection key ring. Each tenant has
 its own master key, so deleting a tenant crypto-shreds its data, and secret plaintext is kept in pinned memory that is
-zeroed after use. See [Encryption at Rest](docs/capabilities/encryption-at-rest.md).
+zeroed after use. See [Encryption at Rest](https://identity.ncode.io/concepts/secrets-and-keys/).
 
 **Operations** — durable auditing with a publish-after-commit outbox, schema-versioned and upcastable at-rest grant
 payloads, tenant-scoped data access enforced at the persistence layer, and a management API with resource-based
@@ -202,7 +202,7 @@ every plan that ships is a release tagged on it, and from the first stable relea
 | Document                                                       | What it is                                                                                                                               |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [identity.ncode.io](https://identity.ncode.io/)                | The documentation site: the quick start, guides, concepts, deployment, packages and reference pages                                    |
-| [`docs/capabilities/`](docs/capabilities/README.md)            | What the product promises and why it's built that way: an overview first, then the architecture                                          |
+| [Capabilities](https://identity.ncode.io/concepts/capabilities/)            | What the product promises and why it's built that way: an overview first, then the architecture                                          |
 | [`docs/decisions/`](docs/decisions/)                           | Architecture Decision Records — the reasoning behind every non-obvious decision                                                          |
 | [GitHub issues](https://github.com/NCodeGroup/Identity/issues) | The single source of truth for known pending work                                                                                        |
 | [`CHANGELOG.md`](CHANGELOG.md)                                 | What the family does until its first stable release, then each release's changes                                                         |

@@ -35,7 +35,7 @@ var core = services.AddSettingsLibrary().AddOpenIdCoreLibrary(claims, cryptograp
   settings merge as ceilings and floors over a secure baseline.
 - [ADR-1018](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md):
   tenant selection is shared, and tenant-bound rows are scoped at the persistence layer.
-- [Key rollover](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/key-rollover.md)
+- [Key rollover](https://identity.ncode.io/concepts/key-rollover/)
 - [ADR-1411](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md):
   a platform is a global directory over independent cells.
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle

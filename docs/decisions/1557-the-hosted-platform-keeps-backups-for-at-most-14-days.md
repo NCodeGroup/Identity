@@ -79,7 +79,8 @@ a backup, with the root key, for at most 14 days; no rewrap or destruction of a 
   The hosted platform runs production on Akamai LKE in Washington, DC, and its lab on OCI OKE Basic in Phoenix
 - [ADR-1527](1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md):
   The hosted platform keeps audit records for 90 days, and a customer exports them through the management API
-- [Encryption at rest](../capabilities/encryption-at-rest.md#limits-and-roadmap): the limit this bound states.
+- [Encryption at rest](https://identity.ncode.io/concepts/secrets-and-keys/#limits-and-roadmap): the limit this bound
+  states.
 - [Hosting analysis](../hosting-analysis.md): backups and disaster recovery.
 - Issues [#859](https://github.com/NCodeGroup/Identity/issues/859) and
   [#878](https://github.com/NCodeGroup/Identity/issues/878).

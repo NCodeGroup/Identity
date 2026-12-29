@@ -134,7 +134,7 @@ client.**
   [ADR-1155](1155-jwts-exchanged-with-a-client-follow-its-registered-metadata-within-its-effective-ceilings.md),
   [ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md),
   [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md).
-- [Audit records](../audit-records.md).
+- [Audit records](https://identity.ncode.io/reference/audit-records/).
 - Code: `NCode.Identity.OpenId.Authentication.Auditing.UserInfoAccessedAuditEvent`,
   `NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder`,
   `NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.DefaultUserInfoEndpointProvider`,

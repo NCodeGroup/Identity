@@ -81,5 +81,5 @@ the management API.**
   log retention of the Grafana Cloud plans.
 - [ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md):
   audit streams.
-- [Audit records](../audit-records.md): how to read and operate them.
+- [Audit records](https://identity.ncode.io/reference/audit-records/): how to read and operate them.
 - Issue [#910](https://github.com/NCodeGroup/Identity/issues/910).

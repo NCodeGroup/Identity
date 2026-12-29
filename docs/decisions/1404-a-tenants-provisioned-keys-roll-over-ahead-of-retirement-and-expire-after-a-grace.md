@@ -216,8 +216,8 @@ to a tenant's key on its own is an audit event.**
   [`TenantKeyAuditEvent`](../../src/NCode.Identity.OpenId.Core/Tenants/Keys/TenantKeyAuditEvent.cs),
   [`OpenIdTenantKeyRolloverOptions`](../../src/NCode.Identity.OpenId.Core/Options/OpenIdTenantKeyRolloverOptions.cs),
   [`TenantKeyRolloverOptionsDefaults`](../../src/NCode.Identity.OpenId.Core/Tenants/Keys/TenantKeyRolloverOptionsDefaults.cs)
-- [Audit records](../audit-records.md), the `tenant.key.*` events
-- [Key rollover](../capabilities/key-rollover.md), the capability page
+- [Audit records](https://identity.ncode.io/reference/audit-records/), the `tenant.key.*` events
+- [Key rollover](https://identity.ncode.io/concepts/key-rollover/), the capability page
 - [OpenID Connect Core 1.0 §10.1.1](https://openid.net/specs/openid-connect-core-1_0.html#RotateSigKeys),
   [NIST SP 800-57 Part 1 §5.3](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)
 - [ADR-1169](1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md),

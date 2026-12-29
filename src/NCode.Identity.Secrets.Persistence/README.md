@@ -23,9 +23,9 @@ serializer, importer and public key set reader.
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [Encryption at rest](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/encryption-at-rest.md)
-- [Remote keys](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/remote-keys.md)
-- [Key rollover](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/key-rollover.md)
+- [Encryption at rest](https://identity.ncode.io/concepts/secrets-and-keys/)
+- [Remote keys](https://identity.ncode.io/concepts/remote-keys/)
+- [Key rollover](https://identity.ncode.io/concepts/key-rollover/)
 - [ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):
   stored secrets and grant payloads are protected by a key hierarchy under an external root key.
 - [ADR-1407](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md):

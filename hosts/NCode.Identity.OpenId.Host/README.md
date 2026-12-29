@@ -138,7 +138,7 @@ a grant on a key ring covers every crypto key in it, so give each cell a key rin
 The management API creates a tenant's key in a registered provider with `POST /api/tenants/{tenantId}/secrets/remote`
 and binds a key that a provider already holds, once it proves it signs or decrypts, with
 `POST /api/tenants/{tenantId}/secrets/remote/import`. See
-[Remote keys](../../docs/capabilities/remote-keys.md#management-api).
+[Remote keys](https://identity.ncode.io/concepts/remote-keys/#management-api).
 
 ### Master keys
 
@@ -195,8 +195,8 @@ the instance is already initialized, `2` for a usage error and `1` when the crea
 dotnet NCode.Identity.OpenId.Host.dll setup
 ```
 
-The Helm chart's opt-in `setup.job` runs it. [First use of a deployed instance](../../docs/first-deployed-instance.md)
-walks the whole sequence.
+The Helm chart's opt-in `setup.job` runs it.
+[First use of a deployed instance](https://identity.ncode.io/deploy/first-use/) walks the whole sequence.
 
 ### Offline commands
 
@@ -409,8 +409,9 @@ A tenant turns the flows on with these tenant settings, each under `OpenId:Platf
 | `email_code_lifetime`        | 10 minutes | `Min`     | How long a code is accepted, between 1 minute and 1 hour                              |
 | `email_code_sends_per_hour`  | `5`        | `Min`     | The most codes one account receives in an hour for one purpose, between 1 and 20      |
 
-See [Email Codes](../../docs/capabilities/email-codes.md). The Helm chart sets the sections through `mail.smtp.*` and
-`mail.amazonSes.*`; see the [chart's README](../../charts/ncode-identity-host/README.md#outbound-mail).
+See [Email Codes](https://identity.ncode.io/concepts/email-codes/). The Helm chart sets the sections through
+`mail.smtp.*` and `mail.amazonSes.*`; see the
+[chart's README](../../charts/ncode-identity-host/README.md#outbound-mail).
 
 ## Management API rate limits
 

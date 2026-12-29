@@ -956,9 +956,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#944](https://github.com/NCodeGroup/Identity/issues/944),
   [ADR-1412](docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md),
-  [docs/capabilities/key-rollover.md](docs/capabilities/key-rollover.md),
-  [docs/audit-records.md](docs/audit-records.md), [#166](https://github.com/NCodeGroup/Identity/issues/166),
-  [#864](https://github.com/NCodeGroup/Identity/issues/864)).
+  [Key rollover](https://identity.ncode.io/concepts/key-rollover/),
+  [Audit records](https://identity.ncode.io/reference/audit-records/),
+  [#166](https://github.com/NCodeGroup/Identity/issues/166), [#864](https://github.com/NCodeGroup/Identity/issues/864)).
 
 - **A tenant's signing and encryption keys can stay inside a key management service, which signs every token and unwraps
   every content key sent to the tenant.** The tenant setting `tenant_key_provider` names a registered remote key
@@ -3181,7 +3181,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   EventId 14005 and a state of `audit.*` key/value pairs, and the audit span event carries the same `audit.*` tags. A
   refresh-token replay logs at Critical
   ([ADR-1283](docs/decisions/1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md), [audit
-  records](docs/audit-records.md)).
+  records](https://identity.ncode.io/reference/audit-records/)).
 
 - **UserInfo access is audited on opt-in, as a trail of the personal data each client reads.** With
   `audit_userinfo_access` on (off by default; it applies to tenants and clients, merges with `Or` so a client cannot
@@ -3192,7 +3192,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   turns the setting on, as `denied` with the error code `invalid_token` and no claims.
   `IAuditEventRecorder.RecordUserInfoAccessedAsync` and `RecordUserInfoAccessDeniedAsync` publish the two outcomes
   ([ADR-1401](docs/decisions/1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md),
-  [#21](https://github.com/NCodeGroup/Identity/issues/21), [audit records](docs/audit-records.md)).
+  [#21](https://github.com/NCodeGroup/Identity/issues/21),
+  [audit records](https://identity.ncode.io/reference/audit-records/)).
 
 - **The server sends mail through a queued port and opt-in SMTP and Amazon SES transports.** `IMailSender` queues a
   serializable model through the job dispatcher and refuses a model that no registered `IMailComposer` handles; at each
@@ -3260,7 +3261,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the exporter is added to the metrics pipeline only, so logs and traces stay the
   host's choice. It is the only package that references the OpenTelemetry SDK, and the build fails any other shipping
   package whose references hold an OpenTelemetry package. Every meter comes from `IMeterFactory`. The catalog is
-  [`docs/metrics.md`](docs/metrics.md)
+  [Metrics](https://identity.ncode.io/reference/metrics/)
   ([ADR-1197](docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md),
   issue [#119](https://github.com/NCodeGroup/Identity/issues/119)).
 
@@ -4329,8 +4330,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#907](https://github.com/NCodeGroup/Identity/issues/907)).
 
 - **A customer exports its tenants' audit records through the management API.**
-  [`docs/audit-records.md`](docs/audit-records.md#exporting-a-tenants-records) gives the paged export over
-  `GET api/tenants/{tenantId}/audit-records`, and the hosted platform keeps records 90 days in each cell's audit store
+  [Audit records](https://identity.ncode.io/reference/audit-records/#exporting-a-tenants-records) gives the paged export
+  over `GET api/tenants/{tenantId}/audit-records`, and the hosted platform keeps records 90 days in each cell's audit
+  store
   ([ADR-1527](docs/decisions/1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md),
   [#910](https://github.com/NCodeGroup/Identity/issues/910)).
 

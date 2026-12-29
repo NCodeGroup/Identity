@@ -19,7 +19,7 @@ The package holds contracts only and registers nothing: `AddPersistenceLibrary()
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [Encryption at rest](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/encryption-at-rest.md)
+- [Encryption at rest](https://identity.ncode.io/concepts/secrets-and-keys/)
 - [ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):
   stored secrets are protected by a key hierarchy under an external root key.
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle

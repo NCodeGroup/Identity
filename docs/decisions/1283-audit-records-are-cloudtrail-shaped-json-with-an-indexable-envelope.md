@@ -160,8 +160,9 @@ this record decides the record's shape and its log, trace and metric projections
 ## References
 
 - `src/NCode.Identity.Events.Abstractions/Audit/AuditRecordWriter.cs`
-- [Audit records](../audit-records.md) — the fields, vocabularies, event catalog, indexing and incident lookups
-- [Metrics](../metrics.md) — the audit metric attributes
+- [Audit records](https://identity.ncode.io/reference/audit-records/) — the fields, vocabularies, event catalog,
+  indexing and incident lookups
+- [Metrics](https://identity.ncode.io/reference/metrics/) — the audit metric attributes
 - [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md) — the service,
   strategy-collection and mediator shapes; an audit sink stays an event handler
 - [ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md) —

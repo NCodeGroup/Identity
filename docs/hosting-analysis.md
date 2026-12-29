@@ -343,9 +343,10 @@ Why this shape:
   ([ADR-1166](decisions/1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md)),
   and its first administrator is created once through `/setup` on that host
   ([ADR-1512](decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md),
-  [first use of a deployed instance](first-deployed-instance.md)); `BootstrapAdmin` is development-only, and a host
-  without `LocalDevelopment:Enabled` refuses it. `/api` is served on `auth.ncodeid.net`, the control-plane tenant's
-  origin, because the OP accepts the console's DPoP-bound call only at that origin plus `/api`
+  [first use of a deployed instance](https://identity.ncode.io/deploy/first-use/)); `BootstrapAdmin` is
+  development-only, and a host without `LocalDevelopment:Enabled` refuses it. `/api` is served on `auth.ncodeid.net`,
+  the control-plane tenant's origin, because the OP accepts the console's DPoP-bound call only at that origin plus
+  `/api`
   ([ADR-1437](decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md));
   the API authenticates by the control-plane tenant whichever host or path addresses it
   ([ADR-1191](decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)).
@@ -423,9 +424,9 @@ anchor.
   platform's administrators, the platform and team authority, the platform and team settings, the teams and their root
   keys and the cell registry. It never holds a customer's tenant, and its platform console manages exactly those. It
   serves the platform and team management routes and `auth.ncodeid.net`. Its setup Job runs once per platform, with the
-  cell's directory client ([first use of a deployed instance](first-deployed-instance.md)), and what setup saves goes
-  through the outbox: it publishes the platform and team authority and its management signing keys to the directory,
-  which carries them in its change feed.
+  cell's directory client ([first use of a deployed instance](https://identity.ncode.io/deploy/first-use/)), and what
+  setup saves goes through the outbox: it publishes the platform and team authority and its management signing keys to
+  the directory, which carries them in its change feed.
 - **A workload cell** is every other cell, a customer cell. It authenticates and authorizes management requests from the
   authority and keys it replicated from the feed into its own database, so its management stays available while the
   directory or the control-plane cell is unreachable, and it calls no other cell. It serves a dynamic tenant-resolution

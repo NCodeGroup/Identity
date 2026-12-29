@@ -1540,7 +1540,7 @@ says for a pre-release project.
 - 👁 **Test every instrument with `MetricCollector<T>`** — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
 - 👁 **A new or renamed instrument or attribute updates `docs/site/reference/metrics.mdx`,
-  [the metrics reference](../../docs/metrics.md)** in the same change — template
+  [the metrics reference](https://identity.ncode.io/reference/metrics/)** in the same change — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
 
 ### Traces

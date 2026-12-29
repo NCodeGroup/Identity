@@ -23,7 +23,10 @@ validated when the host starts:
   the proxy in front of the host.
 - `AddLocalDevelopmentOptions(configuration)`: the `LocalDevelopment` switch that relaxes these checks for a local
   inner-loop host, and never in Production.
-- `endpoints.MapHealthProbes()`: the liveness and readiness probes.
+- `endpoints.MapHealthProbes()`: the liveness and readiness probes, which are not rate limited.
+
+An endpoint or a route group opts out of rate limiting with `WithoutRateLimiting()`, which adds the
+`RateLimitingMetadata` that `NCode.Identity.RateLimiting`'s gate reads.
 
 ## Related Packages
 

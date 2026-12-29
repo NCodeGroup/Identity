@@ -83,6 +83,20 @@ public class HealthProbeEndpointRouteBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
+    public void MapHealthProbes_Always_OptsBothProbesOutOfRateLimiting()
+    {
+        var app = CreateApp();
+
+        ((IEndpointRouteBuilder)app).MapHealthProbes();
+
+        var endpoints = ReadEndpoints(app);
+        Assert.All(
+            endpoints,
+            endpoint => Assert.Same(RateLimitingMetadata.Disabled, endpoint.RateLimiting)
+        );
+    }
+
+    [Fact]
     public async Task MapHealthProbes_WhenAReadinessCheckFails_AnswersReadyUnhealthyAndLiveHealthy()
     {
         var app = CreateApp(readinessStatus: HealthStatus.Unhealthy);

@@ -1,0 +1,67 @@
+---
+title: Put a backend for frontend in front of a browser app
+description: Let an ASP.NET Core host sign in for a browser app and keep its tokens, so the browser holds only a cookie.
+sidebar:
+  label: Backend for frontend
+  order: 5
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A browser app must not hold tokens. A backend for frontend (BFF) is an ASP.NET Core host that signs in for the app and
+keeps the tokens on the server, so the browser holds only a session cookie. The design is in
+[Backend for frontend](https://github.com/NCodeGroup/Identity/blob/main/docs/backend-for-frontend.md).
+
+## Compose the host
+
+`services.AddIdentityBff(configuration)` composes the BFF from the `Bff` section of the host's configuration and its key
+rings from the `KeyRings` section. The host composes NCode.Coordination itself with
+`AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions and whose leases fence the
+refresh of their tokens. This sample composes both:
+
+```cs snippet=BackendForFrontendCompose
+```
+
+## Configure the frontends
+
+A deployment configures one `Bff:Frontends:<name>` entry per frontend, and an open selection rule decides per request
+which frontend the request belongs to
+([ADR-1442](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
+A frontend's key ring comes from the `KeyRings` section, and the host loads each ring when it starts
+([ADR-1439](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md)).
+
+## The session
+
+The session is an opaque random handle in a `__Host-` cookie over an encrypted server-side record
+([ADR-1290](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
+
+## Guarded endpoints
+
+The cookie authenticates only guarded endpoints, which refuse cross-site requests
+([ADR-1292](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
+The browser security headers, which `UseBffSecurityHeaders()` writes, and the client key endpoint are each opt-in
+([ADR-1382](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
+
+## Pitfalls
+
+<Pitfalls>
+
+- **An API request without the anti-forgery header.**
+  - *You write* a `fetch` to a guarded API endpoint that omits the `X-CSRF` header.
+  - *What happens:* the BFF refuses the request, because an API request passes only with the header exactly once and
+    with Fetch Metadata that shows no cross-site request
+    ([ADR-1292](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
+  - *Write instead:* send the header named by `Bff:Antiforgery:HeaderName` with the value of
+    `Bff:Antiforgery:HeaderValue` on every API request, whatever its method.
+- **A frontend that names an unknown key ring.**
+  - *You write* a `ClientAuthentication:KeyRing` or `DPoP:KeyRing` that no `KeyRings` entry names.
+  - *What happens:* the BFF refuses the set of frontends
+    ([ADR-1439](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md)).
+  - *Write instead:* name a ring that the `KeyRings` section configures.
+- **Several replicas without a networked coordination provider.**
+  - *You write* `AddIdentityCoordination` with a provider that is local to one process, and run several replicas.
+  - *What happens:* the sessions and the leases that fence the refresh of their tokens stay in one replica.
+  - *Write instead:* run a networked coordination provider when the host runs several replicas
+    ([the package's readme](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.Bff.Server/README.md)).
+
+</Pitfalls>

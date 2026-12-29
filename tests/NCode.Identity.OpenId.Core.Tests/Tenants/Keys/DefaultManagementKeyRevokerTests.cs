@@ -395,6 +395,67 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
     }
 
     [Fact]
+    public async Task RevokeAsync_WhenStagingTheRevokedKeyFails_DestroysTheReplacementAndRethrows()
+    {
+        var revoked = CreateSecret("old", Now.AddDays(-30));
+        var generated = CreateSecret("fresh", Now);
+        SetupTenant(revoked);
+        SetupGeneration();
+        MockRollover
+            .Setup(x =>
+                x.ApplyAsync(
+                    MockTenantStore.Object,
+                    TenantId,
+                    It.IsAny<IReadOnlyCollection<PersistedSecret>>(),
+                    It.IsAny<TenantKeyRolloverPlan>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [generated],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable();
+        MockReplicatedDocumentStore
+            .Setup(x =>
+                x.AddRevokedKeyAsync(
+                    It.IsAny<PersistedRevokedManagementKey>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("could not stage"))
+            .Verifiable();
+        MockRemoteSecretDestroyer
+            .Setup(x =>
+                x.DestroyAsync(
+                    It.Is<IReadOnlyCollection<PersistedSecret>>(secrets =>
+                        secrets.Count == 1 && secrets.Contains(generated)
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Revoker.RevokeAsync("old", CancellationToken.None)
+        );
+
+        MockRemoteSecretDestroyer.Verify(
+            x => x.DestroyAsync(It.IsAny<IReadOnlyCollection<PersistedSecret>>()),
+            Times.Once
+        );
+        MockStoreManager.Verify(
+            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
     public async Task RevokeAsync_WhenTheKeyIsUnknown_ChangesNothing()
     {
         SetupTenant(CreateSecret("old", Now.AddDays(-30)));

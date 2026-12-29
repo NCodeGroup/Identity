@@ -1147,6 +1147,7 @@ static NCode.Identity.OpenId.Management.Endpoints.ManagementEntityTags.GetIfMatc
 static NCode.Identity.OpenId.Management.Endpoints.ManagementEntityTags.MatchesIfNoneMatch(string? ifNoneMatch, string! concurrencyToken) -> bool
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.AuthenticationRequired(Microsoft.AspNetCore.Http.HttpContext! httpContext) -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.PatchNotApplied() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
+static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.ResourceChanged() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.ResourceNotFound() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.TenantKeysFenced() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Operations.Create.get -> Microsoft.AspNetCore.Authorization.Infrastructure.OperationAuthorizationRequirement!

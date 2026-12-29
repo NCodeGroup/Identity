@@ -2738,7 +2738,7 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
         Assert.Equal(
-            "Another request changed the tenant's keys after this request read them.",
+            "The resource was changed by another request after this request read it. Read it again and retry.",
             problem.ProblemDetails.Detail
         );
     }

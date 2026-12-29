@@ -2739,10 +2739,7 @@ internal class TenantApiEndpointHandler(
 
         if (string.Equals(status, TenantKeyRotationStatuses.Conflict, StringComparison.Ordinal))
         {
-            return TypedResults.Problem(
-                detail: "Another request changed the tenant's keys after this request read them.",
-                statusCode: StatusCodes.Status412PreconditionFailed
-            );
+            return ManagementProblems.ResourceChanged();
         }
 
         if (!string.Equals(status, TenantKeyRotationStatuses.Rotated, StringComparison.Ordinal))

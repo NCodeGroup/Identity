@@ -30,8 +30,7 @@ function addressesOf(root: CreatedRoot): readonly Address[] {
 }
 
 /** The URL of the guide to the first use of a deployed instance. */
-export const FIRST_INSTANCE_DOCS_URL =
-  'https://github.com/NCodeGroup/Identity/blob/main/docs/first-deployed-instance.md';
+export const FIRST_INSTANCE_DOCS_URL = 'https://identity.ncode.io/deploy/first-use/';
 
 /**
  * The last page of the setup wizard: it confirms the administrator and lists the configuration that remains.

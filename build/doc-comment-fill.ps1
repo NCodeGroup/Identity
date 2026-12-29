@@ -27,11 +27,12 @@
     block or a fenced code block end it. A single-line /** ... */ comment is a paragraph of its own.
 
     A // paragraph is a run of // lines at one indent; a /// line is none. A blank // line, a line whose text starts
-    with white space or holds two spaces in a row, a directive (text that starts with <, #, @, eslint-,
-    prettier-ignore, biome-ignore or ReSharper), the header's Copyright and SPDX-License-Identifier lines, a
-    Cross-tenant: line, which the NCID0004 analyzer reads whole, a citation line (See ADR-NNNN or See <owner>/<repo>
-    ADR-NNNN) and every line of a fenced code block end it, and a list item or a table row starts a new one. In C#, a
-    line inside a raw string literal is no comment.
+    with white space or holds two spaces in a row, a directive (text that starts with <, #, @, eslint-, prettier-ignore,
+    biome-ignore or ReSharper), a sample marker of the documentation site (begin-snippet: <Key> or end-snippet), which
+    its build reads whole, the header's Copyright and SPDX-License-Identifier lines, a Cross-tenant: line, which the
+    NCID0004 analyzer reads whole, a citation line (See ADR-NNNN or See <owner>/<repo> ADR-NNNN) and every line of a
+    fenced code block end it, and a list item or a table row starts a new one. In C#, a line inside a raw string literal
+    is no comment.
 
     A Markdown paragraph is a paragraph, a list item or a blockquote's paragraph, read after the front matter. A blank
     line, a heading, a table row, a line that starts with <, a link reference definition, a callout's [!NOTE] line, a
@@ -135,7 +136,7 @@ $csClosingTagEnd = '</(summary|remarks|returns|para|param|typeparam|exception|it
 $csBlockTagStart = '^(?:</?(?:summary|remarks|returns|para|list|item|description|term|value|example|code|listheader)\b|</?(?:param|typeparam|exception|inheritdoc|response|seealso|include)\b)'
 $tsBlockStart = '^(?:@|- |\* |\+ |\d+[.)] |\||<)'
 $slashLine = [regex]::new('^(\s*)//(?!/) ?(.*)$')
-$slashKeep = '^(?:\s|<|#|@|eslint-|prettier-ignore|biome-ignore|ReSharper |Cross-tenant:|Copyright\b|SPDX-License-Identifier:|See (?:[\w.-]+/[\w.-]+ )?ADR-\d)|\S  '
+$slashKeep = '^(?:\s|<|#|@|eslint-|prettier-ignore|biome-ignore|ReSharper |Cross-tenant:|begin-snippet: |end-snippet\z|Copyright\b|SPDX-License-Identifier:|See (?:[\w.-]+/[\w.-]+ )?ADR-\d)|\S  '
 $slashBlockStart = '^(?:[-*+] |\d+[.)] |\|)'
 $lineStartWord = @{
     slash = '^(?:[-*+]|\d+[.)]|[|<#@].*)$'

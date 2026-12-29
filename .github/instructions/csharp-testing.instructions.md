@@ -126,6 +126,11 @@ calls of any C# file, and a call it names in test code needs no fix.
   and holds as many whole words as fit ([`csharp-production.instructions.md`](csharp-production.instructions.md) §10);
   the `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) checks `tests/` as well as `src/`, `hosts/` and
   `analyzers/`.
+- ✅ **A documentation-site sample's markers are `//` lines of their own.** A sample is the region between
+  `// begin-snippet: <Key>` and `// end-snippet` in `tests/NCode.Identity.Site.Tests`
+  ([ADR-1550](../../docs/decisions/1550-the-documentation-sites-samples-are-regions-of-a-site-test-project-that-compiles-them-against-the-packages-public-api.md)),
+  and a `//` comment line may sit right above or below either marker: the `doc comment fill` stage keeps each marker on
+  its line and ends the comment paragraph beside it, so `-Fix` never joins a marker into a comment.
 
 ## Isolation & mocking
 

@@ -572,6 +572,27 @@ try {
     Assert-Problems '-Fix leaves a Cross-tenant line as written' $repository @() @{ Fix = $true }
     Assert-FileText '-Fix leaves a Cross-tenant line and the paragraph above it unchanged' $repository 'src/A/Widget.cs' $crossTenantText
 
+    $repository = New-Repository 'comment-sample-marker' @{ 'tests/A.Tests/WidgetSamples.cs' = New-CSharp }
+    $sampleText = New-Text @(
+        'namespace A;',
+        '',
+        'public sealed class WidgetSamples',
+        '{',
+        '    public void WidgetSample_Runs()',
+        '    {',
+        '        // A short comment above the marker.',
+        '        // begin-snippet: WidgetSample',
+        '        // A short comment below the marker.',
+        '        var widget = 1;',
+        '        // A short comment above the end marker.',
+        '        // end-snippet',
+        '    }',
+        '}')
+    Write-FixtureFile (Join-Path $repository 'tests/A.Tests/WidgetSamples.cs') $sampleText
+    Assert-Problems 'a sample marker keeps its line and ends the paragraph beside it' $repository @()
+    Assert-Problems '-Fix leaves a sample marker as written' $repository @() @{ Fix = $true }
+    Assert-FileText '-Fix leaves a sample marker and the comments beside it unchanged' $repository 'tests/A.Tests/WidgetSamples.cs' $sampleText
+
     $repository = New-Repository 'comment-fix' @{ 'src/A/Widget.cs' = New-CSharp }
     $classLines = @('public sealed class Widget', '{', '    public int X;', '}')
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-Text (@(

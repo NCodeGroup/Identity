@@ -7,10 +7,21 @@ deployment offers. Each route authorizes the caller at the resource node it name
 
 ## Registration
 
-`builder.AddOpenIdManagementLibrary()` extends the `IServiceBuilder<OpenIdCoreLibrary>` that `AddOpenIdCoreLibrary(…)`
-returns, registers the management endpoints, which `MapEndpointGroups()` maps, and returns
-`IServiceBuilder<OpenIdManagementLibrary>`, which `AddInstanceSetup(…)` and `AddLocalAccountManagement(…)` extend.
-`services.AddIdentityServer()` from `NCode.Identity.Server` makes this call for you.
+`builder.AddOpenIdManagementLibrary(rateLimitingBuilder)` extends the `IServiceBuilder<OpenIdCoreLibrary>` that
+`AddOpenIdCoreLibrary(…)` returns and takes the `IServiceBuilder<RateLimitingLibrary>` that `AddRateLimitingServices()`
+returns, registers the management endpoints, which `MapEndpointGroups()` maps, and their `api` rate-limit surface, and
+returns `IServiceBuilder<OpenIdManagementLibrary>`, which `AddInstanceSetup(…)` and `AddLocalAccountManagement(…)`
+extend. `services.AddIdentityServer()` from `NCode.Identity.Server` makes this call for you.
+
+## Rate Limits
+
+Every management route is limited in the host scope of `NCode.Identity.RateLimiting`, counted in the shared coordination
+counters: `api_address`, 1,200 requests a minute from one remote address, judged before the caller is authenticated, so
+a refused request spends no authentication or store work, and `api_principal`, 600 requests a minute of one
+authenticated caller, judged once its access token is validated. A request over either is answered
+`429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, as a problem document whose
+`retryAfterSeconds` member repeats `Retry-After`. `RateLimiting:Limits:api_address` and
+`RateLimiting:Limits:api_principal` set other limits.
 
 ## Related Packages
 
@@ -23,6 +34,8 @@ returns, registers the management endpoints, which `MapEndpointGroups()` maps, a
   how they compose.
 - [ADR-1424](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   a management route authorizes at the node it names before it reads.
+- [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
+  rate limits are registered descriptors counted in shared coordination counters.
 - [ADR-1044](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md):
   the management API authenticates its own access tokens.
 - [ADR-1014](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md):

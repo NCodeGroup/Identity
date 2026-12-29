@@ -16,9 +16,9 @@ namespace NCode.Identity.OpenId.Management.OpenApi;
 /// <summary>
 /// Describes the problem responses that every management route shares. A route that documents one of its own error
 /// responses keeps that text; the answers that the root management group produces for every route (an unauthenticated
-/// caller, a failed authorization, a failed precondition, an unsupported content type, an unreadable stored settings
-/// document, an unavailable root key and a request that fails to bind) get one shared sentence, so no sentence is
-/// repeated on each route and none can drift from the others.
+/// caller, a failed authorization, a failed precondition, an unsupported content type, a request over a rate limit, an
+/// unreadable stored settings document, an unavailable root key and a request that fails to bind) get one shared
+/// sentence, so no sentence is repeated on each route and none can drift from the others.
 /// </summary>
 // See ADR-1481.
 internal class ManagementProblemResponseOperationTransformer : IOpenApiOperationTransformer
@@ -48,6 +48,12 @@ internal class ManagementProblemResponseOperationTransformer : IOpenApiOperation
         "The request's content type is not JSON.";
 
     /// <summary>
+    /// The description of a <c>429</c> response that its route does not describe.
+    /// </summary>
+    internal const string TooManyRequestsDescription =
+        "The caller or its address is over a management rate limit; retry after the interval in the Retry-After header.";
+
+    /// <summary>
     /// The sentence appended to the description of a <c>400</c> response of an operation that binds a request body or a
     /// parameter that can fail to parse.
     /// </summary>
@@ -74,6 +80,7 @@ internal class ManagementProblemResponseOperationTransformer : IOpenApiOperation
             [StatusCodes.Status403Forbidden] = ForbiddenDescription,
             [StatusCodes.Status412PreconditionFailed] = PreconditionFailedDescription,
             [StatusCodes.Status415UnsupportedMediaType] = UnsupportedMediaTypeDescription,
+            [StatusCodes.Status429TooManyRequests] = TooManyRequestsDescription,
         }.ToFrozenDictionary();
 
     // The sentence appended to the description of a response, whether or not its route describes it.

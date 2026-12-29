@@ -115,7 +115,9 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
                 JoseLibraryBuilder,
                 rateLimitingLibraryBuilder
             );
-        OpenIdManagementLibraryBuilder = OpenIdCoreLibraryBuilder.AddOpenIdManagementLibrary();
+        OpenIdManagementLibraryBuilder = OpenIdCoreLibraryBuilder.AddOpenIdManagementLibrary(
+            rateLimitingLibraryBuilder
+        );
 
         // Every configuration seeder checks the clients it creates with this validator before it stores them.
         serviceCollection.TryAddSingleton<SeededClientValidator>();

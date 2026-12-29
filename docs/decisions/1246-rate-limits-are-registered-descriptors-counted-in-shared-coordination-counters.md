@@ -170,14 +170,15 @@ bounded cost.**
    interaction id and its endpoint's metric tag, spends no count when admission sheds it, and is not audited as a
    protocol error.
 9. **Selectors.** `RateLimitSelectors.RemoteAddress` counts an IPv6 address by its `/64`, the smallest block a host is
-   usually assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address. The client
-   selector counts only confidential clients, by client ID: a confidential client has proven its identity before the
-   limit is judged, and a public client's `client_id` is public (the address limit covers its callers). The tenant and
-   daily selectors count every request in one partition, and `daily_requests` counts only a request its endpoint meters.
-   `api_principal` counts the management caller by its subject, `directory_client` the directory's calling client by its
-   client ID, and `bff_user` the signed-in user by the session's issuer and subject once the backend for frontend has
-   resolved the request's session (`IBffSessionFeature`). Behind a proxy, a deployment must forward the client address
-   for an address limit to count callers, not the proxy.
+   usually assigned, an IPv4-mapped address as its IPv4 address, and returns null without a remote address.
+   `setup_attempts` counts the setup attempts without a remote address together in one partition, so no setup attempt
+   escapes the limit. The client selector counts only confidential clients, by client ID: a confidential client has
+   proven its identity before the limit is judged, and a public client's `client_id` is public (the address limit covers
+   its callers). The tenant and daily selectors count every request in one partition, and `daily_requests` counts only a
+   request its endpoint meters. `api_principal` counts the management caller by its subject, `directory_client` the
+   directory's calling client by its client ID, and `bff_user` the signed-in user by the session's issuer and subject
+   once the backend for frontend has resolved the request's session (`IBffSessionFeature`). Behind a proxy, a deployment
+   must forward the client address for an address limit to count callers, not the proxy.
 10. **The per-minute tenant limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`)
     merged with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others
     to tenants. The authority that writes a limit is

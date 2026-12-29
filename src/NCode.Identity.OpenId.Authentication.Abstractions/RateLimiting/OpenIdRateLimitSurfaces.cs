@@ -18,4 +18,10 @@ public static class OpenIdRateLimitSurfaces
     /// The OpenID protocol endpoints, whose requests count in their tenant's keyspace.
     /// </summary>
     public const string OpenId = "openid";
+
+    /// <summary>
+    /// The interactive sign-in and consent surface, whose requests count in their tenant's keyspace, together with the
+    /// protocol endpoints' under the per-minute address and tenant limits.
+    /// </summary>
+    public const string InteractiveAuthentication = "interactive-authentication";
 }

@@ -41,6 +41,23 @@ public sealed class DefaultRegistrationTests
     }
 
     [Fact]
+    public void AddRateLimitingServices_Always_RegistersTheTenantRateLimitScopeProvider()
+    {
+        var serviceCollection = new ServiceCollection();
+        var rateLimitingBuilder = new ServiceBuilder<RateLimitingLibrary>(serviceCollection);
+        var builder = new ServiceBuilder<OpenIdAuthenticationLibrary>(serviceCollection);
+
+        builder.AddRateLimitingServices(rateLimitingBuilder);
+
+        var provider = Assert.Single(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(ITenantRateLimitScopeProvider)
+        );
+        Assert.Equal(typeof(DefaultTenantRateLimitScopeProvider), provider.ImplementationType);
+        Assert.Equal(ServiceLifetime.Singleton, provider.Lifetime);
+    }
+
+    [Fact]
     public void AddRateLimitingServices_WithoutTheRateLimitingBuilder_Throws()
     {
         var serviceCollection = new ServiceCollection();

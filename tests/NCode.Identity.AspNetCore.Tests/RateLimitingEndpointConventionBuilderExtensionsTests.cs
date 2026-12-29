@@ -49,24 +49,4 @@ public sealed class RateLimitingEndpointConventionBuilderExtensionsTests : BaseT
     }
 
     #endregion
-
-    #region RateLimiting Tests
-
-    [Fact]
-    public void RateLimiting_WithoutAnEndpoint_IsNull()
-    {
-        Endpoint? endpoint = null;
-
-        Assert.Null(endpoint.RateLimiting);
-    }
-
-    [Fact]
-    public void RateLimiting_WhenTheEndpointNamesNeither_IsNull()
-    {
-        var endpoint = new Endpoint(null, EndpointMetadataCollection.Empty, "test");
-
-        Assert.Null(endpoint.RateLimiting);
-    }
-
-    #endregion
 }

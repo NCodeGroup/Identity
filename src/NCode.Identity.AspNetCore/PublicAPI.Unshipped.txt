@@ -185,10 +185,11 @@ static NCode.Identity.AspNetCore.AuthorizationHeader.HasScheme(Microsoft.AspNetC
 static NCode.Identity.AspNetCore.AuthorizationHeader.TryReadCredentials(Microsoft.AspNetCore.Http.HttpRequest! request, string! scheme, out System.ReadOnlyMemory<char> credentials) -> bool
 static NCode.Identity.AspNetCore.AuthorizationHeader.TryReadToken(Microsoft.AspNetCore.Http.HttpRequest! request, string! scheme, out string? token) -> bool
 NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions
-NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?)
-NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?).RateLimiting.get -> NCode.Identity.AspNetCore.RateLimitingMetadata?
 NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extension<TBuilder>(TBuilder)
 NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extension<TBuilder>(TBuilder).WithoutRateLimiting() -> TBuilder
+NCode.Identity.AspNetCore.RateLimitingEndpointExtensions
+NCode.Identity.AspNetCore.RateLimitingEndpointExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?)
+NCode.Identity.AspNetCore.RateLimitingEndpointExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?).RateLimiting.get -> NCode.Identity.AspNetCore.RateLimitingMetadata?
 NCode.Identity.AspNetCore.RateLimitingMetadata
 NCode.Identity.AspNetCore.RateLimitingMetadata.Surface.get -> string?
 static NCode.Identity.AspNetCore.RateLimitingMetadata.Disabled.get -> NCode.Identity.AspNetCore.RateLimitingMetadata!

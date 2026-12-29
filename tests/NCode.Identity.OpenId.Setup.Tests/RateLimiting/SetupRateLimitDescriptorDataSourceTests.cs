@@ -48,8 +48,22 @@ public sealed class SetupRateLimitDescriptorDataSourceTests
             new RateLimitContext { HttpContext = httpContext, Surface = SetupRateLimits.Surface }
         );
 
-        Assert.Same(RateLimitSelectors.RemoteAddress, descriptor.PartitionValueSelector);
         Assert.Equal(expected, partition);
+    }
+
+    [Fact]
+    public void Collection_WhenTheRequestHasNoRemoteAddress_CountsItsAttemptInTheUnknownPartition()
+    {
+        var descriptor = Assert.Single(new SetupRateLimitDescriptorDataSource().Collection);
+        var httpContext = new DefaultHttpContext();
+
+        var partition = descriptor.PartitionValueSelector(
+            new RateLimitContext { HttpContext = httpContext, Surface = SetupRateLimits.Surface }
+        );
+
+        Assert.Null(httpContext.Connection.RemoteIpAddress);
+        Assert.Equal("unknown", partition);
+        Assert.Equal(SetupRateLimitDescriptorDataSource.UnknownAddressPartition, partition);
     }
 
     #endregion

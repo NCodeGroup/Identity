@@ -25,19 +25,6 @@ internal sealed class SetupRateLimitSurface(
 ) : IRateLimitSurface
 {
     /// <summary>
-    /// Gets the host scope of the surface, which counts every setup attempt.
-    /// </summary>
-    private RateLimitScope Scope { get; } = hostScopes.GetScope(SetupRateLimits.Surface);
-
-    /// <summary>
-    /// Gets the gate that decides whether the setup surface is served.
-    /// </summary>
-    private ISetupSurfaceGate SurfaceGate { get; } = surfaceGate;
-
-    /// <inheritdoc />
-    public string Name => SetupRateLimits.Surface;
-
-    /// <summary>
     /// Words the problem detail that tells a refused setup attempt how many whole seconds to wait.
     /// </summary>
     /// <param name="seconds">The whole seconds to wait.</param>
@@ -49,6 +36,19 @@ internal sealed class SetupRateLimitSurface(
                 CultureInfo.InvariantCulture,
                 $"Too many setup attempts. Try again in {seconds} seconds."
             );
+
+    /// <summary>
+    /// Gets the host scope of the surface, which counts every setup attempt.
+    /// </summary>
+    private RateLimitScope Scope { get; } = hostScopes.GetScope(SetupRateLimits.Surface);
+
+    /// <summary>
+    /// Gets the gate that decides whether the setup surface is served.
+    /// </summary>
+    private ISetupSurfaceGate SurfaceGate { get; } = surfaceGate;
+
+    /// <inheritdoc />
+    public string Name => SetupRateLimits.Surface;
 
     /// <inheritdoc />
     public async ValueTask<RateLimitScope?> GetScopeAsync(

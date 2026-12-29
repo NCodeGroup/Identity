@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
 using NCode.Identity.RateLimiting.Logging;
+using NCode.Identity.RateLimiting.Options;
 
 namespace NCode.Identity.RateLimiting;
 

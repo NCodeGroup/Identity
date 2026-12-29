@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace NCode.Identity.RateLimiting;
+namespace NCode.Identity.RateLimiting.Options;
 
 /// <summary>
 /// Contains the options of the host scope, which counts the requests of every surface that serves no tenant: the limit

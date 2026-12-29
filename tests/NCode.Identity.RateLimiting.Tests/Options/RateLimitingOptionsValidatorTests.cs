@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Moq;
+using NCode.Identity.RateLimiting.Options;
 using Xunit;
 
-namespace NCode.Identity.RateLimiting.Tests;
+namespace NCode.Identity.RateLimiting.Tests.Options;
 
 public sealed class RateLimitingOptionsValidatorTests : BaseTests
 {

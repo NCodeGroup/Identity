@@ -3,7 +3,7 @@
 
 using Microsoft.Extensions.Options;
 
-namespace NCode.Identity.RateLimiting;
+namespace NCode.Identity.RateLimiting.Options;
 
 /// <summary>
 /// Validates <see cref="RateLimitingOptions"/> when the host starts: each limit names a registered rate-limit

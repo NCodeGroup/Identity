@@ -5,6 +5,7 @@ using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Registration;
 

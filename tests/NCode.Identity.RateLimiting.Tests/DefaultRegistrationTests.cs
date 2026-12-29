@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
 using Xunit;
 

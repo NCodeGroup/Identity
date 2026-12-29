@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.RateLimiting.Options;
 using Xunit;
 
 namespace NCode.Identity.RateLimiting.Tests;
@@ -19,8 +19,8 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
         RateLimitingOptions options
     ) =>
         new(
-            Options.Create(hostOptions),
-            Options.Create(options),
+            Microsoft.Extensions.Options.Options.Create(hostOptions),
+            Microsoft.Extensions.Options.Options.Create(options),
             NullLogger<HostRateLimitScope>.Instance
         );
 

@@ -20,7 +20,7 @@ using NCode.Identity.OpenId.Client.KeyRings;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.OpenId.Tenants;
-using NCode.Identity.RateLimiting;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Options;
 using NCode.Identity.Secrets.Persistence.Options;

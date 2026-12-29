@@ -325,8 +325,8 @@ bounded cost.**
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
 - Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`,
-  `DefaultRateLimitGate`, `IRateLimitGate`, `IHostRateLimitScopeProvider`, `RateLimitingOptions`,
-  `NCode.Identity.AspNetCore.RateLimitingMetadata`,
+  `DefaultRateLimitGate`, `IRateLimitGate`, `IHostRateLimitScopeProvider`,
+  `NCode.Identity.RateLimiting.Options.RateLimitingOptions`, `NCode.Identity.AspNetCore.RateLimitingMetadata`,
   `NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention`,
   `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,
   `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,

@@ -6,6 +6,7 @@ using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.RateLimiting.Options;
 
 namespace NCode.Identity.RateLimiting;
 

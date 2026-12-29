@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using JetBrains.Annotations;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 
@@ -35,7 +36,7 @@ public sealed class TenantKeyRotationResult
     /// Gets the other keys the rotation retired at once: the rotated key's pending successors, as the rotation left
     /// them; empty when it retired none or the key was not rotated.
     /// </summary>
-    public IReadOnlyList<PersistedSecret> Retired { get; init; } = [];
+    public ImmutableArray<PersistedSecret> Retired { get; init; } = [];
 
     /// <summary>
     /// Gets a sentence that says why the key was not rotated, for a

@@ -221,7 +221,7 @@ internal sealed class DefaultTenantKeyRotator(
             Status = TenantKeyRotationStatuses.Rotated,
             Successor = successor,
             Rotated = rotated,
-            Retired = retired,
+            Retired = [.. retired],
         };
     }
 

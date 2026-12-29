@@ -1194,7 +1194,7 @@ NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationRequest.TenantKeyRotationReq
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Problem.get -> string?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Problem.init -> void
-NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Retired.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!>!
+NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Retired.get -> System.Collections.Immutable.ImmutableArray<NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!>
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Retired.init -> void
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Rotated.get -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret?
 NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationResult.Rotated.init -> void

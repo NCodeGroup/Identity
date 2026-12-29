@@ -324,7 +324,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.Equal(successor, result.Successor);
-        Assert.Equal([pending], result.Retired);
+        Assert.Equal<PersistedSecret>([pending], result.Retired);
     }
 
     [Fact]

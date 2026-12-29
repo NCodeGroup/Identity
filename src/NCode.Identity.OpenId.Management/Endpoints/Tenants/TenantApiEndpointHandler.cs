@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
@@ -2783,7 +2784,7 @@ internal class TenantApiEndpointHandler(
         string tenantId,
         PersistedSecret successor,
         PersistedSecret? rotated,
-        IReadOnlyList<PersistedSecret> retired,
+        ImmutableArray<PersistedSecret> retired,
         CancellationToken cancellationToken
     )
     {

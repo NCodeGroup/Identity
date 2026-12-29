@@ -8,6 +8,8 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Client.KeyRings;
+using NCode.Identity.RateLimiting;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -49,7 +51,8 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
     /// <param name="serviceCollection">The <see cref="IServiceCollection"/> to add services to.</param>
     /// <param name="configuration">
     /// The configuration whose <c>Bff</c> section configures the BFF, whose <c>KeyRings</c> section configures its key
-    /// rings and whose <c>LocalDevelopment</c> section turns on the relaxations a local inner-loop host needs.
+    /// rings, whose <c>RateLimiting</c> section sets its rate limits and whose <c>LocalDevelopment</c> section turns on
+    /// the relaxations a local inner-loop host needs.
     /// </param>
     public IdentityBffBuilder(IServiceCollection serviceCollection, IConfiguration configuration)
     {
@@ -66,8 +69,14 @@ internal sealed class IdentityBffBuilder : IIdentityBffBuilder
         // Key rings are the protocol client's, so they live in the host's top-level KeyRings section (ADR-1439).
         OpenIdClientLibraryBuilder.AddOpenIdClientKeyRings(configuration);
 
+        // The request rate limiter counts the bff surface's limits in the shared coordination counters, with the limits
+        // the host's top-level RateLimiting section sets (ADR-1246).
+        var rateLimitingLibraryBuilder = serviceCollection.AddRateLimitingServices();
+        var rateLimitingSection = configuration.GetSection(RateLimitingOptions.SectionName);
+        serviceCollection.AddStrictOptions<RateLimitingOptions>(rateLimitingSection);
+
         BffLibraryBuilder = OpenIdClientLibraryBuilder
-            .AddBffLibrary(EventsLibraryBuilder)
+            .AddBffLibrary(EventsLibraryBuilder, rateLimitingLibraryBuilder)
             .AddBffConfiguration(configuration);
 
         // No deployment serves every Host header, so the composition root, not the host, refuses an empty or wildcard

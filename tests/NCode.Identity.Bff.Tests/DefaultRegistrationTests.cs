@@ -18,13 +18,16 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Hosting;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Bff.RateLimiting;
 using NCode.Identity.Bff.RemoteApis;
 using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.RateLimiting;
 using NCode.Jose;
 using NCode.Jwt;
+using NCode.LiveCollections;
 using NCode.Registration;
 using NCode.Secrets;
 using Xunit;
@@ -40,6 +43,8 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
 
     private IServiceBuilder<EventsLibrary> EventsBuilder { get; }
 
+    private IServiceBuilder<RateLimitingLibrary> RateLimitingBuilder { get; }
+
     private ServiceProvider? Provider { get; set; }
 
     public DefaultRegistrationTests()
@@ -51,6 +56,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
         EventsBuilder = Services.AddEventServices();
+        RateLimitingBuilder = Services.NewBuilder<RateLimitingLibrary>();
 
         BffCoordination.AddSingleNodeCoordination(Services);
         Services.AddSingleton(new Mock<IHostEnvironment>().Object);
@@ -73,9 +79,40 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     #region AddBffLibrary Tests
 
     [Fact]
+    public void AddBffLibrary_Always_RegistersTheBffRateLimitSurfaceAndItsLimits()
+    {
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
+
+        Assert.Single(
+            Services,
+            descriptor =>
+                descriptor.ServiceType == typeof(IRateLimitSurface)
+                && descriptor.ImplementationType == typeof(BffRateLimitSurface)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+        Assert.Single(
+            Services,
+            descriptor =>
+                descriptor.ServiceType == typeof(ICollectionDataSource<RateLimitDescriptor>)
+                && descriptor.ImplementationType == typeof(BffRateLimitDescriptorDataSource)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+    }
+
+    [Fact]
+    public void AddBffLibrary_WhenTheRateLimitingBuilderIsNull_Throws()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() =>
+            ClientBuilder.AddBffLibrary(EventsBuilder, null!)
+        );
+
+        Assert.Equal("rateLimiting", exception.ParamName);
+    }
+
+    [Fact]
     public void AddBffLibrary_RegistersTheSessionServices()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -89,7 +126,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersEveryTokenRequirement()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -112,7 +149,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheClientAuthenticationCheck()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -124,7 +161,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheKeyRingCheck()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -134,7 +171,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheRemoteApiServices()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -147,7 +184,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_ConfiguresTheRemoteApiClientsPrimaryHandler()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -175,7 +212,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheFrontendServices()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -194,7 +231,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheOptionsAccessorAsTheCatalog()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -207,7 +244,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_ConfiguresHostAntiforgeryCookie()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -223,7 +260,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_RegistersTheEndpointStartupCheck()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         Assert.Contains(
             Services,
@@ -236,15 +273,17 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_WhenCalledTwice_Throws()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
-        Assert.Throws<InvalidOperationException>(() => ClientBuilder.AddBffLibrary(EventsBuilder));
+        Assert.Throws<InvalidOperationException>(() =>
+            ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+        );
     }
 
     [Fact]
     public async Task AddBffLibrary_RegistersTheBffSchemeAsTheDefault()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -263,7 +302,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
         Services
             .AddAuthentication(hostScheme)
             .AddScheme<AuthenticationSchemeOptions, StubAuthenticationHandler>(hostScheme, null);
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -294,7 +333,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [key] = "x" })
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
 
         var provider = BuildProvider();
 
@@ -318,7 +359,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 }
             )
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
         var provider = BuildProvider();
         var startupValidator = provider.GetRequiredService<IStartupValidator>();
 
@@ -341,7 +384,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 }
             )
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
         var provider = BuildProvider();
         var startupValidator = provider.GetRequiredService<IStartupValidator>();
 
@@ -351,7 +396,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     [Fact]
     public void AddBffLibrary_WithoutConfiguration_TheSwitchIsOff()
     {
-        ClientBuilder.AddBffLibrary(EventsBuilder);
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
         var provider = BuildProvider();
 
@@ -366,7 +411,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 new Dictionary<string, string?> { ["LocalDevelopment:Enabled"] = "true" }
             )
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
 
         var provider = BuildProvider();
 
@@ -377,7 +424,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     public void AddBffConfiguration_WithoutTheSwitch_TheSwitchIsOff()
     {
         var configuration = new ConfigurationBuilder().Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
 
         var provider = BuildProvider();
 
@@ -398,7 +447,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 }
             )
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
         var provider = BuildProvider();
         var catalog = provider.GetRequiredService<BffFrontendCatalog>();
         Assert.Equal(["web"], catalog.Frontends.Select(frontend => frontend.Name));
@@ -430,7 +481,9 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 }
             )
             .Build();
-        ClientBuilder.AddBffLibrary(EventsBuilder).AddBffConfiguration(configuration);
+        ClientBuilder
+            .AddBffLibrary(EventsBuilder, RateLimitingBuilder)
+            .AddBffConfiguration(configuration);
         var provider = BuildProvider();
         var catalog = provider.GetRequiredService<BffFrontendCatalog>();
         var monitor = provider.GetRequiredService<IOptionsMonitor<BffOptions>>();

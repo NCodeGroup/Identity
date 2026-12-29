@@ -23,11 +23,14 @@ using NCode.Identity.Bff.Hubs;
 using NCode.Identity.Bff.Login;
 using NCode.Identity.Bff.Logout;
 using NCode.Identity.Bff.Options;
+using NCode.Identity.Bff.RateLimiting;
 using NCode.Identity.Bff.RemoteApis;
 using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.RateLimiting;
+using NCode.LiveCollections;
 using NCode.Registration;
 using Yarp.ReverseProxy.Forwarder;
 
@@ -46,19 +49,27 @@ public static class DefaultRegistration
         /// <summary>
         /// Registers the BFF library: its options, the frontends (the selection rules, the frontend-set checks, the
         /// catalog and the routing policy that keeps a request's endpoints to its frontend), the session store and
-        /// manager, the retirement of the sessions of removed frontends, the audit recorder and the cookie writer,
-        /// layered on the <see cref="OpenIdClientLibrary"/>. The composition root registers NCode.Coordination
+        /// manager, the retirement of the sessions of removed frontends, the audit recorder, the cookie writer, and the
+        /// <c>bff</c> rate-limit surface with its <c>bff_address</c> and <c>bff_user</c> limits, layered on the
+        /// <see cref="OpenIdClientLibrary"/>. The composition root registers NCode.Coordination
         /// (<c>AddIdentityCoordination</c>), whose records hold the sessions, the login transactions and their indexes,
-        /// whose transactions write a session and its index entries together, and whose leases fence the refresh of a
-        /// session's tokens and guard the retirement of a removed frontend's sessions.
+        /// whose transactions write a session and its index entries together, whose leases fence the refresh of a
+        /// session's tokens and guard the retirement of a removed frontend's sessions, and whose counters count the
+        /// rate limits.
         /// </summary>
         /// <param name="events">The <see cref="IServiceBuilder{T}"/> for <see cref="EventsLibrary"/> that proves the
         /// event services are registered.</param>
+        /// <param name="rateLimiting">The <see cref="IServiceBuilder{T}"/> for <see cref="RateLimitingLibrary"/> that
+        /// proves the request rate limiter, the rate-limit gate and the host scope are registered.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> so that additional calls can be chained.</returns>
-        public IServiceBuilder<BffLibrary> AddBffLibrary(IServiceBuilder<EventsLibrary> events)
+        public IServiceBuilder<BffLibrary> AddBffLibrary(
+            IServiceBuilder<EventsLibrary> events,
+            IServiceBuilder<RateLimitingLibrary> rateLimiting
+        )
         {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(rateLimiting);
 
             var serviceCollection = builder.ServiceCollection;
 
@@ -214,6 +225,14 @@ public static class DefaultRegistration
                 o.DefaultScheme ??= BffDefaults.AuthenticationScheme
             );
             serviceCollection.AddAuthorization();
+
+            // The bff surface counts every BFF endpoint's requests in the host scope (ADR-1246).
+            serviceCollection.TryAddEnumerableSingleton<IRateLimitSurface, BffRateLimitSurface>();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<RateLimitDescriptor>,
+                BffRateLimitDescriptorDataSource
+            >();
+
             serviceCollection.AddHostedService<BffStartupCheck>();
             serviceCollection.AddHostedService<BffEndpointStartupCheck>();
             serviceCollection.AddHostedService<BffSessionRetirementService>();

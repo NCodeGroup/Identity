@@ -18,6 +18,7 @@
         <PackageReference Include="NCode.Jose" />
         <PackageReference Include="NCode.Jwt" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />
+        <ProjectReference Include="..\NCode.Identity.RateLimiting\NCode.Identity.RateLimiting.csproj" />
         <PackageReference Include="NCode.Secrets" />
     </ItemGroup>
 

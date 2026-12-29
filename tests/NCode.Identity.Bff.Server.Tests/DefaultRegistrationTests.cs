@@ -10,6 +10,8 @@ using Microsoft.Extensions.Options;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Coordination;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.RateLimiting;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Registration;
 using NCode.Secrets.Collections;
 using Xunit;
@@ -21,7 +23,8 @@ public class DefaultRegistrationTests : BaseTests
     private static IConfiguration CreateConfiguration(
         string authority = "https://op.example",
         string publicOrigin = "https://orders.example",
-        bool? localDevelopment = null
+        bool? localDevelopment = null,
+        IReadOnlyDictionary<string, string>? limits = null
     )
     {
         var values = new Dictionary<string, string?>
@@ -33,6 +36,12 @@ public class DefaultRegistrationTests : BaseTests
         };
         if (localDevelopment is { } enabled)
             values["LocalDevelopment:Enabled"] = enabled ? "true" : "false";
+
+        if (limits is not null)
+        {
+            foreach (var (name, value) in limits)
+                values[$"RateLimiting:Limits:{name}"] = value;
+        }
 
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
@@ -94,6 +103,57 @@ public class DefaultRegistrationTests : BaseTests
         Assert.NotNull(provider.GetRequiredService<IBffTokenAccessor>());
         Assert.NotNull(provider.GetRequiredService<IBffSessionStore>());
         Assert.NotNull(provider.GetRequiredService<ITokenClient>());
+    }
+
+    [Fact]
+    public async Task AddIdentityBff_WithConfiguration_RegistersTheRateLimitGateAndTheBffSurface()
+    {
+        var serviceCollection = CreateServices();
+
+        serviceCollection.AddIdentityBff(CreateConfiguration());
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+        Assert.NotNull(provider.GetRequiredService<IRateLimitGate>());
+        Assert.Contains(
+            provider.GetServices<IRateLimitSurface>(),
+            surface => surface.Name == BffRateLimits.Surface
+        );
+    }
+
+    [Fact]
+    public async Task AddIdentityBff_WithALimitInTheRateLimitingSection_BindsTheLimit()
+    {
+        var serviceCollection = CreateServices();
+        var limits = new Dictionary<string, string> { [BffRateLimits.Address] = "2400" };
+
+        serviceCollection.AddIdentityBff(CreateConfiguration(limits: limits));
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
+        Assert.Equal(
+            2400,
+            Assert.Single(options.Limits, x => x.Key == BffRateLimits.Address).Value
+        );
+    }
+
+    [Fact]
+    public async Task AddIdentityBff_WhenALimitNamesNoRegisteredRateLimit_StopsTheHostFromStarting()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        var coordinationConfiguration = new ConfigurationBuilder().Build();
+        builder.Services.AddIdentityCoordination(coordinationConfiguration, "bff");
+        var limits = new Dictionary<string, string> { ["bff_adress"] = "2400" };
+        builder.Services.AddIdentityBff(CreateConfiguration(limits: limits));
+
+        using var host = builder.Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync(CancellationToken.None)
+        );
+        Assert.Equal(
+            "'RateLimiting:Limits:bff_adress' names no registered rate limit; the registered rate limits are bff_address, bff_user.",
+            Assert.Single(exception.Failures)
+        );
     }
 
     [Fact]

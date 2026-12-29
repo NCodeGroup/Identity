@@ -1,13 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
-using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Setup.Contracts;
@@ -18,13 +14,13 @@ namespace NCode.Identity.OpenId.Setup;
 /// Answers the setup page's three API calls: the status of an uninitialized instance, the check of the setup token and
 /// the creation of its root administrator. All answer <c>404</c> once the instance is initialized, and when the request
 /// is not HTTPS (unless <c>LocalDevelopment:Enabled</c> admits a loopback request), so the surface does not exist for
-/// any. Checking the token and creating the root are limited per client address, need the setup token, and never write
-/// the token, the password or any other part of the request to a log.
+/// any. Checking the token and creating the root need the setup token and never write the token, the password or any
+/// other part of the request to a log; the rate-limit gate of the setup group limits them per client address before
+/// either handler runs (<see cref="RateLimiting.SetupRateLimitSurface"/>).
 /// </summary>
 internal sealed class SetupApiHandler(
     IInstanceSetupService instanceSetupService,
     ISetupTokenService setupTokenService,
-    SetupRateLimiter rateLimiter,
     ISetupSurfaceGate surfaceGate,
     IOptions<SetupOptions> optionsAccessor,
     IPlatformTopology platformTopology
@@ -33,8 +29,6 @@ internal sealed class SetupApiHandler(
     private IInstanceSetupService InstanceSetupService { get; } = instanceSetupService;
 
     private ISetupTokenService SetupTokenService { get; } = setupTokenService;
-
-    private SetupRateLimiter RateLimiter { get; } = rateLimiter;
 
     private ISetupSurfaceGate SurfaceGate { get; } = surfaceGate;
 
@@ -74,9 +68,9 @@ internal sealed class SetupApiHandler(
     /// Checks the setup token and answers the management console that the deployment names for the wizard's console
     /// step. The handler reads the <see cref="CheckSetupTokenRequest"/> from the request body only after it checks that
     /// the surface is served, so the request is refused with <c>404</c> when the surface is not served whatever the
-    /// body, <c>429</c> when the client address has used its attempts of the current minute, <c>400</c> when the body
-    /// is not a JSON <see cref="CheckSetupTokenRequest"/>, and <c>403</c> when the setup token is not the current one.
-    /// The hint is shown only to a holder of the token, so the deployment's layout is shown only to the operator.
+    /// body, <c>400</c> when the body is not a JSON <see cref="CheckSetupTokenRequest"/>, and <c>403</c> when the setup
+    /// token is not the current one. The hint is shown only to a holder of the token, so the deployment's layout is
+    /// shown only to the operator.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the setup
     /// token.</param>
@@ -91,11 +85,6 @@ internal sealed class SetupApiHandler(
         if (!await SurfaceGate.IsServedAsync(httpContext, cancellationToken))
         {
             return TypedResults.NotFound();
-        }
-
-        if (await RateLimiter.AcquireAsync(httpContext, cancellationToken) is { } retryAfter)
-        {
-            return RefuseRateLimited(httpContext, retryAfter);
         }
 
         var request = await ReadRequestOrDefaultAsync<CheckSetupTokenRequest>(
@@ -136,11 +125,10 @@ internal sealed class SetupApiHandler(
     /// <summary>
     /// Creates the root administrator and marks the instance initialized. The handler reads the
     /// <see cref="CreateRootRequest"/> from the request body only after it checks that the surface is served, so the
-    /// request is refused with <c>404</c> when the surface is not served whatever the body, <c>429</c> when the client
-    /// address has used its attempts of the current minute, <c>400</c> when the body is not a JSON
-    /// <see cref="CreateRootRequest"/>, and <c>403</c> when the setup token is not the current one; a management
-    /// console that breaks <see cref="SetupManagementConsoleRules"/> is refused with <c>400</c> listing each broken
-    /// rule in the wizard's terms, and a failed precondition of the setup is answered with its own status.
+    /// request is refused with <c>404</c> when the surface is not served whatever the body, <c>400</c> when the body is
+    /// not a JSON <see cref="CreateRootRequest"/>, and <c>403</c> when the setup token is not the current one; a
+    /// management console that breaks <see cref="SetupManagementConsoleRules"/> is refused with <c>400</c> listing each
+    /// broken rule in the wizard's terms, and a failed precondition of the setup is answered with its own status.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request, whose body carries the setup
     /// token and the root administrator.</param>
@@ -155,11 +143,6 @@ internal sealed class SetupApiHandler(
         if (!await SurfaceGate.IsServedAsync(httpContext, cancellationToken))
         {
             return TypedResults.NotFound();
-        }
-
-        if (await RateLimiter.AcquireAsync(httpContext, cancellationToken) is { } retryAfter)
-        {
-            return RefuseRateLimited(httpContext, retryAfter);
         }
 
         var request = await ReadRequestOrDefaultAsync<CreateRootRequest>(
@@ -224,30 +207,6 @@ internal sealed class SetupApiHandler(
 
         return TypedResults.Json(result.Root, statusCode: StatusCodes.Status201Created);
     }
-
-    private static ProblemHttpResult RefuseRateLimited(HttpContext httpContext, TimeSpan retryAfter)
-    {
-        httpContext.Response.Headers.CacheControl = "no-store";
-
-        var waitSeconds = RetryAfterProblem.GetWaitSeconds(retryAfter);
-        var problem = new ProblemDetails
-        {
-            Status = StatusCodes.Status429TooManyRequests,
-            Detail = GetRateLimitedDetail(waitSeconds),
-        };
-        return RetryAfterProblem.Create(httpContext, retryAfter, problem);
-    }
-
-    /// <summary>
-    /// Words the problem detail that tells a rate-limited caller how many whole seconds to wait.
-    /// </summary>
-    internal static string GetRateLimitedDetail(long seconds) =>
-        seconds == 1
-            ? "Too many setup attempts. Try again in 1 second."
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $"Too many setup attempts. Try again in {seconds} seconds."
-            );
 
     private static SetupManagementConsoleOptions MapConsole(CreateRootManagementConsole console) =>
         new()

@@ -53,11 +53,6 @@ public sealed class ManagementCallerGateTests : IDisposable
         MockHostScopes = MockRepository.Create<IHostRateLimitScopeProvider>();
         Scope = MockRepository.Create<RateLimitScope>().Object;
 
-        // An authenticated caller is judged in the api surface's host scope; a test that refuses it sets up its own
-        // decision.
-        MockHostScopes.Setup(x => x.GetScope(ManagementRateLimits.Surface)).Returns(Scope);
-        SetupDecision(RateLimitDecision.Admitted);
-
         Gate = new ManagementCallerGate(
             MockContextFactory.Object,
             MockMediator.Object,
@@ -69,7 +64,13 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
     }
 
-    private void SetupDecision(RateLimitDecision decision) =>
+    private void SetupDecision(RateLimitDecision decision)
+    {
+        // An authenticated caller is judged in the api surface's host scope.
+        MockHostScopes
+            .Setup(x => x.GetScope(ManagementRateLimits.Surface))
+            .Returns(Scope)
+            .Verifiable();
         MockRateLimiter
             .Setup(x =>
                 x.AcquireAsync(
@@ -79,7 +80,9 @@ public sealed class ManagementCallerGateTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(decision);
+            .ReturnsAsync(decision)
+            .Verifiable();
+    }
 
     private void SetupMaterialization()
     {
@@ -111,6 +114,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -130,6 +134,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(
@@ -167,6 +172,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
         MockClientPrincipalResolver
             .Setup(x =>
                 x.GetActingClientOrDefaultAsync(
@@ -195,6 +201,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(It.IsAny<ControlPlaneAuthorityRequest>(), It.IsAny<CancellationToken>())
@@ -219,6 +226,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(It.IsAny<ControlPlaneAuthorityRequest>(), It.IsAny<CancellationToken>())
@@ -240,6 +248,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -254,6 +263,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -330,6 +340,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
+        SetupDecision(RateLimitDecision.Admitted);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 

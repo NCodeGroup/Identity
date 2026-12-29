@@ -1,0 +1,29 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+namespace NCode.Identity.Site;
+
+public class RepositoryRootTests
+{
+    #region Find Tests
+
+    [Fact]
+    public void Find_WhenRunFromTheOutputFolder_ReturnsTheFolderThatHoldsTheSite()
+    {
+        var root = RepositoryRoot.Find();
+
+        var siteConfiguration = Path.Combine(root, "docs", "site", "site.config.json");
+        Assert.True(File.Exists(siteConfiguration));
+    }
+
+    [Fact]
+    public void Find_WhenNoFolderHoldsTheSolution_Throws()
+    {
+        var start = Path.GetPathRoot(AppContext.BaseDirectory);
+        Assert.NotNull(start);
+
+        Assert.Throws<InvalidOperationException>(() => RepositoryRoot.Find(start));
+    }
+
+    #endregion
+}

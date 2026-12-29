@@ -77,11 +77,12 @@ and the `form_post` response only by its client's origin.**
    | Front-channel logout   | `frame-src`, and `script-src` by hash when it redirects                          | none  | no     |
    | `check_session_iframe` | `script-src` by the hash of its script                                           | none  | yes    |
 
-   The interactive pages are the login, consent, account and error pages. Their policy is
-   `script-src 'nonce-N' 'strict-dynamic'`, `style-src 'nonce-N'`, `font-src 'self'`, `img-src 'self'` plus the origins
-   of the tenant's logo and favicon, `connect-src 'self'` and `base-uri 'self'`, where N is 16 random bytes,
-   Base64Url-encoded, created for each response. `font-src 'self'` admits the bundle's own typefaces, which its
-   stylesheet loads from the assets route beside it under any tenant's route; the setup page
+   The interactive pages are the login, consent, account and error pages and the page a browser shows when a rate limit
+   refuses a navigation to the surface. Their policy is `script-src 'nonce-N' 'strict-dynamic'`, `style-src 'nonce-N'`,
+   `font-src 'self'`, `img-src 'self'` plus the origins of the tenant's logo and favicon, `connect-src 'self'` and
+   `base-uri 'self'`, where N is 16 random bytes, Base64Url-encoded, created for each response. `font-src 'self'` admits
+   the bundle's own typefaces, which its stylesheet loads from the assets route beside it under any tenant's route; the
+   setup page
    ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md))
    and the management console's page
    ([ADR-1438](1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)) list it too, and the

@@ -68,7 +68,10 @@ bounded cost.**
    `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the tenant scope, which reads the
    per-tenant limit settings and records tenant usage, the tenant, client and daily selectors, the stages
    `client_authentication` and `token_request`, and the `openid` surface.
-   `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way.
+   `NCode.Identity.OpenId.Authentication.Abstractions` holds the surface names `OpenIdRateLimitSurfaces` and
+   `ITenantRateLimitScopeProvider`, which gives another surface the tenant scope, so
+   `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way,
+   referencing only the contracts.
 2. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class, contributed through
    `ICollectionDataSource<RateLimitDescriptor>` like the descriptors of
    [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md). Its
@@ -92,7 +95,9 @@ bounded cost.**
      The OpenID package registers each tenant limit as data: the descriptor's name, its `LimitKey` (the
      `SettingKey<int>` that holds the limit), its `OverageKey` (the setting that holds a fixed window's overage
      allowance), and its `UsageMeter` and `OverageUsageMeter`. A limit is read from the client's effective settings when
-     the stage names a client, and from the tenant's otherwise, and an unset limit is unlimited.
+     the stage names a client, and from the tenant's otherwise, and an unset limit is unlimited. A package reaches it
+     through `ITenantRateLimitScopeProvider.GetScope(openIdContext)`, as the `interactive-authentication` surface does
+     for the tenant its request resolved.
    - **The host scope**, of every surface without a tenant, counts in the host's keyspace. A limit is read from
      `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1 that names a registered
      descriptor, bound strictly and validated at start,
@@ -208,9 +213,11 @@ bounded cost.**
     [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); and the
     `interactive-authentication` and `bff` surfaces a page under the surface's content security policy
     ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
-    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and none of their own otherwise. A refusal whose
-    surface writes no body gets the gate's: a `Too Many Requests` problem document whose `retryAfterSeconds` member
-    repeats `Retry-After`, so every refusal the gate answers has a body. The refusal is logged as
+    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and none of their own otherwise. The
+    `interactive-authentication` surface's page is a standalone page in the tenant's branding and the request's locale,
+    without the single-page bundle, which would draw the refused route's own page over it. A refusal whose surface
+    writes no body gets the gate's: a `Too Many Requests` problem document whose `retryAfterSeconds` member repeats
+    `Retry-After`, so every refusal the gate answers has a body. The refusal is logged as
     `RateLimitExceeded(surface, partition, limit, window)`, with the tenant's identifier where the scope has a tenant,
     never with an address, a client ID, a subject or a session, and the request is never handled.
 15. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the

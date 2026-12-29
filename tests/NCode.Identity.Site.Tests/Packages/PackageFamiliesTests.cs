@@ -7,12 +7,14 @@ public class PackageFamiliesTests
 {
     private static string[] GetProjectNames()
     {
-        var source = Path.Combine(RepositoryRoot.Find(), "src");
+        var root = RepositoryRoot.Find();
+        var source = Path.Combine(root, "src");
         List<string> names = [];
         foreach (var folder in Directory.GetDirectories(source))
         {
             var name = Path.GetFileName(folder);
-            if (File.Exists(Path.Combine(folder, name + ".csproj")))
+            var project = Path.Combine(folder, name + ".csproj");
+            if (File.Exists(project))
                 names.Add(name);
         }
 
@@ -42,7 +44,8 @@ public class PackageFamiliesTests
     {
         var slugs = PackageFamilies.All.Select(x => x.Slug).ToArray();
 
-        Assert.Equal(slugs.Length, slugs.Distinct(StringComparer.Ordinal).Count());
+        var distinct = slugs.Distinct(StringComparer.Ordinal).Count();
+        Assert.Equal(slugs.Length, distinct);
     }
 
     #endregion

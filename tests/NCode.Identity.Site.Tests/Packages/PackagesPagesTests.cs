@@ -21,14 +21,10 @@ public class PackagesPagesTests
     public void Page_WhenRead_NamesEveryPackageOfItsFamily(string slug)
     {
         var family = PackageFamilies.All.Single(x => x.Slug == slug);
-        var path = Path.Combine(
-            RepositoryRoot.Find(),
-            "docs",
-            "site",
-            "packages",
-            slug + ".mdx"
-        );
-        Assert.True(File.Exists(path), $"{path} does not exist.");
+        var root = RepositoryRoot.Find();
+        var path = Path.Combine(root, "docs", "site", "packages", slug + ".mdx");
+        var exists = File.Exists(path);
+        Assert.True(exists, $"{path} does not exist.");
         var page = File.ReadAllText(path, SecureEncoding.UTF8);
 
         foreach (var package in family.Packages)

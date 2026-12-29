@@ -48,7 +48,8 @@ public partial class ApiMapTests
     [Fact]
     public void ApiMap_WhenComparedWithThePackages_ListsEveryPublicType()
     {
-        var path = Path.Combine(RepositoryRoot.Find(), MapPath);
+        var root = RepositoryRoot.Find();
+        var path = Path.Combine(root, MapPath);
         var expected = CreateMap();
 
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
@@ -57,12 +58,11 @@ public partial class ApiMapTests
             return;
         }
 
-        Assert.True(File.Exists(path), $"{MapPath} does not exist: {Remedy}");
+        var exists = File.Exists(path);
+        Assert.True(exists, $"{MapPath} does not exist: {Remedy}");
         var actual = File.ReadAllText(path, SecureEncoding.UTF8);
-        Assert.True(
-            string.Equals(expected, actual, StringComparison.Ordinal),
-            $"{MapPath} differs from the packages' public types: {Remedy}"
-        );
+        var same = string.Equals(expected, actual, StringComparison.Ordinal);
+        Assert.True(same, $"{MapPath} differs from the packages' public types: {Remedy}");
     }
 
     [Fact]
@@ -80,8 +80,10 @@ public partial class ApiMapTests
     [Fact]
     public void ApiMapPages_WhenRead_DrawEveryGroupOnce()
     {
-        var folder = Path.Combine(RepositoryRoot.Find(), PagesPath);
-        Assert.True(Directory.Exists(folder), $"{PagesPath} does not exist.");
+        var root = RepositoryRoot.Find();
+        var folder = Path.Combine(root, PagesPath);
+        var exists = Directory.Exists(folder);
+        Assert.True(exists, $"{PagesPath} does not exist.");
         List<string> drawn = [];
         foreach (var page in Directory.GetFiles(folder, "*.mdx"))
         {
@@ -105,7 +107,8 @@ public partial class ApiMapTests
                 .Select(ToId)
                 .Order(StringComparer.Ordinal),
         ];
-        Assert.Equal(expected, drawn.Order(StringComparer.Ordinal));
+        var actual = drawn.Order(StringComparer.Ordinal);
+        Assert.Equal(expected, actual);
     }
 
     #endregion
@@ -205,8 +208,10 @@ public partial class ApiMapTests
         foreach (var package in packages)
         {
             var group = ToId(package);
-            groups.Add(new ApiMapGroup(group, package));
-            entries.AddRange(CreateEntries(package, group));
+            var mapGroup = new ApiMapGroup(group, package);
+            groups.Add(mapGroup);
+            var packageEntries = CreateEntries(package, group);
+            entries.AddRange(packageEntries);
         }
 
         var map = new ApiMapDocument(
@@ -222,7 +227,8 @@ public partial class ApiMapTests
 
     private static IEnumerable<ApiMapEntry> CreateEntries(string package, string group)
     {
-        var assembly = Assembly.Load(new AssemblyName(package));
+        var assemblyName = new AssemblyName(package);
+        var assembly = Assembly.Load(assemblyName);
         var documentation = LoadDocumentation(assembly);
         var page = PackageFamilies.FamilyOf(package).PagePath;
         return assembly
@@ -245,13 +251,16 @@ public partial class ApiMapTests
         Assert.NotNull(fullName);
         var name = FormatName(type);
         var kind = GetKind(type);
-        var summary = documentation.GetValueOrDefault("T:" + fullName.Replace('+', '.'));
+        var typeName = fullName.Replace('+', '.');
+        var summary = documentation.GetValueOrDefault("T:" + typeName) ?? string.Empty;
+        var missing = string.IsNullOrEmpty(summary);
         Assert.False(
-            string.IsNullOrEmpty(summary),
+            missing,
             $"{fullName} in {package} has no summary in its XML documentation."
         );
+        var id = ToId(typeName);
         return new ApiMapEntry(
-            ToId(fullName.Replace('+', '.')),
+            id,
             group,
             name,
             null,
@@ -314,10 +323,8 @@ public partial class ApiMapTests
     private static Dictionary<string, string> LoadDocumentation(Assembly assembly)
     {
         var path = Path.ChangeExtension(assembly.Location, ".xml");
-        Assert.True(
-            File.Exists(path),
-            $"{path} does not exist: the package has no XML docs."
-        );
+        var exists = File.Exists(path);
+        Assert.True(exists, $"{path} does not exist: the package has no XML docs.");
         var text = File.ReadAllText(path, SecureEncoding.UTF8);
         // White space between two elements, as in <c>JWK</c> <c>crv</c>, keeps their code spans apart.
         var document = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
@@ -354,24 +361,25 @@ public partial class ApiMapTests
                 case XText text:
                     // The page marks up `code` and [label](/x/) in a summary, so a summary's own backticks and square
                     // brackets are written as apostrophes and parentheses.
-                    builder.Append(Plain(text.Value));
+                    var plain = Plain(text.Value);
+                    builder.Append(plain);
                     break;
                 case XElement { Name.LocalName: "see" or "seealso" } see
                     when see.Attribute("cref") is { } cref:
-                    builder.Append('`').Append(ShortName(cref.Value)).Append('`');
+                    var target = ShortName(cref.Value);
+                    builder.Append('`').Append(target).Append('`');
                     break;
                 case XElement { Name.LocalName: "see" } see
                     when see.Attribute("langword") is { } word:
                     builder.Append('`').Append(word.Value).Append('`');
                     break;
                 case XElement { Name.LocalName: "paramref" or "typeparamref" } reference:
-                    builder
-                        .Append('`')
-                        .Append((string?)reference.Attribute("name"))
-                        .Append('`');
+                    var parameter = (string?)reference.Attribute("name");
+                    builder.Append('`').Append(parameter).Append('`');
                     break;
                 case XElement { Name.LocalName: "c" } code:
-                    builder.Append('`').Append(code.Value.Replace('`', '\'')).Append('`');
+                    var literal = code.Value.Replace('`', '\'');
+                    builder.Append('`').Append(literal).Append('`');
                     break;
                 case XElement child:
                     builder.Append(' ');

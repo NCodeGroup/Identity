@@ -13,7 +13,8 @@ public class RepositoryRootTests
         var root = RepositoryRoot.Find();
 
         var siteConfiguration = Path.Combine(root, "docs", "site", "site.config.json");
-        Assert.True(File.Exists(siteConfiguration));
+        var exists = File.Exists(siteConfiguration);
+        Assert.True(exists);
     }
 
     [Fact]

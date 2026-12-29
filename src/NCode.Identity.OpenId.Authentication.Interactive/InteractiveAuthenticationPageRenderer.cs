@@ -463,6 +463,29 @@ internal static class InteractiveAuthenticationPageRenderer
     }
 
     /// <summary>
+    /// Renders the page a browser shows when a rate limit refuses a page navigation to the surface: a heading and a
+    /// stable <c>rate-limited</c> alert that tells the end user to wait and try again. The page is written into a
+    /// standalone frame, without the bundle, because the bundle would draw the page of the refused route over it.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    // See ADR-1246.
+    public static void RenderTooManyRequestsPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame
+    )
+    {
+        var messages = frame.Locale.Messages;
+        WriteHead(writer, frame, messages.TooManyRequestsTitle);
+        Write(writer, "<main class=\"auth-card\"><h1>");
+        WriteEncoded(writer, messages.TooManyRequestsTitle);
+        Write(writer, "</h1><p id=\"rate-limited\" role=\"alert\" class=\"auth-error\">");
+        WriteEncoded(writer, messages.TooManyRequestsMessage);
+        Write(writer, "</p></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
     /// Renders a page the single-page bundle draws entirely (the account, applications, and sessions pages): the
     /// bundle's document with its base set to the surface beneath the tenant and its mount point left empty.
     /// </summary>

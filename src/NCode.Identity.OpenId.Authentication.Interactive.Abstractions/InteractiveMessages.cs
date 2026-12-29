@@ -87,6 +87,16 @@ public sealed record InteractiveMessages
     public required string AuthorizationErrorTitle { get; init; }
 
     /// <summary>
+    /// Gets the heading and the document title of the page a browser shows when a rate limit refuses a page navigation.
+    /// </summary>
+    public required string TooManyRequestsTitle { get; init; }
+
+    /// <summary>
+    /// Gets the message the page a browser shows when a rate limit refuses a page navigation tells the end user.
+    /// </summary>
+    public required string TooManyRequestsMessage { get; init; }
+
+    /// <summary>
     /// Gets the message the login page shows when the username or the password is incorrect.
     /// </summary>
     public required string InvalidCredentialsError { get; init; }

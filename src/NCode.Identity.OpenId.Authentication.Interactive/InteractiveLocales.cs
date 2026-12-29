@@ -46,6 +46,9 @@ public static class InteractiveLocales
                 StaySignedInButton = "Stay signed in",
                 SignOutButton = "Sign out",
                 AuthorizationErrorTitle = "Authorization error",
+                TooManyRequestsTitle = "Too many requests",
+                TooManyRequestsMessage =
+                    "Too many requests have come in. Wait a minute, then try again.",
                 InvalidCredentialsError = "The username or password is incorrect.",
                 MissingCredentialsError = "Enter both a username and a password.",
                 ConnectionRequiredError = "Choose a connection.",
@@ -115,6 +118,9 @@ public static class InteractiveLocales
                 StaySignedInButton = "Angemeldet bleiben",
                 SignOutButton = "Abmelden",
                 AuthorizationErrorTitle = "Autorisierungsfehler",
+                TooManyRequestsTitle = "Zu viele Anfragen",
+                TooManyRequestsMessage =
+                    "Es sind zu viele Anfragen eingegangen. Warten Sie eine Minute und versuchen Sie es dann erneut.",
                 InvalidCredentialsError = "Der Benutzername oder das Passwort ist falsch.",
                 MissingCredentialsError =
                     "Geben Sie sowohl einen Benutzernamen als auch ein Passwort ein.",
@@ -188,6 +194,9 @@ public static class InteractiveLocales
                 StaySignedInButton = "Seguir conectado",
                 SignOutButton = "Cerrar sesión",
                 AuthorizationErrorTitle = "Error de autorización",
+                TooManyRequestsTitle = "Demasiadas solicitudes",
+                TooManyRequestsMessage =
+                    "Se han recibido demasiadas solicitudes. Espere un minuto y vuelva a intentarlo.",
                 InvalidCredentialsError = "El nombre de usuario o la contraseña no son correctos.",
                 MissingCredentialsError = "Introduzca un nombre de usuario y una contraseña.",
                 ConnectionRequiredError = "Elija una conexión.",
@@ -258,6 +267,9 @@ public static class InteractiveLocales
                 StaySignedInButton = "Rester connecté",
                 SignOutButton = "Se déconnecter",
                 AuthorizationErrorTitle = "Erreur d’autorisation",
+                TooManyRequestsTitle = "Trop de requêtes",
+                TooManyRequestsMessage =
+                    "Trop de requêtes ont été reçues. Patientez une minute, puis réessayez.",
                 InvalidCredentialsError = "Le nom d’utilisateur ou le mot de passe est incorrect.",
                 MissingCredentialsError = "Saisissez un nom d’utilisateur et un mot de passe.",
                 ConnectionRequiredError = "Choisissez une connexion.",

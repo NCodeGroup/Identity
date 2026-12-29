@@ -29,6 +29,8 @@ internal static class TestLocales
                 StaySignedInButton = "Xx stay signéd in",
                 SignOutButton = "Xx sign-out button",
                 AuthorizationErrorTitle = "Xx error title",
+                TooManyRequestsTitle = "Xx too many requests title",
+                TooManyRequestsMessage = "Xx too many requests message",
                 InvalidCredentialsError = "Xx invalid credentials",
                 MissingCredentialsError = "Xx missing credentials",
                 ConnectionRequiredError = "Xx connection required",

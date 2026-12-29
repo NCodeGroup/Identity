@@ -36,6 +36,8 @@ public class LocalAccountMailComposerTests
                 StaySignedInButton = "StaySignedInButton",
                 SignOutButton = "SignOutButton",
                 AuthorizationErrorTitle = "AuthorizationErrorTitle",
+                TooManyRequestsTitle = "TooManyRequestsTitle",
+                TooManyRequestsMessage = "TooManyRequestsMessage",
                 InvalidCredentialsError = "InvalidCredentialsError",
                 MissingCredentialsError = "MissingCredentialsError",
                 ConnectionRequiredError = "ConnectionRequiredError",

@@ -8,12 +8,25 @@ window's count from two fixed windows, and a fixed window counts exactly and may
 counter store does not answer within 100 ms the limiter admits the request uncounted and stops calling the store for 10
 seconds.
 
+The rate-limit gate judges the `request` stage of an endpoint's surface before the endpoint binds its parameters, for a
+minimal API, a route YARP forwards or a Blazor component alike, and answers a refused request `429 Too Many Requests`
+with `Retry-After` in whole seconds and `Cache-Control: no-store`, and the body the surface writes. Every root endpoint
+group that `MapEndpointGroups()` maps is limited by the surface its name names, after the group's own gates; an endpoint
+or a group outside that tree is limited by a surface with `WithRateLimiting(surface)`, and opts out with
+`WithoutRateLimiting()` from `NCode.Identity.AspNetCore`:
+
+```csharp
+app.MapGroup("/reports").WithRateLimiting("reports");
+app.MapGet("/status", () => "ok").WithoutRateLimiting();
+```
+
 ## Registration
 
-`builder.Services.AddRateLimitingServices()` registers the request rate limiter and the catalog of the registered
-descriptors, and returns the `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges
-takes as the proof that the limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)`
-from `NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's
+`builder.Services.AddRateLimitingServices()` registers the request rate limiter, the catalogs of the registered
+descriptors and surfaces, the rate-limit gate and the convention that limits every root endpoint group, and returns the
+`IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges takes as the proof that the
+limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` from
+`NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's
 `AddIdentityCoordination()` registers. `builder.Services.AddIdentityServer()` from `NCode.Identity.Server` makes this
 call for you.
 

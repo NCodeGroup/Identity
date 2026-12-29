@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Coordination;
+using NCode.Identity.Registration.AspNetCore;
 using Xunit;
 
 namespace NCode.Identity.RateLimiting.Tests;
@@ -31,6 +32,20 @@ public sealed class DefaultRegistrationTests : BaseTests
             descriptor =>
                 descriptor.ServiceType == typeof(IRateLimitDescriptorCatalog)
                 && descriptor.ImplementationType == typeof(DefaultRateLimitDescriptorCatalog)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+        Assert.Single(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IRateLimitSurfaceCatalog)
+                && descriptor.ImplementationType == typeof(DefaultRateLimitSurfaceCatalog)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+        Assert.Single(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IRootEndpointGroupConvention)
+                && descriptor.ImplementationType == typeof(RateLimitRootEndpointGroupConvention)
                 && descriptor.Lifetime == ServiceLifetime.Singleton
         );
     }

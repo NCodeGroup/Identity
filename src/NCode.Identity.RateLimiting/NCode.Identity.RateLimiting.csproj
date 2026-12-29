@@ -11,6 +11,7 @@
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.RateLimiting.Abstractions\NCode.Identity.RateLimiting.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Registration.AspNetCore\NCode.Identity.Registration.AspNetCore.csproj" />
     </ItemGroup>
 
     <ItemGroup>

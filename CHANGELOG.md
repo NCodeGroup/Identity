@@ -3655,8 +3655,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   of the `openid` surface. A limit a tenant sets is a `TenantRateLimit` (the descriptor's name, its limit and overage
   settings, and its usage meters) contributed through `ICollectionDataSource<TenantRateLimit>`; the tenant's scope reads
   it from the client's effective settings when the stage names a client, marks a refused request, and adds the usage
-  meters of each admitting stage, which `RateLimitEndpointFilter` records once the endpoint has run. A package judges a
-  stage of its own, such as `OpenIdRateLimitStages.ClientAuthentication` and `TokenRequest`, through
+  meters of each admitting stage, which `TenantUsageEndpointFilter` records once the endpoint has run. A package judges
+  a stage of its own, such as `OpenIdRateLimitStages.ClientAuthentication` and `TokenRequest`, through
   `IRequestRateLimiter.AcquireAsync`. A stage counts its limits in one `IncrementBatchAsync` call to
   NCode.Coordination's `ICounterService`, after one read of the previous window for each sliding limit, in the tenant's
   keyspace (`TenantKeyspaces`), and the `RateLimitExceeded` log event names the window

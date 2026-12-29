@@ -86,6 +86,9 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
         DescriptorsByStage.TryGetValue((surface, stage), out var descriptors) ? descriptors : [];
 
     /// <inheritdoc />
+    IReadOnlySet<string> IRateLimitDescriptorCatalog.Names => Names;
+
+    /// <inheritdoc />
     public bool Contains(string name) => Names.Contains(name);
 
     /// <summary>

@@ -22,6 +22,11 @@ internal interface IRateLimitDescriptorCatalog
     ImmutableArray<RateLimitDescriptor> GetStage(string surface, string stage);
 
     /// <summary>
+    /// Gets the names of the registered descriptors, compared ordinally.
+    /// </summary>
+    IReadOnlySet<string> Names { get; }
+
+    /// <summary>
     /// Determines whether a descriptor of a name is registered.
     /// </summary>
     /// <param name="name">The name of the descriptor, compared ordinally.</param>

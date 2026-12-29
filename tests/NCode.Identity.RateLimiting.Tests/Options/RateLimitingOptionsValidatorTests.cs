@@ -41,16 +41,43 @@ public sealed class RateLimitingOptionsValidatorTests : BaseTests
     }
 
     [Fact]
-    public void Validate_WhenALimitNamesNoRegisteredDescriptor_FailsNamingItsKey()
+    public void Validate_WhenALimitNamesNoRegisteredDescriptor_FailsNamingItsKeyAndTheSortedRegisteredNames()
+    {
+        MockDescriptors.Setup(x => x.Contains("api_adress")).Returns(false).Verifiable();
+        MockDescriptors
+            .Setup(x => x.Names)
+            .Returns(new HashSet<string>(StringComparer.Ordinal) { "api_principal", "api_address" })
+            .Verifiable();
+        var options = new RateLimitingOptions { Limits = { ["api_adress"] = 10 } };
+
+        var result = Validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        var failure = Assert.Single(result.Failures!);
+        Assert.Equal(
+            "'RateLimiting:Limits:api_adress' names no registered rate limit; the registered rate limits are api_address, api_principal.",
+            failure
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenALimitIsSetAndNoDescriptorIsRegistered_FailsSayingNoneIsRegistered()
     {
         MockDescriptors.Setup(x => x.Contains("misspelled")).Returns(false).Verifiable();
+        MockDescriptors
+            .Setup(x => x.Names)
+            .Returns(new HashSet<string>(StringComparer.Ordinal))
+            .Verifiable();
         var options = new RateLimitingOptions { Limits = { ["misspelled"] = 10 } };
 
         var result = Validator.Validate(null, options);
 
         Assert.True(result.Failed);
         var failure = Assert.Single(result.Failures!);
-        Assert.Contains("'RateLimiting:Limits:misspelled'", failure, StringComparison.Ordinal);
+        Assert.Equal(
+            "'RateLimiting:Limits:misspelled' names no registered rate limit; no rate limit is registered.",
+            failure
+        );
     }
 
     [Theory]

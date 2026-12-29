@@ -1,0 +1,75 @@
+---
+title: Call the management API
+description: Authenticate with an access token the instance mints and call the management API's routes.
+sidebar:
+  label: Management API
+  order: 6
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+An operator or an automation manages an instance through its management API, which lives under `/api`. This guide shows
+what the API accepts as a caller, how to make a call, how its collections page and how identifiers work.
+
+## Get a token
+
+The API authenticates the access tokens its own issuer mints. A token is a `Bearer` or `DPoP` token of the control-plane
+tenant whose audience contains `urn:ncode:management`
+([ADR-1044](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
+decision 1). Every route needs an authenticated caller, and a request without a valid management access token gets `401`
+with one `WWW-Authenticate` challenge per scheme the API accepts, `Bearer` and `DPoP` (decision 3).
+
+The first administrator is the root administrator that instance setup creates
+([ADR-1512](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
+[First use](/deploy/first-use/) describes the instance after setup.
+
+## Call a route
+
+A route authorizes its caller from role assignments, never from the token's scopes, which only bind the audience, and
+never from a role claim (decision 6). The sample builds `GET /api/me` with a `Bearer` token; the route answers the
+caller's own principal.
+
+```cs snippet=CallTheManagementApiCaller
+```
+
+## Pages and identifiers
+
+The server mints the identifier of every client, resource server, secret, grant, role assignment, local account and
+principal, and a create request carries no identifier for the resource it creates. The `201` body and the `Location`
+header return it
+([ADR-1014](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md)).
+A team's and a tenant's identifier is the exception: its creator chooses a name.
+
+A collection `GET` answers `{ items, continuationToken }` and takes `?cursor=` and `?limit=`. The limit defaults to 50
+and is clamped to 100. To read the next page, pass the page's `continuationToken` as `cursor`. A cursor that is
+malformed, tampered with or from another collection starts the list again.
+
+## What the API offers
+
+`GET /api/capabilities` returns the capabilities document, which lists the secret types, the algorithms, the elliptic
+curves and the remote key providers the instance supports. Only an authenticated caller reads it, and it asks for no
+role
+([ADR-1067](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1067-the-management-api-publishes-one-composable-capabilities-document-that-only-an-authenticated-management-caller-reads.md)).
+
+## Pitfalls
+
+<Pitfalls>
+
+- **A token without the management audience**
+  - *You write* a request that carries an access token minted for another audience, or one of another tenant.
+  - *What happens:* the gate answers `401`, because only a `Bearer` or `DPoP` token of the control-plane tenant whose
+    audience contains `urn:ncode:management` authenticates.
+  - *Write instead:* ask the control-plane tenant's issuer for a token whose audience contains `urn:ncode:management`.
+- **Building an identifier instead of reading it**
+  - *You write* the identifier of a client or a grant yourself, or put one in a create request.
+  - *What happens:* a create request carries no identifier, because the server mints it, so a built value names
+    nothing.
+  - *Write instead:* read the identifier from the `201` body or the `Location` header, and keep it as an opaque string.
+- **Reading a role claim to decide authority**
+  - *You write* a check of a role claim or a scope in the token to decide what the caller may do.
+  - *What happens:* the token carries no role claim, and its scopes only bind the audience, so the check decides
+    nothing.
+  - *Write instead:* call the route and read its answer: `403` means the caller's role assignments give no authority at
+    that node.
+
+</Pitfalls>

@@ -19,7 +19,7 @@ namespace NCode.Identity.RateLimiting;
 /// <param name="surfaces">The catalog of the registered surfaces.</param>
 /// <param name="rateLimiter">The request rate limiter.</param>
 // See ADR-1246.
-internal sealed class RateLimitGate(
+internal sealed class DefaultRateLimitGate(
     IRateLimitSurfaceCatalog surfaces,
     IRequestRateLimiter rateLimiter
 ) : IRateLimitGate

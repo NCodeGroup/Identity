@@ -47,7 +47,7 @@ public static class DefaultRegistration
                 IRateLimitSurfaceCatalog,
                 DefaultRateLimitSurfaceCatalog
             >();
-            serviceCollection.TryAddSingleton<IRateLimitGate, RateLimitGate>();
+            serviceCollection.TryAddSingleton<IRateLimitGate, DefaultRateLimitGate>();
             serviceCollection.TryAddSingleton<
                 IHostRateLimitScopeProvider,
                 DefaultHostRateLimitScopeProvider

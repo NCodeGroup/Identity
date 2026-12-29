@@ -70,7 +70,7 @@ public sealed class DefaultRegistrationTests : BaseTests
             serviceCollection,
             descriptor =>
                 descriptor.ServiceType == typeof(IRateLimitGate)
-                && descriptor.ImplementationType == typeof(RateLimitGate)
+                && descriptor.ImplementationType == typeof(DefaultRateLimitGate)
                 && descriptor.Lifetime == ServiceLifetime.Singleton
         );
         Assert.Single(
@@ -124,7 +124,7 @@ public sealed class DefaultRegistrationTests : BaseTests
         await using var serviceProvider = serviceCollection.BuildServiceProvider(options);
         var gate = serviceProvider.GetRequiredService<IRateLimitGate>();
         var scopeProvider = serviceProvider.GetRequiredService<IHostRateLimitScopeProvider>();
-        Assert.IsType<RateLimitGate>(gate);
+        Assert.IsType<DefaultRateLimitGate>(gate);
         Assert.IsType<HostRateLimitScope>(scopeProvider.GetScope("surface"));
     }
 

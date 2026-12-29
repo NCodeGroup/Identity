@@ -60,15 +60,15 @@ bounded cost.**
    `RateLimitDecision`, `RateLimitSelectors`, `IRequestRateLimiter`, `IRateLimitGate`, `IHostRateLimitScopeProvider` and
    the extension `WithRateLimiting(surface)`, which adds the `IRateLimitGate` the request's services resolve, so an
    implementation package that references only the contracts limits its own group. `NCode.Identity.RateLimiting` holds
-   the limiter over `ICounterService`, the descriptor and surface catalogs, `RateLimitGate`, which it registers as the
-   `IRateLimitGate`, and the host scope with its `RateLimitingOptions`, and references no OpenID package. The endpoint
-   metadata `RateLimitingMetadata`, which names an endpoint's surface or opts it out, and `WithoutRateLimiting()` are
-   `NCode.Identity.AspNetCore`'s, so an endpoint that package maps, such as a health probe, opts out without a reference
-   to the capability. What is tenant- and OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers
-   into the capability as data: the tenant scope, which reads the per-tenant limit settings and records tenant usage,
-   the tenant, client and daily selectors, the stages `client_authentication` and `token_request`, and the `openid`
-   surface. `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the
-   same way.
+   the limiter over `ICounterService`, the descriptor and surface catalogs, `DefaultRateLimitGate`, which it registers
+   as the `IRateLimitGate`, and the host scope with its `RateLimitingOptions`, and references no OpenID package. The
+   endpoint metadata `RateLimitingMetadata`, which names an endpoint's surface or opts it out, and
+   `WithoutRateLimiting()` are `NCode.Identity.AspNetCore`'s, so an endpoint that package maps, such as a health probe,
+   opts out without a reference to the capability. What is tenant- and OpenID-specific stays in
+   `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the tenant scope, which reads the
+   per-tenant limit settings and records tenant usage, the tenant, client and daily selectors, the stages
+   `client_authentication` and `token_request`, and the `openid` surface.
+   `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way.
 2. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class, contributed through
    `ICollectionDataSource<RateLimitDescriptor>` like the descriptors of
    [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md). Its
@@ -101,19 +101,19 @@ bounded cost.**
      surface reads a tenant setting. A package reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, for
      its surface and for the stage its own authentication gate judges.
 4. **Stages are open names, and the limiter is public.** `RateLimitStages.Request` (`request`) is the stage
-   `RateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the stage a
-   surface's own authentication gate judges once it knows its caller, with the caller as the context's `Subject`. The
-   OpenID package names `client_authentication`, judged by the client authentication service once per request after a
-   confidential client authenticates, its refusal replacing the authentication result, so the client limit refuses
-   before the token quota counts; and `token_request`, judged by the token endpoint for a confidential client.
-   `IRequestRateLimiter.AcquireAsync(stage, context, scope, cancellationToken)` and `RateLimitDecision` are public, so a
-   package judges a stage of its own. `RateLimitContext` carries the request's `HttpContext`, its surface and the
-   stage's `Subject`, the caller it has authenticated, if any.
-5. **One gate judges every endpoint.** `RateLimitGate` is an `IEndpointGate` that judges the `request` stage of the
-   endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards, a
-   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first gate that finds
-   its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's before
-   a child group's, leaves the request to the later gate. A refusal is answered before any endpoint work.
+   `DefaultRateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the
+   stage a surface's own authentication gate judges once it knows its caller, with the caller as the context's
+   `Subject`. The OpenID package names `client_authentication`, judged by the client authentication service once per
+   request after a confidential client authenticates, its refusal replacing the authentication result, so the client
+   limit refuses before the token quota counts; and `token_request`, judged by the token endpoint for a confidential
+   client. `IRequestRateLimiter.AcquireAsync(stage, context, scope, cancellationToken)` and `RateLimitDecision` are
+   public, so a package judges a stage of its own. `RateLimitContext` carries the request's `HttpContext`, its surface
+   and the stage's `Subject`, the caller it has authenticated, if any.
+5. **One gate judges every endpoint.** `DefaultRateLimitGate` is an `IEndpointGate` that judges the `request` stage of
+   the endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards,
+   a Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first gate that
+   finds its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's
+   before a child group's, leaves the request to the later gate. A refusal is answered before any endpoint work.
 6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` limits each root endpoint group by the
    surface its `Name` names, through an `IRootEndpointGroupConvention` that the rate-limiting library registers and that
    runs after the group's own conventions: it adds the rate-limit gate after the group's own gates, so a gate that
@@ -155,9 +155,9 @@ bounded cost.**
 8. **The OpenID groups judge once their tenant is resolved.** The protocol group's work before its endpoint runs is
    gates, in this order: the endpoint's metric tag, the `x-fapi-interaction-id` header, the request environment
    (`OpenIdEnvironmentGate`, which creates and publishes the `OpenIdContext` and answers a tenant it cannot resolve),
-   admission, which sheds a request before any limit counts it, and `RateLimitGate`. The interactive group's gates are
-   the request environment and `RateLimitGate`. What stays a filter is the work that wraps the endpoint or follows it:
-   `OpenIdEnvironmentEndpointFilter` opens the ambient tenant scope of the context the gate published,
+   admission, which sheds a request before any limit counts it, and `DefaultRateLimitGate`. The interactive group's
+   gates are the request environment and `DefaultRateLimitGate`. What stays a filter is the work that wraps the endpoint
+   or follows it: `OpenIdEnvironmentEndpointFilter` opens the ambient tenant scope of the context the gate published,
    `OpenIdExceptionEndpointFilter` renders an exception as a protocol error, and `TenantUsageEndpointFilter` records the
    usage meters of the admitting stages through `ITenantUsageRecorder`, each at most once, once the endpoint has run,
    unless a stage refused the request. So a refused request is answered before any endpoint work, carries its
@@ -199,7 +199,7 @@ bounded cost.**
     the tenant, and the host scope's keyspace is the one `Coordination:Host` names followed by the segment
     `rate-limits`. `CoordinationKeys.Create` builds a key from a purpose and the base64url SHA-256 of its
     length-prefixed UTF-8 components, so no client ID, address, subject or session appears in the store.
-14. **The response.** `RateLimitGate`, and a stage a package judges, answer a refusal `429 Too Many Requests`
+14. **The response.** `DefaultRateLimitGate`, and a stage a package judges, answer a refusal `429 Too Many Requests`
     ([RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4)) with `Retry-After` in whole seconds (rounded up,
     at least 1) until the estimate would admit another request or the fixed window ends, and `Cache-Control: no-store`,
     whatever the surface. The surface writes only the body: the `openid` surface the protocol error
@@ -324,8 +324,8 @@ bounded cost.**
   `ResetAsync` and the password limiter
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
-- Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`, `RateLimitGate`,
-  `IRateLimitGate`, `IHostRateLimitScopeProvider`, `RateLimitingOptions`,
+- Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`,
+  `DefaultRateLimitGate`, `IRateLimitGate`, `IHostRateLimitScopeProvider`, `RateLimitingOptions`,
   `NCode.Identity.AspNetCore.RateLimitingMetadata`,
   `NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention`,
   `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,

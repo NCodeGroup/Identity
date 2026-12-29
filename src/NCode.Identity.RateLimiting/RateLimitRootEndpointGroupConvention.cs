@@ -26,6 +26,6 @@ internal sealed class RateLimitRootEndpointGroupConvention : IRootEndpointGroupC
         ((IEndpointConventionBuilder)routeGroup).Add(endpointBuilder =>
             endpointBuilder.Metadata.Insert(0, metadata)
         );
-        routeGroup.AddEndpointGate<RouteGroupBuilder, RateLimitGate>();
+        routeGroup.AddEndpointGate<RouteGroupBuilder, DefaultRateLimitGate>();
     }
 }

@@ -69,3 +69,7 @@ NCode.Identity.RateLimiting.RateLimitSelectors
 NCode.Identity.RateLimiting.RateLimitStages
 static NCode.Identity.RateLimiting.RateLimitDecision.Admitted.get -> NCode.Identity.RateLimiting.RateLimitDecision
 static NCode.Identity.RateLimiting.RateLimitSelectors.RemoteAddress.get -> System.Func<NCode.Identity.RateLimiting.RateLimitContext, string?>!
+NCode.Identity.RateLimiting.IRateLimitSurface
+NCode.Identity.RateLimiting.IRateLimitSurface.GetRefusalBody(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.TimeSpan retryAfter) -> Microsoft.AspNetCore.Http.IResult?
+NCode.Identity.RateLimiting.IRateLimitSurface.GetScopeAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.RateLimiting.RateLimitScope?>
+NCode.Identity.RateLimiting.IRateLimitSurface.Name.get -> string!

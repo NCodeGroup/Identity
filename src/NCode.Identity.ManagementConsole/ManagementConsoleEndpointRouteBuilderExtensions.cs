@@ -11,6 +11,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Endpoints;
 using NCode.Identity.ManagementConsole.Options;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.ManagementConsole;
 
@@ -44,8 +45,7 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
                     api.Resource = ManagementConsoleDefaults.ManagementApiResource;
                 }
             )
-            .RequireBffFrontend(ManagementConsoleDefaults.FrontendName)
-            .WithoutRateLimiting();
+            .RequireBffFrontend(ManagementConsoleDefaults.FrontendName);
     }
 
     /// <param name="endpoints">The <see cref="IEndpointRouteBuilder"/> instance to map the endpoints to.</param>
@@ -57,7 +57,8 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
         /// <c>{<see cref="ManagementConsoleDefaults.CellsPath"/>}/{cell}/api</c>, the console's bootstrap document
         /// under <see cref="ManagementConsoleDefaults.BootstrapPath"/>, the bundle's static assets under
         /// <see cref="ManagementConsoleDefaults.AssetsPath"/> and, as the fallback of every other <c>GET</c> and
-        /// <c>HEAD</c> path that is not a file, the console's page.
+        /// <c>HEAD</c> path that is not a file, the console's page. Every endpoint it maps is limited by the
+        /// <see cref="BffRateLimits.Surface"/> rate-limit surface.
         /// </summary>
         /// <remarks>
         /// Each management API forwarder is limited to the <see cref="ManagementConsoleDefaults.FrontendName"/>
@@ -76,10 +77,8 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
-            // The console's endpoints opt out of rate limiting until the bff rate-limit surface is registered (issue
-            // #1273).
-            endpoints.MapBffEndpoints().WithoutRateLimiting();
-            endpoints.MapBffRemoteApis().WithoutRateLimiting();
+            endpoints.MapBffEndpoints();
+            endpoints.MapBffRemoteApis();
 
             var options = endpoints
                 .ServiceProvider.GetRequiredService<IOptions<ManagementConsoleOptions>>()
@@ -110,7 +109,10 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
                 );
             }
 
-            var group = endpoints.MapGroup(string.Empty).AllowAnonymous().WithoutRateLimiting();
+            var group = endpoints
+                .MapGroup(string.Empty)
+                .AllowAnonymous()
+                .WithRateLimiting(BffRateLimits.Surface);
 
             group
                 .MapGet(

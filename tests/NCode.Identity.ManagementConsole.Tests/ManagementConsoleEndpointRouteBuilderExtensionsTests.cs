@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff;
 using NCode.Identity.Coordination;
 using NCode.Identity.ManagementConsole.Options;
@@ -125,6 +126,19 @@ public class ManagementConsoleEndpointRouteBuilderExtensionsTests : BaseTests
                 );
             }
         );
+    }
+
+    [Fact]
+    public async Task MapManagementConsole_EveryEndpoint_IsLimitedByTheBffSurface()
+    {
+        await using var app = CreateApp(withCells: true);
+
+        app.MapManagementConsole();
+
+        IEndpointRouteBuilder endpoints = app;
+        var mapped = endpoints.DataSources.SelectMany(x => x.Endpoints).ToList();
+        Assert.NotEmpty(mapped);
+        Assert.All(mapped, x => Assert.Equal(BffRateLimits.Surface, x.RateLimiting?.Surface));
     }
 
     [Fact]

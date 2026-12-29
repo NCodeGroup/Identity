@@ -19,10 +19,11 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// names as the manager of its lifecycle; a key whose specification names a remote key provider is created in that
 /// provider's key management service instead, and no master key is loaded for it. An activated, retired or extended key
 /// keeps its material and changes only the instants of its lifecycle, which stay in order or the change is refused; a
-/// removed key leaves the store and is reported in the result, and the rollover destroys nothing. Each change to a key
-/// is applied to the key as the changes before it left it, so a plan that activates and extends one key keeps both. The
-/// keys of one of the tenant's resource servers are applied the same way through the resource server store, and are
-/// protected under the tenant's master key, as the management API protects them. Every change is described by a
+/// removed key leaves the store and is reported in the result, and the rollover destroys only a remote key it generated
+/// when a later change of the same plan fails, before the failure propagates. Each change to a key is applied to the
+/// key as the changes before it left it, so a plan that activates and extends one key keeps both. The keys of one of
+/// the tenant's resource servers are applied the same way through the resource server store, and are protected under
+/// the tenant's master key, as the management API protects them. Every change is described by a
 /// <see cref="TenantKeyAuditEvent"/> with the <c>system</c> actor, because the server made it on its own, which the
 /// caller publishes once its unit of work has committed; the audit event is the one record of the change, so nothing is
 /// logged for a change the commit may yet discard.
@@ -31,12 +32,14 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 internal sealed class DefaultTenantKeyRollover(
     ISecretGenerator secretGenerator,
     ISecretProtectorProvider secretProtectorProvider,
-    ICryptoService cryptoService
+    ICryptoService cryptoService,
+    IRemoteSecretDestroyer remoteSecretDestroyer
 ) : ITenantKeyRollover
 {
     private ISecretGenerator SecretGenerator { get; } = secretGenerator;
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
     private ICryptoService CryptoService { get; } = cryptoService;
+    private IRemoteSecretDestroyer RemoteSecretDestroyer { get; } = remoteSecretDestroyer;
 
     /// <inheritdoc />
     public async ValueTask<TenantKeyRolloverResult> ApplyAsync(
@@ -214,45 +217,61 @@ internal sealed class DefaultTenantKeyRollover(
         // The tenant's master key is loaded only when a local key has to be generated, so a pass that generates
         // nothing, or only remote keys, never touches the master key ring.
         ISecretProtector? protector = null;
-        foreach (var generation in plan.Generations)
+        var generatedRemoteSecrets = new List<PersistedSecret>();
+        try
         {
-            PersistedSecret generated;
-            if (generation.Specification.RemoteKeyProvider is { } provider)
+            foreach (var generation in plan.Generations)
             {
-                generated = await GenerateRemoteAsync(
-                    tenantId,
-                    provider,
-                    generation,
-                    plan.Now,
-                    cancellationToken
-                );
-            }
-            else
-            {
-                if (protector is null)
+                PersistedSecret generated;
+                if (generation.Specification.RemoteKeyProvider is { } provider)
                 {
-                    var owner = SecretOwner.ForTenant(tenantId);
-                    protector = await SecretProtectorProvider.GetProtectorAsync(
-                        owner,
-                        [],
+                    generated = await GenerateRemoteAsync(
+                        tenantId,
+                        provider,
+                        generation,
+                        plan.Now,
                         cancellationToken
                     );
+                    generatedRemoteSecrets.Add(generated);
+                }
+                else
+                {
+                    if (protector is null)
+                    {
+                        var owner = SecretOwner.ForTenant(tenantId);
+                        protector = await SecretProtectorProvider.GetProtectorAsync(
+                            owner,
+                            [],
+                            cancellationToken
+                        );
+                    }
+
+                    generated = Generate(protector, generation, plan.Now);
                 }
 
-                generated = Generate(protector, generation, plan.Now);
+                await addSecretAsync(generated, cancellationToken);
+                secrets[generated.SecretId] = generated;
+                var auditEvent = CreateAuditEvent(
+                    tenantId,
+                    resourceServerId,
+                    generated,
+                    TenantKeyChanges.Generated,
+                    generation.Reason,
+                    plan.Now
+                );
+                auditEvents.Add(auditEvent);
             }
+        }
+        catch
+        {
+            // A remote key exists in its key management service once its generation returns, and when its store add, or
+            // a later generation of the same plan, throws, no caller holds a result that names it, so it is destroyed
+            // here before the failure propagates (ADR-1471, ADR-1556): the plan's keys are the caller's only once the
+            // rollover returns them.
+            if (generatedRemoteSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(generatedRemoteSecrets);
 
-            await addSecretAsync(generated, cancellationToken);
-            secrets[generated.SecretId] = generated;
-            var auditEvent = CreateAuditEvent(
-                tenantId,
-                resourceServerId,
-                generated,
-                TenantKeyChanges.Generated,
-                generation.Reason,
-                plan.Now
-            );
-            auditEvents.Add(auditEvent);
+            throw;
         }
 
         return new TenantKeyRolloverResult

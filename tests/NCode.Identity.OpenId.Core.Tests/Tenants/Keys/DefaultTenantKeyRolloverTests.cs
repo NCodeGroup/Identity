@@ -28,6 +28,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<IResourceServerStore> MockResourceServerStore { get; }
+    private Mock<IRemoteSecretDestroyer> MockRemoteSecretDestroyer { get; }
     private DefaultTenantKeyRollover Rollover { get; }
 
     public DefaultTenantKeyRolloverTests()
@@ -38,11 +39,13 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockTenantStore = CreateStrictMock<ITenantStore>();
         MockResourceServerStore = CreateStrictMock<IResourceServerStore>();
+        MockRemoteSecretDestroyer = CreateStrictMock<IRemoteSecretDestroyer>();
 
         Rollover = new DefaultTenantKeyRollover(
             MockSecretGenerator.Object,
             MockSecretProtectorProvider.Object,
-            MockCryptoService.Object
+            MockCryptoService.Object,
+            MockRemoteSecretDestroyer.Object
         );
     }
 
@@ -184,6 +187,49 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
         Assert.Equal(generated.SecretId, auditEvent.SecretId);
         Assert.Equal(TenantKeyTestData.RemoteProviderName, auditEvent.RemoteKeyProvider);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenAddingAGeneratedRemoteKeyFails_DestroysItAndRethrows()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateRemoteGeneration());
+        SetupRemoteGeneration();
+
+        var generated = new List<PersistedSecret>();
+        MockTenantStore
+            .Setup(x =>
+                x.AddSecretAsync(
+                    TenantId,
+                    It.IsAny<PersistedSecret>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (string _, PersistedSecret secret, CancellationToken _) => generated.Add(secret)
+            )
+            .Throws(new InvalidOperationException("The store failed."))
+            .Verifiable();
+
+        var destroyed = new List<PersistedSecret>();
+        MockRemoteSecretDestroyer
+            .Setup(x => x.DestroyAsync(It.IsAny<IReadOnlyCollection<PersistedSecret>>()))
+            .Callback((IReadOnlyCollection<PersistedSecret> secrets) => destroyed.AddRange(secrets))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Rollover.ApplyAsync(
+                MockTenantStore.Object,
+                TenantId,
+                [],
+                plan,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(generated, destroyed);
+        Assert.Single(destroyed);
     }
 
     [Fact]

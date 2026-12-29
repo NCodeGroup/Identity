@@ -64,11 +64,11 @@ and the background pass then generates its successors as it does a provisioned k
    to an algorithm and a use opts in. Every owner's create route takes the one `CreateSecretRequest`, as the console
    addresses every owner's secrets through one contract
    ([ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md));
-   a client's route refuses `automaticRollover` with `400`, since the client holds its material. This departs from
+   a client's route refuses `automaticRollover` with `400`, since the client holds its material. This keeps
    [ADR-1476](1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md) decision 2,
-   which keeps the remote-key fields off the shared contracts: those fields need a route of their own, with its
-   authorization and key management service calls, while `automaticRollover` is one flag that two of the three owners
-   honor on the route each already takes.
+   which keeps the remote-key fields off the shared contracts: `automaticRollover` is not one of them, since the
+   remote-key fields need a route of their own, with its authorization and key management service calls, while
+   `automaticRollover` is one flag that two of the three owners honor on the route each already takes.
 6. **A key that rolls over as itself.** The planner of
    [ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md) treats the keys
    like one another, of one type, size, curve, algorithm, use and custody, as one chain: while the chain's last key

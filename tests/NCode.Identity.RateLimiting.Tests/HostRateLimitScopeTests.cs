@@ -69,6 +69,19 @@ public sealed class HostRateLimitScopeTests : BaseTests
     }
 
     [Fact]
+    public void GetAllowance_WhenTheGivenLimitsChangeAfterwards_ReturnsTheLimitTheScopeWasCreatedWith()
+    {
+        var limits = new Dictionary<string, int>(StringComparer.Ordinal) { ["limit"] = 7 };
+        var scope = new HostRateLimitScope(SurfaceName, Keyspace, limits, Logger);
+        limits["limit"] = 9;
+        var descriptor = CreateDescriptor("limit", defaultLimit: 100);
+
+        var allowance = scope.GetAllowance(descriptor);
+
+        Assert.Equal(new RateLimitAllowance(7, 0), allowance);
+    }
+
+    [Fact]
     public void GetAllowance_WhenTheHostSetsNoLimit_ReturnsTheDefaultLimit()
     {
         var scope = CreateScope(("other", 7));

@@ -39,7 +39,7 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     /// <summary>
     /// Gets the limits the host sets, by the descriptor's name, as the options held them when the provider was created.
     /// </summary>
-    private IReadOnlyDictionary<string, int> Limits { get; } =
+    private FrozenDictionary<string, int> Limits { get; } =
         options.Value.Limits.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
 using NCode.Identity.RateLimiting.Logging;
@@ -16,7 +17,7 @@ namespace NCode.Identity.RateLimiting;
 /// </summary>
 /// <param name="surface">The name of the surface whose requests the scope counts.</param>
 /// <param name="keyspace">The host's rate-limit keyspace.</param>
-/// <param name="limits">The limits the host sets, by the descriptor's name.</param>
+/// <param name="limits">The limits the host sets, by the descriptor's name, which the scope copies.</param>
 /// <param name="logger">The logger a refusal is logged with.</param>
 // See ADR-1246.
 internal sealed class HostRateLimitScope(
@@ -32,9 +33,11 @@ internal sealed class HostRateLimitScope(
     public string Surface { get; } = surface;
 
     /// <summary>
-    /// Gets the limits the host sets, by the descriptor's name.
+    /// Gets the limits the host sets, by the descriptor's name, as the scope's own copy, so a later change to the
+    /// dictionary it was given never moves its limits.
     /// </summary>
-    private IReadOnlyDictionary<string, int> Limits { get; } = limits;
+    private FrozenDictionary<string, int> Limits { get; } =
+        limits.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the logger a refusal is logged with.

@@ -81,6 +81,22 @@ public static class EndpointGateConventionBuilderExtensions
         await next(httpContext);
     }
 
+    /// <summary>
+    /// Creates the factory that creates a gate from the services of a request: it resolves an interface from them, and
+    /// activates a class with its constructor's services.
+    /// </summary>
+    /// <typeparam name="TGate">The type of the gate, or an interface that the request's services resolve.</typeparam>
+    /// <returns>The factory that creates the gate.</returns>
+    private static Func<IServiceProvider, IEndpointGate> CreateGateFactory<TGate>()
+        where TGate : class, IEndpointGate
+    {
+        if (typeof(TGate).IsInterface)
+            return static serviceProvider => serviceProvider.GetRequiredService<TGate>();
+
+        var factory = ActivatorUtilities.CreateFactory<TGate>(Type.EmptyTypes);
+        return serviceProvider => factory(serviceProvider, null);
+    }
+
     /// <param name="builder">The <see cref="IEndpointConventionBuilder"/> instance.</param>
     /// <typeparam name="TBuilder">The type of the <see cref="IEndpointConventionBuilder"/> instance.</typeparam>
     extension<TBuilder>(TBuilder builder)
@@ -89,19 +105,20 @@ public static class EndpointGateConventionBuilderExtensions
         /// <summary>
         /// Adds an <see cref="IEndpointGate"/> to the <see cref="IEndpointConventionBuilder"/>. The gate runs before
         /// minimal APIs bind the endpoint's parameters and before its endpoint filters, a group's gates run before a
-        /// route's, and each gate is created for each request from the request's services.
+        /// route's, and each gate is created for each request from the request's services. A gate whose type is an
+        /// interface is resolved from the request's services, so a package adds a gate that another package implements
+        /// and registers.
         /// </summary>
-        /// <typeparam name="TGate">The type of the <see cref="IEndpointGate"/> to run.</typeparam>
+        /// <typeparam name="TGate">The type of the <see cref="IEndpointGate"/> to run, or an interface that the
+        /// request's services resolve.</typeparam>
         /// <returns>The <see cref="IEndpointConventionBuilder"/> instance for method chaining.</returns>
         public TBuilder AddEndpointGate<TGate>()
             where TGate : class, IEndpointGate
         {
             ArgumentNullException.ThrowIfNull(builder);
 
-            var factory = ActivatorUtilities.CreateFactory<TGate>(Type.EmptyTypes);
-            var metadata = new EndpointGateMetadata(serviceProvider =>
-                factory(serviceProvider, null)
-            );
+            var create = CreateGateFactory<TGate>();
+            var metadata = new EndpointGateMetadata(create);
             builder.Add(endpointBuilder => endpointBuilder.Metadata.Add(metadata));
             builder.Finally(ApplyGates);
             return builder;

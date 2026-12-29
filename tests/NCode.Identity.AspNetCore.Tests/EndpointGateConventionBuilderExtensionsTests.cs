@@ -108,7 +108,47 @@ public class EndpointGateConventionBuilderExtensionsTests
         Assert.Equal(["group", "route"], calls);
     }
 
+    [Fact]
+    public async Task AddEndpointGate_WhenTheGateIsAnInterface_RunsTheGateTheRequestServicesResolve()
+    {
+        await using var app = await CreateAppAsync(
+            configureServices: serviceCollection =>
+                serviceCollection.AddSingleton<IRegisteredGate, RefusingRegisteredGate>(),
+            mapRoutes: webApplication =>
+            {
+                var route = webApplication.MapPost("/gated", HandleRequest);
+                route.AddEndpointGate<RouteHandlerBuilder, IRegisteredGate>();
+            }
+        );
+        using var client = app.GetTestClient();
+
+        using var response = await PostAsync(client, "/gated", "{");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     #endregion
+
+    /// <summary>
+    /// A gate a test adds by its interface and registers in the services.
+    /// </summary>
+    public interface IRegisteredGate : IEndpointGate;
+
+    /// <summary>
+    /// The registered gate, which refuses every request with <c>403 Forbidden</c>.
+    /// </summary>
+    public sealed class RefusingRegisteredGate : IRegisteredGate
+    {
+        /// <inheritdoc />
+        public ValueTask<IResult?> InvokeAsync(
+            HttpContext httpContext,
+            CancellationToken cancellationToken
+        )
+        {
+            IResult? result = TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return ValueTask.FromResult<IResult?>(result);
+        }
+    }
 
     public sealed class RefusingGate : IEndpointGate
     {

@@ -10,6 +10,7 @@ using NCode.Coordination;
 using NCode.Identity.Bff;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Endpoints;
+using NCode.Identity.Bff.Hardening;
 using NCode.Identity.Bff.Server;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -31,6 +32,7 @@ internal sealed class BffTestHost : IAsyncDisposable
     public const string ClientSecret = "bff-e2e-Wq4mZ8vK2nT7xR5bL9cY3hF6jD1sGp0E";
     public const string KeyRing = "bff-e2e";
     public const string ApiTokenPath = "/api/token";
+    public const string RemoteApiPath = "/api/remote";
 
     private static Uri BaseAddress { get; } = new("https://bff.example/");
 
@@ -43,6 +45,11 @@ internal sealed class BffTestHost : IAsyncDisposable
         App = app;
         Client = client;
     }
+
+    /// <summary>
+    /// Gets the services of the host, which hold its endpoints.
+    /// </summary>
+    public IServiceProvider Services => App.Services;
 
     /// <summary>
     /// Gets the callback URI that the BFF registers at the provider.
@@ -84,6 +91,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         var authenticateBeforeBff = options.AuthenticateBeforeBff;
         var reloadableConfiguration = options.ReloadableConfiguration;
         var configureServices = options.ConfigureServices;
+        var remoteApiDestination = options.RemoteApiDestination;
 
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions
@@ -151,6 +159,8 @@ internal sealed class BffTestHost : IAsyncDisposable
             );
 
         var app = builder.Build();
+        if (options.UseSecurityHeaders)
+            app.UseBffSecurityHeaders();
         // A misordered pipeline, which UseBff() must refuse at request time.
         if (authenticateBeforeBff)
             app.UseAuthentication();
@@ -175,6 +185,8 @@ internal sealed class BffTestHost : IAsyncDisposable
                 }
             )
             .AsBffApi();
+        if (remoteApiDestination is not null)
+            app.MapBffRemoteApi(RemoteApiPath, remoteApiDestination);
 
         await app.StartAsync(cancellationToken);
         var server = app.GetTestServer();

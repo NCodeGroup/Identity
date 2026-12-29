@@ -1,11 +1,12 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Bff;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
+using NCode.Identity.OpenId.Integration.Tests.Bff;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.RateLimiting;
 using Xunit;
@@ -22,12 +23,8 @@ public sealed class EndpointRateLimitingTests
 
     // Each endpoint that names neither a surface nor the opt-out, or a surface no package registers, by its display
     // name.
-    private static List<string> FindUnlimitedEndpoints<TEntryPoint>(
-        WebApplicationFactory<TEntryPoint> factory
-    )
-        where TEntryPoint : class
+    private static List<string> FindUnlimitedEndpoints(IServiceProvider services)
     {
-        var services = factory.Services;
         var surfaces = services
             .GetServices<IRateLimitSurface>()
             .Select(surface => surface.Name)
@@ -52,7 +49,7 @@ public sealed class EndpointRateLimitingTests
     {
         await using var factory = new HostApplicationFactory();
 
-        var unlimited = FindUnlimitedEndpoints(factory);
+        var unlimited = FindUnlimitedEndpoints(factory.Services);
 
         Assert.Empty(unlimited);
     }
@@ -153,7 +150,54 @@ public sealed class EndpointRateLimitingTests
     {
         await using var factory = new ManagementConsoleApplicationFactory();
 
-        var unlimited = FindUnlimitedEndpoints(factory);
+        var unlimited = FindUnlimitedEndpoints(factory.Services);
+
+        Assert.Empty(unlimited);
+    }
+
+    [Fact]
+    public async Task Endpoints_InTheManagementConsoleHost_LimitEveryEndpointButTheHealthProbesByTheBffSurface()
+    {
+        await using var factory = new ManagementConsoleApplicationFactory();
+
+        var endpoints = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
+            .ToList();
+
+        var probes = endpoints
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith("/health/", StringComparison.Ordinal)
+                == true
+            )
+            .ToList();
+        var limited = endpoints.Except(probes).ToList();
+        Assert.Equal(2, probes.Count);
+        Assert.All(
+            probes,
+            endpoint => Assert.Same(RateLimitingMetadata.Disabled, endpoint.RateLimiting)
+        );
+        Assert.NotEmpty(limited);
+        Assert.All(
+            limited,
+            endpoint => Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface)
+        );
+    }
+
+    [Fact]
+    public async Task Endpoints_InABffHost_AreEachLimitedByARegisteredSurfaceOrOptedOut()
+    {
+        await using var factory = new HostApplicationFactory();
+        var options = new BffTestHostOptions { RemoteApiDestination = "https://127.0.0.1:9/" };
+        var coordination = BffTestHost.CreateCoordinationState();
+        await using var host = await BffTestHost.StartAsync(
+            factory,
+            coordination,
+            options,
+            CancellationToken.None
+        );
+
+        var unlimited = FindUnlimitedEndpoints(host.Services);
 
         Assert.Empty(unlimited);
     }

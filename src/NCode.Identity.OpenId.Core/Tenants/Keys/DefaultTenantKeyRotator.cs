@@ -188,14 +188,8 @@ internal sealed class DefaultTenantKeyRotator(
             // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is
             // rethrown, a lost race included, so the route group's StoreConcurrencyEndpointFilter answers it with its
             // 412.
-            var generated = new List<PersistedSecret>();
-            foreach (var candidate in result.Secrets)
-            {
-                if (FindSecret(held, candidate.SecretId) is null)
-                    generated.Add(candidate);
-            }
-
-            await RemoteSecretDestroyer.DestroyAsync(generated);
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 
             throw;
         }

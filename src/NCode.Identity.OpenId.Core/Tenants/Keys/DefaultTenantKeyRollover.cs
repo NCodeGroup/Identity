@@ -218,6 +218,7 @@ internal sealed class DefaultTenantKeyRollover(
         // nothing, or only remote keys, never touches the master key ring.
         ISecretProtector? protector = null;
         var generatedRemoteSecrets = new List<PersistedSecret>();
+        var generatedSecrets = new List<PersistedSecret>();
         try
         {
             foreach (var generation in plan.Generations)
@@ -250,6 +251,7 @@ internal sealed class DefaultTenantKeyRollover(
                 }
 
                 await addSecretAsync(generated, cancellationToken);
+                generatedSecrets.Add(generated);
                 secrets[generated.SecretId] = generated;
                 var auditEvent = CreateAuditEvent(
                     tenantId,
@@ -279,6 +281,7 @@ internal sealed class DefaultTenantKeyRollover(
             Secrets = [.. secrets.Values],
             AuditEvents = auditEvents,
             RemovedSecrets = removedSecrets,
+            GeneratedSecrets = generatedSecrets,
         };
     }
 

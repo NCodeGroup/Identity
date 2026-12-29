@@ -533,6 +533,8 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             managedBy: managedBy
         );
 
+    private PersistedSecret[] HeldSecrets { get; set; } = [];
+
     private void SetupTenant(
         string keyCustody = TenantKeyCustody.Held,
         params PersistedSecret[] secrets
@@ -549,6 +551,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             Secrets = secrets,
         }.Build();
         tenant.KeyCustody = keyCustody;
+        HeldSecrets = secrets;
         MockTenantStore
             .Setup(x => x.GetOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(tenant)
@@ -595,7 +598,15 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
             .Verifiable();
     }
 
-    private void SetupApply(params PersistedSecret[] resulting) =>
+    private void SetupApply(params PersistedSecret[] resulting)
+    {
+        var generated = resulting
+            .Where(secret =>
+                !HeldSecrets.Any(held =>
+                    string.Equals(held.SecretId, secret.SecretId, StringComparison.Ordinal)
+                )
+            )
+            .ToArray();
         MockRollover
             .Setup(x =>
                 x.ApplyAsync(
@@ -612,9 +623,11 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
                     Secrets = resulting,
                     AuditEvents = [],
                     RemovedSecrets = [],
+                    GeneratedSecrets = generated,
                 }
             )
             .Verifiable();
+    }
 
     private void SetupDestroy(params PersistedSecret[] expected) =>
         MockRemoteSecretDestroyer

@@ -93,6 +93,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(SecretManagers.TenantKeyRollover, request.ManagedBy);
         var generated = Assert.Single(added);
         Assert.Equal([generated], result.Secrets);
+        Assert.Equal([generated], result.GeneratedSecrets);
 
         var auditEvent = Assert.Single(result.AuditEvents);
         Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
@@ -559,6 +560,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal([held], result.Secrets);
         Assert.Empty(result.AuditEvents);
         Assert.Empty(result.RemovedSecrets);
+        Assert.Empty(result.GeneratedSecrets);
     }
 
     [Fact]

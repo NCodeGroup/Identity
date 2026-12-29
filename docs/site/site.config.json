@@ -8,8 +8,23 @@
   "repository": { "url": "https://github.com/NCodeGroup/Identity", "branch": "main" },
   "site": { "url": "https://identity.ncode.io" },
   "sidebar": [
-    { "label": "Start", "items": [{ "slug": "index", "label": "Overview" }, "start/quick-start", "start/what-it-is-and-is-not"] }
+    { "label": "Start", "items": [{ "slug": "index", "label": "Overview" }, "start/quick-start", "start/what-it-is-and-is-not"] },
+    { "label": "Guides", "items": [{ "autogenerate": { "directory": "guides" } }] },
+    { "label": "Concepts", "items": [{ "autogenerate": { "directory": "concepts" } }] },
+    { "label": "Deploy", "items": [{ "autogenerate": { "directory": "deploy" } }] },
+    { "label": "Packages", "items": [{ "autogenerate": { "directory": "packages" } }] },
+    {
+      "label": "Reference",
+      "items": [
+        "reference/configuration",
+        "reference/management-api",
+        "reference/metrics",
+        "reference/audit-records",
+        { "label": "API map", "items": [{ "autogenerate": { "directory": "reference/api-map" } }] }
+      ]
+    }
   ],
+  "requiredHeadings": [{ "pages": ["guides/*"], "headings": ["## Pitfalls"] }],
   "social": [
     { "label": "GitHub", "href": "https://github.com/NCodeGroup/Identity" },
     { "label": "Releases", "href": "https://github.com/NCodeGroup/Identity/releases" }

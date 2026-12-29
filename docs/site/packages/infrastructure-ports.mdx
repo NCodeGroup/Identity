@@ -1,0 +1,72 @@
+---
+title: Infrastructure ports
+description: The packages for coordination, background jobs, events and outbound mail, each a port with a provider.
+sidebar:
+  label: Infrastructure ports
+  order: 13
+---
+
+The infrastructure ports are the seams where NCode Identity's packages reach what a deployment supplies: a coordination
+provider that keeps a cluster's nodes in step, a dispatcher that runs deferred work, a publisher that delivers events to
+their subscribers, and a transport that sends mail. Each port is a package of contracts beside a package that implements
+it, and a host replaces an implementation by registering its own.
+
+## Packages
+
+- [`NCode.Identity.Coordination`](https://www.nuget.org/packages/NCode.Identity.Coordination) is the NCode.Coordination
+  composition of NCode Identity's hosts: it binds every primitive to the provider that configuration names, requires the
+  guarantees each of NCode Identity's needs relies on, and holds one coordination session for the host's lifetime.
+- [`NCode.Identity.Coordination.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Coordination.Abstractions)
+  holds the coordination helpers the packages share: the key a feature records under, the digest of the values that
+  identify the record, and the claim of a periodic pass's window, so one node of a cluster runs each pass.
+- [`NCode.Identity.Dispatch`](https://www.nuget.org/packages/NCode.Identity.Dispatch) holds the dispatch services and
+  the built-in in-process job dispatcher, an in-memory queue drained by hosted workers that run several jobs at once and
+  retry a failed job with exponential back-off.
+- [`NCode.Identity.Dispatch.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Dispatch.Abstractions) holds
+  the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), the job (`IDispatchJob`) and its
+  handler, the dispatch context and options. A durable or distributed backend implements `IJobDispatcher`.
+- [`NCode.Identity.Events`](https://www.nuget.org/packages/NCode.Identity.Events) holds the event publisher: it delivers
+  each published event to its registered handlers, in their priority order, inline or on a background worker, and
+  isolates a failing handler from the publisher and the other handlers.
+- [`NCode.Identity.Events.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Events.Abstractions) holds the
+  contracts of events: the event (`IEvent`) and its publisher (`IEventPublisher`), handler priority and background
+  delivery, and the audit event model.
+- [`NCode.Identity.Mail`](https://www.nuget.org/packages/NCode.Identity.Mail) holds outbound mail: the sender queues
+  each message's model as a background job, and every delivery attempt composes the message through its registered
+  composer and hands it to the host's one mail transport. Until a transport is registered, the default refuses every
+  message.
+- [`NCode.Identity.Mail.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Mail.Abstractions) holds the
+  contracts of outbound mail: the sender (`IMailSender`), the composer (`IMailComposer`), the transport
+  (`IMailTransport`) and the message model.
+- [`NCode.Identity.Mail.AmazonSes`](https://www.nuget.org/packages/NCode.Identity.Mail.AmazonSes) is the opt-in Amazon
+  SES transport, which sends each message's MIME form through the Amazon Simple Email Service API.
+- [`NCode.Identity.Mail.Mime`](https://www.nuget.org/packages/NCode.Identity.Mail.Mime) holds the MIME form of outbound
+  mail: the `IMimeMessageFactory` that builds a MIME message from a mail message, and the base on which a MIME
+  transport, such as SMTP or Amazon SES, sends it.
+- [`NCode.Identity.Mail.Smtp`](https://www.nuget.org/packages/NCode.Identity.Mail.Smtp) is the opt-in SMTP transport,
+  which sends each message's MIME form to an SMTP server, over TLS as `SmtpMailTransportOptions` configures.
+
+## Which package a host references
+
+A host that uses NCode.Identity.Server gets the implementations through it. A host that composes the packages itself
+references the implementation of each port it uses, and a package that only publishes an event, sends mail or queues a
+job references the contracts alone.
+
+- *Coordination:* `services.AddIdentityCoordination(configuration, cluster)` from `NCode.Identity.Coordination`.
+  `Coordination:Provider` names the provider: `in-process`, the default, for one node; `resp`; `postgresql`; or a
+  provider the host registers itself.
+- *Background jobs:* `services.AddDispatchServices()` from `NCode.Identity.Dispatch` registers no dispatcher by itself;
+  `AddInProcessJobDispatcher()` on its builder registers the in-process dispatcher as a default, so a dispatcher a host
+  registered first, for a durable or distributed backend, stays.
+- *Events:* `services.AddEventServices()` from `NCode.Identity.Events` registers the default publisher and the built-in
+  subscribers; `AddBackgroundEventDelivery()` delivers the handlers that support it on a background worker.
+- *Mail:* `services.AddMailServices()` from `NCode.Identity.Mail` registers the sender and a transport that refuses
+  every message. The job dispatcher delivers the queued messages, so a host also registers `AddDispatchServices()` and a
+  dispatcher. `AddSmtpMailTransport(configuration)` or `AddAmazonSesMailTransport(configuration)` registers a transport
+  when its `Mail:Smtp` or `Mail:AmazonSes` section exists, and throws when another transport is already registered.
+
+## Read more
+
+- [Extensibility](/concepts/extensibility/), the seams a host replaces.
+- [Configuration](/deploy/configuration/), where a deployment sets the coordination provider and the mail transport.
+- [Hardening](/deploy/hardening/), what a deployment checks before it serves traffic.

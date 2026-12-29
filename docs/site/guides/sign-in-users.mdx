@@ -1,0 +1,94 @@
+---
+title: 'Sign users in and ask their consent'
+description: 'Turn on the sign-in and consent surface so the authorization endpoint can send a user to sign in and decide which scopes a client gets.'
+sidebar:
+  label: 'Sign in and consent'
+  order: 1
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A client sends a user to the provider's authorization endpoint, and the provider has to sign the user in and ask for
+their consent. The host turns that on with the opt-in sign-in and consent surface, which is never wired by default
+([ADR-1062](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)).
+
+## How sign-in works
+
+The surface is the package pair `NCode.Identity.OpenId.Authentication.Interactive` and its `.Abstractions`. It serves
+the `apps/auth` single-page bundle and the `/account/*` endpoints beneath each tenant's route, with a cookie scheme and
+antiforgery. The authorization endpoint challenges into the login page, the login form verifies the credential, signs
+the user in and redirects to a validated local return address.
+
+The credential backend sits behind one seam, `IInteractiveCredentialVerifier`. The local-account capability implements
+it: `AddLocalAccountInteractiveAuthentication` registers a verifier that checks a username and password against local
+accounts. A host that signs users in some other way registers its own verifier.
+
+## Compose the surface
+
+The sample composes the provider with the local-account store, the password grant, the interactive surface and the
+local-account verifier, the way `hosts/NCode.Identity.OpenId.Host/Program.cs` does.
+
+```cs snippet=SignInUsersCompose
+```
+
+Each call extends the `IServiceBuilder<OpenIdAuthenticationLibrary>` that the provider's builder returns, and the two
+local-account calls take the store the persistence package returns, so neither compiles without a store. The host orders
+`UseAntiforgery()` after `UseAuthentication()` and `UseAuthorization()`, and maps the surface's endpoint groups with
+`MapEndpointGroups()`.
+
+## Configure it
+
+`AddInteractiveAuthentication` binds the `InteractiveAuthentication` configuration section strictly and validates it on
+start. Its one option, `BundleRootPath`, names the directory of the built `apps/auth` bundle, absolute or relative to
+the host's content root. When it is unset, or the bundle is not built, the pages return guidance to build the bundle,
+and the credential endpoints still work.
+
+The cookie scheme is `IdentityConstants.ApplicationScheme`; its login path is `/account/login` and its logout path is
+`/account/logout`. `AddInteractiveLocale` adds or rewords a locale of the pages.
+
+Every route of the surface but the bundle's files is rate limited in the scope of the tenant: the tenant's
+`rate_limit_address_per_minute` and `rate_limit_tenant_per_minute` settings cap the surface's requests and the protocol
+endpoints' together. A refused request is answered `429 Too Many Requests` with `Retry-After`.
+
+Email codes verify an address, reset a password and complete a second-factor sign-in: see
+[Email codes](/concepts/email-codes/)
+([ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
+
+## Consent
+
+Consent is a durable record of the scopes a subject decided and the scopes they granted
+([ADR-1081](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).
+The authorization endpoint checks it when the client's `require_consent` setting is on or the request carries
+`prompt=consent`; `require_consent` defaults to `false`. It prompts only when the request introduces a scope the subject
+has not decided, and otherwise issues the requested scopes narrowed to the granted subset, so the code and the tokens
+carry only consented scopes.
+
+The consent page shows the client's name and each scope's description, with a checkbox per scope. Allow records the
+decision and resumes the request; deny answers the client with `access_denied`. Under `prompt=none` a needed prompt is
+answered `consent_required`. A subject reviews and revokes what they granted on the `/account/applications` page.
+
+## Pitfalls
+
+<Pitfalls>
+
+- **A client without a matching redirect URI**
+  - *You write* an interactive client whose registered redirect URI differs from the one it sends in any character, such
+    as a trailing slash or the case of the host.
+  - *What happens:* the provider matches the string exactly, refuses the request with `unauthorized_client` and does not
+    redirect, so the user never reaches the sign-in page
+    ([ADR-1203](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)).
+  - *Write instead:* register the redirect URI exactly as the client sends it.
+- **A host that composes the provider but not the surface**
+  - *You write* a host that calls `AddIdentityServer` and the authentication library without
+    `AddInteractiveAuthentication`.
+  - *What happens:* the surface is never wired by default, so the authorization endpoint has nowhere to send the user
+    ([ADR-1062](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md)).
+  - *Write instead:* compose the surface and a credential verifier, as the sample above does.
+- **Expecting a consent prompt for a scope the subject already decided**
+  - *You write* a client that requests a scope the subject allowed or denied before, and expect the page every time.
+  - *What happens:* the endpoint prompts only for an undecided scope, so the subject sees no page and receives the
+    granted subset
+    ([ADR-1081](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).
+  - *Write instead:* send `prompt=consent` on the request to force a fresh decision.
+
+</Pitfalls>

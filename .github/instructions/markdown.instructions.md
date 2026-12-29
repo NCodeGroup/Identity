@@ -1,6 +1,6 @@
 ---
-description: "NCode.Identity Markdown conventions — how the prose of the repository's Markdown files fills its lines."
-applyTo: "**/*.md"
+description: "NCode.Identity Markdown conventions — how the prose of the repository's Markdown files and the documentation site's pages fills its lines."
+applyTo: "**/*.md,docs/site/**/*.mdx"
 ---
 
 # Markdown
@@ -11,8 +11,9 @@ applyTo: "**/*.md"
   together with any punctuation joined to them, so a link longer than the room a line has sits alone on its line. A
   heading, a table row, a fenced or indented code block, an HTML line, a link reference definition, a callout's
   `[!NOTE]` line, the front matter, a hard break (two trailing spaces) and a metadata line of a decision record's
-  header, such as `- **Status:** Accepted`, which `build/adr-index.ps1` reads whole, keep their lines; outside them,
-  only a line that holds such a link alone runs past 120 columns. The `doc comment fill` stage of
+  header, such as `- **Status:** Accepted`, which `build/adr-index.ps1` reads whole, and an `import` or `export` line of
+  a page of the documentation site, an `.mdx` file under `docs/site/`, which MDX reads as JavaScript, keep their lines;
+  outside them, only a line that holds such a link alone runs past 120 columns. The `doc comment fill` stage of
   [`build/dod.ps1`](../../build/dod.ps1) runs [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1) over the
   whole tree, which fails a paragraph when a line runs past 120 columns or leaves room for the next line's first word;
   `-Fix` reflows the paragraphs it reports. See

@@ -23,8 +23,8 @@ to `AwsKmsRemoteKeyProviderOptions`. The identity server's `AddConfiguration` re
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [Remote keys](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/remote-keys.md)
-- [Encryption at rest](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/encryption-at-rest.md)
+- [Remote keys](https://identity.ncode.io/concepts/remote-keys/)
+- [Secrets and the key hierarchy](https://identity.ncode.io/concepts/secrets-and-keys/)
 - [ADR-1260](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md):
   a key wrapper is one open contract, and each key management service has a key-wrapper package.
 - [ADR-1542](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1542-each-key-management-service-has-a-key-wrapper-package-in-ncode-identity-that-uses-its-ncode-secrets-providers-client-and-applies-key-residency-to-both.md):

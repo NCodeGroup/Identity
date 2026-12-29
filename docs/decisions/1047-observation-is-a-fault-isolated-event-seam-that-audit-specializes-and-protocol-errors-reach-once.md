@@ -101,7 +101,8 @@ beside the `openid.error` audit event; the two are complementary, not a duplicat
 
 ### A governed catalog
 
-Events form a governed catalog in `docs/audit-records.md`. Tests assert with a recording handler.
+Events form a governed catalog in the documentation site's
+[audit records reference](https://identity.ncode.io/reference/audit-records/). Tests assert with a recording handler.
 
 ## Options considered
 
@@ -141,7 +142,7 @@ Events form a governed catalog in `docs/audit-records.md`. Tests assert with a r
 ## References
 
 - `src/NCode.Identity.Events.Abstractions`, `src/NCode.Identity.Events`, `OpenIdExceptionEndpointFilter`
-- `docs/audit-records.md`
+- [Audit records](https://identity.ncode.io/reference/audit-records/), the governed catalog of events
 - [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md),
   [ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md),
   [ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md)

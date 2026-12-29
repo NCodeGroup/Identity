@@ -1,0 +1,142 @@
+---
+title: 'The charts'
+description: 'The host chart and the directory chart: what each deploys, how it routes, and where its database and coordination connections come from.'
+sidebar:
+  label: 'Charts'
+  order: 2
+---
+
+An operator installs a release with one of two Helm charts, each published at the release's version
+([ADR-1505](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)).
+This page says what each chart deploys, how it routes to the pods, and where it reads the database and the coordination
+provider. Each chart takes no secret value: it references Secrets that you create in the release's namespace. Each
+requires Kubernetes 1.30 or later, because the pods drain with the kubelet's `sleep` action. The images the charts run
+are on [The images](/deploy/images/); a first install ends on
+[The first use of a deployed instance](/deploy/first-use/).
+
+The charts are OCI artifacts, `oci://ghcr.io/ncodegroup/charts/ncode-identity-host` and
+`oci://ghcr.io/ncodegroup/charts/ncode-identity-directory`. A chart pins its image tags to its own `appVersion`, so
+following the chart follows the images.
+
+## The host chart
+
+`charts/ncode-identity-host` deploys `NCode.Identity.OpenId.Host`, the OpenID Connect and OAuth 2.0 server, as a
+non-root deployment that meets the restricted Pod Security Standard. The pods serve HTTPS only, probe `/health/live` and
+`/health/ready` over HTTPS, and drain before they stop
+([ADR-1458](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md)).
+One release is one cell, named and placed by `cell.name` and `cell.region`.
+
+Setting `managementConsole.enabled` also deploys the management console host, with its own Deployment, Service and
+route, on the host name `managementConsole.host`. The console runs its own image, which shares the chart's `appVersion`,
+and each of its BFF key rings comes from a Secret that you name under `managementConsole.keyRings`.
+
+A migration Job runs before each install and upgrade, which [Migrations](/deploy/migrations/) describes.
+
+The chart refuses, when it renders and before anything is applied, a release that the host or the console would refuse
+at start: an empty `allowedHosts` or one that contains `*`, a missing database Secret, a route with no CA ConfigMap, and
+more than one replica on the `in-process` coordination provider are some of them.
+
+## The directory chart
+
+`charts/ncode-identity-directory` deploys `NCode.Identity.OpenId.GlobalDirectory.Host`, the global directory of a
+platform of cells. It is a release of its own, with a database of its own that no cell shares, and a cell reaches it as
+a client. The chart runs the directory image as a non-root deployment of `replicaCount` replicas that serves HTTPS only
+and lets a node drain evict one replica at a time.
+
+The directory pins the platform's trust anchor, the control-plane cell, and accepts that cell as the only writer of the
+platform and the teams. The `controlPlane` values name it: `cell`, `region`, `kind`, `tenantId`, `issuer` and
+`clientJwks`, the public key set of the control-plane cell's directory client. The host image's `directory-client-jwks`
+command prints that key set. The directory answers `503` until it has initialized the anchor's record and placement.
+
+On the `in-process` coordination provider the chart runs one replica with the `Recreate` strategy, so an update replaces
+the pod with downtime. On `resp` or `postgresql` it runs `replicaCount` replicas and rolls an update out one new replica
+before an old one stops. A PodDisruptionBudget lets a voluntary disruption evict at most
+`podDisruptionBudget.maxUnavailable` pods at a time, one by default.
+
+A platform of more than one cell installs the directory, then the control-plane cell, then each workload cell, as
+[The first use of a deployed instance](/deploy/first-use/) describes.
+
+## Routing
+
+The pods serve HTTPS only, so whatever routes to them speaks HTTPS to the Service and verifies the pods' certificate.
+The chart routes in one of three modes, for the server, the console and the directory alike, and no mode gives a router
+the pods' private key
+([ADR-1507](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md)):
+
+- *Gateway API.* `httpRoute.enabled` renders an `HTTPRoute` attached to your Gateway through `httpRoute.parentRefs`, and
+  a `BackendTLSPolicy` that targets the Service's `https` port and verifies the pods against a CA ConfigMap, which holds
+  only `ca.crt` and which `backendTls.caConfigMap` names, under the host name `<service>.<namespace>.svc`. The mode
+  needs the Gateway API v1.4 or later CRDs. The directory's route takes `allowedHosts` as its hostnames, and the
+  console's takes `managementConsole.host`.
+- *Traefik Ingress.* `ingress.controller: traefik` renders the Ingress and a `ServersTransport` that names the ingress
+  controller's Secret, `<release>-ingress`, as the CA to verify the pods against.
+- *Another Ingress.* `ingress.controller: other` renders the Ingress alone. You configure the controller to speak HTTPS
+  to the Service's `https` port and to verify the pods against the CA.
+
+An enabled Ingress with an empty `ingress.controller` is a rendering error. A Traefik release from the chart's own
+tests:
+
+```yaml file=charts/ncode-identity-host/ci/high-availability-values.yaml from="ingress:" to="pathType: Prefix"
+```
+
+By default the chart creates a cert-manager `Certificate` for each component, from a private CA that it also creates.
+`backendTls.certManager.issuerRef` names an Issuer or ClusterIssuer of your own instead, and `backendTls.existingSecret`
+names a `kubernetes.io/tls` Secret of your own that also holds `ca.crt`. With `backendTls.clientCertificate.required`
+the pods refuse a request whose connection carries no client certificate, except the probes, and the ingress controller
+presents the one in its Secret.
+
+## The database
+
+The host's database takes two credentials. `database` is the runtime role's connection, which the pods read, and
+`migrations.database` is the schema owner's connection, which only the migration Job reads. `migrations.database` never
+falls back to `database`. `database.runtimeRole` names the runtime role, which the Job grants access to the tables. The
+runtime role must not own the tables, be a superuser or have `BYPASSRLS`: the host refuses to start when it does. The
+directory chart takes the same two values for the directory's database.
+
+Each connection takes one of two forms, and never both
+([ADR-1509](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1509-the-host-chart-passes-a-postgres-operators-secret-as-the-connections-parts-and-the-host-assembles-the-npgsql-connection.md)):
+
+- `existingSecret` names a Secret that holds the finished Npgsql connection string under `connectionStringKey`
+  (`connection-string` by default). The pods receive it as `ConnectionStrings__openiddb`.
+- `parts.existingSecret` names the Secret that a Postgres operator writes, with the key of each part under `hostKey`,
+  `portKey`, `databaseKey`, `usernameKey` and `passwordKey`. Their defaults are the keys of a CloudNativePG
+  `<cluster>-app` Secret. The pods receive each part from a `secretKeyRef` as an `OpenIdDatabase__*` environment
+  variable, and the host assembles the connection from them, so a password that holds `;`, `'` or `"` works.
+
+A release whose connections are both a CloudNativePG cluster's Secrets:
+
+```yaml file=charts/ncode-identity-host/ci/database-parts-values.yaml from="allowedHosts:" to="existingSecret: identity-db-schema"
+```
+
+A Secret is read when a pod starts, so a rotated password reaches the pods at their next restart.
+
+## Valkey and coordination
+
+Each host keeps the state that every replica sees, such as single-use records, counters and claims, with the
+coordination provider that `coordination.provider` names. Each chart passes the provider to the pods as
+`Coordination__Provider` and a networked provider's connection from a Secret
+([ADR-1510](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)):
+
+- `in-process`, the default, keeps the state in the pod, so the release runs one replica and connects to nothing.
+- `resp`, a Valkey server, and `postgresql`, a PostgreSQL database, share the state between replicas. Both refuse a
+  connection without TLS to a server that isn't local, and `postgresql` creates its schema at start, so its role needs
+  the right to create one.
+
+A networked provider's connection comes from a Secret in one of two forms, as the database's does:
+`coordination.existingSecret` holds the connection string under `coordination.connectionStringKey`, which the pods
+receive as `ConnectionStrings__coordination`, or `coordination.parts.existingSecret` names an operator's Secret and each
+part whose key is set reaches the pods as a `CoordinationConnection__*` entry. `postgresql` needs `databaseKey`,
+`usernameKey` and `passwordKey`, and `resp` takes no `databaseKey`. `coordination.parts.caCertificates` names the
+authorities that sign the server's certificate when the pods don't trust them already, in a Secret (`existingSecret`) or
+a ConfigMap (`existingConfigMap`) that holds a PEM bundle under `key` (`ca.crt` by default). The pods mount the bundle
+at `/etc/ncode-identity/coordination-ca`, and the host verifies the server against those authorities alone.
+
+A release of three replicas that keeps its coordination in Valkey:
+
+```yaml file=charts/ncode-identity-host/ci/high-availability-values.yaml from="coordination:" to="existingSecret: identity-coordination"
+```
+
+The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
+or name one it doesn't take, a Secret for `in-process`, and more than one replica on `in-process`. The console's
+`managementConsole.coordination` takes the same values for the console's own provider and never falls back to the
+server's.

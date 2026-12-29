@@ -6,8 +6,8 @@ requirements.
 ## Components
 
 The packages, hosts, analyzers and web apps, and the folder each lives in, are listed in
-[AGENTS.md](../AGENTS.md#layout). [capabilities/](capabilities/README.md) describes each capability's architecture, with
-the decisions and code behind it.
+[AGENTS.md](../AGENTS.md#layout). [Capabilities](https://identity.ncode.io/concepts/capabilities/) describes each
+capability's architecture, with the decisions and code behind it.
 
 ```mermaid
 flowchart LR

@@ -1,0 +1,72 @@
+---
+title: Backend for frontend
+description: The packages of the backend for frontend, which keeps every token on the server and gives the browser an opaque cookie.
+sidebar:
+  label: Backend for frontend
+  order: 9
+---
+
+The backend for frontend (BFF) makes an ASP.NET Core app the confidential OpenID Connect client of its browser
+frontends, so the browser holds only an opaque `__Host-` cookie over an encrypted server-side session that every replica
+sees, and never a token. It serves several frontends, each a `Bff:Frontends:<name>` entry that a registered rule selects
+per request, and it forwards remote APIs with the right token through YARP.
+
+## Packages
+
+- [`NCode.Identity.Bff`](https://www.nuget.org/packages/NCode.Identity.Bff): the BFF library. It maps each frontend's
+  login, callback, user, logout and backchannel-logout endpoints, applies anti-forgery and Fetch Metadata checks, and
+  forwards remote APIs.
+- [`NCode.Identity.Bff.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Bff.Abstractions): the contracts of
+  the BFF, the session record, metadata, store (`IBffSessionStore`) and validators, the connection session of a circuit
+  or hub, the token requirements, requests and accessor (`IBffTokenAccessor`), the login gate (`IBffLoginGate`), the
+  endpoint attributes (`BffApiAttribute`, `BffPageAttribute`), the audit events and problem types, and the `BffLibrary`
+  marker.
+- [`NCode.Identity.Bff.Blazor`](https://www.nuget.org/packages/NCode.Identity.Bff.Blazor): the opt-in Blazor server
+  library, an `AuthenticationStateProvider` that revalidates a circuit's connection session and persists the user
+  document for a WebAssembly client, and a circuit handler that lets a circuit's access token handlers obtain tokens
+  without an `HttpContext`.
+- [`NCode.Identity.Bff.Blazor.Client`](https://www.nuget.org/packages/NCode.Identity.Bff.Blazor.Client): the opt-in
+  Blazor WebAssembly client, an `AuthenticationStateProvider` seeded from the user document the server persisted, or
+  from a probe of the BFF's user endpoint, that follows the session. A WebAssembly client never receives a token.
+- [`NCode.Identity.Bff.Protocol.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Bff.Protocol.Abstractions):
+  the names the BFF and its Blazor WebAssembly client share, the BFF's endpoint paths, its defaults, its claim types and
+  the names of the user document. It depends on nothing, so the browser-side client takes no server dependency.
+- [`NCode.Identity.Bff.Server`](https://www.nuget.org/packages/NCode.Identity.Bff.Server): the turnkey composition root,
+  one call that composes events, secrets, JOSE, JWT, the OpenID protocol client and the BFF, configured from the host's
+  configuration, and loads the key rings the configuration names when the host starts.
+- [`NCode.Identity.ManagementConsole`](https://www.nuget.org/packages/NCode.Identity.ManagementConsole): the composition
+  of the management console host, the confidential-client BFF that serves only the console, with a forwarder to the
+  management API and one per configured cell, the console's bootstrap document and the console's bundle.
+
+## Which package a host references
+
+A host that wants the whole BFF from its configuration references `NCode.Identity.Bff.Server` and calls
+`services.AddIdentityBff(configuration)`, which composes the BFF from the `Bff` section, its key rings from the
+`KeyRings` section and the local development relaxations from the `LocalDevelopment` section. The host's `AllowedHosts`
+must list the deployment's host names, unless `LocalDevelopment:Enabled` is true. The host still provides the key rings
+its configuration names and NCode.Coordination through `AddIdentityCoordination(configuration, cluster)`, with a
+networked provider when it runs several replicas.
+
+A host that composes the pieces itself references `NCode.Identity.Bff` and calls `builder.AddBffLibrary(events)` on the
+`IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()` returns, then
+`AddBffConfiguration(configuration)` to bind the `Bff` section. `app.UseBff()` adds the middleware after CORS and before
+`UseAuthentication()` and `UseAuthorization()`, `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and
+`AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark the host's own endpoints. The host refuses to start when an endpoint's
+BFF metadata is incomplete.
+
+A Blazor server host adds `NCode.Identity.Bff.Blazor` and calls `builder.AddBffBlazorLibrary()`; a WebAssembly project
+references `NCode.Identity.Bff.Blazor.Client` and calls `services.AddBffBlazorClient()`. The management console host
+references `NCode.Identity.ManagementConsole` and calls `services.AddManagementConsole(configuration)`, with the `mgmt`
+frontend defined in the `Bff` section. `NCode.Identity.Bff.Abstractions` and `NCode.Identity.Bff.Protocol.Abstractions`
+register nothing: a host's own code reads a session or a token through the first, and the WebAssembly client and the
+server share the names of the second.
+
+## Read more
+
+- [Put a backend for frontend in front of a browser app](/guides/backend-for-frontend/): the guide to configuring and
+  using the BFF.
+- [OpenID protocol client](/packages/protocol-client/): the library the BFF builds on.
+- [ADR-1290](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md):
+  the BFF keeps each session as an encrypted server-side record under a cookie handle.
+- [ADR-1442](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md):
+  a BFF serves the frontends its configuration lists, each selected per request by an open rule.

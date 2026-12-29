@@ -168,9 +168,9 @@ sets the OTLP variable.
 ### 9. Every instrument is tested and catalogued
 
 Each instrument has a unit test that reads it through `MetricCollector<T>` and asserts its name, unit and attributes.
-[`docs/metrics.md`](../metrics.md) catalogs every meter, instrument, span, unit and attribute with its allowed values,
-so dashboards and alerts are built against a reviewed contract, and adding or changing an instrument, span or attribute
-is a deliberate change that updates the catalog.
+[Metrics](https://identity.ncode.io/reference/metrics/) catalogs every meter, instrument, span, unit and attribute with
+its allowed values, so dashboards and alerts are built against a reviewed contract, and adding or changing an
+instrument, span or attribute is a deliberate change that updates the catalog.
 
 ## Options considered
 
@@ -194,7 +194,7 @@ is a deliberate change that updates the catalog.
   of the token endpoint's duration.
 - A slow BFF request shows its refresh, its waits and its store operations as child spans, with the result of each.
 - A package that adds a span adds its histogram, or names the one it mirrors, and lists both in
-  [`docs/metrics.md`](../metrics.md).
+  [Metrics](https://identity.ncode.io/reference/metrics/).
 - Smell: a tenant, client, subject or address on a metric, or a counter that repeats an event's count.
 
 ## References

@@ -77,36 +77,36 @@ Until the first stable release, the [Unreleased] section describes the product a
   root administrator (`DisplayName`, `UserName`, optional `Email`, `Password`) through `POST /setup/api/root`. The done
   page lists the instance's addresses as links with copy buttons (the management console, the issuer, the discovery
   document, the management API and the API reference when it is served, all computed from the control-plane tenant's
-  issuer), shows the root user and the tenant, and lists the remaining configuration with a link to
-  `docs/first-deployed-instance.md`, naming the setup token Secret only when the token was configured. The root
-  administrator is a local account in the control-plane tenant holding `GlobalAdmin` at the platform node; the account,
-  its identity, that role assignment and the initialized mark of the `InstanceSetup` row are saved together, so one
-  setup creates one root. Setup marks the `InstanceSetup` row that a replica generating its setup token also writes: it
-  adds the row in a save of its own when no writer has, updates it under its concurrency token, runs again, up to five
-  attempts, when a replica stored its token in between, and answers that the instance is already set up when another
-  setup initialized it. `NCode.Identity.OpenId.Setup.Abstractions` holds `SetupOptions` (the `Setup` section: `Token`,
-  at least 32 characters or unset to have the host generate one; `GeneratedTokenLifetime`, 1 hour by default and between
-  1 minute and 24 hours; `BundleRootPath`, `/app/setup` in the host image; and `Root` with `UserName`, `DisplayName`
-  (the username when unset), `Email` and `Password`, where `UserName` and `Password` are set both or neither), the wire
-  contracts, whose unknown members round-trip, `IInstanceSetupService` and `ISetupTokenService`;
-  `NCode.Identity.OpenId.Setup` implements them over the abstractions and registers through `AddInstanceSetup` on the
-  management library builder. The root password is at least 15 characters and satisfies the control-plane tenant's
-  password policy. Setup can also register the management console's confidential client, which authenticates with
-  `private_key_jwt`: the wizard's optional console step and the `Setup:ManagementConsole` section (`ClientId`,
-  `mgmt-console` by default; `BaseUrl`, the console's `https` origin; `Jwks`) give it a requested stable `client_id` and
-  its public JWK Set, which setup imports by value and never fetches, and the client is saved with the root
-  administrator. The `Setup:Wizard:ManagementConsole` section (`BaseUrl`, an `https` origin without a path; `ClientId`,
-  `mgmt-console` by default) only hints the console and registers nothing: `POST /setup/api/token` answers a valid token
-  with that hint, so the console step opens with registration checked, the client ID and console URL filled and the
-  console's public JWK Set fetched by the browser from `<console>/bff/jwks`, and a hint from the deployment wins over
-  the fragment's `consoleUrl` and `consoleClientId`. The set passes through the wizard's public-key check, which refuses
-  private members, and a "Fetch from the console" button repeats the fetch; a fetch that fails (the console is
-  unreachable or the browser refuses its origin, the console answers an HTTP status, or the set is invalid) says why and
-  leaves the field for pasting. The host chart passes the hint as `Setup__Wizard__ManagementConsole__BaseUrl` and
-  `Setup__Wizard__ManagementConsole__ClientId` when `managementConsole.enabled` is true, and then refuses to render with
-  an empty `setup.managementConsole.clientId` ([#777](https://github.com/NCodeGroup/Identity/issues/777),
-  [#829](https://github.com/NCodeGroup/Identity/issues/829), [#830](https://github.com/NCodeGroup/Identity/issues/830),
-  [#937](https://github.com/NCodeGroup/Identity/issues/937),
+  issuer), shows the root user and the tenant, and lists the remaining configuration with a link to the documentation
+  site's [first use of a deployed instance](https://identity.ncode.io/deploy/first-use/), naming the setup token Secret
+  only when the token was configured. The root administrator is a local account in the control-plane tenant holding
+  `GlobalAdmin` at the platform node; the account, its identity, that role assignment and the initialized mark of the
+  `InstanceSetup` row are saved together, so one setup creates one root. Setup marks the `InstanceSetup` row that a
+  replica generating its setup token also writes: it adds the row in a save of its own when no writer has, updates it
+  under its concurrency token, runs again, up to five attempts, when a replica stored its token in between, and answers
+  that the instance is already set up when another setup initialized it. `NCode.Identity.OpenId.Setup.Abstractions`
+  holds `SetupOptions` (the `Setup` section: `Token`, at least 32 characters or unset to have the host generate one;
+  `GeneratedTokenLifetime`, 1 hour by default and between 1 minute and 24 hours; `BundleRootPath`, `/app/setup` in the
+  host image; and `Root` with `UserName`, `DisplayName` (the username when unset), `Email` and `Password`, where
+  `UserName` and `Password` are set both or neither), the wire contracts, whose unknown members round-trip,
+  `IInstanceSetupService` and `ISetupTokenService`; `NCode.Identity.OpenId.Setup` implements them over the abstractions
+  and registers through `AddInstanceSetup` on the management library builder. The root password is at least 15
+  characters and satisfies the control-plane tenant's password policy. Setup can also register the management console's
+  confidential client, which authenticates with `private_key_jwt`: the wizard's optional console step and the
+  `Setup:ManagementConsole` section (`ClientId`, `mgmt-console` by default; `BaseUrl`, the console's `https` origin;
+  `Jwks`) give it a requested stable `client_id` and its public JWK Set, which setup imports by value and never fetches,
+  and the client is saved with the root administrator. The `Setup:Wizard:ManagementConsole` section (`BaseUrl`, an
+  `https` origin without a path; `ClientId`, `mgmt-console` by default) only hints the console and registers nothing:
+  `POST /setup/api/token` answers a valid token with that hint, so the console step opens with registration checked, the
+  client ID and console URL filled and the console's public JWK Set fetched by the browser from `<console>/bff/jwks`,
+  and a hint from the deployment wins over the fragment's `consoleUrl` and `consoleClientId`. The set passes through the
+  wizard's public-key check, which refuses private members, and a "Fetch from the console" button repeats the fetch; a
+  fetch that fails (the console is unreachable or the browser refuses its origin, the console answers an HTTP status, or
+  the set is invalid) says why and leaves the field for pasting. The host chart passes the hint as
+  `Setup__Wizard__ManagementConsole__BaseUrl` and `Setup__Wizard__ManagementConsole__ClientId` when
+  `managementConsole.enabled` is true, and then refuses to render with an empty `setup.managementConsole.clientId`
+  ([#777](https://github.com/NCodeGroup/Identity/issues/777), [#829](https://github.com/NCodeGroup/Identity/issues/829),
+  [#830](https://github.com/NCodeGroup/Identity/issues/830), [#937](https://github.com/NCodeGroup/Identity/issues/937),
   [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 - **The host's `setup` command creates the root administrator without a browser.**
@@ -956,9 +956,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#944](https://github.com/NCodeGroup/Identity/issues/944),
   [ADR-1412](docs/decisions/1412-a-settings-change-reaches-every-replica-at-once-and-is-reconciled-per-team-against-what-changed.md),
   [ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md),
-  [docs/capabilities/key-rollover.md](docs/capabilities/key-rollover.md),
-  [docs/audit-records.md](docs/audit-records.md), [#166](https://github.com/NCodeGroup/Identity/issues/166),
-  [#864](https://github.com/NCodeGroup/Identity/issues/864)).
+  [Key rollover](https://identity.ncode.io/concepts/key-rollover/),
+  [Audit records](https://identity.ncode.io/reference/audit-records/),
+  [#166](https://github.com/NCodeGroup/Identity/issues/166), [#864](https://github.com/NCodeGroup/Identity/issues/864)).
 
 - **A tenant's signing and encryption keys can stay inside a key management service, which signs every token and unwraps
   every content key sent to the tenant.** The tenant setting `tenant_key_provider` names a registered remote key
@@ -3184,7 +3184,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   EventId 14005 and a state of `audit.*` key/value pairs, and the audit span event carries the same `audit.*` tags. A
   refresh-token replay logs at Critical
   ([ADR-1283](docs/decisions/1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md), [audit
-  records](docs/audit-records.md)).
+  records](https://identity.ncode.io/reference/audit-records/)).
 
 - **UserInfo access is audited on opt-in, as a trail of the personal data each client reads.** With
   `audit_userinfo_access` on (off by default; it applies to tenants and clients, merges with `Or` so a client cannot
@@ -3195,7 +3195,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   turns the setting on, as `denied` with the error code `invalid_token` and no claims.
   `IAuditEventRecorder.RecordUserInfoAccessedAsync` and `RecordUserInfoAccessDeniedAsync` publish the two outcomes
   ([ADR-1401](docs/decisions/1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md),
-  [#21](https://github.com/NCodeGroup/Identity/issues/21), [audit records](docs/audit-records.md)).
+  [#21](https://github.com/NCodeGroup/Identity/issues/21),
+  [audit records](https://identity.ncode.io/reference/audit-records/)).
 
 - **The server sends mail through a queued port and opt-in SMTP and Amazon SES transports.** `IMailSender` queues a
   serializable model through the job dispatcher and refuses a model that no registered `IMailComposer` handles; at each
@@ -3263,7 +3264,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the exporter is added to the metrics pipeline only, so logs and traces stay the
   host's choice. It is the only package that references the OpenTelemetry SDK, and the build fails any other shipping
   package whose references hold an OpenTelemetry package. Every meter comes from `IMeterFactory`. The catalog is
-  [`docs/metrics.md`](docs/metrics.md)
+  [Metrics](https://identity.ncode.io/reference/metrics/)
   ([ADR-1197](docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md),
   issue [#119](https://github.com/NCodeGroup/Identity/issues/119)).
 
@@ -3272,7 +3273,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   `total` scope) on the `NCode.Identity.OpenId.Authentication` meter, and the OpenID protocol client records
   `ncode.identity.openid_client.retries` and `ncode.identity.openid_client.timeouts` on its
   `NCode.Identity.OpenId.Client` meter (`OpenIdClientMetrics.MeterName`), so operators see how often a call to a
-  caller-supplied URL or an OpenID Provider is retried or times out; `docs/metrics.md` lists them
+  caller-supplied URL or an OpenID Provider is retried or times out; the documentation site's
+  [metrics reference](https://identity.ncode.io/reference/metrics/) lists them
   ([#519](https://github.com/NCodeGroup/Identity/issues/519)).
 
 - **The guarded client's options are its only time bound.** The one client that serves every fetch of, and delivery to,
@@ -4331,8 +4333,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#907](https://github.com/NCodeGroup/Identity/issues/907)).
 
 - **A customer exports its tenants' audit records through the management API.**
-  [`docs/audit-records.md`](docs/audit-records.md#exporting-a-tenants-records) gives the paged export over
-  `GET api/tenants/{tenantId}/audit-records`, and the hosted platform keeps records 90 days in each cell's audit store
+  [Audit records](https://identity.ncode.io/reference/audit-records/#exporting-a-tenants-records) gives the paged export
+  over `GET api/tenants/{tenantId}/audit-records`, and the hosted platform keeps records 90 days in each cell's audit
+  store
   ([ADR-1527](docs/decisions/1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md),
   [#910](https://github.com/NCodeGroup/Identity/issues/910)).
 

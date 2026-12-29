@@ -1235,7 +1235,8 @@ Reason names are open string constants, so a new reason never breaks a consumer.
   `System.Net.Http` client span and `http.client.request.duration` too.
 
 Tags are low-cardinality constants: operation, result, reason, and error type. They never carry subjects, handles,
-tokens, client ids, or paths. [`docs/metrics.md`](metrics.md) catalogs every instrument and span.
+tokens, client ids, or paths. [Metrics](https://identity.ncode.io/reference/metrics/) catalogs every instrument and
+span.
 
 **Logs** use source-generated `LoggerMessage`, and never write a token, handle, or cookie value.
 

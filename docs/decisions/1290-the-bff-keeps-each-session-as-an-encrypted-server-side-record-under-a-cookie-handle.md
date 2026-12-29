@@ -117,8 +117,8 @@ without the cookie.**
     ([ADR-1301](1301-the-protocol-client-reads-userinfo-as-json-or-a-registered-jwt-under-the-familys-claim-mapping.md)).
 12. **Audit.** One public record, `BffAuditEvent : AuditEvent, ISupportAuditDetails`, with event source `bff` and the
     names in `BffAuditEventNames`, records logins, session ends, refresh failures, back-channel logouts and CSRF
-    refusals ([audit records](../audit-records.md)). No token, handle, cookie value, state, code or secret is ever
-    logged or audited.
+    refusals ([audit records](https://identity.ncode.io/reference/audit-records/)). No token, handle, cookie value,
+    state, code or secret is ever logged or audited.
 
 ## Options considered
 

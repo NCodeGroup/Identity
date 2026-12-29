@@ -1,0 +1,92 @@
+---
+title: Tenants and cells
+description: How a platform divides into cells, teams and tenants, and how a request and its data stay in one tenant.
+sidebar:
+  label: Tenants and cells
+  order: 1
+---
+
+A deployment serves many tenants without their data bleeding across. This page explains the model behind that: the
+global directory and the cells it spans, the way a request finds its tenant, and the way the persistence layer keeps a
+tenant's data apart from every other tenant's.
+
+## The global directory and its cells
+
+A platform is a global directory over independent cells. A cell is one host with its database, its Valkey and its KMS
+keys, in one region. It is the unit of deployment and of residency: a cell's tenants share that one database and are
+separated by fail-closed scoping, and a tenant lives in exactly one cell, with its data in that cell's region. A team
+groups a customer's tenants and spans cells
+([ADR-1411](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
+
+A cell has a name, a region, a kind (`shared`, `dedicated` or `sovereign`), the cloud regions its keys may live in and a
+management URL, all bound from the `Cell` section. The tenants of a cell, their child resources and the cell's copy of
+its teams form one connected graph with ordinary foreign keys.
+
+The global directory reserves tenant and team identifiers platform-wide, retires them when their owners are deleted,
+places each tenant in one cell and records the cells. It also publishes the documents that every cell replicates: team
+documents, the platform document, the platform and team authority documents and the control-plane tenant's management
+keys. It holds identifiers, placements, cells and those documents, and nothing about a person. Creating a tenant
+reserves its identifier and, when it has one, its issuer, places the tenant in its cell and then inserts it, so a
+tenant's row never exists unplaced. Creation fails closed with `503` when the directory is unreachable.
+
+Serving a tenant's requests never calls the directory, because the cell's own tenant row is authoritative for serving.
+
+One cell runs on its own. The directory is three ports, for tenants, teams and cells. A local adapter over the cell's
+own retired-identifier tables is the default and needs no extra service, so a single deployment is a platform of one
+cell. A remote adapter, selected by `Directory:Url`, calls the directory service over HTTP with a token that the
+directory itself issues, and it fails closed. The directory is a release of its own, from its own chart and with its own
+database.
+
+## How a request finds its tenant
+
+`ITenantResolver` resolves a request to a tenant. It works over the pluggable `ITenantStrategy`, which is one of
+static-single, dynamic-by-host or dynamic-by-path, and over `TenantResolutionOptions`. The protocol runtime and the
+management API depend only on the abstraction, so they cannot disagree on the tenant of a request
+([ADR-1018](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)).
+
+One factory, `IOpenIdContextFactory`, materializes every `OpenIdContext`. It has one path for each situation
+([ADR-1036](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1036-one-factory-materializes-every-openid-context-for-a-request-an-addressed-tenant-or-a-job.md)):
+
+- *The request's tenant:* `CreateForRequestAsync` builds the context for the tenant the request resolved to, and
+  publishes it on the request.
+- *The control-plane tenant:* `CreateForControlPlaneAsync` builds the context for the control-plane tenant, which
+  authenticates the management API whatever tenant it addresses.
+- *An addressed tenant:* `CreateForTenantAsync` builds the context for an explicit tenant identifier. The caller owns it
+  and disposes it, and it is never published on the request.
+- *A background job:* `CreateForBackgroundAsync` builds the context for an explicit tenant identifier outside any
+  request. The caller owns it.
+
+The request path probes the tenant cache before the store. `ITenantResolver.TryGetTenantId` is a store-free probe that
+returns the tenant identifier when the strategy can know it from the request alone: static-single returns its configured
+tenant, dynamic-by-path returns the route value, and dynamic-by-host returns `false`, because mapping a host to a tenant
+needs the store. A cache hit serves the cached tenant; a miss, or a probe that declines, resolves the tenant from the
+store, which answers `404` for a missing or disabled tenant. A cached tenant lives at most
+`OpenIdTenantOptions.TenantCacheLifetime`, which is 15 minutes, and a committed change evicts it on every replica.
+
+## Data stays in its tenant
+
+Tenant-bound data access is scoped at the persistence layer, so a cross-tenant row is never materialized. The
+`IAmbientTenantAccessor` holds the tenant scope of the current flow, in one of three states:
+
+- *Unset:* no scope is open. `TenantId` is `null`, and the code sees no tenant-bound row.
+- *Tenant:* `BeginScope(tenantId)` opened a scope for one tenant.
+- *Unscoped:* `BeginUnscoped(reason)` opened an explicit cross-tenant scope. The reason is required and names why the
+  code reads across tenants.
+
+`OpenIdDbContext` applies a global query filter, by interface, to every tenant-bound entity. A row matches when the
+scope is unscoped or when its denormalized, indexed tenant identifier equals the ambient tenant. With a tenant scope
+open, no query returns a row of another tenant. With no scope open, the filter matches no tenant-bound row, so a query
+that forgot to choose a scope returns nothing instead of every tenant's rows.
+
+`BeginUnscoped(reason)` is the only way to read or write across tenants. The background services, the tenant resolver,
+the tenant provisioner and migrations open it, each with a reason, so a code path that needs another tenant's rows says
+so, and the reason is visible in review and at run time. Tenants, teams and the platform are not tenant-scoped, so they
+stay resolvable by identifier.
+
+The guides put the model to work: [Run tenants](/guides/run-tenants/) creates a tenant and explains where its issuer
+comes from, [Sign users in](/guides/sign-in-users/) and [Register clients](/guides/register-clients/) work inside one
+tenant, [Manage keys](/guides/manage-keys/) covers the keys a tenant signs with, [Put a backend for
+frontend](/guides/backend-for-frontend/) in front of a browser app and [Call the management
+API](/guides/call-the-management-api/) reach a tenant from outside. [Secrets and keys](/concepts/secrets-and-keys/) and
+[Capabilities](/concepts/capabilities/) explain the secrets a tenant holds and the packages that serve it, and the
+[architecture overview](https://github.com/NCodeGroup/Identity/blob/main/docs/architecture.md) shows the layers.

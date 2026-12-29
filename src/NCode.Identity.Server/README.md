@@ -33,7 +33,7 @@ accounts and instance setup.
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [First deployed instance](https://github.com/NCodeGroup/Identity/blob/main/docs/first-deployed-instance.md)
+- [The first use of a deployed instance](https://identity.ncode.io/deploy/first-use/)
 - [ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md):
   a host runs the deployment posture unless configured for local development and always names its root key provider.
 - [ADR-1501](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1501-a-projects-top-level-folder-and-name-say-whether-it-ships-and-what-it-is.md):

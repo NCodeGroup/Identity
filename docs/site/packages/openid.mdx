@@ -1,0 +1,90 @@
+---
+title: OpenID provider
+description: The OpenID Connect provider's core, protocol endpoints, management API, message model, wire vocabulary and persistence.
+sidebar:
+  label: OpenID provider
+  order: 3
+---
+
+The OpenID provider packages are the provider itself. The core holds the request context, tenants, settings and the
+protection of stored secrets. The authentication library holds the protocol endpoints and grant handling, and the
+management library holds the management API. Each library has an abstractions package of contracts, and the persistence
+packages hold the stored models and their Entity Framework Core stores.
+
+## Packages
+
+- [`NCode.Identity.OpenId.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Abstractions): the
+  contracts of the provider. They cover the request context and environments, errors and exceptions, results, redirect
+  URI kinds, security profiles, and the tenant contracts for planes, identifier rules, provisioning and seeding.
+- [`NCode.Identity.OpenId.Authentication`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication): the
+  protocol endpoints and grant handling. They cover discovery and the JWKS document, the authorization endpoint with
+  pushed authorization requests, the token endpoint and its grant handlers, introspection, revocation, UserInfo, end
+  session and check session, device and backchannel authorization, and dynamic client registration.
+- [`NCode.Identity.OpenId.Authentication.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Abstractions):
+  the contracts of the protocol endpoints. They cover client definitions and authentication, request admission, the
+  audit events of authorization, token issuance and sessions, and the commands and handlers each endpoint runs.
+- [`NCode.Identity.OpenId.Core`](https://www.nuget.org/packages/NCode.Identity.OpenId.Core): the core of the provider.
+  It covers tenant and team resolution under the platform, the settings of every scope, messages and their
+  serialization, principal resolution, the protection of stored secrets under each owner's master keys, tenant key
+  provisioning and rollover, and the mirror of the global directory a cell reads.
+- [`NCode.Identity.OpenId.Management`](https://www.nuget.org/packages/NCode.Identity.OpenId.Management): the management
+  API. Its endpoints manage the platform, teams, tenants and their promotion, connections, clients and machine clients,
+  resource servers and client grants, principals and their roles, grants and sessions, audit records and audit streams,
+  the caller's own assignments, and the capabilities the deployment offers.
+- [`NCode.Identity.OpenId.Management.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Management.Abstractions):
+  the wire contracts of the management API, the requests and resources of every endpoint, and the audit events each
+  change records.
+- [`NCode.Identity.OpenId.Messages.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Messages.Abstractions):
+  the OpenID message model. `OpenIdMessage` is a typed view over a request's or a response's parameters, with the
+  parameter loaders and parsers of strings, string lists and sets, booleans, URIs, durations in seconds and dates.
+- [`NCode.Identity.OpenId.Persistence.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Persistence.Abstractions):
+  the persisted models of platforms, teams, tenants, clients, resource servers and their scopes, client grants,
+  consents, grants, sessions, role assignments and federated identities. They also cover the secrets and settings each
+  owner keeps, and the projections and resource contracts the stores and the management API share.
+- [`NCode.Identity.OpenId.Persistence.EntityFramework`](https://www.nuget.org/packages/NCode.Identity.OpenId.Persistence.EntityFramework):
+  the reusable Entity Framework Core persistence framework. It holds the shared `OpenIdDbContext`, the model
+  contributors and save-changes interceptors that schema slices plug in, the tenant scoping of tenant-bound entities,
+  the surrogate key generator, the page cursor protector and the store manager's unit of work.
+- [`NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`](https://www.nuget.org/packages/NCode.Identity.OpenId.Persistence.EntityFramework.Accounts):
+  the local-account schema slice, the generic Entity Framework local-account store and the model contributor that adds
+  the account entities to the shared `OpenIdDbContext`.
+- [`NCode.Identity.OpenId.Persistence.EntityFramework.Core`](https://www.nuget.org/packages/NCode.Identity.OpenId.Persistence.EntityFramework.Core):
+  the core schema slice. It holds the entities of platforms, teams, tenants, clients, resource servers, scopes, grants,
+  consents, role assignments, secrets and master keys, audit records and streams, and directory checkpoints, with the
+  stores that read and write them.
+- [`NCode.Identity.OpenId.Protocol.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Protocol.Abstractions):
+  the OAuth 2.0 and OpenID Connect wire vocabulary. `OpenIdProtocol` names the parameters, grant types, response types,
+  error codes, claims and metadata the specifications define, with the `AbsoluteUri` and `LocalUrl` values.
+
+## Which package a host references
+
+A host that calls `services.AddIdentityServer()` from `NCode.Identity.Server` references no library of this family one
+by one for registration: the call composes `NCode.Identity.OpenId.Core`, `NCode.Identity.OpenId.Authentication` and
+`NCode.Identity.OpenId.Management`. A package that extends the provider, such as an endpoint, a grant handler or a
+security profile, references the abstractions package of the library it extends.
+
+- `builder.AddOpenIdCoreLibrary(claimsBuilder, cryptographyBuilder)` extends the builder that
+  `services.AddSettingsLibrary()` returns, and returns the builder that the authentication and management libraries
+  extend.
+- `builder.AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` registers every protocol endpoint and
+  service. The resource-owner password grant is answered as unsupported until a host opts in with
+  `AddLocalAccountAuthentication(…)`.
+- `builder.AddOpenIdManagementLibrary(rateLimitingBuilder)` registers the management endpoints and their `api`
+  rate-limit surface.
+- `services.AddEntityFrameworkCorePersistence<TDbContext>()` from the Core schema slice registers the persistence
+  framework, the core model contributor and the core stores. The host also registers the `DbContext` itself.
+  `builder.AddLocalAccountEntityFramework()` from the Accounts slice adds the local-account store and its model
+  contributor.
+- `builder.AddMessageFactory<TMessage>()` from `NCode.Identity.OpenId.Messages.Abstractions` registers the default
+  factory of a message type.
+
+The abstractions packages hold contracts, models and constants and register nothing, as do
+`NCode.Identity.OpenId.Persistence.Abstractions` and `NCode.Identity.OpenId.Protocol.Abstractions`.
+
+## Read more
+
+- [Sign users in and ask their consent](/guides/sign-in-users/)
+- [Register clients](/guides/register-clients/)
+- [Call the management API](/guides/call-the-management-api/)
+- [Tenants and cells](/concepts/tenants-and-cells/)
+- [Extensibility](/concepts/extensibility/)

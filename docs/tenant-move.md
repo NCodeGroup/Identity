@@ -60,8 +60,9 @@ relative to the API of the cell that each stage names.
   `aws:RequestTag/ncode-identity:deployment` condition lists the names of the region's cells, on Azure
   `Microsoft.KeyVault/vaults/keys/read` and `Microsoft.KeyVault/vaults/keys/update/action` on the region's vault, and on
   Google `cloudkms.cryptoKeys.get` and `cloudkms.cryptoKeys.update` on the region's key ring ([scoping the
-  identity](capabilities/remote-keys.md#permissions)). A root key that the tenant brings passes `<target>`'s root-key
-  checks, an allowed provider and a key in `<target>`'s cloud regions among them, or the import answers `422`.
+  identity](https://identity.ncode.io/concepts/remote-keys/#permissions)). A root key that the tenant brings passes
+  `<target>`'s root-key checks, an allowed provider and a key in `<target>`'s cloud regions among them, or the import
+  answers `422`.
 - **A window with the tenant unavailable.** The tenant serves no request from the disable until it is enabled in
   `<target>`. Choose a time for it, and have the DNS change ready.
 
@@ -186,7 +187,8 @@ token with its secret.
 
 The directory keeps the tenant's identifier and issuer reserved throughout, so no other tenant takes them. Its placement
 changes from `<source>` to `<target>` at the import. The audit records of the move are `tenant.exported` and
-`tenant.released` in `<source>` and `tenant.imported` in `<target>` ([audit records](audit-records.md)).
+`tenant.released` in `<source>` and `tenant.imported` in `<target>`
+([audit records](https://identity.ncode.io/reference/audit-records/)).
 
 ## Recovering from a failed stage
 
@@ -242,4 +244,4 @@ the move again from the transfer key: an export that then finds the tenant place
 - [Run the cells of a platform](platform-bootstrap.md#9-run-the-cells-of-a-platform) and
   [cells and the global directory](hosting-analysis.md#cells-and-the-global-directory).
 - [Domains and DNS](hosting-analysis.md#domains-and-dns): the tenant hostnames.
-- [Audit records](audit-records.md): the events of a move.
+- [Audit records](https://identity.ncode.io/reference/audit-records/): the events of a move.

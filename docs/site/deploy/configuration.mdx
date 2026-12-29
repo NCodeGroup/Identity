@@ -1,0 +1,90 @@
+---
+title: 'Configuration'
+description: 'Where a host reads its settings from, what it checks before it serves a request and the posture it runs in a deployment.'
+sidebar:
+  label: 'Configuration'
+  order: 4
+---
+
+An operator configures a host once per release and relies on the host to refuse a setting it cannot honor. This page
+says where the settings come from, what the host checks as it starts and what a deployment runs unless it is configured
+for local development. For the first install of a release, follow
+[the first use of a deployed instance](/deploy/first-use/).
+
+## Where configuration comes from
+
+A host reads the standard .NET configuration sources: its `appsettings.json`, environment variables and, for the
+offline commands, no command-line arguments, since a command's own arguments are not read as configuration. The image
+publishes the host's `appsettings.json`, which holds the logging levels, `AllowedHosts` and the tenant resolution of a
+single tenant:
+
+```json file=hosts/NCode.Identity.OpenId.Host/appsettings.json
+```
+
+The host's `appsettings.Development.json` and `appsettings.Conformance.json` are not published, so an image loads no
+overlay under any environment name.
+
+A chart release writes each of its values as an environment variable of the host's pods. A variable names a
+configuration key with a double underscore for each colon, such as `Cell__Name` for `Cell:Name`, and configuration keys
+ignore case. A setting the chart has no value for goes in `extraEnv`, which the migration Job receives too, so a setting
+that the database connection needs reaches both. The chart's `values.yaml` describes `extraEnv` this way:
+
+```yaml file=charts/ncode-identity-host/values.yaml from="# Any other host setting, as environment variables" to="extraEnv: []"
+```
+
+The values and the variable each one renders are on [the charts](/deploy/charts/) page. The settings the platform, the
+teams, the tenants and the clients carry are not host configuration: the management API stores them, and the
+`OpenId:Platform:Settings` section carries the platform's own.
+
+## Validated at startup
+
+Every options type that a host binds from configuration binds strictly and is validated when the host starts
+([ADR-1137](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
+A key that maps to no option stops the host with an error that names the section, the options type and the key, so a
+misspelled or misplaced key never passes as an absent one.
+
+- *The OpenID section.* The `OpenId` section recognizes thirteen subsections and rejects any other with an error that
+  lists the recognized ones: `Platform`, `Tenant`, `Team`, `TenantResolution`, `MutualTls`,
+  `ClientCertificateRevocation`, `OutboundHttp`, `GrantRetention`, `TenantUsage`, `AuditRecords`,
+  `EndedSessionTermination`, `InProcessJobDispatcher` and `Admission`.
+- *Tenant resolution.* The host checks the strategy's options before it starts: a strategy code, a valid root tenant,
+  and for each strategy its own options, such as a literal path, the tenant parameter in a route, a host pattern that
+  compiles or a static issuer that is an absolute `http` or `https` URL.
+- *Timers and retentions.* A period that a timer runs on is between 1 millisecond and 4,294,967,294 milliseconds, about
+  49.7 days, and the cache lifetimes and the lease duration are held to the same range. A retention is not negative;
+  zero removes a row as soon as it ends.
+- *The error.* A validator lists every failure and names each failing option with its configuration key, such as
+  `GrantRetentionOptions.Retention ('GrantRetention:Retention') must not be negative; it is -1.00:00:00.`
+- *Key wrappers.* A key wrapper checks its own configuration for the providers the host selects, so a bad key
+  identifier stops the host before it serves.
+
+The settings under `OpenId:Platform:Settings` are held to the same rule
+([ADR-1139](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)):
+every setting name is registered and its value conforms to the type of its descriptor, and the host refuses a name
+nothing registers, a value the binder cannot convert, and a list written as a single value or the reverse. A change to a
+running host's configuration reaches it only once it binds and passes every validator; a change that fails is logged at
+`Error` and the host keeps the values it has.
+
+## The deployment posture
+
+A host runs the deployment posture in every host environment unless `LocalDevelopment:Enabled` is `true`
+([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+The switch is `false` when its section is absent, and the name of the environment never relaxes anything: a host under
+`Development`, `Staging` or `Conformance` runs the strict posture too. A host with the switch on and the environment
+`Production` does not start.
+
+A chart release sets the environment through its `environment` value and never sets the switch:
+
+```yaml file=charts/ncode-identity-host/values.yaml from="# ASPNETCORE_ENVIRONMENT. The chart" to="environment: Production"
+```
+
+In the deployment posture, a host:
+
+- refuses an `AllowedHosts` that is empty or `*`, so each deployment lists its own host names;
+- refuses the development conveniences, whose sections are `DeveloperKeys`, `Cors`, `DeveloperInteractiveSeed` and the
+  conformance seed, in one report that names each section it finds;
+- serves over HTTPS only, sends `Strict-Transport-Security` and serves setup only through its one-time token;
+- starts only with a named root key provider, and never falls back to an `ephemeral` one.
+
+[Hardening](/deploy/hardening/) lists what a host does by default and what an operator turns on, and
+[the images](/deploy/images/) page names the overlays an image leaves out.

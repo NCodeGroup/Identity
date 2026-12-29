@@ -1,0 +1,136 @@
+---
+title: 'Extensibility'
+description: 'How a host changes the server''s behavior: services, strategy collections, mediator seams, host hooks, typed registration and open vocabularies.'
+sidebar:
+  label: 'Extensibility'
+  order: 4
+---
+
+This page explains the ways a host extends the server and why each one has the shape it has. You learn which of three
+shapes a behavior takes, how a host replaces a behavioral hook, how registration refuses a missing prerequisite and why
+the server's vocabularies stay open.
+
+## Services, strategies and mediator seams
+
+Every behavior is one of three shapes, chosen by one ladder
+([ADR-1001](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)).
+A capability that is called for an answer is a service, an open set is a strategy collection, and a seam on the request
+pipeline is an `NCode.Mediator` command dispatched by the request-scoped `IMediator`.
+
+- *Service.* The caller invokes it and consumes the return value. It is registered with `TryAddSingleton<IFoo,
+  DefaultFoo>`, so a host replaces it by registering its own implementation first. `ITokenService`, `IClaimsService`,
+  `ICryptoService` and `IClientAuthenticationService` are services.
+- *Strategy collection.* The caller iterates or selects among the implementations itself. It is registered with
+  `TryAddEnumerable`, and a host adds a plugin by registering one more implementation. `ITokenGrantHandler`,
+  `IEndpointProvider` and `ISecretKeyTypeDescriptor` are strategy collections.
+- *Mediator seam.* The caller sends a message with `SendAsync` and does not know who handles it. A handler is an
+  `ICommandHandler<T>` or an `ICommandResponseHandler<T, TResponse>`. The claims commands, the validation commands and
+  `DiscoverMetadataCommand` are seams of this kind.
+
+A mediator seam is also a collection point. The claims commands are void, fan out and run in priority order, so
+independently registered handlers each add to the same claim list, and discovery metadata and validation work the same
+way. A single-handler step on the request pipeline is a mediator command when consumers must be able to override it:
+`SelectTokenGrantHandlerCommand`, `LoadRequestValuesCommand`, `CreateAuthorizationTicketCommand` and
+`AuthenticatePasswordGrantCommand` are such seams. A seam of this kind gets the mediator's pipeline semantics: priority
+ordering through `ISupportMediatorPriority`, post-processing through `ICommandResponsePostProcessor` and unified
+exception handling through `OnUnhandledExceptionCommand`. An extension point that needs only caller-owned fan-out, such
+as `ISecretKeyTypeDescriptor`, is a strategy collection and not a mediator event.
+
+One rule keeps the layers apart: endpoints and services orchestrate and compute, the mediator marks the seams that stay
+open, handlers may call services, and a service reaches a handler only through the mediator. `DefaultTokenService` is
+the example. It builds the claim list and the payload dictionary, sends `GetAccessTokenSubjectClaimsCommand` and
+`GetAccessTokenPayloadClaimsCommand`, and the ID-token equivalents, so that registered handlers mutate them, and then
+computes the lifetime, the filtering and the signing itself.
+
+## Host hooks
+
+A behavioral hook that the host replaces is declared on `OpenIdEnvironment`, backed by an `OpenIdOptions` delegate and
+wired in `DefaultOpenIdEnvironment`
+([ADR-1053](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1053-a-host-configured-behavioral-hook-is-declared-on-the-openid-environment-and-combined-with-tenant-data.md)).
+A consumer reaches a hook through the environment and never by injecting `IOptions<OpenIdOptions>`, so the management
+API honors the same hook as the end-user endpoints.
+
+Extracting the subject id from a signed-in principal shows the three layers a hook has:
+
+- *Which claims.* `subject_claim_types` is an ordered list setting on the resolved tenant. It defaults to `sub`, then
+  `nameid`, then the long-URI `nameidentifier`.
+- *How to extract.* `OpenIdEnvironment.GetSubjectId` is the host-replaceable algorithm, taken from
+  `OpenIdOptions.GetSubjectId`. By default it returns the first non-empty claim that matches the ordered claim types.
+- *Combining them per request.* `OpenIdContext.GetSubjectId` reads the resolved tenant's `subject_claim_types` and
+  applies the environment algorithm. Every end-user surface calls this one method, so it honors both the host's logic
+  and the tenant's data.
+
+`NormalizeSubjectId` and `GetSubjectIdentity` follow the same shape. `NormalizeSubjectId` is the inverse of extraction,
+so `GetSubjectId(NormalizeSubjectId(subject, id))` returns `id`.
+
+The rule is short: per-tenant data is a setting, host logic is an environment delegate, and a concern that needs both
+gets a context method that combines them. A value a consumer computes itself stays local.
+[Settings](/concepts/settings/) describes the settings and [Tenants and cells](/concepts/tenants-and-cells/) the
+tenants that hold the per-tenant data.
+
+`GetSubjectId` is raw, store-free claim extraction. Mapping a caller to the server-owned principal id is
+`IPrincipalResolver`, which takes the raw subject as its input, and the two do not merge. A hook is a leaf operation: it
+derives a value from the principal and the supplied claim types only, and it never reaches the environment, the
+context, the platform, the tenant or store creation.
+
+## Registration proves its prerequisites
+
+All registration goes through `NCode.Registration`'s `IServiceBuilder<TMarker>`
+([ADR-1069](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)).
+Every library layer and every opt-in capability is an extension on the `IServiceBuilder<TMarker>` of the library it
+requires, so a missing prerequisite or a wrong order is a compile error and never a runtime check.
+
+A marker is an empty `readonly struct` that implements `IRegistrationMarker<TMarker>`. It carries no data, and its type
+is the whole signal. The marker proves that the library is registered: a capability that augments library `X` cannot be
+added unless the caller holds the `IServiceBuilder<XLibrary>` that only `X`'s `AddXLibrary()` hands back. The builders
+form a hierarchy at registration time only, and at runtime there is one flat `IServiceCollection`.
+
+A registration encodes its prerequisites in two ways:
+
+- *The receiver.* `AddOpenIdAuthenticationLibrary` extends `IServiceBuilder<OpenIdCoreLibrary>`, so the host cannot
+  call it without the builder that `AddOpenIdCoreLibrary` returned.
+- *A required builder parameter.* A second prerequisite is the builder its own registration returned, passed in as a
+  witness. `AddOpenIdAuthenticationLibrary` also takes `IServiceBuilder<JoseLibrary>` and
+  `IServiceBuilder<RateLimitingLibrary>`, the proof that the JOSE library and the request rate limiter it uses are
+  registered. A marker value is never the witness, because anyone can `default` an empty struct.
+
+Only a registration that stands alone takes a bare `IServiceCollection`, such as `AddSettingsLibrary`,
+`AddClaimsLibrary`, `AddCryptographyLibrary`, `AddSecretsLibrary`, `AddEventServices` and
+`AddEntityFrameworkCorePersistence`. These chain roots bootstrap a marker, and the next links gate on it. The guides
+[Sign users in and ask their consent](/guides/sign-in-users/) and [Run tenants](/guides/run-tenants/) put the chain to
+work in a host.
+
+## Open vocabularies
+
+Every vocabulary is open by default, and a closed construct is allowed only when the vocabulary is provably closed
+([ADR-1150](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)).
+
+An open vocabulary is names plus registrations. Its members are `public const string` names in a static class, compared
+ordinally and documented as the known values, so a deployment or a sibling package extends it by registering and never
+by editing the library. A member that carries behavior or relationships is registered data or a strategy, contributed
+through `ICollectionDataSource<T>` or a strategy collection and resolved by name through a catalog. The catalog
+validates the whole set when it is composed, for duplicate names, dangling references and cycles. Input that names an
+unregistered member is rejected, not ignored. A persisted or wire value is its name and never an ordinal, so a node
+that meets an unknown member fails closed by name.
+
+These vocabularies are open:
+
+- `SessionTerminationReasons`: an extension ends a session for its own reason.
+- `SecretKeyImportFormats`: each key type declares the formats it parses.
+- Setting scopes: registered `SettingScopeDescriptor` data whose cascade a catalog derives, so the settings framework
+  serves any entity an extension adds.
+- The hash algorithms `ICryptoService` computes, named by the framework's `HashAlgorithmName`.
+
+An `enum` is allowed when the members are fixed by something that cannot grow without the library changing, no other
+package could need another member, and a new member would need a change to the library anyway. `AlgorithmType` mirrors
+the four JOSE algorithm registries of RFC 7518, and the algorithms inside each registry stay open names. Relationships
+and behavior are never encoded over a vocabulary: there is no `[Flags]` over a vocabulary that may grow and no
+exhaustive `switch` that chooses behavior, because the catalog derives relationships from registered data and behavior
+dispatches to the registered strategy.
+
+Each guide puts these shapes to work: [Register clients](/guides/register-clients/),
+[Manage keys](/guides/manage-keys/),
+[Put a backend for frontend in front of a browser app](/guides/backend-for-frontend/) and
+[Call the management API](/guides/call-the-management-api/). [Secrets and keys](/concepts/secrets-and-keys/) and
+[Capabilities](/concepts/capabilities/) show the registered strategies behind the key types and the capability
+families.

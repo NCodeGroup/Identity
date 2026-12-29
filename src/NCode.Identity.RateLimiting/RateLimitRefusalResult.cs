@@ -47,7 +47,7 @@ internal sealed class RateLimitRefusalResult(TimeSpan retryAfter, IResult? body)
         var response = httpContext.Response;
         response.StatusCode = StatusCodes.Status429TooManyRequests;
         response.Headers[HeaderNames.RetryAfter] = RetryAfterSeconds;
-        response.Headers[HeaderNames.CacheControl] = "no-store";
+        response.Headers[HeaderNames.CacheControl] = CacheControlHeaderValue.NoStoreString;
 
         return Body?.ExecuteAsync(httpContext) ?? Task.CompletedTask;
     }

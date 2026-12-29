@@ -1468,7 +1468,7 @@
       "signatures": [
         "public static class BffRateLimits"
       ],
-      "summary": "Defines the name of the backend for frontend's rate-limit surface and the names of its rate limits, which an operator names in `RateLimiting:Limits` to set a limit. The surface counts its requests in the host scope, by remote address and, once a session is resolved, by the session's user.",
+      "summary": "Defines the names of the backend for frontend's rate-limit surfaces and the names of their rate limits, which an operator names in `RateLimiting:Limits` to set a limit. Each surface counts its requests in the host scope: the `Surface` surface by remote address and, once a session is resolved, by the session's user, and the `BackChannelLogoutSurface` surface, the provider's logout notifications, by remote address in a limit of its own.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff.Abstractions"
     },

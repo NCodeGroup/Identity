@@ -156,7 +156,7 @@ public sealed class EndpointRateLimitingTests
     }
 
     [Fact]
-    public async Task Endpoints_InTheManagementConsoleHost_LimitEveryEndpointButTheHealthProbesByTheBffSurface()
+    public async Task Endpoints_InTheManagementConsoleHost_LimitEveryEndpointButTheHealthProbesAndTheBackChannelLogoutByTheBffSurface()
     {
         await using var factory = new ManagementConsoleApplicationFactory();
 
@@ -171,12 +171,21 @@ public sealed class EndpointRateLimitingTests
                 == true
             )
             .ToList();
-        var limited = endpoints.Except(probes).ToList();
+        var backChannel = Assert.Single(
+            endpoints,
+            endpoint =>
+                endpoint.RoutePattern.RawText?.EndsWith(
+                    "/backchannel-logout",
+                    StringComparison.Ordinal
+                ) == true
+        );
+        var limited = endpoints.Except(probes).Except([backChannel]).ToList();
         Assert.Equal(2, probes.Count);
         Assert.All(
             probes,
             endpoint => Assert.Same(RateLimitingMetadata.Disabled, endpoint.RateLimiting)
         );
+        Assert.Equal(BffRateLimits.BackChannelLogoutSurface, backChannel.RateLimiting?.Surface);
         Assert.NotEmpty(limited);
         Assert.All(
             limited,

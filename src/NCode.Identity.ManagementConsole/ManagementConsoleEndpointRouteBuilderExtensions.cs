@@ -58,7 +58,8 @@ public static class ManagementConsoleEndpointRouteBuilderExtensions
         /// under <see cref="ManagementConsoleDefaults.BootstrapPath"/>, the bundle's static assets under
         /// <see cref="ManagementConsoleDefaults.AssetsPath"/> and, as the fallback of every other <c>GET</c> and
         /// <c>HEAD</c> path that is not a file, the console's page. Every endpoint it maps is limited by the
-        /// <see cref="BffRateLimits.Surface"/> rate-limit surface.
+        /// <see cref="BffRateLimits.Surface"/> rate-limit surface, but the BFF's <c>backchannel-logout</c> endpoint,
+        /// which is limited by the <see cref="BffRateLimits.BackChannelLogoutSurface"/> rate-limit surface.
         /// </summary>
         /// <remarks>
         /// Each management API forwarder is limited to the <see cref="ManagementConsoleDefaults.FrontendName"/>

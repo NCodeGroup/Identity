@@ -131,6 +131,20 @@ public class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
+    public async Task AddIdentityBff_WithConfiguration_RegistersTheBackChannelLogoutRateLimitSurface()
+    {
+        var serviceCollection = CreateServices();
+
+        serviceCollection.AddIdentityBff(CreateConfiguration());
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+        Assert.Contains(
+            provider.GetServices<IRateLimitSurface>(),
+            surface => surface.Name == BffRateLimits.BackChannelLogoutSurface
+        );
+    }
+
+    [Fact]
     public async Task AddIdentityBff_WithALimitInTheRateLimitingSection_BindsTheLimit()
     {
         var serviceCollection = CreateServices();
@@ -161,7 +175,7 @@ public class DefaultRegistrationTests : BaseTests
             host.StartAsync(CancellationToken.None)
         );
         Assert.Equal(
-            "'RateLimiting:Limits:bff_adress' names no registered rate limit; the registered rate limits are bff_address, bff_user.",
+            "'RateLimiting:Limits:bff_adress' names no registered rate limit; the registered rate limits are bff_address, bff_backchannel_logout, bff_user.",
             Assert.Single(exception.Failures)
         );
     }

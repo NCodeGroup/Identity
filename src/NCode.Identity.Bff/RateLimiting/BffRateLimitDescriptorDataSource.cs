@@ -10,10 +10,12 @@ using NCode.LiveCollections;
 namespace NCode.Identity.Bff.RateLimiting;
 
 /// <summary>
-/// Provides an additive <see cref="RateLimitDescriptor"/> data source for the backend for frontend's rate limits on the
-/// <c>bff</c> surface, which the host scope counts at the <see cref="RateLimitStages.Request"/> stage: the per-minute
+/// Provides an additive <see cref="RateLimitDescriptor"/> data source for the backend for frontend's rate limits, which
+/// the host scope counts at the <see cref="RateLimitStages.Request"/> stage: on the <c>bff</c> surface, the per-minute
 /// limit of one remote address, and the per-minute limit of one signed-in user, which applies once the request's
-/// session is resolved. Each window slides over one minute.
+/// session is resolved; on the <c>bff-backchannel-logout</c> surface, the per-minute limit of the back-channel logout
+/// requests from one remote address, which counts apart from the address limit of the <c>bff</c> surface. Each window
+/// slides over one minute.
 /// </summary>
 internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<RateLimitDescriptor>
 {
@@ -28,8 +30,14 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
     public const int DefaultUserLimit = 600;
 
     /// <summary>
-    /// The order of the address limit within the <see cref="RateLimitStages.Request"/> stage, which is judged before
-    /// the user limit.
+    /// The limit of <see cref="BffRateLimits.BackChannelLogout"/> when the host sets none: 6,000 requests a minute, 100
+    /// a second, which a provider that ends many sessions at once delivers from one address.
+    /// </summary>
+    public const int DefaultBackChannelLogoutLimit = 6000;
+
+    /// <summary>
+    /// The order of an address limit within the <see cref="RateLimitStages.Request"/> stage, which is judged before the
+    /// user limit.
     /// </summary>
     private const int AddressOrder = 100;
 
@@ -94,6 +102,21 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
                 IsSliding = true,
                 DefaultLimit = DefaultUserLimit,
                 PartitionValueSelector = SelectUser,
+            };
+
+            // bff_backchannel_logout: every back-channel logout request from one address, counted apart from
+            // bff_address, so the other requests from the provider's address never refuse a logout notification. A
+            // request without a remote address is not limited by address.
+            yield return new RateLimitDescriptor
+            {
+                Name = BffRateLimits.BackChannelLogout,
+                Surfaces = [BffRateLimits.BackChannelLogoutSurface],
+                Stage = RateLimitStages.Request,
+                Order = AddressOrder,
+                Window = Window,
+                IsSliding = true,
+                DefaultLimit = DefaultBackChannelLogoutLimit,
+                PartitionValueSelector = RateLimitSelectors.RemoteAddress,
             };
         }
     }

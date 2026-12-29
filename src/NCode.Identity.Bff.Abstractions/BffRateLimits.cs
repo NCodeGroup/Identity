@@ -6,9 +6,11 @@ using JetBrains.Annotations;
 namespace NCode.Identity.Bff;
 
 /// <summary>
-/// Defines the name of the backend for frontend's rate-limit surface and the names of its rate limits, which an
-/// operator names in <c>RateLimiting:Limits</c> to set a limit. The surface counts its requests in the host scope, by
-/// remote address and, once a session is resolved, by the session's user.
+/// Defines the names of the backend for frontend's rate-limit surfaces and the names of their rate limits, which an
+/// operator names in <c>RateLimiting:Limits</c> to set a limit. Each surface counts its requests in the host scope: the
+/// <see cref="Surface"/> surface by remote address and, once a session is resolved, by the session's user, and the
+/// <see cref="BackChannelLogoutSurface"/> surface, the provider's logout notifications, by remote address in a limit of
+/// its own.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]
@@ -30,4 +32,15 @@ public static class BffRateLimits
     /// request's session.
     /// </summary>
     public const string User = "bff_user";
+
+    /// <summary>
+    /// The name of the rate-limit surface of the back-channel logout endpoint, which the provider calls server to
+    /// server, so that the other requests from the provider's address never refuse a logout notification.
+    /// </summary>
+    public const string BackChannelLogoutSurface = "bff-backchannel-logout";
+
+    /// <summary>
+    /// The name of the per-minute limit of the back-channel logout requests from one remote address.
+    /// </summary>
+    public const string BackChannelLogout = "bff_backchannel_logout";
 }

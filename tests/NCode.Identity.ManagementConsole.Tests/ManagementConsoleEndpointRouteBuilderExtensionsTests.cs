@@ -129,16 +129,40 @@ public class ManagementConsoleEndpointRouteBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
-    public async Task MapManagementConsole_EveryEndpoint_IsLimitedByTheBffSurface()
+    public async Task MapManagementConsole_EveryEndpointButBackChannelLogout_IsLimitedByTheBffSurface()
     {
         await using var app = CreateApp(withCells: true);
 
         app.MapManagementConsole();
 
         IEndpointRouteBuilder endpoints = app;
-        var mapped = endpoints.DataSources.SelectMany(x => x.Endpoints).ToList();
+        var mapped = endpoints
+            .DataSources.SelectMany(x => x.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(x =>
+                x.RoutePattern.RawText?.EndsWith("/backchannel-logout", StringComparison.Ordinal)
+                != true
+            )
+            .ToList();
         Assert.NotEmpty(mapped);
         Assert.All(mapped, x => Assert.Equal(BffRateLimits.Surface, x.RateLimiting?.Surface));
+    }
+
+    [Fact]
+    public async Task MapManagementConsole_BackChannelLogoutEndpoint_IsLimitedByTheBackChannelLogoutSurface()
+    {
+        await using var app = CreateApp(withCells: true);
+
+        app.MapManagementConsole();
+
+        IEndpointRouteBuilder endpoints = app;
+        var backChannel = Assert.Single(
+            endpoints.DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>(),
+            x =>
+                x.RoutePattern.RawText?.EndsWith("/backchannel-logout", StringComparison.Ordinal)
+                == true
+        );
+        Assert.Equal(BffRateLimits.BackChannelLogoutSurface, backChannel.RateLimiting?.Surface);
     }
 
     [Fact]

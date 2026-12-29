@@ -17,6 +17,8 @@ const NCode.Identity.Bff.BffProblemTypes.AntiforgeryTokenInvalid = "urn:ncode:id
 const NCode.Identity.Bff.BffProblemTypes.MethodNotAllowed = "urn:ncode:identity:bff:method_not_allowed" -> string!
 NCode.Identity.Bff.BffRateLimits
 const NCode.Identity.Bff.BffRateLimits.Address = "bff_address" -> string!
+const NCode.Identity.Bff.BffRateLimits.BackChannelLogout = "bff_backchannel_logout" -> string!
+const NCode.Identity.Bff.BffRateLimits.BackChannelLogoutSurface = "bff-backchannel-logout" -> string!
 const NCode.Identity.Bff.BffRateLimits.Surface = "bff" -> string!
 const NCode.Identity.Bff.BffRateLimits.User = "bff_user" -> string!
 NCode.Identity.Bff.BffSessionEndReasons

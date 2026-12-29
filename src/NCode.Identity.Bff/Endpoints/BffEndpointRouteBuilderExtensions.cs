@@ -86,7 +86,8 @@ public static class BffEndpointRouteBuilderExtensions
                         .RequestServices.GetRequiredService<BffBackChannelLogoutHandler>()
                         .HandleAsync(context, context.RequestAborted)
             )
-            .WithName($"Bff.{frontend.Name}.BackchannelLogout");
+            .WithName($"Bff.{frontend.Name}.BackchannelLogout")
+            .WithRateLimiting(BffRateLimits.BackChannelLogoutSurface);
 
         if (frontend.Options.Jwks.Enabled)
         {
@@ -112,7 +113,10 @@ public static class BffEndpointRouteBuilderExtensions
         /// endpoints follow the frontends: a configuration change that adds, changes or removes a frontend maps them
         /// again, and conventions added to the returned group apply to every frontend's endpoints. Every endpoint it
         /// maps has confidential bodies, so HTTP logging never writes their request or response bodies, and is limited
-        /// by the <see cref="BffRateLimits.Surface"/> rate-limit surface.
+        /// by the <see cref="BffRateLimits.Surface"/> rate-limit surface, but the <c>backchannel-logout</c> endpoint,
+        /// which the provider calls server to server and which is limited by the
+        /// <see cref="BffRateLimits.BackChannelLogoutSurface"/> rate-limit surface, so the other requests from the
+        /// provider's address never refuse a logout notification.
         /// </summary>
         /// <returns>The <see cref="RouteGroupBuilder"/> of the endpoints, so that the application can add conventions
         /// or exclude them from the API description.</returns>

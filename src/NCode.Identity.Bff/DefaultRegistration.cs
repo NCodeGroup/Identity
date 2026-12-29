@@ -226,8 +226,13 @@ public static class DefaultRegistration
             );
             serviceCollection.AddAuthorization();
 
-            // The bff surface counts every BFF endpoint's requests in the host scope (ADR-1246).
+            // The bff surface counts every BFF endpoint's requests in the host scope, and the bff-backchannel-logout
+            // surface the back-channel logout endpoint's (ADR-1246).
             serviceCollection.TryAddEnumerableSingleton<IRateLimitSurface, BffRateLimitSurface>();
+            serviceCollection.TryAddEnumerableSingleton<
+                IRateLimitSurface,
+                BffBackChannelLogoutRateLimitSurface
+            >();
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 BffRateLimitDescriptorDataSource

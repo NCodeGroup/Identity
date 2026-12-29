@@ -39,25 +39,35 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     #region Collection Tests
 
     [Fact]
-    public void Collection_Always_HoldsTheAddressLimitThenTheUserLimit()
+    public void Collection_Always_HoldsTheAddressTheUserAndTheBackChannelLogoutLimits()
     {
         var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
 
         Assert.Equal(
-            [BffRateLimits.Address, BffRateLimits.User],
+            [BffRateLimits.Address, BffRateLimits.User, BffRateLimits.BackChannelLogout],
             descriptors.Select(descriptor => descriptor.Name)
         );
     }
 
     [Fact]
-    public void Collection_Always_NamesTheBffSurfaceOnEveryLimit()
+    public void Collection_Always_NamesTheBffSurfaceOnTheAddressAndTheUserLimits()
     {
-        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+        var address = GetDescriptor(BffRateLimits.Address);
+        var user = GetDescriptor(BffRateLimits.User);
 
-        Assert.All(
-            descriptors,
-            descriptor => Assert.Equal(BffRateLimits.Surface, Assert.Single(descriptor.Surfaces))
-        );
+        var addressSurface = Assert.Single(address.Surfaces);
+        var userSurface = Assert.Single(user.Surfaces);
+        Assert.Equal(BffRateLimits.Surface, addressSurface);
+        Assert.Equal(BffRateLimits.Surface, userSurface);
+    }
+
+    [Fact]
+    public void Collection_Always_NamesTheBackChannelLogoutSurfaceOnTheBackChannelLogoutLimit()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.BackChannelLogout);
+
+        var surface = Assert.Single(descriptor.Surfaces);
+        Assert.Equal(BffRateLimits.BackChannelLogoutSurface, surface);
     }
 
     [Fact]
@@ -107,6 +117,14 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     }
 
     [Fact]
+    public void Collection_Always_GivesTheBackChannelLogoutLimitADefaultOf6000()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.BackChannelLogout);
+
+        Assert.Equal(6000, descriptor.DefaultLimit);
+    }
+
+    [Fact]
     public void Collection_Always_JudgesTheAddressLimitBeforeTheUserLimit()
     {
         var address = GetDescriptor(BffRateLimits.Address);
@@ -119,6 +137,14 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     public void Collection_Always_CountsTheAddressLimitByRemoteAddress()
     {
         var descriptor = GetDescriptor(BffRateLimits.Address);
+
+        Assert.Same(RateLimitSelectors.RemoteAddress, descriptor.PartitionValueSelector);
+    }
+
+    [Fact]
+    public void Collection_Always_CountsTheBackChannelLogoutLimitByRemoteAddress()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.BackChannelLogout);
 
         Assert.Same(RateLimitSelectors.RemoteAddress, descriptor.PartitionValueSelector);
     }

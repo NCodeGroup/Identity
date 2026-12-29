@@ -93,6 +93,20 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public void AddBffLibrary_Always_RegistersTheBackChannelLogoutRateLimitSurface()
+    {
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
+
+        Assert.Single(
+            Services,
+            descriptor =>
+                descriptor.ServiceType == typeof(IRateLimitSurface)
+                && descriptor.ImplementationType == typeof(BffBackChannelLogoutRateLimitSurface)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+    }
+
+    [Fact]
     public void AddBffLibrary_Always_RegistersTheBffRateLimitDescriptors()
     {
         ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);

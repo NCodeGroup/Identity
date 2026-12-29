@@ -1800,7 +1800,6 @@ internal class ClientApiEndpointHandler(
             return changeRefusal;
         }
 
-        var createdWhen = TimeProvider.GetUtcNow();
         if (request.AutomaticRollover)
         {
             return TypedResults.Problem(
@@ -1809,6 +1808,7 @@ internal class ClientApiEndpointHandler(
             );
         }
 
+        var createdWhen = TimeProvider.GetUtcNow();
         var validation = SecretValidator.ValidateCreate(request, createdWhen);
         if (!validation.IsValid)
         {

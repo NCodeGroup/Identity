@@ -29,9 +29,6 @@ public sealed class InteractiveRateLimitTests
     private const string DiscoveryPath = "/.well-known/openid-configuration";
     private const string RemoteAddress = "203.0.113.7";
     private const string OtherRemoteAddress = "203.0.113.8";
-    private const string AntiforgeryRequestCookieName = "__Host-XSRF-TOKEN";
-    private const string AntiforgeryFieldName = "__RequestVerificationToken";
-    private const string AntiforgeryCookiePrefix = "__Host-NCode.Identity.Antiforgery";
     private const string SecFetchModeHeaderName = "Sec-Fetch-Mode";
 
     private const string RefusalMessage =
@@ -77,112 +74,89 @@ public sealed class InteractiveRateLimitTests
         );
 
     /// <summary>
-    /// Reads the first part of the <c>Set-Cookie</c> header whose cookie name starts with a prefix.
-    /// </summary>
-    /// <param name="response">The response that sets the cookie.</param>
-    /// <param name="namePrefix">The start of the cookie's name.</param>
-    /// <returns>The cookie as <c>name=value</c>, or <see langword="null"/> when the response sets none.</returns>
-    private static string? ReadSetCookie(HttpResponseMessage response, string namePrefix)
-    {
-        if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))
-            return null;
-
-        return cookies
-            .Select(cookie => cookie.Split(';')[0])
-            .FirstOrDefault(cookie => cookie.StartsWith(namePrefix, StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// Loads the login page from a remote address, as a browser does before it posts the form, and reads the
-    /// antiforgery cookies the page sets.
+    /// Posts a sign-in attempt with a wrong password from a remote address the way a browser does, through
+    /// <see cref="InteractiveLogin"/>: the login page, which gives the antiforgery token, and the post, two requests
+    /// that each count in the address's and the tenant's limits.
     /// </summary>
     /// <param name="client">The client of the host.</param>
-    /// <param name="remoteAddress">The remote address the request comes from.</param>
+    /// <param name="remoteAddress">The remote address both requests come from.</param>
+    /// <param name="fetchMode">The <c>Sec-Fetch-Mode</c> both requests carry, or <see langword="null"/> for
+    /// none.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The form's request token and the cookies the post sends back.</returns>
-    private static async ValueTask<(string RequestToken, string Cookies)> LoadLoginPageAsync(
+    /// <returns>The response of the post, which the caller disposes.</returns>
+    private static ValueTask<HttpResponseMessage> PostSignInAttemptAsync(
         HttpClient client,
         string remoteAddress,
-        CancellationToken cancellationToken
-    )
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, LoginPagePath);
-        request.Headers.Add(TestRemoteAddressStartupFilter.HeaderName, remoteAddress);
-        using var page = await client.SendAsync(request, cancellationToken);
-
-        var requestTokenCookie = ReadSetCookie(page, AntiforgeryRequestCookieName);
-        var cookieToken = ReadSetCookie(page, AntiforgeryCookiePrefix);
-        Assert.NotNull(requestTokenCookie);
-        Assert.NotNull(cookieToken);
-
-        var requestToken = Uri.UnescapeDataString(
-            requestTokenCookie[(requestTokenCookie.IndexOf('=') + 1)..]
-        );
-        return (requestToken, $"{cookieToken}; {requestTokenCookie}");
-    }
-
-    /// <summary>
-    /// Posts a sign-in attempt with a wrong password from a remote address, with the antiforgery token the login page
-    /// gave.
-    /// </summary>
-    /// <param name="client">The client of the host.</param>
-    /// <param name="remoteAddress">The remote address the request comes from.</param>
-    /// <param name="antiforgery">The form's request token and the cookies the post sends back.</param>
-    /// <param name="fetchMode">The <c>Sec-Fetch-Mode</c> the browser sends, or <see langword="null"/> for none.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The response, which the caller disposes.</returns>
-    private static async ValueTask<HttpResponseMessage> PostSignInAttemptAsync(
-        HttpClient client,
-        string remoteAddress,
-        (string RequestToken, string Cookies) antiforgery,
         string? fetchMode,
         CancellationToken cancellationToken
     )
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, LoginPath);
-        request.Headers.Add(TestRemoteAddressStartupFilter.HeaderName, remoteAddress);
-        request.Headers.Add("Cookie", antiforgery.Cookies);
+        var headers = new Dictionary<string, string>
+        {
+            [TestRemoteAddressStartupFilter.HeaderName] = remoteAddress,
+        };
         if (fetchMode is not null)
-            request.Headers.Add(SecFetchModeHeaderName, fetchMode);
+            headers[SecFetchModeHeaderName] = fetchMode;
 
-        request.Content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["username"] = "rate-limited-user",
-                ["password"] = "wrong-password",
-                ["ReturnUrl"] = "/foo",
-                [AntiforgeryFieldName] = antiforgery.RequestToken,
-            }
+        var fields = new Dictionary<string, string>
+        {
+            ["username"] = "rate-limited-user",
+            ["password"] = "wrong-password",
+            ["ReturnUrl"] = "/foo",
+        };
+        return InteractiveLogin.PostFormAsync(
+            client,
+            LoginPagePath,
+            LoginPath,
+            sessionCookie: null,
+            fields,
+            headers,
+            cancellationToken
         );
-        return await client.SendAsync(request, cancellationToken);
     }
 
     /// <summary>
-    /// Spends an address's limit of three: the login page and two sign-in attempts, each admitted and redirected back
-    /// to the login page with its error.
+    /// Spends two of an address's limit of three with an admitted sign-in attempt, the login page and its post, which
+    /// is redirected back to the login page with its error, so the next attempt's page is admitted and its post is the
+    /// first request over the limit.
     /// </summary>
     /// <param name="client">The client of the host.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The antiforgery token and cookies of the login page.</returns>
-    private static async ValueTask<(string RequestToken, string Cookies)> SpendTheAddressLimitAsync(
+    /// <returns>A task that completes once the attempt is admitted.</returns>
+    private static async ValueTask SpendTwoOfTheAddressLimitAsync(
         HttpClient client,
         CancellationToken cancellationToken
     )
     {
-        var antiforgery = await LoadLoginPageAsync(client, RemoteAddress, cancellationToken);
-        for (var attempt = 0; attempt < 2; ++attempt)
-        {
-            using var admitted = await PostSignInAttemptAsync(
-                client,
-                RemoteAddress,
-                antiforgery,
-                fetchMode: "navigate",
-                cancellationToken
-            );
-            Assert.Equal(HttpStatusCode.Found, admitted.StatusCode);
-        }
+        using var admitted = await PostSignInAttemptAsync(
+            client,
+            RemoteAddress,
+            fetchMode: "navigate",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Found, admitted.StatusCode);
+    }
 
-        return antiforgery;
+    /// <summary>
+    /// Spends the whole of an address's limit of three: an admitted sign-in attempt, then an attempt whose page is
+    /// admitted and whose post is refused.
+    /// </summary>
+    /// <param name="client">The client of the host.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that completes once the address is over its limit.</returns>
+    private static async ValueTask SpendTheAddressLimitAsync(
+        HttpClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        await SpendTwoOfTheAddressLimitAsync(client, cancellationToken);
+        using var refused = await PostSignInAttemptAsync(
+            client,
+            RemoteAddress,
+            fetchMode: "navigate",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
     }
 
     /// <summary>
@@ -215,12 +189,11 @@ public sealed class InteractiveRateLimitTests
             CancellationToken.None
         );
         using var client = CreateClient(factory);
-        var antiforgery = await SpendTheAddressLimitAsync(client, CancellationToken.None);
+        await SpendTwoOfTheAddressLimitAsync(client, CancellationToken.None);
 
         using var refused = await PostSignInAttemptAsync(
             client,
             RemoteAddress,
-            antiforgery,
             fetchMode: "navigate",
             CancellationToken.None
         );
@@ -242,8 +215,12 @@ public sealed class InteractiveRateLimitTests
         );
     }
 
-    [Fact]
-    public async Task PostLogin_WhenAnAddressIsOverItsLimit_AnswersAnotherRequestWithTheProblemDocument()
+    [Theory]
+    [InlineData("cors")]
+    [InlineData(null)]
+    public async Task PostLogin_WhenAnAddressIsOverItsLimit_AnswersAnotherRequestWithTheProblemDocument(
+        string? fetchMode
+    )
     {
         await using var factory = await CreateFactoryAsync(
             OpenIdSettingNames.RateLimitAddressPerMinute,
@@ -251,13 +228,12 @@ public sealed class InteractiveRateLimitTests
             CancellationToken.None
         );
         using var client = CreateClient(factory);
-        var antiforgery = await SpendTheAddressLimitAsync(client, CancellationToken.None);
+        await SpendTwoOfTheAddressLimitAsync(client, CancellationToken.None);
 
         using var refused = await PostSignInAttemptAsync(
             client,
             RemoteAddress,
-            antiforgery,
-            fetchMode: "cors",
+            fetchMode,
             CancellationToken.None
         );
 
@@ -310,12 +286,11 @@ public sealed class InteractiveRateLimitTests
             CancellationToken.None
         );
         using var client = CreateClient(factory);
-        var antiforgery = await SpendTheAddressLimitAsync(client, CancellationToken.None);
+        await SpendTheAddressLimitAsync(client, CancellationToken.None);
 
         using var admitted = await PostSignInAttemptAsync(
             client,
             OtherRemoteAddress,
-            antiforgery,
             fetchMode: "navigate",
             CancellationToken.None
         );
@@ -336,7 +311,8 @@ public sealed class InteractiveRateLimitTests
             CancellationToken.None
         );
         using var client = CreateClient(factory);
-        await LoadLoginPageAsync(client, RemoteAddress, CancellationToken.None);
+        using (var page = await client.GetAsync(LoginPagePath, CancellationToken.None))
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, page.StatusCode);
         using (var admitted = await client.GetAsync(DiscoveryPath, CancellationToken.None))
             Assert.Equal(HttpStatusCode.OK, admitted.StatusCode);
 

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using System.Net;
 using System.Web;
 using Xunit;
@@ -113,16 +114,50 @@ public static class InteractiveLogin
     /// <param name="fields">The form fields, without the antiforgery token.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The response of the form post.</returns>
-    public static async ValueTask<HttpResponseMessage> PostFormAsync(
+    public static ValueTask<HttpResponseMessage> PostFormAsync(
         HttpClient client,
         string pageUrl,
         string actionPath,
         string? sessionCookie,
         IReadOnlyDictionary<string, string> fields,
         CancellationToken cancellationToken
+    ) =>
+        PostFormAsync(
+            client,
+            pageUrl,
+            actionPath,
+            sessionCookie,
+            fields,
+            FrozenDictionary<string, string>.Empty,
+            cancellationToken
+        );
+
+    /// <summary>
+    /// Posts a form of the interactive surface the way a browser does, as the overload without headers does, and sends
+    /// <paramref name="headers"/> with both the page load and the post, such as the remote address a test host reads or
+    /// the <c>Sec-Fetch-Mode</c> a browser sends. The caller disposes the response.
+    /// </summary>
+    /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
+    /// <param name="pageUrl">The URL of the page that renders the form.</param>
+    /// <param name="actionPath">The path the form posts to.</param>
+    /// <param name="sessionCookie">The value of the session cookie to send, or <see langword="null"/> to send
+    /// none.</param>
+    /// <param name="fields">The form fields, without the antiforgery token.</param>
+    /// <param name="headers">The request headers both requests carry, besides the cookies.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The response of the form post.</returns>
+    public static async ValueTask<HttpResponseMessage> PostFormAsync(
+        HttpClient client,
+        string pageUrl,
+        string actionPath,
+        string? sessionCookie,
+        IReadOnlyDictionary<string, string> fields,
+        IReadOnlyDictionary<string, string> headers,
+        CancellationToken cancellationToken
     )
     {
         using var pageRequest = new HttpRequestMessage(HttpMethod.Get, pageUrl);
+        AddHeaders(pageRequest, headers);
         if (sessionCookie is not null)
             pageRequest.Headers.Add("Cookie", $"{SessionCookieName}={sessionCookie}");
 
@@ -131,6 +166,7 @@ public static class InteractiveLogin
         var cookieToken = ReadSetCookieRaw(page, AntiforgeryCookiePrefix);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, actionPath);
+        AddHeaders(request, headers);
         List<string> cookies = [];
         if (sessionCookie is not null)
             cookies.Add($"{SessionCookieName}={sessionCookie}");
@@ -233,6 +269,15 @@ public static class InteractiveLogin
             sessionCookie,
             cancellationToken
         );
+    }
+
+    private static void AddHeaders(
+        HttpRequestMessage request,
+        IReadOnlyDictionary<string, string> headers
+    )
+    {
+        foreach (var (name, value) in headers)
+            request.Headers.Add(name, value);
     }
 
     private static async ValueTask<HttpResponseMessage> GetWithSessionAsync(

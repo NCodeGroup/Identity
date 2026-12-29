@@ -6,8 +6,10 @@ with one call.
 
 ## Registration
 
-`services.AddEndpointGroupRouting()` registers the route builder that materializes the registered endpoint-group
-hierarchy, and `endpoints.MapEndpointGroups()` maps it onto the host's pipeline.
+`builder.Services.AddEndpointGroupRouting()` registers the route builder that materializes the registered endpoint-group
+hierarchy, and `app.MapEndpointGroups()` maps it onto the host's pipeline. A package applies a convention to every root
+endpoint group, after the group's own, by registering an `IRootEndpointGroupConvention`, as
+`NCode.Identity.RateLimiting` does to limit every group by its rate-limit surface.
 
 ## Related Packages
 

@@ -162,12 +162,12 @@ or a resource server can roll over on its own, as a provisioned key does.
   `false` leaves it the operator's. The successor has the rotated key's type, size, curve, algorithm, use and custody,
   and expires at its retirement plus the grace. The rotated key retires at the hand-over and expires at the hand-over
   plus the grace, never later than its own expiry, and the published keys like it that would activate later retire at
-  once, so one key of its kind signs. Only an asymmetric key the server generated, bound to an algorithm and not yet
-  retired, rotates; any other answers `400`. The route needs `Create` and `Update` authority at the tenant, honors
-  `If-Match`, answers `409` while a move fences the tenant's keys and `412` when another change wins the race. The
-  rotation is recorded as the successor's `tenant.secret` creation and an update of the rotated key, when the rotation
-  changes it, and of each pending key it retired, with the `administrator` actor. The console's Secrets tab rotates a
-  tenant's key, at once to answer a compromise, and its create form offers the opt-in for an asymmetric key.
+  once, so one key of its kind signs. Only an asymmetric key the server generated, bound to an algorithm and a use and
+  not yet retired, rotates; any other answers `400`. The route needs `Create` and `Update` authority at the tenant,
+  honors `If-Match`, answers `409` while a move fences the tenant's keys and `412` when another change wins the race.
+  The rotation is recorded as the successor's `tenant.secret` creation and an update of the rotated key, when the
+  rotation changes it, and of each pending key it retired, with the `administrator` actor. The console's Secrets tab
+  rotates a tenant's key, at once to answer a compromise, and its create form offers the opt-in for an asymmetric key.
 - **Answering a compromise.** Rotate the key with `handOverNow: true`, so its successor signs at once, then delete it,
   so it neither verifies nor decrypts.
 - **Opting a key in.** `automaticRollover: true` on `CreateSecretRequest`, for a tenant's or a resource server's key, or

@@ -60,8 +60,10 @@ provisioned key.**
    at once only when no satisfying key and no superseded key is active.
 8. **Rollover.** `DefaultTenantKeyRollover` generates remote keys through `GenerateRemoteSecretAsync`, loads a protector
    only for local keys, destroys only a remote key it generated when a later change of the same plan fails, before the
-   failure propagates, reports the keys it removes in `TenantKeyRolloverResult.RemovedSecrets`, which its caller hands
-   to the destroyer after the commit, and audits `remote_key_provider`.
+   failure propagates, reports the keys it generated in `TenantKeyRolloverResult.GeneratedSecrets`, which its caller
+   hands to the destroyer when its unit of work does not commit, reports the keys it removes in
+   `TenantKeyRolloverResult.RemovedSecrets`, which its caller hands to the destroyer after the commit, and audits
+   `remote_key_provider`.
 
 ## Options considered
 

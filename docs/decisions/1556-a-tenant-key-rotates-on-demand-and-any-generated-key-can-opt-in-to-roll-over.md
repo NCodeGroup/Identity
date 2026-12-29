@@ -51,13 +51,14 @@ and the background pass then generates its successors as it does a provisioned k
    that would activate after now, retire at once, so the rotation's successor is the only key of its kind that takes
    over.
 4. **Only a key the server can replace rotates.** The key is an asymmetric key the server generated, bound to an
-   algorithm and not yet retired; an imported key, a bound key management service key, a shared secret and a key bound
-   to no algorithm answer `400`, because the server cannot generate their holder's successor. The route needs `Create`
-   and `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and
-   `412` when another change to the tenant's keys wins the race, a lost race the shared filter answers. The rotation is
-   recorded as the successor's creation and an update of the rotated key, when the rotation changes it, and of each
-   pending key it retired. To retire a compromised key's tokens at once, an operator rotates it with `handOverNow` and
-   then deletes it.
+   algorithm and a use and not yet retired; an imported key, a bound key management service key, a shared secret and a
+   key bound to no algorithm answer `400`, because the server cannot generate their holder's successor. The route needs
+   `Create` and `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys
+   and `412` when another change to the tenant's keys wins the race, a lost race the shared filter answers. A status the
+   route does not know, from a replacement of `ITenantKeyRotator`, answers `500`: the route fails closed, because it
+   cannot tell what the rotation changed. The rotation is recorded as the successor's creation and an update of the
+   rotated key, when the rotation changes it, and of each pending key it retired. To retire a compromised key's tokens
+   at once, an operator rotates it with `handOverNow` and then deletes it.
 5. **A generated key opts in to roll over as itself.** `automaticRollover: true` on `CreateSecretRequest`, for a
    tenant's or a resource server's key, and on `CreateRemoteSecretRequest`, for a tenant's key in a key management
    service, stores the key with `managedBy` `key_rollover` (`SecretManagers.KeyRollover`). Only an asymmetric key bound

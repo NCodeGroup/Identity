@@ -48,8 +48,9 @@ public sealed class TenantKeyRotationRequest
     public DateTimeOffset? RetiresWhen { get; init; }
 
     /// <summary>
-    /// Gets whether the successor rolls over automatically: <see langword="true"/> opts it in, <see langword="false"/>
-    /// leaves it without a manager, and <see langword="null"/> gives it the rotated key's manager.
+    /// Gets a value indicating whether the successor rolls over automatically: <see langword="true"/> opts it in,
+    /// <see langword="false"/> leaves it without a manager, and <see langword="null"/> gives it the rotated key's
+    /// manager.
     /// </summary>
     public bool? AutomaticRollover { get; init; }
 }

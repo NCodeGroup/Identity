@@ -17,9 +17,9 @@ Every behavior is one of three shapes, chosen by one ladder
 A capability that is called for an answer is a service, an open set is a strategy collection, and a seam on the request
 pipeline is an `NCode.Mediator` command dispatched by the request-scoped `IMediator`.
 
-- *Service.* The caller invokes it and consumes the return value. It is registered with `TryAddSingleton<IFoo,
-  DefaultFoo>`, so a host replaces it by registering its own implementation first. `ITokenService`, `IClaimsService`,
-  `ICryptoService` and `IClientAuthenticationService` are services.
+- *Service.* The caller invokes it and consumes the return value. It is registered with
+  `TryAddSingleton<IFoo, DefaultFoo>`, so a host replaces it by registering its own implementation first.
+  `ITokenService`, `IClaimsService`, `ICryptoService` and `IClientAuthenticationService` are services.
 - *Strategy collection.* The caller iterates or selects among the implementations itself. It is registered with
   `TryAddEnumerable`, and a host adds a plugin by registering one more implementation. `ITokenGrantHandler`,
   `IEndpointProvider` and `ISecretKeyTypeDescriptor` are strategy collections.

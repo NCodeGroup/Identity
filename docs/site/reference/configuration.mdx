@@ -807,9 +807,10 @@ Each frontend `Frontends:<name>` sets these keys:
   strings, empty): the same three settings for the UserInfo responses. Empty signing algorithms mean the response must
   be JSON. `UserInfo:KeyManagementAlgorithms` requires `UserInfo:SigningAlgorithms`, because a response that is
   encrypted but not signed is refused.
-- `SecurityHeaders:ContentSecurityPolicy` (string, `default-src 'self'; object-src 'none'; base-uri 'none';
-  frame-ancestors 'none'`): the `Content-Security-Policy` header. It lists no `form-action`, because browsers check that
-  directive against the redirect that follows the logout form.
+- `SecurityHeaders:ContentSecurityPolicy` (string,
+  `default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`): the `Content-Security-Policy`
+  header. It lists no `form-action`, because browsers check that directive against the redirect that follows the logout
+  form.
 - `SecurityHeaders:ReferrerPolicy` (string, `same-origin`): the `Referrer-Policy` header.
 - `SecurityHeaders:CrossOriginOpenerPolicy` (string, `same-origin`): the `Cross-Origin-Opener-Policy` header. Each
   security header is not blank and holds only printable ASCII characters, and the BFF writes it on every response that

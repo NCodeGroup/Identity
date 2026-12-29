@@ -19,6 +19,10 @@ public sealed class ManagementRateLimitRefusalTests
         var result = ManagementRateLimitRefusal.Create(httpContext, TimeSpan.FromSeconds(2.5));
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, result.StatusCode);
+        Assert.Equal(
+            "The request is over a management rate limit. Retry it after the wait Retry-After gives.",
+            result.ProblemDetails.Detail
+        );
         Assert.Equal(3L, result.ProblemDetails.Extensions[RetryAfterProblem.MemberName]);
         Assert.Equal("3", httpContext.Response.Headers.RetryAfter.ToString());
         Assert.Equal(

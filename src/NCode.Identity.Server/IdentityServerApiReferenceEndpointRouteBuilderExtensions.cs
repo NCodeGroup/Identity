@@ -73,7 +73,8 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
         /// options bound from the <c>ApiReference</c> section say. The OAuth 2.0 client-credentials scheme is preferred
         /// on the page so an operator can authenticate the whole dashboard; when <c>LocalDevelopment:Enabled</c> is
         /// true and a bootstrap administrator is configured, its credentials are pre-filled for a one-click login. The
-        /// login is configured only when the page is mapped.
+        /// login is configured only when the page is mapped. Neither the document nor the page is rate limited: both
+        /// are public metadata.
         /// </summary>
         /// <returns>The same <see cref="IEndpointRouteBuilder"/> instance for method chaining.</returns>
         public IEndpointRouteBuilder MapIdentityServerApiReference()
@@ -85,7 +86,7 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
 
             if (options.DocumentEnabled)
             {
-                endpoints.MapOpenApi();
+                endpoints.MapOpenApi().WithoutRateLimiting();
             }
 
             if (!options.PageEnabled)
@@ -96,7 +97,7 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
             var localDevelopment = services.GetRequiredService<LocalDevelopmentMode>();
             var bootstrap = services.GetRequiredService<IOptions<BootstrapAdminOptions>>().Value;
 
-            endpoints.MapScalarApiReference(
+            var page = endpoints.MapScalarApiReference(
                 IdentityServerApiReferenceOptions.PagePrefix,
                 (scalarOptions, httpContext) =>
                 {
@@ -146,6 +147,7 @@ public static class IdentityServerApiReferenceEndpointRouteBuilderExtensions
                     );
                 }
             );
+            page.WithoutRateLimiting();
 
             return endpoints;
         }

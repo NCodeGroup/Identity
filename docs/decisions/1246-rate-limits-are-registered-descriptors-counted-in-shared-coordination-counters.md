@@ -156,7 +156,8 @@ bounded cost.**
    per-minute limits cap its protocol and its interactive requests as one. Every host window but the setup's is one
    minute and sliding; `setup_attempts` counts a token check and a root creation together in a fixed minute, as
    [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)
-   limits them.
+   limits them. The `setup` surface gives a scope only to a `POST` that the setup surface serves, so its pages, their
+   assets and its status, and every route once the instance is initialized, are admitted uncounted.
 8. **The OpenID groups judge once their tenant is resolved.** The protocol group's work before its endpoint runs is
    gates, in this order: the endpoint's metric tag, the `x-fapi-interaction-id` header, the request environment
    (`OpenIdEnvironmentGate`, which creates and publishes the `OpenIdContext` and answers a tenant it cannot resolve),

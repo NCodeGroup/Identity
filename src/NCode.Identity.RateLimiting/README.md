@@ -24,7 +24,8 @@ app.MapGet("/status", () => "ok").WithoutRateLimiting();
 ## Registration
 
 `builder.Services.AddRateLimitingServices()` registers the request rate limiter, the catalogs of the registered
-descriptors and surfaces, the rate-limit gate and the convention that limits every root endpoint group, and returns the
+descriptors and surfaces, the rate-limit gate, the convention that limits every root endpoint group and the check that
+stops the host at start when an endpoint names a surface no package registers, and returns the
 `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges takes as the proof that the
 limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` from
 `NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's

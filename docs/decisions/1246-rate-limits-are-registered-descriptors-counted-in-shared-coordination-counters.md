@@ -125,9 +125,13 @@ bounded cost.**
    (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; the frontend
    bootstrap document (`/config/bootstrap.json`), public metadata the same for every caller of a tier; and the
    interactive bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates
-   every endpoint each host maps and fails on one that names neither a registered surface nor the opt-out, and the
-   catalog throws an `InvalidOperationException` naming a surface that an endpoint names and no `IRateLimitSurface`
-   registers.
+   every endpoint each host maps and fails on one that names neither a registered surface nor the opt-out. A host that
+   registers the rate-limiting library refuses to start when an endpoint names a surface that no `IRateLimitSurface`
+   registers, such as a root group named for no surface that does not opt out: `RateLimitSurfaceStartupCheck` checks
+   every endpoint once the host has started, as
+   [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)'s
+   BFF check does, and the catalog throws an `InvalidOperationException` naming such a surface at its first request, the
+   backstop for an endpoint added after start.
 7. **The surfaces.** Each surface's descriptors, in its scope, with each window's default limit:
 
    | Surface                      | Endpoints                                                                                      | Scope  | `request` stage                                              | After authentication                                                                 |

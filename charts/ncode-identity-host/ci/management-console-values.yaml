@@ -37,6 +37,9 @@ managementConsole:
       pemSecret: identity-mgmt-client-key
     dpop:
       pemSecret: identity-mgmt-dpop-key
+  rateLimiting:
+    limits:
+      bff_address: 2400
   ingress:
     enabled: true
     className: traefik

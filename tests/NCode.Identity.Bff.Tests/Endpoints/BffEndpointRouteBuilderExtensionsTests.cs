@@ -115,6 +115,30 @@ public class BffEndpointRouteBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
+    public void MapBffEndpoints_EveryEndpointButBackChannelLogout_IsLimitedByTheBffSurface()
+    {
+        var endpoints = MapEndpoints();
+
+        var limited = endpoints
+            .Where(x => x.RoutePattern.RawText != "/bff/backchannel-logout")
+            .ToList();
+        Assert.Equal(4, limited.Count);
+        Assert.All(limited, x => Assert.Equal(BffRateLimits.Surface, x.RateLimiting?.Surface));
+    }
+
+    [Fact]
+    public void MapBffEndpoints_BackChannelLogoutEndpoint_IsLimitedByTheBackChannelLogoutSurface()
+    {
+        var endpoints = MapEndpoints();
+
+        var backChannel = Assert.Single(
+            endpoints,
+            x => x.RoutePattern.RawText == "/bff/backchannel-logout"
+        );
+        Assert.Equal(BffRateLimits.BackChannelLogoutSurface, backChannel.RateLimiting?.Surface);
+    }
+
+    [Fact]
     public void MapBffEndpoints_LogoutEndpoint_AcceptsOnlyPost()
     {
         var endpoints = MapEndpoints();

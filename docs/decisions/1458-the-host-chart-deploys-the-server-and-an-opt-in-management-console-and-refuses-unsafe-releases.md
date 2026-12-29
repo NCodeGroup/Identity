@@ -96,7 +96,9 @@ release the host or the console would refuse.**
     StaticSingle issuer, and `Bff:Frontends:mgmt:PublicOrigin` is `https://<managementConsole.host>`. The chart sets
     `ManagementConsole__ManagementApiUrl` to the authority's origin plus `/api` and has no value for it.
 11. **The chart refuses a console the console would refuse.** Rendering fails when `managementConsole.host` is empty or
-    a wildcard, when the authority is not `https://`, when a key ring has no key, and when
+    a wildcard, when the authority is not `https://`, when a key ring has no key, when
+    `managementConsole.rateLimiting.limits` names a limit other than `bff_address`, `bff_user` or
+    `bff_backchannel_logout` or sets one below 1 or above 2,147,483,647, the most the console binds, and when
     `managementConsole.replicaCount` is above 1 on the `in-process` coordination provider. The key rings and key
     management services are
     [ADR-1485](1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md)'s.

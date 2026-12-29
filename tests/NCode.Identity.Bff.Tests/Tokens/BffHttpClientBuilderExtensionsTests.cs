@@ -8,8 +8,10 @@ using NCode.Identity.Bff.Tests.Coordination;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.Events;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.RateLimiting;
 using NCode.Jose;
 using NCode.Jwt;
+using NCode.Registration;
 using NCode.Secrets;
 using Xunit;
 
@@ -34,7 +36,8 @@ public class BffHttpClientBuilderExtensionsTests
         var eventsBuilder = serviceCollection.AddEventServices();
         BffCoordination.AddSingleNodeCoordination(serviceCollection);
         serviceCollection.AddSingleton(new Mock<IHostEnvironment>().Object);
-        clientBuilder.AddBffLibrary(eventsBuilder);
+        var rateLimitingBuilder = serviceCollection.NewBuilder<RateLimitingLibrary>();
+        clientBuilder.AddBffLibrary(eventsBuilder, rateLimitingBuilder);
         serviceCollection
             .AddHttpClient(ClientName)
             .AddBffAccessTokenHandler(new BffTokenRequest("user"));

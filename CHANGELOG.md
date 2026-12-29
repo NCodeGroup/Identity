@@ -2787,11 +2787,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1294](docs/decisions/1294-a-bff-client-is-registered-with-explicit-metadata-not-a-bff-security-profile.md)).
 
 - **A BFF is composed in one call.** The `NCode.Identity.Bff.Server` package is the BFF's composition root:
-  `AddIdentityBff(configuration)` composes the events, secrets, JOSE, JWT, protocol-client and BFF libraries and binds
-  the `Bff` section, and `IIdentityBffBuilder` exposes each library's builder, as `AddIdentityServer()` does for the OP.
-  The composition refuses an empty or wildcard `AllowedHosts` at startup unless `LocalDevelopment:Enabled` is set. The
-  host registers the key rings its configuration names ([#413](https://github.com/NCodeGroup/Identity/issues/413),
-  [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)).
+  `AddIdentityBff(configuration)` composes the events, secrets, JOSE, JWT, protocol-client, rate-limiting and BFF
+  libraries and binds the `Bff` and `RateLimiting` sections, and `IIdentityBffBuilder` exposes each library's builder,
+  as `AddIdentityServer()` does for the OP. The composition refuses an empty or wildcard `AllowedHosts` at startup
+  unless `LocalDevelopment:Enabled` is set. The host registers the key rings its configuration names
+  ([#413](https://github.com/NCodeGroup/Identity/issues/413),
+  [#1273](https://github.com/NCodeGroup/Identity/issues/1273),
+  [ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md),
+  [ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 - **The BFF releases a refresh lease only by the owner token its winner holds.** The refresh lease is an
   NCode.Coordination lease. The winner of a refresh releases it by its grant's owner token as soon as it finishes, so it

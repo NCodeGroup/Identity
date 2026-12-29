@@ -62,7 +62,11 @@ through the store's indexes, ends them, and only then records the token.**
    store's indexes: by `sid` when the token has one, and by `sub` otherwise. Each candidate must match the token's
    issuer, and its `sid` when the token has one, and must belong to the receiving frontend
    ([ADR-1442](1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)).
-   It is then ended (`backchannel_logout`) on every replica at once, because the record itself is removed.
+   It is then ended (`backchannel_logout`) on every replica at once, because the record itself is removed. The receiver
+   is limited by the `bff-backchannel-logout` rate-limit surface, whose `bff_backchannel_logout` limit counts its
+   requests by remote address apart from the BFF's other requests
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)), so a flood of
+   other requests from the provider's address never refuses a logout notification.
 10. **`sid` is required by default.** `BackchannelLogoutSessionRequired` defaults to `true`, matching the
     `backchannel_logout_session_required` metadata the client registers, so a logout token without `sid` is rejected and
     one provider session never ends every BFF session of the user. Setting it to `false` accepts `sub`-only tokens and

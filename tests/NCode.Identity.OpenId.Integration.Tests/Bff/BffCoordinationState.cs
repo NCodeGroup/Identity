@@ -7,16 +7,18 @@ using NCode.Coordination;
 namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 
 /// <summary>
-/// The record, transaction and lease services of one in-process coordination provider, which several BFF hosts share as
-/// the nodes of one cluster.
+/// The record, transaction, lease and counter services of one in-process coordination provider, which several BFF hosts
+/// share as the nodes of one cluster.
 /// </summary>
 /// <param name="Records">The record service.</param>
 /// <param name="Transactions">The transaction service.</param>
 /// <param name="Leases">The lease service.</param>
+/// <param name="Counters">The counter service, which counts the rate limits.</param>
 internal sealed record BffCoordinationState(
     IRecordService Records,
     ITransactionService Transactions,
-    ILeaseService Leases
+    ILeaseService Leases,
+    ICounterService Counters
 )
 {
     /// <summary>
@@ -33,6 +35,7 @@ internal sealed record BffCoordinationState(
         serviceCollection.AddSingleton(Records);
         serviceCollection.AddSingleton(Transactions);
         serviceCollection.AddSingleton(Leases);
+        serviceCollection.AddSingleton(Counters);
         serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = Cluster);
     }
 }

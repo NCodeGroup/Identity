@@ -1,17 +1,19 @@
 # NCode.Identity.Bff.Server
 
 The turnkey composition root of NCode.Identity's backend for frontend: one call that composes events, secrets, JOSE,
-JWT, the OpenID protocol client and the BFF, configured from the host's configuration, and loads the key rings the
-configuration names when the host starts.
+JWT, the OpenID protocol client, the rate limiter and the BFF, configured from the host's configuration, and loads the
+key rings the configuration names when the host starts.
 
 ## Registration
 
-`services.AddIdentityBff(configuration)` composes the BFF from the `Bff` section, its key rings from the `KeyRings`
-section, and the local development relaxations from the `LocalDevelopment` section, and returns `IIdentityBffBuilder`.
-The host's `AllowedHosts` must list the deployment's host names, unless `LocalDevelopment:Enabled` is true. The host
-still provides what is unsafe to default: the key rings its configuration names, NCode.Coordination through
-`AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions and whose leases fence the
-refresh of their tokens, with a networked provider when it runs several replicas.
+`services.AddIdentityBff(configuration)` composes the BFF from the `Bff` section, its rate limits from the
+`RateLimiting` section, such as `RateLimiting:Limits:bff_address`, its key rings from the `KeyRings` section, and the
+local development relaxations from the `LocalDevelopment` section, and returns `IIdentityBffBuilder`. The host's
+`AllowedHosts` must list the deployment's host names, unless `LocalDevelopment:Enabled` is true. The host still provides
+what is unsafe to default: the key rings its configuration names, NCode.Coordination through
+`AddIdentityCoordination(configuration, cluster)`, whose records and sets hold the sessions, whose leases fence the
+refresh of their tokens and whose counters count the rate limits, with a networked provider when it runs several
+replicas.
 
 ```csharp
 builder.Services.AddIdentityBff(builder.Configuration);

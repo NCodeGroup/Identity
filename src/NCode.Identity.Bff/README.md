@@ -8,12 +8,14 @@ endpoints; applies anti-forgery and Fetch Metadata checks; and forwards remote A
 
 ## Registration
 
-`builder.AddBffLibrary(events)` extends the `IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()`
-returns, takes the `IServiceBuilder<EventsLibrary>` that `AddEventServices()` returns, and returns
+`builder.AddBffLibrary(events, rateLimiting)` extends the `IServiceBuilder<OpenIdClientLibrary>` that
+`AddOpenIdClientLibrary()` returns, takes the `IServiceBuilder<EventsLibrary>` that `AddEventServices()` returns and the
+`IServiceBuilder<RateLimitingLibrary>` that `AddRateLimitingServices()` returns, and returns
 `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)` on it binds the `Bff` section. The host also
 registers NCode.Coordination through `AddIdentityCoordination(configuration, cluster)`, whose records hold the sessions,
-login transactions and indexes, whose transactions write a session and its index entries together, and whose leases
-fence the refresh of a session's tokens and guard the retirement of a removed frontend's sessions.
+login transactions and indexes, whose transactions write a session and its index entries together, whose leases fence
+the refresh of a session's tokens and guard the retirement of a removed frontend's sessions, and whose counters count
+the rate limits.
 
 - `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`.
 - `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and `MapBffRemoteApi(…)` forwards a remote API;
@@ -25,6 +27,22 @@ fence the refresh of a session's tokens and guard the retirement of a removed fr
 
 The host refuses to start when an endpoint's BFF metadata is incomplete. `services.AddIdentityBff(configuration)` from
 `NCode.Identity.Bff.Server` composes all of this in one call.
+
+## Rate Limits
+
+Every endpoint the BFF maps or marks, through `MapBffEndpoints()`, `MapBffRemoteApi(…)`, `MapBffRemoteApis()`,
+`AsBffRemoteApis()`, `AsBffApi()`, `AsBffPage()` or `AsBffHub()`, is limited by the `bff` rate-limit surface
+(`BffRateLimits.Surface`), in the shared coordination counters: `bff_address`, 1,200 requests a minute from one client
+address, and `bff_user`, 600 requests a minute of one signed-in user, counted once the BFF's authentication has resolved
+the request's session. A hub's negotiate request and each of its connect requests count as requests, and a request
+without a remote address is not counted by `bff_address`. The back-channel logout endpoint, which the provider calls
+server to server, is limited by the `bff-backchannel-logout` surface (`BffRateLimits.BackChannelLogoutSurface`) instead:
+`bff_backchannel_logout`, 6,000 requests a minute from one client address, so the other requests from the provider's
+address never refuse a logout notification. A counter store that cannot be read admits the request.
+`RateLimiting:Limits:bff_address`, `RateLimiting:Limits:bff_user` and `RateLimiting:Limits:bff_backchannel_logout` set
+other limits. A request over a limit is answered `429` with `Retry-After` and `Cache-Control: no-store`: a page
+navigation gets a page that names the wait, and any other request a problem document. A controller the host maps names
+the surface with `WithRateLimiting(BffRateLimits.Surface)`.
 
 ## Related Packages
 

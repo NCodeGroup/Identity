@@ -707,6 +707,13 @@ managementConsole:
         existingSecret: ""
         existingConfigMap: ""
         key: ca.crt
+  # The console's rate limits, each the most requests one minute admits, from 1 to 2147483647, rendered as
+  # RateLimiting__Limits__<name>: bff_address counts the requests from one client address (1200 when unset), bff_user
+  # the requests of one signed-in user (600 when unset) and bff_backchannel_logout the back-channel logout requests from
+  # one client address, apart from bff_address (6000 when unset). A request over a limit is answered 429 with
+  # Retry-After (ADR-1246).
+  rateLimiting:
+    limits: {}
   # The console's serving certificate: a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt, or empty for a
   # cert-manager Certificate from the issuer of backendTls.certManager.
   backendTls:

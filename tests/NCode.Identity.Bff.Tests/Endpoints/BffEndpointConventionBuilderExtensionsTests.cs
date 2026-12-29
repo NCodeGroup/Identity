@@ -4,6 +4,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Endpoints;
 using Xunit;
 
@@ -11,6 +12,23 @@ namespace NCode.Identity.Bff.Tests.Endpoints;
 
 public class BffEndpointConventionBuilderExtensionsTests : BaseTests
 {
+    #region Scaffolding
+
+    private static RouteEndpoint MapMarked(Func<RouteHandlerBuilder, RouteHandlerBuilder> mark)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        var app = builder.Build();
+
+        mark(app.MapGet("/marked", () => "x"));
+
+        IEndpointRouteBuilder endpoints = app;
+        return Assert.Single(
+            endpoints.DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>()
+        );
+    }
+
+    #endregion
+
     #region AsBffApi Tests
 
     [Fact]
@@ -37,6 +55,14 @@ public class BffEndpointConventionBuilderExtensionsTests : BaseTests
         var authorizeData = Assert.IsAssignableFrom<IAuthorizeData>(attribute);
         Assert.Equal(BffDefaults.AuthenticationScheme, authorizeData.AuthenticationSchemes);
         Assert.Null(unmarked.Metadata.GetMetadata<BffApiAttribute>());
+    }
+
+    [Fact]
+    public void AsBffApi_OnMinimalApi_LimitsTheEndpointByTheBffSurface()
+    {
+        var endpoint = MapMarked(route => route.AsBffApi());
+
+        Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface);
     }
 
     #endregion
@@ -69,6 +95,14 @@ public class BffEndpointConventionBuilderExtensionsTests : BaseTests
         Assert.Null(unmarked.Metadata.GetMetadata<BffPageAttribute>());
     }
 
+    [Fact]
+    public void AsBffPage_OnMinimalApi_LimitsTheEndpointByTheBffSurface()
+    {
+        var endpoint = MapMarked(route => route.AsBffPage());
+
+        Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface);
+    }
+
     #endregion
 
     #region AsBffHub Tests
@@ -97,6 +131,14 @@ public class BffEndpointConventionBuilderExtensionsTests : BaseTests
         var authorizeData = Assert.IsAssignableFrom<IAuthorizeData>(attribute);
         Assert.Equal(BffDefaults.AuthenticationScheme, authorizeData.AuthenticationSchemes);
         Assert.Null(unmarked.Metadata.GetMetadata<BffHubAttribute>());
+    }
+
+    [Fact]
+    public void AsBffHub_OnMinimalApi_LimitsTheEndpointByTheBffSurface()
+    {
+        var endpoint = MapMarked(route => route.AsBffHub());
+
+        Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface);
     }
 
     #endregion

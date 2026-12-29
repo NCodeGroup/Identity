@@ -916,6 +916,28 @@ jobs:
           refuse --set managementConsole.coordination.existingSecret=console-coordination
           refuse --set managementConsole.coordination.parts.existingSecret=console-valkey
           refuse --set managementConsole.coordination.parts.caCertificates.existingSecret=console-valkey-ca
+          # The console's rate limits name its own limits, each at least 1 (ADR-1246).
+          refuse --set managementConsole.rateLimiting.limits.bff_adress=2400
+          refuse --set managementConsole.rateLimiting.limits.bff_user=0
+          refuse --set managementConsole.rateLimiting.limits.bff_user=2147483648
+          refuse --set managementConsole.rateLimiting.limits.bff_backchannel_logout=0
+          refuse --set managementConsole.rateLimiting.limits.bff_backchannel_logout=2147483648
+          console=$(helm template release "$CHART" --values "$base" \
+            --show-only templates/management-console-deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__bff_address"' <<< "$console" | grep -q 'value: "2400"'; then
+            echo "::error::The management console must render managementConsole.rateLimiting.limits as RateLimiting__Limits__<name>."
+            exit 1
+          fi
+          # A values file reads every number as a float, so a limit of a million or more renders as an integer, never as
+          # 1e+06, which the console's strict binding refuses.
+          limits="$RUNNER_TEMP/console-limits-values.yaml"
+          printf 'managementConsole:\n  rateLimiting:\n    limits:\n      bff_user: 1000000\n' > "$limits"
+          console=$(helm template release "$CHART" --values "$base" --values "$limits" \
+            --show-only templates/management-console-deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__bff_user"' <<< "$console" | grep -q 'value: "1000000"'; then
+            echo "::error::The management console must render a limit from a values file as an integer."
+            exit 1
+          fi
           # Every path of the console's host reaches the console; the server answers only at its own hosts (ADR-1437).
           ingress=$(helm template release "$CHART" --values "$base" --show-only templates/management-console-ingress.yaml)
           if grep -q 'path: /api' <<< "$ingress" || grep -Eq 'name: release-ncode-identity-host$' <<< "$ingress"; then

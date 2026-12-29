@@ -18,6 +18,7 @@
         <ProjectReference Include="..\NCode.Identity.Bff.Abstractions\NCode.Identity.Bff.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Client.Abstractions\NCode.Identity.OpenId.Client.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Events.Abstractions\NCode.Identity.Events.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.RateLimiting.Abstractions\NCode.Identity.RateLimiting.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Time\NCode.Identity.Time.csproj" />
         <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Jose.Time" />

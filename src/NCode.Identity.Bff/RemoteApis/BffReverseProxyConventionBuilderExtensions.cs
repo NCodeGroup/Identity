@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Builder;
 using NCode.Identity.Bff.Endpoints;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.Bff.RemoteApis;
 
@@ -23,7 +24,8 @@ public static class BffReverseProxyConventionBuilderExtensions
         /// routes are left as they are. Each YARP route whose metadata names a
         /// <see cref="BffReverseProxyMetadataKeys.Frontend"/> is limited to that frontend, as
         /// <c>RequireBffFrontend(...)</c> does, whether or not it is a remote API; a route without one serves every
-        /// frontend.
+        /// frontend. Every route is limited by the <see cref="BffRateLimits.Surface"/> rate-limit surface, a remote API
+        /// through <c>AsBffApi()</c>.
         /// </summary>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public ReverseProxyConventionBuilder AsBffRemoteApis()
@@ -35,6 +37,8 @@ public static class BffReverseProxyConventionBuilderExtensions
                 {
                     if (BffReverseProxyRoutes.IsRemoteApi(route))
                         endpoint.AsBffApi();
+                    else
+                        endpoint.WithRateLimiting(BffRateLimits.Surface);
 
                     var frontend = BffReverseProxyRoutes.GetFrontend(route);
                     if (frontend is not null)

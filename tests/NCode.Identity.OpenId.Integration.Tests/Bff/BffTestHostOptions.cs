@@ -37,4 +37,16 @@ internal readonly record struct BffTestHostOptions
     /// Gets the callback that registers additional services before the BFF is added.
     /// </summary>
     public Action<IServiceCollection>? ConfigureServices { get; init; }
+
+    /// <summary>
+    /// Gets the destination of the remote API the host maps at <see cref="BffTestHost.RemoteApiPath"/> with the user's
+    /// token, or <see langword="null"/> to map none.
+    /// </summary>
+    public string? RemoteApiDestination { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the host sends the BFF's browser security headers
+    /// (<c>UseBffSecurityHeaders()</c>).
+    /// </summary>
+    public bool UseSecurityHeaders { get; init; }
 }

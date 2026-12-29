@@ -14,19 +14,27 @@ namespace NCode.Identity.RateLimiting;
 /// <see cref="InvalidOperationException"/> naming a surface that is registered twice or whose name is empty or contains
 /// whitespace. <see cref="Get"/> throws one naming a surface an endpoint names and no package registers.
 /// </remarks>
+/// <param name="surfaces">The registered surfaces.</param>
 // See ADR-1246.
-internal sealed class DefaultRateLimitSurfaceCatalog : IRateLimitSurfaceCatalog
+internal sealed class DefaultRateLimitSurfaceCatalog(IEnumerable<IRateLimitSurface> surfaces)
+    : IRateLimitSurfaceCatalog
 {
     /// <summary>
     /// Gets the registered surfaces by their ordinal name.
     /// </summary>
-    private FrozenDictionary<string, IRateLimitSurface> SurfacesByName { get; }
+    private FrozenDictionary<string, IRateLimitSurface> SurfacesByName { get; } =
+        BuildCatalog(surfaces);
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="DefaultRateLimitSurfaceCatalog"/> class.
+    /// Builds the registered surfaces by their ordinal name.
     /// </summary>
     /// <param name="surfaces">The registered surfaces.</param>
-    public DefaultRateLimitSurfaceCatalog(IEnumerable<IRateLimitSurface> surfaces)
+    /// <returns>The surfaces by their ordinal name.</returns>
+    /// <exception cref="InvalidOperationException">A surface is registered more than once, or its name is empty or
+    /// contains whitespace.</exception>
+    private static FrozenDictionary<string, IRateLimitSurface> BuildCatalog(
+        IEnumerable<IRateLimitSurface> surfaces
+    )
     {
         var surfacesByName = new Dictionary<string, IRateLimitSurface>(StringComparer.Ordinal);
         foreach (var surface in surfaces)
@@ -43,7 +51,7 @@ internal sealed class DefaultRateLimitSurfaceCatalog : IRateLimitSurfaceCatalog
                 );
         }
 
-        SurfacesByName = surfacesByName.ToFrozenDictionary(StringComparer.Ordinal);
+        return surfacesByName.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     /// <inheritdoc />

@@ -148,6 +148,40 @@ public sealed class RateLimitGateTests : BaseTests
     }
 
     [Fact]
+    public async Task InvokeAsync_WhenAnEarlierGateFoundNoScope_JudgesTheRequestAtTheLaterGate()
+    {
+        // A root group's gate runs before a child group's gate that resolves what the surface counts in, so it finds no
+        // scope and leaves the request to the later gate.
+        SetEndpoint(RateLimitingMetadata.ForSurface(SurfaceName));
+        var scope = CreateStrictMock<RateLimitScope>().Object;
+        var resolved = false;
+        MockSurfaces.Setup(x => x.Get(SurfaceName)).Returns(MockSurface.Object).Verifiable();
+        MockSurface
+            .Setup(x => x.GetScopeAsync(HttpContext, CancellationToken.None))
+            .ReturnsAsync(() => resolved ? scope : null)
+            .Verifiable();
+        SetupDecision(scope, RateLimitDecision.Admitted);
+        var first = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
+        resolved = true;
+        var later = new RateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
+
+        var result = await later.InvokeAsync(HttpContext, CancellationToken.None);
+
+        Assert.Null(first);
+        Assert.Null(result);
+        MockRateLimiter.Verify(
+            x =>
+                x.AcquireAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<RateLimitContext>(),
+                    It.IsAny<RateLimitScope>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public async Task InvokeAsync_WhenTheRequestWasJudged_LetsItThroughWithoutJudgingAgain()
     {
         SetEndpoint(RateLimitingMetadata.ForSurface(SurfaceName));

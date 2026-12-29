@@ -10,8 +10,9 @@ namespace NCode.Identity.RateLimiting;
 /// The <see cref="IEndpointGate"/> that judges the <see cref="RateLimitStages.Request"/> stage of the surface an
 /// endpoint's last <see cref="RateLimitingMetadata"/> names, before minimal APIs bind the endpoint's parameters, and
 /// answers a refused request with a <see cref="RateLimitRefusalResult"/> before any endpoint work. An endpoint that
-/// names no surface, or opts out, is not judged, and a request is judged once, at the first gate an endpoint's
-/// conventions add.
+/// names no surface, or opts out, is not judged, and a request is judged once, at the first gate that finds its scope,
+/// so a gate that runs before the one that resolves what the surface counts in, such as a root group's before a child
+/// group's, leaves the request to the later gate.
 /// </summary>
 /// <param name="surfaces">The catalog of the registered surfaces.</param>
 /// <param name="rateLimiter">The request rate limiter.</param>
@@ -22,7 +23,7 @@ internal sealed class RateLimitGate(
 ) : IEndpointGate
 {
     /// <summary>
-    /// Gets the key under which a request records in <see cref="HttpContext.Items"/> that the gate judged it.
+    /// Gets the key under which a request records in <see cref="HttpContext.Items"/> that a gate judged it.
     /// </summary>
     private static object JudgedKey { get; } = new();
 
@@ -42,7 +43,7 @@ internal sealed class RateLimitGate(
         CancellationToken cancellationToken
     )
     {
-        if (!httpContext.Items.TryAdd(JudgedKey, true))
+        if (httpContext.Items.ContainsKey(JudgedKey))
             return null;
 
         var endpoint = httpContext.GetEndpoint();
@@ -53,6 +54,9 @@ internal sealed class RateLimitGate(
         var scope = await surface.GetScopeAsync(httpContext, cancellationToken);
         if (scope is null)
             return null;
+
+        // The request is judged here, so a later gate leaves it be; a gate that found no scope left it to a later one.
+        httpContext.Items[JudgedKey] = true;
 
         var context = new RateLimitContext { HttpContext = httpContext, Surface = surfaceName };
         var decision = await RateLimiter.AcquireAsync(

@@ -107,8 +107,9 @@ bounded cost.**
    stage's `Subject`, the caller it has authenticated, if any.
 5. **One gate judges every endpoint.** `RateLimitGate` is an `IEndpointGate` that judges the `request` stage of the
    endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards, a
-   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first place it is
-   added. A refusal is answered before any endpoint work.
+   Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first gate that finds
+   its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's before
+   a child group's, leaves the request to the later gate. A refusal is answered before any endpoint work.
 6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` limits each root endpoint group by the
    surface its `Name` names, through an `IRootEndpointGroupConvention` that the rate-limiting library registers and that
    runs after the group's own conventions: it adds the rate-limit gate after the group's own gates, so a gate that

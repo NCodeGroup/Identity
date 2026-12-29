@@ -22,6 +22,8 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
 
     private const string OtherSurfaceName = "other";
 
+    private const string ResolvedSurfaceName = "resolved";
+
     #region Scaffolding
 
     // Every request to the group's surface counts in one partition of a fixed one-minute window.
@@ -55,11 +57,16 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
 
         var keyspace = new Keyspace("test", "rate-limits");
         var scope = new TestRateLimitScope(keyspace, limit: 1);
-        foreach (var surface in new[] { GroupName, OtherSurfaceName })
+        IRateLimitSurface[] surfaces =
+        [
+            new TestRateLimitSurface(GroupName, scope),
+            new TestRateLimitSurface(OtherSurfaceName, scope),
+            new ResolvedScopeRateLimitSurface(ResolvedSurfaceName, scope),
+        ];
+        foreach (var surface in surfaces)
         {
-            var surfaceInstance = new TestRateLimitSurface(surface, scope);
-            serviceCollection.AddSingleton<IRateLimitSurface>(surfaceInstance);
-            var descriptor = CreateDescriptor(surface);
+            serviceCollection.AddSingleton(surface);
+            var descriptor = CreateDescriptor(surface.Name);
             var dataSource = new StaticDataSource<RateLimitDescriptor>([descriptor]);
             serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(dataSource);
         }
@@ -162,7 +169,65 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
         Assert.Equal(StatusCodes.Status429TooManyRequests, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task Apply_WhenAnEndpointGateResolvesTheScopeBeforeWithRateLimiting_CountsTheRequestAtTheEndpointsGate()
+    {
+        // The root group's gate runs first and finds no scope, so the gate WithRateLimiting adds after the endpoint's
+        // own gate judges the request.
+        var group = new TestEndpointGroup(GroupName);
+        var provider = new TestEndpointProvider(static endpoint =>
+            endpoint
+                .AddEndpointGate<RouteHandlerBuilder, ScopeResolvingGate>()
+                .WithRateLimiting(ResolvedSurfaceName)
+        );
+        await using var application = CreateApplication(group, provider);
+        var endpoint = GetEndpoint(application);
+
+        var admitted = await SendAsync(application, endpoint, CancellationToken.None);
+        var refused = await SendAsync(application, endpoint, CancellationToken.None);
+
+        Assert.Equal(ResolvedSurfaceName, endpoint.RateLimiting?.Surface);
+        Assert.Equal(StatusCodes.Status200OK, admitted.StatusCode);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.StatusCode);
+    }
+
     #endregion
+
+    // The gate that resolves what the resolved surface counts in, as a gate that resolves a request's tenant does.
+    private sealed class ScopeResolvingGate : IEndpointGate
+    {
+        public static object ResolvedKey { get; } = new();
+
+        public ValueTask<IResult?> InvokeAsync(
+            HttpContext httpContext,
+            CancellationToken cancellationToken
+        )
+        {
+            httpContext.Items[ResolvedKey] = true;
+            return ValueTask.FromResult<IResult?>(null);
+        }
+    }
+
+    // A surface that counts a request only once ScopeResolvingGate has resolved it.
+    private sealed class ResolvedScopeRateLimitSurface(string name, RateLimitScope scope)
+        : IRateLimitSurface
+    {
+        private RateLimitScope Scope { get; } = scope;
+
+        public string Name { get; } = name;
+
+        public ValueTask<RateLimitScope?> GetScopeAsync(
+            HttpContext httpContext,
+            CancellationToken cancellationToken
+        )
+        {
+            var resolved = httpContext.Items.ContainsKey(ScopeResolvingGate.ResolvedKey);
+            return ValueTask.FromResult(resolved ? Scope : null);
+        }
+
+        public IResult? GetRefusalBody(HttpContext httpContext, TimeSpan retryAfter) =>
+            Results.Text(TestRateLimitSurface.RefusalBody);
+    }
 
     private sealed class StaticDataSource<T>(IEnumerable<T> items) : ICollectionDataSource<T>
     {

@@ -111,6 +111,17 @@ public sealed class BffRemoteApiEndpointsTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public void MapBffRemoteApi_Always_LimitsTheEndpointByTheBffSurface()
+    {
+        var endpoints = CreateEndpoints();
+
+        endpoints.MapBffRemoteApi("/api/orders", Destination);
+
+        var endpoint = Assert.Single(GetEndpoints(endpoints));
+        Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface);
+    }
+
+    [Fact]
     public void MapBffRemoteApi_InARouteGroup_KeepsTheGroupPrefix()
     {
         var endpoints = CreateEndpoints();
@@ -299,6 +310,23 @@ public sealed class BffRemoteApiEndpointsTests : BaseTests, IAsyncLifetime
             Assert.Single(endpoint.Metadata.GetOrderedMetadata<BffFrontendAttribute>()).Name
         );
         Assert.NotNull(endpoint.Metadata.GetMetadata<BffApiAttribute>());
+    }
+
+    [Fact]
+    public void MapBffRemoteApis_ConfiguredApi_IsLimitedByTheBffSurface()
+    {
+        var endpoints = CreateEndpoints(x =>
+            x.RemoteApis["orders"] = new BffRemoteApiOptions
+            {
+                Path = "/api/orders",
+                Destination = Destination,
+            }
+        );
+
+        var group = endpoints.MapBffRemoteApis();
+
+        var endpoint = Assert.Single(GetEndpoints(group));
+        Assert.Equal(BffRateLimits.Surface, endpoint.RateLimiting?.Surface);
     }
 
     [Fact]

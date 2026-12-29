@@ -106,7 +106,7 @@ public class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
-    public async Task AddIdentityBff_WithConfiguration_RegistersTheRateLimitGateAndTheBffSurface()
+    public async Task AddIdentityBff_WithConfiguration_RegistersTheRateLimitGate()
     {
         var serviceCollection = CreateServices();
 
@@ -114,6 +114,16 @@ public class DefaultRegistrationTests : BaseTests
 
         await using var provider = serviceCollection.BuildServiceProvider();
         Assert.NotNull(provider.GetRequiredService<IRateLimitGate>());
+    }
+
+    [Fact]
+    public async Task AddIdentityBff_WithConfiguration_RegistersTheBffRateLimitSurface()
+    {
+        var serviceCollection = CreateServices();
+
+        serviceCollection.AddIdentityBff(CreateConfiguration());
+
+        await using var provider = serviceCollection.BuildServiceProvider();
         Assert.Contains(
             provider.GetServices<IRateLimitSurface>(),
             surface => surface.Name == BffRateLimits.Surface

@@ -39,7 +39,7 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     #region Collection Tests
 
     [Fact]
-    public void Collection_Always_HoldsTheAddressAndTheUserLimitsOfTheBffSurfaceAtTheRequestStage()
+    public void Collection_Always_HoldsTheAddressLimitThenTheUserLimit()
     {
         var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
 
@@ -47,35 +47,91 @@ public sealed class BffRateLimitDescriptorDataSourceTests
             [BffRateLimits.Address, BffRateLimits.User],
             descriptors.Select(descriptor => descriptor.Name)
         );
+    }
+
+    [Fact]
+    public void Collection_Always_NamesTheBffSurfaceOnEveryLimit()
+    {
+        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+
         Assert.All(
             descriptors,
-            descriptor =>
-            {
-                Assert.Equal(BffRateLimits.Surface, Assert.Single(descriptor.Surfaces));
-                Assert.Equal(RateLimitStages.Request, descriptor.Stage);
-                Assert.Equal(TimeSpan.FromMinutes(1), descriptor.Window);
-                Assert.True(descriptor.IsSliding);
-            }
+            descriptor => Assert.Equal(BffRateLimits.Surface, Assert.Single(descriptor.Surfaces))
         );
     }
 
     [Fact]
-    public void Collection_Always_CountsTheAddressLimitByRemoteAddressWithADefaultOf1200()
+    public void Collection_Always_CountsEveryLimitAtTheRequestStage()
+    {
+        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+
+        Assert.All(
+            descriptors,
+            descriptor => Assert.Equal(RateLimitStages.Request, descriptor.Stage)
+        );
+    }
+
+    [Fact]
+    public void Collection_Always_GivesEveryLimitAOneMinuteWindow()
+    {
+        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+
+        Assert.All(
+            descriptors,
+            descriptor => Assert.Equal(TimeSpan.FromMinutes(1), descriptor.Window)
+        );
+    }
+
+    [Fact]
+    public void Collection_Always_SlidesEveryWindow()
+    {
+        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+
+        Assert.All(descriptors, descriptor => Assert.True(descriptor.IsSliding));
+    }
+
+    [Fact]
+    public void Collection_Always_GivesTheAddressLimitADefaultOf1200()
     {
         var descriptor = GetDescriptor(BffRateLimits.Address);
 
         Assert.Equal(1200, descriptor.DefaultLimit);
-        Assert.Same(RateLimitSelectors.RemoteAddress, descriptor.PartitionValueSelector);
     }
 
     [Fact]
-    public void Collection_Always_CountsTheUserLimitBySessionAfterTheAddressLimitWithADefaultOf600()
+    public void Collection_Always_GivesTheUserLimitADefaultOf600()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.User);
+
+        Assert.Equal(600, descriptor.DefaultLimit);
+    }
+
+    [Fact]
+    public void Collection_Always_JudgesTheAddressLimitBeforeTheUserLimit()
     {
         var address = GetDescriptor(BffRateLimits.Address);
         var user = GetDescriptor(BffRateLimits.User);
 
-        Assert.Equal(600, user.DefaultLimit);
         Assert.True(address.Order < user.Order);
+    }
+
+    [Fact]
+    public void Collection_Always_CountsTheAddressLimitByRemoteAddress()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.Address);
+
+        Assert.Same(RateLimitSelectors.RemoteAddress, descriptor.PartitionValueSelector);
+    }
+
+    [Fact]
+    public void Collection_WhenTheRequestHasASession_CountsTheUserLimitByTheDigestOfItsIssuerAndSubject()
+    {
+        var descriptor = GetDescriptor(BffRateLimits.User);
+        var httpContext = CreateSignedInContext("https://id.example.com", "user-1");
+
+        var partition = descriptor.PartitionValueSelector(CreateContext(httpContext));
+
+        Assert.Equal(CoordinationKeys.ComputeDigest("https://id.example.com", "user-1"), partition);
     }
 
     [Fact]

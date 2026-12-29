@@ -79,7 +79,7 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     #region AddBffLibrary Tests
 
     [Fact]
-    public void AddBffLibrary_Always_RegistersTheBffRateLimitSurfaceAndItsLimits()
+    public void AddBffLibrary_Always_RegistersTheBffRateLimitSurface()
     {
         ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
 
@@ -90,6 +90,13 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
                 && descriptor.ImplementationType == typeof(BffRateLimitSurface)
                 && descriptor.Lifetime == ServiceLifetime.Singleton
         );
+    }
+
+    [Fact]
+    public void AddBffLibrary_Always_RegistersTheBffRateLimitDescriptors()
+    {
+        ClientBuilder.AddBffLibrary(EventsBuilder, RateLimitingBuilder);
+
         Assert.Single(
             Services,
             descriptor =>

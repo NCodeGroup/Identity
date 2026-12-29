@@ -15,6 +15,9 @@ strictPeerDependencies: false
 # Vite and Vitest auto-install) resolves to the root devDependency's range instead of the newest major (ADR-1152).
 overrides:
   '@types/node': '$@types/node'
+  # Material UI and Emotion each pin an exact csstype, and two copies make their CSSProperties types incompatible, which
+  # fails the typecheck of the theme. One copy keeps every dependent on the same types.
+  csstype: ^3.2.4
   # Lift the copies that security advisories name to their first fixed release, until every dependent asks for it:
   # minimatch GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w (eslint and typescript-eslint), glob GHSA-3g3m-2fjr-6pw4 and
   # GHSA-qxr8-q827-836c (Storybook's docgen plugin), and cross-spawn GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f

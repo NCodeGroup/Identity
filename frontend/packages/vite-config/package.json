@@ -18,8 +18,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "^6.1.2",
-    "vite": "^8.3.7"
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
   },
   "devDependencies": {
     "@ncodegroup/identity-test-support": "workspace:*",

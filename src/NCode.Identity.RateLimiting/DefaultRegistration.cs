@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Registration;
 
@@ -21,8 +22,9 @@ public static class DefaultRegistration
     {
         /// <summary>
         /// Registers the rate-limiting library: the request rate limiter, the catalogs of the registered rate-limit
-        /// descriptors and surfaces, the rate-limit gate, and the convention that limits every root endpoint group
-        /// <c>MapEndpointGroups()</c> maps by the surface its name names. The limiter counts through the
+        /// descriptors and surfaces, the rate-limit gate, the convention that limits every root endpoint group
+        /// <c>MapEndpointGroups()</c> maps by the surface its name names, and the check that stops the host at start
+        /// when an endpoint names a surface no package registers. The limiter counts through the
         /// <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the limits hold across
         /// every node that shares its coordination store.
         /// </summary>
@@ -46,6 +48,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IRootEndpointGroupConvention,
                 RateLimitRootEndpointGroupConvention
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IHostedService,
+                RateLimitSurfaceStartupCheck
             >();
 
             return serviceCollection.NewBuilder<RateLimitingLibrary>();

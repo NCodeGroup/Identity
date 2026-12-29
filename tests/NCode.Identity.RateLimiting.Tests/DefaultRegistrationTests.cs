@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NCode.Coordination;
 using NCode.Identity.Registration.AspNetCore;
 using Xunit;
@@ -46,6 +47,13 @@ public sealed class DefaultRegistrationTests : BaseTests
             descriptor =>
                 descriptor.ServiceType == typeof(IRootEndpointGroupConvention)
                 && descriptor.ImplementationType == typeof(RateLimitRootEndpointGroupConvention)
+                && descriptor.Lifetime == ServiceLifetime.Singleton
+        );
+        Assert.Single(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType == typeof(RateLimitSurfaceStartupCheck)
                 && descriptor.Lifetime == ServiceLifetime.Singleton
         );
     }

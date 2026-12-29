@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NCode.Identity.RateLimiting;
 
@@ -10,9 +11,9 @@ namespace NCode.Identity.RateLimiting;
 /// <see cref="IRateLimitSurface"/> instances.
 /// </summary>
 /// <remarks>
-/// The catalog is built on its first use, the first request the rate-limit gate judges, and throws an
-/// <see cref="InvalidOperationException"/> naming a surface that is registered twice or whose name is empty or contains
-/// whitespace. <see cref="Get"/> throws one naming a surface an endpoint names and no package registers.
+/// The catalog is built when it is first resolved, as the host starts and its rate-limit surface check resolves it, and
+/// throws an <see cref="InvalidOperationException"/> naming a surface that is registered twice or whose name is empty
+/// or contains whitespace. <see cref="Get"/> throws one naming a surface an endpoint names and no package registers.
 /// </remarks>
 /// <param name="surfaces">The registered surfaces.</param>
 // See ADR-1246.
@@ -55,8 +56,12 @@ internal sealed class DefaultRateLimitSurfaceCatalog(IEnumerable<IRateLimitSurfa
     }
 
     /// <inheritdoc />
+    public bool TryGet(string name, [NotNullWhen(true)] out IRateLimitSurface? surface) =>
+        SurfacesByName.TryGetValue(name, out surface);
+
+    /// <inheritdoc />
     public IRateLimitSurface Get(string name) =>
-        SurfacesByName.TryGetValue(name, out var surface)
+        TryGet(name, out var surface)
             ? surface
             : throw new InvalidOperationException(
                 $"An endpoint names the rate-limit surface '{name}', and no package registers an IRateLimitSurface of that name."

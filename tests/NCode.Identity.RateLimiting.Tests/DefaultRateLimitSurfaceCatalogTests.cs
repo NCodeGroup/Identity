@@ -74,4 +74,31 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
     }
 
     #endregion
+
+    #region TryGet Tests
+
+    [Fact]
+    public void TryGet_WhenTheSurfaceIsRegistered_ReturnsIt()
+    {
+        var registered = CreateSurface("registered");
+        var catalog = new DefaultRateLimitSurfaceCatalog([registered]);
+
+        var found = catalog.TryGet("registered", out var surface);
+
+        Assert.True(found);
+        Assert.Same(registered, surface);
+    }
+
+    [Fact]
+    public void TryGet_WhenNoSurfaceIsRegisteredUnderTheName_ReturnsFalse()
+    {
+        var catalog = new DefaultRateLimitSurfaceCatalog([CreateSurface("registered")]);
+
+        var found = catalog.TryGet("unknown", out var surface);
+
+        Assert.False(found);
+        Assert.Null(surface);
+    }
+
+    #endregion
 }

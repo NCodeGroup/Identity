@@ -130,16 +130,19 @@ bounded cost.**
    `MapBffEndpoints()`, `MapBffRemoteApi()`, `MapBffRemoteApis()`, `AsBffRemoteApis()`, `AsBffComponents()` and
    `MapManagementConsole()`, and the BFF's marks `AsBffApi()`, `AsBffPage()` and `AsBffHub()` name the `bff` surface on
    a host's own endpoint, so a hub's negotiate request and each of its connect requests count as requests; a controller
-   names it with `WithRateLimiting(BffRateLimits.Surface)`. `WithoutRateLimiting()` opts an endpoint or a group out, and
-   the later of the two in an endpoint's metadata wins. The opted-out endpoints are the health probes
-   (`MapHealthProbes()`), whose callers are the platform's own and which must answer during a flood; the OpenAPI
-   document and the API reference (`MapIdentityServerApiReference()`), public metadata a host maps only where it
-   configures them; the frontend bootstrap document (`/config/bootstrap.json`), public metadata the same for every
-   caller of a tier; and the interactive bundle assets, which resolve no tenant and serve the same public files to every
-   caller. A test enumerates every endpoint each host maps and fails on one that names neither a registered surface nor
-   the opt-out. A host that registers the rate-limiting library refuses to start when an endpoint names a surface that
-   no `IRateLimitSurface` registers, such as a root group named for no surface that does not opt out:
-   `RateLimitSurfaceStartupCheck` checks every endpoint once the host has started, as
+   names it with `WithRateLimiting(BffRateLimits.Surface)`. `MapBffEndpoints()` names the `bff-backchannel-logout`
+   surface on its back-channel logout endpoint, which the provider calls server to server, so the browser requests and
+   any other requests from the provider's address never refuse a logout notification, which would leave a session the
+   user ended at the provider valid. `WithoutRateLimiting()` opts an endpoint or a group out, and the later of the two
+   in an endpoint's metadata wins. The opted-out endpoints are the health probes (`MapHealthProbes()`), whose callers
+   are the platform's own and which must answer during a flood; the OpenAPI document and the API reference
+   (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; the frontend
+   bootstrap document (`/config/bootstrap.json`), public metadata the same for every caller of a tier; and the
+   interactive bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates
+   every endpoint each host maps and fails on one that names neither a registered surface nor the opt-out. A host that
+   registers the rate-limiting library refuses to start when an endpoint names a surface that no `IRateLimitSurface`
+   registers, such as a root group named for no surface that does not opt out: `RateLimitSurfaceStartupCheck` checks
+   every endpoint once the host has started, as
    [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)'s
    BFF check does, and the catalog throws an `InvalidOperationException` naming such a surface at its first request, the
    backstop for an endpoint added after start.
@@ -152,6 +155,7 @@ bounded cost.**
    | `api`                        | the management API                                                                             | host   | `api_address`, 1,200 a minute                                | `api_principal` (`authenticated`, by `ManagementCallerGate`), 600 a minute           |
    | `setup`                      | the one-time setup                                                                             | host   | `setup_attempts`, 10 a minute, fixed, its `POST` routes only | none                                                                                 |
    | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute; `bff_user`, 600 a minute      | none                                                                                 |
+   | `bff-backchannel-logout`     | the back-channel logout endpoint of the backend for frontend and the management console host   | host   | `bff_backchannel_logout`, 6,000 a minute                     | none                                                                                 |
    | `directory`                  | the global directory API                                                                       | host   | `directory_address`, 600 a minute                            | `directory_client` (`authenticated`, by `DirectoryAuthenticationGate`), 600 a minute |
 
    `address` and `tenant` count the `openid` and `interactive-authentication` surfaces together, so a tenant's
@@ -181,8 +185,9 @@ bounded cost.**
    directory's calling client by its client ID, and `bff_user` the signed-in user by the digest of the session's issuer
    and subject once the backend for frontend's authentication has resolved the request's session (`IBffSessionFeature`),
    which it does before the endpoint runs; a request that `UseBff()`'s checks or authorization refuse never reaches the
-   gate, so it is not counted. Behind a proxy, a deployment must forward the client address for an address limit to
-   count callers, not the proxy.
+   gate, so it is not counted. `bff_backchannel_logout` counts the back-channel logout requests by remote address apart
+   from `bff_address`, with a default high enough for a provider that ends many sessions at once from one address.
+   Behind a proxy, a deployment must forward the client address for an address limit to count callers, not the proxy.
 10. **The per-minute tenant limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`)
     merged with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others
     to tenants. The authority that writes a limit is
@@ -216,7 +221,8 @@ bounded cost.**
     whatever the surface. The surface writes only the body: the `openid` surface the protocol error
     `temporarily_unavailable`, which the internal `RateLimitErrors` builds; the `api`, `setup` and `directory` surfaces
     a problem document whose `retryAfterSeconds` member repeats `Retry-After` (`RetryAfterProblem`,
-    [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); and the
+    [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); the
+    `bff-backchannel-logout` surface none of its own, since no browser calls the endpoint; and the
     `interactive-authentication` and `bff` surfaces a page under the surface's content security policy
     ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
     for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and none of their own otherwise, a request

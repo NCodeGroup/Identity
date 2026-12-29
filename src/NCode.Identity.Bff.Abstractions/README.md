@@ -3,7 +3,7 @@
 The contracts of NCode.Identity's backend for frontend: the session record, metadata, store (`IBffSessionStore`) and
 validators, the connection session of a circuit or hub, the token requirements, requests and accessor
 (`IBffTokenAccessor`), the login gate (`IBffLoginGate`), the endpoint attributes (`BffApiAttribute`,
-`BffPageAttribute`), the audit events and problem types, the names of the `bff` rate-limit surface and its limits
+`BffPageAttribute`), the audit events and problem types, the names of the BFF's rate-limit surfaces and their limits
 (`BffRateLimits`), and the `BffLibrary` marker.
 
 ## Registration

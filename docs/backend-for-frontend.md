@@ -890,13 +890,17 @@ deployment each have their own `PublicOrigin` and callback, and the `host` rule 
 shared coordination counters: `bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600
 requests a minute of one signed-in user, by the issuer and subject of the session the BFF's authentication resolves. A
 hub's negotiate request and each of its connect requests count as requests. A request without a remote address is not
-counted by `bff_address`, and a request that `UseBff()`'s checks or authorization refuse never reaches the gate. A
-counter store that cannot be read admits the request, as every rate limit does. `RateLimiting:Limits:bff_address` and
-`RateLimiting:Limits:bff_user` set other limits. A request over a limit is answered `429 Too Many Requests` with
-`Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a page navigation gets a static page that
-names the wait under a policy that allows nothing, and any other request a problem document whose `retryAfterSeconds`
-member repeats `Retry-After`; `UseBffSecurityHeaders()` adds each header the answer does not set. An endpoint the host
-maps beside the BFF's, such as a controller, names the surface with `WithRateLimiting(BffRateLimits.Surface)`
+counted by `bff_address`, and a request that `UseBff()`'s checks or authorization refuse never reaches the gate. The
+back-channel logout endpoint, which the provider calls server to server, is limited by the `bff-backchannel-logout`
+surface (`BffRateLimits.BackChannelLogoutSurface`) instead: `bff_backchannel_logout`, 6,000 requests a minute from one
+client address, so the other requests from the provider's address never refuse a logout notification. A counter store
+that cannot be read admits the request, as every rate limit does. `RateLimiting:Limits:bff_address`,
+`RateLimiting:Limits:bff_user` and `RateLimiting:Limits:bff_backchannel_logout` set other limits. A request over a limit
+is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a
+page navigation gets a static page that names the wait under a policy that allows nothing, and any other request a
+problem document whose `retryAfterSeconds` member repeats `Retry-After`; `UseBffSecurityHeaders()` adds each header the
+answer does not set. An endpoint the host maps beside the BFF's, such as a controller, names the surface with
+`WithRateLimiting(BffRateLimits.Surface)`
 ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 ### 5.10 Frontends

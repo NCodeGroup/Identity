@@ -60,7 +60,9 @@ the deployment provides:
 
 `RateLimiting__Limits__bff_address` and `RateLimiting__Limits__bff_user` set the console's rate limits, 1,200 requests a
 minute from one client address and 600 requests a minute of one signed-in user by default, which every endpoint but
-`/health/live` and `/health/ready` counts in. A request over a limit is answered `429` with `Retry-After`, and the host
+`/health/live`, `/health/ready` and the back-channel logout endpoint counts in.
+`RateLimiting__Limits__bff_backchannel_logout` sets the back-channel logout endpoint's own limit, 6,000 requests a
+minute from one client address by default. A request over a limit is answered `429` with `Retry-After`, and the host
 counts a client by its forwarded address only behind a proxy that the `ForwardedHeaders` section trusts
 ([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 

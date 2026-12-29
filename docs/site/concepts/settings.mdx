@@ -1,0 +1,98 @@
+---
+title: Settings
+description: Settings are a closed vocabulary that merge down a cascade of scopes, where a narrower scope can tighten a limit and never loosen it.
+sidebar:
+  label: Settings
+  order: 2
+---
+
+Every behavior an operator can tune in NCode Identity is a setting. This page explains how settings are named and where
+they apply, how a value at one scope combines with the values above it, how security profiles bundle limits, and how to
+see the result that governs a scope.
+
+## Scopes and the cascade
+
+Every setting has a registered descriptor, and the names form a closed vocabulary: a name with no descriptor, or a value
+that does not conform to its descriptor's type, is rejected wherever it enters the system and is never loaded, stored or
+skipped. Configuration is validated when the host starts, and a management write is validated before it is stored and
+answers `400` with a problem keyed by setting name.
+
+A scope is a registered name with the parent scope whose settings cascade into it. The server registers `platform` as
+the root, `team` beneath it, `tenant` beneath the team, and `client` and `resource_server` beneath the tenant. A team
+can nest beneath a parent team, and the resolver folds that lineage.
+
+Each descriptor declares the scopes it applies to, the scopes whose effective settings read it. A settings document may
+carry a setting only at a scope that applies it or at a scope that cascades into one that does. A client setting is
+accepted in client, tenant, team and platform documents, but not in a resource server's document. A stored document that
+carries a setting outside its scopes fails closed when it loads, and the error names the scopes where the setting
+applies.
+
+## Ceilings, floors and defaults
+
+A setting merges by the polarity of its value, as its descriptor declares. The merge runs as `merge(parent, child)`, so
+a narrower scope can only move a value in the safe direction.
+
+- *Ceilings.* A narrower scope can lower a ceiling and never raise it. Token, code, request and key lifetimes, clock
+  skew and size caps keep the smaller value. Toggles such as `allow_loopback_redirect` need both scopes to allow them.
+  Capability lists, such as the `*_supported` settings, keep the values both scopes list.
+- *Floors.* A narrower scope can raise a floor and never lower it. Requirements such as `require_pkce` hold when either
+  scope sets them, and minimums such as `password_min_length` keep the larger value.
+- *Overrides.* A value without restriction semantics, such as the end-user session's lifetimes, is replaced by the
+  narrower scope's value within its own rules.
+
+A narrower scope therefore never loosens a broader scope's security setting. Raising a lifetime that is capped means
+raising it at the platform, because a lifetime's default is also its maximum.
+
+An unset list restricts nothing: enforcement rejects a value only when a list is present and does not name it. A set
+list is an explicit ceiling, and a set but empty list permits nothing. The registries enforce what the server can do, so
+a `*_supported` list is policy, and a package enables an extension grant or a custom scope by registering it. The one
+exception is an algorithm list that decides what the server accepts from another party or protects a token with: an
+unset list permits nothing, because the platform root always supplies those lists.
+
+The platform root is a secure baseline made of the descriptors' defaults, algorithm lists computed from the registered
+algorithms, and the contributions of the replaceable `IDefaultSettingsProvider` implementations. For example, the
+baseline grants `authorization_code`, `refresh_token`, device code and CIBA, answers with the `code` response type,
+requires the `S256` PKCE method, and offers no `none`, `dir` or `RSA1_5` algorithm. The settings under
+`OpenId:Platform:Settings` are layered above the baseline, and a configured value replaces the baseline's value.
+
+## Security profiles
+
+A security profile is a named bundle of ceilings, defaults and requirements. The built-in profiles are `fapi2`,
+`fapi1-advanced` and `production`, and the catalog of registered profiles is replaceable. A scope selects profiles
+through the `security_profiles` setting, whose selections accumulate platform, team, tenant, then client. A child never
+removes a profile a parent selected. A resource server selects none, because a profile is a baseline for the
+authorization server's dealings with a client.
+
+Profiles compose by conjunction: each selected profile contributes its own ceilings, and contradictory ceilings leave a
+set but empty list, which fails closed. A profile can build on another by selecting it in its own ceiling. A profile's
+defaults sit beneath the scope's own settings, and when several selected profiles default the same setting, the first
+name in ordinal order wins. A ceiling can exclude a protocol default, as the `fapi2` signing ceilings exclude `RS256`,
+so the profile also supplies a default that its ceiling allows.
+
+A profile's requirements run at the point each one guards, such as the authorization request, the token request or
+client authentication. A requirement that several selected profiles share runs once, and a failure names a selected
+security profile rather than one profile. The `fapi2` profile, for instance, rejects a client whose authentication
+method is `none` with `unauthorized_client`.
+
+Every scope's settings pass through the same expansion of the selected profiles, whether they come from configuration, a
+stored document or a preview, so a client sees one result however its settings were written.
+
+## Effective settings
+
+One service resolves a scope's effective settings, `IEffectiveSettingsResolver`. The team and tenant factories, the
+client resolver, the key rollover and the management handlers all go through it, and a host can replace its default
+implementation. A document that cannot be honored fails the resolution, and a stored document that cannot be read fails
+a management request with `409` until a settings write replaces it.
+
+The management API previews the result with `GET …/effective-settings` on the platform, a team, a tenant, a client and a
+resource server, each addressed by its route. The body is a flat object of setting names and values in the discovery
+representation, non-discoverable settings included, and it lists only the settings that apply within the scope. The
+preview resolves and expands as the server does at runtime, authorizes `Read` on the same resource as the raw settings
+read, and carries no ETag, because a merged view spans several entities. Discovery shows only the discoverable settings
+of a tenant, so the authorized preview is the way to see the rest.
+
+The guides put settings to work: [Sign users in and ask their consent](/guides/sign-in-users/),
+[Register clients](/guides/register-clients/), [Run tenants](/guides/run-tenants/) and
+[Call the management API](/guides/call-the-management-api/) each read or write settings at a scope. The concepts
+[Secrets and the key hierarchy](/concepts/secrets-and-keys/) and [Capabilities](/concepts/capabilities/) describe what
+the settings govern.

@@ -1,0 +1,71 @@
+---
+title: Accounts
+description: The packages that keep local accounts, store them, sign them in and manage them through the management API.
+sidebar:
+  label: Accounts
+  order: 4
+---
+
+A local account belongs to one local connection of a tenant, behind a named store seam that a host can fill with its
+own store. The Accounts packages hold the seam and its contracts, the default password hasher, the store over ASP.NET
+Core Identity, the sign-in against local accounts and the management endpoints that create and change them.
+
+## Packages
+
+- [`NCode.Identity.OpenId.Accounts`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts): the default
+  password hasher of the local accounts: PBKDF2, configured by `PasswordHasherOptions`, which hashes and verifies a
+  password in its NFC form.
+- [`NCode.Identity.OpenId.Accounts.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Abstractions):
+  the contracts of the local accounts: the store seam (`ILocalAccountStore`, `ILocalAccountTransferStore`) and its
+  named-store catalog, the persisted account and its claims, the password hasher (`IPasswordHasher`), the sign-in
+  identifiers and their shadowing rules, the account length limits (`AccountMaxLengths`) and the `LocalAccountLibrary`
+  marker that the opt-in local-account capabilities require.
+- [`NCode.Identity.OpenId.Accounts.AspNetIdentity`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.AspNetIdentity):
+  the local-account store over ASP.NET Core Identity. It adapts a host's `UserManager<TUser>` to the store seam,
+  prefixes each normalized user name and email with the tenant's and the connection's identifiers so they are unique
+  per connection, and hashes and verifies a password's NFC form.
+- [`NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore):
+  the Entity Framework Core model configuration of that store: the lengths of the columns its tenant-prefixed lookups
+  need, and the display name and connection columns it requires.
+- [`NCode.Identity.OpenId.Accounts.Authentication`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Authentication):
+  the sign-in against local accounts: the resource-owner password grant, the account-sourced UserInfo claims, the
+  refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification,
+  password change and reset, email verification and email sign-in codes, with failed attempts limited per account.
+- [`NCode.Identity.OpenId.Accounts.Management`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Management):
+  the local-account endpoints of the management API: each connection's accounts under
+  `/api/tenants/{tenantId}/connections/{connectionId}/local-accounts`, the platform's accounts under
+  `/api/platform/local-accounts` on the control-plane cell, and the default account validator.
+- [`NCode.Identity.OpenId.Accounts.Management.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Management.Abstractions):
+  the contracts of the local-account management: the requests and resources of the endpoints, the account creator and
+  validator seams (`ILocalAccountCreator`, `ILocalAccountValidator`) and the audit event of a changed account.
+
+## Which package a host references
+
+- A host that keeps local accounts references a store and calls `AddDefaultPasswordHasher()` from
+  `NCode.Identity.OpenId.Accounts`, which registers the PBKDF2 `IPasswordHasher`. A host that registers another
+  `IPasswordHasher` before that call, such as one backed by ASP.NET Core Identity, keeps it.
+- A store of the host's own is registered with `builder.AddLocalAccountStore(factory)` from
+  `NCode.Identity.OpenId.Accounts.Abstractions`, under the name a local connection's `store` option selects. It extends
+  the `IServiceBuilder<StoreManagerLibrary>` of a persistence package and returns `IServiceBuilder<LocalAccountLibrary>`.
+- The store over ASP.NET Core Identity is `builder.AddAspNetIdentityLocalAccountStore<TUser>()`, where `TUser` is an
+  `IdentityUser` that implements `ITenantBoundUser`. The host registers ASP.NET Core Identity itself and sizes the user
+  name and email columns to `AccountMaxLengths`. With Entity Framework Core, the host's `IdentityDbContext` calls
+  `HasTenantLookupLengths()` from `NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore` on the user
+  entity in `OnModelCreating`, after `base.OnModelCreating`; that package registers no service.
+- `AddLocalAccountAuthentication(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Authentication` enables the
+  password grant, which is otherwise answered as unsupported, and the account-sourced UserInfo claims.
+  `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary)` implements the interactive surface's
+  seams over local accounts and takes the `IServiceBuilder<MailLibrary>` that sends the email codes. Both extend the
+  `IServiceBuilder<OpenIdAuthenticationLibrary>` that `AddOpenIdAuthenticationLibrary(…)` returns, and neither compiles
+  without a store.
+- `builder.AddLocalAccountManagement(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Management` extends the
+  `IServiceBuilder<OpenIdManagementLibrary>` that `AddOpenIdManagementLibrary(rateLimitingBuilder)` returns, and does
+  not compile without a store. `NCode.Identity.OpenId.Accounts.Management.Abstractions` holds contracts only and
+  registers nothing.
+
+## Read more
+
+- [Sign users in and ask their consent](/guides/sign-in-users/)
+- [Email codes](/concepts/email-codes/)
+- [Call the management API](/guides/call-the-management-api/)
+- [Run tenants](/guides/run-tenants/)

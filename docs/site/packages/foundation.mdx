@@ -1,0 +1,48 @@
+---
+title: Foundation
+description: The HTTP building blocks, the schema-versioned JSON serializer and the periods that every other NCode Identity package builds on.
+sidebar:
+  label: Foundation
+  order: 1
+---
+
+The Foundation packages sit below every capability. They hold the HTTP building blocks of an ASP.NET Core host, the
+serializer of the payloads NCode Identity stores as JSON, and the periods its settings and tokens define. Any
+NCode Identity package may reference them, and no package of the NCode.Jose product does.
+
+## Packages
+
+- [`NCode.Identity.AspNetCore`](https://www.nuget.org/packages/NCode.Identity.AspNetCore): the HTTP building blocks on
+  ASP.NET Core. They cover page and response security (Content-Security-Policy, icon links, `no-store`), problem
+  documents that ask the caller to wait, front-channel endpoint metadata, single-page bundles and form reads. They also
+  cover host hardening with Strict-Transport-Security, trusted forwarded headers, health probes, and HTTP logging that
+  writes a body only for an endpoint that opts in.
+- [`NCode.Identity.AspNetCore.Abstractions`](https://www.nuget.org/packages/NCode.Identity.AspNetCore.Abstractions): the
+  contracts of those building blocks: the HTTP result contracts, `HttpResultException`, `UriDescriptor`, the
+  front-channel endpoint metadata and the endpoint gate.
+- [`NCode.Identity.Json`](https://www.nuget.org/packages/NCode.Identity.Json): the schema-versioned serializer of the
+  payloads stored at rest as JSON, and the JSON converters only NCode Identity uses. A stored payload names its schema
+  version, so a stored record that lacks a member its version wrote fails closed.
+- [`NCode.Identity.Time`](https://www.nuget.org/packages/NCode.Identity.Time): the periods that settings and tokens
+  define, the periods a timer accepts (`TimerPeriod`) and the span between two instants (`TimePeriod`).
+
+## Which package a host references
+
+A host references `NCode.Identity.AspNetCore` for the hardening it composes on its `IServiceCollection`, such as
+`AddTransportSecurity(configuration)`, `AddStrictTransportSecurity(configuration)`,
+`AddTrustedForwardedHeaders(configuration)`, `AddHostFilteringValidation(configuration)`, `AddServerHeaderSuppression()`
+and `AddGuardedHttpLogging()`. Each one binds its configuration section strictly and validates it when the host starts.
+
+`NCode.Identity.AspNetCore.Abstractions` holds contracts only and registers nothing. A package that only describes its
+endpoints or results references it instead of the implementation.
+
+`NCode.Identity.Json` registers its serializer with `services.AddPersistedPayloadSerializer()`, which chains the
+upcaster steps registered for each schema version. Its converters need no registration. `NCode.Identity.Time` registers
+nothing, because its types are values.
+
+## Read more
+
+- [Hardening](/deploy/hardening/)
+- [Configuration](/deploy/configuration/)
+- [Settings](/concepts/settings/)
+- [Capabilities](/concepts/capabilities/)

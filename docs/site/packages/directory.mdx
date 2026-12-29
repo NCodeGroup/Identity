@@ -1,0 +1,49 @@
+---
+title: Global directory
+description: The packages of the global directory, which reserves tenant and team identifiers platform-wide and places each tenant in a cell.
+sidebar:
+  label: Global directory
+  order: 7
+---
+
+The global directory reserves tenant and team identifiers platform-wide, places each tenant in a cell and publishes team
+and platform documents. Its ports are contracts, its server is the store behind the `directory/v1` API, and its remote
+adapter is what a cell uses to reach that API over HTTP.
+
+## Packages
+
+- [`NCode.Identity.OpenId.GlobalDirectory`](https://www.nuget.org/packages/NCode.Identity.OpenId.GlobalDirectory): the
+  remote adapter of the global directory, the tenant, team, platform and cell directories of a cell that reaches the
+  directory service over HTTP with a client-credentials token, and the validation of the management tokens a cell
+  accepts from the control plane.
+- [`NCode.Identity.OpenId.GlobalDirectory.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.GlobalDirectory.Abstractions):
+  the ports of the global directory, the tenant, team, cell and platform directories (`ITenantDirectory`,
+  `ITeamDirectory`, `ICellDirectory`, `IPlatformDirectory`), the tenant placer and moves, the cell identity and options,
+  the control plane's options, the document appliers and the directory feed.
+- [`NCode.Identity.OpenId.GlobalDirectory.Server`](https://www.nuget.org/packages/NCode.Identity.OpenId.GlobalDirectory.Server):
+  the global directory server, the store that reserves identifiers, places tenants in cells and publishes documents,
+  with the `directory/v1` API that serves it to the cells. The directory issues and validates its own bearer tokens.
+
+## Which package a host references
+
+A cell references `NCode.Identity.OpenId.GlobalDirectory` and calls `builder.AddOpenIdDirectoryClient(configuration)`.
+When the `Directory:Url` setting is set, it registers the remote directories and binds the `Directory` section strictly,
+validated when the host starts; otherwise it registers nothing, so a cell that runs on its own keeps the local adapters
+that `NCode.Identity.OpenId.Core` registers.
+
+The directory service references `NCode.Identity.OpenId.GlobalDirectory.Server` and calls
+`builder.AddOpenIdDirectoryServer(configuration)`, which registers the store as the tenant, team, cell, platform and
+replicated-document directories, runs a hosted service that deletes the expired tenant move offers every hour, and binds
+`DirectoryServerOptions` strictly from the `DirectoryServer` section. `endpoints.MapDirectory()` maps the API.
+
+`NCode.Identity.OpenId.GlobalDirectory.Abstractions` holds contracts only and registers nothing; a host references it
+for the directory ports its own code uses.
+
+## Read more
+
+- [Tenants and cells](/concepts/tenants-and-cells/): how a platform is a global directory over independent cells.
+- [Run tenants](/guides/run-tenants/): serve several tenants from one deployment.
+- [ADR-1411](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
+  and
+  [ADR-1536](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
+  the decisions behind the directory and the control-plane cell.

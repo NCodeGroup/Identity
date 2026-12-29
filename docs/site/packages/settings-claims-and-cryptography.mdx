@@ -1,0 +1,46 @@
+---
+title: 'Settings, claims and cryptography'
+description: The packages for settings and their scopes, claims serialization and the cryptography service.
+sidebar:
+  label: Settings and crypto
+  order: 11
+---
+
+These three capabilities are each registered by their own `Add…Library()` call and composed under
+`AddOpenIdCoreLibrary`. Settings merge down the platform, team, tenant, resource-server and client scopes as ceilings
+and floors over a secure baseline. Claims serialize and deserialize claims, identities and principals. The
+cryptography service produces random bytes and keys and computes hashes.
+
+## Packages
+
+- [`NCode.Identity.Claims`](https://www.nuget.org/packages/NCode.Identity.Claims): the default claims serializer and
+  claims service, which serialize and deserialize claims, claims identities and claims principals, and copy claims
+  between principals.
+- [`NCode.Identity.Claims.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Claims.Abstractions): the
+  contracts of claims: the serializer with its serializable claim, identity and principal, and the claims service.
+- [`NCode.Identity.Cryptography`](https://www.nuget.org/packages/NCode.Identity.Cryptography): the default
+  cryptography service: random bytes, random keys and hashing, each key and hash written as text in an NCode.Buffers
+  binary text format.
+- [`NCode.Identity.Cryptography.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Cryptography.Abstractions):
+  the contract of the cryptography service, `ICryptoService`.
+- [`NCode.Identity.Settings`](https://www.nuget.org/packages/NCode.Identity.Settings): the default settings: the
+  setting descriptor and scope collections and their providers, setting collections and their factories, and the
+  setting serializer.
+- [`NCode.Identity.Settings.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Settings.Abstractions): the
+  contracts of settings: descriptors, scopes, rules and merges, setting collections with their providers and
+  factories, and the setting serializer.
+
+## Which package a host references
+
+- `services.AddSettingsLibrary()` from `NCode.Identity.Settings` registers the settings services and returns
+  `IServiceBuilder<SettingsLibrary>`, which `AddOpenIdCoreLibrary(…)` extends. A package adds a setting or a scope by
+  registering its descriptor.
+- `services.AddClaimsLibrary()` from `NCode.Identity.Claims` registers `IClaimsSerializer` and `IClaimsService`.
+- `services.AddCryptographyLibrary()` from `NCode.Identity.Cryptography` registers `ICryptoService`.
+- Each `.Abstractions` package holds contracts only and registers nothing. Reference one to write against its contracts
+  without the implementation.
+
+## Read more
+
+- [Settings](/concepts/settings/)
+- [Extensibility](/concepts/extensibility/)

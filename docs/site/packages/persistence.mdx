@@ -1,0 +1,31 @@
+---
+title: Persistence
+description: The one package that holds every persistence contract of NCode Identity.
+sidebar:
+  label: Persistence
+  order: 12
+---
+
+NCode Identity keeps every persistence contract in one package. A persistence package, such as the Entity Framework
+stores of the OpenID provider, implements them, so the rest of the family writes against stores and never against a
+database.
+
+## Packages
+
+- [`NCode.Identity.Persistence.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Persistence.Abstractions):
+  stores, the store manager with its factory and provider, paging with protected cursors, concurrency tokens and the
+  store-neutral `StoreConcurrencyException`, post-commit work, the database role-name rule, the Postgres identifier
+  quoting, the migration-history check, the `[ExpandMigration]` and `[ContractMigration]` markers, the Postgres
+  connection's two forms and the runtime role's grant statements, and the surrogate key generator with its UUIDv7
+  default.
+
+## Which package a host references
+
+- `services.AddSurrogateKeyGenerator()` registers the UUIDv7 default of `ISurrogateKeyGenerator`.
+- The rest are contracts that a persistence package implements, such as `AddEntityFrameworkPersistenceServices<TDbContext>()`,
+  which returns the `IServiceBuilder<StoreManagerLibrary>` this package marks.
+
+## Read more
+
+- [Migrations](/deploy/migrations/)
+- [Extensibility](/concepts/extensibility/)

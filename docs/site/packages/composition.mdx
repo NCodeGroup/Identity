@@ -1,0 +1,54 @@
+---
+title: Composition
+description: The packages that compose a host, from the registration contracts to the one call that registers the whole server.
+sidebar:
+  label: Composition
+  order: 2
+---
+
+The Composition packages turn the libraries into a running host. They hold the contracts a package uses to take part in
+host startup, the endpoint registration on ASP.NET Core, the opt-in metrics pipeline, and the composition root that
+registers the whole family in the order its prerequisites need.
+
+## Packages
+
+- [`NCode.Identity.AspNetCore.OpenTelemetry`](https://www.nuget.org/packages/NCode.Identity.AspNetCore.OpenTelemetry):
+  the opt-in OpenTelemetry metrics registration for an ASP.NET Core host. It covers every `NCode.Identity.*` meter and
+  the platform's built-in meters with bounded attributes, exported over OTLP when an endpoint is configured.
+- [`NCode.Identity.Registration`](https://www.nuget.org/packages/NCode.Identity.Registration): the host composition
+  contracts, `IStartupPrerequisite`, a step the host runs before any hosted service and before an offline command, and
+  `HealthCheckTags`, which groups the health checks a host maps to its probes.
+- [`NCode.Identity.Registration.AspNetCore`](https://www.nuget.org/packages/NCode.Identity.Registration.AspNetCore):
+  endpoint registration on ASP.NET Core, with endpoint providers, nested endpoint groups and endpoint dispositions.
+- [`NCode.Identity.Server`](https://www.nuget.org/packages/NCode.Identity.Server): the composition root of the OpenID
+  Connect provider. It holds one call that registers the whole family, the binding of the server's options from
+  configuration, the frontend bootstrap document, the deployment-safety checks and the host's offline commands.
+
+## Which package a host references
+
+A host references `NCode.Identity.Server` and calls `services.AddIdentityServer()`, which registers events, background
+jobs, mail, rate limiting, Data Protection, secrets and their persistence, JOSE, JWT, the protocol client, settings,
+claims, cryptography, and the OpenID core, authentication and management libraries. It returns `IIdentityServerBuilder`,
+which exposes the builder of each library for the opt-in capabilities. On it, `AddConfiguration(configuration)` binds
+the server's options and registers the KMS key wrappers and each configured remote key provider, and
+`AddFrontendBootstrap(…)` publishes the frontend runtime bootstrap document. The host adds its storage, its
+coordination, its root key provider and the opt-in capabilities.
+
+A host maps its endpoints with `NCode.Identity.Registration.AspNetCore`: `AddEndpointGroupRouting()` registers the route
+builder for the registered endpoint-group hierarchy, and `app.MapEndpointGroups()` maps it. A package that applies a
+convention to every root endpoint group registers an `IRootEndpointGroupConvention`.
+
+`services.AddOpenTelemetryMetrics(configuration)` from `NCode.Identity.AspNetCore.OpenTelemetry` adds the OTLP exporter
+only when an OTLP endpoint is configured, so a host without a collector exports nothing. Only a host references this
+package: every other NCode Identity package records through `System.Diagnostics.Metrics` alone.
+
+`NCode.Identity.Registration` registers nothing itself. A package registers an `IStartupPrerequisite` for a step every
+use of the host's services needs first, and tags a health check a replica cannot serve without with
+`HealthCheckTags.Readiness`. The registration builder, `IServiceBuilder<TMarker>`, is the `NCode.Registration` package.
+
+## Read more
+
+- [Configuration](/deploy/configuration/)
+- [The images](/deploy/images/)
+- [Extensibility](/concepts/extensibility/)
+- [Metrics](/reference/metrics/)

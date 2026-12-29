@@ -122,9 +122,9 @@ and the `form_post` response only by its client's origin.**
    subresources, not pages. `Strict-Transport-Security`: it is a transport header that belongs to the host's pipeline
    ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
 8. **The interactive pages are wired through one type.** `InteractivePageSecurity.Create(branding)` returns the nonce
-   and the policy of one response. Login, consent, the bundle pages and the error formatter each create one per response
-   and pass its nonce to the renderer, and `InteractiveHtmlResult` writes the page through `SetHtmlPageSecurity`. The
-   bundle runs only the scripts and styles that carry the page's nonce (decision 6).
+   and the policy of one response. Login, consent, the bundle pages, the error formatter and the rate-limit refusal page
+   each create one per response and pass its nonce to the renderer, and `InteractiveHtmlResult` writes the page through
+   `SetHtmlPageSecurity`. The bundle runs only the scripts and styles that carry the page's nonce (decision 6).
 9. **No CORS policy applies to a front-channel endpoint.** An endpoint the user agent navigates to and a script never
    calls carries `IFrontChannelEndpointMetadata`, which `WithFrontChannel()` adds and `Endpoint.IsFrontChannel` reads:
    the authorization, continue and end-session endpoints and the interactive surface with its bundle assets (FAPI 2.0

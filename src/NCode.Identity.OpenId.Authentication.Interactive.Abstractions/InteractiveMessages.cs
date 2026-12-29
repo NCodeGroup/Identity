@@ -7,9 +7,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the
-/// no-JavaScript login, consent, logout confirmation and authorization error pages, and the messages the login page
-/// shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail
-/// subjects and body formats are plain text the mail carries as they are.
+/// no-JavaScript login, consent, logout confirmation, authorization error and too-many-requests pages, and the messages
+/// the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain
+/// text; the mail subjects and body formats are plain text the mail carries as they are.
 /// </summary>
 // See ADR-1402.
 [PublicAPI]

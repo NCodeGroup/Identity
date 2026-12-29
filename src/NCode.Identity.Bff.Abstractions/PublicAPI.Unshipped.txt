@@ -15,6 +15,10 @@ const NCode.Identity.Bff.BffProblemTypes.TokenUnavailable = "urn:ncode:identity:
 const NCode.Identity.Bff.BffProblemTypes.InvalidRequest = "urn:ncode:identity:bff:invalid_request" -> string!
 const NCode.Identity.Bff.BffProblemTypes.AntiforgeryTokenInvalid = "urn:ncode:identity:bff:antiforgery_token_invalid" -> string!
 const NCode.Identity.Bff.BffProblemTypes.MethodNotAllowed = "urn:ncode:identity:bff:method_not_allowed" -> string!
+NCode.Identity.Bff.BffRateLimits
+const NCode.Identity.Bff.BffRateLimits.Address = "bff_address" -> string!
+const NCode.Identity.Bff.BffRateLimits.Surface = "bff" -> string!
+const NCode.Identity.Bff.BffRateLimits.User = "bff_user" -> string!
 NCode.Identity.Bff.BffSessionEndReasons
 const NCode.Identity.Bff.BffSessionEndReasons.LoggedOut = "logged_out" -> string!
 const NCode.Identity.Bff.BffSessionEndReasons.IdleTimeout = "idle_timeout" -> string!

@@ -88,6 +88,8 @@ public class InteractiveLocalesTests
             messages.StaySignedInButton,
             messages.SignOutButton,
             messages.AuthorizationErrorTitle,
+            messages.TooManyRequestsTitle,
+            messages.TooManyRequestsMessage,
             messages.InvalidCredentialsError,
             messages.MissingCredentialsError,
             messages.ConnectionRequiredError,

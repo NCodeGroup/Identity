@@ -95,6 +95,42 @@ public sealed class EndpointRateLimitingTests
     }
 
     [Fact]
+    public async Task Endpoints_InTheOpenIdHost_LimitTheInteractiveSurfaceByItsSurfaceAndOptOutItsBundleAssets()
+    {
+        await using var factory = new HostApplicationFactory();
+
+        var endpoints = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith("/account", StringComparison.Ordinal)
+                == true
+            )
+            .ToList();
+
+        var assets = endpoints
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith(
+                    "/account/assets/",
+                    StringComparison.Ordinal
+                ) == true
+            )
+            .ToList();
+        var pages = endpoints.Except(assets).ToList();
+        Assert.NotEmpty(pages);
+        Assert.All(
+            pages,
+            endpoint =>
+                Assert.Equal(
+                    OpenIdRateLimitSurfaces.InteractiveAuthentication,
+                    endpoint.RateLimiting?.Surface
+                )
+        );
+        var asset = Assert.Single(assets);
+        Assert.Same(RateLimitingMetadata.Disabled, asset.RateLimiting);
+    }
+
+    [Fact]
     public async Task Endpoints_InTheManagementConsoleHost_AreEachLimitedByARegisteredSurfaceOrOptedOut()
     {
         await using var factory = new ManagementConsoleApplicationFactory();

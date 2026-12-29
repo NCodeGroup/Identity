@@ -23,8 +23,10 @@ internal static class DefaultRegistration
         /// <summary>
         /// Configures the OpenID provider's rate limits on the <c>openid</c> surface: the surface, which the rate-limit
         /// gate on the OpenID endpoint group judges in the tenant's scope, its descriptors, the tenant limits and
-        /// rate-limit setting descriptors that set them, and the tenant rate limiter that judges its later stages. The
-        /// judging is the request rate limiter's, which the rate-limiting library registers.
+        /// rate-limit setting descriptors that set them, the tenant rate limiter that judges its later stages, and the
+        /// <see cref="ITenantRateLimitScopeProvider"/> through which another surface that serves a tenant, such as the
+        /// interactive sign-in and consent surface, counts in the same tenant scope. The judging is the request rate
+        /// limiter's, which the rate-limiting library registers.
         /// </summary>
         /// <param name="rateLimitingBuilder">The <see cref="RateLimitingLibrary"/> builder, the compile-time proof that
         /// the request rate limiter the tenant rate limiter judges through is registered.</param>
@@ -41,6 +43,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<AuthenticationMetrics>();
             serviceCollection.TryAddSingleton<ITenantRateLimiter, DefaultTenantRateLimiter>();
+            serviceCollection.TryAddSingleton<
+                ITenantRateLimitScopeProvider,
+                DefaultTenantRateLimitScopeProvider
+            >();
             serviceCollection.TryAddEnumerableSingleton<
                 IRateLimitSurface,
                 OpenIdRateLimitSurface

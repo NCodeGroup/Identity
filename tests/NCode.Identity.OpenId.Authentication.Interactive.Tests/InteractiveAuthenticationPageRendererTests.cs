@@ -788,6 +788,52 @@ public class InteractiveAuthenticationPageRendererTests
 
     #endregion
 
+    #region RenderTooManyRequestsPage Tests
+
+    [Fact]
+    public void RenderTooManyRequestsPage_WithoutTheBundle_WritesAStandalonePageWithTheRateLimitedAlert()
+    {
+        var writer = new ArrayBufferWriter<char>();
+
+        InteractiveAuthenticationPageRenderer.RenderTooManyRequestsPage(writer, CreateFrame());
+
+        var html = writer.WrittenSpan.ToString();
+        Assert.Equal(
+            "<!doctype html><html lang=\"xx\"><head><meta charset=\"utf-8\" />"
+                + "<base href=\"/acme/account/\" />"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />"
+                + "<title>Xx too many requests title</title></head><body><div id=\"root\">"
+                + "<main class=\"auth-card\"><h1>Xx too many requests title</h1>"
+                + "<p id=\"rate-limited\" role=\"alert\" class=\"auth-error\">Xx too many requests message</p>"
+                + "</main></div></body></html>",
+            html
+        );
+    }
+
+    [Fact]
+    public void RenderTooManyRequestsPage_WhenAMessageHoldsMarkup_EncodesIt()
+    {
+        var locale = TestLocales.Xx with
+        {
+            Messages = TestLocales.Xx.Messages with
+            {
+                TooManyRequestsMessage = "<script>alert(1)</script>",
+            },
+        };
+        var writer = new ArrayBufferWriter<char>();
+
+        InteractiveAuthenticationPageRenderer.RenderTooManyRequestsPage(
+            writer,
+            CreateFrame(locale: locale)
+        );
+
+        var html = writer.WrittenSpan.ToString();
+        Assert.DoesNotContain("<script>alert(1)</script>", html, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html, StringComparison.Ordinal);
+    }
+
+    #endregion
+
     #region RenderBundlePage Tests
 
     [Fact]

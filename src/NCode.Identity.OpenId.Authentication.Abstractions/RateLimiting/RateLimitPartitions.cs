@@ -15,12 +15,14 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 public static class RateLimitPartitions
 {
     /// <summary>
-    /// The requests from one remote address to a tenant's protocol endpoints.
+    /// The requests from one remote address to a tenant's protocol endpoints and interactive sign-in and consent
+    /// surface, counted together.
     /// </summary>
     public const string Address = "address";
 
     /// <summary>
-    /// The requests from every caller to a tenant's protocol endpoints.
+    /// The requests from every caller to a tenant's protocol endpoints and interactive sign-in and consent surface,
+    /// counted together.
     /// </summary>
     public const string Tenant = "tenant";
 

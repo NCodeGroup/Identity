@@ -35,8 +35,9 @@ internal interface ITenantRateLimiter
     );
 
     /// <summary>
-    /// Creates the scope a request to the <c>openid</c> surface is judged in: the tenant's keyspace and limits, its
-    /// metrics and refusal log, and the usage meters it adds to the request's rate-limit state.
+    /// Creates the scope a request to a surface that serves a tenant, the <c>openid</c> or the
+    /// <c>interactive-authentication</c> surface, is judged in: the tenant's keyspace and limits, its metrics and
+    /// refusal log, and the usage meters it adds to the request's rate-limit state.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> of the request.</param>
     /// <param name="client">The confidential <see cref="OpenIdClient"/> the request authenticated as, or

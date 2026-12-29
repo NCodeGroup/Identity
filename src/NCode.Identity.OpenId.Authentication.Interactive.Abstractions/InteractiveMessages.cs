@@ -7,9 +7,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the
-/// no-JavaScript login, consent, logout confirmation and authorization error pages, and the messages the login page
-/// shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail
-/// subjects and body formats are plain text the mail carries as they are.
+/// no-JavaScript login, consent, logout confirmation, authorization error and too-many-requests pages, and the messages
+/// the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain
+/// text; the mail subjects and body formats are plain text the mail carries as they are.
 /// </summary>
 // See ADR-1402.
 [PublicAPI]
@@ -85,6 +85,16 @@ public sealed record InteractiveMessages
     /// Gets the heading and the document title of the authorization error page.
     /// </summary>
     public required string AuthorizationErrorTitle { get; init; }
+
+    /// <summary>
+    /// Gets the heading and the document title of the page a browser shows when a rate limit refuses a page navigation.
+    /// </summary>
+    public required string TooManyRequestsTitle { get; init; }
+
+    /// <summary>
+    /// Gets the message the page a browser shows when a rate limit refuses a page navigation tells the end user.
+    /// </summary>
+    public required string TooManyRequestsMessage { get; init; }
 
     /// <summary>
     /// Gets the message the login page shows when the username or the password is incorrect.

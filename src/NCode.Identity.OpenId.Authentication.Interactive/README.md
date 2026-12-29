@@ -17,6 +17,16 @@ The host supplies the `IInteractiveCredentialVerifier` that checks credentials, 
 `AddLocalAccountInteractiveAuthentication(…)` registers, and orders `UseAntiforgery()` after `UseAuthentication()` and
 `UseAuthorization()`.
 
+## Rate limits
+
+Every route of the surface but the bundle's files is rate limited by the `interactive-authentication` surface it
+registers, in the scope of the tenant the request resolves: the tenant's `rate_limit_address_per_minute` and
+`rate_limit_tenant_per_minute` settings cap the surface's requests and the protocol endpoints' together, in the same
+counters. A refused request is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, and
+before its form is read. A refused page navigation, one whose `Sec-Fetch-Mode` is `navigate`, gets a page a browser
+shows, under the surface's content security policy, in the locale the request selects; any other refused request gets a
+problem document whose `retryAfterSeconds` member repeats `Retry-After`.
+
 ## Related Packages
 
 - `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` holds the contracts this package implements and the
@@ -34,6 +44,8 @@ The host supplies the `IInteractiveCredentialVerifier` that checks credentials, 
   codes.
 - [ADR-1402](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md):
   the interactive surface renders in the locale the request prefers.
+- [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
+  rate limits are registered descriptors counted in shared coordination counters.
 - [Email codes](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/email-codes.md)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

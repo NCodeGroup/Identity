@@ -188,6 +188,10 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.StaySignedI
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.StaySignedInButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyCodesError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyCodesError.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyRequestsMessage.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyRequestsMessage.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyRequestsTitle.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyRequestsTitle.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.UsernameLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.UsernameLabel.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.VerificationMailBodyFormat.get -> string!

@@ -6597,17 +6597,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1289](docs/decisions/1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md),
   [#410](https://github.com/NCodeGroup/Identity/issues/410)).
 
-- **Per-tenant rate limits.** Three settings limit the requests per minute a tenant's protocol endpoints serve:
+- **Per-tenant rate limits.** Three settings limit the requests per minute a tenant serves:
   `rate_limit_tenant_per_minute` (every request), `rate_limit_address_per_minute` (one remote address, an IPv6 address
-  counted by its `/64`), and `rate_limit_client_per_minute` (one authenticated confidential client, set on the tenant or
-  the client). Each is unset (unlimited) by default and merges with `Min`, and each is a limit, set by the
+  counted by its `/64`), both across its protocol endpoints and its interactive sign-in and consent surface together,
+  and `rate_limit_client_per_minute` (one authenticated confidential client of its protocol endpoints, set on the tenant
+  or the client). Each is unset (unlimited) by default and merges with `Min`, and each is a limit, set by the
   administrators above the tenant or client whose settings carry it. The limiter counts in the shared coordination
   counters with a two-window sliding estimate, so the limits hold across replicas that share a store. A refused request
-  is answered `429 Too Many Requests` with `temporarily_unavailable`, `Retry-After`, and `Cache-Control: no-store`, and
-  is neither handled nor audited
+  is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, `temporarily_unavailable` from a
+  protocol endpoint, and is neither handled nor audited
   ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [ADR-1418](docs/decisions/1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md),
-  [#84](https://github.com/NCodeGroup/Identity/issues/84), [#563](https://github.com/NCodeGroup/Identity/issues/563)).
+  [#84](https://github.com/NCodeGroup/Identity/issues/84), [#563](https://github.com/NCodeGroup/Identity/issues/563),
+  [#1271](https://github.com/NCodeGroup/Identity/issues/1271)).
 
 - **A replica sheds a tenant's protocol requests once its in-flight requests fill the tenant's share of its capacity.**
   `OpenId:Admission:ConcurrencyLimit`, set in the host chart as `admission.concurrencyLimit`, is the most metered

@@ -52,14 +52,14 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
 
     private static void AssertDescriptor(
         RateLimitDescriptor actual,
+        string[] surfaces,
         string stage,
         int order,
         TimeSpan window,
         bool isSliding
     )
     {
-        var surface = Assert.Single(actual.Surfaces);
-        Assert.Equal(OpenIdRateLimitSurfaces.OpenId, surface);
+        Assert.Equal(surfaces, actual.Surfaces);
         Assert.Equal(stage, actual.Stage);
         Assert.Equal(order, actual.Order);
         Assert.Equal(window, actual.Window);
@@ -88,6 +88,11 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         );
         AssertDescriptor(
             descriptors[0],
+            surfaces:
+            [
+                OpenIdRateLimitSurfaces.OpenId,
+                OpenIdRateLimitSurfaces.InteractiveAuthentication,
+            ],
             stage: RateLimitStages.Request,
             order: 100,
             window: TimeSpan.FromMinutes(1),
@@ -95,6 +100,11 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         );
         AssertDescriptor(
             descriptors[1],
+            surfaces:
+            [
+                OpenIdRateLimitSurfaces.OpenId,
+                OpenIdRateLimitSurfaces.InteractiveAuthentication,
+            ],
             stage: RateLimitStages.Request,
             order: 200,
             window: TimeSpan.FromMinutes(1),
@@ -102,6 +112,7 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         );
         AssertDescriptor(
             descriptors[2],
+            surfaces: [OpenIdRateLimitSurfaces.OpenId],
             stage: RateLimitStages.Request,
             order: 300,
             window: TimeSpan.FromDays(1),
@@ -109,6 +120,7 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         );
         AssertDescriptor(
             descriptors[3],
+            surfaces: [OpenIdRateLimitSurfaces.OpenId],
             stage: OpenIdRateLimitStages.ClientAuthentication,
             order: 100,
             window: TimeSpan.FromMinutes(1),
@@ -116,6 +128,7 @@ public sealed class DefaultRateLimitDescriptorDataSourceTests : BaseTests
         );
         AssertDescriptor(
             descriptors[4],
+            surfaces: [OpenIdRateLimitSurfaces.OpenId],
             stage: OpenIdRateLimitStages.TokenRequest,
             order: 100,
             window: TimeSpan.FromDays(1),

@@ -26,8 +26,6 @@ namespace NCode.Identity.Bff.Authentication;
 // See ADR-1292 and ADR-1256.
 internal sealed class BffPageReload(BffCookies cookies)
 {
-    private const string SecFetchModeHeaderName = "Sec-Fetch-Mode";
-    private const string NavigateFetchMode = "navigate";
     private const string ContentType = "text/html; charset=utf-8";
     private const string UrlPlaceholder = "{url}";
     private const string PageTemplate =
@@ -56,11 +54,9 @@ internal sealed class BffPageReload(BffCookies cookies)
         if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method))
             return false;
 
-        var fetchMode = request.Headers[SecFetchModeHeaderName].ToString();
-        if (
-            fetchMode.Length != 0
-            && !string.Equals(fetchMode, NavigateFetchMode, StringComparison.OrdinalIgnoreCase)
-        )
+        // A browser that sends no Fetch Metadata loses its Strict session cookie on a cross-site navigation too, so a
+        // request without Sec-Fetch-Mode is reloaded as a navigation is; only a declared other mode is not.
+        if (request.IsNavigation() is false)
             return false;
 
         if (

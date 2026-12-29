@@ -487,6 +487,44 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     }
 
     [Fact]
+    public async Task RotateAsync_WhenTheHandOverIsAtTheClockSkewsEdge_HandsOverNow()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, CreateSecret("next"));
+        SetupSave();
+
+        var result = await Rotator.RotateAsync(
+            CreateRequest(activatesWhen: Now.AddMinutes(-5)),
+            CancellationToken.None
+        );
+
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
+        Assert.NotNull(PlannedRotation);
+        Assert.Equal(Now, PlannedRotation.Value.ActivatesWhen);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheHandOverIsJustPastTheClockSkew_ReturnsInvalidInstants()
+    {
+        var old = CreateSecret("old");
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+
+        var result = await Rotator.RotateAsync(
+            CreateRequest(activatesWhen: Now.AddMinutes(-5).AddTicks(-1)),
+            CancellationToken.None
+        );
+
+        Assert.Equal(TenantKeyRotationStatuses.InvalidInstants, result.Status);
+        Assert.Equal("activatesWhen is in the past.", result.Problem);
+    }
+
+    [Fact]
     public async Task RotateAsync_WhenTheTenantIsMissing_ReturnsNotFound()
     {
         MockTenantStore

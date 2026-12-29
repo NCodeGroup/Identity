@@ -34,8 +34,8 @@ internal class DefaultRateLimitSettingDescriptorDataSource
     {
         get
         {
-            // rate_limit_tenant_per_minute: the most requests per minute the tenant's protocol endpoints serve, across
-            // every caller.
+            // rate_limit_tenant_per_minute: the most requests per minute the tenant's protocol endpoints and
+            // interactive sign-in and consent surface serve together, across every caller.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.RateLimitTenantPerMinute,
@@ -45,9 +45,10 @@ internal class DefaultRateLimitSettingDescriptorDataSource
                 OnMerge = SettingMerge.Min,
             };
 
-            // rate_limit_address_per_minute: the most requests per minute the tenant's protocol endpoints serve to one
-            // remote address. A separate limit from the per-client one, because many clients may share an address (a
-            // NAT gateway or a backend), and one client may call from many.
+            // rate_limit_address_per_minute: the most requests per minute the tenant's protocol endpoints and
+            // interactive sign-in and consent surface serve together to one remote address. A separate limit from the
+            // per-client one, because many clients may share an address (a NAT gateway or a backend), and one client
+            // may call from many.
             yield return new SettingDescriptor<int>
             {
                 Name = OpenIdSettingNames.RateLimitAddressPerMinute,

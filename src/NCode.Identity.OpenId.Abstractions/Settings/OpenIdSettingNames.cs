@@ -1116,13 +1116,15 @@ public static class OpenIdSettingNames
 
     /// <summary>
     /// Contains the name of the <c>rate_limit_tenant_per_minute</c> setting: the most requests per minute a tenant's
-    /// protocol endpoints serve, across every caller. Unset means unlimited.
+    /// protocol endpoints and interactive sign-in and consent surface serve together, across every caller. Unset means
+    /// unlimited.
     /// </summary>
     public const string RateLimitTenantPerMinute = "rate_limit_tenant_per_minute";
 
     /// <summary>
     /// Contains the name of the <c>rate_limit_address_per_minute</c> setting: the most requests per minute a tenant's
-    /// protocol endpoints serve to one remote address. Unset means unlimited.
+    /// protocol endpoints and interactive sign-in and consent surface serve together to one remote address. Unset means
+    /// unlimited.
     /// </summary>
     public const string RateLimitAddressPerMinute = "rate_limit_address_per_minute";
 

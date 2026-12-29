@@ -13,8 +13,10 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// <summary>
 /// Provides an additive <see cref="RateLimitDescriptor"/> data source for the OpenID Provider's own rate limits and
 /// daily quotas on the <c>openid</c> surface: the per-minute limits for a remote address, a tenant and an authenticated
-/// client, the daily request quota, and the daily token-request quota. The tenant limits that
-/// <see cref="DefaultTenantRateLimitDataSource"/> registers give each its limit, overage and usage meters.
+/// client, the daily request quota, and the daily token-request quota. The per-minute address and tenant limits also
+/// count the <c>interactive-authentication</c> surface, in the same counters, so a tenant's limits cap its protocol and
+/// its interactive requests as one. The tenant limits that <see cref="DefaultTenantRateLimitDataSource"/> registers
+/// give each its limit, overage and usage meters.
 /// </summary>
 // See ADR-1246.
 internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<RateLimitDescriptor>
@@ -29,11 +31,16 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
         {
             // address, order 100: the narrowest per-minute limit is judged first, and a request it refuses is not
             // counted against the tenant, so one address over its own limit cannot spend the allowance every other
-            // caller of the tenant shares. A request without a remote address is not limited by address.
+            // caller of the tenant shares. A request without a remote address is not limited by address. The
+            // interactive surface's requests count in the same counter.
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Address,
-                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+                Surfaces =
+                [
+                    OpenIdRateLimitSurfaces.OpenId,
+                    OpenIdRateLimitSurfaces.InteractiveAuthentication,
+                ],
                 Stage = RateLimitStages.Request,
                 Order = 100,
                 Window = TimeSpan.FromMinutes(1),
@@ -42,11 +49,16 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             };
 
             // tenant, order 200: the per-minute limit across every caller, judged after the address limit and before
-            // the daily quota, so a request that only the tenant limit refuses does not spend the quota.
+            // the daily quota, so a request that only the tenant limit refuses does not spend the quota. The
+            // interactive surface's requests count in the same counter.
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Tenant,
-                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+                Surfaces =
+                [
+                    OpenIdRateLimitSurfaces.OpenId,
+                    OpenIdRateLimitSurfaces.InteractiveAuthentication,
+                ],
                 Stage = RateLimitStages.Request,
                 Order = 200,
                 Window = TimeSpan.FromMinutes(1),

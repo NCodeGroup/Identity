@@ -746,6 +746,34 @@ try {
             '# 1001. A', '', '- **Status:** Accepted', $metadata, '', '## Context', '',
             '- **Rule:** A short first line. A second line that continues it.'))
 
+    $repository = New-Repository 'mdx-site-page' @{
+        'docs/site/guide.mdx'  = "# Guide`n"
+        'docs/other/guide.mdx' = "# Guide`n"
+    }
+    $import = Assert-Longer "import { $((@('Abcdefgh') * 12) -join ', ') } from '@ncodegroup/docs/components';"
+    $page = New-Text @(
+        '---',
+        'title: Guide',
+        '---',
+        '',
+        $import,
+        'export const width = 120;',
+        '',
+        '<Pitfalls>',
+        '',
+        'A short first line.',
+        'A second line that continues it.',
+        '',
+        '</Pitfalls>')
+    Write-FixtureFile (Join-Path $repository 'docs/site/guide.mdx') $page
+    Write-FixtureFile (Join-Path $repository 'docs/other/guide.mdx') $page
+    Assert-Problems 'a site page is judged as Markdown under docs/site alone, and its import and export lines keep their lines' $repository @(
+        "docs/site/guide.mdx(10): $markdownUnderFilled")
+    Assert-Problems '-Fix refills the prose of a site page' $repository @() @{ Fix = $true }
+    Assert-FileText 'a refilled site page keeps its front matter, its import and export lines and its component lines' $repository 'docs/site/guide.mdx' (New-Text @(
+            '---', 'title: Guide', '---', '', $import, 'export const width = 120;', '', '<Pitfalls>', '',
+            'A short first line. A second line that continues it.', '', '</Pitfalls>'))
+
     Write-Host "$testCount doc-comment-fill checks passed."
 }
 finally {

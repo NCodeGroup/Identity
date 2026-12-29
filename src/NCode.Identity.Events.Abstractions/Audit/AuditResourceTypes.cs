@@ -39,6 +39,16 @@ public static class AuditResourceTypes
     public const string TenantSecret = "tenant.secret";
 
     /// <summary>
+    /// A resource server, named by its identifier.
+    /// </summary>
+    public const string ResourceServer = "resource_server";
+
+    /// <summary>
+    /// A resource server's stored secret, named by its secret identifier.
+    /// </summary>
+    public const string ResourceServerSecret = "resource_server.secret";
+
+    /// <summary>
     /// The resource type of a master key, which protects the stored secrets of a tenant, and the Data Protection key
     /// ring and host data of the platform.
     /// </summary>

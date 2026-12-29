@@ -14,6 +14,7 @@ using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.Core.Tests.Coordination;
+using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
@@ -55,6 +56,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
+    private Mock<IResourceServerStore> MockResourceServerStore { get; }
     private Mock<ITeamStore> MockTeamStore { get; }
     private Mock<IClaimService> MockClaimService { get; }
     private IOptions<CoordinationHostOptions> HostOptions { get; } =
@@ -91,7 +93,14 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         MockAmbientTenantAccessor
             .Setup(x => x.BeginUnscoped("tenant key rollover"))
             .Returns(Mock.Of<IDisposable>());
+
+        // A tenant whose resource servers the pass reads is scoped to it.
+        MockAmbientTenantAccessor
+            .Setup(x => x.BeginScope(It.IsAny<string>()))
+            .Returns(Mock.Of<IDisposable>())
+            .Verifiable(Times.AtMost(int.MaxValue));
         MockTenantStore = CreateStrictMock<ITenantStore>();
+        MockResourceServerStore = CreateStrictMock<IResourceServerStore>();
         MockTeamStore = CreateStrictMock<ITeamStore>();
         MockClaimService = CreateStrictMock<IClaimService>();
         MockEventPublisher = CreateStrictMock<IEventPublisher>();
@@ -475,7 +484,7 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         MockCustodyGuard
             .Setup(x => x.MayChangeKeysAsync(FirstTenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false)
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Once); // the tenant's own keys; no resource server is listed to ask about
 
         await Service.RollOverAsync(CancellationToken.None);
     }
@@ -491,12 +500,439 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenProvisioningIsDisabled_ClaimsNoWindow()
+    public async Task RollOverAsync_WhenProvisioningIsDisabled_RollsOverOptedInKeys()
     {
-        // Every mock is strict with no setup: resolving the specifications or claiming the window fails the test.
+        // The policy is strict with no setup: resolving the specifications fails the test. The planner is given none.
         KeyProvisioning.Enabled = false;
+        SetupNoKeysDestroyed();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+
+        var first = CreateSecret("first");
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, [first]);
+        var plan = SetupPlan([first], empty: false, specifications: []);
+        SetupApply(FirstTenantId, [first], plan);
+        SetupSave();
+        SetupAnnouncement(FirstTenantId);
 
         await Service.RollOverAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAResourceServerHoldsAnOptedInKey_AppliesItsPlan()
+    {
+        SetupNoKeysDestroyed();
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+
+        // The tenant holds no key of its own, so only its resource server changes.
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var optedIn = CreateOptedInSecret("api-key");
+        var resourceServer = CreateResourceServer("api", isSystem: false, optedIn);
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        var plan = SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
+        var auditEvent = CreateAuditEvent("api-key");
+        MockRollover
+            .Setup(x =>
+                x.ApplyToResourceServerAsync(
+                    MockResourceServerStore.Object,
+                    FirstTenantId,
+                    "api",
+                    resourceServer.Secrets.Value,
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [auditEvent],
+                    RemovedSecrets = [],
+                }
+            )
+            .Verifiable(Times.Once);
+        SetupSave();
+        MockEventPublisher
+            .Setup(x => x.PublishAsync(auditEvent, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        MockAmbientTenantAccessor.Verify(x => x.BeginScope(FirstTenantId), Times.Once);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAResourceServerFails_RollsOverTheTenantsOtherResourceServers()
+    {
+        SetupNoKeysDestroyed();
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var failing = CreateResourceServer("api", isSystem: false, CreateOptedInSecret("api-key"));
+        var healthy = CreateResourceServer("web", isSystem: false, CreateOptedInSecret("web-key"));
+        SetupResourceServerPage(failing, healthy);
+        MockResourceServerStore
+            .Setup(x => x.GetOrDefaultAsync("api", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"))
+            .Verifiable(Times.Once);
+        SetupResourceServer(healthy);
+        var plan = SetupPlan(healthy.Secrets.Value, empty: false, specifications: []);
+        var auditEvent = CreateAuditEvent("web-key");
+        MockRollover
+            .Setup(x =>
+                x.ApplyToResourceServerAsync(
+                    MockResourceServerStore.Object,
+                    FirstTenantId,
+                    "web",
+                    healthy.Secrets.Value,
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [auditEvent],
+                    RemovedSecrets = [],
+                }
+            )
+            .Verifiable(Times.Once);
+        SetupSave();
+        MockEventPublisher
+            .Setup(x => x.PublishAsync(auditEvent, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            record => record.Id.Id == EventIds.ResourceServerKeyRolloverFailed
+        );
+        Assert.Contains("'api'", record.Message);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAResourceServerLosesTheRace_PublishesNothingForIt()
+    {
+        // The publisher is strict: an event for the discarded change fails the test.
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var resourceServer = CreateResourceServer(
+            "api",
+            isSystem: false,
+            CreateOptedInSecret("api-key")
+        );
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        var plan = SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
+        MockRollover
+            .Setup(x =>
+                x.ApplyToResourceServerAsync(
+                    MockResourceServerStore.Object,
+                    FirstTenantId,
+                    "api",
+                    resourceServer.Secrets.Value,
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [CreateAuditEvent("api-key")],
+                    RemovedSecrets = [],
+                }
+            )
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new StoreConcurrencyException("lost"))
+            .Verifiable(Times.Once);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            record => record.Id.Id == EventIds.ResourceServerKeyRolloverLostRace
+        );
+        Assert.Equal(LogLevel.Debug, record.Level);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenATenantsSaveLosesTheRace_DestroysTheKeysItGenerated()
+    {
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+
+        var first = CreateSecret("first");
+        var generated = CreateSecret("generated");
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, [first]);
+        var plan = SetupPlan([first], empty: false);
+        MockRollover
+            .Setup(x =>
+                x.ApplyAsync(
+                    MockTenantStore.Object,
+                    FirstTenantId,
+                    It.IsAny<IReadOnlyCollection<PersistedSecret>>(),
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new StoreConcurrencyException("lost"))
+            .Verifiable(Times.Once);
+        SetupDestroy([generated]);
+
+        await Service.RollOverAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAResourceServersSaveLosesTheRace_DestroysTheKeysItGenerated()
+    {
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var resourceServer = CreateResourceServer(
+            "api",
+            isSystem: false,
+            CreateOptedInSecret("api-key")
+        );
+        var generated = CreateSecret("generated");
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        var plan = SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
+        MockRollover
+            .Setup(x =>
+                x.ApplyToResourceServerAsync(
+                    MockResourceServerStore.Object,
+                    FirstTenantId,
+                    "api",
+                    resourceServer.Secrets.Value,
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new StoreConcurrencyException("lost"))
+            .Verifiable(Times.Once);
+        SetupDestroy([generated]);
+
+        await Service.RollOverAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAResourceServersSaveFails_DestroysTheKeysItGeneratedAndLogsTheFailure()
+    {
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var resourceServer = CreateResourceServer(
+            "api",
+            isSystem: false,
+            CreateOptedInSecret("api-key")
+        );
+        var generated = CreateSecret("generated");
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        var plan = SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
+        MockRollover
+            .Setup(x =>
+                x.ApplyToResourceServerAsync(
+                    MockResourceServerStore.Object,
+                    FirstTenantId,
+                    "api",
+                    resourceServer.Secrets.Value,
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("store unavailable"))
+            .Verifiable(Times.Once);
+        SetupDestroy([generated]);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            record => record.Id.Id == EventIds.ResourceServerKeyRolloverFailed
+        );
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenListingResourceServersFails_RollsOverTheNextTenant()
+    {
+        SetupNoKeysDestroyed();
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId, SecondTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+
+        // The first tenant's listing fails; the second tenant's listing reads no resource server.
+        var listings = 0;
+        MockResourceServerStore
+            .Setup(x =>
+                x.GetIdPageByManagedSecretAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() =>
+                ++listings == 1
+                    ? ValueTask.FromException<PagedResult<string>>(
+                        new InvalidOperationException("boom")
+                    )
+                    : ValueTask.FromResult(
+                        new PagedResult<string> { Items = [], NextCursor = null }
+                    )
+            )
+            .Verifiable(Times.AtMost(int.MaxValue));
+        var second = CreateSecret("second");
+        SetupTenantSettings(SecondTenantId);
+        SetupSecrets(SecondTenantId, [second]);
+        var secondPlan = SetupPlan([second], empty: false);
+        SetupApply(SecondTenantId, [second], secondPlan);
+        SetupSave();
+        SetupAnnouncement(SecondTenantId);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            record => record.Id.Id == EventIds.ResourceServerListingFailed
+        );
+        Assert.Contains("'acme'", record.Message);
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenAListedResourceServerIsSystem_LeavesIt()
+    {
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+
+        // The planner has no setup, so planning a system resource server throws, and the pass would log it.
+        var system = CreateResourceServer(
+            "system",
+            isSystem: true,
+            CreateOptedInSecret("system-key")
+        );
+        SetupResourceServerPage(system);
+        SetupResourceServer(system);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(
+            Logger.Collector.GetSnapshot(),
+            record => record.Exception is not null
+        );
+    }
+
+    [Fact]
+    public async Task RollOverAsync_WhenTheTenantsCustodyIsFenced_LeavesItsResourceServers()
+    {
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, secrets: null);
+        var resourceServer = CreateResourceServer(
+            "api",
+            isSystem: false,
+            CreateOptedInSecret("api-key")
+        );
+        SetupResourceServerPage(resourceServer);
+        SetupResourceServer(resourceServer);
+        SetupPlan(resourceServer.Secrets.Value, empty: false, specifications: []);
+        MockCustodyGuard
+            .Setup(x => x.MayChangeKeysAsync(FirstTenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false)
+            .Verifiable(Times.Once);
+
+        // The rollover has no setup for the resource server, so applying the plan would throw and be logged.
+        await Service.RollOverAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(
+            Logger.Collector.GetSnapshot(),
+            record => record.Exception is not null
+        );
     }
 
     [Fact]
@@ -962,6 +1398,23 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Setup(x => x.GetStore<ITenantStore>())
             .Returns(MockTenantStore.Object)
             .Verifiable();
+
+        // A tenant holds no resource server unless a test pages some, and a pass that never reaches a tenant's resource
+        // servers, such as a fenced one, reads none.
+        MockStoreManager
+            .Setup(x => x.GetStore<IResourceServerStore>())
+            .Returns(MockResourceServerStore.Object)
+            .Verifiable(Times.AtMost(int.MaxValue));
+        MockResourceServerStore
+            .Setup(x =>
+                x.GetIdPageByManagedSecretAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new PagedResult<string> { Items = [], NextCursor = null })
+            .Verifiable(Times.AtMost(int.MaxValue));
         MockStoreManager
             .Setup(x => x.GetStore<ITeamStore>())
             .Returns(MockTeamStore.Object)
@@ -1038,8 +1491,13 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Verifiable();
     }
 
-    private TenantKeyRolloverPlan SetupPlan(IReadOnlyCollection<PersistedSecret> held, bool empty)
+    private TenantKeyRolloverPlan SetupPlan(
+        IReadOnlyCollection<PersistedSecret> held,
+        bool empty,
+        IReadOnlyList<TenantKeySpecification>? specifications = null
+    )
     {
+        specifications ??= [TenantKeyTestData.Rs256];
         var plan = new TenantKeyRolloverPlan { Now = Now };
         if (!empty)
         {
@@ -1049,8 +1507,8 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
         MockPlanner
             .Setup(x =>
                 x.Plan(
-                    It.Is<IReadOnlyList<TenantKeySpecification>>(specifications =>
-                        specifications.SequenceEqual(new[] { TenantKeyTestData.Rs256 })
+                    It.Is<IReadOnlyList<TenantKeySpecification>>(actual =>
+                        actual.SequenceEqual(specifications)
                     ),
                     held,
                     It.IsAny<IReadOnlySettingCollection>(),
@@ -1061,6 +1519,56 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Verifiable();
         return plan;
     }
+
+    private static PersistedSecret CreateOptedInSecret(string secretId) =>
+        TenantKeyTestData.CreateSecret(
+            secretId,
+            Now.AddDays(-30),
+            Now.AddDays(-30),
+            Now.AddDays(60),
+            Now.AddDays(67),
+            managedBy: SecretManagers.KeyRollover
+        );
+
+    private static PersistedResourceServer CreateResourceServer(
+        string resourceServerId,
+        bool isSystem,
+        params PersistedSecret[] secrets
+    ) =>
+        new PersistedResourceServerBuilder
+        {
+            TenantId = FirstTenantId,
+            ResourceServerId = resourceServerId,
+            Identifier = $"https://{resourceServerId}.example.com",
+            IsSystem = isSystem,
+            Secrets = secrets,
+        }.Build();
+
+    private void SetupResourceServerPage(params PersistedResourceServer[] resourceServers) =>
+        MockResourceServerStore
+            .Setup(x =>
+                x.GetIdPageByManagedSecretAsync(
+                    SecretManagers.KeyRollover,
+                    It.Is<PageRequest>(page => page.Cursor == null && page.Limit == 100),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new PagedResult<string>
+                {
+                    Items = [.. resourceServers.Select(x => x.ResourceServerId)],
+                    NextCursor = null,
+                }
+            )
+            .Verifiable();
+
+    private void SetupResourceServer(PersistedResourceServer resourceServer) =>
+        MockResourceServerStore
+            .Setup(x =>
+                x.GetOrDefaultAsync(resourceServer.ResourceServerId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(resourceServer)
+            .Verifiable();
 
     private void SetupApply(
         string tenantId,

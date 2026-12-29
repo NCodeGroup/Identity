@@ -1147,7 +1147,9 @@ static NCode.Identity.OpenId.Management.Endpoints.ManagementEntityTags.GetIfMatc
 static NCode.Identity.OpenId.Management.Endpoints.ManagementEntityTags.MatchesIfNoneMatch(string? ifNoneMatch, string! concurrencyToken) -> bool
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.AuthenticationRequired(Microsoft.AspNetCore.Http.HttpContext! httpContext) -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.PatchNotApplied() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
+static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.ResourceChanged() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.ResourceNotFound() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
+static NCode.Identity.OpenId.Management.Endpoints.ManagementProblems.TenantKeysFenced() -> Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult!
 static NCode.Identity.OpenId.Management.Operations.Create.get -> Microsoft.AspNetCore.Authorization.Infrastructure.OperationAuthorizationRequirement!
 static NCode.Identity.OpenId.Management.Operations.Delete.get -> Microsoft.AspNetCore.Authorization.Infrastructure.OperationAuthorizationRequirement!
 static NCode.Identity.OpenId.Management.Operations.List.get -> Microsoft.AspNetCore.Authorization.Infrastructure.OperationAuthorizationRequirement!
@@ -1682,3 +1684,17 @@ NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResour
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.TenantMoveOfferResource() -> void
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.ToCell.get -> string!
 NCode.Identity.OpenId.Management.Contracts.GlobalDirectory.TenantMoveOfferResource.ToCell.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateRemoteSecretRequest.AutomaticRollover.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateRemoteSecretRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateSecretRequest.AutomaticRollover.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.CreateSecretRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.ActivatesWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.ActivatesWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.get -> bool?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.AutomaticRollover.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.HandOverNow.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.HandOverNow.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RotateTenantKeyRequest() -> void

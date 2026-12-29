@@ -73,10 +73,12 @@ to a tenant's key on its own is an audit event.**
      the grace: the keys it signed stay verifiable, and nothing signs with it.
    - A managed key published ahead of an activation that never comes activates and retires at that same instant, so its
      instants stay in order, and stays published for the grace because a client may have encrypted to it.
-   - An expired managed key is removed.
+   - An expired managed key is removed while key provisioning is enabled.
    - A key the rollover did not provision, whether an operator generated it through the management API or imported it,
-     keeps the lifecycle its creator gave it and is never retired, extended or removed: it is its creator's to keep. The
-     operator's `DELETE` retires a key at once on suspicion of compromise, and the next seed or pass replaces it.
+     is never retired, extended or removed by the provisioned keys' rules: it is its creator's to keep, unless its
+     creator opted it in to roll over as itself, or rotates it on demand
+     ([ADR-1556](1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). The operator's
+     `DELETE` retires a key at once on suspicion of compromise, and the next seed or pass replaces it.
    - A key bound to no algorithm is never retired for an unused algorithm, because it serves any.
 5. **Two paths share one planner.** The seed contributor applies the plan whenever the tenant materializes, so a tenant
    that is served gets its first key, its successors, and the retirement and removal of what it does not need, in the
@@ -100,9 +102,11 @@ to a tenant's key on its own is an audit event.**
      tenant whose only key for an algorithm retired is seeded like one that never held it. The planner also hands a
      tenant's keys over on a change of custody
      ([ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)).
-   - The pass runs only while key provisioning is enabled; a deployment that brings its own keys manages their
-     lifecycle. It never runs on the in-process job dispatcher, whose bounded workers a pass over every tenant would
-     hold.
+   - The pass runs whether or not key provisioning is enabled, and changes the provisioned keys only while it is: a
+     deployment that brings its own keys manages their lifecycle, and a key provisioned before provisioning was turned
+     off is left as it is. A key that opted in to roll over as itself rolls over either way
+     ([ADR-1556](1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). It never runs
+     on the in-process job dispatcher, whose bounded workers a pass over every tenant would hold.
 6. **Every server change is audited.** Each change is a `TenantKeyAuditEvent`: `tenant.key.generated`,
    `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended` and `tenant.key.removed`, in the `key` category
    with the `system` actor, the key's secret and its tenant as resources, and the reason, key identifier, type,

@@ -936,20 +936,21 @@ Until the first stable release, the [Unreleased] section describes the product a
   retirement, for the grace, of a key the rollover provisioned for an algorithm the tenant's settings no longer use; a
   later expiry for a key whose grace was raised since it was generated; and the removal of an expired key the rollover
   provisioned. A provisioned key names the rollover in `PersistedSecret.ManagedBy` (`SecretManagers.TenantKeyRollover`,
-  shown as `managedBy`), and a key an operator generated or imported through the management API is never retired,
-  extended or removed. The seed applies the plan whenever the tenant is materialized, and `TenantKeyRolloverService`
-  applies it in the background every `OpenId:Tenant:KeyRollover:Interval` (one hour), one replica per interval, the one
-  that claims the interval's window through NCode.Coordination, walking each enabled team's tenants under that team's
-  effective settings (a team that is disabled, or beneath a disabled team, is skipped, and a team that fails is logged
-  before the next one runs), each tenant in its own unit of work under its optimistic concurrency, and announces every
-  tenant it changed so every replica serves its keys as they are. A team's settings reconciliation seeds a tenant whose
-  only key for an algorithm has retired like one that never held it. Every change is an audit event,
-  `tenant.key.generated`, `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended` or `tenant.key.removed`,
-  in the `key` category with the `system` actor, published once the change is committed: the pass publishes after its
-  save, and a seed queues its events on `TenantSeedContext.RunAfterCommit`, whose steps the provisioner runs once the
-  seed has committed. Neither the seed nor the pass changes the keys of a tenant whose key custody is not `held`, a
-  local fence (`held`, `outgoing` or `incoming`) that a move sets on the tenant's own row, so key rollover never reads
-  the directory and a cell that still holds a moved tenant's copy never destroys a remote key the tenant's cell uses
+  shown as `managedBy`), and a key an operator generated or imported through the management API keeps the lifecycle its
+  creator gave it unless its creator opts it in to roll over as itself. The seed applies the plan whenever the tenant is
+  materialized, and `TenantKeyRolloverService` applies it in the background every `OpenId:Tenant:KeyRollover:Interval`
+  (one hour), one replica per interval, the one that claims the interval's window through NCode.Coordination, walking
+  each enabled team's tenants under that team's effective settings (a team that is disabled, or beneath a disabled team,
+  is skipped, and a team that fails is logged before the next one runs), each tenant in its own unit of work under its
+  optimistic concurrency, and announces every tenant it changed so every replica serves its keys as they are. A team's
+  settings reconciliation seeds a tenant whose only key for an algorithm has retired like one that never held it. Every
+  change is an audit event, `tenant.key.generated`, `tenant.key.activated`, `tenant.key.retired`, `tenant.key.extended`
+  or `tenant.key.removed`, in the `key` category with the `system` actor, published once the change is committed: the
+  pass publishes after its save, and a seed queues its events on `TenantSeedContext.RunAfterCommit`, whose steps the
+  provisioner runs once the seed has committed. Neither the seed nor the pass changes the keys of a tenant whose key
+  custody is not `held`, a local fence (`held`, `outgoing` or `incoming`) that a move sets on the tenant's own row, so
+  key rollover never reads the directory and a cell that still holds a moved tenant's copy never destroys a remote key
+  the tenant's cell uses
   ([ADR-1404](docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md),
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
   [#944](https://github.com/NCodeGroup/Identity/issues/944),

@@ -7,9 +7,9 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// The outcome of applying a <see cref="TenantKeyRolloverPlan"/> to a tenant's keys in the caller's unit of work: the
-/// keys the tenant holds once the plan is applied, the keys the plan removed, and the audit event of each change, which
-/// the caller publishes once the unit of work has committed, so the audit trail never records a change a lost race
-/// discarded.
+/// keys the tenant holds once the plan is applied, the keys the plan removed, the keys the plan generated, and the
+/// audit event of each change, which the caller publishes once the unit of work has committed, so the audit trail never
+/// records a change a lost race discarded.
 /// </summary>
 // See ADR-1404.
 internal sealed class TenantKeyRolloverResult
@@ -29,4 +29,10 @@ internal sealed class TenantKeyRolloverResult
     /// its unit of work has committed.
     /// </summary>
     public required IReadOnlyList<PersistedSecret> RemovedSecrets { get; init; }
+
+    /// <summary>
+    /// Gets the secrets the plan generated, which the caller hands to the remote secret destroyer when its unit of work
+    /// does not commit, since a remote one already exists in its key management service.
+    /// </summary>
+    public IReadOnlyList<PersistedSecret> GeneratedSecrets { get; init; } = [];
 }

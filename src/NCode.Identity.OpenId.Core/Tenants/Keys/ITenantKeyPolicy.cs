@@ -45,4 +45,12 @@ internal interface ITenantKeyPolicy
     /// <param name="secret">The persisted secret the tenant holds.</param>
     /// <returns><c>true</c> when the secret satisfies the provisioned key; otherwise <c>false</c>.</returns>
     bool IsSatisfiedBy(TenantKeySpecification specification, PersistedSecret secret);
+
+    /// <summary>
+    /// Reads the key a held secret was generated as, so a successor like it can be generated: its type, size, curve,
+    /// algorithm, use and custody. Returns <c>null</c> for a secret the server cannot generate a successor of.
+    /// </summary>
+    /// <param name="secret">The persisted secret the tenant holds.</param>
+    /// <returns>The specification the secret was generated as, or <c>null</c>.</returns>
+    TenantKeySpecification? Describe(PersistedSecret secret);
 }

@@ -50,4 +50,10 @@ public static class TenantKeyChangeReasons
     /// An operator revoked the key because it is compromised.
     /// </summary>
     public const string Compromised = "compromised";
+
+    /// <summary>
+    /// An operator rotated the key on demand: its successor is generated to take over at the hand-over the operator
+    /// chose, and the key retires then.
+    /// </summary>
+    public const string Rotated = "rotated";
 }

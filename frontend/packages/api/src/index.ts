@@ -58,6 +58,7 @@ export type {
   RoleHolderResource,
   RoleListResource,
   RotateSecretRequest,
+  RotateTenantKeyRequest,
   ScopeResource,
   SecretResource,
   SecretsResource,

@@ -288,9 +288,14 @@ Every key lifecycle event writes the same `details`: `reason` (one of `TenantKey
 the instants `activates_when`, `retires_when` and `expires_when` (RFC 3339), as the key stands after the change. A key
 held in a key management service also writes `remote_key_provider`, the name of its provider
 ([ADR-1471](decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)). Only a
-key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret) is the subject of these
-events; a key an operator creates, imports, updates or deletes through the management API is recorded as a
-`tenant.secret.*` resource-change event with the `administrator` actor instead.
+key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret), or one an operator opted in
+to roll over as itself (`key_rollover`), is the subject of these events
+([ADR-1556](decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). A resource
+server's key names the resource server's secret first, the resource server second and the tenant third
+(`resource_server.secret`, `resource_server`, `tenant`). A key an operator creates, imports, rotates, updates or deletes
+through the management API is recorded as a `tenant.secret.*` or `resource_server.secret.*` resource-change event with
+the `administrator` actor instead; a rotation records the successor's creation and an update of the rotated key, when
+the rotation changes it, and of each pending key it retired.
 
 #### Master keys
 

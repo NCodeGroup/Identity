@@ -58,11 +58,31 @@ public static class ManagementProblems
         );
 
     /// <summary>
+    /// Creates the <c>412 Precondition Failed</c> problem for a change that another request's change of the same
+    /// resource beat after this request read it.
+    /// </summary>
+    public static ProblemHttpResult ResourceChanged() =>
+        TypedResults.Problem(
+            detail: "The resource was changed by another request after this request read it. Read it again and retry.",
+            statusCode: StatusCodes.Status412PreconditionFailed
+        );
+
+    /// <summary>
     /// Creates the <c>400 Bad Request</c> problem for a JSON Patch document that cannot be applied to its target.
     /// </summary>
     public static ProblemHttpResult PatchNotApplied() =>
         TypedResults.Problem(
             detail: "The JSON Patch document could not be applied.",
             statusCode: StatusCodes.Status400BadRequest
+        );
+
+    /// <summary>
+    /// Creates the <c>409 Conflict</c> problem for a change to a tenant's keys while the tenant's keys are fenced as it
+    /// moves to or from another cell.
+    /// </summary>
+    public static ProblemHttpResult TenantKeysFenced() =>
+        TypedResults.Problem(
+            detail: "The tenant's keys are fenced while it moves.",
+            statusCode: StatusCodes.Status409Conflict
         );
 }

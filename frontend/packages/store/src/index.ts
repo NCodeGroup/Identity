@@ -95,6 +95,7 @@ export {
   useCreateSecretMutation,
   useDeleteSecretMutation,
   useRotateSecretMutation,
+  useRotateTenantKeyMutation,
   useCreateRemoteSecretMutation,
   useImportRemoteSecretMutation,
   useLazyGetSecretPublicKeyQuery,

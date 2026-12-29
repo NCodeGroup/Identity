@@ -270,4 +270,20 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
         string secretId,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Gets a page of the identifiers of the ambient tenant's resource servers that hold a secret whose
+    /// <see cref="PersistedSecret.ManagedBy"/> is the given manager, ordered by their surrogate key, using keyset
+    /// pagination.
+    /// </summary>
+    /// <param name="managedBy">The name of the component that manages the secrets, such as <c>key_rollover</c>.</param>
+    /// <param name="page">The <see cref="PageRequest"/> that describes the page to read.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of resource
+    /// server identifiers.</returns>
+    ValueTask<PagedResult<string>> GetIdPageByManagedSecretAsync(
+        string managedBy,
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
 }

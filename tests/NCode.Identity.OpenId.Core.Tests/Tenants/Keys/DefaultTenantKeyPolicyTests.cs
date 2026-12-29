@@ -1518,6 +1518,126 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
 
     #endregion
 
+    #region Describe Tests
+
+    [Fact]
+    public void Describe_WhenTheKeyIsAGeneratedLocalEcKey_ReturnsItsSpecification()
+    {
+        var secret = CreateSecret(
+            algorithm: "ES256",
+            use: SecretKeyUses.Signature,
+            secretType: SecretKeyTypes.Ecc,
+            keySizeBits: 256
+        );
+
+        var specification = Policy.Describe(secret);
+
+        Assert.NotNull(specification);
+        Assert.Equal("ES256", specification.Value.Algorithm);
+        Assert.Equal(SecretKeyUses.Signature, specification.Value.Use);
+        Assert.Equal(SecretKeyTypes.Ecc, specification.Value.SecretType);
+        Assert.Equal(256, specification.Value.KeySizeBits);
+        Assert.Equal("P-256", specification.Value.Curve);
+        Assert.Null(specification.Value.RemoteKeyProvider);
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyIsARemoteKey_ReturnsItsProvider()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            encoding: SecretEncodings.Remote,
+            encodedValue: "aws-kms:arn:aws:kms:us-east-1:111122223333:key/abc"
+        );
+
+        var specification = Policy.Describe(secret);
+
+        Assert.NotNull(specification);
+        Assert.Equal("aws-kms", specification.Value.RemoteKeyProvider);
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyIsSupplied_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            origin: SecretOrigins.Supplied
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyIsPublicOnly_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            encoding: SecretEncodings.Spki
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyIsSymmetric_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            secretType: SecretKeyTypes.Symmetric,
+            keySizeBits: 256
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyNamesNoAlgorithm_ReturnsNull()
+    {
+        var secret = CreateSecret(algorithm: null, use: SecretKeyUses.Signature);
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyNamesNoUse_ReturnsNull()
+    {
+        var secret = CreateSecret(algorithm: "RS256", use: null);
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyTypeIsUnknown_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            secretType: "unknown",
+            publicKey: CreatePublicKey(SecretKeyTypes.Rsa, 3072)
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheRemoteReferenceIsMalformed_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            encoding: SecretEncodings.Remote,
+            encodedValue: "not-a-reference"
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    #endregion
+
     #region Helpers
 
     private static ServiceProvider BuildEdDsaServiceProvider()
@@ -1668,7 +1788,8 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         int keySizeBits = 3072,
         string? publicKey = null,
         bool withPublicKey = true,
-        string encodedValue = "AA"
+        string encodedValue = "AA",
+        string origin = SecretOrigins.Generated
     ) =>
         new PersistedSecretBuilder
         {
@@ -1676,6 +1797,7 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
                 ? publicKey ?? CreatePublicKey(secretType, keySizeBits)
                 : null,
             SecretId = "secret",
+            Origin = origin,
             Use = use,
             Algorithm = algorithm,
             SecretType = secretType,

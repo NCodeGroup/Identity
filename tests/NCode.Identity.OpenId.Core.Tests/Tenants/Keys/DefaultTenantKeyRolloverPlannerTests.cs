@@ -6,6 +6,7 @@ using Moq;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants.Keys;
+using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Settings;
 using Xunit;
@@ -854,6 +855,294 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
 
     #endregion
 
+    #region Opted-In Key Tests
+
+    [Fact]
+    public void Plan_WhenAnOptedInKeyNearsItsRetirement_GeneratesASuccessorLikeIt()
+    {
+        SetupLifetimes();
+        var handOver = Now.AddDays(1);
+        var key = CreateKey(
+            "opted-in",
+            activatesWhen: Now.AddDays(-89),
+            retiresWhen: handOver,
+            managedBy: SecretManagers.KeyRollover
+        );
+        SetupDescribe(Rs256, key);
+
+        var plan = Planner.Plan([], [key], MockSettings.Object, Now);
+
+        var generation = Assert.Single(plan.Generations);
+        Assert.Equal(Rs256, generation.Specification);
+        Assert.Equal(handOver, generation.ActivatesWhen);
+        Assert.Equal(handOver + Lifetime, generation.RetiresWhen);
+        Assert.Equal(handOver + Lifetime + RetirementGrace, generation.ExpiresWhen);
+        Assert.Equal(TenantKeyChangeReasons.Successor, generation.Reason);
+        Assert.Equal(SecretManagers.KeyRollover, generation.ManagedBy);
+    }
+
+    [Fact]
+    public void Plan_WhenAnOptedInKeyRetiresPastTheHorizon_GeneratesNothing()
+    {
+        SetupLifetimes();
+        var key = CreateKey(
+            "opted-in",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60),
+            managedBy: SecretManagers.KeyRollover
+        );
+        SetupDescribe(Rs256, key);
+
+        var plan = Planner.Plan([], [key], MockSettings.Object, Now);
+
+        Assert.True(plan.IsEmpty);
+    }
+
+    [Fact]
+    public void Plan_WhenAProvisionedKeyCoversTheOptedInChain_GeneratesNoSecondChain()
+    {
+        SetupUsed("RS256");
+        SetupLifetimes();
+        var key = CreateKey(
+            "opted-in",
+            activatesWhen: Now.AddDays(-89),
+            retiresWhen: Now.AddDays(1),
+            managedBy: SecretManagers.KeyRollover
+        );
+        SetupSatisfied(Rs256, key);
+        SetupDescribe(Rs256, key);
+
+        var plan = Planner.Plan([Rs256], [key], MockSettings.Object, Now);
+
+        var generation = Assert.Single(plan.Generations);
+        Assert.Equal(TenantKeyChangeReasons.Successor, generation.Reason);
+        Assert.Equal(SecretManagers.TenantKeyRollover, generation.ManagedBy);
+    }
+
+    [Fact]
+    public void Plan_WhenTheAlgorithmIsUnused_KeepsTheOptedInKey()
+    {
+        SetupUsed("ES256");
+        SetupLifetimes();
+        var key = CreateKey(
+            "opted-in",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60),
+            managedBy: SecretManagers.KeyRollover
+        );
+        SetupDescribe(Rs256, key);
+
+        var plan = Planner.Plan([Rs256], [key], MockSettings.Object, Now);
+
+        Assert.Empty(plan.Retirements);
+        Assert.True(plan.IsEmpty);
+    }
+
+    [Fact]
+    public void Plan_WhenAnOptedInKeyHasExpired_RemovesIt()
+    {
+        SetupLifetimes();
+        var key = CreateKey(
+            "expired",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-10),
+            expiresWhen: Now.AddDays(-1),
+            managedBy: SecretManagers.KeyRollover
+        );
+
+        var plan = Planner.Plan([], [key], MockSettings.Object, Now);
+
+        Assert.Same(key, Assert.Single(plan.Removals));
+    }
+
+    [Fact]
+    public void Plan_WhenProvisioningIsDisabled_LeavesTheProvisionedKeys()
+    {
+        OpenIdOptions.Tenant.KeyProvisioning.Enabled = false;
+        SetupLifetimes();
+        var expiredManaged = CreateKey(
+            "expired-managed",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-10),
+            expiresWhen: Now.AddDays(-1)
+        );
+        var shortGrace = CreateKey(
+            "short-grace",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-2),
+            expiresWhen: Now.AddDays(1)
+        );
+        var expiredOptedIn = CreateKey(
+            "expired-opted-in",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-10),
+            expiresWhen: Now.AddDays(-1),
+            managedBy: SecretManagers.KeyRollover
+        );
+
+        var plan = Planner.Plan(
+            [],
+            [expiredManaged, shortGrace, expiredOptedIn],
+            MockSettings.Object,
+            Now
+        );
+
+        Assert.Same(expiredOptedIn, Assert.Single(plan.Removals));
+        Assert.Empty(plan.Extensions);
+    }
+
+    [Fact]
+    public void Plan_WhenTheGraceIsRaised_ExtendsTheOptedInKey()
+    {
+        SetupLifetimes();
+        var key = CreateKey(
+            "retired",
+            activatesWhen: Now.AddDays(-100),
+            retiresWhen: Now.AddDays(-2),
+            expiresWhen: Now.AddDays(1),
+            managedBy: SecretManagers.KeyRollover
+        );
+
+        var plan = Planner.Plan([], [key], MockSettings.Object, Now);
+
+        var extension = Assert.Single(plan.Extensions);
+        Assert.Same(key, extension.Secret);
+        Assert.Equal(Now.AddDays(-2) + RetirementGrace, extension.ExpiresWhen);
+    }
+
+    #endregion
+
+    #region PlanRotation Tests
+
+    [Fact]
+    public void PlanRotation_WhenTheHandOverIsBeforeTheRetirement_RetiresTheKeyAtTheHandOver()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60)
+        );
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime);
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        var generation = Assert.Single(plan.Generations);
+        Assert.Equal(Rs256, generation.Specification);
+        Assert.Equal(handOver, generation.ActivatesWhen);
+        Assert.Equal(handOver + Lifetime, generation.RetiresWhen);
+        Assert.Equal(handOver + Lifetime + RetirementGrace, generation.ExpiresWhen);
+        Assert.Equal(TenantKeyChangeReasons.Rotated, generation.Reason);
+        var retirement = Assert.Single(plan.Retirements);
+        Assert.Same(key, retirement.Secret);
+        Assert.Equal(key.ActivatesWhen, retirement.ActivatesWhen);
+        Assert.Equal(handOver, retirement.RetiresWhen);
+        Assert.Equal(handOver + RetirementGrace, retirement.ExpiresWhen);
+        Assert.Equal(TenantKeyChangeReasons.Rotated, retirement.Reason);
+    }
+
+    [Fact]
+    public void PlanRotation_WhenTheKeyExpiresBeforeTheGraceEnds_KeepsItsOwnExpiry()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60),
+            expiresWhen: Now.AddDays(8)
+        );
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime);
+        Assert.True(key.ExpiresWhen < handOver + RetirementGrace);
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        var retirement = Assert.Single(plan.Retirements);
+        Assert.Equal(key.ExpiresWhen, retirement.ExpiresWhen);
+    }
+
+    [Fact]
+    public void PlanRotation_WhenTheKeyRetiresBeforeTheHandOver_LeavesItsRetirement()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(2)
+        );
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime);
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        Assert.Single(plan.Generations);
+        Assert.Empty(plan.Retirements);
+    }
+
+    [Fact]
+    public void PlanRotation_WhenTheKeyHasAPendingSuccessor_RetiresTheSuccessorAtOnce()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60)
+        );
+        var pending = CreateKey(
+            "pending",
+            activatesWhen: Now.AddDays(3),
+            retiresWhen: Now.AddDays(93)
+        );
+        SetupDescribe(Rs256, pending);
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime);
+
+        var plan = Planner.PlanRotation(rotation, [key, pending], Now);
+
+        Assert.Equal(2, plan.Retirements.Count);
+        var retirement = Assert.Single(plan.Retirements, r => ReferenceEquals(r.Secret, pending));
+        Assert.Equal(Now, retirement.ActivatesWhen);
+        Assert.Equal(Now, retirement.RetiresWhen);
+        Assert.Equal(Now + RetirementGrace, retirement.ExpiresWhen);
+        Assert.Equal(TenantKeyChangeReasons.Rotated, retirement.Reason);
+    }
+
+    [Fact]
+    public void PlanRotation_GeneratesTheSuccessorWithTheRotationsManager()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60)
+        );
+        var rotation = CreateRotation(
+            key,
+            handOver,
+            handOver + Lifetime,
+            SecretManagers.KeyRollover
+        );
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        Assert.Equal(SecretManagers.KeyRollover, Assert.Single(plan.Generations).ManagedBy);
+    }
+
+    [Fact]
+    public void PlanRotation_WhenTheRotationNamesNoManager_GeneratesTheSuccessorWithNoManager()
+    {
+        var handOver = Now.AddDays(5);
+        var key = CreateKey(
+            "rotated",
+            activatesWhen: Now.AddDays(-30),
+            retiresWhen: Now.AddDays(60)
+        );
+        var rotation = CreateRotation(key, handOver, handOver + Lifetime, managedBy: null);
+
+        var plan = Planner.PlanRotation(rotation, [key], Now);
+
+        Assert.Null(Assert.Single(plan.Generations).ManagedBy);
+    }
+
+    #endregion
+
     #region Helpers
 
     private static PersistedSecret CreateKey(
@@ -874,6 +1163,48 @@ public sealed class DefaultTenantKeyRolloverPlannerTests : BaseTests
             algorithm,
             managedBy
         );
+
+    private static TenantKeyRotation CreateRotation(
+        PersistedSecret secret,
+        DateTimeOffset activatesWhen,
+        DateTimeOffset retiresWhen,
+        string? managedBy = SecretManagers.TenantKeyRollover
+    ) =>
+        new()
+        {
+            Secret = secret,
+            Specification = Rs256,
+            ActivatesWhen = activatesWhen,
+            RetiresWhen = retiresWhen,
+            RetirementGrace = RetirementGrace,
+            ManagedBy = managedBy,
+        };
+
+    // The policy reads a key's specification from its material, which these tests leave to it: a key is described as
+    // the specification given and any other key as none.
+    private void SetupDescribe(TenantKeySpecification specification, params PersistedSecret[] keys)
+    {
+        foreach (var key in keys)
+        {
+            Described[key] = specification;
+        }
+
+        if (IsDescribeSetUp)
+            return;
+
+        IsDescribeSetUp = true;
+        MockPolicy
+            .Setup(x => x.Describe(It.IsAny<PersistedSecret>()))
+            .Returns(
+                (PersistedSecret secret) =>
+                    Described.TryGetValue(secret, out var specification) ? specification : null
+            )
+            .Verifiable();
+    }
+
+    private Dictionary<PersistedSecret, TenantKeySpecification> Described { get; } =
+        new(ReferenceEqualityComparer.Instance);
+    private bool IsDescribeSetUp { get; set; }
 
     // Every plan reads the first algorithm setting for every specification, so the setup is verified.
     private void SetupUsed(params string[] algorithms)

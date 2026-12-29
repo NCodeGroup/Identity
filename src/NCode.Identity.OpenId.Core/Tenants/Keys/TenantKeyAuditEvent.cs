@@ -8,9 +8,10 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
-/// Records a change the server made to one of a tenant's keys on its own: it generated, activated, retired or removed
-/// the key, in a seed or in the background rollover pass. The event names the key and the instants of its lifecycle and
-/// never carries key material.
+/// Records a change the server made to one of a tenant's keys, or one of its resource servers' keys, on its own: it
+/// generated, activated, retired or removed the key, in a seed or in the background rollover pass. The event names the
+/// key and the instants of its lifecycle and never carries key material. A change to a resource server's key names the
+/// resource server.
 /// </summary>
 // See ADR-1404.
 [PublicAPI]
@@ -58,6 +59,11 @@ public sealed record TenantKeyAuditEvent : AuditEvent, ISupportAuditDetails
     public string? RemoteKeyProvider { get; init; }
 
     /// <summary>
+    /// Gets the identifier of the resource server that holds the key, or <c>null</c> for one of the tenant's own keys.
+    /// </summary>
+    public string? ResourceServerId { get; init; }
+
+    /// <summary>
     /// Gets the instant the key activates.
     /// </summary>
     public required DateTimeOffset ActivatesWhen { get; init; }
@@ -80,16 +86,38 @@ public sealed record TenantKeyAuditEvent : AuditEvent, ISupportAuditDetails
 
     /// <inheritdoc />
     /// <remarks>
-    /// Lists the key's secret first and the tenant that owns it second.
+    /// Lists the key's secret first and the tenant that owns it second; a resource server's key lists the resource
+    /// server between them, and a key with no tenant lists its secret alone.
     /// </remarks>
-    public override IReadOnlyList<AuditResource> Resources =>
-        TenantId is null
-            ? [new AuditResource(AuditResourceTypes.TenantSecret, SecretId)]
-            :
-            [
-                new AuditResource(AuditResourceTypes.TenantSecret, SecretId),
-                new AuditResource(AuditResourceTypes.Tenant, TenantId),
-            ];
+    public override IReadOnlyList<AuditResource> Resources
+    {
+        get
+        {
+            if (ResourceServerId is not null)
+            {
+                return TenantId is null
+                    ?
+                    [
+                        new AuditResource(AuditResourceTypes.ResourceServerSecret, SecretId),
+                        new AuditResource(AuditResourceTypes.ResourceServer, ResourceServerId),
+                    ]
+                    :
+                    [
+                        new AuditResource(AuditResourceTypes.ResourceServerSecret, SecretId),
+                        new AuditResource(AuditResourceTypes.ResourceServer, ResourceServerId),
+                        new AuditResource(AuditResourceTypes.Tenant, TenantId),
+                    ];
+            }
+
+            return TenantId is null
+                ? [new AuditResource(AuditResourceTypes.TenantSecret, SecretId)]
+                :
+                [
+                    new AuditResource(AuditResourceTypes.TenantSecret, SecretId),
+                    new AuditResource(AuditResourceTypes.Tenant, TenantId),
+                ];
+        }
+    }
 
     /// <inheritdoc />
     /// <remarks>

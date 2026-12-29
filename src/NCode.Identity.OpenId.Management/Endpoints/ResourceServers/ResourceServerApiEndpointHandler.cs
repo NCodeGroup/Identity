@@ -1439,6 +1439,9 @@ internal class ResourceServerApiEndpointHandler(
     /// <summary>
     /// Creates a secret for a resource server. The generated key material is returned exactly once.
     /// </summary>
+    /// <remarks>
+    /// A key created with <c>automaticRollover</c> rolls over as itself: its successors are the server's alone.
+    /// </remarks>
     /// <response code="201">The created secret, including its one-time key material.</response>
     /// <response code="400">The request is not coherent or the secret could not be generated from its parameters.</response>
     /// <response code="404">The resource server does not exist.</response>
@@ -1520,6 +1523,7 @@ internal class ResourceServerApiEndpointHandler(
                 ActivatesWhen = request.ActivatesWhen,
                 RetiresWhen = request.RetiresWhen,
                 ExpiresWhen = request.ExpiresWhen,
+                ManagedBy = request.AutomaticRollover ? SecretManagers.KeyRollover : null,
             };
             generatedSecret = SecretGenerator.GenerateSecret(protector, generateRequest);
         }

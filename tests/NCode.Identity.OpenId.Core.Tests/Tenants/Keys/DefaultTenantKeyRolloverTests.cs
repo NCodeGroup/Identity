@@ -19,6 +19,7 @@ namespace NCode.Identity.OpenId.Core.Tenants.Keys;
 public sealed class DefaultTenantKeyRolloverTests : BaseTests
 {
     private const string TenantId = "acme";
+    private const string ResourceServerId = "orders-api";
     private static DateTimeOffset Now { get; } = new(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
 
     private Mock<ISecretGenerator> MockSecretGenerator { get; }
@@ -26,6 +27,8 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
     private Mock<ISecretProtector> MockSecretProtector { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
+    private Mock<IResourceServerStore> MockResourceServerStore { get; }
+    private Mock<IRemoteSecretDestroyer> MockRemoteSecretDestroyer { get; }
     private DefaultTenantKeyRollover Rollover { get; }
 
     public DefaultTenantKeyRolloverTests()
@@ -35,11 +38,14 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         MockSecretProtector = CreateStrictMock<ISecretProtector>();
         MockCryptoService = CreateStrictMock<ICryptoService>();
         MockTenantStore = CreateStrictMock<ITenantStore>();
+        MockResourceServerStore = CreateStrictMock<IResourceServerStore>();
+        MockRemoteSecretDestroyer = CreateStrictMock<IRemoteSecretDestroyer>();
 
         Rollover = new DefaultTenantKeyRollover(
             MockSecretGenerator.Object,
             MockSecretProtectorProvider.Object,
-            MockCryptoService.Object
+            MockCryptoService.Object,
+            MockRemoteSecretDestroyer.Object
         );
     }
 
@@ -61,6 +67,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
                 RetiresWhen = Now.AddDays(92),
                 ExpiresWhen = Now.AddDays(99),
                 Reason = TenantKeyChangeReasons.Successor,
+                ManagedBy = SecretManagers.TenantKeyRollover,
             }
         );
         var requests = SetupGeneration();
@@ -86,6 +93,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(SecretManagers.TenantKeyRollover, request.ManagedBy);
         var generated = Assert.Single(added);
         Assert.Equal([generated], result.Secrets);
+        Assert.Equal([generated], result.GeneratedSecrets);
 
         var auditEvent = Assert.Single(result.AuditEvents);
         Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
@@ -99,6 +107,26 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(generated.ActivatesWhen, auditEvent.ActivatesWhen);
         Assert.Equal(generated.RetiresWhen, auditEvent.RetiresWhen);
         Assert.Equal(generated.ExpiresWhen, auditEvent.ExpiresWhen);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenTheGenerationNamesKeyRollover_GeneratesTheKeyWithThatManager()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateGeneration() with { ManagedBy = SecretManagers.KeyRollover });
+        var requests = SetupGeneration();
+        SetupAddSecret();
+
+        await Rollover.ApplyAsync(
+            MockTenantStore.Object,
+            TenantId,
+            [],
+            plan,
+            CancellationToken.None
+        );
+
+        var request = Assert.Single(requests);
+        Assert.Equal(SecretManagers.KeyRollover, request.ManagedBy);
     }
 
     [Fact]
@@ -160,6 +188,49 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
         Assert.Equal(generated.SecretId, auditEvent.SecretId);
         Assert.Equal(TenantKeyTestData.RemoteProviderName, auditEvent.RemoteKeyProvider);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenAddingAGeneratedRemoteKeyFails_DestroysItAndRethrows()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateRemoteGeneration());
+        SetupRemoteGeneration();
+
+        var generated = new List<PersistedSecret>();
+        MockTenantStore
+            .Setup(x =>
+                x.AddSecretAsync(
+                    TenantId,
+                    It.IsAny<PersistedSecret>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (string _, PersistedSecret secret, CancellationToken _) => generated.Add(secret)
+            )
+            .Throws(new InvalidOperationException("The store failed."))
+            .Verifiable();
+
+        var destroyed = new List<PersistedSecret>();
+        MockRemoteSecretDestroyer
+            .Setup(x => x.DestroyAsync(It.IsAny<IReadOnlyCollection<PersistedSecret>>()))
+            .Callback((IReadOnlyCollection<PersistedSecret> secrets) => destroyed.AddRange(secrets))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Rollover.ApplyAsync(
+                MockTenantStore.Object,
+                TenantId,
+                [],
+                plan,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(generated, destroyed);
+        Assert.Single(destroyed);
     }
 
     [Fact]
@@ -489,6 +560,83 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
         Assert.Equal([held], result.Secrets);
         Assert.Empty(result.AuditEvents);
         Assert.Empty(result.RemovedSecrets);
+        Assert.Empty(result.GeneratedSecrets);
+    }
+
+    [Fact]
+    public async Task ApplyToResourceServerAsync_WhenTheKeyIsGenerated_AddsItToTheResourceServer()
+    {
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Generations.Add(CreateGeneration() with { ManagedBy = SecretManagers.KeyRollover });
+        var requests = SetupGeneration();
+        var added = new List<PersistedSecret>();
+        MockResourceServerStore
+            .Setup(x =>
+                x.AddSecretAsync(
+                    ResourceServerId,
+                    It.IsAny<PersistedSecret>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback((string _, PersistedSecret secret, CancellationToken _) => added.Add(secret))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Rollover.ApplyToResourceServerAsync(
+            MockResourceServerStore.Object,
+            TenantId,
+            ResourceServerId,
+            [],
+            plan,
+            CancellationToken.None
+        );
+
+        var request = Assert.Single(requests);
+        Assert.Equal(SecretManagers.KeyRollover, request.ManagedBy);
+        var generated = Assert.Single(added);
+        Assert.Equal([generated], result.Secrets);
+        var auditEvent = Assert.Single(result.AuditEvents);
+        Assert.Equal(TenantKeyChanges.Generated, auditEvent.Change);
+        Assert.Equal(TenantId, auditEvent.TenantId);
+        Assert.Equal(ResourceServerId, auditEvent.ResourceServerId);
+        Assert.Equal(
+            [
+                new AuditResource(AuditResourceTypes.ResourceServerSecret, generated.SecretId),
+                new AuditResource(AuditResourceTypes.ResourceServer, ResourceServerId),
+                new AuditResource(AuditResourceTypes.Tenant, TenantId),
+            ],
+            auditEvent.Resources
+        );
+    }
+
+    [Fact]
+    public async Task ApplyToResourceServerAsync_WhenTheKeyHasExpired_RemovesItFromTheResourceServer()
+    {
+        var kept = CreateSecret("kept", Now.AddDays(-30), Now.AddDays(60));
+        var expired = CreateSecret("expired", Now.AddDays(-200), Now.AddDays(-110));
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Removals.Add(expired);
+        MockResourceServerStore
+            .Setup(x =>
+                x.RemoveSecretAsync(ResourceServerId, "expired", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+
+        var result = await Rollover.ApplyToResourceServerAsync(
+            MockResourceServerStore.Object,
+            TenantId,
+            ResourceServerId,
+            [kept, expired],
+            plan,
+            CancellationToken.None
+        );
+
+        Assert.Equal([kept], result.Secrets);
+        Assert.Equal([expired], result.RemovedSecrets);
+        var auditEvent = Assert.Single(result.AuditEvents);
+        Assert.Equal(TenantKeyChanges.Removed, auditEvent.Change);
+        Assert.Equal(ResourceServerId, auditEvent.ResourceServerId);
     }
 
     #endregion
@@ -503,6 +651,7 @@ public sealed class DefaultTenantKeyRolloverTests : BaseTests
             RetiresWhen = Now.AddDays(90),
             ExpiresWhen = Now.AddDays(97),
             Reason = TenantKeyChangeReasons.NoActiveKey,
+            ManagedBy = SecretManagers.TenantKeyRollover,
         };
 
     private static TenantKeyGeneration CreateRemoteGeneration() =>

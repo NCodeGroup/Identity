@@ -30,11 +30,23 @@ const symmetricSecret: SecretResource = {
   managedBy: null,
 };
 
+const rsaSecret: SecretResource = {
+  ...symmetricSecret,
+  secretId: 's-rsa',
+  keyId: 'rsa-kid',
+  use: 'sig',
+  algorithm: 'RS256',
+  secretType: 'rsa',
+  keySizeBits: 2048,
+  isVerifier: false,
+};
+
 type OwnerCase = {
   readonly key: string;
   readonly owner: SecretOwner;
   readonly rotates: boolean;
   readonly bindsRemoteKeys: boolean;
+  readonly offersRollover: boolean;
 };
 
 const cases: readonly OwnerCase[] = [
@@ -43,18 +55,21 @@ const cases: readonly OwnerCase[] = [
     owner: { kind: 'tenant', tenantId: 'acme' },
     rotates: false,
     bindsRemoteKeys: true,
+    offersRollover: true,
   },
   {
     key: 'client',
     owner: { kind: 'client', tenantId: 'acme', clientId: 'web' },
     rotates: true,
     bindsRemoteKeys: false,
+    offersRollover: false,
   },
   {
     key: 'resource-server',
     owner: { kind: 'resource-server', tenantId: 'acme', resourceServerId: 'rs-1' },
     rotates: false,
     bindsRemoteKeys: false,
+    offersRollover: true,
   },
 ];
 
@@ -70,6 +85,7 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
       managementApi.util.upsertQueryData('getCapabilities', undefined, {
         secretTypes: [
           { secretType: 'symmetric', isAsymmetric: false, supportsPublicKeyExport: false },
+          { secretType: 'rsa', isAsymmetric: true, supportsPublicKeyExport: true },
         ],
         remoteKeyProviders: [
           {
@@ -94,7 +110,7 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
         { ...owner, cell: undefined },
         {
           concurrencyToken: 'c1',
-          secrets: [symmetricSecret],
+          secrets: [symmetricSecret, rsaSecret],
         },
       ),
     );
@@ -120,6 +136,17 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
       expect(screen.queryByTestId('bind-remote-secret') !== null).toBe(bindsRemoteKeys);
     },
   );
+
+  it.each(cases)('$key owner offers the opt-in to roll over: $offersRollover', async (c) => {
+    await renderTab(c.key, c.owner);
+
+    fireEvent.click(screen.getByTestId('create-secret'));
+    fireEvent.change(screen.getByTestId('secret-type'), { target: { value: 'rsa' } });
+    fireEvent.change(screen.getByTestId('secret-algorithm'), { target: { value: 'RS256' } });
+    fireEvent.change(screen.getByTestId('secret-use'), { target: { value: 'sig' } });
+
+    expect(screen.queryByTestId('secret-automatic-rollover') !== null).toBe(c.offersRollover);
+  });
 
   describe('a tenant holds keys in a key management service', () => {
     const tenant: SecretOwner = { kind: 'tenant', tenantId: 'acme' };
@@ -174,6 +201,21 @@ describe('OwnerSecretsTab offers the actions each owner supports', () => {
         curve: 'P-256',
         algorithm: 'ES256',
       });
+    });
+
+    it('rotates a key through the tenant rotate path', async () => {
+      const calls = installFetch();
+      await renderTab('tenant', tenant);
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      fireEvent.click(screen.getByTestId('rotate-key-confirm'));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('rotate-key-confirm')).not.toBeInTheDocument(),
+      );
+      const post = calls.find((call) => call.method === 'POST');
+      expect(post?.url).toBe('https://api.test/api/tenants/acme/secrets/s-rsa/rotate');
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({});
     });
 
     it('binds a key through the tenant remote import path', async () => {

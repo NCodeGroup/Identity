@@ -85,6 +85,7 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddSingleton<ITenantKeyRollover, DefaultTenantKeyRollover>();
             serviceCollection.TryAddScoped<IManagementKeyRevoker, DefaultManagementKeyRevoker>();
+            serviceCollection.TryAddScoped<ITenantKeyRotator, DefaultTenantKeyRotator>();
             serviceCollection.TryAddSingleton<
                 ITenantKeyCustodyGuard,
                 DefaultTenantKeyCustodyGuard

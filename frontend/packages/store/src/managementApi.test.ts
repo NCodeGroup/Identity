@@ -3527,6 +3527,25 @@ describe('managementApi owner-generic secrets and settings requests', () => {
     expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
   });
 
+  it('rotateTenantKey POSTs the hand-over to the secret rotate path of a tenant', async () => {
+    const captured = mockFetch(jsonResponse({ secretId: 's-2' }, 201));
+    const store = createStore();
+    const body = { activatesWhen: '2027-01-01T00:00:00Z', retiresWhen: '2028-01-01T00:00:00Z' };
+
+    await store.dispatch(
+      managementApi.endpoints.rotateTenantKey.initiate({
+        tenantId: 'acme',
+        secretId: 's-1',
+        body,
+        cell: undefined,
+      }),
+    );
+
+    expect(captured[0]?.url).toBe('https://api.test/api/tenants/acme/secrets/s-1/rotate');
+    expect(captured[0]?.method).toBe('POST');
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
+  });
+
   it("createRemoteSecret POSTs the request body to the tenant's remote secrets path", async () => {
     const captured = mockFetch(jsonResponse({ secretId: 's-3' }, 201));
     const store = createStore();

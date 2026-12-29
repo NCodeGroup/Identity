@@ -2141,6 +2141,87 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateSecretAsync_WhenAutomaticRollover_StoresTheKeyWithKeyRollover()
+    {
+        SetupResourceServerSecretChangedAudit();
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupStore();
+        MockStore
+            .Setup(x => x.GetOrDefaultAsync(ResourceServerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateResourceServer())
+            .Verifiable();
+        MockSecretValidator
+            .Setup(x =>
+                x.ValidateCreate(It.IsAny<CreateSecretRequest>(), It.IsAny<DateTimeOffset>())
+            )
+            .Returns(
+                (CreateSecretRequest request, DateTimeOffset _) =>
+                    SecretCreateValidation.Valid(
+                        new SecretKeyGenerationParameters
+                        {
+                            KeySizeBits = request.KeySizeBits,
+                            Curve = request.Curve,
+                        }
+                    )
+            )
+            .Verifiable();
+        MockCryptoService
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
+            .Returns("secret-1")
+            .Verifiable();
+        var protector = MockRepository.Create<ISecretProtector>().Object;
+        MockSecretProtectorProvider
+            .Setup(x =>
+                x.GetProtectorAsync(
+                    SecretOwner.ForTenant(TenantId),
+                    It.Is<IReadOnlyCollection<string>>(v => v.Count == 0),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(protector)
+            .Verifiable();
+        var generated = CreatePersistedSecret();
+        GenerateSecretRequest? generateRequest = null;
+        MockSecretGenerator
+            .Setup(x => x.GenerateSecret(protector, It.IsAny<GenerateSecretRequest>()))
+            .Callback(
+                (ISecretProtector _, GenerateSecretRequest request) => generateRequest = request
+            )
+            .Returns(new GeneratedSecret { Secret = generated, SecretMaterial = null })
+            .Verifiable();
+        MockStore
+            .Setup(x =>
+                x.AddSecretAsync(ResourceServerId, generated, It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Handler.CreateSecretAsync(
+            CreateHttpContext(),
+            TenantId,
+            ResourceServerId,
+            new CreateSecretRequest
+            {
+                SecretType = "rsa",
+                KeySizeBits = 2048,
+                Use = "sig",
+                Algorithm = "RS256",
+                ExpiresWhen = DateTimeOffset.UnixEpoch.AddDays(99),
+                AutomaticRollover = true,
+            },
+            CancellationToken.None
+        );
+
+        Assert.IsType<Created<CreatedSecretResource>>(result);
+        Assert.NotNull(generateRequest);
+        Assert.Equal(SecretManagers.KeyRollover, generateRequest.ManagedBy);
+    }
+
+    [Fact]
     public async Task ImportSecretAsync_WhenTheRequestNamesALifecycle_ImportsTheKeyWithIt()
     {
         SetupResourceServerSecretChangedAudit();

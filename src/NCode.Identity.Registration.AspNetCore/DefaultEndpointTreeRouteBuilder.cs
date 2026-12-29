@@ -21,6 +21,9 @@ internal sealed class DefaultEndpointTreeRouteBuilder(
 
     private ImmutableArray<IEndpointProvider> EndpointProviders { get; } = [.. endpointProviders];
 
+    /// <summary>
+    /// Gets the conventions applied to every root endpoint group, in the order of registration.
+    /// </summary>
     private ImmutableArray<IRootEndpointGroupConvention> RootGroupConventions { get; } =
     [.. rootGroupConventions];
 

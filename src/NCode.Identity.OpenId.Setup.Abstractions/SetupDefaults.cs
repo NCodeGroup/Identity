@@ -27,7 +27,9 @@ public static class SetupDefaults
     public const int MinimumRootPasswordLength = 15;
 
     /// <summary>
-    /// The number of setup attempts, token checks and root creations together, allowed per client address each minute.
+    /// The default limit of the setup surface's <c>setup_attempts</c> rate limit: the setup attempts, token checks and
+    /// root creations together, allowed per client address each minute, unless
+    /// <c>RateLimiting:Limits:setup_attempts</c> sets another.
     /// </summary>
     public const int SetupAttemptsPerMinute = 10;
 }

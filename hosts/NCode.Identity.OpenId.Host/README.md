@@ -182,8 +182,8 @@ token, stores only its SHA-256 hash and logs it once at Warning level in one rep
 `Setup__GeneratedTokenLifetime` sets how long a generated token lives (default one hour, between one minute and 24
 hours), and a restart issues a fresh one. Browse to `https://<host>/setup/#token=<token>`: the fragment never reaches
 the server's logs or a `Referer`. `/setup` answers 404 to a request that is not HTTPS, except a plain-HTTP request from
-a loopback address when `LocalDevelopment:Enabled` is set, rate-limits its API to 10 requests per minute per client IP
-address, and answers 404 for good once the instance is initialized.
+a loopback address when `LocalDevelopment:Enabled` is set, rate-limits its token checks and root creations to 10 a
+minute per client IP address, and answers 404 for good once the instance is initialized.
 
 The `setup` command runs the same setup with no browser and no token, so a Job can run it on every release. It reads
 `Setup__Root__UserName`, `Setup__Root__Email`, `Setup__Root__Password` and the optional `Setup__Root__DisplayName` (the
@@ -413,20 +413,23 @@ See [Email Codes](https://identity.ncode.io/concepts/email-codes/). The Helm cha
 `mail.smtp.*` and `mail.amazonSes.*`; see the
 [chart's README](../../charts/ncode-identity-host/README.md#outbound-mail).
 
-## Management API rate limits
+## Host rate limits
 
-The management API counts its requests in the shared coordination counters, so its limits hold across every replica that
-shares the coordination store. A request over a limit is answered `429 Too Many Requests` with `Retry-After` and
-`Cache-Control: no-store`. The host's `RateLimiting:Limits` section sets each limit, an integer of at least 1, in place
-of its default; a name that is not a registered limit stops the host at start:
+The management API and the one-time setup count their requests in the shared coordination counters, so their limits hold
+across every replica that shares the coordination store. A request over a limit is answered `429 Too Many Requests` with
+`Retry-After` and `Cache-Control: no-store`. The host's `RateLimiting:Limits` section sets each limit, an integer of at
+least 1, in place of its default; a name that is not a registered limit stops the host at start:
 
-| Limit           | Default        | Counts                                                                       |
-|-----------------|----------------|------------------------------------------------------------------------------|
-| `api_address`   | 1,200 a minute | The requests from one remote address, before the caller is authenticated     |
-| `api_principal` | 600 a minute   | The requests of one authenticated caller, once its access token is validated |
+| Limit            | Default           | Counts                                                                       |
+|------------------|-------------------|------------------------------------------------------------------------------|
+| `api_address`    | 1,200 a minute    | The requests from one remote address, before the caller is authenticated     |
+| `api_principal`  | 600 a minute      | The requests of one authenticated caller, once its access token is validated |
+| `setup_attempts` | 10 a fixed minute | The setup token checks and root creations from one remote address            |
 
-Behind a reverse proxy, forward the client's address, or `api_address` counts the proxy
-([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+An address limit counts an IPv6 address by its `/64`. Behind a reverse proxy, forward the client's address, or
+`api_address` and `setup_attempts` count the proxy
+([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
+[ADR-1512](../../docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 ## API reference
 

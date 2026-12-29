@@ -137,8 +137,10 @@ checked, with the client ID and the console URL filled. The browser reads the co
 and `consoleClientId` beside `token` fill what the deployment leaves empty. The page may read keys only from the console
 origin that the deployment names. When the read fails, the step says why and takes a pasted set.
 
-The setup API is rate-limited to 10 requests per minute per client IP address. Behind a reverse proxy, configure the
-host with forwarded headers, or every client shares the proxy's address and one person's attempts limit everyone's.
+The setup API's token checks and root creations are rate limited together to 10 a minute per client IP address, an IPv6
+address by its `/64`, counted across every replica that shares the coordination store;
+`RateLimiting:Limits:setup_attempts` sets another limit. Behind a reverse proxy, configure the host with forwarded
+headers, or every client shares the proxy's address and one person's attempts limit everyone's.
 
 ### Headless
 

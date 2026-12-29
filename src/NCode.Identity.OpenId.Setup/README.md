@@ -10,6 +10,17 @@ global administrator through a one-time setup token, and the recovery of adminis
 validated when the host starts, and maps the `/setup` routes, served over HTTPS only, or also over plain HTTP from a
 loopback address when `LocalDevelopment:Enabled` is on.
 
+## Rate Limits
+
+The `/setup` routes are limited in the host scope of `NCode.Identity.RateLimiting`, counted in the shared coordination
+counters, so every replica shares the count: `setup_attempts`, 10 token checks and root creations together in a fixed
+minute from one remote address, an IPv6 address by its `/64`. A request over it is answered `429 Too Many Requests` with
+`Retry-After` and `Cache-Control: no-store`, as a problem document whose detail and `retryAfterSeconds` member state the
+wait. The page, its assets and the status are not counted, and neither is any request once the instance is initialized,
+which every route answers `404`. `RateLimiting:Limits:setup_attempts` sets another limit. `AddInstanceSetup(…)` needs no
+rate-limiting call of its own: the `AddOpenIdManagementLibrary(rateLimitingBuilder)` it extends takes the builder
+`AddRateLimitingServices()` returns, the proof that the limiter is registered.
+
 ## Related Packages
 
 - `NCode.Identity.OpenId.Setup.Abstractions` holds the contracts and options this package implements.

@@ -1022,6 +1022,15 @@ For more than one replica, set `managementConsole.coordination.provider` to `res
 `connection-string` key, or `managementConsole.coordination.parts.existingSecret` to an operator's Secret that holds its
 parts; see [Coordination](#coordination). Never name the server's Secret for the console.
 
+The console counts its requests by the limits of the backend for frontend's `bff` rate-limit surface, in its own
+coordination's counters: `bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600 requests a
+minute of one signed-in user. A request over a limit is answered `429` with `Retry-After`
+([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+Set `managementConsole.rateLimiting.limits.bff_address` or `managementConsole.rateLimiting.limits.bff_user` to change a
+limit; the chart renders each as `RateLimiting__Limits__<name>` and refuses another name or a limit below 1. The console
+counts a client by its forwarded address only behind an ingress controller that `forwardedHeaders.knownNetworks` or
+`forwardedHeaders.knownProxies` names; otherwise every client counts as the controller.
+
 Pass console settings such as `ManagementConsole__Branding__DisplayName` through `managementConsole.extraEnv`.
 
 ```bash

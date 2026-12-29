@@ -916,6 +916,15 @@ jobs:
           refuse --set managementConsole.coordination.existingSecret=console-coordination
           refuse --set managementConsole.coordination.parts.existingSecret=console-valkey
           refuse --set managementConsole.coordination.parts.caCertificates.existingSecret=console-valkey-ca
+          # The console's rate limits name its own limits, each at least 1 (ADR-1246).
+          refuse --set managementConsole.rateLimiting.limits.bff_adress=2400
+          refuse --set managementConsole.rateLimiting.limits.bff_user=0
+          console=$(helm template release "$CHART" --values "$base" \
+            --show-only templates/management-console-deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__bff_address"' <<< "$console" | grep -q 'value: "2400"'; then
+            echo "::error::The management console must render managementConsole.rateLimiting.limits as RateLimiting__Limits__<name>."
+            exit 1
+          fi
           # Every path of the console's host reaches the console; the server answers only at its own hosts (ADR-1437).
           ingress=$(helm template release "$CHART" --values "$base" --show-only templates/management-console-ingress.yaml)
           if grep -q 'path: /api' <<< "$ingress" || grep -Eq 'name: release-ncode-identity-host$' <<< "$ingress"; then

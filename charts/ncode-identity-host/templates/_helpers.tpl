@@ -1532,6 +1532,10 @@ The environment of the management console container.
 - name: {{ printf "ManagementConsole__Cells__%s" $name | quote }}
   value: {{ $url | quote }}
 {{- end }}
+{{- range $name, $limit := $console.rateLimiting.limits }}
+- name: {{ printf "RateLimiting__Limits__%s" $name | quote }}
+  value: {{ $limit | quote }}
+{{- end }}
 {{ include "identity-host.coordinationEnv" $console.coordination | trim }}
 {{- with $console.extraEnv }}
 {{- toYaml . | nindent 0 }}

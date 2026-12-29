@@ -47,9 +47,10 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints;
 internal sealed class OpenIdEndpointGroup : IEndpointGroup
 {
     /// <summary>
-    /// The <see cref="IEndpointGroup.Name"/> of the OpenID protocol group.
+    /// The <see cref="IEndpointGroup.Name"/> of the OpenID protocol group, which is the name of the rate-limit surface
+    /// <c>MapEndpointGroups()</c> limits the group by.
     /// </summary>
-    public const string GroupName = "openid";
+    public const string GroupName = OpenIdRateLimitSurfaces.OpenId;
 
     /// <inheritdoc />
     public string Name => GroupName;

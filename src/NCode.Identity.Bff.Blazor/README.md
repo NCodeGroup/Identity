@@ -11,7 +11,8 @@ and WebAssembly render modes run over the same BFF session.
 `IServiceBuilder<BffBlazorLibrary>`; it removes any other `AuthenticationStateProvider` registration. The host also
 calls `AddRazorComponents()` and `AddCascadingAuthenticationState()`, maps its components with
 `MapRazorComponents<App>().AsBffComponents()`, and adds `UseBff()` before `UseAuthentication()`, `UseAuthorization()`
-and `UseAntiforgery()`.
+and `UseAntiforgery()`. `AsBffComponents()` limits every Razor Components endpoint by the BFF's `bff` rate-limit
+surface, so the Blazor hub's negotiate request and each of its connect requests count as requests.
 
 ## Related Packages
 

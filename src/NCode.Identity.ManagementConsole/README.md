@@ -10,7 +10,8 @@ bundle. The console in the browser holds no token and reads its session from its
 `services.AddManagementConsole(configuration)` composes the BFF from the `Bff` section, which must define the `mgmt`
 frontend, and the console's own services from the `ManagementConsole` section, and returns `IManagementConsoleBuilder`.
 `endpoints.MapManagementConsole()` maps the BFF endpoints, the management API forwarders, the bootstrap document, the
-bundle's assets and the console's page.
+bundle's assets and the console's page, each limited by the BFF's `bff` rate-limit surface, whose limits the
+`RateLimiting` section sets.
 
 ## Related Packages
 

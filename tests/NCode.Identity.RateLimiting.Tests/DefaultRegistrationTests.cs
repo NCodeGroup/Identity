@@ -7,6 +7,8 @@ using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
+using NCode.LiveCollections;
+using NCode.LiveCollections.DataSources;
 using Xunit;
 
 namespace NCode.Identity.RateLimiting.Tests;
@@ -108,6 +110,49 @@ public sealed class DefaultRegistrationTests : BaseTests
             exception.Message,
             StringComparison.Ordinal
         );
+    }
+
+    [Fact]
+    public async Task AddRateLimitingServices_WhenALimitNamesNoRegisteredDescriptor_StopsTheHostFromStarting()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Services.AddRateLimitingServices();
+        builder.Services.Configure<RateLimitingOptions>(x => x.Limits["misspelled"] = 10);
+
+        using var host = builder.Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync(CancellationToken.None)
+        );
+        Assert.Contains(
+            "'RateLimiting:Limits:misspelled'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task AddRateLimitingServices_WhenEachLimitNamesARegisteredDescriptor_LetsTheHostStart()
+    {
+        var descriptor = new RateLimitDescriptor
+        {
+            Name = "limit",
+            Surfaces = ["surface"],
+            Stage = RateLimitStages.Request,
+            Window = TimeSpan.FromMinutes(1),
+            PartitionValueSelector = static _ => string.Empty,
+        };
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Services.AddRateLimitingServices();
+        builder.Services.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
+            new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
+        );
+        builder.Services.Configure<RateLimitingOptions>(x => x.Limits["limit"] = 10);
+
+        using var host = builder.Build();
+
+        await host.StartAsync(CancellationToken.None);
+        await host.StopAsync(CancellationToken.None);
     }
 
     [Fact]

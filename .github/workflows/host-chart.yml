@@ -920,6 +920,8 @@ jobs:
           refuse --set managementConsole.rateLimiting.limits.bff_adress=2400
           refuse --set managementConsole.rateLimiting.limits.bff_user=0
           refuse --set managementConsole.rateLimiting.limits.bff_user=2147483648
+          refuse --set managementConsole.rateLimiting.limits.bff_backchannel_logout=0
+          refuse --set managementConsole.rateLimiting.limits.bff_backchannel_logout=2147483648
           console=$(helm template release "$CHART" --values "$base" \
             --show-only templates/management-console-deployment.yaml)
           if ! grep -A1 'name: "RateLimiting__Limits__bff_address"' <<< "$console" | grep -q 'value: "2400"'; then

@@ -774,7 +774,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
 
     #endregion
 
-    #region Managed Secret Query Tests
+    #region GetIdPageByManagedSecretAsync Tests
 
     private static PersistedSecret CreateManagedSecret(string secretId, string? managedBy) =>
         new PersistedSecretBuilder
@@ -815,7 +815,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetIdPageByManagedSecretAsync_ReturnsOnlyServersHoldingAManagedSecret()
+    public async Task GetIdPageByManagedSecretAsync_WhenSomeServersHoldNoManagedSecret_ReturnsOnlyTheOthers()
     {
         await SeedTenantAsync(CancellationToken.None);
         await AddServerWithSecretAsync(
@@ -838,7 +838,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetIdPageByManagedSecretAsync_LimitOfOne_PagesAcrossTwoPages()
+    public async Task GetIdPageByManagedSecretAsync_WhenTheLimitIsOne_PagesAcrossTwoPages()
     {
         await SeedTenantAsync(CancellationToken.None);
         await AddServerWithSecretAsync(

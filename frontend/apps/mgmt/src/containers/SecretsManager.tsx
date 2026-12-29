@@ -467,7 +467,9 @@ export function SecretsManager({
           )}
           <DialogContentText component="div">
             {dialog.kind === 'rotateKey'
-              ? `A successor like key “${dialog.secret.secretId}” is published now and takes over after the tenant's activation delay.`
+              ? `A successor like key “${dialog.secret.secretId}” is published now and takes over ${
+                  handOverNow ? 'at once.' : "after the tenant's activation delay."
+                }`
               : ''}
           </DialogContentText>
           <FormControlLabel

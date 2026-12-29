@@ -479,6 +479,21 @@ describe('SecretsManager', () => {
       expect(body).toEqual({ handOverNow: true });
     });
 
+    it('says the successor takes over at once when the operator ticks the compromise option', async () => {
+      await renderManager({
+        onRotateKey: vi.fn<NonNullable<SecretsManagerProps['onRotateKey']>>(),
+      });
+
+      fireEvent.click(screen.getByTestId('secret-rotate-s-rsa'));
+      expect(
+        screen.getByText(/takes over after the tenant's activation delay\.$/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('rotate-key-now'));
+
+      expect(screen.getByText(/takes over at once\.$/)).toBeInTheDocument();
+      expect(screen.queryByText(/activation delay/)).not.toBeInTheDocument();
+    });
+
     it('rotates with an empty body when the operator confirms without the compromise option', async () => {
       const onRotateKey = vi
         .fn<NonNullable<SecretsManagerProps['onRotateKey']>>()

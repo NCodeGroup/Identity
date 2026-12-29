@@ -5,29 +5,12 @@ namespace NCode.Identity.Site.Packages;
 
 public class PackageFamiliesTests
 {
-    private static string[] GetProjectNames()
-    {
-        var root = RepositoryRoot.Find();
-        var source = Path.Combine(root, "src");
-        List<string> names = [];
-        foreach (var folder in Directory.GetDirectories(source))
-        {
-            var name = Path.GetFileName(folder);
-            var project = Path.Combine(folder, name + ".csproj");
-            if (File.Exists(project))
-                names.Add(name);
-        }
-
-        names.Sort(StringComparer.Ordinal);
-        return [.. names];
-    }
-
     #region All Tests
 
     [Fact]
     public void All_WhenComparedWithSrc_NameEveryProjectOnce()
     {
-        var projects = GetProjectNames();
+        var projects = SourcePackages.GetNames();
 
         string[] packages =
         [
@@ -58,6 +41,13 @@ public class PackageFamiliesTests
         var family = PackageFamilies.FamilyOf("NCode.Identity.Json");
 
         Assert.Equal("foundation", family.Slug);
+    }
+
+    [Fact]
+    public void FamilyOf_WhenGivenAPackage_ReturnsAFamilyWhosePagePathNamesItsSlug()
+    {
+        var family = PackageFamilies.FamilyOf("NCode.Identity.Json");
+
         Assert.Equal("/packages/foundation/", family.PagePath);
     }
 

@@ -16,29 +16,12 @@ public class SitePackagesTests
 {
     private const string ThisAssemblyName = "NCode.Identity.Site.Tests";
 
-    private static string[] GetPackageNames()
-    {
-        var root = RepositoryRoot.Find();
-        var source = Path.Combine(root, "src");
-        List<string> names = [];
-        foreach (var folder in Directory.GetDirectories(source))
-        {
-            var name = Path.GetFileName(folder);
-            var project = Path.Combine(folder, name + ".csproj");
-            if (File.Exists(project))
-                names.Add(name);
-        }
-
-        names.Sort(StringComparer.Ordinal);
-        return [.. names];
-    }
-
     #region Packages Tests
 
     [Fact]
     public void Packages_WhenLoaded_GrantThisProjectNoInternals()
     {
-        var names = GetPackageNames();
+        var names = SourcePackages.GetNames();
         Assert.NotEmpty(names);
 
         foreach (var name in names)

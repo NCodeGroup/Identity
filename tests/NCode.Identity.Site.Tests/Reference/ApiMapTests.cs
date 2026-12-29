@@ -359,8 +359,6 @@ public partial class ApiMapTests
             switch (node)
             {
                 case XText text:
-                    // The page marks up `code` and [label](/x/) in a summary, so a summary's own backticks and square
-                    // brackets are written as apostrophes and parentheses.
                     var plain = Plain(text.Value);
                     builder.Append(plain);
                     break;
@@ -390,6 +388,8 @@ public partial class ApiMapTests
         }
     }
 
+    // The page marks up a code span and a Markdown link in a summary, so a summary's own backticks and square brackets
+    // are written as apostrophes and parentheses.
     private static string Plain(string text) =>
         text.Replace('`', '\'').Replace('[', '(').Replace(']', ')');
 

@@ -20,10 +20,17 @@ public class RepositoryRootTests
     [Fact]
     public void Find_WhenNoFolderHoldsTheSolution_Throws()
     {
-        var start = Path.GetPathRoot(AppContext.BaseDirectory);
-        Assert.NotNull(start);
-
-        Assert.Throws<InvalidOperationException>(() => RepositoryRoot.Find(start));
+        var start = Directory.CreateTempSubdirectory();
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                RepositoryRoot.Find(start.FullName)
+            );
+        }
+        finally
+        {
+            start.Delete(recursive: true);
+        }
     }
 
     #endregion

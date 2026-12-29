@@ -40,6 +40,9 @@ public class SignInUsersSamples
             );
         // end-snippet
 
-        Assert.NotEmpty(serviceCollection);
+        Assert.Contains(
+            serviceCollection,
+            x => x.ServiceType == typeof(IInteractiveCredentialVerifier)
+        );
     }
 }

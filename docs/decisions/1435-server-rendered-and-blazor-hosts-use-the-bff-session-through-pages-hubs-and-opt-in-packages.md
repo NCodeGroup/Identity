@@ -52,6 +52,9 @@ package that depends on nothing but the runtime.**
    trusted origin. A challenge is a `401` problem and a forbid is a `403` problem. A hub request slides the session. An
    endpoint that is both an API and a hub is an API, and one that is both a hub and a page is a hub: API outranks hub,
    and hub outranks page. The anti-forgery header does not guard a hub, because a browser `WebSocket` cannot send it.
+   `AsBffHub()`, as `AsBffApi()` and `AsBffPage()` do, limits the endpoint by the BFF's `bff` rate-limit surface, so a
+   hub's negotiate request and each of its connect requests count as requests
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 3. **A connection holds the session.** The principal of a hub request carries an `IBffConnectionSession` in a
    `BffConnectionIdentity`, whose copies drop it. The connection session holds the session handle in process memory for
    the life of the connection. It revalidates the session, slides it from the connection's activity and obtains tokens
@@ -74,7 +77,8 @@ package that depends on nothing but the runtime.**
    `BffEndpointStartupCheck`
    ([ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md))
    evaluates with the application's services once the host has started. A host that maps `AsBffComponents()` without
-   `AddBffBlazorLibrary()` refuses to start. Blazor's own framework endpoints stay outside the BFF.
+   `AddBffBlazorLibrary()` refuses to start. Blazor's own framework endpoints stay outside the BFF. `AsBffComponents()`
+   limits every Razor Components endpoint, the Blazor hub's included, by the `bff` rate-limit surface.
 6. **`NCode.Identity.Bff.Blazor.Client` serves the WebAssembly half.** `AddBffBlazorClient()` registers an
    `AuthenticationStateProvider` that reads the persisted document or probes `GET /bff/user`, and probes again every
    `ProbeInterval`, at the idle expiry and after a `401`, as

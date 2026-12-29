@@ -99,8 +99,9 @@ HTTP client that a host configures.
    `AddReverseProxy()…AddBffTransforms()` makes every route whose metadata has `BffTokenRequirement` a remote API, with
    the optional `BffResource`, `BffScope` and `BffFrontend`. The keys have no `:`, because YARP's configuration loader
    reads a colon as a section separator. `MapReverseProxy().AsBffRemoteApis()` marks those routes as BFF APIs, so they
-   require the session and the anti-forgery header. The support lives in `NCode.Identity.Bff` itself, and YARP routes
-   keep YARP's `IForwarderHttpClientFactory`.
+   require the session and the anti-forgery header, and limits every route of the proxy by the BFF's `bff` rate-limit
+   surface ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). The
+   support lives in `NCode.Identity.Bff` itself, and YARP routes keep YARP's `IForwarderHttpClientFactory`.
    - Every route's metadata is validated when YARP loads it: the requirement must be registered, and `BffResource` or
      `BffScope` without `BffTokenRequirement` is refused, so a typo fails the configuration instead of forwarding
      without a token.

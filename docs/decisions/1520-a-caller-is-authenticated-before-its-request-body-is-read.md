@@ -36,11 +36,14 @@ parameters. An endpoint filter does only the work that follows binding.**
    (`NCode.Identity.AspNetCore.Abstractions`) decides before an endpoint reads its request whether the endpoint runs:
    `InvokeAsync(httpContext, cancellationToken)` returns the `IResult` that answers the request, or `null` to let the
    endpoint run. `AddEndpointGate<TGate>()` (`NCode.Identity.AspNetCore`) adds a gate to an endpoint or a route group.
-   Each call adds endpoint metadata and one `Finally` convention that wraps the final request delegate once with every
-   gate in metadata order, so a group's gates run before a route's and every gate runs before minimal APIs bind. A gate
-   is created for each request from `HttpContext.RequestServices` with `ActivatorUtilities`, as `AddEndpointFilter<T>`
-   creates a filter, and a gate whose type is an interface is resolved from them, so a package adds a gate that another
-   package implements and registers, as `WithRateLimiting(surface)` adds the `IRateLimitGate`
+   Each call adds endpoint metadata and one convention that wraps the endpoint's request delegate once with every gate
+   in metadata order, read from the endpoint's metadata when it serves its first request, so a group's gates run before
+   a route's and every gate runs before minimal APIs bind. The convention is a `Finally` convention, which runs once
+   minimal APIs have built the request delegate, or, on a builder that runs no `Finally` conventions, such as YARP's
+   `MapReverseProxy()`, whose endpoint has its request delegate before its conventions run, an ordinary convention. A
+   gate is created for each request from `HttpContext.RequestServices` with `ActivatorUtilities`, as
+   `AddEndpointFilter<T>` creates a filter, and a gate whose type is an interface is resolved from them, so a package
+   adds a gate that another package implements and registers, as `WithRateLimiting(surface)` adds the `IRateLimitGate`
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). A caller gives
    the builder type and the gate type, as `AddEndpointFilter<TBuilder, TFilterType>()` is called:
    `group.AddEndpointGate<RouteGroupBuilder, ManagementCallerGate>()`.

@@ -8,7 +8,7 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 
 /// <summary>
 /// The outcome of a rotation of a tenant's key: its status and, for a rotated key, the successor and the rotated key as
-/// the rotation left them.
+/// the rotation changed it.
 /// </summary>
 // See ADR-1556.
 [PublicAPI]
@@ -26,7 +26,8 @@ public sealed class TenantKeyRotationResult
     public PersistedSecret? Successor { get; init; }
 
     /// <summary>
-    /// Gets the rotated key as the rotation left it, or <see langword="null"/> when the key was not rotated.
+    /// Gets the rotated key as the rotation changed it, or <see langword="null"/> when the rotation left it as it was,
+    /// because it retires at or before the hand-over on its own, or the key was not rotated.
     /// </summary>
     public PersistedSecret? Rotated { get; init; }
 

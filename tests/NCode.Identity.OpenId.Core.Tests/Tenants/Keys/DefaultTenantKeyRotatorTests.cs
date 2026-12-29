@@ -97,6 +97,37 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     {
         var old = CreateSecret("old");
         var successor = CreateSecret("next");
+        var plan = new TenantKeyRolloverPlan { Now = Now };
+        plan.Retirements.Add(
+            new TenantKeyRetirement
+            {
+                Secret = old,
+                ActivatesWhen = old.ActivatesWhen,
+                RetiresWhen = Now,
+                ExpiresWhen = Now.AddDays(7),
+                Reason = TenantKeyChangeReasons.Rotated,
+            }
+        );
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan(plan);
+        SetupApply(old, successor);
+        SetupSave();
+
+        var result = await Rotator.RotateAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
+        Assert.Equal(successor, result.Successor);
+        Assert.Equal(old, result.Rotated);
+        Assert.Null(result.Problem);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenThePlanLeavesTheKeyAsItWas_ReportsNoRotatedKey()
+    {
+        var old = CreateSecret("old");
+        var successor = CreateSecret("next");
         SetupTenant(secrets: [old]);
         SetupDescribe(old, TenantKeyTestData.Rs256);
         SetupSettings();
@@ -108,8 +139,7 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
 
         Assert.Equal(TenantKeyRotationStatuses.Rotated, result.Status);
         Assert.Equal(successor, result.Successor);
-        Assert.Equal(old, result.Rotated);
-        Assert.Null(result.Problem);
+        Assert.Null(result.Rotated);
     }
 
     [Fact]

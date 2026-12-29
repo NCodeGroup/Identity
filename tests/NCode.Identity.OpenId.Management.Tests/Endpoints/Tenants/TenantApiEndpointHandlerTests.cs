@@ -2924,6 +2924,50 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheRotationLeftTheKeyAsItWas_RecordsOnlyTheSuccessor()
+    {
+        SetupTenantChangedAnnouncement();
+        SetupTenantSecretChangedAudit();
+        SetupRotatableSecret();
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+        var rotated = CreateRotatedResult();
+        SetupRotation(
+            rotator,
+            new TenantKeyRotationResult
+            {
+                Status = TenantKeyRotationStatuses.Rotated,
+                Successor = rotated.Successor,
+            }
+        );
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        Assert.IsType<Created<SecretResource>>(result);
+        MockManagementAuditRecorder.Verify(
+            x =>
+                x.RecordTenantSecretChangedAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<JsonElement?>()
+                ),
+            Times.Once
+        );
+        MockManagementAuditRecorder.Verify(
+            x =>
+                x.RecordTenantSecretChangedAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    It.IsAny<string>(),
+                    ResourceChangeTypes.Created,
+                    It.IsAny<JsonElement?>()
+                ),
+            Times.Once
+        );
+    }
+
     #endregion
 
     [Fact]

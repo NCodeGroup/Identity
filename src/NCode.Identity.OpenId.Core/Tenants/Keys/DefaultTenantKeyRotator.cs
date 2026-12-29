@@ -201,7 +201,7 @@ internal sealed class DefaultTenantKeyRotator(
         }
 
         PersistedSecret? successor = null;
-        PersistedSecret rotated = secret;
+        PersistedSecret? rotated = null;
         var retired = new List<PersistedSecret>();
         var retiredIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var retirement in plan.Retirements)
@@ -212,7 +212,10 @@ internal sealed class DefaultTenantKeyRotator(
         foreach (var candidate in result.Secrets)
         {
             if (string.Equals(candidate.SecretId, secret.SecretId, StringComparison.Ordinal))
-                rotated = candidate;
+            {
+                if (retiredIds.Contains(candidate.SecretId))
+                    rotated = candidate;
+            }
             else if (FindSecret(held, candidate.SecretId) is null)
                 successor ??= candidate;
             else if (retiredIds.Contains(candidate.SecretId))

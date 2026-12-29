@@ -2752,10 +2752,10 @@ internal class TenantApiEndpointHandler(
             );
         }
 
-        if (result.Successor is not { } successor || result.Rotated is not { } rotated)
+        if (result.Successor is not { } successor)
         {
             throw new InvalidOperationException(
-                $"The tenant key rotator returned the status '{status}' without a successor or a rotated key."
+                $"The tenant key rotator returned the status '{status}' without a successor."
             );
         }
 
@@ -2763,7 +2763,7 @@ internal class TenantApiEndpointHandler(
             httpContext,
             tenantId,
             successor,
-            rotated,
+            result.Rotated,
             result.Retired,
             cancellationToken
         );
@@ -2775,7 +2775,8 @@ internal class TenantApiEndpointHandler(
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
     /// <param name="successor">The key the rotation created, recorded as created.</param>
-    /// <param name="rotated">The key the rotation retired, recorded as updated.</param>
+    /// <param name="rotated">The key the rotation changed, recorded as updated, or <see langword="null"/> when the
+    /// rotation left it as it was.</param>
     /// <param name="retired">The other keys the rotation retired, each recorded as updated after the rotated
     /// key.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -2784,7 +2785,7 @@ internal class TenantApiEndpointHandler(
         HttpContext httpContext,
         string tenantId,
         PersistedSecret successor,
-        PersistedSecret rotated,
+        PersistedSecret? rotated,
         IReadOnlyList<PersistedSecret> retired,
         CancellationToken cancellationToken
     )
@@ -2799,15 +2800,18 @@ internal class TenantApiEndpointHandler(
             successorValues
         );
 
-        var rotatedResource = ToSecretResource(rotated);
-        var rotatedValues = ToResourceValues(rotatedResource);
-        await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
-            httpContext,
-            tenantId,
-            rotated.SecretId,
-            ResourceChangeTypes.Updated,
-            rotatedValues
-        );
+        if (rotated is not null)
+        {
+            var rotatedResource = ToSecretResource(rotated);
+            var rotatedValues = ToResourceValues(rotatedResource);
+            await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
+                httpContext,
+                tenantId,
+                rotated.SecretId,
+                ResourceChangeTypes.Updated,
+                rotatedValues
+            );
+        }
 
         foreach (var retiredSecret in retired)
         {

@@ -22,7 +22,7 @@ token to a resource server's key, so that only it can read the token, cannot be 
 compact JWE has exactly one recipient, so a token that targets several resource servers needs a rule for whose key
 applies.
 
-Four forces shape the decision:
+Five forces shape the decision:
 
 - **A client's bound must apply to every token.** `access_token_encryption_required`, or narrowed
   `access_token_encryption_{alg,enc}_values_supported`, set on the client or by the ceiling of a security profile it
@@ -38,6 +38,10 @@ Four forces shape the decision:
   encrypted must reach a targeted resource server that decrypts its own tokens in a form it can read. RFC 9068 §4 has a
   resource server decrypt with the keys and algorithms that it specified, so a token encrypted to the tenant's key
   because the client's list excludes the resource server's keys is a token that resource server cannot decrypt.
+- **The family issues an access token through one builder.** NCode.Jose's `AccessTokenBuilder` writes the token RFC 9068
+  describes and refuses a claim set that would overwrite a claim it or the issuer writes. A token issued from
+  hand-written issuance parameters beside it is a second path that has to be kept in step with the builder by hand,
+  while the claims a token carries are the OP's own, shaped by its claims pipeline and open to extension.
 - **FAPI 2.0's sender-constraint rule needs a setting, not a requirement object.** A setting that says "the token must
   be bound" lets the profile state the rule as a ceiling
   ([ADR-1148](1148-a-scope-selects-security-profiles-that-accumulate-down-the-cascade-as-ceilings-defaults-and-requirements.md)).
@@ -114,6 +118,15 @@ within every bound, or the request is refused. Nothing is silently weakened or r
     service is a public seam beside `ITokenService`: a replacement token service resolves it rather than reproduce or
     skip the policy, and an extension that bounds access tokens by a further scope replaces it without replacing the
     token service.
+11. **NCode.Jose's `AccessTokenBuilder` builds the token, and the claims pipeline decides its claims.**
+    `DefaultTokenService` gives the builder the policy's credentials, the tenant's issuer, the audiences, the issue and
+    expiry times, `access_token_type` as the `typ`, the request's signature and encryption header parameters, the `sub`
+    of the subject claims and the `jti` and `client_id` of the payload claims, which the builder writes itself, and
+    every other claim that `GetAccessTokenSubjectClaimsCommand` and `GetAccessTokenPayloadClaimsCommand` produced. The
+    builder writes `nbf` at the issue time and none of `scope`, `auth_time`, `acr`, `amr`, `roles`, `groups` or
+    `entitlements` of its own, so those come from the pipeline as it shapes them. A claim set without a `sub`, `jti` or
+    `client_id`, or one that holds a claim the builder or the issuer writes, such as `iss`, `aud`, `iat`, `exp` or
+    `nbf`, is refused, so no handler of the pipeline overwrites them.
 
 ## Options considered
 
@@ -144,6 +157,12 @@ within every bound, or the request is refused. Nothing is silently weakened or r
 - **Let a resource server select security profiles.** Rejected: every constraint it needs is one of the settings above.
 - **A registered contributor collection, so other scopes could bound an access token.** Rejected: there is no second
   contributor and no defined way to resolve one per request. `Combine` is the reusable piece.
+- **Write the issuance parameters by hand.** Rejected: it is a second issuance path beside the builder that every other
+  access token of the family is built with, and it has to restate the builder's rules, such as which claims a handler
+  must not overwrite.
+- **Let the builder write `scope`, `roles`, `groups` and `auth_time` from its own properties.** Rejected: the claims
+  pipeline already writes them, as a handler shapes them, and two writers of one claim would make the token depend on
+  which ran.
 
 ## Consequences
 
@@ -156,6 +175,9 @@ within every bound, or the request is refused. Nothing is silently weakened or r
   constraint is still checked at the token endpoint, before anything is spent.
 - Every targeted resource server's keys are deserialized per token request and released with the resolution.
 - `Combine` throws for a setting without a lattice merge, so an extension cannot weaken a bound by registering one.
+- Every access token the family issues is built by `AccessTokenBuilder`, so its `typ`, its lifetime claims and the
+  claims RFC 9068 requires come from one place, and a pipeline handler that writes `iss`, `sub`, `aud`, `iat`, `exp`,
+  `nbf`, `jti` or `client_id` fails issuance instead of changing them.
 - The server reads the access tokens it encrypted under one policy
   ([ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md)).
 
@@ -182,4 +204,8 @@ within every bound, or the request is refused. Nothing is silently weakened or r
   `Tokens.Models.AccessTokenPolicy`, `DefaultTokenService`, `IResourceServerCredentialResolver`,
   `ResourceServers.DefaultResourceServerCredentialResolver`, `ResolvedResourceServer`,
   `ResourceServerCredentialResolution`, `Tokens.ProofOfPossession.DefaultProofOfPossessionService`,
-  `NCode.Identity.OpenId.Settings.Fapi2SecurityProfile`, `DefaultSettingDescriptorDataSource`, `OpenIdSettingRules`.
+  `NCode.Identity.OpenId.Settings.Fapi2SecurityProfile`, `DefaultSettingDescriptorDataSource`, `OpenIdSettingRules`,
+  `NCode.Jwt.Profiles.AccessTokenBuilder`.
+- [NCodeGroup/Jose ADR-1729](https://github.com/NCodeGroup/Jose/blob/v1.25.0/docs/decisions/1729-the-access-token-builder-takes-the-callers-token-type-not-before-time-header-parameters-and-subject-claims.md):
+  the access token builder takes the caller's token type, not-before time, header parameters and subject claims.
+- [#1156](https://github.com/NCodeGroup/Identity/issues/1156): the OP's access tokens are issued through the builder.

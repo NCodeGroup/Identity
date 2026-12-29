@@ -24,4 +24,10 @@ internal static class EventIds
     /// Identifies the information message that the rate-limit counter store answers again.
     /// </summary>
     public const int RateLimitStoreRecovered = Base + 2;
+
+    /// <summary>
+    /// Identifies the information message that a host scope's rate limit refused a request to a surface that serves no
+    /// tenant.
+    /// </summary>
+    public const int RateLimitExceeded = Base + 3;
 }

@@ -12,8 +12,9 @@ The rate-limit gate judges the `request` stage of an endpoint's surface before t
 minimal API, a route YARP forwards or a Blazor component alike, and answers a refused request `429 Too Many Requests`
 with `Retry-After` in whole seconds and `Cache-Control: no-store`, and the body the surface writes or, when it writes
 none, a problem document whose `retryAfterSeconds` member repeats `Retry-After`. Every root endpoint group that
-`MapEndpointGroups()` maps is limited by the surface its name names, after the group's own gates; an endpoint or a group
-outside that tree is limited by a surface with `WithRateLimiting(surface)`, and opts out with `WithoutRateLimiting()`
+`MapEndpointGroups()` maps is limited by the surface its name names, after the group's own gates; a group that must be
+judged before one of its own gates, and an endpoint or a group outside that tree, is limited by a surface with
+`WithRateLimiting(surface)` from `NCode.Identity.RateLimiting.Abstractions`, and opts out with `WithoutRateLimiting()`
 from `NCode.Identity.AspNetCore`:
 
 ```csharp
@@ -21,11 +22,27 @@ app.MapGroup("/reports").WithRateLimiting("reports");
 app.MapGet("/status", () => "ok").WithoutRateLimiting();
 ```
 
+A surface that serves no tenant counts in the host scope that `IHostRateLimitScopeProvider` gives: in the keyspace
+`Coordination:Host` names followed by `rate-limits`, with the limit `RateLimiting:Limits:<descriptor name>` sets, or
+else the descriptor's default limit. A limit there is at least 1 and names a registered descriptor, or the host stops at
+start:
+
+```json
+{
+  "RateLimiting": {
+    "Limits": {
+      "api_address": 2400
+    }
+  }
+}
+```
+
 ## Registration
 
 `builder.Services.AddRateLimitingServices()` registers the request rate limiter, the catalogs of the registered
-descriptors and surfaces, the rate-limit gate, the convention that limits every root endpoint group and the check that
-stops the host at start when an endpoint names a surface no package registers, and returns the
+descriptors and surfaces, the rate-limit gate as the `IRateLimitGate` that `WithRateLimiting(surface)` adds, the
+convention that limits every root endpoint group, the check that stops the host at start when an endpoint names a
+surface no package registers, and the host scope with its `RateLimitingOptions`, validated at start, and returns the
 `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges takes as the proof that the
 limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` from
 `NCode.Identity.OpenId.Authentication` does. The limiter counts through the `ICounterService` that the host's

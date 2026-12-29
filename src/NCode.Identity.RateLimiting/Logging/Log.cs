@@ -30,4 +30,17 @@ internal static partial class Log
         Message = "The rate-limit counter store answers again; rate limits and quotas are enforced."
     )]
     internal static partial void RateLimitStoreRecovered(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = EventIds.RateLimitExceeded,
+        Level = LogLevel.Information,
+        Message = "A request to the '{Surface}' surface exceeded its '{Partition}' limit of {Limit} requests per {Window} and was refused."
+    )]
+    internal static partial void RateLimitExceeded(
+        this ILogger logger,
+        string surface,
+        string partition,
+        int limit,
+        TimeSpan window
+    );
 }

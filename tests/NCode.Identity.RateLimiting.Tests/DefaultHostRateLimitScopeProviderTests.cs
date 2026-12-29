@@ -1,0 +1,90 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NCode.Coordination;
+using Xunit;
+
+namespace NCode.Identity.RateLimiting.Tests;
+
+public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
+{
+    private static CoordinationHostOptions HostOptions { get; } = new() { Cluster = "cluster" };
+
+    #region Scaffolding
+
+    private static DefaultHostRateLimitScopeProvider CreateProvider(
+        CoordinationHostOptions hostOptions,
+        RateLimitingOptions options
+    ) =>
+        new(
+            Options.Create(hostOptions),
+            Options.Create(options),
+            NullLogger<HostRateLimitScope>.Instance
+        );
+
+    private static RateLimitDescriptor CreateDescriptor(string name) =>
+        new()
+        {
+            Name = name,
+            Surfaces = ["surface"],
+            Stage = RateLimitStages.Request,
+            Window = TimeSpan.FromMinutes(1),
+            DefaultLimit = 100,
+            PartitionValueSelector = static _ => string.Empty,
+        };
+
+    #endregion
+
+    #region GetScope Tests
+
+    [Fact]
+    public void GetScope_Always_CountsInTheHostsKeyspaceFollowedByTheRateLimitSegment()
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        var scope = provider.GetScope("surface");
+
+        var expected = new Keyspace(
+            "cluster",
+            [.. HostOptions.KeyspaceSegments, DefaultHostRateLimitScopeProvider.KeyspaceSegment]
+        );
+        Assert.Equal(expected, scope.Keyspace);
+    }
+
+    [Fact]
+    public void GetScope_Always_ReadsTheLimitsTheOptionsSet()
+    {
+        var options = new RateLimitingOptions { Limits = { ["limit"] = 3 } };
+        var provider = CreateProvider(HostOptions, options);
+        var descriptor = CreateDescriptor("limit");
+
+        var scope = provider.GetScope("surface");
+
+        Assert.Equal(new RateLimitAllowance(3, 0), scope.GetAllowance(descriptor));
+    }
+
+    [Fact]
+    public void GetScope_Always_ScopesTheSurfaceItNames()
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        var scope = provider.GetScope("surface");
+
+        var hostScope = Assert.IsType<HostRateLimitScope>(scope);
+        Assert.Equal("surface", hostScope.Surface);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void GetScope_WhenTheSurfaceIsBlank_Throws(string surface)
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        Assert.Throws<ArgumentException>(() => provider.GetScope(surface));
+    }
+
+    #endregion
+}

@@ -218,7 +218,58 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
         Assert.Equal(expectedRetryAfter, refused.Headers[HeaderNames.RetryAfter].ToString());
     }
 
+    [Fact]
+    public async Task Apply_WhenTheGroupLimitsItselfBeforeItsOwnGate_RefusesBeforeThatGateAndJudgesTheRequestOnce()
+    {
+        // The group judges its surface before its own gate, as the management API does before it authenticates its
+        // caller; the gate the convention adds after the group's gates leaves the judged request be, so the first
+        // request spends one count of the limit of one.
+        var group = new TestEndpointGroup(
+            GroupName,
+            static routeGroup =>
+                routeGroup
+                    .WithRateLimiting(GroupName)
+                    .AddEndpointGate<RouteGroupBuilder, MarkingGate>()
+        );
+        await using var application = CreateApplication(group, new TestEndpointProvider());
+        var endpoint = GetEndpoint(application);
+
+        var admitted = await SendAsync(application, endpoint, CancellationToken.None);
+        var refused = await SendAsync(application, endpoint, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status200OK, admitted.StatusCode);
+        Assert.Equal(MarkingGate.HeaderValue, admitted.Headers[MarkingGate.HeaderName].ToString());
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.StatusCode);
+        Assert.False(refused.Headers.ContainsKey(MarkingGate.HeaderName));
+    }
+
     #endregion
+
+    /// <summary>
+    /// A gate that marks each request it runs for with a response header, so a test sees whether it ran.
+    /// </summary>
+    private sealed class MarkingGate : IEndpointGate
+    {
+        /// <summary>
+        /// The name of the header the gate sets.
+        /// </summary>
+        public const string HeaderName = "X-Marking-Gate";
+
+        /// <summary>
+        /// The value of the header the gate sets.
+        /// </summary>
+        public const string HeaderValue = "ran";
+
+        /// <inheritdoc />
+        public ValueTask<IResult?> InvokeAsync(
+            HttpContext httpContext,
+            CancellationToken cancellationToken
+        )
+        {
+            httpContext.Response.Headers[HeaderName] = HeaderValue;
+            return ValueTask.FromResult<IResult?>(null);
+        }
+    }
 
     // The gate that resolves what the resolved surface counts in, as a gate that resolves a request's tenant does.
     private sealed class ScopeResolvingGate : IEndpointGate

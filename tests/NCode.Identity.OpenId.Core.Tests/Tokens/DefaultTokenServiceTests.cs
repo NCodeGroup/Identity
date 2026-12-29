@@ -667,6 +667,50 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateAccessTokenAsync_WhenThePipelineWritesNoTokenId_RefusesToIssue()
+    {
+        var tokenRequest = CreateTokenRequest();
+        var resolution = SetupResolution(tokenRequest);
+        // The token is refused before its issuer is read.
+        MockContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object).Verifiable();
+        MockContext
+            .SetupGet(x => x.Tenant)
+            .Returns(CreateStrictMock<OpenIdTenant>().Object)
+            .Verifiable();
+        SetupClaimsCommands(addPayloadClaims: payloadClaims =>
+            payloadClaims.Remove(JoseClaimNames.Payload.Jti)
+        );
+
+        var policy = new AccessTokenPolicy
+        {
+            Settings = CreatePolicySettings(TimeSpan.FromMinutes(2)),
+            SigningCredentials = SigningCredentials,
+        };
+        MockPolicyService
+            .Setup(x =>
+                x.Evaluate(
+                    MockContext.Object,
+                    MockClient.Object,
+                    tokenRequest.Confirmation,
+                    resolution
+                )
+            )
+            .Returns(policy)
+            .Verifiable();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Service.CreateAccessTokenAsync(
+                MockContext.Object,
+                MockClient.Object,
+                tokenRequest,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal("An access token has a 'jti' claim.", exception.Message);
+    }
+
+    [Fact]
     public async Task CreateAccessTokenAsync_WhenThePolicyRefusesTheToken_PropagatesAndReleasesTheResolution()
     {
         var tokenRequest = CreateTokenRequest();

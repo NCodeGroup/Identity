@@ -103,6 +103,24 @@ internal class DefaultTokenService(
         return list;
     }
 
+    // The claims pipeline writes the token's 'jti' and 'client_id' as strings; a token without either is refused.
+    private static string GetRequiredStringClaim(
+        IReadOnlyDictionary<string, object> payloadClaims,
+        string claimName
+    )
+    {
+        if (
+            payloadClaims.TryGetValue(claimName, out var value)
+            && value is string text
+            && text.Length > 0
+        )
+        {
+            return text;
+        }
+
+        throw new InvalidOperationException($"An access token has a '{claimName}' claim.");
+    }
+
     private static bool IsEssentialAuthTime(IRequestClaims? requestClaims) =>
         requestClaims?.IdToken is { } idTokenClaims
         && idTokenClaims.TryGetValue(JoseClaimNames.Payload.AuthTime, out var requestClaim)
@@ -265,27 +283,41 @@ internal class DefaultTokenService(
             audience = [openIdClient.ClientId];
         }
 
-        var issuedSubjectClaims = AsCollection(effectiveClaims);
-        var parameters = new JwtIssuanceParameters
+        // The builder writes 'sub', 'jti' and 'client_id' itself, so each leaves the claims the pipeline produced and
+        // reaches the builder as its own input; every other claim passes through as the pipeline wrote it.
+        var subjectClaimsWithSubject = AsCollection(effectiveClaims);
+        var subject =
+            subjectClaimsWithSubject
+                .FirstOrDefault(claim => claim.Type == JoseClaimNames.Payload.Sub)
+                ?.Value
+            ?? throw new InvalidOperationException("An access token has a subject.");
+        var issuedSubjectClaims = subjectClaimsWithSubject
+            .Where(claim => claim.Type != JoseClaimNames.Payload.Sub)
+            .ToList();
+        var tokenId = GetRequiredStringClaim(payloadClaims, JoseClaimNames.Payload.Jti);
+        var clientId = GetRequiredStringClaim(payloadClaims, JoseClaimNames.Payload.ClientId);
+        payloadClaims.Remove(JoseClaimNames.Payload.Jti);
+        payloadClaims.Remove(JoseClaimNames.Payload.ClientId);
+
+        var builder = new AccessTokenBuilder(
+            signingCredentials,
+            openIdTenant.Issuer,
+            audience,
+            subject,
+            clientId,
+            tokenId,
+            createdWhen,
+            expiresWhen
+        )
         {
             TokenType = settings.GetValue(OpenIdSettingKeys.AccessTokenType),
-
-            SigningCredentials = signingCredentials,
             EncryptionCredentials = encryptionCredentials,
-
-            Issuer = openIdTenant.Issuer,
-            Audiences = audience,
-
-            IssuedAt = createdWhen,
-            NotBefore = createdWhen,
-            Expires = expiresWhen,
-
             SubjectClaims = issuedSubjectClaims,
             ExtraPayloadClaims = payloadClaims,
-
             ExtraSignatureHeaderClaims = tokenRequest.ExtraSignatureHeaderClaims,
             ExtraEncryptionHeaderClaims = tokenRequest.ExtraEncryptionHeaderClaims,
         };
+        var parameters = builder.Build();
 
         var jwt = await JwtIssuer.IssueAsync(parameters, cancellationToken);
         var securityToken = new SecurityToken

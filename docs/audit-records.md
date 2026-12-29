@@ -294,8 +294,8 @@ to roll over as itself (`key_rollover`), is the subject of these events
 server's key names the resource server's secret first, the resource server second and the tenant third
 (`resource_server.secret`, `resource_server`, `tenant`). A key an operator creates, imports, rotates, updates or deletes
 through the management API is recorded as a `tenant.secret.*` or `resource_server.secret.*` resource-change event with
-the `administrator` actor instead; a rotation records the successor's creation and an update of the rotated key and of
-each pending key it retired.
+the `administrator` actor instead; a rotation records the successor's creation and an update of the rotated key, when
+the rotation changes it, and of each pending key it retired.
 
 #### Master keys
 

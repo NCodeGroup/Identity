@@ -55,15 +55,20 @@ and the background pass then generates its successors as it does a provisioned k
    to no algorithm answer `400`, because the server cannot generate their holder's successor. The route needs `Create`
    and `Update` authority at the tenant, honors `If-Match`, answers `409` while a move fences the tenant's keys and
    `412` when another change to the tenant's keys wins the race, a lost race the shared filter answers. The rotation is
-   recorded as the successor's creation and an update of the rotated key and of each pending key it retired. To retire a
-   compromised key's tokens at once, an operator rotates it with `handOverNow` and then deletes it.
+   recorded as the successor's creation and an update of the rotated key, when the rotation changes it, and of each
+   pending key it retired. To retire a compromised key's tokens at once, an operator rotates it with `handOverNow` and
+   then deletes it.
 5. **A generated key opts in to roll over as itself.** `automaticRollover: true` on `CreateSecretRequest`, for a
    tenant's or a resource server's key, and on `CreateRemoteSecretRequest`, for a tenant's key in a key management
    service, stores the key with `managedBy` `key_rollover` (`SecretManagers.KeyRollover`). Only an asymmetric key bound
    to an algorithm and a use opts in. Every owner's create route takes the one `CreateSecretRequest`, as the console
    addresses every owner's secrets through one contract
    ([ADR-1257](1257-the-management-console-addresses-every-owners-secrets-settings-and-roles-through-one-owner-value.md));
-   a client's route refuses `automaticRollover` with `400`, since the client holds its material.
+   a client's route refuses `automaticRollover` with `400`, since the client holds its material. This departs from
+   [ADR-1476](1476-the-management-api-creates-a-tenants-remote-key-and-binds-one-only-after-proving-it.md) decision 2,
+   which keeps the remote-key fields off the shared contracts: those fields need a route of their own, with its
+   authorization and key management service calls, while `automaticRollover` is one flag that two of the three owners
+   honor on the route each already takes.
 6. **A key that rolls over as itself.** The planner of
    [ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md) treats the keys
    like one another, of one type, size, curve, algorithm, use and custody, as one chain: while the chain's last key
@@ -74,9 +79,10 @@ and the background pass then generates its successors as it does a provisioned k
    chain serves an algorithm. The chain ends when its last key retires without a successor, as after a rotation with
    `automaticRollover` `false`.
 7. **A resource server's keys roll over in the tenant's pass.** The background pass runs whether or not key provisioning
-   is enabled. After each tenant's own keys, it changes the opted-in keys of each of the tenant's resource servers, each
-   in its own unit of work under the tenant's settings and the tenant's key custody fence. Every change is a
-   `tenant.key.*` audit event whose resources are the resource server's secret, the resource server and the tenant.
+   is enabled; with it disabled, it changes only the opted-in keys. After each tenant's own keys, it changes the
+   opted-in keys of each of the tenant's resource servers, each in its own unit of work under the tenant's settings and
+   the tenant's key custody fence. Every change is a `tenant.key.*` audit event whose resources are the resource
+   server's secret, the resource server and the tenant.
 8. **A resource server's successor is the server's alone.** Opt in a resource server's key only when the server alone
    uses its private half, such as a key the server decrypts the resource server's tokens with at introspection. A
    resource server that decrypts its own tokens holds its key's material, so its keys stay the operator's.

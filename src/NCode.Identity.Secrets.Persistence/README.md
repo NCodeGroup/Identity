@@ -23,7 +23,7 @@ serializer, importer and public key set reader.
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [Encryption at rest](https://identity.ncode.io/concepts/secrets-and-keys/)
+- [Secrets and the key hierarchy](https://identity.ncode.io/concepts/secrets-and-keys/)
 - [Remote keys](https://identity.ncode.io/concepts/remote-keys/)
 - [Key rollover](https://identity.ncode.io/concepts/key-rollover/)
 - [ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):

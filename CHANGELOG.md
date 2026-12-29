@@ -4721,16 +4721,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   one. Creating the root administrator marks the instance initialized in the same save, after which every `/setup` route
   answers 404 and the token is useless, and a concurrent second attempt loses on the row's concurrency token. `/setup`
   answers 404 to a request that is not HTTPS, except a request from a loopback remote address when
-  `LocalDevelopment:Enabled` is set, rate-limits `POST /setup/api/token` and `POST /setup/api/root` together to 10
-  requests per minute per client address (a refused attempt answers `429` with `Retry-After`, the same wait in the
-  problem's `retryAfterSeconds`, and `Cache-Control: no-store`), serves its page with a nonce Content-Security-Policy
-  and `no-store` caching, and never writes its request or response bodies to HTTP logging. The page's `connect-src` is
-  `'self'` plus only the origin of the console that the deployment hints through `Setup:Wizard:ManagementConsole`, so a
-  console URL from a link or typed by the operator is refused by the browser and a link someone else wrote cannot make
-  the wizard read keys from an origin the deployment does not name, and the console hint answers only to a holder of the
-  token ([#777](https://github.com/NCodeGroup/Identity/issues/777),
-  [#829](https://github.com/NCodeGroup/Identity/issues/829),
-  [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
+  `LocalDevelopment:Enabled` is set, limits `POST /setup/api/token` and `POST /setup/api/root` together by the
+  `setup_attempts` rate limit, 10 a fixed minute per client address, an IPv6 address by its `/64`, counted in the shared
+  coordination counters so the replicas share the count and set in `RateLimiting:Limits:setup_attempts` (a refused
+  attempt answers `429` with `Retry-After`, the same wait in the problem's `retryAfterSeconds`, and
+  `Cache-Control: no-store`), serves its page with a nonce Content-Security-Policy and `no-store` caching, and never
+  writes its request or response bodies to HTTP logging. The page's `connect-src` is `'self'` plus only the origin of
+  the console that the deployment hints through `Setup:Wizard:ManagementConsole`, so a console URL from a link or typed
+  by the operator is refused by the browser and a link someone else wrote cannot make the wizard read keys from an
+  origin the deployment does not name, and the console hint answers only to a holder of the token
+  ([#777](https://github.com/NCodeGroup/Identity/issues/777), [#829](https://github.com/NCodeGroup/Identity/issues/829),
+  [#1272](https://github.com/NCodeGroup/Identity/issues/1272),
+  [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md),
+  [ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 - **`AddDeploymentSafety` refuses the `BootstrapAdmin` section in a deployment.** The bootstrap client, a development
   and test convenience whose secret confers `GlobalAdmin`, is refused like the other development seeders, and only the

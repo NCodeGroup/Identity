@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +8,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NCode.Buffers;
-using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Setup.Contracts;
@@ -27,7 +25,6 @@ public sealed class SetupApiHandlerTests : IDisposable
     private Mock<IInstanceSetupService> MockInstanceSetupService { get; }
     private Mock<ISetupTokenService> MockSetupTokenService { get; }
     private Mock<ISetupSurfaceGate> MockSurfaceGate { get; }
-    private SetupRateLimiter RateLimiter { get; } = new();
 
     private SetupOptions HandlerOptions { get; } = new();
 
@@ -40,11 +37,7 @@ public sealed class SetupApiHandlerTests : IDisposable
         MockSurfaceGate = MockRepository.Create<ISetupSurfaceGate>();
     }
 
-    public void Dispose()
-    {
-        RateLimiter.Dispose();
-        MockRepository.Verify();
-    }
+    public void Dispose() => MockRepository.Verify();
 
     #region Helpers
 
@@ -52,7 +45,6 @@ public sealed class SetupApiHandlerTests : IDisposable
         new(
             MockInstanceSetupService.Object,
             MockSetupTokenService.Object,
-            RateLimiter,
             MockSurfaceGate.Object,
             Microsoft.Extensions.Options.Options.Create(HandlerOptions),
             CreateTopology()
@@ -165,22 +157,6 @@ public sealed class SetupApiHandlerTests : IDisposable
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(statusCode, problem.StatusCode);
         return problem;
-    }
-
-    private static void AssertRetryAfter(HttpContext httpContext, ProblemHttpResult problem)
-    {
-        var retryAfter = Assert.Single(httpContext.Response.Headers.RetryAfter);
-        Assert.True(
-            long.TryParse(
-                retryAfter,
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out var seconds
-            )
-        );
-        Assert.Equal(seconds, problem.ProblemDetails.Extensions[RetryAfterProblem.MemberName]);
-        Assert.InRange(seconds, 1L, 60L);
-        Assert.Equal("no-store", httpContext.Response.Headers.CacheControl.ToString());
     }
 
     #endregion
@@ -374,47 +350,6 @@ public sealed class SetupApiHandlerTests : IDisposable
         var handler = CreateHandler();
 
         var result = await handler.CreateRootAsync(CreateHttpContext(), CancellationToken.None);
-
-        AssertProblem(result, StatusCodes.Status403Forbidden);
-    }
-
-    [Fact]
-    public async Task CreateRootAsync_WhenTheClientHasUsedItsAttempts_Answers429WithoutVerifyingTheToken()
-    {
-        SetupIsServed(true, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute + 1));
-        SetupVerify(false, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute));
-        var handler = CreateHandler();
-        for (var attempt = 0; attempt < SetupDefaults.SetupAttemptsPerMinute; ++attempt)
-        {
-            await handler.CreateRootAsync(CreateHttpContext(), CancellationToken.None);
-        }
-
-        var limitedContext = CreateHttpContext();
-
-        var result = await handler.CreateRootAsync(limitedContext, CancellationToken.None);
-
-        var problem = AssertProblem(result, StatusCodes.Status429TooManyRequests);
-        AssertRetryAfter(limitedContext, problem);
-    }
-
-    [Fact]
-    public async Task CreateRootAsync_WhenAnotherClientHasUsedItsAttempts_StillVerifiesTheToken()
-    {
-        SetupIsServed(true, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute + 1));
-        SetupVerify(false, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute + 1));
-        var handler = CreateHandler();
-        for (var attempt = 0; attempt < SetupDefaults.SetupAttemptsPerMinute; ++attempt)
-        {
-            await handler.CreateRootAsync(
-                CreateHttpContext(remoteAddress: "10.0.0.1"),
-                CancellationToken.None
-            );
-        }
-
-        var result = await handler.CreateRootAsync(
-            CreateHttpContext(remoteAddress: "10.0.0.2"),
-            CancellationToken.None
-        );
 
         AssertProblem(result, StatusCodes.Status403Forbidden);
     }
@@ -824,46 +759,6 @@ public sealed class SetupApiHandlerTests : IDisposable
         );
 
         Assert.IsType<NotFound>(result);
-    }
-
-    [Fact]
-    public async Task CheckTokenAsync_WhenRateLimited_Answers429()
-    {
-        SetupIsServed(true, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute + 1));
-        SetupVerify(false, Times.Exactly(SetupDefaults.SetupAttemptsPerMinute));
-        var handler = CreateHandler();
-        for (var attempt = 0; attempt < SetupDefaults.SetupAttemptsPerMinute; ++attempt)
-        {
-            await handler.CheckTokenAsync(
-                CreateHttpContext(body: CreateCheckTokenJson()),
-                CancellationToken.None
-            );
-        }
-
-        var limitedContext = CreateHttpContext(body: CreateCheckTokenJson());
-
-        var result = await handler.CheckTokenAsync(limitedContext, CancellationToken.None);
-
-        var problem = AssertProblem(result, StatusCodes.Status429TooManyRequests);
-        var retryAfter = Assert.Single(limitedContext.Response.Headers.RetryAfter);
-        Assert.NotNull(retryAfter);
-        Assert.Equal(
-            SetupApiHandler.GetRateLimitedDetail(
-                long.Parse(retryAfter, CultureInfo.InvariantCulture)
-            ),
-            problem.ProblemDetails.Detail
-        );
-        AssertRetryAfter(limitedContext, problem);
-    }
-
-    [Theory]
-    [InlineData(1L, "Too many setup attempts. Try again in 1 second.")]
-    [InlineData(2L, "Too many setup attempts. Try again in 2 seconds.")]
-    public void GetRateLimitedDetail_StatesTheWaitInSeconds(long seconds, string expected)
-    {
-        var detail = SetupApiHandler.GetRateLimitedDetail(seconds);
-
-        Assert.Equal(expected, detail);
     }
 
     [Theory]

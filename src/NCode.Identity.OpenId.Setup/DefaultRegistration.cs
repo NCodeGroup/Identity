@@ -7,7 +7,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Management;
+using NCode.Identity.OpenId.Setup.RateLimiting;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Registration.AspNetCore;
+using NCode.LiveCollections;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Setup;
@@ -37,7 +40,10 @@ public static class DefaultRegistration
         /// token shorter than <see cref="SetupDefaults.MinimumTokenLength"/>, a generated-token lifetime outside one
         /// minute to twenty-four hours, and a root administrator with a username or a password alone stop the host with
         /// an error naming the key. The setup surface is served over HTTPS only, or also over plain HTTP from a
-        /// loopback remote address when the <c>LocalDevelopment:Enabled</c> switch is on.
+        /// loopback remote address when the <c>LocalDevelopment:Enabled</c> switch is on. Its token checks and root
+        /// creations are limited by the <c>setup_attempts</c> limit of its <c>setup</c> rate-limit surface, counted in
+        /// the host scope that the <see cref="OpenIdManagementLibrary"/> builder proves is registered, since
+        /// <c>AddOpenIdManagementLibrary(rateLimitingBuilder)</c> takes the rate-limiting builder.
         /// </remarks>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the setup settings and the
         /// <c>LocalDevelopment</c> switch.</param>
@@ -96,8 +102,14 @@ public static class DefaultRegistration
                 InstanceSetupHostedService
             >();
 
-            serviceCollection.TryAddSingleton<SetupRateLimiter>();
             serviceCollection.TryAddSingleton<ISetupSurfaceGate, DefaultSetupSurfaceGate>();
+
+            // The setup surface's rate limit, judged by the rate-limit gate that limits the setup group (ADR-1246).
+            serviceCollection.TryAddEnumerableSingleton<IRateLimitSurface, SetupRateLimitSurface>();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<RateLimitDescriptor>,
+                SetupRateLimitDescriptorDataSource
+            >();
             serviceCollection.TryAddSingleton<SetupPageHandler>();
             serviceCollection.TryAddSingleton<SetupApiHandler>();
 

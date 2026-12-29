@@ -1,0 +1,35 @@
+---
+title: Capabilities
+description: What NCode Identity does and promises, one page per capability, and the capabilities NCode.Jose documents.
+sidebar:
+  label: Capabilities
+  order: 8
+---
+
+Each capability page covers one thing NCode Identity does. Its top half is for anyone evaluating the product: the
+promises, why they matter and how the design compares with the usual alternatives. Its bottom half is for engineers and
+operators: how the capability works and where its limits are. Each page links the decision records and the code behind
+it, which stay the source of truth.
+
+- [Secrets and the key hierarchy](/concepts/secrets-and-keys/): every stored secret is encrypted under a root key held
+  in a KMS. Tenants are isolated and can be crypto-shredded, and secrets are wiped from memory after use.
+- [Key rollover](/concepts/key-rollover/): every tenant's signing and encryption keys roll over on a schedule, with each
+  successor published ahead of its use and each retired key kept until every token it protected has expired.
+- [Remote keys](/concepts/remote-keys/): a tenant's signing and encryption keys can stay inside AWS KMS, Azure Key Vault
+  or Google Cloud KMS. Every token is signed there, every content key sent to the tenant is unwrapped there, and the
+  private key never reaches the server.
+- [Email codes](/concepts/email-codes/): an end user verifies an email address, resets a forgotten password and signs in
+  with a second factor, each with a six-digit code mailed to the account, hashed at rest, limited in guesses and sends,
+  and off until the tenant turns it on.
+
+## From NCode.Jose
+
+NCode Identity takes its JOSE, JWT and key packages from [NCode.Jose](https://jose.ncode.io/). Two capabilities of those
+packages, what they promise and the decisions behind them are NCode.Jose's, and its documentation covers them:
+
+- [Selective Disclosure (SD-JWT)](https://jose.ncode.io/guides/sd-jwt/), in the `NCode.Jwt.SdJwt` package. NCode
+  Identity's OpenID provider issues no SD-JWT of its own.
+- [COSE and CWT](https://jose.ncode.io/guides/cose-and-cwt/), in the `NCode.Cose` and `NCode.Cwt` packages. NCode
+  Identity's OpenID provider issues and accepts no CWT of its own.
+
+[`NCodeGroup/Jose`](https://github.com/NCodeGroup/Jose) holds the product's code, decisions and issues.

@@ -13,10 +13,10 @@ for local development. For the first install of a release, follow
 
 ## Where configuration comes from
 
-A host reads the standard .NET configuration sources: its `appsettings.json`, environment variables and, for the
-offline commands, no command-line arguments, since a command's own arguments are not read as configuration. The image
-publishes the host's `appsettings.json`, which holds the logging levels, `AllowedHosts` and the tenant resolution of a
-single tenant:
+A host reads the standard .NET configuration sources: its `appsettings.json`, environment variables and, for the offline
+commands, no command-line arguments, since a command's own arguments are not read as configuration. The image publishes
+the host's `appsettings.json`, which holds the logging levels, `AllowedHosts` and the tenant resolution of a single
+tenant:
 
 ```json file=hosts/NCode.Identity.OpenId.Host/appsettings.json
 ```
@@ -55,8 +55,8 @@ misspelled or misplaced key never passes as an absent one.
   zero removes a row as soon as it ends.
 - *The error.* A validator lists every failure and names each failing option with its configuration key, such as
   `GrantRetentionOptions.Retention ('GrantRetention:Retention') must not be negative; it is -1.00:00:00.`
-- *Key wrappers.* A key wrapper checks its own configuration for the providers the host selects, so a bad key
-  identifier stops the host before it serves.
+- *Key wrappers.* A key wrapper checks its own configuration for the providers the host selects, so a bad key identifier
+  stops the host before it serves.
 
 The settings under `OpenId:Platform:Settings` are held to the same rule
 ([ADR-1139](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1139-setting-names-are-a-closed-vocabulary-changed-outright-and-settings-the-server-cannot-honor-fail-loudly.md)):

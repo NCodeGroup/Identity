@@ -12,8 +12,8 @@ off until the operator turns it on. Read it after [the images](/deploy/images/),
 
 ## On by default
 
-*The images.* The host, console and directory images are chiseled and distroless, with no shell or package manager.
-They run as a non-root user, serve HTTPS only on port 8443, and write one-line JSON logs
+*The images.* The host, console and directory images are chiseled and distroless, with no shell or package manager. They
+run as a non-root user, serve HTTPS only on port 8443, and write one-line JSON logs
 ([ADR-1248](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
 An image carries only its host's `appsettings.json`, never the local-development overlays.
 
@@ -71,12 +71,12 @@ proxy-to-pod hop
 ([ADR-1506](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md)).
 The `ProxyClientCertificate` section of the hosts holds `Required` (off by default), `CertificateAuthorityPath` and
 `AllowedSubjects`. While `Required` is true, a middleware first in the pipeline answers `403` to every request whose
-connection certificate is missing or is not the proxy's, and lets only the liveness and readiness probes through
-without one. A certificate is the proxy's when it chains to the anchors in `CertificateAuthorityPath`, has the
-`client auth` extended key usage, is inside its validity period and has a subject in `AllowedSubjects`. A certificate
-verified as the proxy's is never read as an end client's. A direct-TLS deployment that serves end clients' certificates
-on the connection does not enable it. The chart sets the section from `backendTls.clientCertificate`, and issues the
-ingress controller's certificate and its Secret `<release>-ingress` from the release's issuer:
+connection certificate is missing or is not the proxy's, and lets only the liveness and readiness probes through without
+one. A certificate is the proxy's when it chains to the anchors in `CertificateAuthorityPath`, has the `client auth`
+extended key usage, is inside its validity period and has a subject in `AllowedSubjects`. A certificate verified as the
+proxy's is never read as an end client's. A direct-TLS deployment that serves end clients' certificates on the
+connection does not enable it. The chart sets the section from `backendTls.clientCertificate`, and issues the ingress
+controller's certificate and its Secret `<release>-ingress` from the release's issuer:
 
 ```yaml file=charts/ncode-identity-host/values.yaml from="  clientCertificate:" to="    commonName: ncode-identity-ingress"
 ```

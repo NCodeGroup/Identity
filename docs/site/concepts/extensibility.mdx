@@ -65,13 +65,13 @@ so `GetSubjectId(NormalizeSubjectId(subject, id))` returns `id`.
 
 The rule is short: per-tenant data is a setting, host logic is an environment delegate, and a concern that needs both
 gets a context method that combines them. A value a consumer computes itself stays local.
-[Settings](/concepts/settings/) describes the settings and [Tenants and cells](/concepts/tenants-and-cells/) the
-tenants that hold the per-tenant data.
+[Settings](/concepts/settings/) describes the settings and [Tenants and cells](/concepts/tenants-and-cells/) the tenants
+that hold the per-tenant data.
 
 `GetSubjectId` is raw, store-free claim extraction. Mapping a caller to the server-owned principal id is
 `IPrincipalResolver`, which takes the raw subject as its input, and the two do not merge. A hook is a leaf operation: it
-derives a value from the principal and the supplied claim types only, and it never reaches the environment, the
-context, the platform, the tenant or store creation.
+derives a value from the principal and the supplied claim types only, and it never reaches the environment, the context,
+the platform, the tenant or store creation.
 
 ## Registration proves its prerequisites
 
@@ -87,8 +87,8 @@ form a hierarchy at registration time only, and at runtime there is one flat `IS
 
 A registration encodes its prerequisites in two ways:
 
-- *The receiver.* `AddOpenIdAuthenticationLibrary` extends `IServiceBuilder<OpenIdCoreLibrary>`, so the host cannot
-  call it without the builder that `AddOpenIdCoreLibrary` returned.
+- *The receiver.* `AddOpenIdAuthenticationLibrary` extends `IServiceBuilder<OpenIdCoreLibrary>`, so the host cannot call
+  it without the builder that `AddOpenIdCoreLibrary` returned.
 - *A required builder parameter.* A second prerequisite is the builder its own registration returned, passed in as a
   witness. `AddOpenIdAuthenticationLibrary` also takes `IServiceBuilder<JoseLibrary>` and
   `IServiceBuilder<RateLimitingLibrary>`, the proof that the JOSE library and the request rate limiter it uses are
@@ -110,8 +110,8 @@ ordinally and documented as the known values, so a deployment or a sibling packa
 by editing the library. A member that carries behavior or relationships is registered data or a strategy, contributed
 through `ICollectionDataSource<T>` or a strategy collection and resolved by name through a catalog. The catalog
 validates the whole set when it is composed, for duplicate names, dangling references and cycles. Input that names an
-unregistered member is rejected, not ignored. A persisted or wire value is its name and never an ordinal, so a node
-that meets an unknown member fails closed by name.
+unregistered member is rejected, not ignored. A persisted or wire value is its name and never an ordinal, so a node that
+meets an unknown member fails closed by name.
 
 These vocabularies are open:
 
@@ -132,5 +132,4 @@ Each guide puts these shapes to work: [Register clients](/guides/register-client
 [Manage keys](/guides/manage-keys/),
 [Put a backend for frontend in front of a browser app](/guides/backend-for-frontend/) and
 [Call the management API](/guides/call-the-management-api/). [Secrets and keys](/concepts/secrets-and-keys/) and
-[Capabilities](/concepts/capabilities/) show the registered strategies behind the key types and the capability
-families.
+[Capabilities](/concepts/capabilities/) show the registered strategies behind the key types and the capability families.

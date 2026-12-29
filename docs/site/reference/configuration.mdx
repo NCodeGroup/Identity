@@ -57,10 +57,10 @@ one a timer accepts: from one millisecond up to 4294967294 milliseconds.
   - `Algorithm` (string, empty): the code of the JSON Web Algorithm the key is generated for and bound to, such as
     `ES256`. It is required.
   - `KeySizeBits` (integer, unset): the size of the key in bits. Unset takes the size of the key's curve or, without
-    one, the algorithm's first curve; for a key type without curves it takes the smallest size the algorithm accepts.
-    A size that two of the algorithm's curves have is refused until `Curve` selects one of them.
-  - `Curve` (string, unset): the `crv` name of the curve to generate the key on, such as `P-384` or `X25519`. The
-    curve must be one the algorithm accepts for the key type, and `KeySizeBits`, when set, must be its size.
+    one, the algorithm's first curve; for a key type without curves it takes the smallest size the algorithm accepts. A
+    size that two of the algorithm's curves have is refused until `Curve` selects one of them.
+  - `Curve` (string, unset): the `crv` name of the curve to generate the key on, such as `P-384` or `X25519`. The curve
+    must be one the algorithm accepts for the key type, and `KeySizeBits`, when set, must be its size.
   - `SecretType` (string, unset): the secret key type to generate the key as, such as `ecc`. Unset generates the first
     key type the algorithm accepts that has a registered asymmetric secret key type and that accepts the curve and the
     size.
@@ -80,8 +80,8 @@ one a timer accepts: from one millisecond up to 4294967294 milliseconds.
   `authorization_response_lifetime` and `request_object_max_lifetime`; a list you configure replaces them. Every entry
   must name a registered setting whose value is a duration and that a tenant's effective settings read.
 - `TenantResolution:StrategyCode` (string, `StaticSingle`; required): the strategy that resolves the tenant of a
-  request: `StaticSingle`, `DynamicByHost` or `DynamicByPath`. The options of a strategy that is not selected are
-  inert, and the host skips their validation.
+  request: `StaticSingle`, `DynamicByHost` or `DynamicByPath`. The options of a strategy that is not selected are inert,
+  and the host skips their validation.
 - `TenantResolution:Root:TeamId` (string, `platform`): the identifier of the platform's own team, which holds the root
   tenant and every tenant a strategy creates on demand. It must be a tenant identifier.
 - `TenantResolution:Root:TeamDisplayName` (string, `Platform`; required): the display name the platform's team is
@@ -107,8 +107,8 @@ one a timer accepts: from one millisecond up to 4294967294 milliseconds.
   provisioned and does not update an existing tenant.
 - `TenantResolution:StaticSingle:MtlsEndpointAliasAuthority` (string, unset): the authority where the discovery
   document's `mtls_endpoint_aliases` are published, an https origin with no path.
-- `TenantResolution:StaticSingle:TenantPath` (path, empty): the base path of the tenant. When set it starts with a
-  slash and holds no route parameter.
+- `TenantResolution:StaticSingle:TenantPath` (path, empty): the base path of the tenant. When set it starts with a slash
+  and holds no route parameter.
 - `TenantResolution:DynamicByHost:RegexPattern` (regular expression, `.*`): the pattern that extracts the domain name
   from the request's host. It must compile.
 - `TenantResolution:DynamicByHost:TenantPath` (path, empty): the base path of a tenant. When set it starts with a slash
@@ -124,25 +124,23 @@ one a timer accepts: from one millisecond up to 4294967294 milliseconds.
 - `TenantResolution:DynamicByPath:TenantIdRouteParameterName` (string, `tenantId`; required): the route parameter that
   carries the tenant's identifier. It must appear in `TenantPath`.
 - `TenantResolution:DynamicByPath:TenantPath` (path, `/{tenantId}`): the route pattern of a tenant. It carries the
-  tenant's parameter as its only parameter, a plain one with no constraint, default value, optional marker or
-  catch-all.
+  tenant's parameter as its only parameter, a plain one with no constraint, default value, optional marker or catch-all.
 - `TenantResolution:DynamicByPath:IssuerTemplate` (string, unset): the template a tenant's issuer derives from, an
-  absolute URL whose path ends with the tenant path, such as `https://op.example/{tenantId}`. Without a template,
-  every tenant needs an issuer of its own, and the root tenant needs `Root:Issuer`.
+  absolute URL whose path ends with the tenant path, such as `https://op.example/{tenantId}`. Without a template, every
+  tenant needs an issuer of its own, and the root tenant needs `Root:Issuer`.
 
 ## SecretProtection
 
 `SecretProtectionOptions`, in the `NCode.Identity.Secrets.Persistence.Abstractions` package, binds the section. The
-identity host binds it, and the identity, global directory and management console hosts bind the
-`RemoteKeyProviders` children. The [secrets and keys](/concepts/secrets-and-keys/) page describes the hierarchy these
-keys configure
+identity host binds it, and the identity, global directory and management console hosts bind the `RemoteKeyProviders`
+children. The [secrets and keys](/concepts/secrets-and-keys/) page describes the hierarchy these keys configure
 ([ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 
 - `RootKeyProvider` (string, unset; required): the name of the root key provider that protects the master keys:
   `ephemeral`, `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms` or the name of another registered provider. No
   provider is selected by default, and a host that leaves it unset does not start. The ephemeral provider keeps a random
-  key in memory, so every restart makes the stored secrets unreadable; a host without `LocalDevelopment:Enabled`
-  refuses it
+  key in memory, so every restart makes the stored secrets unreadable; a host without `LocalDevelopment:Enabled` refuses
+  it
   ([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 - `Recovery:PublicKeyPath` (string, unset): the path of the file that holds the recovery RSA public key in PEM format,
   at least 3072 bits. Every master key is also wrapped under it; its private half is kept offline. Setting this and
@@ -158,8 +156,8 @@ keys configure
   key is kept before it can be destroyed.
 - `MasterKeys:MaintenanceInterval` (duration, `1.00:00:00`; at least one minute and a timer period): how often the
   maintenance pass rotates overdue master keys and rewraps and destroys retired ones.
-- `MasterKeys:DestroyRetired` (boolean, `true`): whether a retired master key is destroyed once its grace has passed
-  and no protected value names it. When `false`, retired keys are kept for good.
+- `MasterKeys:DestroyRetired` (boolean, `true`): whether a retired master key is destroyed once its grace has passed and
+  no protected value names it. When `false`, retired keys are kept for good.
 - `OwnerRootKeys:Providers` (list of strings, empty): the key wrappers that an owner may choose for its root key. Each
   must be registered and wrap under a key the caller names; a blank name or a name listed twice is refused. An empty
   list lets no owner bring a key.
@@ -207,10 +205,10 @@ Each root key provider binds its own options from a child of `RootKeyProviders`.
 ### Remote key providers
 
 A host registers a remote key provider when its section exists under `RemoteKeyProviders`, and registers none when the
-configuration holds none of them. A provider with the location it creates keys in creates keys that a tenant may
-choose; a provider without it only binds keys that a key management service already holds. The
-[remote keys](/concepts/remote-keys/) page describes both, and the [charts](/deploy/charts/) page lists the chart
-values that render these keys.
+configuration holds none of them. A provider with the location it creates keys in creates keys that a tenant may choose;
+a provider without it only binds keys that a key management service already holds. The
+[remote keys](/concepts/remote-keys/) page describes both, and the [charts](/deploy/charts/) page lists the chart values
+that render these keys.
 
 - `RemoteKeyProviders:AwsKms:Region` (string, unset): the region in which keys are created.
 - `RemoteKeyProviders:AwsKms:TagPrefix` (string, unset): the prefix of the tags the keys carry. The chart sets
@@ -230,8 +228,8 @@ values that render these keys.
   creates, lists and destroys none.
 - `RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` (string): the provider's URI of a key, with one `{key}`
   that the key's name replaces, such as `handle:{key}`, and never a `pin-value`.
-- `RemoteKeyProviders:KeyRing:Stores:<store>:PublicKeyUriTemplate` (string, unset): the URI of a key's public half,
-  for a provider whose private-key object does not export it.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:PublicKeyUriTemplate` (string, unset): the URI of a key's public half, for
+  a provider whose private-key object does not export it.
 - `RemoteKeyProviders:KeyRing:Stores:<store>:MaxConcurrency` (integer, `1`): the calls the provider makes to the store
   at once.
 
@@ -258,8 +256,8 @@ A key ring name and a key identifier are letters and digits in groups separated 
 characters. A key ring that code already provides is refused as configuration: a key ring is registered once.
 
 - `<ring>:PemFiles` (list of strings, empty): the PEM files that hold the key ring's private keys. Each entry is the
-  path of a PEM-encoded EC or RSA private key, relative to the content root or absolute, that exists. A key's
-  identifier is its file name without the extension, so that name follows the rule above.
+  path of a PEM-encoded EC or RSA private key, relative to the content root or absolute, that exists. A key's identifier
+  is its file name without the extension, so that name follows the rule above.
 - `<ring>:RemoteKeys:<kid>:Provider` (string; required): the name of the remote key provider that holds the key, such as
   `aws-kms`, `azure-key-vault` or `google-cloud-kms`: lowercase letters and digits in groups separated by single
   hyphens.
@@ -278,8 +276,8 @@ regard to case.
 `LocalDevelopmentOptions`, in the `NCode.Identity.AspNetCore` package, binds the section. The identity host, the global
 directory host and the management console host bind it.
 
-- `Enabled` (boolean, `false`): turns on the relaxations a local inner-loop host needs. The switch is off when absent,
-  a host that does not set it runs the strict deployment posture in every host environment, and the host environment's
+- `Enabled` (boolean, `false`): turns on the relaxations a local inner-loop host needs. The switch is off when absent, a
+  host that does not set it runs the strict deployment posture in every host environment, and the host environment's
   name never turns it on. Turning it on permits only these relaxations: skipping the deployment gate and the transport
   check; sending no `Strict-Transport-Security` header; redirecting HTTP to HTTPS; serving setup over plain HTTP from a
   loopback remote address; a wildcard or empty `AllowedHosts` for every BFF host and the global directory; `http` URLs
@@ -295,8 +293,7 @@ it. It configures the one-time instance setup, which the setup wizard and the he
 - `Token` (string, unset): the setup token, at least 32 characters long. Unset, the host generates one.
 - `GeneratedTokenLifetime` (duration, `01:00:00`; from `00:01:00` to `1.00:00:00`): how long a generated setup token
   stays valid.
-- `BundleRootPath` (path, unset): the folder of the built setup bundle, absolute or relative to the host's content
-  root.
+- `BundleRootPath` (path, unset): the folder of the built setup bundle, absolute or relative to the host's content root.
 - `Root:UserName` (string, unset): the username of the root administrator the `setup` command creates. It is set
   together with `Root:Password`, or both are unset.
 - `Root:DisplayName` (string, unset): the root administrator's display name. Unset, it is the username.
@@ -321,8 +318,8 @@ it. It configures the one-time instance setup, which the setup wizard and the he
 
 ## Recovery
 
-`RecoveryOptions`, in the `NCode.Identity.OpenId.Setup.Abstractions` package, binds the section. The identity host
-binds it. It names the administrator that the headless `recover-admin` command creates or restores.
+`RecoveryOptions`, in the `NCode.Identity.OpenId.Setup.Abstractions` package, binds the section. The identity host binds
+it. It names the administrator that the headless `recover-admin` command creates or restores.
 
 - `Admin:UserName` (string, unset): the administrator's username. The command refuses to run without it.
 - `Admin:DisplayName` (string, unset): the administrator's display name. Unset, it is the username.
@@ -335,17 +332,17 @@ binds it. It names the administrator that the headless `recover-admin` command c
 `InteractiveAuthenticationOptions`, in the `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` package,
 binds the section. The identity host binds it.
 
-- `BundleRootPath` (path, unset): the folder of the built sign-in and consent bundle, absolute or relative to the
-  host's content root. The login and consent pages serve its `index.html` and its hashed assets. When it is unset or the
-  bundle is not built, the pages return guidance to build it, and the credential endpoints still work.
+- `BundleRootPath` (path, unset): the folder of the built sign-in and consent bundle, absolute or relative to the host's
+  content root. The login and consent pages serve its `index.html` and its hashed assets. When it is unset or the bundle
+  is not built, the pages return guidance to build it, and the credential endpoints still work.
 
 The host also checks when it starts that every registered UI locale carries interactive messages.
 
 ## AuditRecords
 
-`AuditRecordOptions`, in the `NCode.Identity.OpenId.Authentication` package, binds the `OpenId:AuditRecords`
-subsection. The identity host binds it. It configures how audit records are kept in the audit store and delivered to
-audit streams. Audit records are logged whatever the section says.
+`AuditRecordOptions`, in the `NCode.Identity.OpenId.Authentication` package, binds the `OpenId:AuditRecords` subsection.
+The identity host binds it. It configures how audit records are kept in the audit store and delivered to audit streams.
+Audit records are logged whatever the section says.
 
 - `Enabled` (boolean, `true`): whether audit records are kept in the audit store.
 - `FlushInterval` (duration, `00:00:05`; a timer period): how often each replica writes the records it holds to the
@@ -362,8 +359,8 @@ audit streams. Audit records are logged whatever the section says.
 - `StreamBatchSize` (integer, `100`; from 1 to 1000): the most records a stream posts in one request.
 - `StreamLeaseDuration` (duration, `00:02:00`; from 30 seconds to one hour, and more than twice
   `OutboundHttp:AttemptTimeout`): how long a replica holds the lease of a stream it delivers.
-- `StreamRetryDelay` (duration, `00:00:10`; from one second to one hour): the delay before a stream attempts again
-  after its first failed delivery. Each further failure in a row doubles it.
+- `StreamRetryDelay` (duration, `00:00:10`; from one second to one hour): the delay before a stream attempts again after
+  its first failed delivery. Each further failure in a row doubles it.
 - `StreamMaxRetryDelay` (duration, `01:00:00`; from `StreamRetryDelay` to one day): the longest delay before a stream
   attempts again.
 - `StreamsPerPoll` (integer, `16`; from 1 to 1000): the most due streams a replica delivers in one poll.
@@ -371,8 +368,8 @@ audit streams. Audit records are logged whatever the section says.
 ## Admission
 
 `AdmissionOptions`, in the `NCode.Identity.OpenId.Authentication` package, binds the `OpenId:Admission` subsection. The
-identity host binds it. A replica sheds a tenant's requests once its in-flight requests fill the share of the
-replica's capacity that the tenant's tier allows.
+identity host binds it. A replica sheds a tenant's requests once its in-flight requests fill the share of the replica's
+capacity that the tenant's tier allows.
 
 - `ConcurrencyLimit` (integer, unset; at least 1 when set): the most metered protocol requests one replica serves at
   once. Unset, nothing is shed.
@@ -389,10 +386,10 @@ and cached.
 - `FetchTimeout` (duration, `00:00:05`; a timer period): how long one retrieval may take, the body included.
 - `MaxResponseSizeBytes` (integer, `10485760`; at least 1): the largest list or OCSP response read. A larger one is not
   used.
-- `MaxCacheDuration` (duration, `01:00:00`; greater than zero): the longest a parsed list or a verified OCSP response
-  is reused before it is retrieved again.
-- `FailureCacheDuration` (duration, `00:01:00`; greater than zero): how long a retrieval that yielded nothing usable,
-  or a responder location that failed, is remembered. It is not retried meanwhile.
+- `MaxCacheDuration` (duration, `01:00:00`; greater than zero): the longest a parsed list or a verified OCSP response is
+  reused before it is retrieved again.
+- `FailureCacheDuration` (duration, `00:01:00`; greater than zero): how long a retrieval that yielded nothing usable, or
+  a responder location that failed, is remembered. It is not retried meanwhile.
 - `Sources` (list of strings, empty; each a registered source, once): the sources of revocation information to ask, in
   order. The first answer that is not unknown decides. Empty, every registered source is asked, `ocsp` first and then
   `crl`. A deployment that cannot reach its PKI's OCSP responders names only `crl`. A name that no source has, or one
@@ -469,15 +466,15 @@ subsection. The identity host binds it. It sizes the built-in in-process job dis
 ## Mail:Smtp
 
 `SmtpMailTransportOptions`, in the `NCode.Identity.Mail.Smtp` package, binds the section. The identity host binds it.
-Mail is sent through the SMTP server the section names when the section exists. The identity host sends mail through
-one transport, this one or `Mail:AmazonSes`; with neither section it sends no mail, and each failed delivery is logged.
+Mail is sent through the SMTP server the section names when the section exists. The identity host sends mail through one
+transport, this one or `Mail:AmazonSes`; with neither section it sends no mail, and each failed delivery is logged.
 
 - `Host` (string; required): the host name of the SMTP server.
 - `Port` (integer, `587`; from 1 to 65535): the port of the SMTP server, the message submission port.
 - `Tls` (string, `StartTls`; one of `StartTls`, `ImplicitTls` or `None`): how the connection is protected. `StartTls`
-  upgrades the connection, which the server must offer; `ImplicitTls` is TLS from the start, for port 465. `None`
-  never encrypts, which sends mail and the codes it carries in clear text, so only a host with
-  `LocalDevelopment:Enabled` accepts it.
+  upgrades the connection, which the server must offer; `ImplicitTls` is TLS from the start, for port 465. `None` never
+  encrypts, which sends mail and the codes it carries in clear text, so only a host with `LocalDevelopment:Enabled`
+  accepts it.
 - `UserName` (string, unset): the user name the connection authenticates with. Unset, the host sends without
   authenticating. It is set together with `Password`, or both are unset.
 - `Password` (string, unset): the password the connection authenticates with.
@@ -499,8 +496,8 @@ binds it. Mail is sent through Amazon SES when the section exists.
   belongs to another AWS account. Unset, the host sends under the caller's own identity.
 - `ConfigurationSetName` (string, unset; 1 to 64 letters, digits, underscores or hyphens): the Amazon SES configuration
   set every message is sent with.
-- `Tags:<name>` (string, none; at most 50 tags): a tag every message is sent with. A tag's name and its value are each
-  1 to 256 letters, digits, underscores, periods, at signs or hyphens.
+- `Tags:<name>` (string, none; at most 50 tags): a tag every message is sent with. A tag's name and its value are each 1
+  to 256 letters, digits, underscores, periods, at signs or hyphens.
 - `Timeout` (duration, `00:00:30`; from `00:00:01` to `00:05:00`): how long a call to Amazon SES waits before it fails.
 
 ## Coordination
@@ -512,12 +509,12 @@ every replica sees, such as single-use records, counters and claims. The section
 
 - `Provider` (string, `in-process`): the provider every primitive is bound to. `in-process` keeps its promises only
   while one node runs. `resp`, for Valkey, and `postgresql` are networked providers that connect with
-  `ConnectionStrings:coordination` or with the parts of `CoordinationConnection`. Any other name binds to a provider
-  the host registers itself. A provider that cannot keep a guarantee one of the host's needs requires stops the host
-  when it starts.
+  `ConnectionStrings:coordination` or with the parts of `CoordinationConnection`. Any other name binds to a provider the
+  host registers itself. A provider that cannot keep a guarantee one of the host's needs requires stops the host when it
+  starts.
 - `Host:Cluster` (string, the cluster the host names: `openid` for the identity host, `directory` for the global
-  directory host and `management-console` for the management console host): the cluster the host's nodes join. Every
-  key lies in that cluster's keyspace, so cells that share one Valkey server or database each name their own cluster.
+  directory host and `management-console` for the management console host): the cluster the host's nodes join. Every key
+  lies in that cluster's keyspace, so cells that share one Valkey server or database each name their own cluster.
 - `Host:NodeId` (string, the machine name): the identifier of the node.
 - `Host:Address` (string, the machine name): the address of the node.
 
@@ -529,8 +526,8 @@ an operator writes to its Secret, for a deployment that sets no `ConnectionStrin
 connection string and the parts is configured for the `resp` and `postgresql` providers, and the `in-process` provider
 refuses both. The section binds strictly, so a key that is not one of these stops the host.
 
-The host assembles the parts into a connection that uses TLS and verifies the server's certificate, and a password
-keeps every character it holds.
+The host assembles the parts into a connection that uses TLS and verifies the server's certificate, and a password keeps
+every character it holds.
 
 - `Host` (string; required): the host name or address of the server.
 - `Port` (string; a number from 1 to 65535): the TCP port of the server. Unset, the `resp` provider connects to `6379`
@@ -540,13 +537,13 @@ keeps every character it holds.
 - `Username` (string; required for `postgresql`): the user name. It is optional for `resp`.
 - `Password` (string; required for `postgresql`): the password. It is optional for `resp`.
 - `CaCertificatesPath` (path, unset): the PEM file of the certificate authorities that sign the server's certificate.
-  When it is set, the server's certificate must chain to one of them, and the authorities the host trusts otherwise
-  are not consulted.
+  When it is set, the server's certificate must chain to one of them, and the authorities the host trusts otherwise are
+  not consulted.
 
 ## OpenIdDatabase
 
-`HostDatabaseConnection`, in the `NCode.Identity.OpenId.Host.Database` package, reads the section. The identity host
-and its migration worker bind it. It holds the parts of the identity host's Postgres connection, the values a Postgres
+`HostDatabaseConnection`, in the `NCode.Identity.OpenId.Host.Database` package, reads the section. The identity host and
+its migration worker bind it. It holds the parts of the identity host's Postgres connection, the values a Postgres
 operator writes to its Secret, for a deployment that sets no `ConnectionStrings:openiddb`. Exactly one of the two forms
 is configured; with both, the host stops. With neither, the host uses an in-memory database for the OpenID context. The
 section binds strictly, so a key that is not one of these stops the host.
@@ -577,8 +574,8 @@ overwrite these headers on inbound requests, and `AllowedHosts` must still list 
 - `KnownProxies` (list of strings, empty): the addresses of the proxies whose headers are trusted. An entry is an IP
   address, and an IPv4 address is written as four decimal octets, such as `10.0.0.4`.
 - `KnownNetworks` (list of strings, empty): the proxy networks, in CIDR notation, whose headers are trusted, such as
-  `172.16.0.0/12`. The address of an entry is the network's first address, with no bit set past the prefix length.
-  Keep the networks as tight as the deployment allows.
+  `172.16.0.0/12`. The address of an entry is the network's first address, with no bit set past the prefix length. Keep
+  the networks as tight as the deployment allows.
 - `ForwardLimit` (integer, `1`; at least 1): how many proxy hops are consulted when a forwarded header is read. With
   `1`, only the value the trusted proxy appended is honored.
 
@@ -597,15 +594,15 @@ carries no certificate is refused, except the liveness and readiness probes.
   that holds at least one certificate, and it is required while `Required` is true; it stops the host when it is set
   while `Required` is false.
 - `AllowedSubjects` (list of strings, empty): the subject distinguished names, such as `CN=ingress`, of which the
-  proxy's certificate has one. Each entry is compared with the certificate's subject by exact match of the
-  distinguished name's canonical text. At least one entry is required while `Required` is true, and the list stops the
-  host when it is set while `Required` is false.
+  proxy's certificate has one. Each entry is compared with the certificate's subject by exact match of the distinguished
+  name's canonical text. At least one entry is required while `Required` is true, and the list stops the host when it is
+  set while `Required` is false.
 
 ## StrictTransportSecurity
 
 `StrictTransportSecurityOptions`, in the `NCode.Identity.AspNetCore` package, binds the section. The identity host, the
-global directory host and the management console host bind it. It configures the `Strict-Transport-Security` header
-the host sends on every response to a request that arrived over HTTPS. The host sends no header while
+global directory host and the management console host bind it. It configures the `Strict-Transport-Security` header the
+host sends on every response to a request that arrived over HTTPS. The host sends no header while
 `LocalDevelopment:Enabled` is set, and never to `localhost`, `127.0.0.1` or `[::1]`. A request that a trusted proxy
 received over HTTPS counts as HTTPS, so behind a TLS-terminating proxy either trust the proxy in `ForwardedHeaders` or
 let the proxy send the header and set `Enabled` to `false`.
@@ -615,9 +612,9 @@ let the proxy send the header and set `Enabled` to `false`.
 - `IncludeSubDomains` (boolean, `true`): whether the `includeSubDomains` directive is sent.
 - `Preload` (boolean, `false`): whether the `preload` directive is sent. It requires `IncludeSubDomains` and a `MaxAge`
   of at least `365.00:00:00`.
-- `ExcludedHosts` (list of strings, empty): the host names that never receive the header, besides the loopback names.
-  An entry is a DNS name, an IPv4 address or an IPv6 address in brackets, without a scheme or a port, and is compared
-  with the request's host without regard to case.
+- `ExcludedHosts` (list of strings, empty): the host names that never receive the header, besides the loopback names. An
+  entry is a DNS name, an IPv4 address or an IPv6 address in brackets, without a scheme or a port, and is compared with
+  the request's host without regard to case.
 
 ## ApiReference
 
@@ -626,8 +623,8 @@ it. It decides what the host maps for its API documentation: the OpenAPI documen
 API reference page at `/scalar/v1`. Both are off unless configured.
 
 - `DocumentEnabled` (boolean, `false`): whether the host serves the OpenAPI document.
-- `PageEnabled` (boolean, `false`): whether the host serves the Scalar API reference page. The page renders the
-  document the host serves, so it requires `DocumentEnabled`.
+- `PageEnabled` (boolean, `false`): whether the host serves the Scalar API reference page. The page renders the document
+  the host serves, so it requires `DocumentEnabled`.
 
 ## Frontend
 
@@ -638,17 +635,17 @@ configuration at all.
 
 - `ApiBaseUrl` (string, unset): the base URL of the management and OpenID REST API the bundle calls. Unset, the host
   publishes its root-relative path base, never the request's origin.
-- `Issuer` (string, unset): the OpenID issuer whose `/.well-known/openid-configuration` describes the auth endpoints.
-  It must byte-match the discovery `issuer`. Unset, the host uses the issuer of the tenant that serves the surface,
-  and never derives it from the request.
+- `Issuer` (string, unset): the OpenID issuer whose `/.well-known/openid-configuration` describes the auth endpoints. It
+  must byte-match the discovery `issuer`. Unset, the host uses the issuer of the tenant that serves the surface, and
+  never derives it from the request.
 - `ClientId` (string, unset): the public OAuth client identifier the bundle authenticates as, with the authorization
   code flow and PKCE.
-- `Scopes` (list of strings, unset): the scopes the bundle requests at login. Unset or empty, the bundle applies its
-  own defaults.
+- `Scopes` (list of strings, unset): the scopes the bundle requests at login. Unset or empty, the bundle applies its own
+  defaults.
 - `Features:<name>` (boolean, none): a feature flag toggled for the deployment.
 - `Branding:DisplayName`, `Branding:LogoUrl`, `Branding:PrimaryColor`, `Branding:SecondaryColor` and `Branding:Mode`
-  (strings, unset): the branding overrides, where `Mode` is the default color mode, `light` or `dark`. The host omits
-  an all-empty branding from the document.
+  (strings, unset): the branding overrides, where `Mode` is the default color mode, `light` or `dark`. The host omits an
+  all-empty branding from the document.
 - `Surfaces:<surface>:ClientId`, `:Scopes`, `:Features:<name>` and `:Branding:*` (as above, unset): the coordinates of
   one frontend surface, such as `playground` or `conformance`. A bundle passes its surface name when it requests its
   coordinates. A surface's `ClientId` and `Scopes` replace the defaults, so a surface that sets no `ClientId` publishes
@@ -691,8 +688,7 @@ the directory's remote adapters only when `Url` is set, and validates the sectio
   user information, query or fragment.
 - `ClientId` (string; required once `Url` is set): the identifier of the machine client the cell authenticates as, the
   prefix `cell-` followed by the cell's name.
-- `KeyRing` (string; required once `Url` is set): the name of the key ring whose private key signs the client
-  assertion.
+- `KeyRing` (string; required once `Url` is set): the name of the key ring whose private key signs the client assertion.
 - `CaCertificatesPath` (path, unset): the PEM file of the certificate authorities that sign the directory's server
   certificate. When it is set, the certificate must chain to one of them and the system trust store is not used for
   calls to the directory; every other outbound call keeps the system store. The file must exist and hold at least one
@@ -708,16 +704,16 @@ the directory's remote adapters only when `Url` is set, and validates the sectio
   or 5xx response.
 - `RetryDelay` (duration, `00:00:01`; from `00:00:00` to `00:05:00`): the base delay before a retry, which grows
   exponentially and is jittered.
-- `TokenFailureCacheDuration` (duration, `00:00:05`; a timer period): how long a cell remembers a failed token
-  request, during which a caller that needs that token fails at once.
+- `TokenFailureCacheDuration` (duration, `00:00:05`; a timer period): how long a cell remembers a failed token request,
+  during which a caller that needs that token fails at once.
 - `PublishInterval` (duration, `00:00:05`; a timer period): how long the control-plane cell's publisher waits for a
   wake-up when its outbox is empty before it looks again.
 
 ## DirectoryServer
 
 `DirectoryServerOptions`, in the `NCode.Identity.OpenId.GlobalDirectory.Server` package, binds the section. The global
-directory host binds it. It configures the global directory server, which issues the access tokens its cells present
-to it.
+directory host binds it. It configures the global directory server, which issues the access tokens its cells present to
+it.
 
 - `Issuer` (string; required): the issuer identifier of the directory, its public URL, which is the `iss` of the access
   tokens it issues. It is an absolute `https` URL, or an `http` URL on a loopback host, of at most 1,000 characters,
@@ -732,8 +728,8 @@ to it.
 - `ControlPlane:Region` (string; required): the region of the control-plane cell, in the form of `Cell:Name`.
 - `ControlPlane:Kind` (string, `shared`): the kind of the control-plane cell, in the form of `Cell:Kind`.
 - `ControlPlane:TenantId` (string; required): the identifier of the control-plane cell's root tenant, 1 to 63 lowercase
-  letters, digits or hyphens that start and end with a letter or digit. That cell creates its root tenant without
-  asking the directory, so the directory holds the identifier for it and no other cell reserves it.
+  letters, digits or hyphens that start and end with a letter or digit. That cell creates its root tenant without asking
+  the directory, so the directory holds the identifier for it and no other cell reserves it.
 - `ControlPlane:Issuer` (string; required): the issuer identifier under which the directory first places the
   control-plane tenant, in the form of `Issuer`.
 - `ControlPlane:ClientJwks` (string; required): the public JSON Web Key Set, as JSON text, with which the control-plane
@@ -743,8 +739,8 @@ to it.
 
 `BffOptions`, in the `NCode.Identity.Bff` package, binds the section. The management console host binds it. It
 configures the backend for frontend: the browser frontends it serves and the settings they share. The host validates
-every frontend and stops when one fails; a reload of the section that fails validation is logged and changes nothing.
-A URL that carries user information is never quoted in a failure.
+every frontend and stops when one fails; a reload of the section that fails validation is logged and changes nothing. A
+URL that carries user information is never quoted in a failure.
 
 - `Frontends:<name>` (at least one; the name is 1 to 63 lowercase letters, digits and hyphens that start and end with a
   letter or digit): one browser frontend. Its keys follow.
@@ -772,12 +768,11 @@ Each frontend `Frontends:<name>` sets these keys:
 - `Authority` (string; required): the issuer URL of the OpenID Provider. It is an absolute `https` URL, or `http` when
   `LocalDevelopment:Enabled` is set.
 - `PublicOrigin` (string; required): the absolute URL the BFF is published at, with a scheme, a host, an optional port
-  and a path base, such as `https://app.example.com`, and with no user information, query, fragment or trailing `/`.
-  The BFF builds the `redirect_uri` and the `post_logout_redirect_uri` from it, never from the request. It is `https`,
-  or `http` when `LocalDevelopment:Enabled` is set.
+  and a path base, such as `https://app.example.com`, and with no user information, query, fragment or trailing `/`. The
+  BFF builds the `redirect_uri` and the `post_logout_redirect_uri` from it, never from the request. It is `https`, or
+  `http` when `LocalDevelopment:Enabled` is set.
 - `ClientId` (string; required): the client identifier of the BFF at the OpenID Provider.
-- `ClientAuthentication:Method` (string, `private_key_jwt`; not blank): how the BFF authenticates to the token
-  endpoint.
+- `ClientAuthentication:Method` (string, `private_key_jwt`; not blank): how the BFF authenticates to the token endpoint.
 - `ClientAuthentication:KeyRing` (string, unset): the key ring that holds the client's authentication keys. It is
   required when `Jwks:Enabled` is true or an `IdToken` or `UserInfo` key management algorithm is set.
 - `Scopes` (list of strings, empty): the scopes the BFF requests at login, after `openid`. List `offline_access` only
@@ -813,8 +808,8 @@ Each frontend `Frontends:<name>` sets these keys:
   be JSON. `UserInfo:KeyManagementAlgorithms` requires `UserInfo:SigningAlgorithms`, because a response that is
   encrypted but not signed is refused.
 - `SecurityHeaders:ContentSecurityPolicy` (string, `default-src 'self'; object-src 'none'; base-uri 'none';
-  frame-ancestors 'none'`): the `Content-Security-Policy` header. It lists no `form-action`, because browsers check
-  that directive against the redirect that follows the logout form.
+  frame-ancestors 'none'`): the `Content-Security-Policy` header. It lists no `form-action`, because browsers check that
+  directive against the redirect that follows the logout form.
 - `SecurityHeaders:ReferrerPolicy` (string, `same-origin`): the `Referrer-Policy` header.
 - `SecurityHeaders:CrossOriginOpenerPolicy` (string, `same-origin`): the `Cross-Origin-Opener-Policy` header. Each
   security header is not blank and holds only printable ASCII characters, and the BFF writes it on every response that
@@ -850,9 +845,9 @@ Each frontend `Frontends:<name>` sets these keys:
 
 ## ManagementConsole
 
-`ManagementConsoleOptions`, in the `NCode.Identity.ManagementConsole` package, binds the section. The management
-console host binds it. It configures the console that serves the management bundle and forwards the browser's
-management API calls.
+`ManagementConsoleOptions`, in the `NCode.Identity.ManagementConsole` package, binds the section. The management console
+host binds it. It configures the console that serves the management bundle and forwards the browser's management API
+calls.
 
 - `ManagementApiUrl` (string; required): the absolute URL of the OpenID provider's management API base, such as
   `https://id.example.com/api`, with no user information, query or fragment. It is `https`, or `http` when
@@ -877,9 +872,9 @@ Every branding setting is optional, and the bundle supplies its own default for 
 
 `BootstrapAdminOptions`, in the `NCode.Identity.Server` package, binds the section. The identity host binds it. It
 configures a cold-start client, supplied out of band, that holds the `GlobalAdmin` role at the platform node of the
-control-plane tenant, so an operator can make the first authorized management call and provision durable
-administrators. The feature is opt-in: when `ClientId` and `ClientSecret` are absent, the host seeds nothing and
-assigns no role. A host refuses the section unless `LocalDevelopment:Enabled` is set
+control-plane tenant, so an operator can make the first authorized management call and provision durable administrators.
+The feature is opt-in: when `ClientId` and `ClientSecret` are absent, the host seeds nothing and assigns no role. A host
+refuses the section unless `LocalDevelopment:Enabled` is set
 ([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
 - `ClientId` (string, unset): the client identifier of the bootstrap administrator client.
@@ -903,24 +898,24 @@ opt-in: without it the host registers no policy. A host refuses the section unle
 ## DeveloperKeys
 
 `DeveloperKeysOptions`, in the `NCode.Identity.Server` package, binds the section. The identity host binds it. It
-configures the signing-key conveniences of a local host. A host refuses the section unless `LocalDevelopment:Enabled`
-is set.
+configures the signing-key conveniences of a local host. A host refuses the section unless `LocalDevelopment:Enabled` is
+set.
 
 - `PruneUnreadableKeys` (boolean, `false`): whether the host removes a tenant signing key that can no longer be read,
-  because its master key, or the root key that wraps it, was lost or changed. The host removes the key when it seeds
-  the tenant, and provisioning replaces it.
+  because its master key, or the root key that wraps it, was lost or changed. The host removes the key when it seeds the
+  tenant, and provisioning replaces it.
 
 ## DeveloperInteractiveSeed
 
 `DeveloperInteractiveSeedOptions`, in the `NCode.Identity.Server` package, binds the section. The identity host binds
-it. It seeds public single-page-application clients, confidential BFF clients and an administrator user, so a local
-host exercises the interactive authorization code flow and every frontend surface. Each part is inert unless its
-inputs are configured. A host refuses the section unless `LocalDevelopment:Enabled` is set.
+it. It seeds public single-page-application clients, confidential BFF clients and an administrator user, so a local host
+exercises the interactive authorization code flow and every frontend surface. Each part is inert unless its inputs are
+configured. A host refuses the section unless `LocalDevelopment:Enabled` is set.
 
 - `TenantId` (string; required when there is anything to seed): the identifier of the one tenant to seed into.
-- `SpaClients` (list, empty): the public single-page-application clients, one per interactive frontend surface. An
-  entry holds `ClientId` (string), `RedirectUris` (list of strings) and `RequireConsent` (boolean, `false`), and the
-  host skips an entry that sets no client identifier or no redirect URI. There are no built-in clients.
+- `SpaClients` (list, empty): the public single-page-application clients, one per interactive frontend surface. An entry
+  holds `ClientId` (string), `RedirectUris` (list of strings) and `RequireConsent` (boolean, `false`), and the host
+  skips an entry that sets no client identifier or no redirect URI. There are no built-in clients.
 - `BffClients` (list, empty): the confidential BFF clients, one per frontend surface a BFF host serves. An entry holds
   `ClientId` (string), `Jwks` (string, the JSON text of the public JSON Web Key Set the client registers by value),
   `RedirectUris` (list of strings), `PostLogoutRedirectUris` (list of strings) and `BackchannelLogoutUri` (string,
@@ -935,8 +930,8 @@ inputs are configured. A host refuses the section unless `LocalDevelopment:Enabl
 
 `ConformanceSeedOptions`, in the `NCode.Identity.Server` package, binds the section. The identity host binds it. It
 seeds the confidential clients and the deterministic test user that the OpenID Foundation conformance suite drives, so
-the suite sees the same identities with no manual API calls. Each half is inert unless its inputs are configured. A
-host refuses the section unless `LocalDevelopment:Enabled` is set.
+the suite sees the same identities with no manual API calls. Each half is inert unless its inputs are configured. A host
+refuses the section unless `LocalDevelopment:Enabled` is set.
 
 - `TenantId` (string; required when there is anything to seed): the identifier of the one tenant to seed into.
 - `Clients:<client id>` (map, empty): the confidential clients the suite exercises. An entry holds these keys, and the

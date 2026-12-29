@@ -15,17 +15,17 @@ them, is in [The first use of a deployed instance](/deploy/first-use/).
 Each release publishes three images to the GitHub Container Registry, at the release's version
 ([ADR-1505](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)):
 
-- *ghcr.io/ncodegroup/ncode-identity-host:* the reference host, which serves the OpenID provider, the management API
-  and the interactive sign-in bundle.
-- *ghcr.io/ncodegroup/ncode-identity-management-console:* the management console's host, which serves the console's
-  web bundle.
+- *ghcr.io/ncodegroup/ncode-identity-host:* the reference host, which serves the OpenID provider, the management API and
+  the interactive sign-in bundle.
+- *ghcr.io/ncodegroup/ncode-identity-management-console:* the management console's host, which serves the console's web
+  bundle.
 - *ghcr.io/ncodegroup/ncode-identity-directory:* the global directory's host.
 
 The version is the image's only tag: no `latest` tag moves, so a deployment names the version it runs. Each image is
 built for `linux/amd64` and `linux/arm64`, each on a runner of its own architecture, and a tag is one index over both.
 Each image is scanned before it is pushed, and a release attests each image's provenance and an SPDX SBOM and signs the
-index and each platform's image with cosign, keyless. The release's `image.json` records every image with its digest
-and platforms.
+index and each platform's image with cosign, keyless. The release's `image.json` records every image with its digest and
+platforms.
 
 Each chart pins its image tags to its own `appVersion`, so a deployment that installs a chart at a version runs the
 images of that version. [The charts](/deploy/charts/) describe the releases that run them.
@@ -35,8 +35,8 @@ images of that version. [The charts](/deploy/charts/) describe the releases that
 The three images share one build
 ([ADR-1248](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)):
 
-- *Chiseled:* the final stage is `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`, a distroless image with
-  no shell and no package manager, and with ICU and time-zone data. There is no `docker exec` debugging and no
+- *Chiseled:* the final stage is `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`, a distroless image with no
+  shell and no package manager, and with ICU and time-zone data. There is no `docker exec` debugging and no
   `HEALTHCHECK` that runs a command; Kubernetes probes `/health/live` and `/health/ready` over HTTPS.
 - *Non-root:* the image runs as a numeric, non-root user.
 - *HTTPS only:* it serves HTTPS on port 8443, so TLS ends at the pod.
@@ -64,8 +64,8 @@ Compose's `init: true`, or a shared process namespace, as the host chart does.
 
 ## Verify an image
 
-Verify an image against its digest. The release's attestation was made by the repository's `publish-image.yml`
-workflow, and GitHub CLI checks it against the repository:
+Verify an image against its digest. The release's attestation was made by the repository's `publish-image.yml` workflow,
+and GitHub CLI checks it against the repository:
 
 ```bash
 gh attestation verify oci://ghcr.io/ncodegroup/ncode-identity-host@<digest> --repo NCodeGroup/Identity

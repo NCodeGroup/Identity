@@ -51,16 +51,16 @@ One factory, `IOpenIdContextFactory`, materializes every `OpenIdContext`. It has
   publishes it on the request.
 - *The control-plane tenant:* `CreateForControlPlaneAsync` builds the context for the control-plane tenant, which
   authenticates the management API whatever tenant it addresses.
-- *An addressed tenant:* `CreateForTenantAsync` builds the context for an explicit tenant identifier. The caller owns
-  it and disposes it, and it is never published on the request.
+- *An addressed tenant:* `CreateForTenantAsync` builds the context for an explicit tenant identifier. The caller owns it
+  and disposes it, and it is never published on the request.
 - *A background job:* `CreateForBackgroundAsync` builds the context for an explicit tenant identifier outside any
   request. The caller owns it.
 
 The request path probes the tenant cache before the store. `ITenantResolver.TryGetTenantId` is a store-free probe that
-returns the tenant identifier when the strategy can know it from the request alone: static-single returns its
-configured tenant, dynamic-by-path returns the route value, and dynamic-by-host returns `false`, because mapping a host
-to a tenant needs the store. A cache hit serves the cached tenant; a miss, or a probe that declines, resolves the tenant
-from the store, which answers `404` for a missing or disabled tenant. A cached tenant lives at most
+returns the tenant identifier when the strategy can know it from the request alone: static-single returns its configured
+tenant, dynamic-by-path returns the route value, and dynamic-by-host returns `false`, because mapping a host to a tenant
+needs the store. A cache hit serves the cached tenant; a miss, or a probe that declines, resolves the tenant from the
+store, which answers `404` for a missing or disabled tenant. A cached tenant lives at most
 `OpenIdTenantOptions.TenantCacheLifetime`, which is 15 minutes, and a committed change evicts it on every replica.
 
 ## Data stays in its tenant

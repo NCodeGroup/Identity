@@ -11,7 +11,8 @@ An operator installs a release with one of two Helm charts, each published at th
 This page says what each chart deploys, how it routes to the pods, and where it reads the database and the coordination
 provider. Each chart takes no secret value: it references Secrets that you create in the release's namespace. Each
 requires Kubernetes 1.30 or later, because the pods drain with the kubelet's `sleep` action. The images the charts run
-are on [The images](/deploy/images/); a first install ends on [The first use of a deployed instance](/deploy/first-use/).
+are on [The images](/deploy/images/); a first install ends on
+[The first use of a deployed instance](/deploy/first-use/).
 
 The charts are OCI artifacts, `oci://ghcr.io/ncodegroup/charts/ncode-identity-host` and
 `oci://ghcr.io/ncodegroup/charts/ncode-identity-directory`. A chart pins its image tags to its own `appVersion`, so
@@ -38,8 +39,8 @@ more than one replica on the `in-process` coordination provider are some of them
 ## The directory chart
 
 `charts/ncode-identity-directory` deploys `NCode.Identity.OpenId.GlobalDirectory.Host`, the global directory of a
-platform of cells. It is a release of its own, with a database of its own that no cell shares, and a cell reaches it as a
-client. The chart runs the directory image as a non-root deployment of `replicaCount` replicas that serves HTTPS only
+platform of cells. It is a release of its own, with a database of its own that no cell shares, and a cell reaches it as
+a client. The chart runs the directory image as a non-root deployment of `replicaCount` replicas that serves HTTPS only
 and lets a node drain evict one replica at a time.
 
 The directory pins the platform's trust anchor, the control-plane cell, and accepts that cell as the only writer of the
@@ -126,10 +127,9 @@ A networked provider's connection comes from a Secret in one of two forms, as th
 receive as `ConnectionStrings__coordination`, or `coordination.parts.existingSecret` names an operator's Secret and each
 part whose key is set reaches the pods as a `CoordinationConnection__*` entry. `postgresql` needs `databaseKey`,
 `usernameKey` and `passwordKey`, and `resp` takes no `databaseKey`. `coordination.parts.caCertificates` names the
-authorities that sign the server's certificate when the pods don't trust them already, in a Secret
-(`existingSecret`) or a ConfigMap (`existingConfigMap`) that holds a PEM bundle under `key` (`ca.crt` by default). The
-pods mount the bundle at `/etc/ncode-identity/coordination-ca`, and the host verifies the server against those
-authorities alone.
+authorities that sign the server's certificate when the pods don't trust them already, in a Secret (`existingSecret`) or
+a ConfigMap (`existingConfigMap`) that holds a PEM bundle under `key` (`ca.crt` by default). The pods mount the bundle
+at `/etc/ncode-identity/coordination-ca`, and the host verifies the server against those authorities alone.
 
 A release of three replicas that keeps its coordination in Valkey:
 

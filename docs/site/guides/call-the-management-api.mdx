@@ -62,8 +62,7 @@ role
   - *Write instead:* ask the control-plane tenant's issuer for a token whose audience contains `urn:ncode:management`.
 - **Building an identifier instead of reading it**
   - *You write* the identifier of a client or a grant yourself, or put one in a create request.
-  - *What happens:* a create request carries no identifier, because the server mints it, so a built value names
-    nothing.
+  - *What happens:* a create request carries no identifier, because the server mints it, so a built value names nothing.
   - *Write instead:* read the identifier from the `201` body or the `Location` header, and keep it as an opaque string.
 - **Reading a role claim to decide authority**
   - *You write* a check of a role claim or a scope in the token to decide what the caller may do.

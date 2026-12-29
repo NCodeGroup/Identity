@@ -27,10 +27,10 @@ uncounted and stops calling the store for 10 seconds.
 ## Which package a host references
 
 A host that uses NCode.Identity.Server gets the limiter through it, because `AddIdentityServer()` calls
-`AddRateLimitingServices()`. A host that composes the packages itself references `NCode.Identity.RateLimiting` and
-calls `builder.Services.AddRateLimitingServices()`, which registers the limiter, the gate, the catalogs of descriptors
-and surfaces, and the host scope with its `RateLimitingOptions`. The limiter counts through the `ICounterService` that
-the host's `AddIdentityCoordination()` registers.
+`AddRateLimitingServices()`. A host that composes the packages itself references `NCode.Identity.RateLimiting` and calls
+`builder.Services.AddRateLimitingServices()`, which registers the limiter, the gate, the catalogs of descriptors and
+surfaces, and the host scope with its `RateLimitingOptions`. The limiter counts through the `ICounterService` that the
+host's `AddIdentityCoordination()` registers.
 
 A package that adds a surface or a limit references `NCode.Identity.RateLimiting.Abstractions` alone: it registers an
 `IRateLimitSurface`, and contributes a `RateLimitDescriptor` through `ICollectionDataSource<RateLimitDescriptor>`.

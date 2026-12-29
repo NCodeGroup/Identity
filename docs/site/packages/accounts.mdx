@@ -6,9 +6,9 @@ sidebar:
   order: 4
 ---
 
-A local account belongs to one local connection of a tenant, behind a named store seam that a host can fill with its
-own store. The Accounts packages hold the seam and its contracts, the default password hasher, the store over ASP.NET
-Core Identity, the sign-in against local accounts and the management endpoints that create and change them.
+A local account belongs to one local connection of a tenant, behind a named store seam that a host can fill with its own
+store. The Accounts packages hold the seam and its contracts, the default password hasher, the store over ASP.NET Core
+Identity, the sign-in against local accounts and the management endpoints that create and change them.
 
 ## Packages
 
@@ -22,8 +22,8 @@ Core Identity, the sign-in against local accounts and the management endpoints t
   marker that the opt-in local-account capabilities require.
 - [`NCode.Identity.OpenId.Accounts.AspNetIdentity`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.AspNetIdentity):
   the local-account store over ASP.NET Core Identity. It adapts a host's `UserManager<TUser>` to the store seam,
-  prefixes each normalized user name and email with the tenant's and the connection's identifiers so they are unique
-  per connection, and hashes and verifies a password's NFC form.
+  prefixes each normalized user name and email with the tenant's and the connection's identifiers so they are unique per
+  connection, and hashes and verifies a password's NFC form.
 - [`NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore):
   the Entity Framework Core model configuration of that store: the lengths of the columns its tenant-prefixed lookups
   need, and the display name and connection columns it requires.
@@ -46,16 +46,17 @@ Core Identity, the sign-in against local accounts and the management endpoints t
   `IPasswordHasher` before that call, such as one backed by ASP.NET Core Identity, keeps it.
 - A store of the host's own is registered with `builder.AddLocalAccountStore(factory)` from
   `NCode.Identity.OpenId.Accounts.Abstractions`, under the name a local connection's `store` option selects. It extends
-  the `IServiceBuilder<StoreManagerLibrary>` of a persistence package and returns `IServiceBuilder<LocalAccountLibrary>`.
+  the `IServiceBuilder<StoreManagerLibrary>` of a persistence package and returns
+  `IServiceBuilder<LocalAccountLibrary>`.
 - The store over ASP.NET Core Identity is `builder.AddAspNetIdentityLocalAccountStore<TUser>()`, where `TUser` is an
   `IdentityUser` that implements `ITenantBoundUser`. The host registers ASP.NET Core Identity itself and sizes the user
   name and email columns to `AccountMaxLengths`. With Entity Framework Core, the host's `IdentityDbContext` calls
-  `HasTenantLookupLengths()` from `NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore` on the user
-  entity in `OnModelCreating`, after `base.OnModelCreating`; that package registers no service.
+  `HasTenantLookupLengths()` from `NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore` on the user entity
+  in `OnModelCreating`, after `base.OnModelCreating`; that package registers no service.
 - `AddLocalAccountAuthentication(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Authentication` enables the
   password grant, which is otherwise answered as unsupported, and the account-sourced UserInfo claims.
-  `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary)` implements the interactive surface's
-  seams over local accounts and takes the `IServiceBuilder<MailLibrary>` that sends the email codes. Both extend the
+  `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary)` implements the interactive surface's seams
+  over local accounts and takes the `IServiceBuilder<MailLibrary>` that sends the email codes. Both extend the
   `IServiceBuilder<OpenIdAuthenticationLibrary>` that `AddOpenIdAuthenticationLibrary(…)` returns, and neither compiles
   without a store.
 - `builder.AddLocalAccountManagement(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Management` extends the

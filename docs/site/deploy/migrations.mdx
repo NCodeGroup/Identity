@@ -17,21 +17,21 @@ connection's values.
 One PostgreSQL database, `openiddb`, holds a cell's schema and its Data Protection key ring, and the host never migrates
 it, on startup or in any environment
 ([ADR-1073](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md)).
-A worker, `NCode.Identity.OpenId.Host.MigrationService`, does. It is a console host that registers only what constructing
-the database contexts needs and does not start the web host. It resolves the database connection, applies both contexts'
-migrations, `OpenIdDbContext` and the key ring's `DeveloperDataProtectionDbContext`, then applies row-level security and
-the runtime role's grants, and exits.
+A worker, `NCode.Identity.OpenId.Host.MigrationService`, does. It is a console host that registers only what
+constructing the database contexts needs and does not start the web host. It resolves the database connection, applies
+both contexts' migrations, `OpenIdDbContext` and the key ring's `DeveloperDataProtectionDbContext`, then applies
+row-level security and the runtime role's grants, and exits.
 
 The worker reads the connection from `ConnectionStrings:openiddb` or from the `OpenIdDatabase` parts, and the runtime
 role's name from `HostDatabase:RuntimeRole`. It exits with a non-zero code when it fails: the release stops before its
-rollout, and the log names the failure. The worker has no connection of its own to fall back on, so it fails when neither
-form is set.
+rollout, and the log names the failure. The worker has no connection of its own to fall back on, so it fails when
+neither form is set.
 
 After it migrates, the worker makes the database bind the runtime role:
 
-- *Row-level security.* For every table of a tenant-bound entity it enables and forces row-level security and creates the
-  `tenant_isolation` policy from the model, so a new tenant-bound entity is covered with no further step. It drops the
-  policy when it exists and creates it again, so a run that repeats changes nothing.
+- *Row-level security.* For every table of a tenant-bound entity it enables and forces row-level security and creates
+  the `tenant_isolation` policy from the model, so a new tenant-bound entity is covered with no further step. It drops
+  the policy when it exists and creates it again, so a run that repeats changes nothing.
 - *Grants.* It gives the role that `HostDatabase:RuntimeRole` names `USAGE` on the model's schemas, `SELECT`, `INSERT`,
   `UPDATE` and `DELETE` on its tables and `USAGE` on its sequences.
 
@@ -44,8 +44,8 @@ Each host context's migrations run before the rollout, and a migration only expa
 ([ADR-1180](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
 The host chart runs the worker as a Helm `pre-install` and `pre-upgrade` hook Job. Helm waits for the Job, and a failed
 Job fails the release before the rollout starts, while the previous version keeps serving. A failed Job stays for its
-logs until the next release replaces it. The Job runs the worker from the host image, so the schema it applies is the one
-that release's host reads.
+logs until the next release replaces it. The Job runs the worker from the host image, so the schema it applies is the
+one that release's host reads.
 
 The Job connects as the schema owner, with its own credentials from `migrations.database`, and the pods connect as the
 runtime role from `database`. Both name either one Secret that holds a connection string or a Secret that holds the
@@ -56,9 +56,9 @@ connection's parts, never both. Only the Job holds the owner's credentials. The 
 ```
 
 A migration only expands the schema, because the previous release serves while the Job runs, so it must keep working
-against the expanded schema. A migration holds only schema operations, and none rewrites stored data. Renaming,
-retiring or narrowing a setting changes its descriptor instead, and a stored document that does not fit the descriptor
-fails closed.
+against the expanded schema. A migration holds only schema operations, and none rewrites stored data. Renaming, retiring
+or narrowing a setting changes its descriptor instead, and a stored document that does not fit the descriptor fails
+closed.
 
 A database that is ahead of the image stops the worker. When a context's recorded history names a migration the image
 lacks, the worker applies nothing and fails, naming the context. Run the release with an image at least as new as the
@@ -67,9 +67,9 @@ database.
 ## The directory's schema
 
 The global directory has its own database and its own migrations, and its image has no separate worker. The directory
-host's `migrate` command applies them and exits, and the directory chart's pre-install and pre-upgrade Job runs it before
-each rollout, as the host chart's Job does. The command reads the connection from `ConnectionStrings:directory` or from
-the `DirectoryDatabase` parts, with the schema owner's credentials from the chart's `migrations.database`; the
+host's `migrate` command applies them and exits, and the directory chart's pre-install and pre-upgrade Job runs it
+before each rollout, as the host chart's Job does. The command reads the connection from `ConnectionStrings:directory`
+or from the `DirectoryDatabase` parts, with the schema owner's credentials from the chart's `migrations.database`; the
 Deployment reads the same settings with the runtime role's credentials. After it migrates, the command grants the role
 that `DirectoryMigration:RuntimeRole` names the access the cell's grants give, and it exits with `1` when it fails.
 

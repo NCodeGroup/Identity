@@ -25,9 +25,9 @@ it, and a host replaces an implementation by registering its own.
 - [`NCode.Identity.Dispatch.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Dispatch.Abstractions) holds
   the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), the job (`IDispatchJob`) and its
   handler, the dispatch context and options. A durable or distributed backend implements `IJobDispatcher`.
-- [`NCode.Identity.Events`](https://www.nuget.org/packages/NCode.Identity.Events) holds the event publisher: it
-  delivers each published event to its registered handlers, in their priority order, inline or on a background worker,
-  and isolates a failing handler from the publisher and the other handlers.
+- [`NCode.Identity.Events`](https://www.nuget.org/packages/NCode.Identity.Events) holds the event publisher: it delivers
+  each published event to its registered handlers, in their priority order, inline or on a background worker, and
+  isolates a failing handler from the publisher and the other handlers.
 - [`NCode.Identity.Events.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Events.Abstractions) holds the
   contracts of events: the event (`IEvent`) and its publisher (`IEventPublisher`), handler priority and background
   delivery, and the audit event model.
@@ -68,6 +68,5 @@ job references the contracts alone.
 ## Read more
 
 - [Extensibility](/concepts/extensibility/), the seams a host replaces.
-- [Configuration](/deploy/configuration/), where a deployment sets the coordination provider and the mail
-  transport.
+- [Configuration](/deploy/configuration/), where a deployment sets the coordination provider and the mail transport.
 - [Hardening](/deploy/hardening/), what a deployment checks before it serves traffic.

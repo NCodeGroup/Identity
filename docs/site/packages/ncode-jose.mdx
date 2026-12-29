@@ -6,8 +6,8 @@ sidebar:
   order: 15
 ---
 
-NCode Identity does not hold the code for JOSE, JWT, JWK, COSE and CWT, or for the key model. The NCode.Jose product
-and the NCode.Secrets product publish those packages, and NCode Identity references them from nuget.org as any other
+NCode Identity does not hold the code for JOSE, JWT, JWK, COSE and CWT, or for the key model. The NCode.Jose product and
+the NCode.Secrets product publish those packages, and NCode Identity references them from nuget.org as any other
 consumer does.
 
 ## What NCode Identity takes from it
@@ -15,8 +15,8 @@ consumer does.
 - *From NCode.Jose:* the JOSE, JWT, JWK, COSE and CWT packages, and the foundations `NCode.Jose.Json` and
   `NCode.Jose.Time`.
 - *From NCode.Secrets:* the key model, `NCode.Secrets` and `NCode.Secrets.Abstractions`.
-- *How they arrive:* as packages from nuget.org. `Directory.Packages.props` pins each product's packages at one
-  release, and no project of NCode Identity holds their code
+- *How they arrive:* as packages from nuget.org. `Directory.Packages.props` pins each product's packages at one release,
+  and no project of NCode Identity holds their code
   ([ADR-1544](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1544-ncode-identity-references-the-ncode-jose-product-only-as-packages-from-nuget-org.md),
   [ADR-1545](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md)).
 

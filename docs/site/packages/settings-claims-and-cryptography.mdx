@@ -8,8 +8,8 @@ sidebar:
 
 These three capabilities are each registered by their own `Add…Library()` call and composed under
 `AddOpenIdCoreLibrary`. Settings merge down the platform, team, tenant, resource-server and client scopes as ceilings
-and floors over a secure baseline. Claims serialize and deserialize claims, identities and principals. The
-cryptography service produces random bytes and keys and computes hashes.
+and floors over a secure baseline. Claims serialize and deserialize claims, identities and principals. The cryptography
+service produces random bytes and keys and computes hashes.
 
 ## Packages
 
@@ -18,17 +18,17 @@ cryptography service produces random bytes and keys and computes hashes.
   between principals.
 - [`NCode.Identity.Claims.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Claims.Abstractions): the
   contracts of claims: the serializer with its serializable claim, identity and principal, and the claims service.
-- [`NCode.Identity.Cryptography`](https://www.nuget.org/packages/NCode.Identity.Cryptography): the default
-  cryptography service: random bytes, random keys and hashing, each key and hash written as text in an NCode.Buffers
-  binary text format.
+- [`NCode.Identity.Cryptography`](https://www.nuget.org/packages/NCode.Identity.Cryptography): the default cryptography
+  service: random bytes, random keys and hashing, each key and hash written as text in an NCode.Buffers binary text
+  format.
 - [`NCode.Identity.Cryptography.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Cryptography.Abstractions):
   the contract of the cryptography service, `ICryptoService`.
-- [`NCode.Identity.Settings`](https://www.nuget.org/packages/NCode.Identity.Settings): the default settings: the
-  setting descriptor and scope collections and their providers, setting collections and their factories, and the
-  setting serializer.
+- [`NCode.Identity.Settings`](https://www.nuget.org/packages/NCode.Identity.Settings): the default settings: the setting
+  descriptor and scope collections and their providers, setting collections and their factories, and the setting
+  serializer.
 - [`NCode.Identity.Settings.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Settings.Abstractions): the
-  contracts of settings: descriptors, scopes, rules and merges, setting collections with their providers and
-  factories, and the setting serializer.
+  contracts of settings: descriptors, scopes, rules and merges, setting collections with their providers and factories,
+  and the setting serializer.
 
 ## Which package a host references
 

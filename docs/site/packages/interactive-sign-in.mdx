@@ -14,8 +14,8 @@ capability.
 ## Packages
 
 - [`NCode.Identity.OpenId.Authentication.Interactive`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Interactive):
-  the interactive sign-in, consent and account surface: the sign-in and consent pages, a cookie scheme, antiforgery
-  and the end user's self-service pages.
+  the interactive sign-in, consent and account surface: the sign-in and consent pages, a cookie scheme, antiforgery and
+  the end user's self-service pages.
 - [`NCode.Identity.OpenId.Authentication.Interactive.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Interactive.Abstractions):
   the contracts of the surface: the seams a host or a capability fills (`IInteractiveCredentialVerifier`,
   `IInteractivePasswordChanger`, `IInteractivePasswordResetter`, `IInteractiveEmailVerifier`,
@@ -33,8 +33,8 @@ capability.
   `AddLocalAccountInteractiveAuthentication(…)` from `NCode.Identity.OpenId.Accounts.Authentication` registers, and
   orders `UseAntiforgery()` after `UseAuthentication()` and `UseAuthorization()`.
 - Every route of the surface but the bundle's files is rate limited by the `interactive-authentication` surface, in the
-  scope of the tenant the request resolves. A refused request is answered `429 Too Many Requests` with `Retry-After`
-  and `Cache-Control: no-store`, before its form is read.
+  scope of the tenant the request resolves. A refused request is answered `429 Too Many Requests` with `Retry-After` and
+  `Cache-Control: no-store`, before its form is read.
 - `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` holds contracts only and registers nothing.
 
 ## Read more

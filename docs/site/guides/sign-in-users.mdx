@@ -32,9 +32,9 @@ local-account verifier, the way `hosts/NCode.Identity.OpenId.Host/Program.cs` do
 ```
 
 Each call extends the `IServiceBuilder<OpenIdAuthenticationLibrary>` that the provider's builder returns, and the two
-local-account calls take the store the persistence package returns, so neither compiles without a store. The host
-orders `UseAntiforgery()` after `UseAuthentication()` and `UseAuthorization()`, and maps the surface's endpoint groups
-with `MapEndpointGroups()`.
+local-account calls take the store the persistence package returns, so neither compiles without a store. The host orders
+`UseAntiforgery()` after `UseAuthentication()` and `UseAuthorization()`, and maps the surface's endpoint groups with
+`MapEndpointGroups()`.
 
 ## Configure it
 

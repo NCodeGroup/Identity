@@ -1,0 +1,288 @@
+---
+title: 'Configuration'
+description: 'Every configuration section the hosts bind, with each key, its type, its default and what the host checks before it starts.'
+sidebar:
+  label: 'Configuration'
+  order: 1
+---
+
+The hosts bind each configuration section strictly, so a key that no option has stops the host, and they validate every
+option when they start, so a value that cannot work stops the host before it serves a request
+([ADR-1137](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)).
+The Deploy section's [configuration](/deploy/configuration/) page says where the settings come from.
+
+Each section below opens with the options class that binds it and the hosts that bind it, then lists its keys. A key is
+written as its path under the section, with a colon between the parts, followed by its type, its default and its
+validation in parentheses. A duration is written as `d.hh:mm:ss`, such as `1.00:00:00` for one day. A timer period is
+one a timer accepts: from one millisecond up to 4294967294 milliseconds.
+
+## OpenId
+
+`OpenIdOptions`, in the `NCode.Identity.OpenId.Core` package, binds the section. The identity host binds it.
+
+- `Platform:SettingsPeriodicRefreshInterval` (duration, `00:05:00`; a timer period): how often the platform's persisted
+  settings are read again. A committed change is read at once on every replica that receives its announcement, so the
+  period bounds a replica that missed it.
+- `Platform:Settings` (a section of settings, unset): the platform's own settings, keyed by setting name, such as
+  `grant_types_supported`. They are the root of the [settings cascade](/concepts/settings/) that every team, tenant,
+  client and resource server inherits from. The section is watched, so a reload refreshes them. A name with no
+  registered setting, a setting that applies to no scope, a value that does not convert to the setting's type and a
+  value outside the setting's domain stop the host when it starts; a reload that cannot be honored leaves the previous
+  settings in force. A host without `LocalDevelopment:Enabled` also refuses an `environment_type` that names a
+  non-production environment type, because it is the default of every tenant that declares none
+  ([ADR-1289](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)).
+- `Team:SettingsPeriodicRefreshInterval` (duration, `00:05:00`; a timer period): how often the settings of a team are
+  refreshed.
+- `Team:TeamCacheLifetime` (duration, `00:15:00`; a timer period): how long a materialized team stays in the cache,
+  however often it is used, so a replica that missed the announcement of a change serves the team at most this long.
+- `Team:ReconciliationLeaseDuration` (duration, `00:10:00`; a timer period): how long one replica holds the right to
+  reconcile a team's settings, during which no other replica reconciles the same team.
+- `Tenant:SettingsPeriodicRefreshInterval` (duration, `00:05:00`; a timer period): how often the settings of a tenant
+  are refreshed.
+- `Tenant:SecretsPeriodicRefreshInterval` (duration, `00:15:00`; a timer period): how often the secrets of a tenant are
+  refreshed.
+- `Tenant:TenantCacheLifetime` (duration, `00:15:00`; a timer period): how long a materialized tenant stays in the
+  cache, however often it is used.
+- `Tenant:KeyProvisioning:Enabled` (boolean, `true`): whether a tenant is provisioned with keys when it is seeded. The
+  server generates and persists a key for every configured algorithm that the tenant holds no usable key for, and only
+  for the algorithms the tenant's effective settings use. It fills gaps only: a key the tenant already holds is never
+  replaced, rotated or removed
+  ([ADR-1169](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
+- `Tenant:KeyProvisioning:Keys` (list of keys, empty): the keys every tenant is provisioned with, one per algorithm.
+  While it is empty, every tenant holds an `RS256` key and a `PS256` key, both 3072-bit RSA, and an `ES256` key on the
+  P-256 curve. A list you configure replaces that default set. Any registered signature or key-management algorithm
+  whose key type is asymmetric may be listed, and the host checks every entry when it starts: an algorithm that is not
+  registered, a symmetric algorithm or a size, curve or key type the algorithm does not accept stops the host. Each
+  entry holds:
+  - `Algorithm` (string, empty): the code of the JSON Web Algorithm the key is generated for and bound to, such as
+    `ES256`. It is required.
+  - `KeySizeBits` (integer, unset): the size of the key in bits. Unset takes the size of the key's curve or, without
+    one, the algorithm's first curve; for a key type without curves it takes the smallest size the algorithm accepts.
+    A size that two of the algorithm's curves have is refused until `Curve` selects one of them.
+  - `Curve` (string, unset): the `crv` name of the curve to generate the key on, such as `P-384` or `X25519`. The
+    curve must be one the algorithm accepts for the key type, and `KeySizeBits`, when set, must be its size.
+  - `SecretType` (string, unset): the secret key type to generate the key as, such as `ecc`. Unset generates the first
+    key type the algorithm accepts that has a registered asymmetric secret key type and that accepts the curve and the
+    size.
+- `Tenant:KeyProvisioning:AlgorithmSettings` (list of setting names, the settings that list the algorithms a tenant
+  signs ID tokens, UserInfo responses, introspection responses, JWT-secured authorization responses and access tokens
+  with, and the key-management algorithms it decrypts request objects and access tokens with): a configured key is
+  provisioned for a tenant only when one of these settings, as the tenant's effective settings have it, names the key's
+  algorithm. Configuration adds to the default names rather than replacing them.
+- `Tenant:KeyRollover:Interval` (duration, `01:00:00`; a timer period): how often one replica walks every tenant to
+  generate the successor of a key that nears its retirement, activate a published key when no key signs, retire a key
+  the tenant's settings do not use and remove an expired key the server generated
+  ([ADR-1404](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
+  The [key rollover](/concepts/key-rollover/) page describes the pass.
+- `Tenant:KeyRollover:TokenLifetimeSettings` (list of setting names, empty): the settings that hold the lifetimes of the
+  tokens a tenant protects with its keys. A retired key stays published for at least the longest of them plus the
+  tenant's clock skew. While the list is empty it holds `id_token_lifetime`, `access_token_lifetime`,
+  `authorization_response_lifetime` and `request_object_max_lifetime`; a list you configure replaces them. Every entry
+  must name a registered setting whose value is a duration and that a tenant's effective settings read.
+- `TenantResolution:StrategyCode` (string, `StaticSingle`; required): the strategy that resolves the tenant of a
+  request: `StaticSingle`, `DynamicByHost` or `DynamicByPath`. The options of a strategy that is not selected are
+  inert, and the host skips their validation.
+- `TenantResolution:Root:TeamId` (string, `platform`): the identifier of the platform's own team, which holds the root
+  tenant and every tenant a strategy creates on demand. It must be a tenant identifier.
+- `TenantResolution:Root:TeamDisplayName` (string, `Platform`; required): the display name the platform's team is
+  created with.
+- `TenantResolution:Root:TenantId` (string, `root` under the host and path strategies): the identifier of the root
+  tenant. It must be 1 to 63 lowercase letters, digits or hyphens that start and end with a letter or digit, and not
+  `api`, `bff`, `health`, `openapi`, `scalar` or `setup`. The `StaticSingle` strategy refuses it, because its own tenant
+  is the root tenant.
+- `TenantResolution:Root:DisplayName` (string, `Root Tenant` under the host and path strategies): the display name the
+  root tenant is created with. The `StaticSingle` strategy refuses it.
+- `TenantResolution:Root:Issuer` (string, unset): the issuer the root tenant is created with, when it differs from the
+  one the strategy derives from its issuer template. It applies when the root tenant is first provisioned and does not
+  update an existing tenant. The `StaticSingle` strategy refuses it.
+- `TenantResolution:Root:MtlsEndpointAliasAuthority` (string, unset): the mutual-TLS endpoint alias authority the root
+  tenant is created with, an https origin with no path, query, fragment or user information. The `StaticSingle` strategy
+  refuses it.
+- `TenantResolution:StaticSingle:TenantId` (string, `default`): the identifier of the one tenant, validated as a tenant
+  identifier.
+- `TenantResolution:StaticSingle:DisplayName` (string, `Default Tenant`): its display name.
+- `TenantResolution:StaticSingle:Issuer` (string, unset; required when the strategy is selected): the tenant's issuer,
+  the origin of every absolute URL the server publishes. It must be an absolute https URL, or http for a loopback host,
+  with no user information, query or fragment, and it must end with `TenantPath`. It applies when the tenant is first
+  provisioned and does not update an existing tenant.
+- `TenantResolution:StaticSingle:MtlsEndpointAliasAuthority` (string, unset): the authority where the discovery
+  document's `mtls_endpoint_aliases` are published, an https origin with no path.
+- `TenantResolution:StaticSingle:TenantPath` (path, empty): the base path of the tenant. When set it starts with a
+  slash and holds no route parameter.
+- `TenantResolution:DynamicByHost:RegexPattern` (regular expression, `.*`): the pattern that extracts the domain name
+  from the request's host. It must compile.
+- `TenantResolution:DynamicByHost:TenantPath` (path, empty): the base path of a tenant. When set it starts with a slash
+  and holds no route parameter.
+- `TenantResolution:DynamicByHost:IssuerTemplate` (string, unset): the template a tenant's issuer derives from when the
+  tenant is written without one, an absolute URL that carries `{tenantId}` once, in its host, such as
+  `https://{tenantId}.auth.example`. The derived issuer is stored with the tenant, so changing the template never moves
+  an existing tenant. Every expansion must reach its tenant through the host pattern. Without a template, every tenant
+  needs an issuer of its own, and the root tenant needs `Root:Issuer`.
+- `TenantResolution:DynamicByHost:MtlsEndpointAliasTemplate` (string, unset): the template a tenant's mutual-TLS
+  endpoint alias derives from, an https origin that carries `{tenantId}` once, in its host, with a host other than the
+  issuer's.
+- `TenantResolution:DynamicByPath:TenantIdRouteParameterName` (string, `tenantId`; required): the route parameter that
+  carries the tenant's identifier. It must appear in `TenantPath`.
+- `TenantResolution:DynamicByPath:TenantPath` (path, `/{tenantId}`): the route pattern of a tenant. It carries the
+  tenant's parameter as its only parameter, a plain one with no constraint, default value, optional marker or
+  catch-all.
+- `TenantResolution:DynamicByPath:IssuerTemplate` (string, unset): the template a tenant's issuer derives from, an
+  absolute URL whose path ends with the tenant path, such as `https://op.example/{tenantId}`. Without a template,
+  every tenant needs an issuer of its own, and the root tenant needs `Root:Issuer`.
+
+## SecretProtection
+
+`SecretProtectionOptions`, in the `NCode.Identity.Secrets.Persistence.Abstractions` package, binds the section. The
+identity host binds it, and the identity, global directory and management console hosts bind the
+`RemoteKeyProviders` children. The [secrets and keys](/concepts/secrets-and-keys/) page describes the hierarchy these
+keys configure
+([ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
+
+- `RootKeyProvider` (string, unset; required): the name of the root key provider that protects the master keys:
+  `ephemeral`, `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms` or the name of another registered provider. No
+  provider is selected by default, and a host that leaves it unset does not start. The ephemeral provider keeps a random
+  key in memory, so every restart makes the stored secrets unreadable; a host without `LocalDevelopment:Enabled`
+  refuses it
+  ([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+- `Recovery:PublicKeyPath` (string, unset): the path of the file that holds the recovery RSA public key in PEM format,
+  at least 3072 bits. Every master key is also wrapped under it; its private half is kept offline. Setting this and
+  `Recovery:Disabled` is an error.
+- `Recovery:Disabled` (boolean, `false`): acknowledges that the host runs without a recovery key. With no
+  `PublicKeyPath`, losing the root key loses every stored secret.
+- `MasterKeys:RotationPeriod` (duration, `365.00:00:00`; at least one day): how long an active master key lives before
+  the maintenance pass rotates it.
+- `MasterKeys:RefreshInterval` (duration, `00:05:00`; from one second to one hour): how long a replica keeps the master
+  keys of an owner in memory before it reads them again, which bounds how long a replica that missed a change
+  notification protects values under a retired key.
+- `MasterKeys:RetirementGrace` (duration, `30.00:00:00`; at least twice `RefreshInterval`): how long a retired master
+  key is kept before it can be destroyed.
+- `MasterKeys:MaintenanceInterval` (duration, `1.00:00:00`; at least one minute and a timer period): how often the
+  maintenance pass rotates overdue master keys and rewraps and destroys retired ones.
+- `MasterKeys:DestroyRetired` (boolean, `true`): whether a retired master key is destroyed once its grace has passed
+  and no protected value names it. When `false`, retired keys are kept for good.
+- `OwnerRootKeys:Providers` (list of strings, empty): the key wrappers that an owner may choose for its root key. Each
+  must be registered and wrap under a key the caller names; a blank name or a name listed twice is refused. An empty
+  list lets no owner bring a key.
+- `OwnerRootKeys:ValidationInterval` (duration, `01:00:00`; from one minute to one day and a timer period): how often an
+  active owner root key is probed, and how long a replica reuses master key material it unwrapped under one.
+- `OwnerRootKeys:RetryInterval` (duration, `00:01:00`; from one second to `ValidationInterval` and a timer period): how
+  often an unavailable or removing owner root key is retried.
+- `RemoteKeys:Deployment` (string, unset): the name of this deployment, which every key the server creates in a key
+  management service carries, so deployments that share a service never share or sweep each other's keys. It is
+  lowercase letters and digits in hyphen-separated groups, at most 40 characters, and required when a remote key
+  provider that creates keys is registered.
+- `RemoteKeys:SweepEnabled` (boolean, `true`): whether the background sweep destroys the keys that no stored secret
+  names.
+- `RemoteKeys:SweepInterval` (duration, `1.00:00:00`; at least one minute and a timer period): how often one replica
+  sweeps every provider.
+- `RemoteKeys:SweepGracePeriod` (duration, `1.00:00:00`; from one hour to 365 days): how old a key must be before a
+  sweep destroys it, so a key whose creation is in flight is never swept.
+
+### Root key providers
+
+Each root key provider binds its own options from a child of `RootKeyProviders`. A provider is inert until
+`RootKeyProvider` or an owner selects it, and the host checks the options of each provider that is selected.
+
+- `RootKeyProviders:Local:KeyPath` (string, unset): the path of the file that holds the current root key as a
+  base64url-encoded 32-byte key. Exactly one of `KeyPath` and `Key` must be set.
+- `RootKeyProviders:Local:Key` (string, unset): the current root key inline, as a base64url-encoded 32-byte key. It is
+  for local development and tests; a host without `LocalDevelopment:Enabled` refuses it.
+- `RootKeyProviders:Local:PreviousKeyPaths` (list of strings, empty): the files that hold older root keys, kept so the
+  master keys they wrapped can still be unwrapped.
+- `RootKeyProviders:AwsKms:KeyArn` (string, unset): the ARN of the symmetric encryption KMS key that wraps master keys,
+  or of an alias that names one. The region in the ARN selects the KMS endpoint.
+- `RootKeyProviders:AwsKms:AllowedRegions` (list of strings, empty): the AWS regions, such as `us-west-2`, in which a
+  key that a caller names may be held. A key ARN in another region is refused; an empty list allows every region.
+- `RootKeyProviders:AzureKeyVault:KeyId` (string, unset): the identifier of the RSA key of 3072 bits or more, in Key
+  Vault or Managed HSM, that wraps master keys. Without a version, the key's current version wraps new master keys.
+- `RootKeyProviders:AzureKeyVault:ReferencedKeyHostSuffixes` (list of strings, the Key Vault and Managed HSM domains of
+  the public, China and US government clouds): the host suffixes, each starting with a dot, that the host of a key
+  reference a caller names must end with. A list you configure replaces the default suffixes, and the host validates it
+  whenever this provider is the root key provider or one that owners may choose.
+- `RootKeyProviders:GoogleCloudKms:KeyName` (string, unset): the resource name of the symmetric `ENCRYPT_DECRYPT` Cloud
+  KMS crypto key, without a version, that wraps master keys.
+- `RootKeyProviders:GoogleCloudKms:AllowedLocations` (list of strings, empty): the Cloud KMS locations, such as
+  `us-central1`, in which a key that a caller names may be held; an empty list allows every location.
+
+### Remote key providers
+
+A host registers a remote key provider when its section exists under `RemoteKeyProviders`, and registers none when the
+configuration holds none of them. A provider with the location it creates keys in creates keys that a tenant may
+choose; a provider without it only binds keys that a key management service already holds. The
+[remote keys](/concepts/remote-keys/) page describes both, and the [charts](/deploy/charts/) page lists the chart
+values that render these keys.
+
+- `RemoteKeyProviders:AwsKms:Region` (string, unset): the region in which keys are created.
+- `RemoteKeyProviders:AwsKms:TagPrefix` (string, unset): the prefix of the tags the keys carry. The chart sets
+  `ncode-identity`.
+- `RemoteKeyProviders:AwsKms:PendingWindowInDays` (integer): the days a deleted key waits before AWS destroys it, 7 to
+  30.
+- `RemoteKeyProviders:AzureKeyVault:VaultUri` (string, unset): the vault in which keys are created.
+- `RemoteKeyProviders:AzureKeyVault:TagPrefix` (string, unset): the prefix of the tags the keys carry.
+- `RemoteKeyProviders:AzureKeyVault:HardwareProtected` (boolean): whether the keys the host creates are hardware
+  protected.
+- `RemoteKeyProviders:GoogleCloudKms:KeyRing` (string, unset): the Cloud KMS key ring in which keys are created.
+- `RemoteKeyProviders:GoogleCloudKms:LabelPrefix` (string, unset): the prefix of the labels the keys carry.
+- `RemoteKeyProviders:GoogleCloudKms:HardwareProtected` (boolean): whether the keys the host creates are hardware
+  protected.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:Provider` (string): the OpenSSL provider that reaches the store, such as
+  `tpm2` or `pkcs11`. The key ring registers when it has a store, binds keys by the identifier `<store>/<key>` and
+  creates, lists and destroys none.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` (string): the provider's URI of a key, with one `{key}`
+  that the key's name replaces, such as `handle:{key}`, and never a `pin-value`.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:PublicKeyUriTemplate` (string, unset): the URI of a key's public half,
+  for a provider whose private-key object does not export it.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:MaxConcurrency` (integer, `1`): the calls the provider makes to the store
+  at once.
+
+## DataProtectionKeyRing
+
+`DataProtectionKeyRingOptions`, in the `NCode.Identity.Server` package, binds the section. The identity host binds it.
+The server keeps the ASP.NET Core Data Protection key ring encrypted under its master key.
+
+- `RevokedKeyIds` (list of GUIDs, empty): the identifiers of the Data Protection keys that the host revokes as it
+  starts. It is the recovery for a ring whose keys the server can no longer decrypt, because the master key that
+  encrypted them is lost: list their identifiers and start the host again. Revoking is idempotent, so an entry can stay
+  or be removed once the host has started. A revoked key no longer decrypts what it protected, so the cookies,
+  anti-forgery tokens and other values it protected stop validating.
+
+## KeyRings
+
+`ClientKeyRingOptions` and `ClientRemoteKeyOptions`, in the `NCode.Identity.OpenId.Client` package, bind the section,
+one child for each key ring, named by the child's key. The identity host, the global directory host and the management
+console host bind it. A host loads every key ring when it starts, from PEM files, keys that a key management service
+holds, or both, and a keyed `ISecretKeyCollectionProvider` named after the key ring returns it
+([ADR-1439](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md)).
+
+A key ring name and a key identifier are letters and digits in groups separated by single `.`, `_` or `-`, at most 64
+characters. A key ring that code already provides is refused as configuration: a key ring is registered once.
+
+- `<ring>:PemFiles` (list of strings, empty): the PEM files that hold the key ring's private keys. Each entry is the
+  path of a PEM-encoded EC or RSA private key, relative to the content root or absolute, that exists. A key's
+  identifier is its file name without the extension, so that name follows the rule above.
+- `<ring>:RemoteKeys:<kid>:Provider` (string; required): the name of the remote key provider that holds the key, such as
+  `aws-kms`, `azure-key-vault` or `google-cloud-kms`: lowercase letters and digits in groups separated by single
+  hyphens.
+- `<ring>:RemoteKeys:<kid>:KeyId` (string; required): the key management service's identifier for the key: an AWS KMS
+  key ARN, an Azure Key Vault key version identifier or a Google Cloud KMS crypto key version name.
+- `<ring>:RemoteKeys:<kid>:Algorithm` (string; required): the JOSE `alg` that the key signs or decrypts with.
+- `<ring>:RemoteKeys:<kid>:SecretType` (string; required): the key's secret type, `rsa` or `ecc`.
+- `<ring>:RemoteKeys:<kid>:KeySizeBits` (integer; positive): the key's size in bits.
+- `<ring>:RemoteKeys:<kid>:Curve` (string, unset): the `crv` of an elliptic-curve key; unset for an RSA key.
+
+A key ring lists at least one PEM file or remote key, and a key identifier appears once in a key ring, compared without
+regard to case.
+
+## LocalDevelopment
+
+`LocalDevelopmentOptions`, in the `NCode.Identity.AspNetCore` package, binds the section. The identity host, the global
+directory host and the management console host bind it.
+
+- `Enabled` (boolean, `false`): turns on the relaxations a local inner-loop host needs. The switch is off when absent,
+  a host that does not set it runs the strict deployment posture in every host environment, and the host environment's
+  name never turns it on. Turning it on permits only these relaxations: skipping the deployment gate and the transport
+  check; sending no `Strict-Transport-Security` header; redirecting HTTP to HTTPS; serving setup over plain HTTP from a
+  loopback remote address; a wildcard or empty `AllowedHosts` for every BFF host and the global directory; `http` URLs
+  in BFF and console validation; `http` cell management URLs; revoking key-ring keys that cannot be decrypted; no
+  local-root-key warning; and the bootstrap-token OpenAPI example and the API-reference secret pre-fill
+  ([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).

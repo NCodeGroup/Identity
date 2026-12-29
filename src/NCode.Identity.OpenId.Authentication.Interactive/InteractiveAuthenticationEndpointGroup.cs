@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Registration.AspNetCore;
@@ -21,16 +22,18 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// Unlike the protocol group, it adds no exception filter: the interactive endpoints render HTML pages and redirects,
 /// not OpenID error responses. It mirrors the protocol endpoints' registration so the surface flows through the same
 /// <c>MapEndpointGroups</c> discovery as every other endpoint instead of a bespoke mapping call. Its endpoints have
-/// confidential bodies, so HTTP logging never writes their request or response bodies. The group opts out of rate
-/// limiting until the <c>interactive-authentication</c> rate-limit surface is registered (issue #1271).
+/// confidential bodies, so HTTP logging never writes their request or response bodies. <c>MapEndpointGroups()</c>
+/// limits the group by the <c>interactive-authentication</c> rate-limit surface, its name, after the environment gate,
+/// so a request counts in the tenant it resolved and is refused before its form is bound.
 /// </summary>
-// See ADR-1165 and ADR-1193.
+// See ADR-1165, ADR-1193 and ADR-1246.
 internal sealed class InteractiveAuthenticationEndpointGroup : IEndpointGroup
 {
     /// <summary>
-    /// The <see cref="IEndpointGroup.Name"/> of the interactive surface group.
+    /// The <see cref="IEndpointGroup.Name"/> of the interactive surface group, which is the name of the rate-limit
+    /// surface <c>MapEndpointGroups()</c> limits the group by.
     /// </summary>
-    public const string GroupName = "interactive-authentication";
+    public const string GroupName = OpenIdRateLimitSurfaces.InteractiveAuthentication;
 
     /// <inheritdoc />
     public string Name => GroupName;
@@ -44,8 +47,7 @@ internal sealed class InteractiveAuthenticationEndpointGroup : IEndpointGroup
         group
             .AddEndpointGate<RouteGroupBuilder, OpenIdEnvironmentGate>()
             .AddEndpointFilter<RouteGroupBuilder, OpenIdEnvironmentEndpointFilter>()
-            .WithConfidentialBodies()
-            .WithoutRateLimiting();
+            .WithConfidentialBodies();
 
     /// <inheritdoc />
     public void ConfigureServices(IEndpointGroupBuilder builder) =>

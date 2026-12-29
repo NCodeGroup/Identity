@@ -16,6 +16,7 @@ using Moq;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
 using NCode.Registration;
 using Xunit;
@@ -308,6 +309,25 @@ public sealed class DefaultRegistrationTests : IDisposable
         );
         Assert.Equal("en", locales[0].LanguageTag);
         Assert.All(locales, locale => Assert.IsType<InteractiveLocale>(locale));
+    }
+
+    [Fact]
+    public void AddInteractiveAuthentication_WhenCalledTwice_RegistersTheRateLimitSurfaceOnceAsASingleton()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var hostEnvironment = MockRepository.Create<IHostEnvironment>();
+        var serviceCollection = new ServiceCollection();
+        var builder = serviceCollection.NewBuilder<OpenIdAuthenticationLibrary>();
+
+        builder.AddInteractiveAuthentication(configuration, hostEnvironment.Object);
+        builder.AddInteractiveAuthentication(configuration, hostEnvironment.Object);
+
+        var surface = Assert.Single(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(IRateLimitSurface)
+        );
+        Assert.Equal(typeof(InteractiveRateLimitSurface), surface.ImplementationType);
+        Assert.Equal(ServiceLifetime.Singleton, surface.Lifetime);
     }
 
     [Fact]

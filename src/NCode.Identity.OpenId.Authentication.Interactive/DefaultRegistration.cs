@@ -16,6 +16,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Results;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -205,13 +206,14 @@ public static class DefaultRegistration
         /// endpoints register as an <see cref="InteractiveAuthenticationEndpointGroup"/> discovered by
         /// <c>MapEndpointGroups</c> alongside the protocol endpoints, and a second group serves the bundle's
         /// content-hashed files beneath the tenant route without resolving the tenant, so no middleware is added to the
-        /// pipeline. The cookie scheme is registered as a named scheme and does not itself set the host's default
-        /// authentication scheme. Credential verification is deferred to a registered
-        /// <see cref="IInteractiveCredentialVerifier"/>, which the host must supply separately. The locales of
-        /// <see cref="InteractiveLocales"/> register as the surface's UI locales in one order whatever the order of
-        /// this call and <see cref="AddInteractiveLocale"/>: the shipped locales in their shipped order, English first,
-        /// each replaced by the host's locale of its tag, then the locales with other tags in the order the host
-        /// registered them.
+        /// pipeline. The surface's group is rate limited by the <c>interactive-authentication</c> surface this call
+        /// registers, in the scope of the tenant each request resolves. The cookie scheme is registered as a named
+        /// scheme and does not itself set the host's default authentication scheme. Credential verification is deferred
+        /// to a registered <see cref="IInteractiveCredentialVerifier"/>, which the host must supply separately. The
+        /// locales of <see cref="InteractiveLocales"/> register as the surface's UI locales in one order whatever the
+        /// order of this call and <see cref="AddInteractiveLocale"/>: the shipped locales in their shipped order,
+        /// English first, each replaced by the host's locale of its tag, then the locales with other tags in the order
+        /// the host registered them.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -324,6 +326,13 @@ public static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 InteractiveSettingDescriptorDataSource
+            >();
+
+            // The surface's endpoints are rate limited in their tenant's scope, together with the protocol endpoints;
+            // the tenant scope is the OpenID library's, which the builder's library type proves is registered.
+            serviceCollection.TryAddEnumerableSingleton<
+                IRateLimitSurface,
+                InteractiveRateLimitSurface
             >();
 
             // The content-negotiation seam in OpenIdResult selects this formatter when an interactive browser

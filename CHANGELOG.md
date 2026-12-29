@@ -5662,8 +5662,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   `Resources` on `IBaseAuthorizationRequestValues`, `IAuthorizationRequest`, `ITokenRequest` and
   `CreateSecurityTokenRequest`, and `IClientScopeService.GetEnabledResourceServerIdentifiersAsync`.
 
-- **JWT access tokens are explicitly typed `at+jwt` (RFC 9068).** The `access_token_type` setting defaults to `at+jwt`
-  (RFC 9068 §2.1), and the resource-server access-token authentication path requires the `at+jwt` type (RFC 9068 §4).
+- **JWT access tokens are explicitly typed `at+jwt` (RFC 9068) and built by NCode.Jose's `AccessTokenBuilder`.** The
+  `access_token_type` setting defaults to `at+jwt` (RFC 9068 §2.1), and the resource-server access-token authentication
+  path requires the `at+jwt` type (RFC 9068 §4). The builder writes `sub`, `jti`, `client_id`, `iss`, `aud` and the
+  lifetime claims `iat`, `nbf` and `exp`, and the OP's claims pipeline writes every other claim; a claim set without a
+  subject, a token identifier or a client, or one that holds a claim the builder writes, is refused
+  ([#1156](https://github.com/NCodeGroup/Identity/issues/1156),
+  [ADR-1158](docs/decisions/1158-the-tenant-signs-an-access-token-and-its-client-and-targeted-resource-servers-bound-it.md)).
 
 - **The server validates every token it issued under one policy, through one seam, `IIssuedTokenValidator`.** UserInfo,
   the management API, introspection, token exchange and the end-session `id_token_hint` use it. Access tokens are

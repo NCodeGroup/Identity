@@ -38,8 +38,10 @@ checks every paragraph in scope.**
    white space or holds two spaces in a row keeps its layout, as a sample or an aligned listing does, and so do a fenced
    code block, a directive such as `ReSharper` or `eslint-disable-next-line`, the `// Cross-tenant: <why>` line that the
    `NCID0004` analyzer reads on the line directly above an `IgnoreQueryFilters()` call
-   ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)), the file
-   header's `Copyright` and `SPDX-License-Identifier` lines, and a citation line, `// See ADR-NNNN` or
+   ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)), a sample
+   marker of the documentation site, `// begin-snippet: <Key>` or `// end-snippet`, which the site's build reads whole
+   ([ADR-1550](1550-the-documentation-sites-samples-are-regions-of-a-site-test-project-that-compiles-them-against-the-packages-public-api.md)),
+   the file header's `Copyright` and `SPDX-License-Identifier` lines, and a citation line, `// See ADR-NNNN` or
    `// See <owner>/<repo> ADR-NNNN`, which keeps its link on its line. A line that starts with a list marker starts a
    paragraph of its own, and a line inside a C# raw string literal is no comment.
 3. **A Markdown paragraph is a paragraph, a list item or a blockquote's paragraph, and it keeps its prefix on every

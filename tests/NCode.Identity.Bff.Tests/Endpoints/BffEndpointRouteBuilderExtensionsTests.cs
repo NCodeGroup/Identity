@@ -115,6 +115,15 @@ public class BffEndpointRouteBuilderExtensionsTests : BaseTests
     }
 
     [Fact]
+    public void MapBffEndpoints_EveryEndpoint_IsLimitedByTheBffSurface()
+    {
+        var endpoints = MapEndpoints();
+
+        Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, x => Assert.Equal(BffRateLimits.Surface, x.RateLimiting?.Surface));
+    }
+
+    [Fact]
     public void MapBffEndpoints_LogoutEndpoint_AcceptsOnlyPost()
     {
         var endpoints = MapEndpoints();

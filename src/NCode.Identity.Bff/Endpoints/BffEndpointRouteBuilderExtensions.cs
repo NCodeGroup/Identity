@@ -13,6 +13,7 @@ using NCode.Identity.Bff.Login;
 using NCode.Identity.Bff.Logout;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Bff.RemoteApis;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.Bff.Endpoints;
 
@@ -110,10 +111,11 @@ public static class BffEndpointRouteBuilderExtensions
         /// <c>jwks</c> endpoint of each frontend whose <see cref="BffJwksOptions.Enabled"/> is <c>true</c>. The
         /// endpoints follow the frontends: a configuration change that adds, changes or removes a frontend maps them
         /// again, and conventions added to the returned group apply to every frontend's endpoints. Every endpoint it
-        /// maps has confidential bodies, so HTTP logging never writes their request or response bodies.
+        /// maps has confidential bodies, so HTTP logging never writes their request or response bodies, and is limited
+        /// by the <see cref="BffRateLimits.Surface"/> rate-limit surface.
         /// </summary>
-        /// <returns>The <see cref="RouteGroupBuilder"/> of the endpoints, so that the application can add a rate
-        /// limiter or exclude them from the API description.</returns>
+        /// <returns>The <see cref="RouteGroupBuilder"/> of the endpoints, so that the application can add conventions
+        /// or exclude them from the API description.</returns>
         public RouteGroupBuilder MapBffEndpoints()
         {
             ArgumentNullException.ThrowIfNull(endpoints);
@@ -124,7 +126,8 @@ public static class BffEndpointRouteBuilderExtensions
                 .MapGroup(string.Empty)
                 .AllowAnonymous()
                 .WithTags(Tag)
-                .WithConfidentialBodies();
+                .WithConfidentialBodies()
+                .WithRateLimiting(BffRateLimits.Surface);
 
             var dataSource = new BffFrontendEndpointDataSource(
                 catalog,
@@ -140,11 +143,12 @@ public static class BffEndpointRouteBuilderExtensions
         /// Forwards every request under a local path prefix to a remote API, with the token of the API's requirement.
         /// </summary>
         /// <remarks>
-        /// The endpoint is a BFF API: each request must carry the anti-forgery header. The token requirement decides
-        /// whether a session is needed; under an application's fallback authorization policy, a requirement that works
-        /// without a session, such as <see cref="BffTokenRequirementNames.UserOrClient"/>, also needs
-        /// <c>.AllowAnonymous()</c> on the returned builder. The endpoint serves whichever frontend a request selects;
-        /// <c>.RequireBffFrontend(...)</c> on the returned builder limits it to named frontends.
+        /// The endpoint is a BFF API limited by the <see cref="BffRateLimits.Surface"/> rate-limit surface: each
+        /// request must carry the anti-forgery header. The token requirement decides whether a session is needed; under
+        /// an application's fallback authorization policy, a requirement that works without a session, such as
+        /// <see cref="BffTokenRequirementNames.UserOrClient"/>, also needs <c>.AllowAnonymous()</c> on the returned
+        /// builder. The endpoint serves whichever frontend a request selects; <c>.RequireBffFrontend(...)</c> on the
+        /// returned builder limits it to named frontends.
         /// </remarks>
         /// <param name="path">The local path prefix, such as <c>/api/orders</c>.</param>
         /// <param name="destination">The absolute base URL that requests are forwarded to.</param>
@@ -172,9 +176,10 @@ public static class BffEndpointRouteBuilderExtensions
 
         /// <summary>
         /// Forwards the remote APIs configured in <see cref="BffFrontendOptions.RemoteApis"/> of each frontend, each
-        /// limited to the frontend that configures it. The configured remote APIs follow the frontends: a configuration
-        /// change that adds, changes or removes a frontend or a remote API maps them again, and conventions added to
-        /// the returned group apply to every remote API.
+        /// limited to the frontend that configures it and by the <see cref="BffRateLimits.Surface"/> rate-limit
+        /// surface. The configured remote APIs follow the frontends: a configuration change that adds, changes or
+        /// removes a frontend or a remote API maps them again, and conventions added to the returned group apply to
+        /// every remote API.
         /// </summary>
         /// <returns>The group that holds the remote API endpoints, which conventions can be added to.</returns>
         /// <exception cref="InvalidOperationException">

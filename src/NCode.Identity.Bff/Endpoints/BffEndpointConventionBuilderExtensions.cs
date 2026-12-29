@@ -3,11 +3,13 @@
 
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Builder;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.Bff.Endpoints;
 
 /// <summary>
-/// Provides the ability to mark minimal-API endpoints as local backend-for-frontend (BFF) APIs or pages.
+/// Provides the ability to mark minimal-API endpoints as local backend-for-frontend (BFF) APIs, pages or hubs, each
+/// limited by the <see cref="BffRateLimits.Surface"/> rate-limit surface.
 /// </summary>
 [PublicAPI]
 public static class BffEndpointConventionBuilderExtensions
@@ -18,12 +20,14 @@ public static class BffEndpointConventionBuilderExtensions
         where TBuilder : IEndpointConventionBuilder
     {
         /// <summary>
-        /// Marks the endpoint as a local BFF API by adding a <see cref="BffApiAttribute"/> to its metadata.
+        /// Marks the endpoint as a local BFF API by adding a <see cref="BffApiAttribute"/> to its metadata, and limits
+        /// it by the <see cref="BffRateLimits.Surface"/> rate-limit surface.
         /// </summary>
         /// <remarks>
         /// The marking requires the anti-forgery header, passes the Fetch Metadata check, requires a BFF session, and
         /// answers a challenge with a <c>401</c> problem and a forbid with a <c>403</c> problem. Controllers use the
-        /// <see cref="BffApiAttribute"/> attribute instead.
+        /// <see cref="BffApiAttribute"/> attribute instead, with <c>WithRateLimiting(BffRateLimits.Surface)</c> on
+        /// their mapping.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public TBuilder AsBffApi()
@@ -31,17 +35,19 @@ public static class BffEndpointConventionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             var attribute = new BffApiAttribute();
-            return builder.WithMetadata(attribute);
+            return builder.WithMetadata(attribute).WithRateLimiting(BffRateLimits.Surface);
         }
 
         /// <summary>
-        /// Marks the endpoint as a BFF page by adding a <see cref="BffPageAttribute"/> to its metadata.
+        /// Marks the endpoint as a BFF page by adding a <see cref="BffPageAttribute"/> to its metadata, and limits it
+        /// by the <see cref="BffRateLimits.Surface"/> rate-limit surface.
         /// </summary>
         /// <remarks>
         /// The marking lets a BFF session authenticate the request on <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c> and
         /// <c>TRACE</c> without a token and on a form post that passes Fetch Metadata and carries a valid antiforgery
         /// token, requires no anti-forgery header, and answers a challenge with a redirect to the BFF login.
-        /// Controllers use the <see cref="BffPageAttribute"/> attribute instead.
+        /// Controllers use the <see cref="BffPageAttribute"/> attribute instead, with
+        /// <c>WithRateLimiting(BffRateLimits.Surface)</c> on their mapping.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public TBuilder AsBffPage()
@@ -49,17 +55,20 @@ public static class BffEndpointConventionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             var attribute = new BffPageAttribute();
-            return builder.WithMetadata(attribute);
+            return builder.WithMetadata(attribute).WithRateLimiting(BffRateLimits.Surface);
         }
 
         /// <summary>
-        /// Marks the endpoint as a BFF hub by adding a <see cref="BffHubAttribute"/> to its metadata.
+        /// Marks the endpoint as a BFF hub by adding a <see cref="BffHubAttribute"/> to its metadata, and limits it by
+        /// the <see cref="BffRateLimits.Surface"/> rate-limit surface, so the hub's negotiate request and each of its
+        /// connect requests count as requests.
         /// </summary>
         /// <remarks>
         /// The marking lets a BFF session authenticate the request on any method when Fetch Metadata shows no
         /// cross-site request and the <c>Origin</c>, when sent, is the frontend's public origin or a trusted origin,
         /// requires no anti-forgery header, and answers a challenge with a <c>401</c> problem and a forbid with a
-        /// <c>403</c> problem. Hub classes use the <see cref="BffHubAttribute"/> attribute instead.
+        /// <c>403</c> problem. Hub classes use the <see cref="BffHubAttribute"/> attribute instead, with
+        /// <c>WithRateLimiting(BffRateLimits.Surface)</c> on their mapping.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public TBuilder AsBffHub()
@@ -67,7 +76,7 @@ public static class BffEndpointConventionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             var attribute = new BffHubAttribute();
-            return builder.WithMetadata(attribute);
+            return builder.WithMetadata(attribute).WithRateLimiting(BffRateLimits.Surface);
         }
 
         /// <summary>

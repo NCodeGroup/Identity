@@ -12,6 +12,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Cookies;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Bff.RemoteApis;
@@ -20,6 +21,7 @@ using NCode.Identity.Bff.Tests.Frontends;
 using NCode.Identity.Bff.Tokens;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.RateLimiting;
 using Xunit;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Forwarder;
@@ -44,6 +46,8 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
     private HttpRequestHeaders? SentHeaders { get; set; }
 
     private StubHttpMessageHandler Upstream { get; }
+
+    private IRateLimitGate? RateLimitGate { get; set; }
 
     public BffReverseProxyForwardingTests()
     {
@@ -131,6 +135,8 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
         serviceCollection.AddSingleton(new BffTokenContexts(frontends, resolver, cookies));
         serviceCollection.AddHttpContextAccessor();
         serviceCollection.AddSingleton(frontends);
+        if (RateLimitGate is not null)
+            serviceCollection.AddSingleton(RateLimitGate);
 
         var upstreamFactory = CreateStrictMock<IForwarderHttpClientFactory>();
         upstreamFactory
@@ -257,6 +263,48 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
         Assert.Empty(
             GetEndpoint(endpoints, OtherRouteId).Metadata.GetOrderedMetadata<BffFrontendAttribute>()
         );
+    }
+
+    [Fact]
+    public void MapReverseProxy_AsBffRemoteApis_LimitsEveryRouteByTheBffSurface()
+    {
+        var endpoints = CreateApp(TokenRoute(BffTokenRequirementNames.User), OtherRoute);
+
+        Assert.Equal(
+            BffRateLimits.Surface,
+            GetEndpoint(endpoints, TokenRouteId).RateLimiting?.Surface
+        );
+        Assert.Equal(
+            BffRateLimits.Surface,
+            GetEndpoint(endpoints, OtherRouteId).RateLimiting?.Surface
+        );
+    }
+
+    [Theory]
+    [InlineData(TokenRouteId, "/api/orders/7")]
+    [InlineData(OtherRouteId, "/pages/home")]
+    public async Task MapReverseProxy_AsBffRemoteApis_AnswersARefusedRequestWithoutForwardingIt(
+        string routeId,
+        string path
+    )
+    {
+        var mockGate = CreateStrictMock<IRateLimitGate>();
+        IResult refusal = TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+        mockGate
+            .Setup(x => x.InvokeAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(refusal)
+            .Verifiable(Times.Once);
+        RateLimitGate = mockGate.Object;
+        var endpoints = CreateApp(TokenRoute(BffTokenRequirementNames.User), OtherRoute);
+        var endpoint = GetEndpoint(endpoints, routeId);
+        var context = CreateContext(path);
+        context.RequestServices = endpoints.ServiceProvider;
+        context.SetEndpoint(endpoint);
+
+        await endpoint.RequestDelegate!(context);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, context.Response.StatusCode);
+        Assert.Empty(Upstream.Requests);
     }
 
     [Fact]

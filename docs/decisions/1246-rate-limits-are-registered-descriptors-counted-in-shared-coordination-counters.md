@@ -57,15 +57,18 @@ bounded cost.**
 
 1. **The capability is a surface-neutral package pair.** `NCode.Identity.RateLimiting.Abstractions` holds
    `RateLimitDescriptor`, `IRateLimitSurface`, `RateLimitScope`, `RateLimitContext`, `RateLimitStages`,
-   `RateLimitDecision`, `RateLimitSelectors` and `IRequestRateLimiter`. `NCode.Identity.RateLimiting` holds the limiter
-   over `ICounterService`, the descriptor and surface catalogs, `RateLimitGate`, the host scope and the extension
-   `WithRateLimiting(surface)`, and references no OpenID package. The endpoint metadata `RateLimitingMetadata`, which
-   names an endpoint's surface or opts it out, and `WithoutRateLimiting()` are `NCode.Identity.AspNetCore`'s, so an
-   endpoint that package maps, such as a health probe, opts out without a reference to the capability. What is tenant-
-   and OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the
-   tenant scope, which reads the per-tenant limit settings and records tenant usage, the tenant, client and daily
-   selectors, the stages `client_authentication` and `token_request`, and the `openid` surface.
-   `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way.
+   `RateLimitDecision`, `RateLimitSelectors`, `IRequestRateLimiter`, `IRateLimitGate`, `IHostRateLimitScopeProvider` and
+   the extension `WithRateLimiting(surface)`, which adds the `IRateLimitGate` the request's services resolve, so an
+   implementation package that references only the contracts limits its own group. `NCode.Identity.RateLimiting` holds
+   the limiter over `ICounterService`, the descriptor and surface catalogs, `RateLimitGate`, which it registers as the
+   `IRateLimitGate`, and the host scope with its `RateLimitingOptions`, and references no OpenID package. The endpoint
+   metadata `RateLimitingMetadata`, which names an endpoint's surface or opts it out, and `WithoutRateLimiting()` are
+   `NCode.Identity.AspNetCore`'s, so an endpoint that package maps, such as a health probe, opts out without a reference
+   to the capability. What is tenant- and OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers
+   into the capability as data: the tenant scope, which reads the per-tenant limit settings and records tenant usage,
+   the tenant, client and daily selectors, the stages `client_authentication` and `token_request`, and the `openid`
+   surface. `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the
+   same way.
 2. **A descriptor is a limit.** `RateLimitDescriptor` is a public sealed class, contributed through
    `ICollectionDataSource<RateLimitDescriptor>` like the descriptors of
    [ADR-1145](1145-a-client-authenticates-only-with-its-registered-method-which-a-registered-descriptor-names.md). Its
@@ -91,11 +94,12 @@ bounded cost.**
      allowance), and its `UsageMeter` and `OverageUsageMeter`. A limit is read from the client's effective settings when
      the stage names a client, and from the tenant's otherwise, and an unset limit is unlimited.
    - **The host scope**, of every surface without a tenant, counts in the host's keyspace. A limit is read from
-     `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1, bound strictly and
-     validated at start,
+     `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1 that names a registered
+     descriptor, bound strictly and validated at start,
      [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)),
      and otherwise is the descriptor's `DefaultLimit`. The host scope has no overage and records no usage, and no host
-     surface reads a tenant setting.
+     surface reads a tenant setting. A package reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, for
+     its surface and for the stage its own authentication gate judges.
 4. **Stages are open names, and the limiter is public.** `RateLimitStages.Request` (`request`) is the stage
    `RateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the stage a
    surface's own authentication gate judges once it knows its caller, with the caller as the context's `Subject`. The
@@ -321,6 +325,7 @@ bounded cost.**
 - [ADR-1418](1418-limits-are-set-by-the-authority-above-their-scope-and-readers-learn-which-they-may-change.md) — who
   writes a limit
 - Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`, `RateLimitGate`,
+  `IRateLimitGate`, `IHostRateLimitScopeProvider`, `RateLimitingOptions`,
   `NCode.Identity.AspNetCore.RateLimitingMetadata`,
   `NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention`,
   `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,

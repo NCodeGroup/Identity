@@ -102,9 +102,10 @@ group describes the shared problems once, and tests pin both.**
    answers `N` for a reason of its own: the `400` its handler validates, the `404` it names, its own `409`s, `422`,
    `502` and any refinement of `403` or `412` beyond the shared reason. A route never repeats a shared sentence.
 2. **The root group's operation transformer writes the shared answers.**
-   `ManagementProblemResponseOperationTransformer`, registered on `ManagementRootGroup`, gives `401`, `403`, `412` and
-   `415` a default description when the route says nothing, appends the group's sentence to every `409` and `503`, and
-   appends the binding sentence to the `400` of an operation that binds a body or a parameter that is not a string.
+   `ManagementProblemResponseOperationTransformer`, registered on `ManagementRootGroup`, gives `401`, `403`, `412`,
+   `415` and `429` a default description when the route says nothing, appends the group's sentence to every `409` and
+   `503`, and appends the binding sentence to the `400` of an operation that binds a body or a parameter that is not a
+   string.
 3. **A package that maps management routes calls `AddOpenApi`.** Each such package references
    `Microsoft.AspNetCore.OpenApi` and calls `AddOpenApi`, so the XML documentation of its handlers reaches the document.
 4. **A method carries one `<response>` per status code.** The generator reads one per code, so a method never repeats a

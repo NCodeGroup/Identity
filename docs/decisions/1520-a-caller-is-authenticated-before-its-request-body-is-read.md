@@ -39,14 +39,19 @@ parameters. An endpoint filter does only the work that follows binding.**
    Each call adds endpoint metadata and one `Finally` convention that wraps the final request delegate once with every
    gate in metadata order, so a group's gates run before a route's and every gate runs before minimal APIs bind. A gate
    is created for each request from `HttpContext.RequestServices` with `ActivatorUtilities`, as `AddEndpointFilter<T>`
-   creates a filter. A caller gives the builder type and the gate type, as `AddEndpointFilter<TBuilder, TFilterType>()`
-   is called: `group.AddEndpointGate<RouteGroupBuilder, ManagementCallerGate>()`.
-2. **`ManagementCallerGate` authenticates every management request.** It runs for the `/api` group before a route binds.
-   It materializes the control-plane environment, validates the management access token as ADR-1044 decides, answers
-   `ManagementProblems.AuthenticationRequired(HttpContext)` (`401`, with a `WWW-Authenticate` challenge for each of the
-   schemes `Bearer` and `DPoP`) to a request without a valid token and `503` while the validator is unavailable, and
-   publishes `HttpContext.User`, `IManagementCallerFeature` and `ManagementActorFeature`. Every management route needs
-   an authenticated caller, so a request without one is answered `401` whatever its body.
+   creates a filter, and a gate whose type is an interface is resolved from them, so a package adds a gate that another
+   package implements and registers, as `WithRateLimiting(surface)` adds the `IRateLimitGate`
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). A caller gives
+   the builder type and the gate type, as `AddEndpointFilter<TBuilder, TFilterType>()` is called:
+   `group.AddEndpointGate<RouteGroupBuilder, ManagementCallerGate>()`.
+2. **`ManagementCallerGate` authenticates every management request.** It runs for the `/api` group before a route binds,
+   after the rate-limit gate that judges the request's address, and judges the caller's own rate limit once it has
+   authenticated the caller (ADR-1246). It materializes the control-plane environment, validates the management access
+   token as ADR-1044 decides, answers `ManagementProblems.AuthenticationRequired(HttpContext)` (`401`, with a
+   `WWW-Authenticate` challenge for each of the schemes `Bearer` and `DPoP`) to a request without a valid token and
+   `503` while the validator is unavailable, and publishes `HttpContext.User`, `IManagementCallerFeature` and
+   `ManagementActorFeature`. Every management route needs an authenticated caller, so a request without one is answered
+   `401` whatever its body.
 3. **`ManagementFailureEndpointFilter` keeps the work that follows binding.** It is the outermost endpoint filter. It
    stops a request whose binding failed, answers an `HttpResultException` with its result and answers a
    `DirectoryUnavailableException` with the `503` of `ControlPlaneUnavailableProblem`. A binding failure of an

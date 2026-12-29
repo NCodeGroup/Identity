@@ -148,8 +148,9 @@ enforced at compile time. A local-account store registration (`AddLocalAccountEn
 
 ## Consequences
 
-- A host enables the capability with `AddLocalAccountManagement(...)` beside `AddOpenIdManagementLibrary()` and a
-  local-account store registration; a host without it carries no account package.
+- A host enables the capability with `AddLocalAccountManagement(...)` beside
+  `AddOpenIdManagementLibrary(rateLimitingBuilder)` and a local-account store registration; a host without it carries no
+  account package.
 - `TenantManagementGroup` maps only its own families, and the local-account endpoint attaches from the capability
   package by keyed registration.
 - Every local account has a resolvable principal from the moment it exists, so metadata projection and authority work

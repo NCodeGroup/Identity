@@ -557,7 +557,8 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
   per
   [ADR-1069](../../docs/decisions/1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md).
   **The receiver marker is the compile-time prerequisite:** a package root's `AddXLibrary()` extends its prerequisite
-  library's builder (`extension(IServiceBuilder<OpenIdCoreLibrary>) { AddOpenIdManagementLibrary() }`), and an **opt-in
+  library's builder
+  (`extension(IServiceBuilder<OpenIdCoreLibrary>) { AddOpenIdManagementLibrary(rateLimitingBuilder) }`), and an **opt-in
   bolt-on capability** extends the marker of the library it augments (`AddLocalAccountManagement()` on
   `IServiceBuilder<OpenIdManagementLibrary>`, `AddInteractiveAuthentication()` on
   `IServiceBuilder<OpenIdAuthenticationLibrary>`) — **never** a naked `IServiceCollection`, so it is

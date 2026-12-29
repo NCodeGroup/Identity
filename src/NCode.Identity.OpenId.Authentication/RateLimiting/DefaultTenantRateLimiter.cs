@@ -48,14 +48,11 @@ internal sealed class DefaultTenantRateLimiter(
             Surface = OpenIdRateLimitSurfaces.OpenId,
             Subject = client,
         };
-        var scope = new TenantRateLimitScope(
-            openIdContext,
-            client,
-            Catalog,
-            Keyspaces,
-            Metrics,
-            Logger
-        );
+        var scope = CreateScope(openIdContext, client);
         return RateLimiter.AcquireAsync(stage, context, scope, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public RateLimitScope CreateScope(OpenIdContext openIdContext, OpenIdClient? client) =>
+        new TenantRateLimitScope(openIdContext, client, Catalog, Keyspaces, Metrics, Logger);
 }

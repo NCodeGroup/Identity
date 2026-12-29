@@ -3,6 +3,7 @@
 
 using System.Diagnostics.Metrics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Options;
@@ -20,7 +21,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Admission;
 
-public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
+public sealed class AdmissionEndpointGateTests : BaseTests, IAsyncLifetime
 {
     private Mock<IRequestAdmissionGate> MockGate { get; }
 
@@ -30,15 +31,19 @@ public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
 
     private DefaultHttpContext HttpContext { get; } = new();
 
+    private TestHttpResponseFeature ResponseFeature { get; } = new();
+
     private ServiceProvider MetricsProvider { get; }
 
     private MetricCollector<long> Collector { get; }
 
-    private AdmissionEndpointFilter Filter { get; }
+    private AdmissionEndpointGate Gate { get; }
 
-    public AdmissionEndpointFilterTests()
+    public AdmissionEndpointGateTests()
     {
-        // The meter factory scopes the meter to this test, so the collector sees only this filter's measurements.
+        HttpContext.Features.Set<IHttpResponseFeature>(ResponseFeature);
+
+        // The meter factory scopes the meter to this test, so the collector sees only this gate's measurements.
         MetricsProvider = new ServiceCollection().AddMetrics().BuildServiceProvider();
         var meterFactory = MetricsProvider.GetRequiredService<IMeterFactory>();
         Collector = new MetricCollector<long>(
@@ -50,7 +55,7 @@ public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
         MockGate = CreateStrictMock<IRequestAdmissionGate>();
         MockContext = CreateStrictMock<OpenIdContext>();
         MockTenantSettings = CreateStrictMock<IReadOnlySettingCollection>();
-        Filter = new AdmissionEndpointFilter(
+        Gate = new AdmissionEndpointGate(
             MockGate.Object,
             Options.Create(new AdmissionOptions { RetryAfter = TimeSpan.FromSeconds(2) }),
             new AuthenticationMetrics(meterFactory)
@@ -107,61 +112,34 @@ public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
             .Returns(OpenIdConstants.TenantEnvironmentTypes.Production)
             .Verifiable();
 
-    private ValueTask<object?> InvokeAsync(
-        EndpointFilterDelegate next,
-        CancellationToken cancellationToken
-    )
-    {
-        HttpContext.RequestAborted = cancellationToken;
-        return Filter.InvokeAsync(new DefaultEndpointFilterInvocationContext(HttpContext), next);
-    }
+    private ValueTask<IResult?> InvokeAsync(CancellationToken cancellationToken) =>
+        Gate.InvokeAsync(HttpContext, cancellationToken);
 
     #endregion
 
     #region InvokeAsync Tests
 
     [Fact]
-    public async Task InvokeAsync_WithoutAnOpenIdContext_RunsTheEndpointWithoutTheGate()
+    public async Task InvokeAsync_WithoutAnOpenIdContext_LetsTheEndpointRunWithoutEntering()
     {
-        var expected = new object();
-        var endpointRan = false;
+        var result = await InvokeAsync(CancellationToken.None);
 
-        var result = await InvokeAsync(
-            _ =>
-            {
-                endpointRan = true;
-                return ValueTask.FromResult<object?>(expected);
-            },
-            CancellationToken.None
-        );
-
-        Assert.True(endpointRan);
-        Assert.Same(expected, result);
+        Assert.Null(result);
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenTheEndpointIsNotMetered_RunsTheEndpointWithoutTheGate()
+    public async Task InvokeAsync_WhenTheEndpointIsNotMetered_LetsTheEndpointRunWithoutEntering()
     {
-        // The filter never reads the context of an unmetered request.
+        // The gate never reads the context of an unmetered request.
         HttpContext.Features.Set(CreateStrictMock<IOpenIdContextFeature>().Object);
         var mockMetered = CreateStrictMock<IOpenIdEndpointMeteredMetadata>();
         mockMetered.Setup(x => x.IsMetered).Returns(false).Verifiable();
         var metadata = new EndpointMetadataCollection(mockMetered.Object);
         HttpContext.SetEndpoint(new Endpoint(null, metadata, "test"));
-        var expected = new object();
-        var endpointRan = false;
 
-        var result = await InvokeAsync(
-            _ =>
-            {
-                endpointRan = true;
-                return ValueTask.FromResult<object?>(expected);
-            },
-            CancellationToken.None
-        );
+        var result = await InvokeAsync(CancellationToken.None);
 
-        Assert.True(endpointRan);
-        Assert.Same(expected, result);
+        Assert.Null(result);
     }
 
     [Fact]
@@ -172,62 +150,33 @@ public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
         SetupCapacityPercent(null);
         MockGate.Setup(x => x.TryEnter(100)).Returns(true).Verifiable();
         MockGate.Setup(x => x.Exit()).Verifiable();
-        var expected = new object();
 
-        var result = await InvokeAsync(
-            _ => ValueTask.FromResult<object?>(expected),
-            CancellationToken.None
-        );
+        var result = await InvokeAsync(CancellationToken.None);
+        await ResponseFeature.CompleteAsync(CancellationToken.None);
 
-        Assert.Same(expected, result);
+        Assert.Null(result);
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenAdmitted_RunsTheEndpointAndExits()
+    public async Task InvokeAsync_WhenAdmitted_HoldsThePlaceUntilTheResponseCompletes()
     {
         SetupFeature();
         SetupTenant();
         SetupCapacityPercent(60);
         MockGate.Setup(x => x.TryEnter(60)).Returns(true).Verifiable();
         MockGate.Setup(x => x.Exit()).Verifiable();
-        var expected = new object();
-        var endpointRan = false;
 
-        var result = await InvokeAsync(
-            _ =>
-            {
-                // The request holds its place while the endpoint runs.
-                MockGate.Verify(x => x.Exit(), Times.Never);
-                endpointRan = true;
-                return ValueTask.FromResult<object?>(expected);
-            },
-            CancellationToken.None
-        );
+        var result = await InvokeAsync(CancellationToken.None);
 
-        Assert.True(endpointRan);
-        Assert.Same(expected, result);
+        Assert.Null(result);
+        MockGate.Verify(x => x.Exit(), Times.Never);
+        await ResponseFeature.CompleteAsync(CancellationToken.None);
         MockGate.Verify(x => x.Exit(), Times.Once);
         Assert.Empty(Collector.GetMeasurementSnapshot());
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenTheEndpointThrows_StillExits()
-    {
-        SetupFeature();
-        SetupTenant();
-        SetupCapacityPercent(60);
-        MockGate.Setup(x => x.TryEnter(60)).Returns(true).Verifiable();
-        MockGate.Setup(x => x.Exit()).Verifiable();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await InvokeAsync(_ => throw new InvalidOperationException(), CancellationToken.None)
-        );
-
-        MockGate.Verify(x => x.Exit(), Times.Once);
-    }
-
-    [Fact]
-    public async Task InvokeAsync_WhenShed_AnswersServiceUnavailableWithoutRunningTheEndpoint()
+    public async Task InvokeAsync_WhenShed_AnswersServiceUnavailableWithoutHoldingAPlace()
     {
         SetupFeature();
         SetupTenant();
@@ -243,19 +192,11 @@ public sealed class AdmissionEndpointFilterTests : BaseTests, IAsyncLifetime
             .Returns(mockError.Object)
             .Verifiable();
         MockContext.Setup(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
-        var endpointRan = false;
 
-        var result = await InvokeAsync(
-            _ =>
-            {
-                endpointRan = true;
-                return ValueTask.FromResult<object?>(null);
-            },
-            CancellationToken.None
-        );
+        var result = await InvokeAsync(CancellationToken.None);
+        await ResponseFeature.CompleteAsync(CancellationToken.None);
 
-        Assert.False(endpointRan);
-        Assert.IsAssignableFrom<IResult>(result);
+        Assert.NotNull(result);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, mockError.Object.StatusCode);
         MockGate.Verify(x => x.Exit(), Times.Never);
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());

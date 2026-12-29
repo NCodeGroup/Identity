@@ -6,21 +6,16 @@ using Moq;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Authentication.Usage;
 using NCode.Identity.OpenId.Contexts;
-using NCode.Identity.OpenId.Errors;
-using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Teams;
 using NCode.Identity.OpenId.Tenants;
-using NCode.Identity.RateLimiting;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.RateLimiting;
 
-public sealed class RateLimitEndpointFilterTests : BaseTests
+public sealed class TenantUsageEndpointFilterTests : BaseTests
 {
     private const string TenantId = "tenant-1";
     private const string TeamPath = "/team-1/";
-
-    private Mock<ITenantRateLimiter> MockRateLimiter { get; }
 
     private Mock<ITenantUsageRecorder> MockUsageRecorder { get; }
 
@@ -28,14 +23,13 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
 
     private DefaultHttpContext HttpContext { get; } = new();
 
-    private RateLimitEndpointFilter Filter { get; }
+    private TenantUsageEndpointFilter Filter { get; }
 
-    public RateLimitEndpointFilterTests()
+    public TenantUsageEndpointFilterTests()
     {
-        MockRateLimiter = CreateStrictMock<ITenantRateLimiter>();
         MockUsageRecorder = CreateStrictMock<ITenantUsageRecorder>();
         MockContext = CreateStrictMock<OpenIdContext>();
-        Filter = new RateLimitEndpointFilter(MockRateLimiter.Object, MockUsageRecorder.Object);
+        Filter = new TenantUsageEndpointFilter(MockUsageRecorder.Object);
     }
 
     #region Scaffolding
@@ -57,23 +51,6 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
         MockContext.Setup(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
     }
 
-    // The request stage adds the usage meters of the descriptors it judges to the request's rate-limit state.
-    private void SetupRequestStage(RateLimitDecision decision, params string[] usageMeters) =>
-        MockRateLimiter
-            .Setup(x =>
-                x.AcquireAsync(
-                    RateLimitStages.Request,
-                    MockContext.Object,
-                    null,
-                    HttpContext.RequestAborted
-                )
-            )
-            .Callback(() =>
-                RateLimitRequestState.Get(HttpContext).UsageMeters.AddRange(usageMeters)
-            )
-            .ReturnsAsync(decision)
-            .Verifiable();
-
     private ValueTask<object?> InvokeAsync(
         EndpointFilterDelegate next,
         CancellationToken cancellationToken
@@ -88,51 +65,20 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
     #region InvokeAsync Tests
 
     [Fact]
-    public async Task InvokeAsync_WithoutAnOpenIdContext_RunsTheEndpointWithoutJudging()
+    public async Task InvokeAsync_WithoutAnOpenIdContext_RunsTheEndpointWithoutRecording()
     {
         var expected = new object();
-        var endpointRan = false;
 
         var result = await InvokeAsync(
             _ =>
             {
-                endpointRan = true;
+                RateLimitRequestState.Get(HttpContext).UsageMeters.Add(TenantUsageMeters.Requests);
                 return ValueTask.FromResult<object?>(expected);
             },
             CancellationToken.None
         );
 
-        Assert.True(endpointRan);
         Assert.Same(expected, result);
-    }
-
-    [Fact]
-    public async Task InvokeAsync_WhenTheRequestStageRefuses_AnswersWithoutRunningTheEndpoint()
-    {
-        SetupFeature();
-        SetupRequestStage(new RateLimitDecision(TimeSpan.FromSeconds(1.5)));
-        var mockError = CreateLooseMock<IOpenIdError>();
-        mockError.SetupAllProperties();
-        var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
-        mockErrorFactory
-            .Setup(x => x.Create(OpenIdProtocol.ErrorCodes.TemporarilyUnavailable))
-            .Returns(mockError.Object)
-            .Verifiable();
-        MockContext.Setup(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
-        var endpointRan = false;
-
-        var result = await InvokeAsync(
-            _ =>
-            {
-                endpointRan = true;
-                return ValueTask.FromResult<object?>(null);
-            },
-            CancellationToken.None
-        );
-
-        Assert.False(endpointRan);
-        Assert.IsAssignableFrom<IResult>(result);
-        Assert.Equal(StatusCodes.Status429TooManyRequests, mockError.Object.StatusCode);
     }
 
     [Fact]
@@ -140,7 +86,8 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
     {
         SetupFeature();
         SetupTenant();
-        SetupRequestStage(RateLimitDecision.Admitted, TenantUsageMeters.Requests);
+        // The gate's request stage added its meter before the endpoint ran.
+        RateLimitRequestState.Get(HttpContext).UsageMeters.Add(TenantUsageMeters.Requests);
         MockUsageRecorder
             .Setup(x => x.Record(TeamPath, TenantId, TenantUsageMeters.Requests))
             .Verifiable();
@@ -152,6 +99,11 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
         var result = await InvokeAsync(
             _ =>
             {
+                // The usage is recorded only once the endpoint has run.
+                MockUsageRecorder.Verify(
+                    x => x.Record(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+                    Times.Never
+                );
                 // A stage inside the endpoint adds its meters to the same request state.
                 RateLimitRequestState
                     .Get(HttpContext)
@@ -165,10 +117,11 @@ public sealed class RateLimitEndpointFilterTests : BaseTests
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenALaterStageRefuses_RecordsNoUsage()
+    public async Task InvokeAsync_WhenAStageInsideTheEndpointRefuses_RecordsNoUsage()
     {
-        SetupFeature();
-        SetupRequestStage(RateLimitDecision.Admitted, TenantUsageMeters.Requests);
+        // The filter never reads the context of a refused request.
+        HttpContext.Features.Set(CreateStrictMock<IOpenIdContextFeature>().Object);
+        RateLimitRequestState.Get(HttpContext).UsageMeters.Add(TenantUsageMeters.Requests);
         var expected = new object();
 
         var result = await InvokeAsync(

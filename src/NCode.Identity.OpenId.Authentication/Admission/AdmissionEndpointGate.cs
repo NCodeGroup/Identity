@@ -3,6 +3,7 @@
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Endpoints;
 using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Contexts;
@@ -12,43 +13,53 @@ using NCode.Identity.OpenId.Settings;
 namespace NCode.Identity.OpenId.Authentication.Admission;
 
 /// <summary>
-/// An endpoint filter, installed once on the OpenID endpoint group inside the environment filter and outside the
-/// rate-limit filter, that sheds a metered request with <c>503 Service Unavailable</c> when this replica's in-flight
-/// requests fill the share of its capacity the request's tenant may fill, before any rate limit counts it. A shed
-/// request is neither handled, audited nor recorded as usage.
+/// The <see cref="IEndpointGate"/>, on the OpenID endpoint group after the environment gate and before the rate-limit
+/// gate, that sheds a metered request with <c>503 Service Unavailable</c> when this replica's in-flight requests fill
+/// the share of its capacity the request's tenant may fill, before any rate limit counts it. A shed request is neither
+/// handled, audited nor recorded as usage. An admitted request holds its place until its response completes.
 /// </summary>
+/// <param name="admissionGate">The replica's request admission gate.</param>
+/// <param name="optionsAccessor">The accessor of the <see cref="AdmissionOptions"/>.</param>
+/// <param name="metrics">The metrics a shed request is counted in.</param>
 // See ADR-1523.
-internal sealed class AdmissionEndpointFilter(
+internal sealed class AdmissionEndpointGate(
     IRequestAdmissionGate admissionGate,
     IOptions<AdmissionOptions> optionsAccessor,
     AuthenticationMetrics metrics
-) : IEndpointFilter
+) : IEndpointGate
 {
+    /// <summary>
+    /// Gets the replica's request admission gate.
+    /// </summary>
     private IRequestAdmissionGate AdmissionGate { get; } = admissionGate;
 
+    /// <summary>
+    /// Gets the accessor of the <see cref="AdmissionOptions"/>.
+    /// </summary>
     private IOptions<AdmissionOptions> OptionsAccessor { get; } = optionsAccessor;
 
+    /// <summary>
+    /// Gets the metrics a shed request is counted in.
+    /// </summary>
     private AuthenticationMetrics Metrics { get; } = metrics;
 
     /// <inheritdoc />
-    public async ValueTask<object?> InvokeAsync(
-        EndpointFilterInvocationContext context,
-        EndpointFilterDelegate next
+    public ValueTask<IResult?> InvokeAsync(
+        HttpContext httpContext,
+        CancellationToken cancellationToken
     )
     {
-        var httpContext = context.HttpContext;
-
-        // The environment filter publishes the context; without it the request never entered the OpenID pipeline.
+        // The environment gate publishes the context; without it the request never entered the OpenID pipeline.
         var feature = httpContext.Features.Get<IOpenIdContextFeature>();
         if (feature is null)
-            return await next(context);
+            return ValueTask.FromResult<IResult?>(null);
 
         // Discovery and JWKS are unmetered: they are never counted and never shed.
         var isMetered =
             httpContext.GetEndpoint()?.Metadata.GetMetadata<IOpenIdEndpointMeteredMetadata>()
             is not { IsMetered: false };
         if (!isMetered)
-            return await next(context);
+            return ValueTask.FromResult<IResult?>(null);
 
         var openIdContext = feature.OpenIdContext;
         var settings = openIdContext.Tenant.SettingsProvider.Collection;
@@ -63,18 +74,15 @@ internal sealed class AdmissionEndpointFilter(
         {
             var environmentType = settings.GetValue(OpenIdSettingKeys.EnvironmentType);
             Metrics.RequestShed(environmentType);
-            return AdmissionErrors
+            var result = AdmissionErrors
                 .Shed(openIdContext, OptionsAccessor.Value.RetryAfter)
                 .AsHttpResult();
+            return ValueTask.FromResult<IResult?>(result);
         }
 
-        try
-        {
-            return await next(context);
-        }
-        finally
-        {
-            AdmissionGate.Exit();
-        }
+        // The place is released once the response completes, after the endpoint and its result have run.
+        var lease = new AdmissionLease(AdmissionGate);
+        httpContext.Response.RegisterForDispose(lease);
+        return ValueTask.FromResult<IResult?>(null);
     }
 }

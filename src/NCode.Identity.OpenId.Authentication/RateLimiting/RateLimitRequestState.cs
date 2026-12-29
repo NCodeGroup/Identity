@@ -7,9 +7,9 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
 /// Holds what the tenant's rate-limit scope records on one request: whether a stage refused it, and the usage meters of
-/// every stage that admitted it. <see cref="RateLimitEndpointFilter"/> reads it once the endpoint has run, and records
-/// the meters unless a stage refused the request. The state lives in <see cref="HttpContext.Items"/>, so it ends with
-/// the request.
+/// every stage that admitted it. <see cref="TenantUsageEndpointFilter"/> reads it once the endpoint has run, and
+/// records the meters unless a stage refused the request. The state lives in <see cref="HttpContext.Items"/>, so it
+/// ends with the request.
 /// </summary>
 // See ADR-1246.
 internal sealed class RateLimitRequestState

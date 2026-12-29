@@ -1,14 +1,18 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using System.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
+using NCode.Identity.OpenId.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Bff;
@@ -17,7 +21,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 /// Proves the <c>bff</c> rate-limit surface through a backend-for-frontend (BFF) host wired to the NCode OpenID
 /// provider: its login route is refused per remote address, its forwarded remote API per signed-in user, each with
 /// <c>429</c>, <c>Retry-After</c> and <c>Cache-Control: no-store</c>, a refused page navigation is answered with a page
-/// under the BFF's security headers, and a request without a remote address is not counted by the address limit.
+/// under the BFF's security headers, and a request without a remote address is not counted by the address limit. Its
+/// back-channel logout route is counted by the <c>bff-backchannel-logout</c> surface's own limit, so a logout
+/// notification from an address over the address limit still ends the session.
 /// </summary>
 public sealed class BffRateLimitTests
 {
@@ -27,6 +33,8 @@ public sealed class BffRateLimitTests
     private const string Password = "bff-rate-limit-password";
     private const string RemoteAddress = "203.0.113.7";
     private const string OtherRemoteAddress = "203.0.113.8";
+    private const string EndSessionPath = "/oauth2/end_session";
+    private const string BackChannelLogoutPath = "/bff/backchannel-logout";
 
     // No server listens on the discard port, so a forwarded request is answered 502 and never reaches a remote API.
     private const string UnreachableDestination = "https://127.0.0.1:9/";
@@ -35,6 +43,17 @@ public sealed class BffRateLimitTests
 
     private static (string Name, string Value) Antiforgery { get; } =
         (BffDefaults.AntiforgeryHeaderName, BffDefaults.AntiforgeryHeaderValue);
+
+    private static IReadOnlyDictionary<string, object> NoSettings { get; } =
+        new Dictionary<string, object>();
+
+    private static IReadOnlyDictionary<string, object> BackChannelLogoutSettings { get; } =
+        new Dictionary<string, object>
+        {
+            [OpenIdSettingNames.BackChannelLogoutUri] =
+                $"https://bff.example{BackChannelLogoutPath}",
+            [OpenIdSettingNames.BackChannelLogoutSessionRequired] = true,
+        };
 
     /// <summary>
     /// Starts a BFF host whose limits are set in <c>RateLimiting:Limits</c>, which reads each request's remote address
@@ -110,9 +129,23 @@ public sealed class BffRateLimitTests
         Assert.Equal((long)retryAfter.Value.TotalSeconds, retryAfterSeconds);
     }
 
-    private static async ValueTask SignInAsync(
+    private static HttpClient CreateBrowser(HostApplicationFactory factory) =>
+        factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+
+    /// <summary>
+    /// Signs the user in at the provider and through the BFF host, with the client's settings, and returns the
+    /// provider's session.
+    /// </summary>
+    private static async ValueTask<string> SignInAsync(
         HostApplicationFactory factory,
         BffTestHost host,
+        IReadOnlyDictionary<string, object> clientSettings,
         CancellationToken cancellationToken
     )
     {
@@ -121,18 +154,12 @@ public sealed class BffRateLimitTests
             BffTestHost.ClientId,
             BffTestHost.ClientSecret,
             OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,
-            new Dictionary<string, object>(),
+            clientSettings,
             [BffTestHost.CallbackUri],
             cancellationToken
         );
 
-        using var browser = factory.CreateClient(
-            new WebApplicationFactoryClientOptions
-            {
-                AllowAutoRedirect = false,
-                HandleCookies = false,
-            }
-        );
+        using var browser = CreateBrowser(factory);
         var providerSession = await InteractiveLogin.SignInAsync(
             browser,
             UserName,
@@ -162,6 +189,58 @@ public sealed class BffRateLimitTests
             cancellationToken
         );
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        return providerSession;
+    }
+
+    /// <summary>
+    /// Ends the user's session at the provider and returns the logout token the provider delivers to the BFF, which it
+    /// sends on a background worker after the end-session response.
+    /// </summary>
+    private static async ValueTask<string> EndProviderSessionAsync(
+        HostApplicationFactory factory,
+        string providerSession,
+        ConcurrentQueue<RecordedHttpExchange> deliveries,
+        CancellationToken cancellationToken
+    )
+    {
+        using var browser = CreateBrowser(factory);
+        using var endSession = await InteractiveLogin.ConfirmEndSessionAsync(
+            browser,
+            EndSessionPath,
+            providerSession,
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, endSession.StatusCode);
+
+        var stopwatch = Stopwatch.StartNew();
+        while (deliveries.IsEmpty && stopwatch.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+        }
+
+        var delivery = Assert.Single(deliveries);
+        var form = HttpUtility.ParseQueryString(delivery.Body ?? string.Empty);
+        var logoutToken = form[OpenIdProtocol.Parameters.LogoutToken];
+        Assert.False(string.IsNullOrEmpty(logoutToken));
+        return logoutToken;
+    }
+
+    private static async ValueTask<HttpResponseMessage> PostBackChannelLogoutAsync(
+        BffTestHost host,
+        string logoutToken,
+        CancellationToken cancellationToken
+    )
+    {
+        using var form = new FormUrlEncodedContent(
+            new Dictionary<string, string> { [OpenIdProtocol.Parameters.LogoutToken] = logoutToken }
+        );
+        return await host.SendAsync(
+            HttpMethod.Post,
+            BackChannelLogoutPath,
+            form,
+            [(TestRemoteAddressStartupFilter.HeaderName, RemoteAddress)],
+            cancellationToken
+        );
     }
 
     #endregion
@@ -280,7 +359,7 @@ public sealed class BffRateLimitTests
         await using var factory = new HostApplicationFactory();
         var limits = new Dictionary<string, string?> { [BffRateLimits.User] = "1" };
         await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
-        await SignInAsync(factory, host, CancellationToken.None);
+        await SignInAsync(factory, host, NoSettings, CancellationToken.None);
         using var forwarded = await host.SendAsync(
             HttpMethod.Get,
             BffTestHost.RemoteApiPath,
@@ -293,6 +372,74 @@ public sealed class BffRateLimitTests
             HttpMethod.Get,
             BffTestHost.RemoteApiPath,
             [Antiforgery],
+            CancellationToken.None
+        );
+
+        await AssertTooManyRequestsProblemAsync(refused, CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Back-Channel Logout Tests
+
+    [Fact]
+    public async Task BackChannelLogout_WhenItsAddressIsOverTheAddressLimit_EndsTheSession()
+    {
+        var deliveries = new ConcurrentQueue<RecordedHttpExchange>();
+        await using var factory = new HostApplicationFactory
+        {
+            BackChannelLogoutExchanges = deliveries,
+        };
+        var limits = new Dictionary<string, string?> { [BffRateLimits.Address] = "1" };
+        await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
+        var providerSession = await SignInAsync(
+            factory,
+            host,
+            BackChannelLogoutSettings,
+            CancellationToken.None
+        );
+        using var first = await GetLoginAsync(host, RemoteAddress, null, CancellationToken.None);
+        using var refused = await GetLoginAsync(host, RemoteAddress, null, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        var logoutToken = await EndProviderSessionAsync(
+            factory,
+            providerSession,
+            deliveries,
+            CancellationToken.None
+        );
+
+        using var backChannel = await PostBackChannelLogoutAsync(
+            host,
+            logoutToken,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.OK, backChannel.StatusCode);
+        using var user = await host.SendAsync(
+            HttpMethod.Get,
+            $"{BffDefaults.EndpointPrefix}/user",
+            [Antiforgery],
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.Unauthorized, user.StatusCode);
+    }
+
+    [Fact]
+    public async Task BackChannelLogout_WhenAnAddressIsOverTheBackChannelLogoutLimit_IsRefusedWithRetryAfterAndNoStore()
+    {
+        await using var factory = new HostApplicationFactory();
+        var limits = new Dictionary<string, string?> { [BffRateLimits.BackChannelLogout] = "1" };
+        await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
+        using var rejected = await PostBackChannelLogoutAsync(
+            host,
+            "not-a-logout-token",
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        using var refused = await PostBackChannelLogoutAsync(
+            host,
+            "not-a-logout-token",
             CancellationToken.None
         );
 

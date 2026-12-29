@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Builder;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.Bff.Blazor;
 
@@ -20,8 +21,10 @@ public static class BffRazorComponentsEndpointConventionBuilderExtensions
         /// </summary>
         /// <remarks>
         /// Component pages are BFF pages (an <c>[AllowAnonymous]</c> component opts out of authorization), the
-        /// interactive server hub is a BFF hub, and Blazor's own framework endpoints stay outside the BFF. The host
-        /// refuses to start when <c>AddBffBlazorLibrary()</c> is missing.
+        /// interactive server hub is a BFF hub, and Blazor's own framework endpoints stay outside the BFF. Every Razor
+        /// Components endpoint is limited by the <see cref="BffRateLimits.Surface"/> rate-limit surface, so the hub's
+        /// negotiate request and each of its connect requests count as requests. The host refuses to start when
+        /// <c>AddBffBlazorLibrary()</c> is missing.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public RazorComponentsEndpointConventionBuilder AsBffComponents()
@@ -29,7 +32,7 @@ public static class BffRazorComponentsEndpointConventionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             builder.Add(BffComponentsConvention.Apply);
-            return builder;
+            return builder.WithRateLimiting(BffRateLimits.Surface);
         }
     }
 }

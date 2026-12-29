@@ -22,7 +22,7 @@ wrapper and the verifier schemes, and each key management service adapter regist
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [Encryption at rest](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/encryption-at-rest.md)
+- [Secrets and the key hierarchy](https://identity.ncode.io/concepts/secrets-and-keys/)
 - [ADR-1235](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md):
   stored secrets and grant payloads are protected by a key hierarchy under an external root key.
 - [ADR-1539](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md):

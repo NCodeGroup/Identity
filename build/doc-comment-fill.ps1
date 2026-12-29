@@ -12,13 +12,14 @@
     Prettier format code at 100 columns and never rewrap a comment or a Markdown paragraph, so this check decides what
     a formatter leaves open (ADR-1515).
 
-    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, *.ts and *.tsx files under frontend/, and
-    every *.md file but frontend/AGENTS.md, which turbo writes, and those the project template owns, which keep the
-    template's layout: the files under .claude/agents/, .claude/commands/, .claude/command-parts/, .github/agents/,
-    .github/prompts/, .github/skills/, .template/ and docs/decisions/project-template/, CLAUDE.md,
-    changelog.d/README.md, docs/best-practices-criteria.md, .claude/rules/csharp.md, .claude/rules/csharp-tests.md and
-    the csharp, csharp-tests and project-template instruction files. It skips a path with a bin, obj, Migrations,
-    node_modules, dist, storybook-static, coverage, test-results or vendor folder.
+    The check covers *.cs files under src/, hosts/, analyzers/ and tests/, *.ts and *.tsx files under frontend/, the
+    documentation site's pages, the *.mdx files under docs/site/, and every *.md file but frontend/AGENTS.md, which
+    turbo writes, and those the project template owns, which keep the template's layout: the files under
+    .claude/agents/, .claude/commands/, .claude/command-parts/, .github/agents/, .github/prompts/, .github/skills/,
+    .template/ and docs/decisions/project-template/, CLAUDE.md, changelog.d/README.md, docs/best-practices-criteria.md,
+    .claude/rules/csharp.md, .claude/rules/csharp-tests.md and the csharp, csharp-tests and project-template instruction
+    files. It skips a path with a bin, obj, Migrations, node_modules, dist, storybook-static, coverage, test-results or
+    vendor folder.
 
     A doc-comment paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds
     only an opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>,
@@ -37,7 +38,8 @@
     thematic break, every line of a fenced code block or an HTML comment, an indented code block that follows a blank
     line and, in a decision record docs/decisions/NNNN-*.md, a metadata line of its header above its first second-level
     heading, such as - **Status:** Accepted, which build/adr-index.ps1 reads whole, end it, a list item starts a new
-    one, and a line that ends with a hard break (two spaces or a backslash) is its last.
+    one, and a line that ends with a hard break (two spaces or a backslash) is its last. A site page is read as a
+    Markdown file, and its import and export lines, which MDX reads as JavaScript, end a paragraph too.
 
     The check judges the paragraphs a change touches: a paragraph is touched when any of its lines differs between the
     working tree and the merge base of HEAD and -Base, when a deletion removed lines right before or after one of its
@@ -113,6 +115,11 @@ $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
 $scopePattern = '^(?:(?:src|hosts|analyzers|tests)/.+\.cs|frontend/.+\.tsx?)$'
 $unjudgedMarkdown = '^(?:\.claude/(?:agents|commands|command-parts)/|\.github/(?:agents|prompts|skills)/|\.template/|docs/decisions/project-template/|CLAUDE\.md$|changelog\.d/README\.md$|\.claude/rules/csharp(?:-tests)?\.md$|\.github/instructions/(?:csharp|csharp-tests|project-template)\.instructions\.md$|docs/best-practices-criteria\.md$|frontend/AGENTS\.md$)'
 
+# A page of the documentation site, which is read as a Markdown file.
+$sitePage = '^docs/site/.+\.mdx\z'
+# A line of a site page that MDX reads as JavaScript: an import or an export.
+$mdxEsm = '^(?:import|export) '
+
 $hunkHeader = [regex]::new('^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
 $csDocLine = [regex]::new('^\s*/// ?(.*)$')
 $tokens = @{
@@ -161,6 +168,9 @@ function Get-FileKind([string]$RelativePath) {
         if ($skippedSegments.Contains($segment)) {
             return $null
         }
+    }
+    if ($RelativePath -cmatch $sitePage) {
+        return 'md'
     }
     if ($RelativePath.EndsWith('.md', [StringComparison]::Ordinal)) {
         if ($RelativePath -cmatch $unjudgedMarkdown) {
@@ -348,9 +358,9 @@ function Get-SlashCommentLines([string[]]$Lines, [bool]$IsCSharp) {
 
 # The prose lines of a Markdown file: each line of a paragraph, a list item or a blockquote. A blank line, a heading, a
 # table row, an HTML line, a link reference definition, a callout's marker, a thematic break, a fenced or indented
-# code block, an HTML comment, the front matter and, when $DecisionRecord is set, a metadata line of the record's
-# header are none, so each ends a block.
-function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord) {
+# code block, an HTML comment, the front matter, a metadata line of the record's header when $DecisionRecord is set
+# and an import or export line of a site page when $IsSitePage is set are none, so each ends a block.
+function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord, [bool]$IsSitePage) {
     $records = [System.Collections.Generic.List[object]]::new()
     $block = 0
     $inBlock = $false
@@ -397,7 +407,7 @@ function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord) {
             $inHeader = $false
         }
         if ($content.Trim().Length -eq 0 -or $content.TrimEnd() -cmatch $mdKeep -or
-            ($inHeader -and $content -cmatch $mdRecordMetadata)) {
+            ($inHeader -and $content -cmatch $mdRecordMetadata) -or ($IsSitePage -and $line -cmatch $mdxEsm)) {
             continue
         }
         $item = $mdListItem.Match($content)
@@ -649,7 +659,9 @@ function Read-DocFile([string]$FullPath, [string]$RelativePath, [string]$FileKin
     $lines = [regex]::Split($text, '\r?\n')
     $sets = [System.Collections.Generic.List[object]]::new()
     if ($FileKind -ceq 'md') {
-        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines ($RelativePath -cmatch '^docs/decisions/[0-9]{4}-[^/]+\.md\z')) })
+        $decisionRecord = $RelativePath -cmatch '^docs/decisions/[0-9]{4}-[^/]+\.md\z'
+        $sitePageFile = $RelativePath -cmatch $sitePage
+        $sets.Add([pscustomobject]@{ Kind = 'md'; Records = @(Get-MarkdownLines $lines $decisionRecord $sitePageFile) })
     }
     elseif ($FileKind -ceq 'ts') {
         $sets.Add([pscustomobject]@{ Kind = 'ts'; Records = @(Get-TypeScriptDocLines $lines) })

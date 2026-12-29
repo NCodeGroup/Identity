@@ -4,13 +4,14 @@ Project documentation for the **NCode.Identity** library family.
 
 ## Capabilities
 
-[`capabilities/`](./capabilities/README.md) describes what the product does and promises, and why it's built that way:
-an overview for evaluators first, then the architecture, with links to the ADRs and code behind each capability. The
-pages are [Encryption at Rest](./capabilities/encryption-at-rest.md), [Key Rollover](./capabilities/key-rollover.md),
-[Remote Keys](./capabilities/remote-keys.md) and [Email Codes](./capabilities/email-codes.md).
-[Selective Disclosure (SD-JWT)](./capabilities/selective-disclosure.md) and
-[COSE and CWT](./capabilities/cose-and-cwt.md) point at the documentation of [NCode.Jose](https://jose.ncode.io/), which
-NCode.Identity builds on.
+The documentation site's [Capabilities](https://identity.ncode.io/concepts/capabilities/) page describes what the
+product does and promises, and why it's built that way: an overview for evaluators first, then the architecture, with
+links to the ADRs and code behind each capability. Its Concepts section holds the pages
+[Secrets and the key hierarchy](https://identity.ncode.io/concepts/secrets-and-keys/),
+[Key rollover](https://identity.ncode.io/concepts/key-rollover/),
+[Remote keys](https://identity.ncode.io/concepts/remote-keys/) and
+[Email codes](https://identity.ncode.io/concepts/email-codes/), and the overview points at the documentation of
+[NCode.Jose](https://jose.ncode.io/), which NCode.Identity builds on, for selective disclosure (SD-JWT), COSE and CWT.
 
 ## Architecture Decision Records (ADRs)
 
@@ -33,13 +34,14 @@ pull request and answering a claim, which the maintainers post word for word.
 
 ## Audit records
 
-[`audit-records.md`](./audit-records.md) documents the audit record: its JSON fields, the vocabularies of its values,
-the catalog of every audit event, and how the record reaches logs, traces and metrics.
+The documentation site's [Audit records](https://identity.ncode.io/reference/audit-records/) page documents the audit
+record: its JSON fields, the vocabularies of its values, the catalog of every audit event, and how the record reaches
+logs, traces and metrics.
 
 ## Metrics
 
-[`metrics.md`](./metrics.md) catalogs every meter, instrument, and attribute the family emits, and how a host collects
-them.
+The documentation site's [Metrics](https://identity.ncode.io/reference/metrics/) page catalogs every meter, instrument,
+and attribute the family emits, and how a host collects them.
 
 ## Hosting
 
@@ -59,9 +61,9 @@ policy.
 
 [`benchmarks/load/`](../benchmarks/load/README.md) holds the k6 load test that rates a cell's capacity.
 
-[`first-deployed-instance.md`](./first-deployed-instance.md) walks the first use of a deployed instance: the
-prerequisites, the install, the schema, the root administrator that setup creates, the management console, the grants
-and the removal of the setup Secrets.
+The documentation site's [first use of a deployed instance](https://identity.ncode.io/deploy/first-use/) walks the first
+use of a deployed instance: the prerequisites, the install, the schema, the root administrator that setup creates, the
+management console, the grants and the removal of the setup Secrets.
 
 ## Designs
 

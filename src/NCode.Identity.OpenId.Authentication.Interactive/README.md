@@ -46,6 +46,6 @@ problem document whose `retryAfterSeconds` member repeats `Retry-After`.
   the interactive surface renders in the locale the request prefers.
 - [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
   rate limits are registered descriptors counted in shared coordination counters.
-- [Email codes](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/email-codes.md)
+- [Email codes](https://identity.ncode.io/concepts/email-codes/)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

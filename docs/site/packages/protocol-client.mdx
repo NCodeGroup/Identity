@@ -1,0 +1,45 @@
+---
+title: OpenID protocol client
+description: The packages of the OAuth 2.0 and OpenID Connect protocol client for server-side callers.
+sidebar:
+  label: Protocol client
+  order: 8
+---
+
+The protocol client is an OAuth 2.0 and OpenID Connect client for server-side callers, built on NCode Identity's JOSE
+stack. It resolves provider metadata and key sets, authenticates the client including with mutual TLS, sends
+authorization requests with PAR, token and token revocation requests, binds tokens with DPoP, and validates ID tokens,
+logout tokens and another issuer's access tokens. The backend for frontend and the global directory's remote adapter
+build on it.
+
+## Packages
+
+- [`NCode.Identity.OpenId.Client`](https://www.nuget.org/packages/NCode.Identity.OpenId.Client): the protocol client.
+  Every HTTP call is bounded by a total and a per-attempt timeout, with bounded retries of safe requests.
+- [`NCode.Identity.OpenId.Client.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Client.Abstractions):
+  the contracts of the client, the provider metadata and key set resolvers, the client registration and authenticator,
+  the authorization request, token and token revocation clients with their requests (authorization code, client
+  credentials, refresh token, token exchange), the DPoP proof factory, the ID-token, logout-token and issuer
+  access-token validators, the key ring provider and the `OpenIdClientLibrary` marker.
+
+## Which package a host references
+
+A host references `NCode.Identity.OpenId.Client` and calls `builder.AddOpenIdClientLibrary()`, which extends the
+`IServiceBuilder<JwtLibrary>` that `AddJwtLibrary()` returns and returns `IServiceBuilder<OpenIdClientLibrary>`. On that
+builder, `AddOpenIdClientKeyRings(configuration)` loads the named key rings of the top-level `KeyRings` section, from
+PEM files and from keys a key management service holds, when the host starts, and `AddClientAuthenticator(…)` registers
+a client authentication method.
+
+Logout-token validation records each handled token in a record of NCode.Coordination's `IRecordService`, so the host
+composes coordination and names its cluster, as `AddIdentityCoordination` does.
+
+`NCode.Identity.OpenId.Client.Abstractions` holds contracts only and registers nothing; a host references it alone to
+code against the client without its implementation.
+
+## Read more
+
+- [Backend for frontend](/guides/backend-for-frontend/): the confidential client built on this library.
+- [ADR-1285](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md):
+  the protocol client is a framework-free library over the family's JOSE stack and named key rings.
+- [ADR-1286](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1286-the-protocol-client-binds-tokens-with-dpop-whenever-the-provider-supports-it.md):
+  the protocol client binds tokens with DPoP whenever the provider supports it.

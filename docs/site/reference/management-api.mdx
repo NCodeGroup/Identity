@@ -1,0 +1,70 @@
+---
+title: 'Management API'
+description: 'The management API''s published OpenAPI document and the resources it manages.'
+sidebar:
+  label: 'Management API'
+  order: 2
+---
+
+The management API creates and administers everything a deployment holds: clients, tenants, teams, connections,
+accounts, grants and keys. Its OpenAPI document describes every operation, schema and example, and this site holds no
+copy of them. This page says where to get the document and lists the resources the API manages, one per tag, with the
+guide that uses each.
+
+## The OpenAPI document
+
+Each release publishes the host's OpenAPI document to `ghcr.io/ncodegroup/openapi/ncode-identity-host` under the
+release's version
+([ADR-1505](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)).
+Its package page is
+[ncode-identity-host on GitHub](https://github.com/NCodeGroup/Identity/pkgs/container/openapi%2Fncode-identity-host).
+The command below fetches a release's document as `v1.json` without signing in; replace `<version>` with the release's
+version.
+
+```shell
+oras pull ghcr.io/ncodegroup/openapi/ncode-identity-host:<version>
+```
+
+The document, not this page, is the one text of every operation, schema and example
+([ADR-1552](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1552-the-documentation-site-links-the-management-apis-published-openapi-document-and-lists-its-resources-on-a-page.md)).
+
+## A host's own reference
+
+A host serves its own copy of the document at `/openapi/v1.json` and a Scalar page at `/scalar/v1` only where its
+`ApiReference` section sets `DocumentEnabled` and `PageEnabled`. The reference host does so in Development
+([ADR-1481](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1481-the-composition-layer-serves-the-api-reference-only-where-a-host-enables-it-and-each-management-problem-says-when-it-occurs.md)).
+
+## Resources
+
+The management operations carry the fifteen tags below. Each item gives the tag, what it manages and the guide that uses
+it.
+
+- `Clients`: a tenant's clients with their settings, secrets and owners, and the machine clients of the platform and of
+  a team. See [Register clients](/guides/register-clients/).
+- `Grants`: the persisted OpenID grants, which can be listed, read and revoked, and the initial access tokens that
+  protect dynamic client registration. See [Call the management API](/guides/call-the-management-api/).
+- `AuditRecords`: the audit records, which can be listed. See
+  [Call the management API](/guides/call-the-management-api/).
+- `AuditStreams`: the streams that deliver audit records, with their signing secrets. See
+  [Call the management API](/guides/call-the-management-api/).
+- `Sessions`: the sign-in sessions, which can be listed and revoked. See [Sign users in](/guides/sign-in-users/).
+- `ClientGrants`: a client's authorizations to resource servers, with the scopes granted. See
+  [Register clients](/guides/register-clients/).
+- `ResourceServers`: the resource servers a tenant protects, with their scopes, settings and secrets. See
+  [Register clients](/guides/register-clients/).
+- `Connections`: the connections users sign in through, with their settings. See
+  [Sign users in](/guides/sign-in-users/).
+- `Platform`: the platform's own settings, encryption keys and management keys, and the cells and the directory's tenant
+  moves and retired identifiers. See [Call the management API](/guides/call-the-management-api/).
+- `Tenants`: tenants, with their settings, secrets, encryption keys, owners and admins, and the import, export,
+  promotion and transfer of a tenant. See [Run tenants](/guides/run-tenants/).
+- `Teams`: teams and their child teams, with their settings, owners, admins and root keys. See
+  [Run tenants](/guides/run-tenants/).
+- `LocalAccounts`: the local accounts of a connection and of the platform, with their claims, metadata and password. See
+  [Sign users in](/guides/sign-in-users/).
+- `Principals`: the principals, which can be read, blocked and unblocked. See
+  [Call the management API](/guides/call-the-management-api/).
+- `Capabilities`: the server's capabilities, such as the secret types it supports. See
+  [Call the management API](/guides/call-the-management-api/).
+- `Caller`: the caller's own identity, tenants and teams. See
+  [Call the management API](/guides/call-the-management-api/).

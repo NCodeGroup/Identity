@@ -1,0 +1,90 @@
+---
+title: 'Hardening'
+description: 'What the images and hosts do by default for transport security and headers, and what an operator turns on.'
+sidebar:
+  label: 'Hardening'
+  order: 5
+---
+
+This page tells an operator what a deployment already enforces, so nothing is left to configure for it, and what stays
+off until the operator turns it on. Read it after [the images](/deploy/images/), [the charts](/deploy/charts/) and
+[the first use of a deployed instance](/deploy/first-use/) have put an instance in front of its users.
+
+## On by default
+
+*The images.* The host, console and directory images are chiseled and distroless, with no shell or package manager. They
+run as a non-root user, serve HTTPS only on port 8443, and write one-line JSON logs
+([ADR-1248](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
+An image carries only its host's `appsettings.json`, never the local-development overlays.
+
+*Transport security.* Each host refuses to start unless every endpoint Kestrel bound is HTTPS and the certificate it
+serves is usable. There is no setting that turns the check off, and a proxy that terminates TLS and speaks plain HTTP to
+the pod is not a deployment shape. The one exception is a host that sets `LocalDevelopment:Enabled`
+([ADR-1504](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md)).
+After Kestrel has bound, the host checks that:
+
+- the server is Kestrel;
+- at least one endpoint is bound and every endpoint is `https` on a TCP port;
+- a loopback TLS handshake completes for each HTTPS endpoint;
+- the certificate it serves is inside its validity period, has an RSA key of at least 2048 bits or an ECDSA key of at
+  least 256 bits, is signed with RSA or ECDSA using SHA-256, SHA-384 or SHA-512, and does not carry the ASP.NET Core
+  development certificate's extension.
+
+A self-signed certificate passes, because trusting the pod's certificate is the proxy's and the platform's job. A host
+that fails the check exits with one error that lists every failure, before a readiness probe passes.
+
+*Protocols and cipher suites.* The host accepts only TLS 1.2 and TLS 1.3
+([ADR-1499](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)).
+Where the platform lets a process choose cipher suites, on Linux and macOS, the handshake is restricted to six AEAD
+suites with forward secrecy: `TLS_AES_256_GCM_SHA384`, `TLS_AES_128_GCM_SHA256`,
+`TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384`, `TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256`,
+`TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384` and `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`. On Windows the host sets no policy,
+and the system's SChannel configuration applies.
+
+*No `Server` header.* Both reference hosts send no `Server` header in any environment, so a host reached directly or
+behind another proxy does not name itself
+([ADR-1511](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1511-the-hosts-send-no-server-header.md)).
+
+*Strict-Transport-Security.* Unless `LocalDevelopment:Enabled` is set, the host sends
+`Strict-Transport-Security: max-age=31536000; includeSubDomains` on every response to a request that reached it over
+HTTPS
+([ADR-1447](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
+The `StrictTransportSecurity` section changes the policy: `Enabled`, `MaxAge`, `IncludeSubDomains` and `Preload`. The
+host refuses to start with `Preload` set without `IncludeSubDomains` or with a `MaxAge` below 365 days. When the ingress
+controller sends the header itself, set `StrictTransportSecurity__Enabled=false` through the chart's `extraEnv`, so one
+component owns it.
+
+## What you turn on
+
+*Forwarded headers.* The host trusts no `X-Forwarded-*` header until `ForwardedHeaders` names the proxies that send
+them. Trusting the ingress controller is how the host learns the client's address and the original host
+([ADR-1447](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
+The host binds the `ForwardedHeaders` section strictly: `KnownProxies` takes IP addresses, `KnownNetworks` takes CIDR
+notation whose address is the network's first address, and `ForwardLimit` is at least 1. The chart sets them from
+`forwardedHeaders`; set `knownNetworks` to cover the ingress controller, such as the cluster's pod CIDR.
+
+```yaml file=charts/ncode-identity-host/values.yaml from="forwardedHeaders:" to="  forwardLimit: 1"
+```
+
+*The proxy's client certificate.* The ingress controller can hold a client certificate that the pods require on the
+proxy-to-pod hop
+([ADR-1506](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md)).
+The `ProxyClientCertificate` section of the hosts holds `Required` (off by default), `CertificateAuthorityPath` and
+`AllowedSubjects`. While `Required` is true, a middleware first in the pipeline answers `403` to every request whose
+connection certificate is missing or is not the proxy's, and lets only the liveness and readiness probes through without
+one. A certificate is the proxy's when it chains to the anchors in `CertificateAuthorityPath`, has the `client auth`
+extended key usage, is inside its validity period and has a subject in `AllowedSubjects`. A certificate verified as the
+proxy's is never read as an end client's. A direct-TLS deployment that serves end clients' certificates on the
+connection does not enable it. The chart sets the section from `backendTls.clientCertificate`, and issues the ingress
+controller's certificate and its Secret `<release>-ingress` from the release's issuer:
+
+```yaml file=charts/ncode-identity-host/values.yaml from="  clientCertificate:" to="    commonName: ncode-identity-ingress"
+```
+
+*The backend for frontend's headers.* A host that serves a backend for frontend adds `UseBffSecurityHeaders()`, which is
+opt-in
+([ADR-1382](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
+It writes, on every response, the selected frontend's `SecurityHeaders`, or the strict defaults for a request that
+selects no frontend: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and
+`Cross-Origin-Opener-Policy`. A header that an endpoint or a static-file handler sets keeps its own value. The host
+refuses to start with a blank value or a character outside printable ASCII.

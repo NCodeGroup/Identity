@@ -174,10 +174,7 @@ describe('DonePage', () => {
     const link = screen.getByRole('link', {
       name: 'Read the guide to the first use of a deployed instance',
     });
-    expect(link).toHaveAttribute(
-      'href',
-      'https://github.com/NCodeGroup/Identity/blob/main/docs/first-deployed-instance.md',
-    );
+    expect(link).toHaveAttribute('href', 'https://identity.ncode.io/deploy/first-use/');
     expect(link).toHaveAttribute('href', FIRST_INSTANCE_DOCS_URL);
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });

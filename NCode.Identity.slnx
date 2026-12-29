@@ -148,6 +148,7 @@
         <Project Path="tests/NCode.Identity.Secrets.GoogleCloudKms.Tests/NCode.Identity.Secrets.GoogleCloudKms.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Server.Tests/NCode.Identity.Server.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Settings.Tests/NCode.Identity.Settings.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.Site.Tests/NCode.Identity.Site.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Json.Tests/NCode.Identity.Json.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Setup.Tests/NCode.Identity.OpenId.Setup.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Persistence.Abstractions.Tests/NCode.Identity.Persistence.Abstractions.Tests.csproj" />

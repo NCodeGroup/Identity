@@ -431,16 +431,16 @@ nothing, so the root administrator is not created either. Setup imports each JWK
   management tenant for its cell console, with the metadata that [Management console](#management-console) lists, except
   `jwks_uri`. Set `setup.managementConsole.baseUrl` to the origin of `managementConsole.host` and
   `setup.managementConsole.jwks` to the public JWK Set of the console's `mgmt-client.pem`
-  ([how to derive it](../../docs/first-deployed-instance.md#the-management-consoles-client)).
+  ([how to derive it](https://identity.ncode.io/deploy/first-use/#the-management-consoles-client)).
 - **The automation client** is a platform-owned `client_credentials` machine client that holds `GlobalAdmin` and
   authenticates with `private_key_jwt`, so a GitOps install manages the instance without the development bootstrap
   client. Setting `setup.automation.clientId` and `setup.automation.jwks` registers it. The platform's grant list must
   include `client_credentials`, or setup fails as a whole; set `platform.grantTypesEnabled` to `[client_credentials]`,
   which the chart passes to the host as the platform setting `grant_types_enabled` (the
-  [first-use guide](../../docs/first-deployed-instance.md#6-enable-grants) describes it).
+  [first-use guide](https://identity.ncode.io/deploy/first-use/#6-enable-grants) describes it).
 
 Delete both Secrets once the instance is initialized. The guide
-[The first use of a deployed instance](../../docs/first-deployed-instance.md) walks through the whole first use.
+[The first use of a deployed instance](https://identity.ncode.io/deploy/first-use/) walks through the whole first use.
 
 ## Recovery
 
@@ -928,7 +928,7 @@ sweep lists only its own location ([tenant move runbook](../../docs/tenant-move.
 whose value is empty (local keys) or an enabled provider with its location: `aws-kms`, `azure-key-vault` or
 `google-cloud-kms`, and which chooses the provider of every key the tenant provisions, signing and encryption alike. The
 management API creates a tenant's key in a provider with its location and binds a key that any enabled provider already
-holds. See [Remote keys](../../docs/capabilities/remote-keys.md).
+holds. See [Remote keys](https://identity.ncode.io/concepts/remote-keys/).
 
 ### A key the master key cannot decrypt
 

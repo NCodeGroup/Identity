@@ -212,6 +212,8 @@ PublishScripts/
 # TypeScript source — not NuGet restore output. Their node_modules/dist/.turbo/coverage output
 # is re-ignored by the toolchain rules later in this file. See docs/decisions/1064.
 !frontend/packages/**
+# ...and except the documentation site's Packages section (docs/site/packages/**), whose pages are source.
+!docs/site/packages/**
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/packages/repositories.config
 # NuGet v3's project.json files produces more ignoreable files

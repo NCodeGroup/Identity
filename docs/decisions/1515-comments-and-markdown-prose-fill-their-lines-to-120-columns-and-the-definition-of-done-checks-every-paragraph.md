@@ -46,8 +46,10 @@ checks every paragraph in scope.**
    line.** A heading, a table row, a fenced or indented code block, an HTML line or comment, a link reference
    definition, a callout's `[!NOTE]` line, a thematic break, the front matter, a hard break and a metadata line of a
    decision record's header, such as `- **Status:** Accepted`, which `build/adr-index.ps1` reads whole, keep their
-   lines. The files the project template owns keep the template's layout and are not checked, and neither is
-   `frontend/AGENTS.md`, which `turbo` writes, or a file in a `vendor` folder.
+   lines, and so do an `import` and an `export` line of a page of the documentation site, an `.mdx` file under
+   `docs/site/`, which the script reads as a Markdown file. The files the project template owns keep the template's
+   layout and are not checked, and neither is `frontend/AGENTS.md`, which `turbo` writes, or a file in a `vendor`
+   folder.
 4. **`build/doc-comment-fill.ps1` checks every paragraph in scope with `-All`, and the paragraphs a change adds or edits
    without it.** Without `-All` it measures from the merge base of `HEAD` and `-Base`. `-Fix` reflows the paragraphs it
    reports, except one whose reflow would start a line with a word that opens a block, such as a list marker, which it

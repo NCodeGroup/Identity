@@ -417,7 +417,8 @@ setup:
     jwks: ""
   # A platform-owned client_credentials machine client with the GlobalAdmin role, which the setup Job registers in the same
   # save as the root administrator (Setup__Automation__*), so a GitOps install manages the instance without the
-  # development bootstrap client. The platform must enable client_credentials (first-deployed-instance.md, section 6).
+  # development bootstrap client. The platform must enable client_credentials, as section 6 of
+  # https://identity.ncode.io/deploy/first-use/ describes.
   automation:
     # The automation client's client_id. Setting it registers the client; the Job then needs jwks too.
     clientId: ""

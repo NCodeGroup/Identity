@@ -54,8 +54,9 @@ replicas where nodes have room.
 
 ### Abuse or credential stuffing
 
-Run the queries of the audit records' incident runbook ([audit-records.md](audit-records.md#incident-runbook)). Set the
-tenant's or address rate limits, or disable the tenant.
+Run the queries of the audit records' incident runbook
+([Audit records](https://identity.ncode.io/reference/audit-records/#incident-runbook)). Set the tenant's or address rate
+limits, or disable the tenant.
 
 ### Stolen tokens
 
@@ -65,7 +66,7 @@ management API.
 ### A compromised signing key
 
 Roll the tenant's keys and retire the compromised one at once, which removes it from the JSON Web Key Set
-([key rollover](capabilities/key-rollover.md)). Revoke the grants issued under it.
+([key rollover](https://identity.ncode.io/concepts/key-rollover/)). Revoke the grants issued under it.
 
 ### The root key or KMS
 

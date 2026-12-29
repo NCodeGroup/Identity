@@ -1,0 +1,42 @@
+---
+title: Rate limiting
+description: The packages that limit the rate of requests to NCode Identity's endpoint groups across every replica.
+sidebar:
+  label: Rate limiting
+  order: 14
+---
+
+Rate limiting judges each request to an endpoint group against the limits that packages register for its surface and
+stage. The limiter counts in the shared NCode.Coordination counters, so a limit holds across every replica that shares
+the coordination store. A refused request is answered `429 Too Many Requests` with `Retry-After` and
+`Cache-Control: no-store`. When the counter store does not answer within 100 ms, the limiter admits the request
+uncounted and stops calling the store for 10 seconds.
+
+## Packages
+
+- [`NCode.Identity.RateLimiting`](https://www.nuget.org/packages/NCode.Identity.RateLimiting) holds the request rate
+  limiter, which judges each stage's registered rate-limit descriptors in batches of atomic increments to the shared
+  counters and fails open behind a bounded wait and a breaker, and the rate-limit gate that limits every root endpoint
+  group by the surface its name names.
+- [`NCode.Identity.RateLimiting.Abstractions`](https://www.nuget.org/packages/NCode.Identity.RateLimiting.Abstractions)
+  holds the contracts, for any endpoint group: the `RateLimitDescriptor` a package registers for each limit, the
+  `IRateLimitSurface` a package registers for each surface, the context and scope of a request, the stages, the
+  decision, `IRequestRateLimiter` and the `WithRateLimiting(surface)` extension that adds the gate to an endpoint or a
+  group.
+
+## Which package a host references
+
+A host that uses NCode.Identity.Server gets the limiter through it, because `AddIdentityServer()` calls
+`AddRateLimitingServices()`. A host that composes the packages itself references `NCode.Identity.RateLimiting` and calls
+`builder.Services.AddRateLimitingServices()`, which registers the limiter, the gate, the catalogs of descriptors and
+surfaces, and the host scope with its `RateLimitingOptions`. The limiter counts through the `ICounterService` that the
+host's `AddIdentityCoordination()` registers.
+
+A package that adds a surface or a limit references `NCode.Identity.RateLimiting.Abstractions` alone: it registers an
+`IRateLimitSurface`, and contributes a `RateLimitDescriptor` through `ICollectionDataSource<RateLimitDescriptor>`.
+
+## Read more
+
+- [Infrastructure ports](/packages/infrastructure-ports/), the coordination package that holds the counters.
+- [Extensibility](/concepts/extensibility/), the seams a host replaces.
+- [Hardening](/deploy/hardening/), what a deployment checks before it serves traffic.

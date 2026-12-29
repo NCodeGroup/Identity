@@ -30,6 +30,6 @@ and take the `IServiceBuilder<LocalAccountLibrary>` a store returns, so neither 
   one-time email codes verify an address, reset a password and complete a sign-in.
 - [ADR-1237](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md):
   failed password attempts are limited per account.
-- [Email codes](https://github.com/NCodeGroup/Identity/blob/main/docs/capabilities/email-codes.md)
+- [Email codes](https://identity.ncode.io/concepts/email-codes/)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

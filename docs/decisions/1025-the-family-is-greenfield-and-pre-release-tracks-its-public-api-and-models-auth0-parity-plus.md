@@ -101,8 +101,8 @@ version numbers and identifiers, and models Auth0 with finer control where that 
 - Feature work cites Auth0 as the baseline and justifies each deliberate deviation as "parity-plus", a concrete control
   Auth0 lacks, added at low complexity, which keeps divergence intentional rather than accidental.
 - Reviewers evaluate a breaking change by design quality alone, not by compatibility cost.
-- `AuditRecordWriter.SchemaVersion` is `"1.0"`, and [`docs/audit-records.md`](../audit-records.md) documents the `1.0`
-  record with `tenant_environment_type`.
+- `AuditRecordWriter.SchemaVersion` is `"1.0"`, and [Audit records](https://identity.ncode.io/reference/audit-records/)
+  documents the `1.0` record with `tenant_environment_type`.
 - `EventIds.cs` in `NCode.Identity.Events` and in `NCode.Identity.OpenId.Authentication` list the assigned IDs only; an
   ID of a removed event is unassigned and free.
 - A reviewer rejects a version bump or an identifier reservation made for a pre-release state.

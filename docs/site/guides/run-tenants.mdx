@@ -1,0 +1,68 @@
+---
+title: Run tenants
+description: Serve several tenants from one deployment, each with its own issuer, keys and data.
+sidebar:
+  label: Run tenants
+  order: 3
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A deployment serves several tenants, each with its own issuer, keys and data. This guide names a tenant, creates it
+through the management API, explains where its issuer comes from and describes how a new tenant reaches a seeded state.
+
+## Name the tenant
+
+A tenant's identifier is a name its creator chooses, and it never changes. Creating a tenant carries `tenantId`: the
+server mints none, and no update changes it. The editable label is the display name. The global directory reserves the
+identifier platform-wide, so two cells cannot both create `acme`, and a retired identifier or issuer is never reissued
+([ADR-1160](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)).
+
+The identifier is 1 to 63 lowercase letters, digits or hyphens that start and end with a letter or digit. That one form
+is valid as a path segment and as the leftmost label of a host, so it works under every built-in tenant strategy.
+
+## Create it
+
+A tenant is created with its address in one request: `POST /api/teams/{teamId}/tenants` carries `TenantId`,
+`DisplayName`, `Issuer`, `MtlsEndpointAliasAuthority`, `IsDisabled` and `Settings`. The sample builds that request for
+the team `acme-team` and sends nothing.
+
+```cs snippet=RunTenantsCreate
+```
+
+## Its issuer
+
+A tenant's stored issuer is its single origin: every absolute URL the server publishes for the tenant is built from it,
+and the request contributes nothing. Its mTLS endpoint alias is a routed second host, an `https` origin with no path
+that discovery publishes as `mtls_endpoint_aliases`. A request that leaves the issuer out gets the one its tenant
+strategy derives, which is stored, so a change to a template never moves a tenant
+([ADR-1165](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+
+Every built-in strategy requires the issuer to end with the tenant route bound for the tenant. Under the path strategy
+the issuer of `acme` is its base address followed by `/acme`, which is known before the tenant exists.
+
+## Seeding
+
+Every tenant reaches a seeded state through `ITenantProvisioner`, under every strategy. Seeding is one unit of work that
+every contributor to the tenant's seed joins and the provisioner commits once, and the management create response
+carries the row the seed committed
+([ADR-1166](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md)).
+
+## Pitfalls
+
+<Pitfalls>
+
+- **Reusing a retired identifier.**
+  - *You write* a create request whose `tenantId` names a tenant that was deleted, expecting the name to be free again.
+  - *What happens:* the global directory retires the identifiers of a deleted tenant and an issuer a tenant gave up, so
+    the request is refused
+    ([ADR-1160](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)).
+  - *Write instead:* choose an identifier no tenant has held.
+- **An issuer on a path the tenant strategy doesn't serve.**
+  - *You write* an `Issuer` that doesn't end with the tenant route the strategy binds for the tenant, such as a path
+    other than the tenant's identifier.
+  - *What happens:* the address is judged before the tenant is stored, and the request is refused
+    ([ADR-1165](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)).
+  - *Write instead:* leave `Issuer` out to take the strategy's derived address, or end it with the tenant route.
+
+</Pitfalls>

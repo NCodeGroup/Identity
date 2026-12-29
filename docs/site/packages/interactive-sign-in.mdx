@@ -1,0 +1,44 @@
+---
+title: Interactive sign-in and consent
+description: The packages that serve the sign-in, consent and account pages of the OpenID Connect provider.
+sidebar:
+  label: Sign-in and consent
+  order: 5
+---
+
+The interactive surface is the opt-in set of pages the authorization endpoint challenges into: sign-in, consent and the
+end user's self-service pages. It is served from the `apps/auth` single-page bundle beneath each tenant's route, in the
+locales the host registers, English first. A host fills its seams, such as the credential verifier, itself or with a
+capability.
+
+## Packages
+
+- [`NCode.Identity.OpenId.Authentication.Interactive`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Interactive):
+  the interactive sign-in, consent and account surface: the sign-in and consent pages, a cookie scheme, antiforgery and
+  the end user's self-service pages.
+- [`NCode.Identity.OpenId.Authentication.Interactive.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Interactive.Abstractions):
+  the contracts of the surface: the seams a host or a capability fills (`IInteractiveCredentialVerifier`,
+  `IInteractivePasswordChanger`, `IInteractivePasswordResetter`, `IInteractiveEmailVerifier`,
+  `IInteractiveSignInCodeChallenge`) with their results and errors, the surface's options, defaults and settings, and
+  its locales (`InteractiveLocale`, `InteractiveMessages`).
+
+## Which package a host references
+
+- `builder.AddInteractiveAuthentication(configuration, hostEnvironment)` from
+  `NCode.Identity.OpenId.Authentication.Interactive` extends the `IServiceBuilder<OpenIdAuthenticationLibrary>` that
+  `AddOpenIdAuthenticationLibrary(…)` returns. It binds `InteractiveAuthenticationOptions` strictly from the
+  `InteractiveAuthentication` section, registers the cookie scheme and the surface's endpoint groups, which
+  `MapEndpointGroups()` maps, and adds no middleware. `AddInteractiveLocale(locale)` adds or rewords a UI locale.
+- The host supplies the `IInteractiveCredentialVerifier` that checks credentials, such as the local-account one
+  `AddLocalAccountInteractiveAuthentication(…)` from `NCode.Identity.OpenId.Accounts.Authentication` registers, and
+  orders `UseAntiforgery()` after `UseAuthentication()` and `UseAuthorization()`.
+- Every route of the surface but the bundle's files is rate limited by the `interactive-authentication` surface, in the
+  scope of the tenant the request resolves. A refused request is answered `429 Too Many Requests` with `Retry-After` and
+  `Cache-Control: no-store`, before its form is read.
+- `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` holds contracts only and registers nothing.
+
+## Read more
+
+- [Sign users in and ask their consent](/guides/sign-in-users/)
+- [Email codes](/concepts/email-codes/)
+- [Settings](/concepts/settings/)

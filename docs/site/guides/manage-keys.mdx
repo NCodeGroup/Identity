@@ -1,0 +1,90 @@
+---
+title: 'Manage keys'
+description: 'Roll a tenant''s signing and encryption keys over, rotate one on demand and keep them in a key management service.'
+sidebar:
+  label: 'Manage keys'
+  order: 4
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A tenant signs and encrypts with keys that must roll over, and may have to stay in a key management service. This guide
+shows which keys a tenant has, how to rotate one on demand and how to move custody of the keys to AWS KMS, Azure Key
+Vault or Google Cloud KMS.
+
+## The keys a tenant has
+
+Every tenant is provisioned with a persisted key for each configured algorithm its effective settings use
+([ADR-1169](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
+The keys roll over on a schedule, each successor published before its first use and each retired key kept published
+until every token it protected has expired
+([ADR-1404](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
+[Key rollover](/concepts/key-rollover/) describes the lifecycle, the settings and the planner, and
+[Secrets and keys](/concepts/secrets-and-keys/) the key hierarchy that protects the stored private halves.
+
+## Rotate a key
+
+An operator hands a tenant's key over to a successor whenever they choose
+([ADR-1556](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)).
+The route is `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate`, and its body is a `RotateTenantKeyRequest` with
+`activatesWhen`, `handOverNow`, `retiresWhen` and `automaticRollover`. This sample builds the request that answers a
+compromise: `HandOverNow` makes the successor sign at the server's own instant, and it sends nothing.
+
+```cs snippet=ManageKeysRotate
+```
+
+The route answers `201` with the successor's secret. The successor has the rotated key's type, size, curve, algorithm,
+use and custody, and the rotated key retires at the hand-over. Only an asymmetric key the server generated, bound to an
+algorithm and a use and not yet retired, rotates; any other key answers `400`. After a compromise, delete the rotated
+key once its successor signs, so it neither verifies nor decrypts. [Key rollover](/concepts/key-rollover/) lists every
+field, the status codes and the audit records of a rotation.
+
+## Keep keys in a key management service
+
+One tenant setting, `tenant_key_provider`, chooses the custody of every key the tenant provisions, signing and
+encryption alike
+([ADR-1471](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)).
+Its values are `aws-kms`, `azure-key-vault` and `google-cloud-kms`, and an empty value keeps the keys local. The private
+key then never reaches the server: the service signs each token and unwraps each content key. A change of custody is a
+rollover, so the successor is generated in the selected service and published for the activation delay before it signs.
+
+[Remote keys](/concepts/remote-keys/#configuration) covers the provider registration the host needs, and its
+[Management API](/concepts/remote-keys/#management-api) section covers creating a key in a service and binding a key a
+service already holds.
+
+## Pitfalls
+
+<Pitfalls>
+
+- **Waiting for the rollover to answer a compromise.**
+  - *You write* nothing, or a rotation with the default `activatesWhen`, after a key leaks.
+  - *What happens:* the successor activates after the tenant's activation delay, so the leaked key keeps signing until
+    then.
+  - *Write instead:* rotate with `handOverNow: true`, so the successor signs at once, then delete the leaked key.
+- **Rotating a key the server does not hold or generate.**
+  - *You write* a rotate request for a client's secret, a key you imported or a key already retired.
+  - *What happens:* the route answers `400`, because only an asymmetric key the server generated, bound to an algorithm
+    and a use and not yet retired, rotates.
+  - *Write instead:* create the successor yourself and retire the old key through an update that sets `retiresWhen`.
+- **Opting in a resource server's key that others use.**
+  - *You write* `automaticRollover: true` on a resource server's key.
+  - *What happens:* the server never shows a successor's material, so a resource server that holds the key's private
+    half cannot use the successor.
+  - *Write instead:* opt in only a key that the server alone uses, such as the key it decrypts the resource server's
+    tokens with, and replace any other key yourself.
+- **Expecting a key service outage to be harmless.**
+  - *You write* `tenant_key_provider` for a tenant that must issue tokens through a service outage.
+  - *What happens:* every token and every decryption costs a round trip, and an outage stops issuance for the tenants
+    whose keys the service holds, and the decryption of tokens sent to them. Verification and the key set continue.
+  - *Write instead:* keep the keys of such a tenant local, and plan the service's throttling and fees for the others.
+- **Giving the deployment's identity too much on the key service.**
+  - *You write* a role that reaches every key of the service.
+  - *What happens:* the identity can destroy keys that are not the cell's own.
+  - *Write instead:* scope the identity to the cell's keys: a vault or key ring of its own on Azure and Google, and the
+    deployment tag condition on AWS, as the permissions section of [Remote keys](/concepts/remote-keys/) gives.
+- **Expecting a COSE message to decrypt with a remote key.**
+  - *You write* a COSE or CWT message encrypted to a key a service holds.
+  - *What happens:* COSE decryption is synchronous and never uses a remote key, so the message does not decrypt.
+  - *Write instead:* use a JWE for a tenant whose keys a service holds, or keep that tenant's keys local.
+
+</Pitfalls>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Http;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Tenants;
@@ -13,8 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// The <c>interactive-authentication</c> rate-limit surface of the interactive sign-in and consent surface: a request's
 /// limits are counted in the scope of the tenant the environment gate resolved, the same scope and counters as the
 /// protocol endpoints', and a refused page navigation is answered with a page a browser shows, under the surface's
-/// content security policy. A refused request that is not a page navigation, such as the bundle's own API call, gets
-/// the gate's problem document.
+/// content security policy. A refused request that is not a page navigation, such as the bundle's own API call, or that
+/// carries no <c>Sec-Fetch-Mode</c>, as a client that sends no Fetch Metadata does, gets the gate's problem document.
 /// </summary>
 /// <param name="scopes">The provider of a request's tenant scope.</param>
 /// <param name="surfacePaths">The paths of the surface, whose base the page's relative URLs resolve against.</param>
@@ -29,27 +30,6 @@ internal sealed class InteractiveRateLimitSurface(
     InteractiveLocaleSelector localeSelector
 ) : IRateLimitSurface
 {
-    /// <summary>
-    /// The name of the Fetch Metadata request header that tells a page navigation from a script's request.
-    /// </summary>
-    private const string SecFetchModeHeaderName = "Sec-Fetch-Mode";
-
-    /// <summary>
-    /// The <c>Sec-Fetch-Mode</c> value of a page navigation.
-    /// </summary>
-    private const string NavigateFetchMode = "navigate";
-
-    /// <summary>
-    /// Determines whether a request is a page navigation, one whose <c>Sec-Fetch-Mode</c> is <c>navigate</c>.
-    /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
-    /// <returns><see langword="true"/> when the request is a page navigation.</returns>
-    private static bool IsNavigation(HttpContext httpContext)
-    {
-        var fetchMode = httpContext.Request.Headers[SecFetchModeHeaderName].ToString();
-        return string.Equals(fetchMode, NavigateFetchMode, StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>
     /// Gets the provider of a request's tenant scope.
     /// </summary>
@@ -88,7 +68,9 @@ internal sealed class InteractiveRateLimitSurface(
     /// <inheritdoc />
     public IResult? GetRefusalBody(HttpContext httpContext, TimeSpan retryAfter)
     {
-        if (!IsNavigation(httpContext))
+        // Every browser that renders the page sends Sec-Fetch-Mode, so a request without it is a client that reads the
+        // problem document, unlike the BFF's reload page, which a cookieless navigation without it must still reach.
+        if (httpContext.Request.IsNavigation() is not true)
             return null;
 
         var feature = httpContext.Features.Get<IOpenIdContextFeature>();

@@ -5,6 +5,9 @@ NCode.Identity.AspNetCore.NoStoreEndpointConventionBuilderExtensions.extension<T
 NCode.Identity.AspNetCore.NoStoreResponseExtensions
 NCode.Identity.AspNetCore.NoStoreResponseExtensions.extension(Microsoft.AspNetCore.Http.HttpResponse!)
 NCode.Identity.AspNetCore.NoStoreResponseExtensions.extension(Microsoft.AspNetCore.Http.HttpResponse!).SetNoStore() -> void
+NCode.Identity.AspNetCore.FetchMetadataRequestExtensions
+NCode.Identity.AspNetCore.FetchMetadataRequestExtensions.extension(Microsoft.AspNetCore.Http.HttpRequest!)
+NCode.Identity.AspNetCore.FetchMetadataRequestExtensions.extension(Microsoft.AspNetCore.Http.HttpRequest!).IsNavigation() -> bool?
 NCode.Identity.AspNetCore.FormRequestExtensions
 NCode.Identity.AspNetCore.FormRequestExtensions.extension(Microsoft.AspNetCore.Http.HttpRequest!)
 NCode.Identity.AspNetCore.FormRequestExtensions.extension(Microsoft.AspNetCore.Http.HttpRequest!).TryReadFormAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Microsoft.AspNetCore.Http.IFormCollection?>

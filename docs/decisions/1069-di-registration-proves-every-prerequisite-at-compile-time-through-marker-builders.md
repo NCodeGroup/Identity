@@ -69,16 +69,18 @@ Markers belong to library layers and to dependency-inverted seams that are regis
 
 A registration encodes all its prerequisites in the type system and checks nothing at runtime.
 
-- **The primary prerequisite is the receiver.** `AddOpenIdAuthenticationLibrary(IServiceBuilder<JoseLibrary>)` extends
-  `IServiceBuilder<OpenIdCoreLibrary>`, and the host cannot call it without the builder that `AddOpenIdCoreLibrary`
-  returned.
+- **The primary prerequisite is the receiver.** `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)`
+  extends `IServiceBuilder<OpenIdCoreLibrary>`, and the host cannot call it without the builder that
+  `AddOpenIdCoreLibrary` returned.
 - **A second prerequisite is a required `IServiceBuilder<…>` parameter,** the builder that prerequisite's registration
   returned, used only as a compile-time witness. `AddOpenIdCoreLibrary(claimsBuilder, cryptographyBuilder)` extends
-  `IServiceBuilder<SettingsLibrary>`. `AddLocalAccountAuthentication`, `AddLocalAccountInteractiveAuthentication` and
-  `AddLocalAccountManagement` take `IServiceBuilder<LocalAccountLibrary>`; the first two extend
-  `IServiceBuilder<OpenIdAuthenticationLibrary>` and the third extends `IServiceBuilder<OpenIdManagementLibrary>`.
-  `AddLocalAccountInteractiveAuthentication` also takes `IServiceBuilder<MailLibrary>`, the proof that its email codes
-  have a sender
+  `IServiceBuilder<SettingsLibrary>`. `AddOpenIdAuthenticationLibrary` takes `IServiceBuilder<JoseLibrary>` and
+  `IServiceBuilder<RateLimitingLibrary>`, the proof that the JOSE library its token handlers use and the request rate
+  limiter its rate limits are judged by are registered. `AddLocalAccountAuthentication`,
+  `AddLocalAccountInteractiveAuthentication` and `AddLocalAccountManagement` take
+  `IServiceBuilder<LocalAccountLibrary>`; the first two extend `IServiceBuilder<OpenIdAuthenticationLibrary>` and the
+  third extends `IServiceBuilder<OpenIdManagementLibrary>`. `AddLocalAccountInteractiveAuthentication` also takes
+  `IServiceBuilder<MailLibrary>`, the proof that its email codes have a sender
   ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
   The method is uncallable without the arguments, and it returns its receiver builder so the chain continues on the
   primary library.

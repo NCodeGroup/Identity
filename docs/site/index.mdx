@@ -1,0 +1,46 @@
+---
+title: NCode Identity
+description: An OpenID Connect and OAuth 2.x provider for .NET that you compose from packages, run and deploy yourself.
+hero:
+  title: Sign users in with an OpenID provider you compose
+  tagline: >-
+    NCode Identity is an OpenID Connect and OAuth 2.x provider for .NET: a family of packages, a reference server built
+    from them, and the images and charts that deploy it.
+  actions:
+    - text: Quick start
+      link: /start/quick-start/
+      icon: right-arrow
+      variant: primary
+---
+
+import { Card, CardGrid, LinkCard } from '@ncodegroup/docs/components';
+
+## Start here
+
+<CardGrid>
+  <LinkCard title="Quick start" description="Run the local stack and sign in to the management console." href="/start/quick-start/" />
+  <LinkCard title="What it is and is not" description="What NCode Identity does today, and what it leaves to you." href="/start/what-it-is-and-is-not/" />
+  <LinkCard title="The repository" description="The code, the decision records and the issues." href="https://github.com/NCodeGroup/Identity" />
+</CardGrid>
+
+## What it does, and what it does not
+
+<CardGrid>
+<Card title="It does">
+
+- Issue tokens through authorization code with PKCE, refresh tokens with rotation, client credentials, device
+  authorization, CIBA and token exchange.
+- Authenticate clients with `private_key_jwt`, client secrets and mutual TLS, and bind tokens to a key with DPoP or a
+  certificate.
+- Keep each tenant's keys, settings and data apart, and encrypt every stored secret under a root key held in a KMS.
+- Let a host replace any part through a public contract, each with a default implementation.
+
+</Card>
+<Card title="It does not">
+
+- Promise a stable API, schema or token format: every release is a `0.x.y` pre-release.
+- Claim OpenID certification: the conformance work is in progress.
+- Turn on implicit or hybrid flows, anonymous client registration or the password grant unless an operator does.
+
+</Card>
+</CardGrid>

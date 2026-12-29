@@ -13,9 +13,11 @@ and a token is accepted only as a signed token under an explicit policy
 
 ## Registration
 
-`builder.AddOpenIdAuthenticationLibrary(joseBuilder)` extends the `IServiceBuilder<OpenIdCoreLibrary>` that
-`AddOpenIdCoreLibrary(…)` returns. Its argument, the builder that `AddJoseLibrary()` returns, proves that the JOSE
-library is registered. It registers every endpoint and service and returns
+`builder.AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` extends the
+`IServiceBuilder<OpenIdCoreLibrary>` that `AddOpenIdCoreLibrary(…)` returns. Its arguments prove that its prerequisites
+are registered: the builder that `AddJoseLibrary()` returns, for the JOSE library, and the builder that
+`AddRateLimitingServices()` from `NCode.Identity.RateLimiting` returns, for the request rate limiter that judges the
+OpenID endpoint group's rate limits. It registers every endpoint and service and returns
 `IServiceBuilder<OpenIdAuthenticationLibrary>`, which the opt-in interactive surface and the local-account capabilities
 extend. `services.AddIdentityServer()` from `NCode.Identity.Server` makes this call for you.
 

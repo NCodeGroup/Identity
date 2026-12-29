@@ -23,6 +23,7 @@ using NCode.Identity.OpenId.Authentication.Settings;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Authentication.Usage;
+using NCode.Identity.RateLimiting;
 using NCode.Jose;
 using NCode.Mediator;
 using NCode.Registration;
@@ -43,12 +44,16 @@ public static class DefaultRegistration
         /// </summary>
         /// <param name="joseBuilder">The <see cref="JoseLibrary"/> builder — the compile-time proof that the JOSE
         /// prerequisite the token handlers depend on is registered.</param>
+        /// <param name="rateLimitingBuilder">The <see cref="RateLimitingLibrary"/> builder — the compile-time proof
+        /// that the request rate limiter the OpenID rate limits are judged by is registered.</param>
         [PublicAPI]
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddOpenIdAuthenticationLibrary(
-            IServiceBuilder<JoseLibrary> joseBuilder
+            IServiceBuilder<JoseLibrary> joseBuilder,
+            IServiceBuilder<RateLimitingLibrary> rateLimitingBuilder
         )
         {
             ArgumentNullException.ThrowIfNull(joseBuilder);
+            ArgumentNullException.ThrowIfNull(rateLimitingBuilder);
 
             var serviceCollection = builder.ServiceCollection;
 
@@ -77,7 +82,7 @@ public static class DefaultRegistration
                 .AddPasswordServices()
                 .AddPersistenceServices()
                 .AddPkceServices()
-                .AddRateLimitingServices()
+                .AddRateLimitingServices(rateLimitingBuilder)
                 .AddResourceServerServices()
                 .AddSessionServices()
                 .AddSubjectServices()

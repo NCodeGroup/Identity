@@ -1,0 +1,71 @@
+#nullable enable
+abstract NCode.Identity.RateLimiting.RateLimitScope.GetAllowance(NCode.Identity.RateLimiting.RateLimitDescriptor! descriptor) -> NCode.Identity.RateLimiting.RateLimitAllowance?
+abstract NCode.Identity.RateLimiting.RateLimitScope.Keyspace.get -> NCode.Coordination.Keyspace!
+abstract NCode.Identity.RateLimiting.RateLimitScope.OnJudged(string! stage, System.Collections.Generic.IReadOnlyList<NCode.Identity.RateLimiting.RateLimitJudgement>! judgements, NCode.Identity.RateLimiting.RateLimitDecision decision) -> void
+const NCode.Identity.RateLimiting.RateLimitResults.Admitted = "admitted" -> string!
+const NCode.Identity.RateLimiting.RateLimitResults.Overage = "overage" -> string!
+const NCode.Identity.RateLimiting.RateLimitResults.Rejected = "rejected" -> string!
+const NCode.Identity.RateLimiting.RateLimitResults.StoreUnavailable = "store_unavailable" -> string!
+const NCode.Identity.RateLimiting.RateLimitStages.Authenticated = "authenticated" -> string!
+const NCode.Identity.RateLimiting.RateLimitStages.Request = "request" -> string!
+NCode.Identity.RateLimiting.IRequestRateLimiter
+NCode.Identity.RateLimiting.IRequestRateLimiter.AcquireAsync(string! stage, NCode.Identity.RateLimiting.RateLimitContext context, NCode.Identity.RateLimiting.RateLimitScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.RateLimiting.RateLimitDecision>
+NCode.Identity.RateLimiting.RateLimitAllowance
+NCode.Identity.RateLimiting.RateLimitAllowance.Limit.get -> int
+NCode.Identity.RateLimiting.RateLimitAllowance.Limit.init -> void
+NCode.Identity.RateLimiting.RateLimitAllowance.Overage.get -> int
+NCode.Identity.RateLimiting.RateLimitAllowance.Overage.init -> void
+NCode.Identity.RateLimiting.RateLimitAllowance.RateLimitAllowance() -> void
+NCode.Identity.RateLimiting.RateLimitAllowance.RateLimitAllowance(int Limit, int Overage) -> void
+NCode.Identity.RateLimiting.RateLimitContext
+NCode.Identity.RateLimiting.RateLimitContext.HttpContext.get -> Microsoft.AspNetCore.Http.HttpContext!
+NCode.Identity.RateLimiting.RateLimitContext.HttpContext.init -> void
+NCode.Identity.RateLimiting.RateLimitContext.RateLimitContext() -> void
+NCode.Identity.RateLimiting.RateLimitContext.Subject.get -> object?
+NCode.Identity.RateLimiting.RateLimitContext.Subject.init -> void
+NCode.Identity.RateLimiting.RateLimitContext.Surface.get -> string!
+NCode.Identity.RateLimiting.RateLimitContext.Surface.init -> void
+NCode.Identity.RateLimiting.RateLimitDecision
+NCode.Identity.RateLimiting.RateLimitDecision.IsRejected.get -> bool
+NCode.Identity.RateLimiting.RateLimitDecision.RateLimitDecision() -> void
+NCode.Identity.RateLimiting.RateLimitDecision.RateLimitDecision(System.TimeSpan? RetryAfter) -> void
+NCode.Identity.RateLimiting.RateLimitDecision.RetryAfter.get -> System.TimeSpan?
+NCode.Identity.RateLimiting.RateLimitDecision.RetryAfter.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor
+NCode.Identity.RateLimiting.RateLimitDescriptor.DefaultLimit.get -> int?
+NCode.Identity.RateLimiting.RateLimitDescriptor.DefaultLimit.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.IsSliding.get -> bool
+NCode.Identity.RateLimiting.RateLimitDescriptor.IsSliding.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.Name.get -> string!
+NCode.Identity.RateLimiting.RateLimitDescriptor.Name.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.Order.get -> int
+NCode.Identity.RateLimiting.RateLimitDescriptor.Order.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.PartitionValueSelector.get -> System.Func<NCode.Identity.RateLimiting.RateLimitContext, string?>!
+NCode.Identity.RateLimiting.RateLimitDescriptor.PartitionValueSelector.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.RateLimitDescriptor() -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.Stage.get -> string!
+NCode.Identity.RateLimiting.RateLimitDescriptor.Stage.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.Surfaces.get -> System.Collections.Immutable.ImmutableArray<string!>
+NCode.Identity.RateLimiting.RateLimitDescriptor.Surfaces.init -> void
+NCode.Identity.RateLimiting.RateLimitDescriptor.Window.get -> System.TimeSpan
+NCode.Identity.RateLimiting.RateLimitDescriptor.Window.init -> void
+NCode.Identity.RateLimiting.RateLimitingLibrary
+NCode.Identity.RateLimiting.RateLimitingLibrary.RateLimitingLibrary() -> void
+NCode.Identity.RateLimiting.RateLimitJudgement
+NCode.Identity.RateLimiting.RateLimitJudgement.Allowance.get -> NCode.Identity.RateLimiting.RateLimitAllowance?
+NCode.Identity.RateLimiting.RateLimitJudgement.Allowance.init -> void
+NCode.Identity.RateLimiting.RateLimitJudgement.Descriptor.get -> NCode.Identity.RateLimiting.RateLimitDescriptor!
+NCode.Identity.RateLimiting.RateLimitJudgement.Descriptor.init -> void
+NCode.Identity.RateLimiting.RateLimitJudgement.PartitionValue.get -> string!
+NCode.Identity.RateLimiting.RateLimitJudgement.PartitionValue.init -> void
+NCode.Identity.RateLimiting.RateLimitJudgement.RateLimitJudgement() -> void
+NCode.Identity.RateLimiting.RateLimitJudgement.RateLimitJudgement(NCode.Identity.RateLimiting.RateLimitDescriptor! Descriptor, string! PartitionValue, NCode.Identity.RateLimiting.RateLimitAllowance? Allowance, string? Result) -> void
+NCode.Identity.RateLimiting.RateLimitJudgement.Result.get -> string?
+NCode.Identity.RateLimiting.RateLimitJudgement.Result.init -> void
+NCode.Identity.RateLimiting.RateLimitResults
+NCode.Identity.RateLimiting.RateLimitScope
+NCode.Identity.RateLimiting.RateLimitScope.RateLimitScope() -> void
+NCode.Identity.RateLimiting.RateLimitSelectors
+NCode.Identity.RateLimiting.RateLimitStages
+static NCode.Identity.RateLimiting.RateLimitDecision.Admitted.get -> NCode.Identity.RateLimiting.RateLimitDecision
+static NCode.Identity.RateLimiting.RateLimitSelectors.RemoteAddress.get -> System.Func<NCode.Identity.RateLimiting.RateLimitContext, string?>!

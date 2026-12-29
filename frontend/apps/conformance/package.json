@@ -15,8 +15,8 @@
   "dependencies": {
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",
-    "@mui/icons-material": "^9.5.0",
-    "@mui/material": "^9.5.0",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
     "@ncodegroup/identity-brand": "workspace:*",
     "@ncodegroup/identity-config": "workspace:*",
     "@ncodegroup/identity-conformance-core": "workspace:*",
@@ -25,7 +25,7 @@
     "@ncodegroup/identity-ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-redux": "^9.1.2"
+    "react-redux": "^9.3.3"
   },
   "devDependencies": {
     "@ncodegroup/identity-test-support": "workspace:*",
@@ -37,7 +37,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace NCode.Identity.OpenId.Authentication.RateLimiting;
+namespace NCode.Identity.RateLimiting;
 
 /// <summary>
 /// The outcome of judging a request against the rate limits of a stage: admitted, or refused until

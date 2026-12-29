@@ -111,7 +111,7 @@ jobs:
       # The Node major is pinned once, in .node-version at the repository root, which is the same file NVS selects
       # locally and the Aspire AppHost reads (ADR-1152), so CI runs the runtime a developer machine runs.
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -121,7 +121,7 @@ jobs:
       # and then fails the job at post-job cleanup ("Path Validation Error") after every check has passed.
       # A third-party action, so it is pinned to a commit; Dependabot moves the pin and its version comment together.
       - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: frontend/package.json
           cache: true

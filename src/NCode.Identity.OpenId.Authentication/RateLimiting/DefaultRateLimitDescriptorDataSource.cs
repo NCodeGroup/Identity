@@ -1,19 +1,20 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
-using NCode.Identity.AspNetCore;
-using NCode.Identity.OpenId.Authentication.Usage;
-using NCode.Identity.OpenId.Settings;
+using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Endpoints;
+using NCode.Identity.RateLimiting;
 using NCode.LiveCollections;
 
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
 /// Provides an additive <see cref="RateLimitDescriptor"/> data source for the OpenID Provider's own rate limits and
-/// daily quotas: the per-minute limits for a remote address, a tenant and an authenticated client, the daily request
-/// quota, and the daily token-request quota. Each reads its limit and overage from the settings that the rate-limit
-/// setting descriptors register.
+/// daily quotas on the <c>openid</c> surface: the per-minute limits for a remote address, a tenant and an authenticated
+/// client, the daily request quota, and the daily token-request quota. The tenant limits that
+/// <see cref="DefaultTenantRateLimitDataSource"/> registers give each its limit, overage and usage meters.
 /// </summary>
 // See ADR-1246.
 internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<RateLimitDescriptor>
@@ -32,15 +33,12 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Address,
+                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
                 Stage = RateLimitStages.Request,
                 Order = 100,
                 Window = TimeSpan.FromMinutes(1),
                 IsSliding = true,
-                LimitKey = OpenIdSettingKeys.RateLimitAddressPerMinute,
-                PartitionValueSelector = static context =>
-                    context.OpenIdContext.Http.Connection.RemoteIpAddress is { } address
-                        ? RemoteAddressPartition.GetValue(address)
-                        : null,
+                PartitionValueSelector = RateLimitSelectors.RemoteAddress,
             };
 
             // tenant, order 200: the per-minute limit across every caller, judged after the address limit and before
@@ -48,11 +46,11 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Tenant,
+                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
                 Stage = RateLimitStages.Request,
                 Order = 200,
                 Window = TimeSpan.FromMinutes(1),
                 IsSliding = true,
-                LimitKey = OpenIdSettingKeys.RateLimitTenantPerMinute,
                 PartitionValueSelector = static _ => string.Empty,
             };
 
@@ -62,28 +60,25 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.DailyRequests,
+                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
                 Stage = RateLimitStages.Request,
                 Order = 300,
                 Window = TimeSpan.FromDays(1),
-                LimitKey = OpenIdSettingKeys.QuotaTenantRequestsPerDay,
-                OverageKey = OpenIdSettingKeys.QuotaTenantRequestsOveragePerDay,
-                IsMeteredOnly = true,
-                UsageMeter = TenantUsageMeters.Requests,
-                OverageUsageMeter = TenantUsageMeters.RequestsOverage,
-                PartitionValueSelector = static _ => string.Empty,
+                PartitionValueSelector = SelectMeteredRequest,
             };
 
             // client, order 100: the only limit of the client-authentication stage, which a confidential client reaches
-            // once it has authenticated. A public client has no context client here, so it is not limited.
+            // once it has authenticated. A public client is not an authenticated subject, so the selector returns null
+            // for it and the limit does not apply.
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.Client,
-                Stage = RateLimitStages.ClientAuthentication,
+                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+                Stage = OpenIdRateLimitStages.ClientAuthentication,
                 Order = 100,
                 Window = TimeSpan.FromMinutes(1),
                 IsSliding = true,
-                LimitKey = OpenIdSettingKeys.RateLimitClientPerMinute,
-                PartitionValueSelector = static context => context.Client?.ClientId,
+                PartitionValueSelector = SelectClient,
             };
 
             // daily_token_requests, order 100: the only limit of the token-request stage, so a token request that the
@@ -91,15 +86,35 @@ internal class DefaultRateLimitDescriptorDataSource : ICollectionDataSource<Rate
             yield return new RateLimitDescriptor
             {
                 Name = RateLimitPartitions.DailyTokenRequests,
-                Stage = RateLimitStages.TokenRequest,
+                Surfaces = [OpenIdRateLimitSurfaces.OpenId],
+                Stage = OpenIdRateLimitStages.TokenRequest,
                 Order = 100,
                 Window = TimeSpan.FromDays(1),
-                LimitKey = OpenIdSettingKeys.QuotaTenantTokenRequestsPerDay,
-                OverageKey = OpenIdSettingKeys.QuotaTenantTokenRequestsOveragePerDay,
-                UsageMeter = TenantUsageMeters.TokenRequests,
-                OverageUsageMeter = TenantUsageMeters.TokenRequestsOverage,
                 PartitionValueSelector = static _ => string.Empty,
             };
         }
     }
+
+    /// <summary>
+    /// Selects the partition of the <c>daily_requests</c> quota: every metered request counts in one partition, and a
+    /// request whose endpoint is not metered, such as public metadata, is not counted.
+    /// </summary>
+    /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>
+    /// <returns>The empty partition value, or <see langword="null"/> when the request's endpoint is marked not metered,
+    /// so the quota does not apply to it.</returns>
+    private static string? SelectMeteredRequest(RateLimitContext context) =>
+        context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<IOpenIdEndpointMeteredMetadata>()
+            is { IsMetered: false }
+            ? null
+            : string.Empty;
+
+    /// <summary>
+    /// Selects the partition of the <c>client</c> limit: the identifier of the confidential client the stage
+    /// authenticated.
+    /// </summary>
+    /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>
+    /// <returns>The client's identifier, or <see langword="null"/> when the context's subject is not an
+    /// <see cref="OpenIdClient"/>, so the limit does not apply to the request.</returns>
+    private static string? SelectClient(RateLimitContext context) =>
+        context.Subject is OpenIdClient client ? client.ClientId : null;
 }

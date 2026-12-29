@@ -7,8 +7,8 @@ The local-account endpoints of NCode.Identity's management API: each connection'
 ## Registration
 
 `builder.AddLocalAccountManagement(localAccountStore)` extends the `IServiceBuilder<OpenIdManagementLibrary>` that
-`AddOpenIdManagementLibrary()` returns and takes the `IServiceBuilder<LocalAccountLibrary>` a store returns, so it does
-not compile without a store.
+`AddOpenIdManagementLibrary(rateLimitingBuilder)` returns and takes the `IServiceBuilder<LocalAccountLibrary>` a store
+returns, so it does not compile without a store.
 
 ## Related Packages
 

@@ -6,7 +6,7 @@ API, such as the management console, references this package for the shapes it s
 
 ## Registration
 
-The package holds contracts only and registers nothing: `AddOpenIdManagementLibrary()` from
+The package holds contracts only and registers nothing: `AddOpenIdManagementLibrary(rateLimitingBuilder)` from
 `NCode.Identity.OpenId.Management` registers the API.
 
 ## Related Packages

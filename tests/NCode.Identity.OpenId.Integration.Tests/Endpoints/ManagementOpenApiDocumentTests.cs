@@ -29,6 +29,9 @@ public class ManagementOpenApiDocumentTests
     private const string RootKeyUnavailableDescription =
         "A root key the operation needs is unavailable; retry after the interval in the Retry-After header.";
 
+    private const string TooManyRequestsDescription =
+        "The caller or its address is over a management rate limit; retry after the interval in the Retry-After header.";
+
     #region Helpers
 
     private static async ValueTask<JsonElement> GetDocumentAsync(
@@ -145,6 +148,10 @@ public class ManagementOpenApiDocumentTests
         Assert.Equal(
             RootKeyUnavailableDescription,
             GetResponseDescription(document, path, "get", "503")
+        );
+        Assert.Equal(
+            TooManyRequestsDescription,
+            GetResponseDescription(document, path, "get", "429")
         );
     }
 

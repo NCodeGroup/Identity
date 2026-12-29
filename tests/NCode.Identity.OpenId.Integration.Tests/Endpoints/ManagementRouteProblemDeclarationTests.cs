@@ -85,6 +85,7 @@ public class ManagementRouteProblemDeclarationTests
             var codes = GetProblemStatusCodes(endpoint);
             Assert.True(
                 codes.Contains(StatusCodes.Status409Conflict)
+                    && codes.Contains(StatusCodes.Status429TooManyRequests)
                     && codes.Contains(StatusCodes.Status503ServiceUnavailable),
                 endpoint.RoutePattern.RawText
             );

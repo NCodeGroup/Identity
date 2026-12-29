@@ -78,6 +78,23 @@ public sealed class EndpointRateLimitingTests
     }
 
     [Fact]
+    public async Task Endpoints_InTheOpenIdHost_LimitTheManagementApiByTheApiSurface()
+    {
+        await using var factory = new HostApplicationFactory();
+
+        var endpoints = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true
+            )
+            .ToList();
+
+        Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, endpoint => Assert.Equal("api", endpoint.RateLimiting?.Surface));
+    }
+
+    [Fact]
     public async Task Endpoints_InTheManagementConsoleHost_AreEachLimitedByARegisteredSurfaceOrOptedOut()
     {
         await using var factory = new ManagementConsoleApplicationFactory();

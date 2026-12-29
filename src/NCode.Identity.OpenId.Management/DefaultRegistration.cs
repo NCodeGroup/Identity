@@ -15,10 +15,13 @@ using NCode.Identity.OpenId.Management.Endpoints;
 using NCode.Identity.OpenId.Management.Endpoints.Secrets;
 using NCode.Identity.OpenId.Management.OpenApi;
 using NCode.Identity.OpenId.Management.Principals;
+using NCode.Identity.OpenId.Management.RateLimiting;
 using NCode.Identity.OpenId.Management.ResourceServers;
 using NCode.Identity.OpenId.Management.Transfers;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Registration.AspNetCore;
+using NCode.LiveCollections;
 using NCode.Mediator;
 using NCode.Registration;
 
@@ -83,18 +86,37 @@ public static class DefaultRegistration
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
-        /// Registers the OpenID management library, its authorization handlers, and API endpoints. The
+        /// Registers the OpenID management library, its authorization handlers, and API endpoints, and the management
+        /// API's <c>api</c> rate-limit surface and its limits, which the host scope counts. The
         /// <see cref="IManagementTokenValidator"/> and <see cref="IControlPlaneAuthority"/> a host resolves are the
         /// local adapters on the control-plane cell (<see cref="CellOptions.IsControlPlane"/>), and otherwise the
         /// remote adapters registered under <see cref="ControlPlaneServiceKeys.Remote"/>, falling back to the local
         /// adapters when none is registered.
         /// </summary>
+        /// <param name="rateLimitingBuilder">The <see cref="RateLimitingLibrary"/> builder, the compile-time proof that
+        /// the request rate limiter, the rate-limit gate and the host scope the management API is limited by are
+        /// registered.</param>
         /// <returns>An <see cref="IServiceBuilder{TLibrary}"/> for the registered
         /// <see cref="OpenIdManagementLibrary"/>.</returns>
         [PublicAPI]
-        public IServiceBuilder<OpenIdManagementLibrary> AddOpenIdManagementLibrary()
+        public IServiceBuilder<OpenIdManagementLibrary> AddOpenIdManagementLibrary(
+            IServiceBuilder<RateLimitingLibrary> rateLimitingBuilder
+        )
         {
+            ArgumentNullException.ThrowIfNull(rateLimitingBuilder);
+
             var serviceCollection = builder.ServiceCollection;
+
+            // The management API's rate limits, judged by the rate-limit gate before the caller gate and by the caller
+            // gate once it has authenticated the caller (ADR-1246).
+            serviceCollection.TryAddEnumerableSingleton<
+                IRateLimitSurface,
+                ManagementRateLimitSurface
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<RateLimitDescriptor>,
+                ManagementRateLimitDescriptorDataSource
+            >();
 
             // OwnershipHandler is an ASP.NET Core authorization handler invoked without the request's OpenIdContext in
             // hand, so it reads the ambient context from the request (the one blessed async-local usage).

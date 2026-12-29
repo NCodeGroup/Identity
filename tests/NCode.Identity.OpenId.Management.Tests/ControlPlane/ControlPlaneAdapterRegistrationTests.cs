@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.PrincipalResolution;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.RateLimiting;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Management.ControlPlane;
@@ -38,7 +39,10 @@ public sealed class ControlPlaneAdapterRegistrationTests : IDisposable
     private ServiceProvider BuildServiceProvider(bool isControlPlane, bool registerRemote)
     {
         var serviceCollection = new ServiceCollection();
-        serviceCollection.NewBuilder<OpenIdCoreLibrary>().AddOpenIdManagementLibrary();
+        var rateLimitingBuilder = serviceCollection.NewBuilder<RateLimitingLibrary>();
+        serviceCollection
+            .NewBuilder<OpenIdCoreLibrary>()
+            .AddOpenIdManagementLibrary(rateLimitingBuilder);
 
         serviceCollection.AddSingleton(
             Options.Create(new CellOptions { IsControlPlane = isControlPlane })

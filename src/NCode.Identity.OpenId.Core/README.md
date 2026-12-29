@@ -10,7 +10,7 @@ the mirror of the global directory a cell reads.
 `builder.AddOpenIdCoreLibrary(claimsBuilder, cryptographyBuilder)` extends the `IServiceBuilder<SettingsLibrary>` that
 `services.AddSettingsLibrary()` returns. Its arguments, the builders that `AddClaimsLibrary()` and
 `AddCryptographyLibrary()` return, prove that the claims and cryptography services are registered. It returns
-`IServiceBuilder<OpenIdCoreLibrary>`, which `AddOpenIdAuthenticationLibrary(…)` and `AddOpenIdManagementLibrary()`
+`IServiceBuilder<OpenIdCoreLibrary>`, which `AddOpenIdAuthenticationLibrary(…)` and `AddOpenIdManagementLibrary(…)`
 extend.
 
 ```csharp

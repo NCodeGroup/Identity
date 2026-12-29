@@ -2,6 +2,8 @@
 NCode.Identity.RateLimiting.DefaultRegistration
 NCode.Identity.RateLimiting.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 NCode.Identity.RateLimiting.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddRateLimitingServices() -> NCode.Registration.IServiceBuilder<NCode.Identity.RateLimiting.RateLimitingLibrary>!
-NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions
-NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder)
-NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder).WithRateLimiting(string! surface) -> TBuilder
+const NCode.Identity.RateLimiting.Options.RateLimitingOptions.SectionName = "RateLimiting" -> string!
+NCode.Identity.RateLimiting.Options.RateLimitingOptions
+NCode.Identity.RateLimiting.Options.RateLimitingOptions.Limits.get -> System.Collections.Generic.Dictionary<string!, int>!
+NCode.Identity.RateLimiting.Options.RateLimitingOptions.Limits.set -> void
+NCode.Identity.RateLimiting.Options.RateLimitingOptions.RateLimitingOptions() -> void

@@ -20,6 +20,7 @@ using NCode.Identity.OpenId.Client.KeyRings;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Options;
 using NCode.Identity.Secrets.Persistence.Options;
@@ -122,7 +123,9 @@ public static class IdentityServerBuilderExtensions
         /// The top-level <c>SecretProtection</c> section binds <see cref="SecretProtectionOptions"/>: it names the root
         /// key provider that protects the stored secrets and the Data Protection key ring at rest. The top-level
         /// <c>ApiReference</c> section binds <see cref="IdentityServerApiReferenceOptions"/>, which decide whether the
-        /// OpenAPI document and the API reference page are served. The top-level <c>Cell</c> section binds
+        /// OpenAPI document and the API reference page are served. The top-level <c>RateLimiting</c> section binds
+        /// <see cref="RateLimitingOptions"/>, the limits the host sets for the rate limits of the surfaces that serve
+        /// no tenant, such as <c>RateLimiting:Limits:api_address</c>. The top-level <c>Cell</c> section binds
         /// <see cref="CellOptions"/>, which name the cell this host runs, its region and its kind. The cell's cloud
         /// regions become the <see cref="KeyResidencyOptions.CloudRegions"/> that a key management service adapter
         /// keeps its keys in. The top-level <c>KeyRings</c> section holds the named key rings that the OpenID client
@@ -188,6 +191,7 @@ public static class IdentityServerBuilderExtensions
                 IdentityServerApiReferenceOptions.DefaultSectionName
             );
             var cellSection = configuration.GetSection(CellOptions.SectionName);
+            var rateLimitingSection = configuration.GetSection(RateLimitingOptions.SectionName);
 
             var serviceCollection = builder.ServiceCollection;
 
@@ -243,6 +247,9 @@ public static class IdentityServerBuilderExtensions
             serviceCollection.AddStrictOptions<IdentityServerApiReferenceOptions>(
                 apiReferenceSection
             );
+
+            // The host's limits of the surfaces that serve no tenant, such as the management API's (ADR-1246).
+            serviceCollection.AddStrictOptions<RateLimitingOptions>(rateLimitingSection);
 
             // The cell names itself, its region and its kind, and a cell that is not the control plane names the
             // control plane's issuer.

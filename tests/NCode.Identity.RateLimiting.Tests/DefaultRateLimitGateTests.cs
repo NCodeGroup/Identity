@@ -9,7 +9,7 @@ using Xunit;
 
 namespace NCode.Identity.RateLimiting.Tests;
 
-public sealed class RateLimitGateTests : BaseTests
+public sealed class DefaultRateLimitGateTests : BaseTests
 {
     private const string SurfaceName = "surface";
 
@@ -21,14 +21,14 @@ public sealed class RateLimitGateTests : BaseTests
 
     private DefaultHttpContext HttpContext { get; } = new();
 
-    private RateLimitGate Gate { get; }
+    private DefaultRateLimitGate Gate { get; }
 
-    public RateLimitGateTests()
+    public DefaultRateLimitGateTests()
     {
         MockSurfaces = CreateStrictMock<IRateLimitSurfaceCatalog>();
         MockRateLimiter = CreateStrictMock<IRequestRateLimiter>();
         MockSurface = CreateStrictMock<IRateLimitSurface>();
-        Gate = new RateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
+        Gate = new DefaultRateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
     }
 
     #region Scaffolding
@@ -185,7 +185,7 @@ public sealed class RateLimitGateTests : BaseTests
         SetupDecision(scope, RateLimitDecision.Admitted);
         var first = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
         resolved = true;
-        var later = new RateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
+        var later = new DefaultRateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
 
         var result = await later.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -210,7 +210,7 @@ public sealed class RateLimitGateTests : BaseTests
         var scope = SetupScope();
         SetupDecision(scope, RateLimitDecision.Admitted);
         await Gate.InvokeAsync(HttpContext, CancellationToken.None);
-        var second = new RateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
+        var second = new DefaultRateLimitGate(MockSurfaces.Object, MockRateLimiter.Object);
 
         var result = await second.InvokeAsync(HttpContext, CancellationToken.None);
 

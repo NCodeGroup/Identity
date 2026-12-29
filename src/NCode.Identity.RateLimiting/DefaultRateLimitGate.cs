@@ -8,7 +8,7 @@ using NCode.Identity.AspNetCore;
 namespace NCode.Identity.RateLimiting;
 
 /// <summary>
-/// The <see cref="IEndpointGate"/> that judges the <see cref="RateLimitStages.Request"/> stage of the surface an
+/// The <see cref="IRateLimitGate"/> that judges the <see cref="RateLimitStages.Request"/> stage of the surface an
 /// endpoint's last <see cref="RateLimitingMetadata"/> names, before minimal APIs bind the endpoint's parameters, and
 /// answers a refused request with a <see cref="RateLimitRefusalResult"/> before any endpoint work, whose body is the
 /// one the surface writes or, when it writes none, a problem document whose <c>retryAfterSeconds</c> member repeats
@@ -19,10 +19,10 @@ namespace NCode.Identity.RateLimiting;
 /// <param name="surfaces">The catalog of the registered surfaces.</param>
 /// <param name="rateLimiter">The request rate limiter.</param>
 // See ADR-1246.
-internal sealed class RateLimitGate(
+internal sealed class DefaultRateLimitGate(
     IRateLimitSurfaceCatalog surfaces,
     IRequestRateLimiter rateLimiter
-) : IEndpointGate
+) : IRateLimitGate
 {
     /// <summary>
     /// Gets the key under which a request records in <see cref="HttpContext.Items"/> that a gate judged it.

@@ -64,6 +64,19 @@ public sealed class ManagementProblemResponseOperationTransformerTests
     }
 
     [Fact]
+    public async Task TransformAsync_WhenA429HasOnlyItsReasonPhrase_FillsTheRateLimitDescription()
+    {
+        var operation = CreateOperation(("429", "Too Many Requests"));
+
+        await TransformAsync(operation, new ApiDescription(), CancellationToken.None);
+
+        Assert.Equal(
+            ManagementProblemResponseOperationTransformer.TooManyRequestsDescription,
+            DescriptionOf(operation, "429")
+        );
+    }
+
+    [Fact]
     public async Task TransformAsync_WhenA503HasNoDescription_FillsTheRootKeySentence()
     {
         var operation = CreateOperation(("503", "Service Unavailable"));

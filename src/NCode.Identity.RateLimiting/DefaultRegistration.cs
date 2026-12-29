@@ -5,6 +5,7 @@ using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Registration;
 
@@ -22,9 +23,11 @@ public static class DefaultRegistration
     {
         /// <summary>
         /// Registers the rate-limiting library: the request rate limiter, the catalogs of the registered rate-limit
-        /// descriptors and surfaces, the rate-limit gate, the convention that limits every root endpoint group
-        /// <c>MapEndpointGroups()</c> maps by the surface its name names, and the check that stops the host at start
-        /// when an endpoint names a surface no package registers. The limiter counts through the
+        /// descriptors and surfaces, the rate-limit gate that <c>WithRateLimiting(surface)</c> adds, the convention
+        /// that limits every root endpoint group <c>MapEndpointGroups()</c> maps by the surface its name names, the
+        /// check that stops the host at start when an endpoint names a surface no package registers, and the host scope
+        /// of the surfaces that serve no tenant, with the <see cref="RateLimitingOptions"/> that set its limits,
+        /// validated when the host starts. The limiter counts through the
         /// <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the limits hold across
         /// every node that shares its coordination store.
         /// </summary>
@@ -45,6 +48,16 @@ public static class DefaultRegistration
                 IRateLimitSurfaceCatalog,
                 DefaultRateLimitSurfaceCatalog
             >();
+            serviceCollection.TryAddSingleton<IRateLimitGate, DefaultRateLimitGate>();
+            serviceCollection.TryAddSingleton<
+                IHostRateLimitScopeProvider,
+                DefaultHostRateLimitScopeProvider
+            >();
+            serviceCollection.AddOptionsValidator<
+                RateLimitingOptions,
+                RateLimitingOptionsValidator
+            >();
+            serviceCollection.AddOptions<RateLimitingOptions>().ValidateOnStart();
             serviceCollection.TryAddEnumerableSingleton<
                 IRootEndpointGroupConvention,
                 RateLimitRootEndpointGroupConvention

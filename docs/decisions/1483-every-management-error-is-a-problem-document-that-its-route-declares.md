@@ -98,17 +98,19 @@ answers `404` and `409` from the rows it read, and each route declares every pro
 8. **The route group declares the answers of its state filters.** `ManagementRootGroup` declares once, for every route,
    the `409` of `UnreadableSettingsEndpointFilter`
    ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md))
-   and the `503` of `OwnerRootKeyUnavailableEndpointFilter`
-   ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). A route declares its own `409`s
-   and no `503`.
+   the `503` of `OwnerRootKeyUnavailableEndpointFilter`
+   ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)) and the `429` of its rate limits
+   ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)). A route
+   declares its own `409`s and no `503` or `429`.
 9. **A problem that asks the caller to wait carries the wait in `retryAfterSeconds`.**
    `RetryAfterProblem.Create(httpContext, wait, problem)`, in the foundation package `NCode.Identity.AspNetCore`, writes
    every such problem of the family: it sets `Retry-After` and the problem's `retryAfterSeconds` member
    (`RetryAfterProblem.MemberName`) to the wait in whole seconds, rounded up and at least 1
    (`RetryAfterProblem.GetWaitSeconds`). The management API answers through it a rekey too soon, a root key change too
-   soon, an unavailable root key and an unreachable directory or control plane, the directory API its `503` for an
-   unreachable token issuer, and the setup API its `429`. The rekey-too-soon detail is "The last rotation of this master
-   key has not reached every replica yet."; the wait is in the member, not in the prose.
+   soon, an unavailable root key, an unreachable directory or control plane and a request over a rate limit, the
+   directory API its `503` for an unreachable token issuer, and the setup API its `429`. The rekey-too-soon detail is
+   "The last rotation of this master key has not reached every replica yet."; the wait is in the member, not in the
+   prose.
 10. **`ManagementProblemMembers` names the extension members.** The public constants `retryAfterSeconds`, `ownerType`,
     `ownerId`, `provider`, `keyReference`, `settingsScope`, `documentError` and `accessIdentity` are the names of the
     extension members the management API writes, and every writer and test uses them. `RetryAfterSeconds` is
@@ -119,8 +121,8 @@ answers `404` and `409` from the rows it read, and each route declares every pro
 11. **Tests read the declarations from the routes.** `EndpointProblemMetadata` in
     `tests/NCode.Identity.OpenId.Management.TestSupport` reads a handler's declarations. Each handler's
     `Map_Always_DeclaresAndDescribesEveryProblemARouteAnswers` theory pins the exact problems of its routes.
-    `ManagementRouteProblemDeclarationTests` walks every `/api` route and asserts the group's `409` and `503` and, for
-    every route except the four authenticated-caller routes
+    `ManagementRouteProblemDeclarationTests` walks every `/api` route and asserts the group's `409`, `429` and `503`
+    and, for every route except the four authenticated-caller routes
     ([ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)),
     `401` and `403`. `ManagementRequestBindingTests` asserts that a malformed body answers `400`, a wrong content type
     `415`, a wrong method `405` and an unknown path under the prefix `404`, each as `application/problem+json`.

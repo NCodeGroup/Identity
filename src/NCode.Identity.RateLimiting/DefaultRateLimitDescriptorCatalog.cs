@@ -31,6 +31,11 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     > DescriptorsByStage { get; }
 
     /// <summary>
+    /// Gets the names of the registered descriptors.
+    /// </summary>
+    private FrozenSet<string> Names { get; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DefaultRateLimitDescriptorCatalog"/> class.
     /// </summary>
     /// <param name="dataSources">The data sources that contribute the rate-limit descriptors.</param>
@@ -66,6 +71,7 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
             }
         }
 
+        Names = names.ToFrozenSet(StringComparer.Ordinal);
         DescriptorsByStage = descriptorsByStage.ToFrozenDictionary(
             static pair => pair.Key,
             static pair =>
@@ -78,6 +84,12 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     /// <inheritdoc />
     public ImmutableArray<RateLimitDescriptor> GetStage(string surface, string stage) =>
         DescriptorsByStage.TryGetValue((surface, stage), out var descriptors) ? descriptors : [];
+
+    /// <inheritdoc />
+    IReadOnlySet<string> IRateLimitDescriptorCatalog.Names => Names;
+
+    /// <inheritdoc />
+    public bool Contains(string name) => Names.Contains(name);
 
     /// <summary>
     /// Determines whether a name of a descriptor, a surface or a stage is empty or contains whitespace.

@@ -181,12 +181,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   (`SecretsLibraryBuilder`, `JoseLibraryBuilder`, `JwtLibraryBuilder`, `OpenIdAuthenticationLibraryBuilder`,
   `OpenIdManagementLibraryBuilder` and the rest). `AddOpenIdCoreLibrary()` extends `IServiceBuilder<SettingsLibrary>`
   and takes `IServiceBuilder<ClaimsLibrary>` and `IServiceBuilder<CryptographyLibrary>`,
-  `AddOpenIdAuthenticationLibrary()` and `AddOpenIdManagementLibrary()` extend `IServiceBuilder<OpenIdCoreLibrary>`, the
-  first taking `IServiceBuilder<JoseLibrary>`, and `AddInteractiveAuthentication(...)` extends
-  `IServiceBuilder<OpenIdAuthenticationLibrary>`. Every NCode.Identity library marker lives in its abstractions package,
-  such as `SettingsLibrary`, `ClaimsLibrary` and `CryptographyLibrary` in their abstractions packages,
-  `OpenIdCoreLibrary` in `NCode.Identity.OpenId.Abstractions`, `OpenIdManagementLibrary` in
-  `NCode.Identity.OpenId.Management.Abstractions`, `LocalAccountLibrary` in
+  `AddOpenIdAuthenticationLibrary(…)` and `AddOpenIdManagementLibrary(…)` extend `IServiceBuilder<OpenIdCoreLibrary>`,
+  the first taking `IServiceBuilder<JoseLibrary>` and both taking `IServiceBuilder<RateLimitingLibrary>`, and
+  `AddInteractiveAuthentication(...)` extends `IServiceBuilder<OpenIdAuthenticationLibrary>`. Every NCode.Identity
+  library marker lives in its abstractions package, such as `SettingsLibrary`, `ClaimsLibrary` and `CryptographyLibrary`
+  in their abstractions packages, `OpenIdCoreLibrary` in `NCode.Identity.OpenId.Abstractions`, `OpenIdManagementLibrary`
+  in `NCode.Identity.OpenId.Management.Abstractions`, `LocalAccountLibrary` in
   `NCode.Identity.OpenId.Accounts.Abstractions` and `StoreManagerLibrary` in `NCode.Identity.Persistence.Abstractions`.
   The `NCode.Identity.OpenId.Persistence.EntityFramework.Core` registration class is `DefaultRegistration`
   ([ADR-1069](docs/decisions/1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)).

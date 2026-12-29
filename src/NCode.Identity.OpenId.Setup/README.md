@@ -6,9 +6,9 @@ global administrator through a one-time setup token, and the recovery of adminis
 ## Registration
 
 `builder.AddInstanceSetup(configuration, hostEnvironment)` extends the `IServiceBuilder<OpenIdManagementLibrary>` that
-`AddOpenIdManagementLibrary()` returns, binds `SetupOptions` strictly from the `Setup` section, validated when the host
-starts, and maps the `/setup` routes, served over HTTPS only, or also over plain HTTP from a loopback address when
-`LocalDevelopment:Enabled` is on.
+`AddOpenIdManagementLibrary(rateLimitingBuilder)` returns, binds `SetupOptions` strictly from the `Setup` section,
+validated when the host starts, and maps the `/setup` routes, served over HTTPS only, or also over plain HTTP from a
+loopback address when `LocalDevelopment:Enabled` is on.
 
 ## Related Packages
 

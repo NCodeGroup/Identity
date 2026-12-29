@@ -3,6 +3,7 @@
 
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -26,6 +27,7 @@ using NCode.Identity.Settings;
 using NCode.Jose;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
+using NCode.Jwt;
 using NCode.Jwt.Issuance;
 using NCode.Mediator;
 using NCode.Secrets;
@@ -50,7 +52,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
-        serviceCollection.AddSecretsLibrary().AddJoseLibrary();
+        serviceCollection.AddSecretsLibrary().AddJoseLibrary().AddJwtLibrary();
         ServiceProvider = serviceCollection.BuildServiceProvider();
 
         var tenantKey = ServiceProvider
@@ -176,7 +178,12 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         MockContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object).Verifiable();
     }
 
-    private void SetupClaimsCommands()
+    // The claims pipeline's handlers write the subject, the token's identifier and the client, which every access token
+    // carries; a test adds its own claims through the callbacks.
+    private void SetupClaimsCommands(
+        Action<ICollection<Claim>>? addSubjectClaims = null,
+        Action<IDictionary<string, object>>? addPayloadClaims = null
+    )
     {
         MockMediator
             .Setup(x =>
@@ -184,6 +191,14 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
                     It.IsAny<GetAccessTokenSubjectClaimsCommand>(),
                     It.IsAny<CancellationToken>()
                 )
+            )
+            .Callback(
+                (GetAccessTokenSubjectClaimsCommand command, CancellationToken _) =>
+                {
+                    var subjectClaim = new Claim(JoseClaimNames.Payload.Sub, "client-principal");
+                    command.SubjectClaims.Add(subjectClaim);
+                    addSubjectClaims?.Invoke(command.SubjectClaims);
+                }
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
@@ -194,8 +209,24 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
                     It.IsAny<CancellationToken>()
                 )
             )
+            .Callback(
+                (GetAccessTokenPayloadClaimsCommand command, CancellationToken _) =>
+                {
+                    command.PayloadClaims[JoseClaimNames.Payload.Jti] = "token-1";
+                    command.PayloadClaims[JoseClaimNames.Payload.ClientId] = "client-1";
+                    addPayloadClaims?.Invoke(command.PayloadClaims);
+                }
+            )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
+    }
+
+    // Reads one base64url segment of a compact JWT as the JSON object it holds.
+    private static JsonElement ReadSegment(string jwt, int index)
+    {
+        var segment = jwt.Split('.')[index];
+        var bytes = BinaryTextEncoding.DecodeToArray(segment, BinaryTextFormat.Base64UrlStrict);
+        return JsonElement.Parse(bytes);
     }
 
     // The policy's settings are a value-provider stub: the token service reads them, it does not combine them.
@@ -543,6 +574,96 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         Assert.Equal(Issuer, encoded.Issuer);
         Assert.Equal(Audience, Assert.Single(encoded.Audiences));
         Assert.Equal(CreatedWhen + TimeSpan.FromMinutes(2), encoded.Expires);
+    }
+
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenThePipelineWritesClaims_IssuesThemWithTheTokenTypeAndLifetime()
+    {
+        var tokenRequest = CreateTokenRequest() with
+        {
+            ExtraSignatureHeaderClaims = new Dictionary<string, object>
+            {
+                ["x-request"] = "request-1",
+            },
+        };
+        var resolution = SetupResolution(tokenRequest);
+        SetupContext();
+        SetupClaimsCommands(
+            subjectClaims =>
+            {
+                subjectClaims.Add(new Claim(JoseClaimNames.Payload.Amr, "pwd"));
+                subjectClaims.Add(new Claim(JoseClaimNames.Payload.Amr, "mfa"));
+                subjectClaims.Add(new Claim("department", "engineering"));
+            },
+            payloadClaims =>
+            {
+                payloadClaims[JoseClaimNames.Payload.Tid] = "tenant-1";
+                payloadClaims[JoseClaimNames.Payload.Scope] = "read:x";
+                payloadClaims[JoseClaimNames.Payload.Sid] = "session-1";
+            }
+        );
+
+        var policy = new AccessTokenPolicy
+        {
+            Settings = CreatePolicySettings(TimeSpan.FromMinutes(2)),
+            SigningCredentials = SigningCredentials,
+        };
+        MockPolicyService
+            .Setup(x =>
+                x.Evaluate(
+                    MockContext.Object,
+                    MockClient.Object,
+                    tokenRequest.Confirmation,
+                    resolution
+                )
+            )
+            .Returns(policy)
+            .Verifiable();
+
+        JwtIssuanceParameters? encoded = null;
+        MockJwtIssuer
+            .Setup(x =>
+                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+            )
+            .Callback(
+                (JwtIssuanceParameters parameters, CancellationToken _) => encoded = parameters
+            )
+            .ReturnsAsync("access-token-jwt")
+            .Verifiable();
+        SetupIssuedAudit();
+
+        await Service.CreateAccessTokenAsync(
+            MockContext.Object,
+            MockClient.Object,
+            tokenRequest,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(encoded);
+        var jwtIssuer = ServiceProvider.GetRequiredService<IJwtIssuer>();
+        var jwt = await jwtIssuer.IssueAsync(encoded, CancellationToken.None);
+        var header = ReadSegment(jwt, 0);
+        Assert.Equal(JoseTokenTypes.AccessTokenJwt, header.GetProperty("typ").GetString());
+        Assert.Equal("PS256", header.GetProperty("alg").GetString());
+        Assert.Equal("tenant", header.GetProperty("kid").GetString());
+        Assert.Equal("request-1", header.GetProperty("x-request").GetString());
+        var payload = ReadSegment(jwt, 1);
+        var issuedAt = CreatedWhen.ToUnixTimeSeconds();
+        Assert.Equal(issuedAt, payload.GetProperty("iat").GetInt64());
+        Assert.Equal(issuedAt, payload.GetProperty("nbf").GetInt64());
+        Assert.Equal(issuedAt + 120, payload.GetProperty("exp").GetInt64());
+        Assert.Equal(Issuer, payload.GetProperty("iss").GetString());
+        Assert.Equal(Audience, payload.GetProperty("aud").GetString());
+        Assert.Equal("client-principal", payload.GetProperty("sub").GetString());
+        Assert.Equal("token-1", payload.GetProperty("jti").GetString());
+        Assert.Equal("client-1", payload.GetProperty("client_id").GetString());
+        Assert.Equal("tenant-1", payload.GetProperty("tid").GetString());
+        Assert.Equal("read:x", payload.GetProperty("scope").GetString());
+        Assert.Equal("session-1", payload.GetProperty("sid").GetString());
+        Assert.Equal("engineering", payload.GetProperty("department").GetString());
+        var methods = payload.GetProperty("amr").EnumerateArray();
+        Assert.Equal(["pwd", "mfa"], methods.Select(method => method.GetString()));
+        Assert.Equal(13, payload.EnumerateObject().Count());
     }
 
     [Fact]

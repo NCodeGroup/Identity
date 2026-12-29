@@ -220,15 +220,19 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
 - 👁 **A configuration callback takes one growable type** — template [Public API](csharp.instructions.md#public-api).
 - 👁 **No cross-assembly `InternalsVisibleTo` in production** — template [Public API](csharp.instructions.md#public-api)
   and [project-template ADR-0104](../../docs/decisions/project-template/0104-no-cross-assembly-internalsvisibleto.md).
-- 👁 **An implementation package references only `*.Abstractions` packages — never another implementation package.**
-  Cross-implementation collaboration flows through an interface owned by an `*.Abstractions` package, resolved from DI;
-  the concrete type is registered by its own package's `DefaultRegistration.cs` (§4) and referenced in exactly one place
-  — the composition root (`AddIdentityServer()` on the `NCode.Registration` `IServiceBuilder<TMarker>` builder). A new
-  capability shared by more than one implementation therefore ships as an abstraction/implementation **pair**. An
-  implementation `.csproj` whose `ProjectReference` names a non-`Abstractions` package is a violation. A foundation
-  package (`NCode.Identity.Json`, `NCode.Identity.Time`, `NCode.Identity.AspNetCore`, and the NCode.Jose product's
-  `NCode.Jose.Json` and `NCode.Jose.Time`) is the exception: any package may reference it
-  ([ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md),
+- 👁 **An implementation package references only `*.Abstractions`, foundation and composition-contract packages — never
+  another implementation package.** Cross-implementation collaboration flows through an interface owned by an
+  `*.Abstractions` package, resolved from DI; the concrete type is registered by its own package's
+  `DefaultRegistration.cs` (§4) and referenced in exactly one place — the composition root (`AddIdentityServer()` on the
+  `NCode.Registration` `IServiceBuilder<TMarker>` builder). A new capability shared by more than one implementation
+  therefore ships as an abstraction/implementation **pair**. An implementation `.csproj` whose `ProjectReference` names
+  any other package is a violation. A foundation package (`NCode.Identity.Json`, `NCode.Identity.Time`,
+  `NCode.Identity.AspNetCore`, and the NCode.Jose product's `NCode.Jose.Json` and `NCode.Jose.Time`) is an exception:
+  any package may reference it. So are NCode.Identity's composition contracts, `NCode.Identity.Registration` and
+  `NCode.Identity.Registration.AspNetCore`, whose contracts, such as `IStartupPrerequisite`, `IEndpointGroup` and
+  `IRootEndpointGroupConvention`, an implementation implements to join the host's composition
+  ([ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
+  decision 3,
   [ADR-1543](../../docs/decisions/1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md)).
 - 👁 **An `.Abstractions` package holds contracts, data and the pure form rules of the values its contracts carry**
   (`TenantIdentifierRules`, `CellLabelRules`, `AbsoluteUri`, `DatabaseRoleNameRules` with the Postgres identifier

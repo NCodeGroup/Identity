@@ -2667,6 +2667,31 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task RotateSecretAsync_WhenCreateIsDenied_ReturnsForbiddenWithoutReadingTheKey()
+    {
+        SetupAuthorization(Operations.Create, AuthorizationResult.Failed());
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenUpdateIsDenied_ReturnsForbiddenWithoutReadingTheKey()
+    {
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupAuthorization(Operations.Update, AuthorizationResult.Failed());
+        var rotator = MockRepository.Create<ITenantKeyRotator>();
+
+        var result = await RotateAsync(rotator, ifMatch: null, CancellationToken.None);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+    }
+
+    [Fact]
     public async Task RotateSecretAsync_WhenIfMatchDiffers_ReturnsPreconditionFailed()
     {
         SetupRotatableSecret();

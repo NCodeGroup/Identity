@@ -127,13 +127,15 @@ public sealed class DirectoryHostTests
     #region Endpoints Tests
 
     [Fact]
-    public async Task Endpoints_InTheHost_AreEachRateLimitedOrOptedOut()
+    public async Task Endpoints_InTheHost_AreEachOptedOutOfRateLimiting()
     {
+        // The directory host registers no rate-limit surface, so an endpoint that names one would fail its first
+        // request, and one that names neither a surface nor the opt-out would go unlimited: each endpoint opts out.
         await using var factory = new DirectoryHostFactory();
 
         var unlimited = factory
             .Services.GetRequiredService<EndpointDataSource>()
-            .Endpoints.Where(endpoint => endpoint.RateLimiting is null)
+            .Endpoints.Where(endpoint => endpoint.RateLimiting is not { Surface: null })
             .Select(endpoint => endpoint.DisplayName ?? "(unnamed)")
             .ToList();
 

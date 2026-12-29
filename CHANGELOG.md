@@ -3651,17 +3651,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1169](docs/decisions/1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md)).
 
 - **Rate limits and quotas are registered descriptors judged in one round trip per stage.** Each limit is a
-  `RateLimitDescriptor` (name, stage, order, window, sliding or fixed, limit and overage settings, metered only, usage
-  meters, partition selector) contributed through `ICollectionDataSource<RateLimitDescriptor>`, and
-  `RateLimitPartitions` names the five built-ins. `IRequestRateLimiter.AcquireAsync(stage, RateLimitContext,
-  CancellationToken)` and `RateLimitDecision` are public in `NCode.Identity.OpenId.Authentication.Abstractions`, so a
-  package judges a stage of its own (`RateLimitStages`); the limiter marks a refused request, and
-  `RateLimitEndpointFilter` records the usage meters once the endpoint has run. A stage counts its limits in one
-  `IncrementBatchAsync` call to NCode.Coordination's `ICounterService`, after one read of the previous window for each
-  sliding limit, in the tenant's keyspace (`TenantKeyspaces`), and the `RateLimitExceeded` log event names the window
+  `RateLimitDescriptor` (name, surfaces, stage, order, window, sliding or fixed, default limit, partition selector)
+  contributed through `ICollectionDataSource<RateLimitDescriptor>`, and `RateLimitPartitions` names the five built-ins
+  of the `openid` surface. A limit a tenant sets is a `TenantRateLimit` (the descriptor's name, its limit and overage
+  settings, and its usage meters) contributed through `ICollectionDataSource<TenantRateLimit>`; the tenant's scope reads
+  it from the client's effective settings when the stage names a client, marks a refused request, and adds the usage
+  meters of each admitting stage, which `RateLimitEndpointFilter` records once the endpoint has run. A package judges a
+  stage of its own, such as `OpenIdRateLimitStages.ClientAuthentication` and `TokenRequest`, through
+  `IRequestRateLimiter.AcquireAsync`. A stage counts its limits in one `IncrementBatchAsync` call to
+  NCode.Coordination's `ICounterService`, after one read of the previous window for each sliding limit, in the tenant's
+  keyspace (`TenantKeyspaces`), and the `RateLimitExceeded` log event names the window
   ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md),
   [#232](https://github.com/NCodeGroup/Identity/issues/232),
-  [#1197](https://github.com/NCodeGroup/Identity/issues/1197)).
+  [#1197](https://github.com/NCodeGroup/Identity/issues/1197),
+  [#1268](https://github.com/NCodeGroup/Identity/issues/1268)).
 
 - **The rate limiter bounds its store calls and pauses them during an outage.** A stage's counter calls are bounded
   together to 100 ms and, after a failure, the limiter stops calling the store for 10 s, admitting every request

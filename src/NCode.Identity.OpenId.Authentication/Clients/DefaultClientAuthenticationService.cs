@@ -28,7 +28,7 @@ internal class DefaultClientAuthenticationService(
     IEnumerable<IClientAuthenticationHandler> handlers,
     IClientAuthenticationMethodCatalog clientAuthenticationMethodCatalog,
     IAuditEventRecorder auditEventRecorder,
-    IRequestRateLimiter rateLimiter,
+    ITenantRateLimiter rateLimiter,
     ILogger<DefaultClientAuthenticationService> logger
 ) : IClientAuthenticationService
 {
@@ -41,7 +41,7 @@ internal class DefaultClientAuthenticationService(
 
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
-    private IRequestRateLimiter RateLimiter { get; } = rateLimiter;
+    private ITenantRateLimiter RateLimiter { get; } = rateLimiter;
 
     private ILogger<DefaultClientAuthenticationService> Logger { get; } = logger;
 
@@ -67,14 +67,10 @@ internal class DefaultClientAuthenticationService(
         // it would let anyone spend its allowance and refuse its real users.
         if (authenticationResult.ConfidentialClient is { } client)
         {
-            var rateLimitContext = new RateLimitContext
-            {
-                OpenIdContext = openIdContext,
-                Client = client,
-            };
             var decision = await RateLimiter.AcquireAsync(
-                RateLimitStages.ClientAuthentication,
-                rateLimitContext,
+                OpenIdRateLimitStages.ClientAuthentication,
+                openIdContext,
+                client,
                 cancellationToken
             );
             if (decision.RetryAfter is { } retryAfter)

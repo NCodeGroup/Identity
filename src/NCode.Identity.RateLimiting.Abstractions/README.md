@@ -1,0 +1,27 @@
+# NCode.Identity.RateLimiting.Abstractions
+
+The contracts of NCode.Identity's rate limiting, for any endpoint group: the `RateLimitDescriptor` a package registers
+for each limit, the `RateLimitContext` and `RateLimitScope` of a request, the `RateLimitStages`, the `RateLimitDecision`
+and `IRequestRateLimiter`, the remote-address selector `RateLimitSelectors.RemoteAddress`, and the `RateLimitingLibrary`
+marker.
+
+## Registration
+
+The package holds contracts only and registers nothing: `AddRateLimitingServices()` from `NCode.Identity.RateLimiting`
+registers the limiter. A package adds a limit by contributing a `RateLimitDescriptor` through
+`ICollectionDataSource<RateLimitDescriptor>`, and judges a stage of its own by calling
+`IRequestRateLimiter.AcquireAsync` with the `RateLimitScope` that gives the request's keyspace and limits.
+
+## Related Packages
+
+- `NCode.Identity.RateLimiting` is the implementation.
+- `NCode.Coordination.Abstractions` holds the keyspace a scope counts in.
+
+## Documentation
+
+- [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
+  how they compose.
+- [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
+  rate limits are registered descriptors counted in shared coordination counters.
+- NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
+  ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

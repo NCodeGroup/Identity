@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>NCode.Identity.RateLimiting</RootNamespace>
+        <Description>The contracts of NCode.Identity's rate limiting, for any endpoint group: the rate-limit descriptor a package registers, the context and scope of a request, the stages, the decision and the request rate limiter, the remote-address selector, and the RateLimitingLibrary marker.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.AspNetCore\NCode.Identity.AspNetCore.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
+        <PackageReference Include="NCode.Coordination.Abstractions" />
+        <PackageReference Include="NCode.Registration" />
+    </ItemGroup>
+</Project>

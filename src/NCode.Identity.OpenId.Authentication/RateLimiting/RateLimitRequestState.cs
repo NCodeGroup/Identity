@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 
 /// <summary>
-/// Holds what the request rate limiter records on one request: whether a stage refused it, and the usage meters of
+/// Holds what the tenant's rate-limit scope records on one request: whether a stage refused it, and the usage meters of
 /// every stage that admitted it. <see cref="RateLimitEndpointFilter"/> reads it once the endpoint has run, and records
 /// the meters unless a stage refused the request. The state lives in <see cref="HttpContext.Items"/>, so it ends with
 /// the request.

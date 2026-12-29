@@ -12,6 +12,7 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
 using Xunit;
@@ -23,14 +24,14 @@ public class DefaultClientAuthenticationServiceTests : BaseTests
     private const string ClientId = "client-1";
 
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
-    private Mock<IRequestRateLimiter> MockRateLimiter { get; }
+    private Mock<ITenantRateLimiter> MockRateLimiter { get; }
     private Mock<OpenIdContext> MockContext { get; }
     private int HandlerCount { get; set; }
 
     public DefaultClientAuthenticationServiceTests()
     {
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
-        MockRateLimiter = CreateStrictMock<IRequestRateLimiter>();
+        MockRateLimiter = CreateStrictMock<ITenantRateLimiter>();
 
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
         mockErrorFactory
@@ -156,10 +157,9 @@ public class DefaultClientAuthenticationServiceTests : BaseTests
         MockRateLimiter
             .Setup(x =>
                 x.AcquireAsync(
-                    RateLimitStages.ClientAuthentication,
-                    It.Is<RateLimitContext>(context =>
-                        context.OpenIdContext == MockContext.Object && context.Client == client
-                    ),
+                    OpenIdRateLimitStages.ClientAuthentication,
+                    MockContext.Object,
+                    client,
                     CancellationToken.None
                 )
             )
@@ -476,10 +476,9 @@ public class DefaultClientAuthenticationServiceTests : BaseTests
         MockRateLimiter
             .Setup(x =>
                 x.AcquireAsync(
-                    RateLimitStages.ClientAuthentication,
-                    It.Is<RateLimitContext>(context =>
-                        context.OpenIdContext == MockContext.Object && context.Client == client
-                    ),
+                    OpenIdRateLimitStages.ClientAuthentication,
+                    MockContext.Object,
+                    client,
                     CancellationToken.None
                 )
             )

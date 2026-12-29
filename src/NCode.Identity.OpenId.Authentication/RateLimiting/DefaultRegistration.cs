@@ -4,6 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Authentication.Metrics;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
 using NCode.Registration;
@@ -20,23 +21,29 @@ internal static class DefaultRegistration
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
-        /// Configures the request rate limiter and the rate-limit setting descriptors; the OpenID endpoint group
-        /// installs the limiter's endpoint filter. The limiter counts through the
-        /// <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the limits hold across
-        /// every node that shares its coordination store.
+        /// Configures the OpenID provider's rate limits on the <c>openid</c> surface: their descriptors, the tenant
+        /// limits and rate-limit setting descriptors that set them, and the tenant rate limiter that judges them in the
+        /// tenant's scope; the OpenID endpoint group installs its endpoint filter. The judging is the request rate
+        /// limiter's, which the rate-limiting library registers.
         /// </summary>
+        /// <param name="rateLimitingBuilder">The <see cref="RateLimitingLibrary"/> builder, the compile-time proof that
+        /// the request rate limiter the tenant rate limiter judges through is registered.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
-        public IServiceBuilder<OpenIdAuthenticationLibrary> AddRateLimitingServices()
+        public IServiceBuilder<OpenIdAuthenticationLibrary> AddRateLimitingServices(
+            IServiceBuilder<RateLimitingLibrary> rateLimitingBuilder
+        )
         {
+            ArgumentNullException.ThrowIfNull(rateLimitingBuilder);
+
             var serviceCollection = builder.ServiceCollection;
 
             serviceCollection.AddMetrics();
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddSingleton<AuthenticationMetrics>();
-            serviceCollection.TryAddSingleton<IRequestRateLimiter, DefaultRequestRateLimiter>();
+            serviceCollection.TryAddSingleton<ITenantRateLimiter, DefaultTenantRateLimiter>();
             serviceCollection.TryAddSingleton<
-                IRateLimitDescriptorCatalog,
-                DefaultRateLimitDescriptorCatalog
+                ITenantRateLimitCatalog,
+                DefaultTenantRateLimitCatalog
             >();
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
@@ -45,6 +52,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 DefaultRateLimitDescriptorDataSource
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<TenantRateLimit>,
+                DefaultTenantRateLimitDataSource
             >();
 
             return builder;

@@ -12,6 +12,7 @@ using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.RateLimiting;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.OpenId.Authentication.Clients;
 

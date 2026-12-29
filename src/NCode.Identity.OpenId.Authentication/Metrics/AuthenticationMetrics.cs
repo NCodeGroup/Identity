@@ -21,14 +21,6 @@ internal sealed class AuthenticationMetrics
 
     internal const string TenantEnvironmentTypeAttribute = "ncode.identity.tenant.environment_type";
 
-    internal const string AdmittedResult = "admitted";
-
-    internal const string RejectedResult = "rejected";
-
-    internal const string OverageResult = "overage";
-
-    internal const string StoreUnavailableResult = "store_unavailable";
-
     internal const string OutboundRetriesName = "ncode.identity.outbound_http.retries";
 
     internal const string OutboundTimeoutsName = "ncode.identity.outbound_http.timeouts";

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>NCode.Identity.RateLimiting</RootNamespace>
+        <Description>Rate limiting for NCode.Identity's endpoint groups: the request rate limiter judges each stage's registered rate-limit descriptors in batches of atomic increments to the shared NCode.Coordination counters, so a limit holds across replicas, and fails open behind a bounded wait and a breaker when the counter store does not answer.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.RateLimiting.Abstractions\NCode.Identity.RateLimiting.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="NCode.Coordination.Abstractions" />
+        <PackageReference Include="NCode.LiveCollections.Abstractions" />
+        <PackageReference Include="NCode.Registration" />
+    </ItemGroup>
+</Project>

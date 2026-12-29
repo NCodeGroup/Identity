@@ -26,7 +26,11 @@ public class CallTheManagementApiSamples
         // end-snippet
 
         using var message = CreateCallerRequest("access-token");
+        var authorization = message.Headers.Authorization;
 
-        Assert.Equal("Bearer", message.Headers.Authorization?.Scheme);
+        Assert.Equal(HttpMethod.Get, message.Method);
+        Assert.Equal("https://id.example.com/api/me", message.RequestUri?.OriginalString);
+        Assert.Equal("Bearer", authorization?.Scheme);
+        Assert.Equal("access-token", authorization?.Parameter);
     }
 }

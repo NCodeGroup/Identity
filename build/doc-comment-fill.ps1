@@ -359,8 +359,8 @@ function Get-SlashCommentLines([string[]]$Lines, [bool]$IsCSharp) {
 # The prose lines of a Markdown file: each line of a paragraph, a list item or a blockquote. A blank line, a heading, a
 # table row, an HTML line, a link reference definition, a callout's marker, a thematic break, a fenced or indented
 # code block, an HTML comment, the front matter, a metadata line of the record's header when $DecisionRecord is set
-# and an import or export line of a site page when $SitePage is set are none, so each ends a block.
-function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord, [bool]$SitePage) {
+# and an import or export line of a site page when $IsSitePage is set are none, so each ends a block.
+function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord, [bool]$IsSitePage) {
     $records = [System.Collections.Generic.List[object]]::new()
     $block = 0
     $inBlock = $false
@@ -407,7 +407,7 @@ function Get-MarkdownLines([string[]]$Lines, [bool]$DecisionRecord, [bool]$SiteP
             $inHeader = $false
         }
         if ($content.Trim().Length -eq 0 -or $content.TrimEnd() -cmatch $mdKeep -or
-            ($inHeader -and $content -cmatch $mdRecordMetadata) -or ($SitePage -and $line -cmatch $mdxEsm)) {
+            ($inHeader -and $content -cmatch $mdRecordMetadata) -or ($IsSitePage -and $line -cmatch $mdxEsm)) {
             continue
         }
         $item = $mdListItem.Match($content)

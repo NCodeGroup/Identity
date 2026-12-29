@@ -13,13 +13,14 @@ public class RunTenantsSamples
     public async Task RunTenantsCreateSample_Runs()
     {
         // begin-snippet: RunTenantsCreate
+        var settings = new { };
         var request = new CreateTenantRequest
         {
             TenantId = "acme",
             DisplayName = "Acme",
             Issuer = "https://acme.id.example.com",
             IsDisabled = false,
-            Settings = JsonSerializer.SerializeToElement(new { }),
+            Settings = JsonSerializer.SerializeToElement(settings),
         };
 
         using var message = new HttpRequestMessage(

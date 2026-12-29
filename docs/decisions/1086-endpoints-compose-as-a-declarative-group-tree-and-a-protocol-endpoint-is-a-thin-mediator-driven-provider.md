@@ -79,8 +79,8 @@ mapped onto the root after the groups.
 
 - `OpenIdEndpointGroup`, prefixed by the tenant route
   ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtls-alias-a-routed-second-host.md)), installs
-  the request-environment filter and `OpenIdExceptionEndpointFilter` beside its metrics, interaction-id, admission and
-  rate-limit filters.
+  its metrics, interaction-id, request-environment and admission gates, and the request-environment, tenant-usage and
+  `OpenIdExceptionEndpointFilter` filters.
 - `ManagementRootGroup` installs the management filters.
 - `OpenIdExceptionEndpointFilter` renders a thrown error through the endpoint's
   `IOpenIdEndpointExceptionHandlerMetadata` when it has one, and through the registered `IOpenIdExceptionHandler`

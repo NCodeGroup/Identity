@@ -105,9 +105,10 @@ the management API makes before it opens a scope.
 
 ### Opening the scope on the protocol surface
 
-`OpenIdEnvironmentEndpointFilter`, on the protocol and interactive endpoint groups, resolves and materializes the
-request's tenant inside an unscoped scope, then opens the ambient scope for that tenant for the rest of the request.
-Every read on the protocol surface is therefore confined to the request's resolved tenant.
+`OpenIdEnvironmentGate`, on the protocol and interactive endpoint groups, resolves and materializes the request's tenant
+inside an unscoped scope before the endpoint binds its parameters, and `OpenIdEnvironmentEndpointFilter` then opens the
+ambient scope for that tenant for the rest of the request. Every read on the protocol surface is therefore confined to
+the request's resolved tenant.
 
 ### Opening the scope in the management API
 

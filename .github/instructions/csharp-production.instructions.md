@@ -717,6 +717,13 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
   `AddEndpointGate<TGate>()`, never as an endpoint filter, which runs after minimal APIs bind the request's parameters
   and read its body. See
   [ADR-1520](../../docs/decisions/1520-a-caller-is-authenticated-before-its-request-body-is-read.md).
+- ✅ **Every endpoint is rate limited by a registered surface or opts out.** `MapEndpointGroups()` limits a root endpoint
+  group by the surface its `Name` names, after the group's own gates; an endpoint a host maps outside the group tree
+  calls `WithRateLimiting(surface)`, and one that must not be limited, such as a health probe or public metadata, calls
+  `WithoutRateLimiting()`. A package that names a surface registers its `IRateLimitSurface`, and no endpoint or endpoint
+  filter judges the `request` stage itself. `EndpointRateLimitingTests` and `DirectoryHostTests` fail on an endpoint a
+  host maps with neither. See
+  [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md).
 - 👁 **A stored settings document that cannot be honored is answered `409` once, by the management route group.** A
   management request resolves a document a store holds with
   `IEffectiveSettingsResolver.ResolveStored(parent, scopeName, ownerId, document)`, and the platform's committed one
@@ -778,9 +785,9 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
   state, when it mounts. Never add an endpoint the bundle must call before it can render. See
   [ADR-1253](../../docs/decisions/1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md).
 - 👁 **A content-hashed static file is served by a route group that resolves no tenant.**
-  `InteractiveBundleAssetEndpointGroup` takes the tenant-route prefix and adds no `OpenIdEnvironmentEndpointFilter`. It
-  reads through `NCode.Identity.AspNetCore`'s `SinglePageBundle<InteractiveBundleShell>`, whose file provider is rooted
-  at `assets`, so nothing outside `assets`, the bundle's `index.html` included, is servable, and `ServeAsset` sends a
+  `InteractiveBundleAssetEndpointGroup` takes the tenant-route prefix and adds no `OpenIdEnvironmentGate`. It reads
+  through `NCode.Identity.AspNetCore`'s `SinglePageBundle<InteractiveBundleShell>`, whose file provider is rooted at
+  `assets`, so nothing outside `assets`, the bundle's `index.html` included, is servable, and `ServeAsset` sends a
   served file `Cache-Control: public, max-age=31536000, immutable`. Every surface that serves a built bundle registers
   its own `SinglePageBundle<TIndex>`. See
   [ADR-1193](../../docs/decisions/1193-the-interactive-surface-uses-the-tenant-route-host-only-cookies-and-one-shared-single-page-bundle-helper.md).
@@ -914,7 +921,7 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
   endpoint any anonymous caller or cache fetches (discovery, the JSON Web Key Set) is marked `WithOpenIdMetered(false)`,
   so it spends only the per-minute limits, never the tenant's daily quota or billable usage. The tenant's rate-limit
   scope marks a request a stage refuses and adds the usage meters of each admitting stage to the request, and
-  `RateLimitEndpointFilter` records them after the endpoint runs unless a stage refused it, so a meter is a
+  `TenantUsageEndpointFilter` records them after the endpoint runs unless a stage refused it, so a meter is a
   `TenantRateLimit`'s `UsageMeter` or `OverageUsageMeter`, never an `ITenantUsageRecorder.Record` call beside a limit;
   answer a refusal with `RateLimitErrors.Refuse`. See
   [ADR-1198](../../docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md),

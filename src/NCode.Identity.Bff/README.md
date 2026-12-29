@@ -35,10 +35,11 @@ Every endpoint the BFF maps or marks, through `MapBffEndpoints()`, `MapBffRemote
 (`BffRateLimits.Surface`), in the shared coordination counters: `bff_address`, 1,200 requests a minute from one client
 address, and `bff_user`, 600 requests a minute of one signed-in user, counted once the BFF's authentication has resolved
 the request's session. A hub's negotiate request and each of its connect requests count as requests, and a request
-without a remote address is not counted by `bff_address`. `RateLimiting:Limits:bff_address` and
-`RateLimiting:Limits:bff_user` set other limits. A request over a limit is answered `429` with `Retry-After` and
-`Cache-Control: no-store`: a page navigation gets a page that names the wait, and any other request a problem document.
-A controller the host maps names the surface with `WithRateLimiting(BffRateLimits.Surface)`.
+without a remote address is not counted by `bff_address`. A counter store that cannot be read admits the request.
+`RateLimiting:Limits:bff_address` and `RateLimiting:Limits:bff_user` set other limits. A request over a limit is
+answered `429` with `Retry-After` and `Cache-Control: no-store`: a page navigation gets a page that names the wait, and
+any other request a problem document. A controller the host maps names the surface with
+`WithRateLimiting(BffRateLimits.Surface)`.
 
 ## Related Packages
 

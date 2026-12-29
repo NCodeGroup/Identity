@@ -34,11 +34,11 @@ without the cookie.**
    ASP.NET Core shared framework, because their contracts take `HttpContext` and `BffApiAttribute` derives from
    `AuthorizeAttribute`. `NCode.Identity.Bff` references only the family's abstraction and foundation packages
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)):
-   the host registers the protocol client, the events pipeline and NCode.Coordination. `AddBffLibrary(events)` extends
-   `IServiceBuilder<OpenIdClientLibrary>` and mints `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)`
-   binds the `Bff` section strictly. The `NCode.Identity.Bff.Server` composition root, the one package that references
-   the implementations, composes all of it with `AddIdentityBff(configuration)`, as `AddIdentityServer()` composes the
-   OP.
+   the host registers the protocol client, the events pipeline, the rate limiter and NCode.Coordination.
+   `AddBffLibrary(events, rateLimiting)` extends `IServiceBuilder<OpenIdClientLibrary>` and mints
+   `IServiceBuilder<BffLibrary>`; `AddBffConfiguration(configuration)` binds the `Bff` section strictly. The
+   `NCode.Identity.Bff.Server` composition root, the one package that references the implementations, composes all of it
+   with `AddIdentityBff(configuration)`, as `AddIdentityServer()` composes the OP.
 2. **The handle.** 32 random bytes in unpadded base64url (43 characters), minted afresh at every login. A cookie value
    of any other length is ignored.
 3. **The store key** is base64url(HKDF-SHA-256(handle, info `ncode.bff.session.id`, 32 bytes)). The store never sees the

@@ -248,7 +248,7 @@ The flow follows RFC 10017 Figure 1:
 | `NCode.Identity.OpenId.Client`                  | the above, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500) | Default implementations: cached discovery and JWKS, PAR, code / refresh / client-credentials / token-exchange requests, revocation, `private_key_jwt` and mTLS client authentication, DPoP with nonce handling, and ID-token and logout-token validation under the family's JWT policy ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)). It is useful on its own to any server-side client. It needs no ASP.NET Core runtime ([ADR-1285](decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)). |
 | `NCode.Identity.Bff.Protocol.Abstractions`      | nothing                                                         | The names a BFF and its browser clients share, which carry no server code: `BffDefaults`, `BffClaimTypes`, `BffEndpointPaths` and `BffUserDocumentNames` ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)). |
 | `NCode.Identity.Bff.Abstractions`               | the ASP.NET Core shared framework, `NCode.Identity.Bff.Protocol.Abstractions`, `NCode.Identity.OpenId.Client.Abstractions`, `NCode.Identity.Events.Abstractions`, `NCode.Registration` | BFF contracts: the session record and `IBffSessionStore`, token requirements and `IBffTokenAccessor`, login gates and session validators, `[BffApi]`, the audit event, problem types and name constants ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)). |
-| `NCode.Identity.Bff`                            | the above, `NCode.Identity.RateLimiting.Abstractions`, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500), the `NCode.Jwk` model ([NCodeGroup/Jose ADR-1119](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1119-a-di-free-jwk-package-models-keys-sets-and-thumbprints-and-key-types-register-their-rules.md)), YARP | The ASP.NET Core authentication scheme, the `/bff` endpoints (with the optional `/bff/jwks`), `UseBff()` with the cookie-acceptance checks, the token manager and `AddBffAccessTokenHandler`, local-API endpoint metadata (`AsBffApi`), the back-channel logout receiver, the remote-API forwarder on YARP's `IHttpForwarder` (`MapBffRemoteApi`), token attachment for routes in YARP configuration (`AddBffTransforms()`, `AsBffRemoteApis()`), and the opt-in `UseBffSecurityHeaders()`. Composed with `AddBffLibrary(events)` on the protocol client's builder and `AddBffConfiguration(configuration)`; the host registers the protocol client, events and NCode.Coordination. |
+| `NCode.Identity.Bff`                            | the above, `NCode.Identity.RateLimiting.Abstractions`, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500), the `NCode.Jwk` model ([NCodeGroup/Jose ADR-1119](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1119-a-di-free-jwk-package-models-keys-sets-and-thumbprints-and-key-types-register-their-rules.md)), YARP | The ASP.NET Core authentication scheme, the `/bff` endpoints (with the optional `/bff/jwks`), `UseBff()` with the cookie-acceptance checks, the token manager and `AddBffAccessTokenHandler`, local-API endpoint metadata (`AsBffApi`), the back-channel logout receiver, the remote-API forwarder on YARP's `IHttpForwarder` (`MapBffRemoteApi`), token attachment for routes in YARP configuration (`AddBffTransforms()`, `AsBffRemoteApis()`), and the opt-in `UseBffSecurityHeaders()`. Composed with `AddBffLibrary(events, rateLimiting)` on the protocol client's builder and `AddBffConfiguration(configuration)`; the host registers the protocol client, events, rate-limiting services and NCode.Coordination. |
 | `NCode.Identity.Bff.Blazor`                     | `NCode.Identity.Bff.Abstractions`, `NCode.Identity.RateLimiting.Abstractions` | The opt-in server half for Blazor: `AddBffBlazorLibrary`, `AsBffComponents`, the revalidating server `AuthenticationStateProvider`, and the circuit handler ([§5.14](#514-server-rendered-and-blazor-hosts)). |
 | `NCode.Identity.Bff.Blazor.Client`              | `NCode.Identity.Bff.Protocol.Abstractions`, `Microsoft.AspNetCore.Components.Authorization`, `Microsoft.Extensions.Http` | The opt-in WebAssembly half, which runs in the browser and holds no token: `AddBffBlazorClient`, the WebAssembly `AuthenticationStateProvider`, and `AddBffAntiforgeryHeader` ([§5.14](#514-server-rendered-and-blazor-hosts)). |
 | `NCode.Identity.Bff.Server`                     | `NCode.Identity.Bff`, and the protocol client, events, rate-limiting, secrets, JOSE and JWT implementations | The turnkey composition root: `AddIdentityBff(configuration)` composes every library a BFF needs in one call and exposes each library's builder (`IIdentityBffBuilder`), as `AddIdentityServer()` does for the OP. The host still registers the key rings its configuration names and NCode.Coordination (`AddIdentityCoordination`). |
@@ -890,13 +890,13 @@ deployment each have their own `PublicOrigin` and callback, and the `host` rule 
 shared coordination counters: `bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600
 requests a minute of one signed-in user, by the issuer and subject of the session the BFF's authentication resolves. A
 hub's negotiate request and each of its connect requests count as requests. A request without a remote address is not
-counted by `bff_address`, and a request that `UseBff()`'s checks or authorization refuse never reaches the gate.
-`RateLimiting:Limits:bff_address` and `RateLimiting:Limits:bff_user` set other limits. A request over a limit is
-answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a page
-navigation gets a static page that names the wait under a policy that allows nothing, and any other request a problem
-document whose `retryAfterSeconds` member repeats `Retry-After`; `UseBffSecurityHeaders()` adds each header the answer
-does not set. An endpoint the host maps beside the BFF's, such as a controller, names the surface with
-`WithRateLimiting(BffRateLimits.Surface)`
+counted by `bff_address`, and a request that `UseBff()`'s checks or authorization refuse never reaches the gate. A
+counter store that cannot be read admits the request, as every rate limit does. `RateLimiting:Limits:bff_address` and
+`RateLimiting:Limits:bff_user` set other limits. A request over a limit is answered `429 Too Many Requests` with
+`Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a page navigation gets a static page that
+names the wait under a policy that allows nothing, and any other request a problem document whose `retryAfterSeconds`
+member repeats `Retry-After`; `UseBffSecurityHeaders()` adds each header the answer does not set. An endpoint the host
+maps beside the BFF's, such as a controller, names the surface with `WithRateLimiting(BffRateLimits.Surface)`
 ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 ### 5.10 Frontends
@@ -1037,13 +1037,14 @@ that is not registered is rejected at startup.
 
 ### 5.12 Composition and configuration
 
-The sketch below shows the composition. `AddIdentityBff` composes the events, secrets, JOSE, JWT, protocol-client and
-BFF libraries and refuses an empty or wildcard `AllowedHosts` unless `LocalDevelopment:Enabled` is set; a host that
-needs a finer composition calls their `Add…Library` methods and `AddHostFilteringValidation(configuration)` from
-`NCode.Identity.AspNetCore` itself, as the composition root does.
+The sketch below shows the composition. `AddIdentityBff` composes the events, secrets, JOSE, JWT, protocol-client,
+rate-limiting and BFF libraries, binds the top-level `RateLimiting` section strictly, and refuses an empty or wildcard
+`AllowedHosts` unless `LocalDevelopment:Enabled` is set; a host that needs a finer composition calls their `Add…Library`
+methods and `AddHostFilteringValidation(configuration)` from `NCode.Identity.AspNetCore` itself, as the composition root
+does.
 
 ```csharp
-var bff = builder.Services.AddIdentityBff(builder.Configuration); // NCode.Identity.Bff.Server; binds "Bff" strictly
+var bff = builder.Services.AddIdentityBff(builder.Configuration); // NCode.Identity.Bff.Server; binds "Bff" and "RateLimiting" strictly
 builder.Services.AddIdentityCoordination(builder.Configuration, "bff"); // NCode.Identity.Coordination; "Coordination:Provider"
 bff.SecretsLibraryBuilder.AddAwsKmsRemoteKeyProvider(builder.Configuration); // a KMS that holds key ring keys; no key-creation location
 // builder.Services.AddKeyedSingleton<ISecretKeyCollectionProvider>( // the seam for a key ring from another source

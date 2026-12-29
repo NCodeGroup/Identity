@@ -31,24 +31,6 @@ public sealed class ManagementRateLimitTests
     #region Helpers
 
     /// <summary>
-    /// Creates the counter service of one in-process coordination provider, which several hosts share as the nodes of
-    /// one cluster.
-    /// </summary>
-    /// <returns>The shared counter service.</returns>
-    private static ICounterService CreateSharedCounters()
-    {
-        var serviceCollection = new ServiceCollection();
-        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
-        serviceCollection.AddLogging();
-        serviceCollection.AddMetrics();
-        serviceCollection.AddCoordination(builder =>
-            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
-        );
-        var serviceProvider = serviceCollection.BuildServiceProvider();
-        return serviceProvider.GetRequiredService<ICounterService>();
-    }
-
-    /// <summary>
     /// Sends an unauthenticated request to the caller route from a remote address.
     /// </summary>
     /// <param name="client">The client of the host that receives the request.</param>
@@ -101,7 +83,7 @@ public sealed class ManagementRateLimitTests
         await using var factory = new LimitedApplicationFactory(
             ManagementRateLimitNames.Address,
             limit: 2,
-            CreateSharedCounters(),
+            SharedCounters.Create(),
             clock
         );
         using var client = factory.CreateClient();
@@ -136,7 +118,7 @@ public sealed class ManagementRateLimitTests
     [Fact]
     public async Task GetCaller_WhenASecondReplicaSharesTheCounters_RefusesTheAddressOverTheLimitAcrossBoth()
     {
-        var counters = CreateSharedCounters();
+        var counters = SharedCounters.Create();
         var clock = new ShiftedTimeProvider();
         await using var first = new LimitedApplicationFactory(
             ManagementRateLimitNames.Address,
@@ -182,7 +164,7 @@ public sealed class ManagementRateLimitTests
         await using var factory = new LimitedApplicationFactory(
             ManagementRateLimitNames.Principal,
             limit: 2,
-            CreateSharedCounters(),
+            SharedCounters.Create(),
             new ShiftedTimeProvider()
         );
         using var client = await factory.CreateAdministratorClientAsync(CancellationToken.None);
@@ -214,27 +196,6 @@ public sealed class ManagementRateLimitTests
         /// The per-minute limit of one authenticated management caller.
         /// </summary>
         public const string Principal = "api_principal";
-    }
-
-    /// <summary>
-    /// A clock that reads the system's time shifted by an offset a test moves forward, so a test reaches the next rate
-    /// limit window without waiting for it.
-    /// </summary>
-    private sealed class ShiftedTimeProvider : TimeProvider
-    {
-        /// <summary>
-        /// Gets the offset added to the system's time.
-        /// </summary>
-        private TimeSpan Offset { get; set; }
-
-        /// <summary>
-        /// Moves the clock forward.
-        /// </summary>
-        /// <param name="offset">How far to move it.</param>
-        public void Shift(TimeSpan offset) => Offset += offset;
-
-        /// <inheritdoc />
-        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + Offset;
     }
 
     /// <summary>

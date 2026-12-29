@@ -17,7 +17,8 @@ namespace NCode.Identity.OpenId.Setup;
 /// the page and the page calls the API from the same origin, so no CORS policy applies. The routes have confidential
 /// bodies, so HTTP logging never writes a request or response body, and the group is excluded from the OpenAPI
 /// description. A literal route wins over the page's catch-all, so the surface is reachable whatever the tenant route
-/// strategy.
+/// strategy. The group is rate limited by its <c>setup</c> surface, whose <c>setup_attempts</c> limit counts the token
+/// checks and root creations of each client address (<see cref="RateLimiting.SetupRateLimitSurface"/>).
 /// </summary>
 internal sealed class SetupEndpointGroup : IEndpointGroup
 {
@@ -36,12 +37,7 @@ internal sealed class SetupEndpointGroup : IEndpointGroup
     /// <inheritdoc />
     public void ConfigureRoutes(RouteGroupBuilder group)
     {
-        // The setup surface opts out of rate limiting until its rate-limit surface is registered (issue #1272).
-        group
-            .WithFrontChannel()
-            .WithConfidentialBodies()
-            .ExcludeFromDescription()
-            .WithoutRateLimiting();
+        group.WithFrontChannel().WithConfidentialBodies().ExcludeFromDescription();
 
         group.MapGet("/", HandlePageAsync);
         group.MapGet("/{**rest}", HandlePageAsync);

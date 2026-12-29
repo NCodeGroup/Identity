@@ -3888,6 +3888,10 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal(
+            "A client's secret does not roll over automatically: the client holds its material.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     [Fact]

@@ -28,6 +28,23 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
     public const int DefaultUserLimit = 600;
 
     /// <summary>
+    /// The order of the address limit within the <see cref="RateLimitStages.Request"/> stage, which is judged before
+    /// the user limit.
+    /// </summary>
+    private const int AddressOrder = 100;
+
+    /// <summary>
+    /// The order of the user limit within the <see cref="RateLimitStages.Request"/> stage, which is judged after the
+    /// address limit.
+    /// </summary>
+    private const int UserOrder = 200;
+
+    /// <summary>
+    /// Gets the window of every limit of the surface: one minute, which slides.
+    /// </summary>
+    private static TimeSpan Window { get; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// Selects the partition of the user limit: the digest of the issuer and the subject of the session that the
     /// request resolved, or <see langword="null"/> when the request has no session, so the limit does not apply.
     /// </summary>
@@ -58,8 +75,8 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
                 Name = BffRateLimits.Address,
                 Surfaces = [BffRateLimits.Surface],
                 Stage = RateLimitStages.Request,
-                Order = 100,
-                Window = TimeSpan.FromMinutes(1),
+                Order = AddressOrder,
+                Window = Window,
                 IsSliding = true,
                 DefaultLimit = DefaultAddressLimit,
                 PartitionValueSelector = RateLimitSelectors.RemoteAddress,
@@ -72,8 +89,8 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
                 Name = BffRateLimits.User,
                 Surfaces = [BffRateLimits.Surface],
                 Stage = RateLimitStages.Request,
-                Order = 200,
-                Window = TimeSpan.FromMinutes(1),
+                Order = UserOrder,
+                Window = Window,
                 IsSliding = true,
                 DefaultLimit = DefaultUserLimit,
                 PartitionValueSelector = SelectUser,

@@ -1539,8 +1539,9 @@ says for a pre-release project.
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces); a tenant, client, subject or address is never one.
 - 👁 **Test every instrument with `MetricCollector<T>`** — template
   [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
-- 👁 **A new or renamed instrument or attribute updates [`docs/metrics.md`](../../docs/metrics.md)** in the same change
-  — template [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
+- 👁 **A new or renamed instrument or attribute updates `docs/site/reference/metrics.mdx`,
+  [the metrics reference](../../docs/metrics.md)** in the same change — template
+  [Metrics and Traces](csharp.instructions.md#metrics-and-traces).
 
 ### Traces
 

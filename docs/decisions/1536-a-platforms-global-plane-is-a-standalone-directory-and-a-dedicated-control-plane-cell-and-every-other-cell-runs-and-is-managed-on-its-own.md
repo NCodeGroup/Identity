@@ -554,7 +554,8 @@ tokens with keys and authority replicated through the directory's change feed.**
   [ADR-1057](1057-local-account-management-is-an-opt-in-capability-that-provisions-the-principal-eagerly-and-authorizes-per-tenant.md),
   [ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md) and ADR-1134
   (points 12 and 13, and its consequences), and `docs/platform-bootstrap.md`, `docs/hosting-analysis.md`,
-  `docs/backend-for-frontend.md`, `docs/first-deployed-instance.md` and both charts' READMEs.
+  `docs/backend-for-frontend.md`, the documentation site's
+  [first use of a deployed instance](https://identity.ncode.io/deploy/first-use/) and both charts' READMEs.
 
 ## References
 

@@ -201,7 +201,7 @@ every plan that ships is a release tagged on it, and from the first stable relea
 
 | Document                                                       | What it is                                                                                                                               |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [identity.ncode.io](https://identity.ncode.io/)                | The documentation site: what the product is and is not, and the quick start that runs the local stack                                    |
+| [identity.ncode.io](https://identity.ncode.io/)                | The documentation site: the quick start, guides, concepts, deployment, packages and reference pages                                    |
 | [`docs/capabilities/`](docs/capabilities/README.md)            | What the product promises and why it's built that way: an overview first, then the architecture                                          |
 | [`docs/decisions/`](docs/decisions/)                           | Architecture Decision Records — the reasoning behind every non-obvious decision                                                          |
 | [GitHub issues](https://github.com/NCodeGroup/Identity/issues) | The single source of truth for known pending work                                                                                        |

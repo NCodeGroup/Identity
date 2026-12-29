@@ -28,18 +28,19 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// Rolls the keys of every seeded tenant of every enabled team over in the background, once the replica's platform is
 /// materialized and then every <see cref="OpenIdTenantKeyRolloverOptions.Interval"/>: it generates the successor of a
 /// key that nears its retirement, activates a published key when no key signs, retires a key the tenant's settings do
-/// not use, and removes an expired key that the tenant's provisioning generated. One replica runs each interval's pass,
-/// the one that claims the interval's window through <see cref="PeriodicPassClaims"/>, and each tenant is changed in
-/// its own unit of work under the tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses
-/// the race for that tenant and leaves it to the winner; the audit event of each change is published once the unit of
-/// work has committed, so a lost race records nothing. The pass runs team by team under the one platform-wide claim: it
-/// judges a team's tenants against that team's effective settings, skips a disabled team, and logs a team it cannot
-/// handle before it goes on to the next. A tenant that holds no key is left to its first materialization, which seeds
-/// it in full. A cell never changes the keys of a tenant whose key custody is fenced by a move to or from another cell,
-/// because removing one destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica
-/// evicts it and serves its keys as they are. The publishing and the announcement follow a committed change, so each
-/// runs on its own bounded token, never the host's stopping token, and the announcement follows whatever the publishing
-/// did.
+/// not use, and removes an expired key it provisioned, all while key provisioning is enabled; a key that opted in to
+/// roll over as itself, whether the tenant's or one of its resource servers', is rolled over and removed the same way
+/// whether or not provisioning is enabled. One replica runs each interval's pass, the one that claims the interval's
+/// window through <see cref="PeriodicPassClaims"/>, and each tenant is changed in its own unit of work under the
+/// tenant's optimistic concurrency, so a pass that overlaps a seed or another pass loses the race for that tenant and
+/// leaves it to the winner; the audit event of each change is published once the unit of work has committed, so a lost
+/// race records nothing. The pass runs team by team under the one platform-wide claim: it judges a team's tenants
+/// against that team's effective settings, skips a disabled team, and logs a team it cannot handle before it goes on to
+/// the next. A tenant that holds no key is left to its first materialization, which seeds it in full. A cell never
+/// changes the keys of a tenant whose key custody is fenced by a move to or from another cell, because removing one
+/// destroys a remote key that cell uses. A tenant the pass changed is announced, so every replica evicts it and serves
+/// its keys as they are. The publishing and the announcement follow a committed change, so each runs on its own bounded
+/// token, never the host's stopping token, and the announcement follows whatever the publishing did.
 /// </summary>
 // See ADR-1351 (an effect that follows a committed change runs on its own bounded token), ADR-1404 and ADR-1412.
 internal sealed class TenantKeyRolloverService(
@@ -69,6 +70,11 @@ internal sealed class TenantKeyRolloverService(
     // The tenants are read in pages, so the pass never holds every tenant's settings at once.
     private const int TenantPageSize = 100;
     private const int TeamPageSize = 100;
+
+    /// <summary>
+    /// The number of resource servers read in one page.
+    /// </summary>
+    private const int ResourceServerPageSize = 100;
 
     private IMaterializedPlatformAccessor MaterializedPlatformAccessor { get; } =
         materializedPlatformAccessor;
@@ -137,13 +143,19 @@ internal sealed class TenantKeyRolloverService(
     private async ValueTask RollOverCoreAsync(CancellationToken cancellationToken)
     {
         var options = Options;
-        if (!options.KeyProvisioning.Enabled)
-            return;
 
-        // The startup validator refuses options that cannot be honored, and the seed reports them.
-        var resolution = TenantKeyPolicy.ResolveSpecifications(options.KeyProvisioning);
-        if (resolution.Errors.Count > 0)
-            return;
+        // A tenant whose provisioning is disabled has no provisioned keys to keep, but the keys that opted in to roll
+        // over as themselves still do.
+        IReadOnlyList<TenantKeySpecification> specifications = [];
+        if (options.KeyProvisioning.Enabled)
+        {
+            // The startup validator refuses options that cannot be honored, and the seed reports them.
+            var resolution = TenantKeyPolicy.ResolveSpecifications(options.KeyProvisioning);
+            if (resolution.Errors.Count > 0)
+                return;
+
+            specifications = resolution.Specifications;
+        }
 
         // One replica walks the tenants in each interval's window; the others find the window claimed. The per-tenant
         // unit of work, not the claim, is what keeps two writers from both changing a tenant's keys.
@@ -191,7 +203,7 @@ internal sealed class TenantKeyRolloverService(
                     await RollOverTeamAsync(
                         team.TeamId,
                         mediator,
-                        resolution.Specifications,
+                        specifications,
                         cancellationToken
                     );
                 }
@@ -274,10 +286,10 @@ internal sealed class TenantKeyRolloverService(
                         specifications,
                         cancellationToken
                     );
-                    if (committed is null)
-                        continue;
-
-                    await RunAfterCommitAsync(mediator, tenantSettings.TenantId, committed);
+                    if (committed is not null)
+                    {
+                        await RunAfterCommitAsync(mediator, tenantSettings.TenantId, committed);
+                    }
                 }
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -285,10 +297,204 @@ internal sealed class TenantKeyRolloverService(
                     // reject, must not stop the pass: the others still need their keys rolled over.
                     Logger.TenantKeyRolloverFailed(tenantSettings.TenantId, exception);
                 }
+
+                try
+                {
+                    await RollOverResourceServersAsync(
+                        tenantSettings,
+                        parentSettings,
+                        cancellationToken
+                    );
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // The tenant's own keys are done whatever became of its resource servers, and the next tenant still
+                    // needs its keys rolled over.
+                    Logger.ResourceServerListingFailed(tenantSettings.TenantId, exception);
+                }
             }
 
             page = page with { Cursor = result.NextCursor };
         } while (page.Cursor is not null);
+    }
+
+    /// <summary>
+    /// Rolls over the keys that opted in to roll over as themselves in each of the tenant's resource servers, under the
+    /// tenant's effective settings, each resource server in its own unit of work, and asks the custody fence only for a
+    /// resource server whose plan changes keys.
+    /// </summary>
+    /// <param name="tenantSettings">The settings of the tenant whose resource servers are rolled over.</param>
+    /// <param name="parentSettings">The effective settings of the tenant's team.</param>
+    /// <param name="cancellationToken">The token that stops the pass.</param>
+    /// <returns>A task that completes once every resource server of the tenant has been handled.</returns>
+    private async ValueTask RollOverResourceServersAsync(
+        PersistedTenantSettings tenantSettings,
+        IReadOnlySettingCollection parentSettings,
+        CancellationToken cancellationToken
+    )
+    {
+        var tenantId = tenantSettings.TenantId;
+        var settings = EffectiveSettingsResolver.Resolve(
+            parentSettings,
+            OpenIdSettingScopes.Tenant,
+            tenantSettings.Value
+        );
+
+        // The persistence layer scopes a resource server read to the ambient tenant.
+        using var tenantScope = AmbientTenantAccessor.BeginScope(tenantId);
+
+        // Per tenant the pass reads one page of the identifiers of the resource servers that hold an opted-in key, and
+        // asks the custody fence only for a resource server whose plan changes keys.
+        var page = new PageRequest { Limit = ResourceServerPageSize };
+        do
+        {
+            PagedResult<string> result;
+            await using (
+                var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken)
+            )
+            {
+                var resourceServerStore = storeManager.GetStore<IResourceServerStore>();
+                result = await resourceServerStore.GetIdPageByManagedSecretAsync(
+                    SecretManagers.KeyRollover,
+                    page,
+                    cancellationToken
+                );
+            }
+
+            foreach (var resourceServerId in result.Items)
+            {
+                try
+                {
+                    var committed = await RollOverResourceServerAsync(
+                        tenantId,
+                        resourceServerId,
+                        settings,
+                        cancellationToken
+                    );
+                    if (committed is not null)
+                    {
+                        await RunAfterResourceServerCommitAsync(tenantId, committed);
+                    }
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // One resource server that cannot be handled must not stop the pass: the tenant's other resource
+                    // servers still need their keys rolled over.
+                    Logger.ResourceServerKeyRolloverFailed(tenantId, resourceServerId, exception);
+                }
+            }
+
+            page = page with { Cursor = result.NextCursor };
+        } while (page.Cursor is not null);
+    }
+
+    /// <summary>
+    /// Changes one resource server's keys in its own unit of work, unless it is a system resource server or the
+    /// tenant's key custody is fenced.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that owns the resource server.</param>
+    /// <param name="resourceServerId">The identifier of the resource server.</param>
+    /// <param name="settings">The tenant's effective settings.</param>
+    /// <param name="cancellationToken">The token that stops the pass.</param>
+    /// <returns>The committed result, or <see langword="null"/> when nothing was committed.</returns>
+    private async ValueTask<TenantKeyRolloverResult?> RollOverResourceServerAsync(
+        string tenantId,
+        string resourceServerId,
+        IReadOnlySettingCollection settings,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var resourceServerStore = storeManager.GetStore<IResourceServerStore>();
+
+        // Read again in this unit of work, so the plan is made from the keys the save is checked against.
+        var resourceServer = await resourceServerStore.GetOrDefaultAsync(
+            resourceServerId,
+            cancellationToken
+        );
+        if (resourceServer is null)
+            return null;
+
+        // The platform owns a system resource server's keys.
+        if (resourceServer.IsSystem)
+            return null;
+
+        var secrets = resourceServer.Secrets.Value;
+        var now = TimeProvider.GetUtcNow();
+        var plan = Planner.Plan([], secrets, settings, now);
+        if (plan.IsEmpty)
+            return null;
+
+        // A cell never changes the keys of a tenant whose custody is fenced by a move, because removing one destroys a
+        // remote key that cell uses (ADR-1514).
+        var mayChangeKeys = await CustodyGuard.MayChangeKeysAsync(tenantId, cancellationToken);
+        if (!mayChangeKeys)
+            return null;
+
+        var result = await Rollover.ApplyToResourceServerAsync(
+            resourceServerStore,
+            tenantId,
+            resourceServerId,
+            secrets,
+            plan,
+            cancellationToken
+        );
+
+        try
+        {
+            await storeManager.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
+            // (ADR-1471).
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
+
+            if (exception is not StoreConcurrencyException)
+                throw;
+
+            // A management change or another pass changed the resource server first; the next pass plans again from
+            // what it wrote.
+            Logger.ResourceServerKeyRolloverLostRace(tenantId, resourceServerId);
+            return null;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Publishes the audit events of a committed resource server change and destroys the keys it removed.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that owns the resource server.</param>
+    /// <param name="committed">The committed result whose audit events are published and whose removed secrets are
+    /// destroyed.</param>
+    /// <returns>A task that completes once the audit events are published and the removed keys are destroyed.</returns>
+    // The change is committed, so its audit events are published on their own bounded token, and a key the pass removed
+    // is destroyed in its key management service last, in a finally of its own. A change to a resource server's key
+    // announces nothing, as a management change to one announces nothing. See ADR-1351 and ADR-1471.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351, ADR-1471)."
+    )]
+    private async ValueTask RunAfterResourceServerCommitAsync(
+        string tenantId,
+        TenantKeyRolloverResult committed
+    )
+    {
+        try
+        {
+            await PostCommitWork.RunAsync(
+                TimeProvider,
+                PublishAuditEventsAsync,
+                (tenantId, committed.AuditEvents)
+            );
+        }
+        finally
+        {
+            await RemoteSecretDestroyer.DestroyAsync(committed.RemovedSecrets);
+        }
     }
 
     // The change is committed, so its audit events are published and the tenant is announced on their own bounded
@@ -411,8 +617,16 @@ internal sealed class TenantKeyRolloverService(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (StoreConcurrencyException)
+        catch (Exception exception)
         {
+            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
+            // (ADR-1471).
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
+
+            if (exception is not StoreConcurrencyException)
+                throw;
+
             // A seed or another pass changed the tenant's keys first, from the same facts; its change stands, and the
             // next pass plans again from what it wrote.
             Logger.TenantKeyRolloverLostRace(tenantId);

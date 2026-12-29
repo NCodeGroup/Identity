@@ -63,4 +63,10 @@ public sealed class CreateSecretRequest
     /// <see cref="ExpiresWhen"/>.
     /// </summary>
     public DateTimeOffset? RetiresWhen { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the key rolls over as itself: a successor like it is generated ahead of its
+    /// retirement. Only an asymmetric key bound to an algorithm and a use opts in.
+    /// </summary>
+    public bool AutomaticRollover { get; init; }
 }

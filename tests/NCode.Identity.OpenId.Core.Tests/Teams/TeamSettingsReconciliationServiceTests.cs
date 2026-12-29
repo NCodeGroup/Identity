@@ -25,10 +25,16 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     private const string OtherTeamId = "globex";
     private const string ChildTeamId = "acme-web";
 
-    private static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(5);
+    // Bounds each wait on a signal, so a broken test fails instead of hanging; no lease passes in real time.
+    private static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(30);
 
     private OpenIdOptions OpenIdOptions { get; } =
-        new() { Team = { ReconciliationLeaseDuration = TimeSpan.FromMilliseconds(20) } };
+        new() { Team = { ReconciliationLeaseDuration = TimeSpan.FromMinutes(1) } };
+
+    // The service's clock. It never moves in real time: a test that needs a lease to pass has each read the service
+    // takes move it by the lease, so the clock moves on the service's own loop and never from the test thread.
+    private FakeTimeProvider Clock { get; } =
+        new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
     private Mock<IMaterializedPlatformRegistry> MockRegistry { get; }
     private Mock<IOpenIdPlatformProvider> MockPlatformProvider { get; }
@@ -99,7 +105,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
             MockWalker.Object,
             Queue,
             Options.Create(OpenIdOptions),
-            TimeProvider.System,
+            Clock,
             CreateLooseMock<ILogger<TeamSettingsReconciliationService>>().Object
         );
     }
@@ -296,6 +302,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
             )
             .Verifiable();
 
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
+
         await Service.StartAsync(CancellationToken.None);
         await listed.Task.WaitAsync(Deadline);
         Trigger.Trigger(TeamId);
@@ -314,6 +322,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupReconciler(call => ValueTask.FromResult(call > 1));
         SetupDescendants();
 
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
+
         await Service.StartAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);
         await DescendantsRead.Task.WaitAsync(Deadline);
@@ -323,9 +333,6 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
     [Fact]
     public async Task ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline()
     {
-        var timeProvider = new FakeTimeProvider(
-            new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero)
-        );
         var lease = OpenIdOptions.Team.ReconciliationLeaseDuration;
         var reconciled = Channel.CreateUnbounded<string>();
         var acmeCalls = 0;
@@ -338,7 +345,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
                     // wait's timer is gone and before it reads the clock again, so the fourth pass ends exactly at the
                     // deadline.
                     if (teamId == OtherTeamId)
-                        timeProvider.Advance(lease / 4);
+                        Clock.Advance(lease / 4);
                     var settled = teamId != TeamId || Interlocked.Increment(ref acmeCalls) > 1;
                     reconciled.Writer.TryWrite(teamId);
                     return ValueTask.FromResult(settled);
@@ -348,21 +355,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
         SetupPlatform();
         SetupTeams(TeamId);
         SetupDescendants();
-        using var service = new TeamSettingsReconciliationService(
-            MockRegistry.Object,
-            MockPlatformProvider.Object,
-            MockEnvironmentProvider.Object,
-            MockStoreManagerFactory.Object,
-            MockAmbientTenantAccessor.Object,
-            MockReconciler.Object,
-            MockWalker.Object,
-            Queue,
-            Options.Create(OpenIdOptions),
-            timeProvider,
-            CreateLooseMock<ILogger<TeamSettingsReconciliationService>>().Object
-        );
 
-        await service.StartAsync(CancellationToken.None);
+        await Service.StartAsync(CancellationToken.None);
         Assert.Equal(TeamId, await reconciled.Reader.ReadAsync().AsTask().WaitAsync(Deadline));
 
         // Each trigger arrives within the lease, and the clock reaches the deadline as the fourth trigger's pass ends.
@@ -377,7 +371,7 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
 
         // The deadline has passed, so the unsettled team is attempted again whatever the triggers did.
         var next = await reconciled.Reader.ReadAsync().AsTask().WaitAsync(Deadline);
-        await service.StopAsync(CancellationToken.None);
+        await Service.StopAsync(CancellationToken.None);
 
         Assert.Equal(TeamId, next);
     }
@@ -440,6 +434,8 @@ public sealed class TeamSettingsReconciliationServiceTests : BaseTests
                 : ValueTask.FromException<bool>(new InvalidOperationException("boom"))
         );
         SetupDescendants();
+
+        Clock.AutoAdvanceAmount = OpenIdOptions.Team.ReconciliationLeaseDuration;
 
         await Service.StartAsync(CancellationToken.None);
         await Calls[1].Task.WaitAsync(Deadline);

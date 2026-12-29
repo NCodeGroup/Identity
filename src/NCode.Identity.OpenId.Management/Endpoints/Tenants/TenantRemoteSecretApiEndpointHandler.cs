@@ -173,6 +173,7 @@ internal class TenantRemoteSecretApiEndpointHandler(
             ActivatesWhen = request.ActivatesWhen,
             RetiresWhen = request.RetiresWhen,
             ExpiresWhen = request.ExpiresWhen,
+            ManagedBy = request.AutomaticRollover ? SecretManagers.KeyRollover : null,
         };
 
         PersistedSecret secret;

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -134,6 +136,8 @@ export type SecretFormValues = {
   readonly algorithm: string;
   /** `''` for a key the server holds, otherwise the remote key provider whose KMS creates and holds it. */
   readonly custody: string;
+  /** Whether the key rolls over as itself: a successor like it is generated ahead of its retirement. */
+  readonly automaticRollover: boolean;
   readonly expiresWhen: string;
 };
 
@@ -156,6 +160,13 @@ export type SecretFormDialogProps = {
    * custody input is offered when none lists an algorithm.
    */
   readonly remoteKeyProviders?: readonly RemoteKeyProviderOption[];
+  /** Whether the owner's keys can opt in to roll over as themselves; the opt-in is offered only when it is. */
+  readonly offersAutomaticRollover?: boolean;
+  /**
+   * The secret types that can roll over as themselves, which the server limits to asymmetric keys; the opt-in is
+   * offered for any type when omitted.
+   */
+  readonly rolloverSecretTypes?: readonly string[];
   readonly onSubmit: (values: SecretFormValues) => void;
   readonly onCancel: () => void;
 };
@@ -168,6 +179,7 @@ export const emptySecretFormValues: SecretFormValues = {
   use: '',
   algorithm: '',
   custody: '',
+  automaticRollover: false,
   expiresWhen: '',
 };
 
@@ -187,6 +199,8 @@ export function SecretFormDialog({
   eccCurves,
   algorithms,
   remoteKeyProviders,
+  offersAutomaticRollover = false,
+  rolloverSecretTypes,
   onSubmit,
   onCancel,
 }: SecretFormDialogProps) {
@@ -251,10 +265,18 @@ export function SecretFormDialog({
       values.expiresWhen.trim().length > 0 &&
       !isSubmitting;
 
+  const rolloverType = isRemote ? (selectedRemoteKey?.secretType ?? '') : secretType;
+  const showsAutomaticRollover =
+    offersAutomaticRollover &&
+    values.algorithm.trim().length > 0 &&
+    (isRemote || values.use.trim().length > 0) &&
+    (rolloverSecretTypes === undefined || rolloverSecretTypes.includes(rolloverType));
+
   const handleSubmit = () => {
     if (!canSubmit) {
       return;
     }
+    const automaticRollover = showsAutomaticRollover && values.automaticRollover;
     if (isRemote && selectedRemoteKey) {
       onSubmit({
         secretType: selectedRemoteKey.secretType,
@@ -263,6 +285,7 @@ export function SecretFormDialog({
         use: selectedRemoteKey.use,
         algorithm: selectedRemoteKey.algorithm,
         custody: values.custody,
+        automaticRollover,
         expiresWhen: values.expiresWhen,
       });
       return;
@@ -274,6 +297,7 @@ export function SecretFormDialog({
       use: values.use.trim(),
       algorithm: values.algorithm.trim(),
       custody: '',
+      automaticRollover,
       expiresWhen: values.expiresWhen,
     });
   };
@@ -498,6 +522,20 @@ export function SecretFormDialog({
                 />
               )}
             </>
+          )}
+          {showsAutomaticRollover && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={values.automaticRollover}
+                  onChange={(event) =>
+                    setValues((v) => ({ ...v, automaticRollover: event.target.checked }))
+                  }
+                  slotProps={{ input: { 'data-testid': 'secret-automatic-rollover' } as object }}
+                />
+              }
+              label="Roll over automatically"
+            />
           )}
           <TextField
             label="Expires"

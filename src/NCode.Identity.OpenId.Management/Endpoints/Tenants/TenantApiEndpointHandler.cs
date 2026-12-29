@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
@@ -33,10 +34,12 @@ using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.OpenId.Tenants.Keys;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Persistence;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
@@ -352,6 +355,16 @@ internal class TenantApiEndpointHandler(
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed);
+        tenants
+            .MapPost("/{tenantId}/secrets/{secretId}/rotate", RotateSecretAsync)
+            .Produces<SecretResource>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
 
         tenants
             .MapGet("/{tenantId}/encryption-keys", GetEncryptionKeysAsync)
@@ -2206,6 +2219,7 @@ internal class TenantApiEndpointHandler(
                 ActivatesWhen = request.ActivatesWhen,
                 RetiresWhen = request.RetiresWhen,
                 ExpiresWhen = request.ExpiresWhen,
+                ManagedBy = request.AutomaticRollover ? SecretManagers.KeyRollover : null,
             };
             generatedSecret = SecretGenerator.GenerateSecret(protector, generateRequest);
         }
@@ -2569,10 +2583,7 @@ internal class TenantApiEndpointHandler(
 
         if (!TenantKeyCustody.IsHeld(tenant.KeyCustody))
         {
-            return TypedResults.Problem(
-                detail: "The tenant's keys are fenced while it moves.",
-                statusCode: StatusCodes.Status409Conflict
-            );
+            return ManagementProblems.TenantKeysFenced();
         }
 
         var secretResource = ToSecretResource(secret);
@@ -2605,6 +2616,226 @@ internal class TenantApiEndpointHandler(
         }
 
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Rotates a tenant key on demand: generates a successor like the rotated key, which takes over at the hand-over
+    /// instant, and retires the rotated key at that instant.
+    /// </summary>
+    /// <remarks>
+    /// Only an asymmetric key the server generated, bound to an algorithm and a use, rotates. Rotation is authorized as
+    /// the create and the update it performs. The successor takes the rotated key's rollover choice unless the request
+    /// says otherwise.
+    /// </remarks>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
+    /// <param name="secretId">The identifier of the key to rotate.</param>
+    /// <param name="request">The <see cref="RotateTenantKeyRequest"/> describing the successor.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> header that must match the rotated key. It accepts <c>*</c>,
+    /// a quoted strong entity tag or a comma-separated list of them, or the bare <c>concurrencyToken</c>.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <response code="201">The successor key.</response>
+    /// <response code="400">The key cannot be rotated or the hand-over instants are not coherent.</response>
+    /// <response code="404">The tenant or the key does not exist.</response>
+    /// <response code="409">The tenant's keys are fenced while it moves to or from another cell.</response>
+    /// <response code="412">The <c>If-Match</c> header does not match the key's current entity tag, is malformed, or another request changed the key after this request read it.</response>
+    // See ADR-1556.
+    [EndpointName("api/tenants/secrets/rotate")]
+    internal virtual async ValueTask<IResult> RotateSecretAsync(
+        HttpContext httpContext,
+        [FromRoute] string tenantId,
+        [FromRoute] string secretId,
+        [FromBody] RotateTenantKeyRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken cancellationToken
+    )
+    {
+        var tenantNode = GetTenantNode(tenantId);
+
+        var createFailure = await GetAuthorizationFailureAsync(
+            httpContext,
+            tenantNode,
+            Operations.Create,
+            cancellationToken
+        );
+        if (createFailure is not null)
+        {
+            return createFailure;
+        }
+
+        var updateFailure = await GetAuthorizationFailureAsync(
+            httpContext,
+            tenantNode,
+            Operations.Update,
+            cancellationToken
+        );
+        if (updateFailure is not null)
+        {
+            return updateFailure;
+        }
+
+        // The store manager is released before the rotator runs, so the request holds one at a time. The rotator reads
+        // the key again in its own unit of work, compares the token read here and saves under the tenant's optimistic
+        // concurrency, so the check and the commit agree.
+        string concurrencyToken;
+        await using (var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken))
+        {
+            var store = storeManager.GetStore<ITenantStore>();
+
+            var secret = await store.GetSecretOrDefaultAsync(tenantId, secretId, cancellationToken);
+            if (secret is null)
+            {
+                return ManagementProblems.ResourceNotFound();
+            }
+
+            if (
+                ManagementEntityTags.GetIfMatchErrorOrDefault(
+                    ifMatch,
+                    secret.ConcurrencyToken,
+                    "secret"
+                ) is
+                { } preconditionError
+            )
+            {
+                return ToErrorResult(preconditionError);
+            }
+
+            concurrencyToken = secret.ConcurrencyToken;
+        }
+
+        var rotationRequest = new TenantKeyRotationRequest
+        {
+            TenantId = tenantId,
+            SecretId = secretId,
+            ConcurrencyToken = concurrencyToken,
+            ActivatesWhen = request.ActivatesWhen,
+            HandOverNow = request.HandOverNow,
+            RetiresWhen = request.RetiresWhen,
+            AutomaticRollover = request.AutomaticRollover,
+        };
+        var rotator = httpContext.RequestServices.GetRequiredService<ITenantKeyRotator>();
+        var result = await rotator.RotateAsync(rotationRequest, cancellationToken);
+
+        var status = result.Status;
+        if (string.Equals(status, TenantKeyRotationStatuses.NotFound, StringComparison.Ordinal))
+            return ManagementProblems.ResourceNotFound();
+
+        if (string.Equals(status, TenantKeyRotationStatuses.Fenced, StringComparison.Ordinal))
+            return ManagementProblems.TenantKeysFenced();
+
+        if (
+            string.Equals(status, TenantKeyRotationStatuses.NotRotatable, StringComparison.Ordinal)
+            || string.Equals(
+                status,
+                TenantKeyRotationStatuses.InvalidInstants,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            return TypedResults.Problem(
+                detail: result.Problem,
+                statusCode: StatusCodes.Status400BadRequest
+            );
+        }
+
+        if (string.Equals(status, TenantKeyRotationStatuses.Conflict, StringComparison.Ordinal))
+        {
+            return ManagementProblems.ResourceChanged();
+        }
+
+        if (!string.Equals(status, TenantKeyRotationStatuses.Rotated, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The tenant key rotator returned the status '{status}', which the route does not know."
+            );
+        }
+
+        if (result.Successor is not { } successor)
+        {
+            throw new InvalidOperationException(
+                $"The tenant key rotator returned the status '{status}' without a successor."
+            );
+        }
+
+        return await RecordRotationAsync(
+            httpContext,
+            tenantId,
+            successor,
+            result.Rotated,
+            result.Retired,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Records the audit changes of a completed rotation, announces the tenant's change and builds the response.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
+    /// <param name="successor">The key the rotation created, recorded as created.</param>
+    /// <param name="rotated">The key the rotation changed, recorded as updated, or <see langword="null"/> when the
+    /// rotation left it as it was.</param>
+    /// <param name="retired">The other keys the rotation retired, each recorded as updated after the rotated
+    /// key.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <c>201 Created</c> result that carries the successor key.</returns>
+    private async ValueTask<IResult> RecordRotationAsync(
+        HttpContext httpContext,
+        string tenantId,
+        PersistedSecret successor,
+        PersistedSecret? rotated,
+        ImmutableArray<PersistedSecret> retired,
+        CancellationToken cancellationToken
+    )
+    {
+        var successorResource = ToSecretResource(successor);
+        var successorValues = ToResourceValues(successorResource);
+        await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
+            httpContext,
+            tenantId,
+            successor.SecretId,
+            ResourceChangeTypes.Created,
+            successorValues
+        );
+
+        if (rotated is not null)
+        {
+            var rotatedResource = ToSecretResource(rotated);
+            var rotatedValues = ToResourceValues(rotatedResource);
+            await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
+                httpContext,
+                tenantId,
+                rotated.SecretId,
+                ResourceChangeTypes.Updated,
+                rotatedValues
+            );
+        }
+
+        foreach (var retiredSecret in retired)
+        {
+            var retiredResource = ToSecretResource(retiredSecret);
+            var retiredValues = ToResourceValues(retiredResource);
+            await ManagementAuditRecorder.RecordTenantSecretChangedAsync(
+                httpContext,
+                tenantId,
+                retiredSecret.SecretId,
+                ResourceChangeTypes.Updated,
+                retiredValues
+            );
+        }
+
+        await NotifyTenantChangedAsync(
+            httpContext,
+            tenantId,
+            settingsChanged: false,
+            cancellationToken
+        );
+
+        httpContext.Response.Headers.ETag = ManagementEntityTags.Format(successor.ConcurrencyToken);
+        return TypedResults.Created(
+            $"/tenants/{tenantId}/secrets/{successor.SecretId}",
+            successorResource
+        );
     }
 
     /// <summary>

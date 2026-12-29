@@ -369,6 +369,7 @@ public sealed class TenantKeySeedHandlerTests : BaseTests
                 RetiresWhen = Now.AddDays(90),
                 ExpiresWhen = Now.AddDays(97),
                 Reason = TenantKeyChangeReasons.NoActiveKey,
+                ManagedBy = SecretManagers.TenantKeyRollover,
             }
         );
         SetupPlan(tenant, plan);

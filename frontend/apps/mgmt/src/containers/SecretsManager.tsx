@@ -2,7 +2,15 @@ import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import Box from '@mui/material/Box';
 import LinkIcon from '@mui/icons-material/Link';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Typography from '@mui/material/Typography';
 import {
   ConfirmDialog,
@@ -26,6 +34,7 @@ import type {
   ImportRemoteSecretRequest,
   PublicKeyResource,
   RotateSecretRequest,
+  RotateTenantKeyRequest,
   SecretResource,
 } from '@ncodegroup/identity-api';
 import {
@@ -59,6 +68,16 @@ export type SecretsManagerProps = {
   ) => Promise<CreatedSecretResource>;
   readonly isRotating?: boolean;
   /**
+   * Hands a key over to a successor like it (ADR-1556); must reject with an {@link ApiError}-shaped error on failure.
+   * The rotate action is shown for asymmetric keys when this is supplied.
+   */
+  readonly onRotateKey?: (
+    secretId: string,
+    body: RotateTenantKeyRequest,
+  ) => Promise<SecretResource>;
+  /** Whether the owner's keys can opt in to roll over as themselves (ADR-1556). */
+  readonly offersAutomaticRollover?: boolean;
+  /**
    * Creates a tenant's signing or encryption key in a remote key provider's key management service, which keeps the
    * private half; must reject with an {@link ApiError}-shaped error on failure. The custody choice is offered only when
    * this is supplied (ADR-1476, ADR-1471).
@@ -79,7 +98,8 @@ type SecretDialogState =
   | { readonly kind: 'reveal'; readonly created: CreatedSecretResource }
   | { readonly kind: 'export'; readonly secret: SecretResource }
   | { readonly kind: 'delete'; readonly secret: SecretResource }
-  | { readonly kind: 'rotate'; readonly secret: SecretResource };
+  | { readonly kind: 'rotate'; readonly secret: SecretResource }
+  | { readonly kind: 'rotateKey'; readonly secret: SecretResource };
 
 const closed: SecretDialogState = { kind: 'none' };
 
@@ -137,6 +157,8 @@ export function SecretsManager({
   onExportPublicKey,
   onRotate,
   isRotating = false,
+  onRotateKey,
+  offersAutomaticRollover = false,
   onCreateRemote,
   onImportRemote,
   isBinding = false,
@@ -147,6 +169,7 @@ export function SecretsManager({
   const [formError, setFormError] = useState<string>();
   const [deleteError, setDeleteError] = useState<string>();
   const [rotateError, setRotateError] = useState<string>();
+  const [handOverNow, setHandOverNow] = useState(false);
   const [bindError, setBindError] = useState<string>();
   const [publicKey, setPublicKey] = useState<PublicKeyMaterial>();
   const [exportError, setExportError] = useState<string>();
@@ -164,9 +187,16 @@ export function SecretsManager({
   const remoteKeyProviders = capabilities?.remoteKeyProviders ?? [];
   const canBindRemote =
     onImportRemote !== undefined && offeredRemoteKeyProviders(remoteKeyProviders).length > 0;
-  // A shared secret is rotated; a key is replaced by importing a new one (ADR-1320).
+  // A shared secret is rotated; a key is replaced by importing a new one (ADR-1320), unless the owner rotates its keys
+  // through a successor like them (ADR-1556).
+  const rotatesKeys = onRotateKey !== undefined;
   const rotatableSecretTypes = (capabilities?.secretTypes ?? [])
-    .filter((capability) => !capability.isAsymmetric)
+    .filter((capability) => capability.isAsymmetric === rotatesKeys)
+    .map((capability) => capability.secretType);
+
+  // The server refuses the opt-in to roll over as itself for a key that is not asymmetric (ADR-1556).
+  const rolloverSecretTypes = (capabilities?.secretTypes ?? [])
+    .filter((capability) => capability.isAsymmetric)
     .map((capability) => capability.secretType);
 
   const openDelete = (secretId: string) => {
@@ -184,7 +214,8 @@ export function SecretsManager({
       return;
     }
     setRotateError(undefined);
-    setDialog({ kind: 'rotate', secret });
+    setHandOverNow(false);
+    setDialog({ kind: rotatesKeys ? 'rotateKey' : 'rotate', secret });
   };
 
   const openExport = async (secretId: string) => {
@@ -213,6 +244,7 @@ export function SecretsManager({
           curve: values.curve.length > 0 ? values.curve : null,
           algorithm: values.algorithm,
           expiresWhen: new Date(values.expiresWhen).toISOString(),
+          ...(offersAutomaticRollover ? { automaticRollover: values.automaticRollover } : {}),
         });
         setDialog(closed);
         return;
@@ -225,6 +257,7 @@ export function SecretsManager({
         use: values.use.length > 0 ? values.use : null,
         algorithm: values.algorithm.length > 0 ? values.algorithm : null,
         expiresWhen: new Date(values.expiresWhen).toISOString(),
+        ...(offersAutomaticRollover ? { automaticRollover: values.automaticRollover } : {}),
       });
       setDialog({ kind: 'reveal', created });
     } catch (submitError) {
@@ -256,6 +289,20 @@ export function SecretsManager({
         rotatedExpiresWhen: rotationGraceEnd().toISOString(),
       });
       setDialog({ kind: 'reveal', created });
+    } catch (rotateFailure) {
+      setRotateError(apiErrorMessage(rotateFailure as ApiError));
+    }
+  };
+
+  const handleRotateKey = async () => {
+    if (dialog.kind !== 'rotateKey' || !onRotateKey) {
+      return;
+    }
+    setRotateError(undefined);
+    try {
+      // The successor holds no material to reveal, so the dialog simply closes.
+      await onRotateKey(dialog.secret.secretId, handOverNow ? { handOverNow: true } : {});
+      setDialog(closed);
     } catch (rotateFailure) {
       setRotateError(apiErrorMessage(rotateFailure as ApiError));
     }
@@ -327,7 +374,7 @@ export function SecretsManager({
           onDelete={openDelete}
           onExportPublicKey={openExport}
           exportableSecretTypes={exportableSecretTypes}
-          {...(onRotate ? { onRotate: openRotate } : {})}
+          {...(onRotate || onRotateKey ? { onRotate: openRotate } : {})}
           rotatableSecretTypes={rotatableSecretTypes}
         />
       </DataStateBoundary>
@@ -340,6 +387,8 @@ export function SecretsManager({
         secretTypes={secretTypes}
         eccCurves={eccCurves}
         algorithms={algorithms}
+        offersAutomaticRollover={offersAutomaticRollover}
+        rolloverSecretTypes={rolloverSecretTypes}
         remoteKeyProviders={
           onCreateRemote ? remoteKeyProviders.filter((provider) => provider.createsKeys) : []
         }
@@ -402,6 +451,52 @@ export function SecretsManager({
         onConfirm={handleRotate}
         onCancel={() => setDialog(closed)}
       />
+
+      <Dialog
+        open={dialog.kind === 'rotateKey'}
+        onClose={() => setDialog(closed)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Rotate key</DialogTitle>
+        <DialogContent>
+          {rotateError && (
+            <Alert severity="error" sx={{ mb: 2 }} data-testid="rotate-key-error">
+              {rotateError}
+            </Alert>
+          )}
+          <DialogContentText component="div">
+            {dialog.kind === 'rotateKey'
+              ? `A successor like key “${dialog.secret.secretId}” is published now and takes over ${
+                  handOverNow ? 'at once.' : "after the tenant's activation delay."
+                }`
+              : ''}
+          </DialogContentText>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={handOverNow}
+                onChange={(event) => setHandOverNow(event.target.checked)}
+                slotProps={{ input: { 'data-testid': 'rotate-key-now' } as object }}
+              />
+            }
+            label="Hand over now, to answer a compromise"
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialog(closed)} disabled={isRotating}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleRotateKey}
+            disabled={isRotating}
+            data-testid="rotate-key-confirm"
+          >
+            {isRotating ? 'Working…' : 'Rotate'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

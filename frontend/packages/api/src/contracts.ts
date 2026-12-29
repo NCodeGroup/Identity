@@ -715,6 +715,7 @@ export type SecretsResource = {
  * Mirror of `CreateSecretRequest`. The key material is generated server-side; the caller never supplies it.
  * `secretType` is one of the secret types the capabilities list (e.g. `symmetric`, `rsa`, `ecc`, `okp`); `curve` is the
  * JWK `crv` name for a secret type with curves and `null` for one without; `expiresWhen` is an ISO-8601 string.
+ * `automaticRollover` opts an asymmetric key bound to an algorithm and a use in to roll over as itself (ADR-1556).
  */
 export type CreateSecretRequest = {
   readonly secretType: string;
@@ -723,6 +724,7 @@ export type CreateSecretRequest = {
   readonly use: string | null;
   readonly algorithm: string | null;
   readonly expiresWhen: string;
+  readonly automaticRollover?: boolean;
 };
 
 /**
@@ -737,8 +739,22 @@ export type RotateSecretRequest = {
 };
 
 /**
+ * Mirror of `RotateTenantKeyRequest`. `POST /api/tenants/{tenantId}/secrets/{secretId}/rotate` adds the successor of a
+ * tenant's key: `activatesWhen` is when it takes over, `retiresWhen` when it retires and `automaticRollover` whether it
+ * rolls over as itself, each omitted for the tenant's default (ADR-1556). `handOverNow` hands the key over at the
+ * server's instant.
+ */
+export type RotateTenantKeyRequest = {
+  readonly handOverNow?: boolean;
+  readonly activatesWhen?: string | null;
+  readonly retiresWhen?: string | null;
+  readonly automaticRollover?: boolean | null;
+};
+
+/**
  * Mirror of `CreateRemoteSecretRequest`. `POST /api/tenants/{tenantId}/secrets/remote` creates the key in the
- * provider's key management service (KMS), which keeps its private half, and reveals nothing.
+ * provider's key management service (KMS), which keeps its private half, and reveals nothing. `automaticRollover` opts
+ * an asymmetric key bound to an algorithm in to roll over as itself (ADR-1556).
  */
 // See ADR-1476 and ADR-1471.
 export type CreateRemoteSecretRequest = {
@@ -750,6 +766,7 @@ export type CreateRemoteSecretRequest = {
   readonly expiresWhen: string;
   readonly activatesWhen?: string;
   readonly retiresWhen?: string;
+  readonly automaticRollover?: boolean;
 };
 
 /**

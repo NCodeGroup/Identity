@@ -3,10 +3,13 @@
 
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
@@ -17,6 +20,8 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
     private const string ResourceServerId = "rs-1";
     private const string Identifier = "https://api.example.com";
 
+    private string DatabaseName { get; } = Guid.NewGuid().ToString("N");
+    private InMemoryDatabaseRoot DatabaseRoot { get; } = new();
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
     private TenantStore TenantStore { get; }
@@ -26,7 +31,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddTestOpenIdDbContext(options =>
-            options.UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            options.UseInMemoryDatabase(DatabaseName, DatabaseRoot)
         );
 
         Provider = serviceCollection.BuildServiceProvider();
@@ -765,6 +770,177 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
 
         var identifiers = matches.Select(match => match.Identifier).ToList();
         Assert.Equal(["urn:a", "urn:b"], identifiers);
+    }
+
+    #endregion
+
+    #region GetIdPageByManagedSecretAsync Tests
+
+    private static PersistedSecret CreateManagedSecret(string secretId, string? managedBy) =>
+        new PersistedSecretBuilder
+        {
+            SecretId = secretId,
+            Use = "sig",
+            Algorithm = "RS256",
+            CreatedWhen = DateTimeOffset.UtcNow,
+            ExpiresWhen = DateTimeOffset.UtcNow.AddYears(1),
+            ActivatesWhen = DateTimeOffset.UtcNow,
+            RetiresWhen = DateTimeOffset.UtcNow.AddYears(1),
+            SecretType = "rsa",
+            SecretEncoding = NCode.Secrets.SecretEncodings.Pkcs8,
+            KeySizeBits = 2048,
+            EncodedValue = "encoded",
+            ManagedBy = managedBy,
+        }.Build();
+
+    private async ValueTask AddServerWithSecretAsync(
+        string tenantId,
+        string resourceServerId,
+        string? managedBy,
+        CancellationToken cancellationToken
+    )
+    {
+        var resourceServer = new PersistedResourceServerBuilder
+        {
+            TenantId = tenantId,
+            ResourceServerId = resourceServerId,
+            Identifier = $"urn:{resourceServerId}",
+            Name = resourceServerId,
+            Secrets = [CreateManagedSecret($"secret-{resourceServerId}", managedBy)],
+        }.Build();
+
+        await Store.AddAsync(resourceServer, cancellationToken);
+        await DbContext.SaveChangesAsync(cancellationToken);
+        DbContext.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task GetIdPageByManagedSecretAsync_WhenSomeServersHoldNoManagedSecret_ReturnsOnlyTheOthers()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        await AddServerWithSecretAsync(
+            TenantId,
+            "rs-managed",
+            SecretManagers.KeyRollover,
+            CancellationToken.None
+        );
+        await AddServerWithSecretAsync(TenantId, "rs-plain", null, CancellationToken.None);
+        await AddServerWithSecretAsync(TenantId, "rs-other", "other", CancellationToken.None);
+
+        var page = await Store.GetIdPageByManagedSecretAsync(
+            SecretManagers.KeyRollover,
+            new PageRequest { Limit = 10 },
+            CancellationToken.None
+        );
+
+        Assert.Equal(["rs-managed"], page.Items);
+        Assert.Null(page.NextCursor);
+    }
+
+    [Fact]
+    public async Task GetIdPageByManagedSecretAsync_WhenTheLimitIsOne_PagesAcrossTwoPages()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        await AddServerWithSecretAsync(
+            TenantId,
+            "rs-a",
+            SecretManagers.KeyRollover,
+            CancellationToken.None
+        );
+        await AddServerWithSecretAsync(
+            TenantId,
+            "rs-b",
+            SecretManagers.KeyRollover,
+            CancellationToken.None
+        );
+
+        var first = await Store.GetIdPageByManagedSecretAsync(
+            SecretManagers.KeyRollover,
+            new PageRequest { Limit = 1 },
+            CancellationToken.None
+        );
+
+        Assert.Single(first.Items);
+        Assert.NotNull(first.NextCursor);
+
+        var second = await Store.GetIdPageByManagedSecretAsync(
+            SecretManagers.KeyRollover,
+            new PageRequest { Limit = 1, Cursor = first.NextCursor },
+            CancellationToken.None
+        );
+
+        Assert.Single(second.Items);
+        Assert.Null(second.NextCursor);
+        Assert.Equal(["rs-a", "rs-b"], first.Items.Concat(second.Items).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task GetIdPageByManagedSecretAsync_WhenScopedToATenant_ReturnsNoOtherTenantsServers()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        await TenantStore.AddAsync(
+            new PersistedTenantBuilder
+            {
+                TenantId = "tenant-2",
+                DisplayName = "Tenant Two",
+            }.Build(),
+            CancellationToken.None
+        );
+        await DbContext.SaveChangesAsync();
+        DbContext.ChangeTracker.Clear();
+        await AddServerWithSecretAsync(
+            TenantId,
+            "rs-one",
+            SecretManagers.KeyRollover,
+            CancellationToken.None
+        );
+        await AddServerWithSecretAsync(
+            "tenant-2",
+            "rs-two",
+            SecretManagers.KeyRollover,
+            CancellationToken.None
+        );
+
+        var accessor = new ScopedAmbientTenantAccessor { TenantId = TenantId };
+        var options = new DbContextOptionsBuilder<OpenIdDbContext>()
+            .UseInMemoryDatabase(DatabaseName, DatabaseRoot)
+            .UseApplicationServiceProvider(Provider)
+            .Options;
+        await using var scopedDbContext = new OpenIdDbContext(
+            options,
+            accessor,
+            [new CoreModelContributor()],
+            []
+        );
+        var scopedStore = new ResourceServerStore(
+            Mock.Of<IStoreProvider>(),
+            Provider.GetRequiredService<ISurrogateKeyGenerator>(),
+            TestPageCursorProtector.Instance,
+            scopedDbContext
+        );
+
+        var page = await scopedStore.GetIdPageByManagedSecretAsync(
+            SecretManagers.KeyRollover,
+            new PageRequest { Limit = 10 },
+            CancellationToken.None
+        );
+
+        Assert.Equal(["rs-one"], page.Items);
+    }
+
+    private sealed class ScopedAmbientTenantAccessor : IAmbientTenantAccessor
+    {
+        public string? TenantId { get; init; }
+
+        public bool IsScoped => TenantId is not null;
+
+        public bool IsUnscoped => false;
+
+        public string? UnscopedReason => null;
+
+        public IDisposable BeginScope(string tenantId) => throw new NotSupportedException();
+
+        public IDisposable BeginUnscoped(string reason) => throw new NotSupportedException();
     }
 
     #endregion

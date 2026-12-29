@@ -32,10 +32,7 @@ internal sealed class StoreConcurrencyEndpointFilter(ILogger<StoreConcurrencyEnd
         catch (StoreConcurrencyException exception)
         {
             Logger.LostConcurrencyRace(exception);
-            return TypedResults.Problem(
-                detail: "The resource was changed by another request after this request read it. Read it again and retry.",
-                statusCode: StatusCodes.Status412PreconditionFailed
-            );
+            return ManagementProblems.ResourceChanged();
         }
     }
 }

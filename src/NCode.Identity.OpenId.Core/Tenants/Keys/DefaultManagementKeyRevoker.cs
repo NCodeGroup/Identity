@@ -214,9 +214,22 @@ internal sealed class DefaultManagementKeyRevoker(
             RevokedWhen = now,
             Source = PersistedRevokedManagementKey.ControlPlaneSource,
         };
-        await replicatedDocumentStore.AddRevokedKeyAsync(revokedKey, cancellationToken);
+        try
+        {
+            await replicatedDocumentStore.AddRevokedKeyAsync(revokedKey, cancellationToken);
+            await storeManager.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The replacement's key exists in its key management service before the save, and a change that does not
+            // commit leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is
+            // rethrown, a lost race included, so the route group's StoreConcurrencyEndpointFilter answers it with its
+            // 412.
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 
-        await storeManager.SaveChangesAsync(cancellationToken);
+            throw;
+        }
 
         var revokedEvent = CreateAuditEvent(tenantId, revoked, now);
         var auditEvents = new List<TenantKeyAuditEvent> { revokedEvent };
@@ -284,6 +297,7 @@ internal sealed class DefaultManagementKeyRevoker(
             RetiresWhen = retiresWhen,
             ExpiresWhen = retiresWhen + lifetimes.RetirementGrace,
             Reason = TenantKeyChangeReasons.Compromised,
+            ManagedBy = SecretManagers.TenantKeyRollover,
         };
     }
 

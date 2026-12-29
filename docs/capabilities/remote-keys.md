@@ -273,11 +273,13 @@ use (`sig` or `enc`), so a request names no use. Remote keys belong to tenants o
   key the server holds. The KMS key identifier is never returned.
 - **Creating a key.** `POST /api/tenants/{tenantId}/secrets/remote` takes a `CreateRemoteSecretRequest`:
   `remoteKeyProvider`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`, `expiresWhen` and
-  the optional `activatesWhen` and `retiresWhen`. It needs `Create` authority at the tenant, validates the request
-  against the provider's mapping before it calls the KMS, and answers `201` with the secret. The key has `Origin`
-  `generated`, so deleting the secret destroys the key in the KMS. A request that fails validation answers `400`, a
-  missing tenant `404`, a secret identifier the tenant already holds `409` before the KMS is called, a write that lost a
-  concurrency race `412` after the created key is destroyed and a KMS failure or refusal `502`.
+  the optional `activatesWhen`, `retiresWhen` and `automaticRollover`, which opts the key in to roll over as itself
+  ([ADR-1556](../decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). It
+  needs `Create` authority at the tenant, validates the request against the provider's mapping before it calls the KMS,
+  and answers `201` with the secret. The key has `Origin` `generated`, so deleting the secret destroys the key in the
+  KMS. A request that fails validation answers `400`, a missing tenant `404`, a secret identifier the tenant already
+  holds `409` before the KMS is called, a write that lost a concurrency race `412` after the created key is destroyed
+  and a KMS failure or refusal `502`.
 - **Binding a key.** `POST /api/tenants/{tenantId}/secrets/remote/import` takes an `ImportRemoteSecretRequest`:
   `remoteKeyProvider`, `remoteKeyId`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`,
   `expiresWhen` and the optional `activatesWhen` and `retiresWhen`. The `remoteKeyId` is the service's identifier for

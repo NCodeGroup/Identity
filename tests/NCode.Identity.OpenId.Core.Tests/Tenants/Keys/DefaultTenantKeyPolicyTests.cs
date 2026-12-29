@@ -1602,6 +1602,40 @@ public sealed class DefaultTenantKeyPolicyTests : BaseTests, IAsyncLifetime
         Assert.Null(Policy.Describe(secret));
     }
 
+    [Fact]
+    public void Describe_WhenTheKeyNamesNoUse_ReturnsNull()
+    {
+        var secret = CreateSecret(algorithm: "RS256", use: null);
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheKeyTypeIsUnknown_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            secretType: "unknown",
+            publicKey: CreatePublicKey(SecretKeyTypes.Rsa, 3072)
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
+    [Fact]
+    public void Describe_WhenTheRemoteReferenceIsMalformed_ReturnsNull()
+    {
+        var secret = CreateSecret(
+            algorithm: "RS256",
+            use: SecretKeyUses.Signature,
+            encoding: SecretEncodings.Remote,
+            encodedValue: "not-a-reference"
+        );
+
+        Assert.Null(Policy.Describe(secret));
+    }
+
     #endregion
 
     #region Helpers

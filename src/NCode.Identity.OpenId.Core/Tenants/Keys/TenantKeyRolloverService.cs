@@ -444,8 +444,16 @@ internal sealed class TenantKeyRolloverService(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (StoreConcurrencyException)
+        catch (Exception exception)
         {
+            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
+            // (ADR-1471).
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
+
+            if (exception is not StoreConcurrencyException)
+                throw;
+
             // A management change or another pass changed the resource server first; the next pass plans again from
             // what it wrote.
             Logger.ResourceServerKeyRolloverLostRace(tenantId, resourceServerId);
@@ -609,8 +617,16 @@ internal sealed class TenantKeyRolloverService(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (StoreConcurrencyException)
+        catch (Exception exception)
         {
+            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
+            // (ADR-1471).
+            if (result.GeneratedSecrets.Count > 0)
+                await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
+
+            if (exception is not StoreConcurrencyException)
+                throw;
+
             // A seed or another pass changed the tenant's keys first, from the same facts; its change stands, and the
             // next pass plans again from what it wrote.
             Logger.TenantKeyRolloverLostRace(tenantId);

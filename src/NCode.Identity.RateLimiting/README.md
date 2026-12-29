@@ -10,10 +10,11 @@ seconds.
 
 The rate-limit gate judges the `request` stage of an endpoint's surface before the endpoint binds its parameters, for a
 minimal API, a route YARP forwards or a Blazor component alike, and answers a refused request `429 Too Many Requests`
-with `Retry-After` in whole seconds and `Cache-Control: no-store`, and the body the surface writes. Every root endpoint
-group that `MapEndpointGroups()` maps is limited by the surface its name names, after the group's own gates; an endpoint
-or a group outside that tree is limited by a surface with `WithRateLimiting(surface)`, and opts out with
-`WithoutRateLimiting()` from `NCode.Identity.AspNetCore`:
+with `Retry-After` in whole seconds and `Cache-Control: no-store`, and the body the surface writes or, when it writes
+none, a problem document whose `retryAfterSeconds` member repeats `Retry-After`. Every root endpoint group that
+`MapEndpointGroups()` maps is limited by the surface its name names, after the group's own gates; an endpoint or a group
+outside that tree is limited by a surface with `WithRateLimiting(surface)`, and opts out with `WithoutRateLimiting()`
+from `NCode.Identity.AspNetCore`:
 
 ```csharp
 app.MapGroup("/reports").WithRateLimiting("reports");

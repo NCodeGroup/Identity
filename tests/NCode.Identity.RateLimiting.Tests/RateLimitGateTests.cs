@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Moq;
 using NCode.Identity.AspNetCore;
 using Xunit;
@@ -133,6 +134,27 @@ public sealed class RateLimitGateTests : BaseTests
         var refusal = Assert.IsType<RateLimitRefusalResult>(result);
         Assert.Equal(retryAfter, refusal.RetryAfter);
         Assert.Same(body, refusal.Body);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheSurfaceWritesNoBody_AnswersWithAProblemDocumentThatRepeatsRetryAfter()
+    {
+        SetEndpoint(RateLimitingMetadata.ForSurface(SurfaceName));
+        var scope = SetupScope();
+        var retryAfter = TimeSpan.FromSeconds(1.5);
+        SetupDecision(scope, new RateLimitDecision(retryAfter));
+        MockSurface
+            .Setup(x => x.GetRefusalBody(HttpContext, retryAfter))
+            .Returns((IResult?)null)
+            .Verifiable();
+
+        var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
+
+        var refusal = Assert.IsType<RateLimitRefusalResult>(result);
+        var problem = Assert.IsType<ProblemHttpResult>(refusal.Body);
+        var problemDetails = problem.ProblemDetails;
+        Assert.Equal(StatusCodes.Status429TooManyRequests, problemDetails.Status);
+        Assert.Equal(2L, problemDetails.Extensions[RetryAfterProblem.MemberName]);
     }
 
     [Fact]

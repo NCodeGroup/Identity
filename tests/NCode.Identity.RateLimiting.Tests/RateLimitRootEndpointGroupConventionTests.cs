@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -23,6 +25,8 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
     private const string OtherSurfaceName = "other";
 
     private const string ResolvedSurfaceName = "resolved";
+
+    private const string BodilessSurfaceName = "bodiless";
 
     #region Scaffolding
 
@@ -62,6 +66,7 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
             new TestRateLimitSurface(GroupName, scope),
             new TestRateLimitSurface(OtherSurfaceName, scope),
             new ResolvedScopeRateLimitSurface(ResolvedSurfaceName, scope),
+            new BodilessRateLimitSurface(BodilessSurfaceName, scope),
         ];
         foreach (var surface in surfaces)
         {
@@ -191,6 +196,28 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
         Assert.Equal(StatusCodes.Status429TooManyRequests, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task Apply_WhenTheSurfaceWritesNoBody_AnswersAProblemDocumentThatRepeatsRetryAfter()
+    {
+        var group = new TestEndpointGroup(GroupName);
+        var provider = new TestEndpointProvider(static endpoint =>
+            endpoint.WithRateLimiting(BodilessSurfaceName)
+        );
+        await using var application = CreateApplication(group, provider);
+        var endpoint = GetEndpoint(application);
+
+        await SendAsync(application, endpoint, CancellationToken.None);
+        var refused = await SendAsync(application, endpoint, CancellationToken.None);
+
+        var body = ReadBody(refused);
+        var document = JsonElement.Parse(body);
+        var retryAfterSeconds = document.GetProperty(RetryAfterProblem.MemberName).GetInt64();
+        var expectedRetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.StatusCode);
+        Assert.Equal("application/problem+json", refused.ContentType);
+        Assert.Equal(expectedRetryAfter, refused.Headers[HeaderNames.RetryAfter].ToString());
+    }
+
     #endregion
 
     // The gate that resolves what the resolved surface counts in, as a gate that resolves a request's tenant does.
@@ -227,6 +254,22 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
 
         public IResult? GetRefusalBody(HttpContext httpContext, TimeSpan retryAfter) =>
             Results.Text(TestRateLimitSurface.RefusalBody);
+    }
+
+    // A surface that counts every request in one scope and writes no body of its own.
+    private sealed class BodilessRateLimitSurface(string name, RateLimitScope scope)
+        : IRateLimitSurface
+    {
+        private RateLimitScope Scope { get; } = scope;
+
+        public string Name { get; } = name;
+
+        public ValueTask<RateLimitScope?> GetScopeAsync(
+            HttpContext httpContext,
+            CancellationToken cancellationToken
+        ) => ValueTask.FromResult<RateLimitScope?>(Scope);
+
+        public IResult? GetRefusalBody(HttpContext httpContext, TimeSpan retryAfter) => null;
     }
 
     private sealed class StaticDataSource<T>(IEnumerable<T> items) : ICollectionDataSource<T>

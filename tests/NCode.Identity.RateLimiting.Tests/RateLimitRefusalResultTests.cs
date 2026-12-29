@@ -25,7 +25,7 @@ public sealed class RateLimitRefusalResultTests : BaseTests
         var httpContext = new DefaultHttpContext();
         var result = new RateLimitRefusalResult(
             TimeSpan.FromSeconds(retryAfterSeconds),
-            body: null
+            Results.Empty
         );
 
         await result.ExecuteAsync(httpContext);

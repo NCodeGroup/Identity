@@ -200,7 +200,9 @@ bounded cost.**
     [ADR-1483](1483-every-management-error-is-a-problem-document-that-its-route-declares.md)); and the
     `interactive-authentication` and `bff` surfaces a page under the surface's content security policy
     ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
-    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and no body otherwise. The refusal is logged as
+    for a navigation request, one whose `Sec-Fetch-Mode` is `navigate`, and none of their own otherwise. A refusal whose
+    surface writes no body gets the gate's: a `Too Many Requests` problem document whose `retryAfterSeconds` member
+    repeats `Retry-After`, so every refusal the gate answers has a body. The refusal is logged as
     `RateLimitExceeded(surface, partition, limit, window)`, with the tenant's identifier where the scope has a tenant,
     never with an address, a client ID, a subject or a session, and the request is never handled.
 15. **An unreachable counter store fails open, at a bounded cost.** Unlike a single-use check, which fails closed, the

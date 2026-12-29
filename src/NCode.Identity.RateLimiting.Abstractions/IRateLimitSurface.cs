@@ -41,7 +41,8 @@ public interface IRateLimitSurface
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
     /// <param name="retryAfter">How long the caller waits before retrying.</param>
-    /// <returns>The <see cref="IResult"/> that writes the body, or <see langword="null"/> to answer without a
-    /// body.</returns>
+    /// <returns>The <see cref="IResult"/> that writes the body, or <see langword="null"/> for the gate's
+    /// <c>Too Many Requests</c> problem document, whose <c>retryAfterSeconds</c> member repeats
+    /// <c>Retry-After</c>.</returns>
     IResult? GetRefusalBody(HttpContext httpContext, TimeSpan retryAfter);
 }

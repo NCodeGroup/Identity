@@ -103,7 +103,16 @@ internal class DefaultTokenService(
         return list;
     }
 
-    // The claims pipeline writes the token's 'jti' and 'client_id' as strings; a token without either is refused.
+    /// <summary>
+    /// Reads a claim that the claims pipeline writes as a non-empty string, such as an access token's <c>jti</c> or
+    /// <c>client_id</c>, and refuses a token whose claims lack it.
+    /// </summary>
+    /// <param name="payloadClaims">The payload claims the claims pipeline wrote.</param>
+    /// <param name="claimName">The name of the claim to read.</param>
+    /// <returns>The value of the claim.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The claims hold no such claim, or one whose value is not a non-empty string.
+    /// </exception>
     private static string GetRequiredStringClaim(
         IReadOnlyDictionary<string, object> payloadClaims,
         string claimName
@@ -118,7 +127,7 @@ internal class DefaultTokenService(
             return text;
         }
 
-        throw new InvalidOperationException($"An access token has a '{claimName}' claim.");
+        throw new InvalidOperationException($"An access token requires a '{claimName}' claim.");
     }
 
     private static bool IsEssentialAuthTime(IRequestClaims? requestClaims) =>
@@ -285,15 +294,23 @@ internal class DefaultTokenService(
 
         // The builder writes 'sub', 'jti' and 'client_id' itself, so each leaves the claims the pipeline produced and
         // reaches the builder as its own input; every other claim passes through as the pipeline wrote it.
-        var subjectClaimsWithSubject = AsCollection(effectiveClaims);
-        var subject =
-            subjectClaimsWithSubject
-                .FirstOrDefault(claim => claim.Type == JoseClaimNames.Payload.Sub)
-                ?.Value
-            ?? throw new InvalidOperationException("An access token has a subject.");
-        var issuedSubjectClaims = subjectClaimsWithSubject
-            .Where(claim => claim.Type != JoseClaimNames.Payload.Sub)
-            .ToList();
+        string? subject = null;
+        var issuedSubjectClaims = new List<Claim>(subjectClaims.Count);
+        foreach (var claim in effectiveClaims)
+        {
+            if (claim.Type == JoseClaimNames.Payload.Sub)
+            {
+                subject ??= claim.Value;
+            }
+            else
+            {
+                issuedSubjectClaims.Add(claim);
+            }
+        }
+
+        if (subject is null)
+            throw new InvalidOperationException("An access token requires a subject.");
+
         var tokenId = GetRequiredStringClaim(payloadClaims, JoseClaimNames.Payload.Jti);
         var clientId = GetRequiredStringClaim(payloadClaims, JoseClaimNames.Payload.ClientId);
         payloadClaims.Remove(JoseClaimNames.Payload.Jti);

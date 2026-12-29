@@ -221,6 +221,55 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
             .Verifiable();
     }
 
+    // A token refused for a claim the pipeline lacks is refused before its issuer is read, so the tenant's issuer has
+    // no setup.
+    private void SetupContextWithoutIssuer()
+    {
+        MockContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object).Verifiable();
+        MockContext
+            .SetupGet(x => x.Tenant)
+            .Returns(CreateStrictMock<OpenIdTenant>().Object)
+            .Verifiable();
+    }
+
+    // Creates an access token that the policy allows from the claims the pipeline writes, as the callbacks adapt them,
+    // and returns its refusal; the JWT issuer has no setup, so a token that reaches it fails the test.
+    private async ValueTask<InvalidOperationException> CreateRefusedAccessTokenAsync(
+        Action<ICollection<Claim>>? addSubjectClaims = null,
+        Action<IDictionary<string, object>>? addPayloadClaims = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var tokenRequest = CreateTokenRequest();
+        var resolution = SetupResolution(tokenRequest);
+        SetupClaimsCommands(addSubjectClaims, addPayloadClaims);
+        var policy = new AccessTokenPolicy
+        {
+            Settings = CreatePolicySettings(TimeSpan.FromMinutes(2)),
+            SigningCredentials = SigningCredentials,
+        };
+        MockPolicyService
+            .Setup(x =>
+                x.Evaluate(
+                    MockContext.Object,
+                    MockClient.Object,
+                    tokenRequest.Confirmation,
+                    resolution
+                )
+            )
+            .Returns(policy)
+            .Verifiable();
+
+        return await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Service.CreateAccessTokenAsync(
+                MockContext.Object,
+                MockClient.Object,
+                tokenRequest,
+                cancellationToken
+            )
+        );
+    }
+
     // Reads one base64url segment of a compact JWT as the JSON object it holds.
     private static JsonElement ReadSegment(string jwt, int index)
     {
@@ -643,7 +692,7 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
         var jwtIssuer = ServiceProvider.GetRequiredService<IJwtIssuer>();
         var jwt = await jwtIssuer.IssueAsync(encoded, CancellationToken.None);
         var header = ReadSegment(jwt, 0);
-        Assert.Equal(JoseTokenTypes.AccessTokenJwt, header.GetProperty("typ").GetString());
+        Assert.Equal("at+jwt", header.GetProperty("typ").GetString());
         Assert.Equal("PS256", header.GetProperty("alg").GetString());
         Assert.Equal("tenant", header.GetProperty("kid").GetString());
         Assert.Equal("request-1", header.GetProperty("x-request").GetString());
@@ -667,47 +716,56 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateAccessTokenAsync_WhenThePipelineWritesNoSubject_RefusesToIssue()
+    {
+        const string expected = "An access token requires a subject.";
+        SetupContextWithoutIssuer();
+
+        var exception = await CreateRefusedAccessTokenAsync(addSubjectClaims: subjectClaims =>
+            subjectClaims.Clear()
+        );
+
+        Assert.Equal(expected, exception.Message);
+    }
+
+    [Fact]
     public async Task CreateAccessTokenAsync_WhenThePipelineWritesNoTokenId_RefusesToIssue()
     {
-        var tokenRequest = CreateTokenRequest();
-        var resolution = SetupResolution(tokenRequest);
-        // The token is refused before its issuer is read.
-        MockContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object).Verifiable();
-        MockContext
-            .SetupGet(x => x.Tenant)
-            .Returns(CreateStrictMock<OpenIdTenant>().Object)
-            .Verifiable();
-        SetupClaimsCommands(addPayloadClaims: payloadClaims =>
+        const string expected = "An access token requires a 'jti' claim.";
+        SetupContextWithoutIssuer();
+
+        var exception = await CreateRefusedAccessTokenAsync(addPayloadClaims: payloadClaims =>
             payloadClaims.Remove(JoseClaimNames.Payload.Jti)
         );
 
-        var policy = new AccessTokenPolicy
-        {
-            Settings = CreatePolicySettings(TimeSpan.FromMinutes(2)),
-            SigningCredentials = SigningCredentials,
-        };
-        MockPolicyService
-            .Setup(x =>
-                x.Evaluate(
-                    MockContext.Object,
-                    MockClient.Object,
-                    tokenRequest.Confirmation,
-                    resolution
-                )
-            )
-            .Returns(policy)
-            .Verifiable();
+        Assert.Equal(expected, exception.Message);
+    }
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await Service.CreateAccessTokenAsync(
-                MockContext.Object,
-                MockClient.Object,
-                tokenRequest,
-                CancellationToken.None
-            )
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenThePipelineWritesNoClient_RefusesToIssue()
+    {
+        const string expected = "An access token requires a 'client_id' claim.";
+        SetupContextWithoutIssuer();
+
+        var exception = await CreateRefusedAccessTokenAsync(addPayloadClaims: payloadClaims =>
+            payloadClaims.Remove(JoseClaimNames.Payload.ClientId)
         );
 
-        Assert.Equal("An access token has a 'jti' claim.", exception.Message);
+        Assert.Equal(expected, exception.Message);
+    }
+
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenThePipelineWritesTheIssuer_RefusesToIssue()
+    {
+        const string expected =
+            "The extra payload claims hold the 'iss' claim, which the builder writes.";
+        SetupContext();
+
+        var exception = await CreateRefusedAccessTokenAsync(addPayloadClaims: payloadClaims =>
+            payloadClaims[JoseClaimNames.Payload.Iss] = "https://other.test/tenant"
+        );
+
+        Assert.Equal(expected, exception.Message);
     }
 
     [Fact]

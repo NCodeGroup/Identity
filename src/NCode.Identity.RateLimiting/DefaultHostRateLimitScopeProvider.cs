@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,7 +12,8 @@ namespace NCode.Identity.RateLimiting;
 /// <summary>
 /// Provides the default implementation of <see cref="IHostRateLimitScopeProvider"/>: the host scope of a surface counts
 /// in the keyspace <see cref="CoordinationHostOptions"/> names followed by the segment <see cref="KeyspaceSegment"/>,
-/// with the limits <see cref="RateLimitingOptions"/> sets.
+/// with the limits <see cref="RateLimitingOptions"/> sets. It creates the scope of a surface once, so a request that
+/// asks for it allocates nothing.
 /// </summary>
 /// <param name="hostOptions">The host's coordination options, which name its keyspace.</param>
 /// <param name="options">The rate-limiting options, which set the host's limits.</param>
@@ -45,6 +47,12 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     private ILogger Logger { get; } = logger;
 
     /// <summary>
+    /// Gets the host scopes created so far, by the surface's name.
+    /// </summary>
+    private ConcurrentDictionary<string, RateLimitScope> Scopes { get; } =
+        new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Creates the keyspace of the host scope from the host's coordination options.
     /// </summary>
     /// <param name="hostOptions">The host's coordination options.</param>
@@ -57,6 +65,18 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(surface);
 
-        return new HostRateLimitScope(surface, Keyspace, Limits, Logger);
+        return Scopes.GetOrAdd(
+            surface,
+            static (name, provider) => provider.CreateScope(name),
+            this
+        );
     }
+
+    /// <summary>
+    /// Creates the host scope of a surface.
+    /// </summary>
+    /// <param name="surface">The name of the surface whose requests the scope counts.</param>
+    /// <returns>A new host scope of <paramref name="surface"/>.</returns>
+    private HostRateLimitScope CreateScope(string surface) =>
+        new(surface, Keyspace, Limits, Logger);
 }

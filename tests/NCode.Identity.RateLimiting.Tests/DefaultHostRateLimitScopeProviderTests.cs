@@ -88,6 +88,29 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
         Assert.Equal("surface", hostScope.Surface);
     }
 
+    [Fact]
+    public void GetScope_ForTheSameSurfaceAgain_ReturnsTheScopeItCreated()
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        var first = provider.GetScope("surface");
+        var second = provider.GetScope("surface");
+
+        Assert.Same(first, second);
+    }
+
+    [Fact]
+    public void GetScope_ForAnotherSurface_ReturnsAScopeOfItsOwn()
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        var first = provider.GetScope("first");
+        var second = provider.GetScope("second");
+
+        Assert.NotSame(first, second);
+        Assert.Equal("second", Assert.IsType<HostRateLimitScope>(second).Surface);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" ")]

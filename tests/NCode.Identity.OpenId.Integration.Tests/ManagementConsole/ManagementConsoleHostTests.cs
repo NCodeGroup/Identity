@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Bff;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -26,6 +27,22 @@ public class ManagementConsoleHostTests
         var start = policy.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
         var end = policy.IndexOf('\'', start);
         return policy[start..end];
+    }
+
+    // Configures the key ring's tpm store as the platform takes it, since the key ring refuses a setting of the other
+    // platform as the host starts: on Windows, the TPM's CNG key storage provider alone; elsewhere, the tpm2 OpenSSL
+    // provider and its key URI template.
+    private static void UseThePlatformsKeyRingStore(IWebHostBuilder builder)
+    {
+        const string storePath = "SecretProtection:RemoteKeyProviders:KeyRing:Stores:tpm";
+        if (OperatingSystem.IsWindows())
+        {
+            builder.UseSetting($"{storePath}:Provider", "Microsoft Platform Crypto Provider");
+            return;
+        }
+
+        builder.UseSetting($"{storePath}:Provider", "tpm2");
+        builder.UseSetting($"{storePath}:KeyUriTemplate", "handle:{key}");
     }
 
     #region Page Tests
@@ -222,17 +239,7 @@ public class ManagementConsoleHostTests
     public async Task Services_WhenTheKeyRingSectionIsConfigured_StartsWithTheKeyRingRegistered()
     {
         await using var factory = new ManagementConsoleApplicationFactory();
-        await using var derived = factory.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting(
-                "SecretProtection:RemoteKeyProviders:KeyRing:Stores:tpm:Provider",
-                "tpm2"
-            );
-            builder.UseSetting(
-                "SecretProtection:RemoteKeyProviders:KeyRing:Stores:tpm:KeyUriTemplate",
-                "handle:{key}"
-            );
-        });
+        await using var derived = factory.WithWebHostBuilder(UseThePlatformsKeyRingStore);
 
         var catalog = derived.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
 

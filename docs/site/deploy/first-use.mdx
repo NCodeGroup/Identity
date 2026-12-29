@@ -6,11 +6,12 @@ sidebar:
   order: 6
 ---
 
-- **Status:** Living guide — update it in the same change as anything it describes.
-- **Audience:** an operator who deploys an `NCode.Identity.OpenId.Host` instance and creates its first administrator.
-- **Scope:** from an empty database to a signed-in root administrator, a registered management console and the grants
-  the instance serves. The Helm chart's [README](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md) and the host's
-  [README](https://github.com/NCodeGroup/Identity/blob/main/hosts/NCode.Identity.OpenId.Host/README.md) describe every setting.
+This page is for an operator who deploys an `NCode.Identity.OpenId.Host` instance and creates its first administrator.
+It goes from an empty database to a signed-in root administrator, a registered management console and the grants the
+instance serves. The Helm chart's
+[README](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md) and the host's
+[README](https://github.com/NCodeGroup/Identity/blob/main/hosts/NCode.Identity.OpenId.Host/README.md) describe every
+setting.
 
 A deployed instance starts with an empty database and no administrator, and it ships no default credential. The operator
 creates the first administrator, the root global administrator, once, through setup
@@ -35,11 +36,11 @@ cell is three kinds of release
   and the cell is managed from that cell console.
 
 The bootstrap order is the one of
-[section 9 of the platform bootstrap runbook](https://github.com/NCodeGroup/Identity/blob/main/docs/platform-bootstrap.md#9-run-the-cells-of-a-platform): provision the keys,
-print the control-plane cell's directory-client JWKS with `directory-client-jwks`, install the directory, install the
-control-plane cell and run its setup, register each workload cell with `PUT /api/cells/{name}`, then install each
-workload cell. The break-glass commands `recover-admin`, `recover-sign-in` and `revoke-management-key` are in the same
-section.
+[section 9 of the platform bootstrap runbook](https://github.com/NCodeGroup/Identity/blob/main/docs/platform-bootstrap.md#9-run-the-cells-of-a-platform):
+provision the keys, print the control-plane cell's directory-client JWKS with `directory-client-jwks`, install the
+directory, install the control-plane cell and run its setup, register each workload cell with `PUT /api/cells/{name}`,
+then install each workload cell. The break-glass commands `recover-admin`, `recover-sign-in` and `revoke-management-key`
+are in the same section.
 
 ## 1. Prerequisites
 
@@ -75,16 +76,18 @@ helm install identity charts/ncode-identity-host \
 ```
 
 The chart refuses a release that lacks a required setting. The settings the image needs without the chart are in the
-host's [Container image](https://github.com/NCodeGroup/Identity/blob/main/hosts/NCode.Identity.OpenId.Host/README.md#container-image) section.
+host's
+[Container image](https://github.com/NCodeGroup/Identity/blob/main/hosts/NCode.Identity.OpenId.Host/README.md#container-image)
+section.
 
 ## 3. Apply the schema
 
 The host does not migrate on boot. The chart runs the migration worker from the host's image as a Helm hook Job before
 the rollout, and a failed migration stops the release
-([ADR-1180](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)). Without
-the chart, run `dotnet NCode.Identity.OpenId.Host.MigrationService.dll` from `/app/migrations` in the image with the
-schema owner's database settings and `HostDatabase__RuntimeRole`, or apply a generated idempotent script and grant the
-runtime role access. The instance has no administrator and no setup state until the schema exists.
+([ADR-1180](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md)).
+Without the chart, run `dotnet NCode.Identity.OpenId.Host.MigrationService.dll` from `/app/migrations` in the image with
+the schema owner's database settings and `HostDatabase__RuntimeRole`, or apply a generated idempotent script and grant
+the runtime role access. The instance has no administrator and no setup state until the schema exists.
 
 ## 4. Create the root administrator
 
@@ -181,8 +184,9 @@ either. The wizard's console step collects the values, and the headless command 
 Set `BaseUrl` and `Jwks` together: setting either one registers the console, and both are then required. Setup imports
 the JWK Set by value and never fetches a `jwks_uri`, so a console on a private network needs no route from the server.
 Setup derives the redirect, post-logout and back-channel logout URIs from `BaseUrl`, and it applies the metadata that
-the chart's [Management console](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md#management-console) section lists, except
-`jwks_uri`. The registration passes the same validation as one made through the management API.
+the chart's
+[Management console](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md#management-console)
+section lists, except `jwks_uri`. The registration passes the same validation as one made through the management API.
 
 Derive the public JWK Set from the console's `mgmt-client.pem` key with `openssl`, `base64`, `tr`, `head` and `tail`.
 The set holds one ES256 signing key: its `kid` is the key file's name without its extension (`mgmt-client`), its `use`
@@ -243,7 +247,9 @@ for the headless command, as [The management console's client](#the-management-c
 the console with `managementConsole.enabled=true`.
 
 To register a console added later, sign in and register `mgmt-console` through the management API with the metadata that
-the chart's [Management console](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md#management-console) section lists
+the chart's
+[Management console](https://github.com/NCodeGroup/Identity/blob/main/charts/ncode-identity-host/README.md#management-console)
+section lists
 ([ADR-1437](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md)).
 
 ## 6. Enable grants

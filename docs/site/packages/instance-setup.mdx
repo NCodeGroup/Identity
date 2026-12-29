@@ -15,20 +15,20 @@ one-time setup token, and the same packages recover administrator access and sig
   instance: the `/setup` wizard and the `setup` command, which create the root global administrator through a one-time
   setup token, and the recovery of administrator access and sign-in.
 - [`NCode.Identity.OpenId.Setup.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Setup.Abstractions):
-  the contracts of the setup: the setup, setup-token, administrator-recovery and sign-in-recovery services, the
-  wizard's requests and responses, and the `SetupOptions` with their root, automation, wizard, management console and
-  recovery sections.
+  the contracts of the setup: the setup, setup-token, administrator-recovery and sign-in-recovery services, the wizard's
+  requests and responses, and the `SetupOptions` with their root, automation, wizard, management console and recovery
+  sections.
 
 ## Which package a host references
 
 - `builder.AddInstanceSetup(configuration, hostEnvironment)` from `NCode.Identity.OpenId.Setup` extends the
   `IServiceBuilder<OpenIdManagementLibrary>` that `AddOpenIdManagementLibrary(rateLimitingBuilder)` returns. It binds
-  `SetupOptions` strictly from the `Setup` section, validated when the host starts, and maps the `/setup` routes,
-  served over HTTPS only, or also over plain HTTP from a loopback address when `LocalDevelopment:Enabled` is on.
-- `NCode.Identity.OpenId.Setup.Abstractions` holds contracts only and registers nothing; `AddInstanceSetup(…)`
-  registers their implementations.
+  `SetupOptions` strictly from the `Setup` section, validated when the host starts, and maps the `/setup` routes, served
+  over HTTPS only, or also over plain HTTP from a loopback address when `LocalDevelopment:Enabled` is on.
+- `NCode.Identity.OpenId.Setup.Abstractions` holds contracts only and registers nothing; `AddInstanceSetup(…)` registers
+  their implementations.
 
 ## Read more
 
-- [First deployed instance](/deploy/first-use/)
+- [The first use of a deployed instance](/deploy/first-use/)
 - [Call the management API](/guides/call-the-management-api/)

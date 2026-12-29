@@ -35,12 +35,13 @@ sidebar:
 
 ## Why this matters
 
-A stored private key is protected under the tenant's master key ([Encryption at Rest](/concepts/secrets-and-keys/)), but a
-running replica holds every key it loaded, so a process that is read holds every private key its tenants sign and
-decrypt with. A key management service narrows that exposure: the private half is generated inside it and never leaves,
-so a compromised replica can ask the service to sign or unwrap a content key only while it holds the credentials to ask,
-and a copied heap holds no key to take away. Regulated deployments often require exactly this: the key lives in a
-service backed by a hardware security module, with its own access log and its own permissions.
+A stored private key is protected under the tenant's master key
+([Secrets and the key hierarchy](/concepts/secrets-and-keys/)), but a running replica holds every key it loaded, so a
+process that is read holds every private key its tenants sign and decrypt with. A key management service narrows that
+exposure: the private half is generated inside it and never leaves, so a compromised replica can ask the service to sign
+or unwrap a content key only while it holds the credentials to ask, and a copied heap holds no key to take away.
+Regulated deployments often require exactly this: the key lives in a service backed by a hardware security module, with
+its own access log and its own permissions.
 
 ## How it works, in one picture
 
@@ -169,15 +170,24 @@ rows, and a package registers another source to add an algorithm.
 
 ### Signing rows
 
-- `aws-kms`: *`alg`:* RS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA_{n}`; *`SigningAlgorithm`:* `RSASSA_PKCS1_V1_5_SHA_{256,384,512}`; *Digest:* SHA-256/384/512; *DER:* no
-- `aws-kms`: *`alg`:* PS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA_{n}`; *`SigningAlgorithm`:* `RSASSA_PSS_SHA_{256,384,512}`; *Digest:* SHA-256/384/512; *DER:* no
-- `aws-kms`: *`alg`:* ES256 / ES384 / ES512; *Key:* P-256 / P-384 / P-521; *`KeySpec`:* `ECC_NIST_P256/P384/P521`; *`SigningAlgorithm`:* `ECDSA_SHA_256/384/512`; *Digest:* SHA-256/384/512; *DER:* yes
-- `google-cloud-kms`: *`alg`:* RS256; *Key:* RSA 2048, 3072, 4096; *`KeySpec`:* `RSA_SIGN_PKCS1_{n}_SHA256`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256; *DER:* no
-- `google-cloud-kms`: *`alg`:* RS512 / PS512; *Key:* RSA 4096; *`KeySpec`:* `RSA_SIGN_PKCS1_4096_SHA512` / `RSA_SIGN_PSS_4096_SHA512`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-512; *DER:* no
-- `google-cloud-kms`: *`alg`:* PS256; *Key:* RSA 2048, 3072, 4096; *`KeySpec`:* `RSA_SIGN_PSS_{n}_SHA256`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256; *DER:* no
-- `google-cloud-kms`: *`alg`:* ES256 / ES384; *Key:* P-256 / P-384; *`KeySpec`:* `EC_SIGN_P256_SHA256` / `EC_SIGN_P384_SHA384`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256/384; *DER:* yes
-- `azure-key-vault`: *`alg`:* RS256/384/512, PS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA`; *`SigningAlgorithm`:* the `alg`; *Digest:* SHA-256/384/512; *DER:* no
-- `azure-key-vault`: *`alg`:* ES256 / ES384 / ES512; *Key:* P-256 / P-384 / P-521; *`KeySpec`:* `EC`; *`SigningAlgorithm`:* the `alg`; *Digest:* SHA-256/384/512; *DER:* no
+- `aws-kms`: *`alg`:* RS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA_{n}`; *`SigningAlgorithm`:*
+  `RSASSA_PKCS1_V1_5_SHA_{256,384,512}`; *Digest:* SHA-256/384/512; *DER:* no
+- `aws-kms`: *`alg`:* PS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA_{n}`; *`SigningAlgorithm`:*
+  `RSASSA_PSS_SHA_{256,384,512}`; *Digest:* SHA-256/384/512; *DER:* no
+- `aws-kms`: *`alg`:* ES256 / ES384 / ES512; *Key:* P-256 / P-384 / P-521; *`KeySpec`:* `ECC_NIST_P256/P384/P521`;
+  *`SigningAlgorithm`:* `ECDSA_SHA_256/384/512`; *Digest:* SHA-256/384/512; *DER:* yes
+- `google-cloud-kms`: *`alg`:* RS256; *Key:* RSA 2048, 3072, 4096; *`KeySpec`:* `RSA_SIGN_PKCS1_{n}_SHA256`;
+  *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256; *DER:* no
+- `google-cloud-kms`: *`alg`:* RS512 / PS512; *Key:* RSA 4096; *`KeySpec`:* `RSA_SIGN_PKCS1_4096_SHA512` /
+  `RSA_SIGN_PSS_4096_SHA512`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-512; *DER:* no
+- `google-cloud-kms`: *`alg`:* PS256; *Key:* RSA 2048, 3072, 4096; *`KeySpec`:* `RSA_SIGN_PSS_{n}_SHA256`;
+  *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256; *DER:* no
+- `google-cloud-kms`: *`alg`:* ES256 / ES384; *Key:* P-256 / P-384; *`KeySpec`:* `EC_SIGN_P256_SHA256` /
+  `EC_SIGN_P384_SHA384`; *`SigningAlgorithm`:* = `KeySpec`; *Digest:* SHA-256/384; *DER:* yes
+- `azure-key-vault`: *`alg`:* RS256/384/512, PS256/384/512; *Key:* RSA 2048, 3072, 4096 each; *`KeySpec`:* `RSA`;
+  *`SigningAlgorithm`:* the `alg`; *Digest:* SHA-256/384/512; *DER:* no
+- `azure-key-vault`: *`alg`:* ES256 / ES384 / ES512; *Key:* P-256 / P-384 / P-521; *`KeySpec`:* `EC`;
+  *`SigningAlgorithm`:* the `alg`; *Digest:* SHA-256/384/512; *DER:* no
 
 The provisioned signing defaults, RS256 and PS256 at 3072 bits and ES256 on P-256, are held by all three providers.
 
@@ -278,10 +288,10 @@ use (`sig` or `enc`), so a request names no use. Remote keys belong to tenants o
 - **Creating a key.** `POST /api/tenants/{tenantId}/secrets/remote` takes a `CreateRemoteSecretRequest`:
   `remoteKeyProvider`, `secretType` (`rsa` or `ecc`), `keySizeBits`, an optional `curve`, `algorithm`, `expiresWhen` and
   the optional `activatesWhen`, `retiresWhen` and `automaticRollover`, which opts the key in to roll over as itself
-  ([ADR-1556](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). It
-  needs `Create` authority at the tenant, validates the request against the provider's mapping before it calls the KMS,
-  and answers `201` with the secret. The key has `Origin` `generated`, so deleting the secret destroys the key in the
-  KMS. A request that fails validation answers `400`, a missing tenant `404`, a secret identifier the tenant already
+  ([ADR-1556](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)).
+  It needs `Create` authority at the tenant, validates the request against the provider's mapping before it calls the
+  KMS, and answers `201` with the secret. The key has `Origin` `generated`, so deleting the secret destroys the key in
+  the KMS. A request that fails validation answers `400`, a missing tenant `404`, a secret identifier the tenant already
   holds `409` before the KMS is called, a write that lost a concurrency race `412` after the created key is destroyed
   and a KMS failure or refusal `502`.
 - **Binding a key.** `POST /api/tenants/{tenantId}/secrets/remote/import` takes an `ImportRemoteSecretRequest`:
@@ -396,8 +406,8 @@ rows as a tenant's keys.
 > [!TIP]
 > [ADR-1479](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md),
 > [ADR-1485](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1485-the-host-chart-enables-server-kms-vendors-and-holds-console-key-rings-under-the-consoles-identity.md),
-> [Backend for Frontend](https://github.com/NCodeGroup/Identity/blob/main/docs/backend-for-frontend.md), `IRemoteKeyResolver`, `IRemoteKeyProver`,
-> `RemoteKeyRefusedException`.
+> [Backend for Frontend](https://github.com/NCodeGroup/Identity/blob/main/docs/backend-for-frontend.md),
+> `IRemoteKeyResolver`, `IRemoteKeyProver`, `RemoteKeyRefusedException`.
 
 ## Permissions
 

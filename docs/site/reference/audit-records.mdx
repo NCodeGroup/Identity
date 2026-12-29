@@ -126,8 +126,9 @@ the members in the order below.
 ## Vocabularies
 
 Every vocabulary is an open set of lower-case string names, never an enumeration
-([ADR-1150](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)): a package that adds an event adds its own
-names without editing this library. The tables list the names the library defines.
+([ADR-1150](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1150-vocabularies-are-open-unless-provably-closed.md)):
+a package that adds an event adds its own names without editing this library. The tables list the names the library
+defines.
 
 ### Outcomes
 
@@ -215,23 +216,53 @@ One row for each event the library publishes. In a cell, `none` means the member
 
 ### Protocol plane
 
-- `token.issued`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `client`; *Resources:* none; *`error.code`:* none; *`details`:* `token_type`
-- `token.revoked`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `token.refresh.replay`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `denied`; *Severity:* `critical`; *Actor:* `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `token.refresh.retry`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `authorization.granted`: *Category:* `authorization`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `authorization.denied`: *Category:* `authorization`; *Source:* `openid`; *Outcomes:* `denied`; *Severity:* `info`; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* none; *`error.code`:* The error code; `access_denied` by default; *`details`:* none
-- `client.authentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `failure`; *Severity:* `warning`; *Actor:* `client`; *Resources:* none; *`error.code`:* The error code: `invalid_client` by default, `attempt_limit_reached` at the limit of failed client authentications; *`details`:* `authentication_method`
-- `subject.authentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user` on success, `anonymous` on failure; *Resources:* none; *`error.code`:* Failure only: `authentication_failed`, the bearer token error's code, `subject_id_missing`, `invalid_credentials`, `second_factor_required` or `attempt_limit_reached`; *`details`:* `attempted_username`, on a failure that presented one
-- `password.change`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* Failure only: `invalid_current_password` or a password policy code; *`details`:* none
-- `password.reset_request`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* `local_account`, when known; *`error.code`:* Failure only: `account_not_eligible` or `too_many_codes`; *`details`:* `attempted_username`, on a failure
-- `password.reset`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* `local_account`, when known; *`error.code`:* Failure only: `invalid_code` or a password policy code; *`details`:* none
-- `email.verification`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* Failure only: `invalid_code`; *`details`:* none
-- `subject.second_factor`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`, when known; *`error.code`:* Failure only: `invalid_code`, `no_email` or `too_many_codes`; *`details`:* `factor`
-- `openid.error`: *Category:* `protocol`; *Source:* `openid`; *Outcomes:* `failure`, `denied`; *Severity:* `warning` on failure, `info` on denied; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* The OAuth error code; `message` is its description and `status_code` the HTTP status; *`details`:* none
-- `session.created`: *Category:* `session`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `end_user`; *Resources:* `session`; *`error.code`:* none; *`details`:* none
-- `session.terminated`: *Category:* `session`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `system`; *Resources:* `session`, when known; *`error.code`:* none; *`details`:* `termination_reason`
-- `userinfo.accessed`: *Category:* `data_access`; *Source:* `openid`; *Outcomes:* `success`, `denied`; *Severity:* `info`; *Actor:* `client`, or `anonymous` with no client; *Resources:* none; *`error.code`:* Denied only: `invalid_token`; *`details`:* `claim_names`, on success
+- `token.issued`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `client`;
+  *Resources:* none; *`error.code`:* none; *`details`:* `token_type`
+- `token.revoked`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:*
+  `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `token.refresh.replay`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `denied`; *Severity:* `critical`;
+  *Actor:* `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `token.refresh.retry`: *Category:* `token`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:*
+  `client`; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `authorization.granted`: *Category:* `authorization`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`;
+  *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `authorization.denied`: *Category:* `authorization`; *Source:* `openid`; *Outcomes:* `denied`; *Severity:* `info`;
+  *Actor:* `end_user`, or `anonymous` with no subject; *Resources:* none; *`error.code`:* The error code;
+  `access_denied` by default; *`details`:* none
+- `client.authentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `failure`; *Severity:*
+  `warning`; *Actor:* `client`; *Resources:* none; *`error.code`:* The error code: `invalid_client` by default,
+  `attempt_limit_reached` at the limit of failed client authentications; *`details`:* `authentication_method`
+- `subject.authentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
+  *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user` on success, `anonymous` on failure;
+  *Resources:* none; *`error.code`:* Failure only: `authentication_failed`, the bearer token error's code,
+  `subject_id_missing`, `invalid_credentials`, `second_factor_required` or `attempt_limit_reached`; *`details`:*
+  `attempted_username`, on a failure that presented one
+- `password.change`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:*
+  `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* Failure
+  only: `invalid_current_password` or a password policy code; *`details`:* none
+- `password.reset_request`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
+  *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:*
+  `local_account`, when known; *`error.code`:* Failure only: `account_not_eligible` or `too_many_codes`; *`details`:*
+  `attempted_username`, on a failure
+- `password.reset`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:*
+  `info` on success, `warning` on failure; *Actor:* `end_user`, or `anonymous` with no subject; *Resources:*
+  `local_account`, when known; *`error.code`:* Failure only: `invalid_code` or a password policy code; *`details`:* none
+- `email.verification`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`; *Severity:*
+  `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* Failure
+  only: `invalid_code`; *`details`:* none
+- `subject.second_factor`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
+  *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`, when known;
+  *`error.code`:* Failure only: `invalid_code`, `no_email` or `too_many_codes`; *`details`:* `factor`
+- `openid.error`: *Category:* `protocol`; *Source:* `openid`; *Outcomes:* `failure`, `denied`; *Severity:* `warning` on
+  failure, `info` on denied; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* The OAuth error code; `message` is
+  its description and `status_code` the HTTP status; *`details`:* none
+- `session.created`: *Category:* `session`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:*
+  `end_user`; *Resources:* `session`; *`error.code`:* none; *`details`:* none
+- `session.terminated`: *Category:* `session`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`; *Actor:*
+  `system`; *Resources:* `session`, when known; *`error.code`:* none; *`details`:* `termination_reason`
+- `userinfo.accessed`: *Category:* `data_access`; *Source:* `openid`; *Outcomes:* `success`, `denied`; *Severity:*
+  `info`; *Actor:* `client`, or `anonymous` with no client; *Resources:* none; *`error.code`:* Denied only:
+  `invalid_token`; *`details`:* `claim_names`, on success
 
 Notes on the protocol events:
 
@@ -275,8 +306,8 @@ Notes on the protocol events:
 Every key lifecycle event is a `TenantKeyAuditEvent` with `event_source` `openid`, `event_category` `key`, the `system`
 actor, the outcome `success` and the severity `info`: the server generated, activated, retired, extended or removed a
 key of the tenant on its own, in the seed that runs when the tenant is materialized or in the background rollover pass
-([ADR-1404](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)). The
-event names the key's secret first and the tenant second, carries no `request`, never carries key material, and is
+([ADR-1404](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)).
+The event names the key's secret first and the tenant second, carries no `request`, never carries key material, and is
 published once the change is committed, so a change a lost race discarded is never recorded.
 
 | `event_name`           | Resources                | `details.reason`                                                                                                                                       |
@@ -291,11 +322,11 @@ Every key lifecycle event writes the same `details`: `reason` (one of `TenantKey
 `key_id` (the `kid` the key is published under), `secret_type`, `algorithm` and `use` (when the key declares them), and
 the instants `activates_when`, `retires_when` and `expires_when` (RFC 3339), as the key stands after the change. A key
 held in a key management service also writes `remote_key_provider`, the name of its provider
-([ADR-1471](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)). Only a
-key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret), or one an operator opted in
-to roll over as itself (`key_rollover`), is the subject of these events
-([ADR-1556](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)). A resource
-server's key names the resource server's secret first, the resource server second and the tenant third
+([ADR-1471](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)).
+Only a key the rollover provisioned (`managed_by` is `tenant_key_rollover` on the stored secret), or one an operator
+opted in to roll over as itself (`key_rollover`), is the subject of these events
+([ADR-1556](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md)).
+A resource server's key names the resource server's secret first, the resource server second and the tenant third
 (`resource_server.secret`, `resource_server`, `tenant`). A key an operator creates, imports, rotates, updates or deletes
 through the management API is recorded as a `tenant.secret.*` or `resource_server.secret.*` resource-change event with
 the `administrator` actor instead; a rotation records the successor's creation and an update of the rotated key, when
@@ -304,8 +335,8 @@ the rotation changes it, and of each pending key it retired.
 #### Master keys
 
 Every master key event is a `MasterKeyAuditEvent` with `event_category` `key` and the outcome `success`
-([ADR-1407](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)). It
-lists the `master_key` first and the owner second (`tenant` or `platform`, with the owner's id), carries no key
+([ADR-1407](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
+It lists the `master_key` first and the owner second (`tenant` or `platform`, with the owner's id), carries no key
 material, wrapped key or key check, and is published once the change has committed. An administrator's rekey through the
 management API has `event_source` `management`, the `administrator` actor and the request; the background pass has
 `event_source` `openid` and the `system` actor. A tenant's master key event is recorded in that tenant, and a platform
@@ -325,12 +356,13 @@ Both events write `details.reason` (an open vocabulary, `MasterKeyChangeReasons`
 #### Root keys
 
 Every root key event is a `RootKeyAuditEvent` with `event_category` `key`
-([ADR-1414](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). It records a change to
-the root key a tenant brings, which wraps the tenant's master keys with no operator recovery copy. It lists the
-`root_key`, identified by the reference the tenant gave, first and the owner second (`tenant`, with the tenant's id),
-carries no key material, and is published once the change has committed. A change an administrator makes through the
-management API has `event_source` `management`, the `administrator` actor and the request; a change the background
-validation makes has `event_source` `openid` and the `system` actor. A read of the root key is not audited.
+([ADR-1414](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
+It records a change to the root key a tenant brings, which wraps the tenant's master keys with no operator recovery
+copy. It lists the `root_key`, identified by the reference the tenant gave, first and the owner second (`tenant`, with
+the tenant's id), carries no key material, and is published once the change has committed. A change an administrator
+makes through the management API has `event_source` `management`, the `administrator` actor and the request; a change
+the background validation makes has `event_source` `openid` and the `system` actor. A read of the root key is not
+audited.
 
 | `event_name`         | Resources              | Outcome   | `details.reason`                                                                                                                                                      |
 | -------------------- | ---------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -366,13 +398,23 @@ Every BFF event is a `BffAuditEvent` with `event_source` `bff`. Its `client_id` 
 frontend the request selects, and is absent when it selects none. Its `subject_id` is the session's subject when one is
 known. None carries a resource.
 
-- `bff.login.succeeded`: *Category:* `authentication`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `end_user`; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `bff.login.failed`: *Category:* `authentication`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:* `warning`; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* A `BffLoginFailureReasons` name; *`details`:* none
-- `bff.session.ended`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `end_user` for `logged_out`, `system` otherwise; *Resources:* none; *`error.code`:* none; *`details`:* `reason`
-- `bff.token.refresh_failed`: *Category:* `token`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:* `warning`; *Actor:* `end_user`; *Resources:* none; *`error.code`:* The provider's OAuth error code, `provider_error` or `provider_unavailable`; *`details`:* none
-- `bff.backchannel_logout.received`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`; *Actor:* `system`; *Resources:* none; *`error.code`:* none; *`details`:* none
-- `bff.backchannel_logout.rejected`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:* `warning`; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* The logout-token failure code, `invalid_request`, `provider_unavailable` or `session_end_failed`; *`details`:* none
-- `bff.antiforgery.rejected`: *Category:* `protocol`; *Source:* `bff`; *Outcomes:* `denied`; *Severity:* `info`; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* `antiforgery_header_missing` or `cross_site_request`; *`details`:* none
+- `bff.login.succeeded`: *Category:* `authentication`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`;
+  *Actor:* `end_user`; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `bff.login.failed`: *Category:* `authentication`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:* `warning`;
+  *Actor:* `anonymous`; *Resources:* none; *`error.code`:* A `BffLoginFailureReasons` name; *`details`:* none
+- `bff.session.ended`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`; *Actor:*
+  `end_user` for `logged_out`, `system` otherwise; *Resources:* none; *`error.code`:* none; *`details`:* `reason`
+- `bff.token.refresh_failed`: *Category:* `token`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:* `warning`;
+  *Actor:* `end_user`; *Resources:* none; *`error.code`:* The provider's OAuth error code, `provider_error` or
+  `provider_unavailable`; *`details`:* none
+- `bff.backchannel_logout.received`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `success`; *Severity:* `info`;
+  *Actor:* `system`; *Resources:* none; *`error.code`:* none; *`details`:* none
+- `bff.backchannel_logout.rejected`: *Category:* `session`; *Source:* `bff`; *Outcomes:* `failure`; *Severity:*
+  `warning`; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* The logout-token failure code, `invalid_request`,
+  `provider_unavailable` or `session_end_failed`; *`details`:* none
+- `bff.antiforgery.rejected`: *Category:* `protocol`; *Source:* `bff`; *Outcomes:* `denied`; *Severity:* `info`;
+  *Actor:* `anonymous`; *Resources:* none; *`error.code`:* `antiforgery_header_missing` or `cross_site_request`;
+  *`details`:* none
 
 Notes on the BFF events:
 
@@ -469,7 +511,7 @@ activity nothing is recorded.
 
 The counter `ncode.identity.events.published` is tagged with `ncode.identity.audit.event_name`,
 `ncode.identity.audit.event_category` and `ncode.identity.audit.outcome`. Only these bounded fields are metric
-attributes; a tenant, client, subject or network address never is. See [metrics.md](/reference/metrics/).
+attributes; a tenant, client, subject or network address never is. See [metrics](/reference/metrics/).
 
 ### Custom sinks
 
@@ -556,8 +598,8 @@ the retired identifiers hold no personal data. Backups expire on their own sched
 the tenant held its own root key and revokes it
 ([ADR-1303](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md),
 [ADR-1212](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md),
-[ADR-1414](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). The erasure of a tenant
-reaches its own cell alone, because the directory holds no personal data.
+[ADR-1414](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
+The erasure of a tenant reaches its own cell alone, because the directory holds no personal data.
 
 Every audit event of one session within a tenant, oldest first, found through the session's `AuditRecordResources` item:
 

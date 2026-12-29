@@ -292,7 +292,8 @@ The Helm charts' conventions are in [`charts.instructions.md`](.github/instructi
 applies to every file under `charts/`; [`.claude/rules/charts.md`](.claude/rules/charts.md) points Claude Code at it.
 
 The Markdown conventions are in [`markdown.instructions.md`](.github/instructions/markdown.instructions.md), which
-applies to every `.md` file; [`.claude/rules/markdown.md`](.claude/rules/markdown.md) points Claude Code at it.
+applies to every `.md` file and every page of the documentation site, an `.mdx` file under `docs/site/`;
+[`.claude/rules/markdown.md`](.claude/rules/markdown.md) points Claude Code at it.
 
 ## Known pending work
 

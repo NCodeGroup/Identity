@@ -69,9 +69,9 @@ its first cell administrator.**
    `Cache-Control: no-store`. The surface counts no request it does not serve, so an initialized instance answers 404,
    never 429. The limit fails open when the coordination store is unavailable, as every capacity limit of ADR-1246 does:
    the token it guards is at least 32 characters or 256 random bits, so guessing it stays out of reach without the
-   limit. It serves its page with a nonce Content-Security-Policy (`script-src 'nonce-…' 'strict-dynamic'`, `style-src
-   'nonce-…'`, `font-src 'self'`, `img-src 'self'`, `connect-src 'self'` plus the hinted console's origin, if any,
-   `form-action 'none'`)
+   limit. It serves its page with a nonce Content-Security-Policy (`script-src 'nonce-…' 'strict-dynamic'`,
+   `style-src 'nonce-…'`, `font-src 'self'`, `img-src 'self'`, `connect-src 'self'` plus the hinted console's origin, if
+   any, `form-action 'none'`)
    ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md))
    and `Cache-Control: no-store`. It never writes request or response bodies to HTTP logging, because its endpoints
    carry `WithConfidentialBodies()`

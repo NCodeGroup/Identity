@@ -182,8 +182,8 @@ token, stores only its SHA-256 hash and logs it once at Warning level in one rep
 `Setup__GeneratedTokenLifetime` sets how long a generated token lives (default one hour, between one minute and 24
 hours), and a restart issues a fresh one. Browse to `https://<host>/setup/#token=<token>`: the fragment never reaches
 the server's logs or a `Referer`. `/setup` answers 404 to a request that is not HTTPS, except a plain-HTTP request from
-a loopback address when `LocalDevelopment:Enabled` is set, rate-limits its API to 10 requests per minute per client IP
-address, and answers 404 for good once the instance is initialized.
+a loopback address when `LocalDevelopment:Enabled` is set, rate-limits its token checks and root creations to 10 a
+minute per client IP address, and answers 404 for good once the instance is initialized.
 
 The `setup` command runs the same setup with no browser and no token, so a Job can run it on every release. It reads
 `Setup__Root__UserName`, `Setup__Root__Email`, `Setup__Root__Password` and the optional `Setup__Root__DisplayName` (the

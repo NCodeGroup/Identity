@@ -278,6 +278,30 @@ public sealed class InteractiveRateLimitTests
     }
 
     [Fact]
+    public async Task PostLogin_WhenAnAddressIsOverItsLimit_RefusesAPostWithoutAnAntiforgeryTokenBeforeItIsChecked()
+    {
+        await using var factory = await CreateFactoryAsync(
+            OpenIdSettingNames.RateLimitAddressPerMinute,
+            limit: 3,
+            CancellationToken.None
+        );
+        using var client = CreateClient(factory);
+        await SpendTheAddressLimitAsync(client, CancellationToken.None);
+        using var request = new HttpRequestMessage(HttpMethod.Post, LoginPath);
+        request.Headers.Add(TestRemoteAddressStartupFilter.HeaderName, RemoteAddress);
+        request.Headers.Add(SecFetchModeHeaderName, "cors");
+        request.Content = new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["username"] = "rate-limited-user" }
+        );
+
+        using var refused = await client.SendAsync(request, CancellationToken.None);
+
+        var body = await refused.Content.ReadAsStringAsync(CancellationToken.None);
+        AssertRefusalHeaders(refused, body);
+        Assert.Equal("application/problem+json", refused.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task PostLogin_WhenAnotherAddressIsOverItsLimit_AdmitsTheAttempt()
     {
         await using var factory = await CreateFactoryAsync(

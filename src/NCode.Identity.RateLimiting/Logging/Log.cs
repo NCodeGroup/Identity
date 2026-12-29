@@ -34,12 +34,12 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.RateLimitExceeded,
         Level = LogLevel.Information,
-        Message = "A request to the '{Surface}' surface exceeded its '{Partition}' limit of {Limit} requests per {Window} and was refused."
+        Message = "A request to the '{Surface}' surface exceeded its '{Name}' limit of {Limit} requests per {Window} and was refused."
     )]
     internal static partial void RateLimitExceeded(
         this ILogger logger,
         string surface,
-        string partition,
+        string name,
         int limit,
         TimeSpan window
     );

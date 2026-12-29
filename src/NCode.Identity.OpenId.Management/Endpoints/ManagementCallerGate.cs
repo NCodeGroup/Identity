@@ -62,7 +62,15 @@ internal sealed class ManagementCallerGate(
     private IManagementTokenValidator TokenValidator { get; } = tokenValidator;
     private IControlPlaneAuthority ControlPlaneAuthority { get; } = controlPlaneAuthority;
     private IClientPrincipalResolver ClientPrincipalResolver { get; } = clientPrincipalResolver;
+
+    /// <summary>
+    /// Gets the request rate limiter that judges the authenticated caller's limit.
+    /// </summary>
     private IRequestRateLimiter RateLimiter { get; } = rateLimiter;
+
+    /// <summary>
+    /// Gets the provider of the host scope that the authenticated caller's limit counts in.
+    /// </summary>
     private IHostRateLimitScopeProvider HostScopes { get; } = hostScopes;
 
     /// <inheritdoc />

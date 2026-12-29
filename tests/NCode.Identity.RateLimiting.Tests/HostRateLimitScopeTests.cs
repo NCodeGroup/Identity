@@ -90,12 +90,20 @@ public sealed class HostRateLimitScopeTests : BaseTests
         Assert.Null(allowance);
     }
 
+    [Fact]
+    public void GetAllowance_WhenTheDescriptorIsNull_Throws()
+    {
+        var scope = CreateScope();
+
+        Assert.Throws<ArgumentNullException>(() => scope.GetAllowance(null!));
+    }
+
     #endregion
 
     #region OnJudged Tests
 
     [Fact]
-    public void OnJudged_WhenALimitRefuses_LogsTheSurfaceThePartitionAndTheLimit()
+    public void OnJudged_WhenALimitRefuses_LogsTheSurfaceTheLimitNameAndTheLimit()
     {
         var scope = CreateScope();
         var admitted = CreateDescriptor("first", defaultLimit: 10);
@@ -131,6 +139,31 @@ public sealed class HostRateLimitScopeTests : BaseTests
         scope.OnJudged(RateLimitStages.Request, judgements, RateLimitDecision.Admitted);
 
         Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public void OnJudged_WhenARejectedLimitHasNoAllowance_LogsNothing()
+    {
+        var scope = CreateScope();
+        var descriptor = CreateDescriptor("first");
+        RateLimitJudgement[] judgements =
+        [
+            new(descriptor, string.Empty, null, RateLimitResults.Rejected),
+        ];
+
+        scope.OnJudged(RateLimitStages.Request, judgements, RateLimitDecision.Admitted);
+
+        Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public void OnJudged_WhenTheJudgementsAreNull_Throws()
+    {
+        var scope = CreateScope();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            scope.OnJudged(RateLimitStages.Request, null!, RateLimitDecision.Admitted)
+        );
     }
 
     #endregion

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
@@ -33,9 +34,10 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     private Keyspace Keyspace { get; } = CreateKeyspace(hostOptions.Value);
 
     /// <summary>
-    /// Gets the limits the host sets, by the descriptor's name.
+    /// Gets the limits the host sets, by the descriptor's name, as the options held them when the provider was created.
     /// </summary>
-    private IReadOnlyDictionary<string, int> Limits { get; } = options.Value.Limits;
+    private IReadOnlyDictionary<string, int> Limits { get; } =
+        options.Value.Limits.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the logger each scope logs a refusal with.

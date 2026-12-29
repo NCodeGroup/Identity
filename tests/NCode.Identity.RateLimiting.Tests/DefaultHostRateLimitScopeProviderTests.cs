@@ -66,6 +66,18 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
     }
 
     [Fact]
+    public void GetScope_WhenTheOptionsChangeAfterwards_KeepsTheLimitsTheProviderWasCreatedWith()
+    {
+        var options = new RateLimitingOptions { Limits = { ["limit"] = 3 } };
+        var provider = CreateProvider(HostOptions, options);
+        options.Limits["limit"] = 9;
+
+        var scope = provider.GetScope("surface");
+
+        Assert.Equal(new RateLimitAllowance(3, 0), scope.GetAllowance(CreateDescriptor("limit")));
+    }
+
+    [Fact]
     public void GetScope_Always_ScopesTheSurfaceItNames()
     {
         var provider = CreateProvider(HostOptions, new RateLimitingOptions());

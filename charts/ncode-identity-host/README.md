@@ -475,8 +475,8 @@ because the chart never sets `LocalDevelopment:Enabled`:
 
 - `local`: an AES key in a Secret the chart mounts into the pod. It suits a homelab: the key is outside the database,
   but anyone who can read the Secret can read the key.
-- `aws-kms`: a key in AWS KMS, which never leaves it. The host reaches it with web identity federation, so no AWS
-  credential is stored in the cluster; see [AWS KMS](#aws-kms).
+- `aws-kms`: a key in AWS KMS, which never leaves it. The host reaches it with web identity federation or IAM Roles
+  Anywhere, so no long-lived AWS credential is stored in the cluster; see [AWS KMS](#aws-kms).
 - `azure-key-vault`: an RSA key in Azure Key Vault or Managed HSM, which never leaves it. The host reaches it with
   workload identity federation, so no Azure credential is stored in the cluster; see
   [Azure Key Vault](#azure-key-vault).
@@ -592,8 +592,9 @@ wrapped them.
 
 The root key is a customer-managed AWS KMS key. The host reaches it with web identity federation: the chart projects a
 service-account token into the pod, and the AWS SDK exchanges it with AWS STS for short-lived credentials of an IAM
-role, so nothing is stored. The host calls only `kms:Encrypt` and `kms:Decrypt`, and CloudTrail records every call with
-its encryption context, which holds a key id and an owner, never secret material. Set it up once per deployment:
+role, so nothing is stored. A cluster whose issuer AWS can't reach uses [IAM Roles Anywhere](#iam-roles-anywhere)
+instead. The host calls only `kms:Encrypt` and `kms:Decrypt`, and CloudTrail records every call with its encryption
+context, which holds a key id and an owner, never secret material. Set it up once per deployment:
 
 1. **Create the key.** A symmetric key (`SYMMETRIC_DEFAULT`) with yearly automatic rotation and an alias such as
    `alias/ncode-identity-root`. The platform's `identity-platform` OpenTofu `aws-kms-key` module creates one; the key is
@@ -607,8 +608,8 @@ its encryption context, which holds a key id and an owner, never secret material
    curl -fsS "$ISSUER/.well-known/openid-configuration" | jq -r .jwks_uri | xargs curl -fsS
    ```
 
-   If it fails, for example because the issuer is an in-cluster name, web identity cannot work: use the `local` provider
-   until IAM Roles Anywhere is supported.
+   If it fails, for example because the issuer is an in-cluster name, web identity cannot work: reach AWS KMS through
+   IAM Roles Anywhere instead, as [IAM Roles Anywhere](#iam-roles-anywhere) says.
 3. **Register the issuer as an IAM OIDC identity provider**, with the issuer URL and the client ID `sts.amazonaws.com`.
 4. **Create the role the host assumes.** Its trust policy allows `sts:AssumeRoleWithWebIdentity` for that provider only
    when the token's `sub` is the host's service account, `system:serviceaccount:<namespace>:<service account>`, and its
@@ -643,8 +644,48 @@ read-only at `/var/run/secrets/tokens/aws/token`, and sets `AWS_ROLE_ARN`, `AWS_
 Deployment when it sends mail through Amazon SES, so a pod that uses neither never carries AWS credentials. The pod
 still does not mount the default service-account token.
 
-`aws.webIdentity` is one AWS identity for the pod: one IAM role serves every AWS service the pod calls, AWS KMS and
-Amazon SES alike, so the role's policy allows the actions of each service the pod uses.
+`aws` is one AWS identity for the pod, `aws.webIdentity` or `aws.rolesAnywhere`: one IAM role serves every AWS service
+the pod calls, AWS KMS and Amazon SES alike, so the role's policy allows the actions of each service the pod uses.
+
+### IAM Roles Anywhere
+
+Web identity federation needs a service-account issuer that AWS can fetch from the internet. A cluster without one, such
+as OCI OKE Basic, reaches AWS through IAM Roles Anywhere instead: the workload holds a short-lived X.509 certificate
+from a CA that AWS trusts, and AWS's credential helper trades it for short-lived credentials of an IAM role, so no
+long-lived AWS credential is stored. It serves every AWS service the pod calls, AWS KMS and Amazon SES alike, through
+the one role. Set it up once per deployment:
+
+1. **Issue the workload's certificate.** A cert-manager `Certificate` for the host, from an issuer whose CA key stays in
+   the cluster, such as a `CA` issuer, with a short duration, such as 24 hours, and the key usage `digital signature`,
+   which IAM Roles Anywhere requires of an end-entity certificate. Its Secret holds the certificate in `tls.crt` and its
+   key in `tls.key`, and cert-manager renews both in place.
+2. **Create the trust anchor** from the CA's certificate, as an external certificate bundle, in the region the host
+   uses.
+3. **Create the role the host assumes.** Its trust policy allows `rolesanywhere.amazonaws.com` the actions
+   `sts:AssumeRole`, `sts:TagSession` and `sts:SetSourceIdentity`, on the condition that `aws:SourceArn` is the trust
+   anchor's ARN and that the certificate's subject, such as `aws:PrincipalTag/x509Subject/CN`, is the host's. Its
+   permissions are the policy in step 5 of [AWS KMS](#aws-kms), with `ses:SendEmail` and `ses:SendRawEmail` added when
+   the host sends mail through Amazon SES.
+4. **Create a profile** in the trust anchor's region that lists the role and allows a session at least as long as
+   `aws.rolesAnywhere.sessionDurationSeconds`.
+
+Then set `aws.rolesAnywhere.trustAnchorArn`, `aws.rolesAnywhere.profileArn`, `aws.rolesAnywhere.roleArn` and
+`aws.rolesAnywhere.certificateSecret`, the certificate's Secret, and leave `aws.webIdentity.roleArn` empty;
+`ci/aws-roles-anywhere-values.yaml` shows a release. Each pod that uses AWS KMS or Amazon SES then runs the official
+credential helper image, `aws.rolesAnywhere.image`, pinned by digest, as the native sidecar `aws-signing-helper`: an
+init container with `restartPolicy: Always`, which starts before the pod's container and never holds a Job open, under
+the restricted security context of every container of the chart. The helper mounts the Secret's `tls.crt` and `tls.key`
+read-only at `/etc/ncode-identity/aws-roles-anywhere`, signs in the trust anchor's region, names each session after the
+release's full name, and serves the role's credentials as an IMDSv2-compatible endpoint on the pod's loopback,
+`127.0.0.1:9911`. The chart sets `AWS_EC2_METADATA_SERVICE_ENDPOINT` to it, so the AWS SDK's default credential chain
+reads them there, and sets neither `AWS_ROLE_ARN` nor a projected token. The helper reads the certificate and the key
+again at each refresh, so a renewed certificate takes effect without a restart. A session lasts
+`aws.rolesAnywhere.sessionDurationSeconds`, 3600 by default, within the profile's and the role's maximum. Native
+sidecars need Kubernetes 1.29 or later, which the chart's minimum covers.
+
+The chart refuses `aws.rolesAnywhere` without its trust anchor, profile, role and certificate Secret together, beside
+`aws.webIdentity.roleArn`, or with a profile outside the trust anchor's region, and its schema refuses a malformed ARN
+and a session duration outside 900 to 43200 seconds.
 
 ### Azure Key Vault
 
@@ -764,9 +805,10 @@ credentials of a provider that is neither.
 **What a tenant grants.** The tenant gives the deployment's identity the permission to wrap and unwrap with its one key,
 and nothing else; the server calls no other operation:
 
-- AWS KMS: the key policy allows the IAM role in `aws.webIdentity.roleArn` to call `kms:Encrypt` and `kms:Decrypt` on
-  the key, as the policy in [AWS KMS](#aws-kms) shows, including the condition on the encryption context key
-  `ncode-identity:root-context`. For a key in another AWS account, the role's own policy must also allow the key.
+- AWS KMS: the key policy allows the IAM role in `aws.webIdentity.roleArn` or `aws.rolesAnywhere.roleArn` to call
+  `kms:Encrypt` and `kms:Decrypt` on the key, as the policy in [AWS KMS](#aws-kms) shows, including the condition on the
+  encryption context key `ncode-identity:root-context`. For a key in another AWS account, the role's own policy must
+  also allow the key.
 - Azure Key Vault: assign the deployment's identity the role "Key Vault Crypto Service Encryption User" on the key only,
   or, for a key in a Managed HSM, the local role "Managed HSM Crypto Service Encryption User" at the key's scope.
 - Google Cloud KMS: grant `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key to the federated principal, or to the
@@ -1136,13 +1178,13 @@ managementConsole:
 
 `ci/management-console-key-ring-values.yaml` shows such a release.
 
-**Credentials.** The console has an identity of its own: `managementConsole.aws.webIdentity`, and under
-`managementConsole.secretProtection` `azureKeyVault.workloadIdentity` and `googleCloudKms.workloadIdentityFederation`,
-with the same fields and defaults as the server's `aws.webIdentity` and `secretProtection.*` of the same names. The
-chart mounts them at the same paths and sets the same environment variables as for the server, and renders the ConfigMap
-`<console full name>-google-cloud` for a Google federation, with a checksum annotation on the pod so a change restarts
-it. The federated credentials trust the console's service account,
-`system:serviceaccount:<namespace>:<service account>`, where the service account is
+**Credentials.** The console has an identity of its own: `managementConsole.aws.webIdentity` or
+`managementConsole.aws.rolesAnywhere`, and under `managementConsole.secretProtection` `azureKeyVault.workloadIdentity`
+and `googleCloudKms.workloadIdentityFederation`, with the same fields and defaults as the server's `aws.webIdentity`,
+`aws.rolesAnywhere` and `secretProtection.*` of the same names. The chart mounts them at the same paths and sets the
+same environment variables as for the server, and renders the ConfigMap `<console full name>-google-cloud` for a Google
+federation, with a checksum annotation on the pod so a change restarts it. The federated credentials trust the console's
+service account, `system:serviceaccount:<namespace>:<service account>`, where the service account is
 `managementConsole.serviceAccount.name`, or the console's full name, `<release full name>-management-console`, when that
 is empty. A value left empty means the pod's ambient identity. A console pod carries a vendor's credentials only when a
 console remote key names that vendor: the server never carries the console's identity, nor the console the server's.
@@ -1848,15 +1890,15 @@ these, such as `Mail__Smtp__Timeout`, goes through `extraEnv`.
 
 `mail.amazonSes.*` sets the host's `Mail:AmazonSes` section, which sends the host's mail through the Amazon SES v2 API
 in `mail.amazonSes.region`, the cell's AWS region, as the pod's AWS role: no password exists. The host's Deployment, the
-one pod that sends mail, carries the role in `aws.webIdentity.roleArn`, the same role that serves AWS KMS, so that role
-also needs `ses:SendEmail` and `ses:SendRawEmail` on the sending identity, because the transport sends the raw MIME
-message through the v2 `SendEmail` API (`ci/amazon-ses-values.yaml` shows a release). The setup and secret protection
-Jobs carry the role only when they use AWS KMS. Without a role, the transport signs in with the pod's ambient identity,
-such as EKS Pod Identity, so the chart refuses no region for the lack of one. The chart renders the section only while
-`mail.amazonSes.region` is set, and a host sends through one transport, so the chart refuses `mail.smtp.host` and
-`mail.amazonSes.region` together. `mail.amazonSes.from` is required with the region and is the address every message is
-sent from, an identity SES verifies. `mail.amazonSes.fromName` sets the sender's display name,
-`mail.amazonSes.fromIdentityArn` names the identity that authorizes a sender from another account,
+one pod that sends mail, carries the role of `aws.webIdentity.roleArn` or `aws.rolesAnywhere.roleArn`, the same role
+that serves AWS KMS, so that role also needs `ses:SendEmail` and `ses:SendRawEmail` on the sending identity, because the
+transport sends the raw MIME message through the v2 `SendEmail` API (`ci/amazon-ses-values.yaml` shows a release). The
+setup and secret protection Jobs carry the role only when they use AWS KMS. Without a role, the transport signs in with
+the pod's ambient identity, such as EKS Pod Identity, so the chart refuses no region for the lack of one. The chart
+renders the section only while `mail.amazonSes.region` is set, and a host sends through one transport, so the chart
+refuses `mail.smtp.host` and `mail.amazonSes.region` together. `mail.amazonSes.from` is required with the region and is
+the address every message is sent from, an identity SES verifies. `mail.amazonSes.fromName` sets the sender's display
+name, `mail.amazonSes.fromIdentityArn` names the identity that authorizes a sender from another account,
 `mail.amazonSes.configurationSetName` names a configuration set, and `mail.amazonSes.tags` is a map of tags SES attaches
 to each message, at most 50, with names of letters and digits joined by single `_`, `.` or `-` characters that differ
 from each other in more than case, because each name becomes part of an environment variable's name and configuration

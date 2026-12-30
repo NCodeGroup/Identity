@@ -106,17 +106,17 @@ only once it has claimed the session, and which revokes every grant issued under
    ended session awaiting the background pass included, which is terminated with the subject-wide reason and its relying
    parties notified. It then revokes every grant of the subject with `RevokeWhereAsync` and a `GrantFilter` naming the
    subject, in the unit of work that dispatches the subject-wide back-channel logout jobs for the union of the claimed
-   sessions' clients, so a failed dispatch leaves no grant active. Each claim commits with its own session's
-   revocation and carries no job, because a relying party gets one subject-wide logout token for all its sessions, so
-   the jobs commit with the subject-wide revocation. A job that cannot be built, such as one whose client's keys are
-   unavailable, is logged and skipped and never keeps a session or a grant active. It always dispatches one subject-wide termination,
+   sessions' clients, so a failed dispatch leaves no grant active. Each claim commits with its own session's revocation
+   and carries no job, because a relying party gets one subject-wide logout token for all its sessions, so the jobs
+   commit with the subject-wide revocation. A job that cannot be built, such as one whose client's keys are unavailable,
+   is logged and skipped and never keeps a session or a grant active. It always dispatches one subject-wide termination,
    with a `null` session id and the union of the claimed sessions' clients, also when it claimed none, so every handler
    observes it and a concurrent second call notifies no relying party.
 5. **Logout.** `DefaultEndSessionHandler` terminates the session a logout resolves with `ISessionService.RevokeAsync`
    and `SessionTerminationReasons.Logout`, which revokes that session's grants only. A logout that names a subject and
    no session, a non-interactive `id_token_hint` carrying only `sub`, terminates every session of the subject with
-   `RevokeAllAsync`, which notifies the relying parties of those sessions and the clients the logout names. Signing a subject out everywhere is otherwise an explicit operation: `RevokeAllAsync`, the
-   sessions management API
+   `RevokeAllAsync`, which notifies the relying parties of those sessions and the clients the logout names. Signing a
+   subject out everywhere is otherwise an explicit operation: `RevokeAllAsync`, the sessions management API
    ([ADR-1036](1036-one-factory-materializes-every-openid-context-for-a-request-an-addressed-tenant-or-a-job.md)), or
    the management bulk revocation by `subjectId`. The bulk revocation revokes grants without the seam: it sends no
    back-channel logout and records no session termination, so the sessions management API is the administrative sign-out

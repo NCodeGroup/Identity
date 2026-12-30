@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 /// <summary>
 /// Tells the drainers of the cell that jobs were committed: a save that inserts <c>DispatchJobs</c> rows publishes a
 /// wake through the <see cref="IDispatchCoordinator"/> once the transaction commits, on a token of its own that only
-/// <see cref="PostCommitWork.Timeout"/> cancels. A save that fails, or one that inserts no job, publishes nothing, and a
-/// wake that is lost delays a job by one poll interval.
+/// <see cref="PostCommitWork.Timeout"/> cancels. A save that fails, or one that inserts no job, publishes nothing, and
+/// a wake that is lost delays a job by one poll interval.
 /// </summary>
 /// <remarks>
 /// A save that runs synchronously publishes no wake, because publishing is asynchronous and the host saves

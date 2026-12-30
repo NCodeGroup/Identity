@@ -355,8 +355,8 @@ internal sealed class OutboxJobDrainer(
 
     /// <summary>
     /// Takes the permits that bound a job's delivery: one for its kind's concurrency key at the limit the kind
-    /// declares, and one for its tenant. A bound that cannot be decided because the coordinator fails defers a job of
-    /// a kind that declares a limit, which waits for a permit, and lets a job of a tenant run, because the tenant bound
+    /// declares, and one for its tenant. A bound that cannot be decided because the coordinator fails defers a job of a
+    /// kind that declares a limit, which waits for a permit, and lets a job of a tenant run, because the tenant bound
     /// protects only fairness.
     /// </summary>
     /// <param name="kind">The job's kind.</param>

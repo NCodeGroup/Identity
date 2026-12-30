@@ -25,7 +25,8 @@ public interface IDispatchCoordinator
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
-    /// <returns>The owner of this node's claims, at most <see cref="DispatchJobClaim.MaxOwnerLength"/> characters.</returns>
+    /// <returns>The owner of this node's claims, at most <see cref="DispatchJobClaim.MaxOwnerLength"/>
+    /// characters.</returns>
     ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken);
 
     /// <summary>

@@ -7,8 +7,8 @@ namespace NCode.Identity.Dispatch.Options;
 
 /// <summary>
 /// Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim
-/// on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once and how many jobs of one tenant run at once
-/// across the cell.
+/// on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once and how many jobs of one
+/// tenant run at once across the cell.
 /// </summary>
 // See ADR-1558.
 [PublicAPI]

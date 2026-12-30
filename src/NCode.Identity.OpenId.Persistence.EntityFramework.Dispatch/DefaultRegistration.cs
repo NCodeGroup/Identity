@@ -23,9 +23,9 @@ public static class DefaultRegistration
     {
         /// <summary>
         /// Registers the Entity Framework <see cref="IDispatchJobStore"/>, which writes each dispatched job as a row of
-        /// the <c>DispatchJobs</c> table and claims due rows with the PostgreSQL claim statement, the
-        /// interceptor that tells the drainers when a save committed jobs, and the model contributor that adds the job entity to the shared <c>OpenIdDbContext</c>. The receiver proves the Entity
-        /// Framework persistence framework is registered.
+        /// the <c>DispatchJobs</c> table and claims due rows with the PostgreSQL claim statement, the interceptor that
+        /// tells the drainers when a save committed jobs, and the model contributor that adds the job entity to the
+        /// shared <c>OpenIdDbContext</c>. The receiver proves the Entity Framework persistence framework is registered.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> that was passed in, for chaining.</returns>
         public IServiceBuilder<StoreManagerLibrary> AddDispatchEntityFramework()

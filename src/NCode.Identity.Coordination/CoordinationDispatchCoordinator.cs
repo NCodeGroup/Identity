@@ -14,9 +14,9 @@ namespace NCode.Identity.Coordination;
 
 /// <summary>
 /// Provides the <see cref="IDispatchCoordinator"/> over NCode.Coordination: a wake is a notification on the cell's
-/// dispatch channel, a departure is a member that leaves the host membership group, a permit is a slot of a slot of semaphores
-/// bound to the host's session, and the claim owner names the host's session. Every key lies in the host's keyspace, so
-/// the nodes of one cell share it.
+/// dispatch channel, a departure is a member that leaves the host membership group, a permit is a slot of a slot of
+/// semaphores bound to the host's session, and the claim owner names the host's session. Every key lies in the host's
+/// keyspace, so the nodes of one cell share it.
 /// </summary>
 // See ADR-1558.
 internal sealed class CoordinationDispatchCoordinator(

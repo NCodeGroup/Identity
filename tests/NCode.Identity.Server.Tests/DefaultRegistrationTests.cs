@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using NCode.Identity.Coordination;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -215,6 +216,25 @@ public sealed class DefaultRegistrationTests : BaseTests
 
         Assert.Equal(coordinationAssembly, nonceServiceAssembly);
         Assert.Equal(coordinationAssembly, replayCacheAssembly);
+    }
+
+    [Fact]
+    public void AddIdentityServer_RegistersAKindForEveryDispatchJob()
+    {
+        using var host = BuildHost([]);
+
+        var registry = host.Services.GetRequiredService<IDispatchJobKindRegistry>();
+
+        Assert.Equal(
+            [
+                "back-channel-logout-delivery",
+                "ciba-delivery",
+                "mail-delivery",
+                "master-key-rewrap",
+                "remote-key-sweep",
+            ],
+            registry.Kinds.Select(kind => kind.Name).Order(StringComparer.Ordinal)
+        );
     }
 
     [Fact]

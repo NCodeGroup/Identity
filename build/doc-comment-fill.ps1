@@ -17,9 +17,9 @@
     turbo writes, and those the project template owns, which keep the template's layout: the files under
     .claude/agents/, .claude/commands/, .claude/command-parts/, .github/agents/, .github/prompts/, .github/skills/,
     .template/ and docs/decisions/project-template/, CLAUDE.md, changelog.d/README.md, docs/best-practices-criteria.md,
-    .claude/rules/csharp.md, .claude/rules/csharp-tests.md and the csharp, csharp-tests and project-template instruction
-    files. It skips a path with a bin, obj, Migrations, node_modules, dist, storybook-static, coverage, test-results or
-    vendor folder.
+    .claude/rules/agents.md, .claude/rules/csharp.md, .claude/rules/csharp-tests.md and the csharp, csharp-tests and
+    project-template instruction files. It skips a path with a bin, obj, Migrations, node_modules, dist,
+    storybook-static, coverage, test-results or vendor folder.
 
     A doc-comment paragraph is a run of doc lines that read as one block of prose. A blank doc line, a line that holds
     only an opening tag, a line that ends with a closing tag, a line that starts or closes a block tag (<para>,
@@ -114,7 +114,7 @@ $skippedSegments = [System.Collections.Generic.HashSet[string]]::new(
     [string[]]@('bin', 'obj', 'Migrations', 'node_modules', 'dist', 'storybook-static', 'coverage', 'test-results', 'vendor'),
     [StringComparer]::Ordinal)
 $scopePattern = '^(?:(?:src|hosts|analyzers|tests)/.+\.cs|frontend/.+\.tsx?)$'
-$unjudgedMarkdown = '^(?:\.claude/(?:agents|commands|command-parts)/|\.github/(?:agents|prompts|skills)/|\.template/|docs/decisions/project-template/|CLAUDE\.md$|changelog\.d/README\.md$|\.claude/rules/csharp(?:-tests)?\.md$|\.github/instructions/(?:csharp|csharp-tests|project-template)\.instructions\.md$|docs/best-practices-criteria\.md$|frontend/AGENTS\.md$)'
+$unjudgedMarkdown = '^(?:\.claude/(?:agents|commands|command-parts)/|\.github/(?:agents|prompts|skills)/|\.template/|docs/decisions/project-template/|CLAUDE\.md$|changelog\.d/README\.md$|\.claude/rules/(?:agents|csharp|csharp-tests)\.md$|\.github/instructions/(?:csharp|csharp-tests|project-template)\.instructions\.md$|docs/best-practices-criteria\.md$|frontend/AGENTS\.md$)'
 
 # A page of the documentation site, which is read as a Markdown file.
 $sitePage = '^docs/site/.+\.mdx\z'

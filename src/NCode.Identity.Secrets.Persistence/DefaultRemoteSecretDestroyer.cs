@@ -13,7 +13,7 @@ namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
 /// Provides a default implementation of the <see cref="IRemoteSecretDestroyer"/> abstraction that destroys the key of
-/// each removed remote secret that the server generated, through the <see cref="IRemoteKeyProvider"/> that the secret's
+/// each removed remote secret that the server generated, through the <see cref="IRemoteKeyManager"/> that the secret's
 /// reference names. Each destruction runs on a bounded token of its own through <see cref="PostCommitWork"/>, and a
 /// failure is logged with the secret identifier and the provider name only.
 /// </summary>
@@ -24,12 +24,12 @@ namespace NCode.Identity.Secrets.Persistence;
     Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
 )]
 internal class DefaultRemoteSecretDestroyer(
-    IRemoteKeyProviderCatalog remoteKeyProviderCatalog,
+    IRemoteKeyServiceCatalog remoteKeyServiceCatalog,
     TimeProvider timeProvider,
     ILogger<DefaultRemoteSecretDestroyer> logger
 ) : IRemoteSecretDestroyer
 {
-    private IRemoteKeyProviderCatalog RemoteKeyProviderCatalog { get; } = remoteKeyProviderCatalog;
+    private IRemoteKeyServiceCatalog RemoteKeyServiceCatalog { get; } = remoteKeyServiceCatalog;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
 
@@ -56,7 +56,9 @@ internal class DefaultRemoteSecretDestroyer(
     // See ADR-1478.
     public async ValueTask<bool> DestroyKeyAsync(RemoteKeyReference reference)
     {
-        if (!RemoteKeyProviderCatalog.TryGetProvider(reference.Provider, out var provider))
+        if (
+            !RemoteKeyServiceCatalog.TryGet<IRemoteKeyManager>(reference.Provider, out var provider)
+        )
         {
             Logger.RemoteKeyOrphanDestroySkipped(reference.Provider, reference.KeyId);
             return false;
@@ -88,7 +90,9 @@ internal class DefaultRemoteSecretDestroyer(
             return;
         }
 
-        if (!RemoteKeyProviderCatalog.TryGetProvider(reference.Provider, out var provider))
+        if (
+            !RemoteKeyServiceCatalog.TryGet<IRemoteKeyManager>(reference.Provider, out var provider)
+        )
         {
             Logger.RemoteKeyDestroySkipped(secret.SecretId, reference.Provider);
             return;

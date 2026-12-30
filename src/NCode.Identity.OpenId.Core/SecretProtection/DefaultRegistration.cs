@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Coordination;
+using NCode.Identity.OpenId.Dispatch;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Registration;
@@ -78,6 +79,11 @@ internal static class DefaultRegistration
             serviceCollection.AddDispatchJobHandler<RemoteKeySweepJob, RemoteKeySweepJobHandler>(
                 "remote-key-sweep"
             );
+
+            // The outbox dispatcher protects each job's payload under its owner's master key and runs it under its
+            // tenant's scope (ADR-1558).
+            serviceCollection.TryAddSingleton<IDispatchPayloadProtector, DefaultDispatchPayloadProtector>();
+            serviceCollection.TryAddSingleton<IDispatchJobOwnerContext, DefaultDispatchJobOwnerContext>();
 
             // The secret persistence library registers its default resolver with TryAdd, so Replace makes the team
             // chain win whichever registration runs first; TryAdd here would keep the library default, which

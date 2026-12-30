@@ -43,7 +43,7 @@ endpoint.**
 2. **The pods that carry it.** A pod carries IAM Roles Anywhere where it would carry web identity: the host's Deployment
    when it uses AWS KMS or sends mail through Amazon SES, the setup, secret protection and recovery Jobs when they use
    AWS KMS, and the console's pods when a console remote key names AWS KMS. The migration Job reads no root key and
-   carries no AWS identity.
+   carries no AWS identity. An identity that no pod uses renders nothing, as with web identity.
 3. **The sidecar.** Such a pod runs the helper as the init container `aws-signing-helper` with `restartPolicy: Always`
    and the restricted security context of every container of the chart. It mounts `tls.crt` and `tls.key` of
    `certificateSecret` read-only, signs in the trust anchor's region, names each session after the component's full

@@ -276,6 +276,35 @@ jobs:
             exit 1
           fi
 
+      - name: Render the trusted proxies and refuse an invalid one
+        run: |
+          base="$CHART/ci/default-values.yaml"
+          refuse() {
+            if helm template release "$CHART" --values "$base" "$@" > /dev/null 2>&1; then
+              echo "::error::The chart rendered a release it must refuse: $*"
+              exit 1
+            fi
+          }
+          # A trusted network is in CIDR notation, a trusted proxy is an IP address, and the limit is at least 1.
+          refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0}'
+          refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0/33}'
+          refuse --set 'forwardedHeaders.knownNetworks={ingress}'
+          refuse --set 'forwardedHeaders.knownProxies={10.0.0.256}'
+          refuse --set 'forwardedHeaders.knownProxies={10.0.0.0/8}'
+          refuse --set forwardedHeaders.forwardLimit=0
+          refuse --set forwardedHeaders.unknownKey=x
+          directory=$(helm template release "$CHART" --values "$base" \
+            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8}' \
+            --set 'forwardedHeaders.knownProxies={10.0.0.4,::1}' --show-only templates/deployment.yaml)
+          for pair in 'ForwardedHeaders__KnownNetworks__0|10.42.0.0/16' 'ForwardedHeaders__KnownNetworks__1|fd00::/8' \
+            'ForwardedHeaders__KnownProxies__0|10.0.0.4' 'ForwardedHeaders__KnownProxies__1|::1' \
+            'ForwardedHeaders__ForwardLimit|1'; do
+            if ! grep -A1 "name: ${pair%%|*}$" <<< "$directory" | grep -q "value: \"${pair#*|}\""; then
+              echo "::error::The directory must render forwardedHeaders as ${pair%%|*}."
+              exit 1
+            fi
+          done
+
       - name: Pass the coordination provider and roll out replicas that share it
         run: |
           single=$(helm template release "$CHART" --values "$CHART/ci/default-values.yaml" \

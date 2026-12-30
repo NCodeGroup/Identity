@@ -15,7 +15,7 @@ internal sealed class BffRequestFeature
     /// <summary>
     /// Gets the user the request arrived with, before authentication ran.
     /// </summary>
-    public ClaimsPrincipal InitialUser { get; init; } = new(new ClaimsIdentity());
+    public required ClaimsPrincipal InitialUser { get; init; }
 
     /// <summary>
     /// Gets or sets a value indicating whether <c>UseBff()</c> completed its latest run for the request, so that its

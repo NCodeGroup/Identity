@@ -30,6 +30,37 @@ internal class BffMiddleware(
     IBffAuditRecorder recorder
 )
 {
+    /// <summary>
+    /// Begins a run of the pipeline for a request, and tells a run that re-executes the request, which an earlier run
+    /// of this middleware completed, from a pipeline that authenticates before this middleware runs.
+    /// </summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <returns>The state of the request, which a re-executed request keeps, its resolved session included.</returns>
+    /// <exception cref="InvalidOperationException"><c>UseAuthentication()</c> ran before this middleware in the same
+    /// run.</exception>
+    private static BffRequestFeature BeginRun(HttpContext context)
+    {
+        var feature = context.Features.Get<BffRequestFeature>();
+        if (feature is { IsRunCompleted: true })
+        {
+            // The earlier run authenticated its caller for the endpoint it ran, not for the one that runs next.
+            context.User = feature.InitialUser;
+            feature.IsRunCompleted = false;
+            return feature;
+        }
+
+        if (context.Features.Get<IAuthenticationFeature>() is not null)
+        {
+            throw new InvalidOperationException(
+                "UseBff() must be called before UseAuthentication()."
+            );
+        }
+
+        feature = new BffRequestFeature { InitialUser = context.User };
+        context.Features.Set(feature);
+        return feature;
+    }
+
     private RequestDelegate Next { get; } = next;
     private BffFrontendCatalog Frontends { get; } = frontends;
     private BffSessionResolver Resolver { get; } = resolver;
@@ -126,37 +157,6 @@ internal class BffMiddleware(
         {
             feature.IsRunCompleted = true;
         }
-    }
-
-    /// <summary>
-    /// Begins a run of the pipeline for a request, and tells a run that re-executes the request, which an earlier run
-    /// of this middleware completed, from a pipeline that authenticates before this middleware runs.
-    /// </summary>
-    /// <param name="context">The current HTTP context.</param>
-    /// <returns>The state of the request, which a re-executed request keeps, its resolved session included.</returns>
-    /// <exception cref="InvalidOperationException"><c>UseAuthentication()</c> ran before this middleware in the same
-    /// run.</exception>
-    private static BffRequestFeature BeginRun(HttpContext context)
-    {
-        var feature = context.Features.Get<BffRequestFeature>();
-        if (feature is { IsRunCompleted: true })
-        {
-            // The earlier run authenticated its caller for the endpoint it ran, not for the one that runs next.
-            context.User = feature.InitialUser;
-            feature.IsRunCompleted = false;
-            return feature;
-        }
-
-        if (context.Features.Get<IAuthenticationFeature>() is not null)
-        {
-            throw new InvalidOperationException(
-                "UseBff() must be called before UseAuthentication()."
-            );
-        }
-
-        feature = new BffRequestFeature { InitialUser = context.User };
-        context.Features.Set(feature);
-        return feature;
     }
 
     /// <summary>

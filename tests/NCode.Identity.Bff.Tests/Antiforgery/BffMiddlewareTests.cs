@@ -718,10 +718,6 @@ public class BffMiddlewareTests : BaseTests
         Assert.Equal(expectedType, ReadProblem(httpContext).GetProperty("type").GetString());
     }
 
-    #endregion
-
-    #region Rate Limit Tests
-
     [Fact]
     public async Task InvokeAsync_WhenTheAddressIsOverItsLimit_AnswersTheRefusalBeforeTheChecksAndTheSession()
     {

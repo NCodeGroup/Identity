@@ -43,7 +43,15 @@ internal class BffAuthenticationHandler(
     private BffCookies Cookies { get; } = cookies;
     private BffPageReload PageReload { get; } = pageReload;
 
+    /// <summary>
+    /// Gets or sets the endpoint that <see cref="Authentication"/> authenticated the request for.
+    /// </summary>
     private Endpoint? AuthenticatedEndpoint { get; set; }
+
+    /// <summary>
+    /// Gets or sets the authentication of the request for <see cref="AuthenticatedEndpoint"/>, or
+    /// <see langword="null"/> before the request is first authenticated.
+    /// </summary>
     private Task<AuthenticateResult>? Authentication { get; set; }
 
     /// <summary>

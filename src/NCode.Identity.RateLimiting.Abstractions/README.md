@@ -5,7 +5,8 @@ for each limit, the `IRateLimitSurface` a package registers for each surface it 
 `RateLimitScope` of a request, the `RateLimitStages`, the `RateLimitDecision` and `IRequestRateLimiter`, the
 remote-address selector `RateLimitSelectors.RemoteAddress`, the `IRateLimitGate` and the `WithRateLimiting(surface)`
 extension that adds it to an endpoint or a group, the `IHostRateLimitScopeProvider` of the surfaces that serve no
-tenant, and the `RateLimitingLibrary` marker.
+tenant, the `HostRateLimitSurface` a package registers for each surface it gives that host scope, and the
+`RateLimitingLibrary` marker.
 
 ## Registration
 

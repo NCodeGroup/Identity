@@ -98,13 +98,18 @@ bounded cost.**
      the stage names a client, and from the tenant's otherwise, and an unset limit is unlimited. A package reaches it
      through `ITenantRateLimitScopeProvider.GetScope(openIdContext)`, as the `interactive-authentication` surface does
      for the tenant its request resolved.
-   - **The host scope**, of every surface without a tenant, counts in the host's keyspace. A limit is read from
-     `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1 that names a registered
-     descriptor, bound strictly and validated at start,
+   - **The host scope**, of every surface without a tenant, counts in the host's keyspace. It serves the surfaces a
+     registered `HostRateLimitSurface` names: a package registers one, a singleton of its surface's name, for each
+     surface it gives the host scope, and `IHostRateLimitScopeProvider.GetScope(surface)` throws an
+     `InvalidOperationException` naming any other surface. A limit is read from `RateLimiting:Limits:<descriptor name>`
+     (`RateLimitingOptions`, an integer of at least 1 that names a registered descriptor of a surface the host scope
+     serves, bound strictly and validated at start,
      [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)),
-     and otherwise is the descriptor's `DefaultLimit`. The host scope has no overage and records no usage, and no host
-     surface reads a tenant setting. A package reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, for
-     its surface and for the stage its own authentication gate judges.
+     and otherwise is the descriptor's `DefaultLimit`. A limit set for a descriptor only the tenant scope judges, such
+     as `address`, stops the host with an error that names the surfaces the descriptor counts and those the host scope
+     serves. The host scope has no overage and records no usage, and no host surface reads a tenant setting. A package
+     reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, for its surface and for the stage its own
+     authentication gate judges.
 4. **Stages are open names, and the limiter is public.** `RateLimitStages.Request` (`request`) is the stage
    `DefaultRateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the
    stage a surface's own authentication gate judges once it knows its caller, with the caller as the context's

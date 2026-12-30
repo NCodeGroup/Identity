@@ -108,6 +108,12 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
     GrantRetentionOptions.Retention ('GrantRetention:Retention') must not be negative; it is -1.00:00:00.
     ```
 
+    A validator reads registrations that have no dependencies, never a service that reads options:
+    `RateLimitingOptionsValidator` reads the registered rate-limit descriptors and `HostRateLimitSurface` instances,
+    and refuses a `RateLimiting:Limits:<name>` that names no descriptor, or a descriptor that counts no surface the
+    host scope serves, naming the registered limits, or the surfaces the descriptor counts and those the host scope
+    serves.
+
     The root key's configuration is checked by its key wrapper, not by an options validator:
     `IKeyWrapper.GetConfigurationFailures` returns the root's failures and
     `IReferencedKeyWrapper.GetReferenceConfigurationFailures` those of each provider `OwnerRootKeys:Providers` lists,

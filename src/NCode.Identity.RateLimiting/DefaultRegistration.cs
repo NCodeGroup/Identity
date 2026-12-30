@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -68,6 +69,31 @@ public static class DefaultRegistration
             >();
 
             return serviceCollection.NewBuilder<RateLimitingLibrary>();
+        }
+
+        /// <summary>
+        /// Registers the rate-limiting library as the overload without a configuration does, and binds the
+        /// <see cref="RateLimitingOptions"/> that set the host scope's limits strictly from the top-level
+        /// <c>RateLimiting</c> section of <paramref name="configuration"/>, so a key that maps to no option, or a limit
+        /// that names no registered descriptor, stops the host as it starts.
+        /// </summary>
+        /// <param name="configuration">The <see cref="IConfiguration"/> holding the <c>RateLimiting</c>
+        /// section.</param>
+        /// <returns>The <see cref="IServiceBuilder{T}"/> for the rate-limiting library so that calls can be
+        /// chained.</returns>
+        [PublicAPI]
+        public IServiceBuilder<RateLimitingLibrary> AddRateLimitingServices(
+            IConfiguration configuration
+        )
+        {
+            ArgumentNullException.ThrowIfNull(serviceCollection);
+            ArgumentNullException.ThrowIfNull(configuration);
+
+            var builder = serviceCollection.AddRateLimitingServices();
+            var section = configuration.GetSection(RateLimitingOptions.SectionName);
+            serviceCollection.AddStrictOptions<RateLimitingOptions>(section);
+
+            return builder;
         }
     }
 }

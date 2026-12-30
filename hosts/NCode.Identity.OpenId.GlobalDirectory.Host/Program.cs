@@ -9,12 +9,10 @@ using NCode.Identity.OpenId.Client.KeyRings;
 using NCode.Identity.OpenId.GlobalDirectory.Host;
 using NCode.Identity.OpenId.GlobalDirectory.Server;
 using NCode.Identity.RateLimiting;
-using NCode.Identity.RateLimiting.Options;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.RemoteKeys;
 using NCode.Jose;
 using NCode.Jwt;
-using NCode.Registration;
 using NCode.Secrets;
 
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable startup logic does NOT
@@ -73,9 +71,7 @@ serviceCollection.AddIdentityCoordination(configuration, "directory");
 
 // The request rate limiter counts the directory surface's limits in the shared coordination counters, with the limits
 // the top-level 'RateLimiting' section sets, bound strictly and validated when the host starts (ADR-1246).
-var rateLimitingLibrary = serviceCollection.AddRateLimitingServices();
-var rateLimitingSection = configuration.GetSection(RateLimitingOptions.SectionName);
-serviceCollection.AddStrictOptions<RateLimitingOptions>(rateLimitingSection);
+var rateLimitingLibrary = serviceCollection.AddRateLimitingServices(configuration);
 
 // The directory issues the cells' tokens itself: a cell authenticates at the token endpoint with a signed client
 // assertion that the anchor's registered keys verify, and the directory signs the token with the key ring that

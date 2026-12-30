@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -188,6 +189,60 @@ public sealed class DefaultRegistrationTests : BaseTests
         await using var serviceProvider = serviceCollection.BuildServiceProvider(options);
         var rateLimiter = serviceProvider.GetRequiredService<IRequestRateLimiter>();
         Assert.IsType<DefaultRequestRateLimiter>(rateLimiter);
+    }
+
+    [Fact]
+    public void AddRateLimitingServices_WithANullConfiguration_Throws()
+    {
+        var serviceCollection = new ServiceCollection();
+
+        var exception = Assert.Throws<ArgumentNullException>(() =>
+            serviceCollection.AddRateLimitingServices(null!)
+        );
+
+        Assert.Equal("configuration", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task AddRateLimitingServices_WithTheRateLimitingSection_BindsItsLimits()
+    {
+        var descriptor = new RateLimitDescriptor
+        {
+            Name = "limit",
+            Surfaces = ["surface"],
+            Stage = RateLimitStages.Request,
+            Window = TimeSpan.FromMinutes(1),
+            PartitionValueSelector = static _ => string.Empty,
+        };
+        var settings = new Dictionary<string, string?> { ["RateLimiting:Limits:limit"] = "10" };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddLogging();
+        serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
+            new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
+        );
+
+        serviceCollection.AddRateLimitingServices(configuration);
+
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
+        var options = serviceProvider.GetRequiredService<IOptions<RateLimitingOptions>>();
+        Assert.Equal(10, options.Value.Limits["limit"]);
+    }
+
+    [Fact]
+    public async Task AddRateLimitingServices_WhenTheRateLimitingSectionHasAnUnknownKey_Throws()
+    {
+        var settings = new Dictionary<string, string?> { ["RateLimiting:Unknown"] = "10" };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddLogging();
+
+        serviceCollection.AddRateLimitingServices(configuration);
+
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
+        var options = serviceProvider.GetRequiredService<IOptions<RateLimitingOptions>>();
+        var exception = Assert.Throws<InvalidOperationException>(() => options.Value);
+        Assert.Contains("'RateLimiting:Unknown'", exception.Message, StringComparison.Ordinal);
     }
 
     #endregion

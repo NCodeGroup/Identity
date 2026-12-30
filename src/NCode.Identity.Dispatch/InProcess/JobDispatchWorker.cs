@@ -124,18 +124,8 @@ internal sealed class JobDispatchWorker(
 
         Logger.JobHandlerFailed(kindName, item.Attempt, item.Options.MaxAttempts, exception);
 
-        var backoff = ComputeBackoff(item.Options, item.Attempt);
+        var backoff = DispatchBackoff.ComputeCeiling(item.Options, item.Attempt);
         var next = item with { Attempt = item.Attempt + 1 };
         _ = Queue.EnqueueAfterAsync(next, backoff, stoppingToken).AsTask();
-    }
-
-    private static TimeSpan ComputeBackoff(DispatchOptions options, int attempt)
-    {
-        var factor = Math.Pow(options.BackoffFactor, attempt - 1);
-        var ticks = options.InitialBackoff.Ticks * factor;
-        if (ticks >= options.MaxBackoff.Ticks)
-            return options.MaxBackoff;
-
-        return TimeSpan.FromTicks((long)ticks);
     }
 }

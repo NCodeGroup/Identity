@@ -1,0 +1,4 @@
+#nullable enable
+NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.DefaultRegistration
+NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Persistence.StoreManagerLibrary>!)
+NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Persistence.StoreManagerLibrary>!).AddDispatchEntityFramework() -> NCode.Registration.IServiceBuilder<NCode.Identity.Persistence.StoreManagerLibrary>!

@@ -115,7 +115,7 @@ the web apps' pnpm workspace under `frontend/`, tests under `tests/` and benchma
 | Foundation | `NCode.Identity.Json`, `NCode.Identity.Time`, `NCode.Identity.AspNetCore(.Abstractions)` |
 | NCode.Jose (dependency) | NCodeGroup/Jose's packages from nuget.org: `NCode.Jose(.Abstractions)`, `.Jose.EdDsa`, `.Jose.Secp256k1`, `NCode.Jwt(.Abstractions)`, `.Jwt.SdJwt`, `NCode.Jwk`, `NCode.Cose(.Abstractions)`, `NCode.Cwt(.Abstractions)`, `NCode.Jose.Json`, `NCode.Jose.Time` |
 | NCode.Secrets (dependency) | NCodeGroup/Secrets' packages from nuget.org: the key model `NCode.Secrets(.Abstractions)` and its providers `.Secrets.AwsKms`, `.AzureKeyVault`, `.GoogleCloudKms`, `.KeyRing` |
-| Secrets              | `NCode.Identity.Secrets.Abstractions`, `.Secrets.Persistence(.Abstractions)`, KMS key wrappers `.Secrets.AwsKms`, `.AzureKeyVault`, `.GoogleCloudKms`, the hosts' remote-key provider registration `.Secrets.RemoteKeys` |
+| Secrets              | `NCode.Identity.Secrets.Abstractions`, `.Secrets.Persistence(.Abstractions)`, the hosts' remote-key provider and key wrapper registration `.Secrets.RemoteKeys` |
 | Settings, claims, cryptography | `NCode.Identity.Settings(.Abstractions)`, `NCode.Identity.Claims(.Abstractions)`, `NCode.Identity.Cryptography(.Abstractions)` |
 | OpenID protocol      | `NCode.Identity.OpenId.Abstractions`, `.Core`, `.Messages.Abstractions`                                                            |
 | Endpoints & grants   | `NCode.Identity.OpenId.Authentication(.Abstractions)`, `.Authentication.Interactive(.Abstractions)`            |

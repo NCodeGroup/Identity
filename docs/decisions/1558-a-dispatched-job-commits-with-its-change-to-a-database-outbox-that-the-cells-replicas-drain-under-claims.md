@@ -132,9 +132,11 @@ dispatcher, and PostgreSQL is its reference store.
     - a notification on the cell's dispatch channel wakes the drainers, which otherwise poll every `PollInterval`;
     - membership tells the drainers when a node leaves, and they release the claims its session held at once, instead of
       after their expiry;
-    - a session-bound semaphore bounds the concurrent deliveries of one concurrency key across the cell, such as the
-      origin of a receiver's endpoint, at the limit its kind declares, and another bounds one tenant's in-flight jobs at
-      `MaxInFlightPerTenant`; a job that finds no permit is released with a short jittered delay and spends no attempt;
+    - session-bound semaphores bound the concurrent deliveries of one concurrency key across the cell, such as the
+      origin of a receiver's endpoint, at the limit its kind declares, and one tenant's in-flight jobs at
+      `MaxInFlightPerTenant`; a session holds one slot of a semaphore, so a limit of N is N semaphores of one slot and
+      each delivery of a node holds a different one, which ends with the node's session; a job that finds no permit is
+      released with a short jittered delay and spends no attempt;
     - a periodic-pass claim gives the prune pass to one replica per interval.
 
     An outage of the provider costs only speed and fairness: the drainers poll, a departed node's claims expire on

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Coordination;
+using NCode.Identity.Dispatch;
 using NCode.Identity.Registration;
 using NCode.Jose.DPoP;
 using NCode.Jose.Replay;
@@ -114,7 +115,8 @@ public static class DefaultRegistration
         /// <remarks>
         /// NCode.Jose's <see cref="IReplayCache"/> and <see cref="IDPoPNonceService"/> resolve to the
         /// coordination-backed, partitioned implementations: this call replaces any registration of either made before
-        /// it, so a host that replaces either registers its own after this call.
+        /// it, so a host that replaces either registers its own after this call. The same holds for the
+        /// <see cref="IDispatchCoordinator"/> of the dispatch drainers.
         /// </remarks>
         [PublicAPI]
         public IServiceCollection AddIdentityCoordination(
@@ -158,6 +160,15 @@ public static class DefaultRegistration
                 CoordinationDPoPNonceService
             >();
             serviceCollection.Replace(nonceService);
+
+            // The dispatch drainers wake, release and bound through the host's coordination, whichever registers first.
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddSingleton(Random.Shared);
+            var dispatchCoordinator = ServiceDescriptor.Singleton<
+                IDispatchCoordinator,
+                CoordinationDispatchCoordinator
+            >();
+            serviceCollection.Replace(dispatchCoordinator);
 
             var hostSection = configuration.GetSection(CoordinationHostOptions.SectionName);
             serviceCollection.AddCoordinationHosting(hostSection);

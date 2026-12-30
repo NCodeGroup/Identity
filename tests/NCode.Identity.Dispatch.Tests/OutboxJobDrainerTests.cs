@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -64,6 +65,64 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         }
     }
 
+    private sealed class FakePermit : IAsyncDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class FakeCoordinator : IDispatchCoordinator
+    {
+        public string Owner { get; set; } = "owner-a";
+        public Channel<DispatchWake> Wakes { get; } = Channel.CreateUnbounded<DispatchWake>();
+        public Exception? WatchFailure { get; set; }
+        public Func<DispatchPermitRequest, IAsyncDisposable?> OnPermit { get; set; } =
+            _ => new FakePermit();
+        public Exception? PermitFailure { get; set; }
+        public List<DispatchPermitRequest> Requests { get; } = [];
+
+        public ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Owner);
+
+        public ValueTask PublishWakeAsync(CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+
+        public async IAsyncEnumerable<DispatchWake> WatchWakesAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation]
+                CancellationToken cancellationToken
+        )
+        {
+            if (WatchFailure is not null)
+            {
+                throw WatchFailure;
+            }
+
+            await foreach (var wake in Wakes.Reader.ReadAllAsync(cancellationToken))
+            {
+                yield return wake;
+            }
+        }
+
+        public IAsyncEnumerable<string> WatchDeparturesAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<IAsyncDisposable?> TryAcquirePermitAsync(
+            DispatchPermitRequest request,
+            CancellationToken cancellationToken
+        )
+        {
+            Requests.Add(request);
+            return PermitFailure is null
+                ? ValueTask.FromResult(OnPermit(request))
+                : ValueTask.FromException<IAsyncDisposable?>(PermitFailure);
+        }
+    }
+
     public OutboxJobDrainerTests()
     {
         var serviceCollection = new ServiceCollection();
@@ -88,6 +147,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     private Mock<IDispatchJobStore> MockStore { get; }
     private Mock<IDispatchPayloadProtector> MockProtector { get; }
     private FakeRunner Runner { get; } = new();
+    private FakeCoordinator Coordinator { get; } = new();
     private FakeTimeProvider Time { get; } = new(Now);
     private FakeLogger<OutboxJobDrainer> Logger { get; } = new();
     private Guid JobId { get; } = Guid.NewGuid();
@@ -104,7 +164,12 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public async Task DisposeAsync() => await Provider.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        foreach (var disposable in Disposables)
+            disposable.Dispose();
+        await Provider.DisposeAsync();
+    }
 
     private OutboxJobDrainer CreateDrainer(
         IDispatchJobKindRegistry kindRegistry,
@@ -116,8 +181,10 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
             PayloadSerializer,
             MockProtector.Object,
             Runner,
+            Coordinator,
             Microsoft.Extensions.Options.Options.Create(Options),
             timeProvider,
+            new Random(1),
             Logger
         );
 
@@ -582,6 +649,269 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         Assert.NotNull(drainer.ExecuteTask);
         Assert.True(drainer.ExecuteTask.IsCompletedSuccessfully);
         Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
+    #endregion
+
+    #region Permit and Wake Tests
+
+    private IDispatchJobKindRegistry CreateLimitedRegistry(int limit)
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddPersistedPayloadSerializer();
+        serviceCollection.AddDispatchServices();
+        serviceCollection.AddDispatchJobHandler<SampleJob, SampleHandler>(
+            KindName,
+            kindOptions =>
+            {
+                kindOptions.MaxConcurrency = limit;
+                kindOptions.ConcurrencyKey = job => ((SampleJob)job).Endpoint;
+            }
+        );
+        var provider = serviceCollection.BuildServiceProvider();
+        Disposables.Add(provider);
+        return provider.GetRequiredService<IDispatchJobKindRegistry>();
+    }
+
+    private List<IDisposable> Disposables { get; } = [];
+
+    private List<TimeSpan> SetupDefer()
+    {
+        var delays = new List<TimeSpan>();
+        MockStore
+            .Setup(x =>
+                x.DeferAsync(JobId, ClaimToken, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>())
+            )
+            .Callback<Guid, Guid, TimeSpan, CancellationToken>(
+                (_, _, delay, _) => delays.Add(delay)
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        return delays;
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_Always_ClaimsUnderTheCoordinatorsOwner()
+    {
+        SetupUnitsOfWork(1);
+        DispatchJobClaim? claim = null;
+        MockStore
+            .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
+            .Callback<DispatchJobClaim, CancellationToken>((made, _) => claim = made)
+            .ReturnsAsync([])
+            .Verifiable();
+        Coordinator.Owner = "owner-b";
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Equal("owner-b", claim?.Owner);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheJobRuns_HoldsItsPermitsUntilItEnds()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        MockStore
+            .Setup(x => x.CompleteAsync(JobId, ClaimToken, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .Verifiable();
+        var permits = new List<FakePermit>();
+        var heldWhileRunning = new List<bool>();
+        Coordinator.OnPermit = _ =>
+        {
+            var permit = new FakePermit();
+            permits.Add(permit);
+            return permit;
+        };
+        Runner.OnRun = () => heldWhileRunning.AddRange(permits.Select(p => !p.Disposed));
+        var registry = CreateLimitedRegistry(limit: 2);
+        var drainer = CreateDrainer(registry, Time);
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Equal([true, true], heldWhileRunning);
+        Assert.All(permits, permit => Assert.True(permit.Disposed));
+        var kindRequest = Coordinator.Requests[0];
+        Assert.Equal(DispatchPermitScopes.ConcurrencyKey, kindRequest.Scope);
+        Assert.Equal(KindName, kindRequest.Kind);
+        Assert.Equal(Endpoint, kindRequest.Key);
+        Assert.Equal(2, kindRequest.Limit);
+        var tenantRequest = Coordinator.Requests[1];
+        Assert.Equal(DispatchPermitScopes.Tenant, tenantRequest.Scope);
+        Assert.Equal(TenantId, tenantRequest.Key);
+        Assert.Equal(Options.MaxInFlightPerTenant, tenantRequest.Limit);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheJobFails_ReleasesItsPermitsAndRetriesIt()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        Runner.Failure = new InvalidOperationException("boom");
+        SetupRetry();
+        var permit = new FakePermit();
+        Coordinator.OnPermit = _ => permit;
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.True(permit.Disposed);
+        AssertLogged(EventIds.OutboxJobFailed, LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheKindsBoundIsFull_DefersTheJobWithoutRunningIt()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        var delays = SetupDefer();
+        Coordinator.OnPermit = _ => null;
+        var registry = CreateLimitedRegistry(limit: 1);
+        var drainer = CreateDrainer(registry, Time);
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Empty(Runner.Contexts);
+        var delay = Assert.Single(delays);
+        Assert.InRange(delay, Options.PermitDeferral / 2, Options.PermitDeferral);
+        Assert.Single(Coordinator.Requests);
+        AssertLogged(EventIds.OutboxJobDeferred, LogLevel.Debug);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheTenantsBoundIsFull_ReleasesTheKindsPermitAndDefersTheJob()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        SetupDefer();
+        var kindPermit = new FakePermit();
+        Coordinator.OnPermit = request =>
+            request.Scope == DispatchPermitScopes.ConcurrencyKey ? kindPermit : null;
+        var registry = CreateLimitedRegistry(limit: 1);
+        var drainer = CreateDrainer(registry, Time);
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Empty(Runner.Contexts);
+        Assert.True(kindPermit.Disposed);
+        Assert.Equal(2, Coordinator.Requests.Count);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheCoordinatorFailsForAKindWithALimit_DefersTheJob()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        SetupDefer();
+        Coordinator.PermitFailure = new InvalidOperationException("provider down");
+        var registry = CreateLimitedRegistry(limit: 1);
+        var drainer = CreateDrainer(registry, Time);
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Empty(Runner.Contexts);
+        AssertLogged(EventIds.OutboxPermitUnavailable, LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheCoordinatorFailsForTheTenantBound_RunsTheJob()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        MockStore
+            .Setup(x => x.CompleteAsync(JobId, ClaimToken, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .Verifiable();
+        Coordinator.PermitFailure = new InvalidOperationException("provider down");
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Single(Runner.Contexts);
+        AssertLogged(EventIds.OutboxPermitUnavailable, LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheTenantBoundIsOff_AsksForNoPermit()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        MockStore
+            .Setup(x => x.CompleteAsync(JobId, ClaimToken, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .Verifiable();
+        Options.MaxInFlightPerTenant = 0;
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Empty(Coordinator.Requests);
+        Assert.Single(Runner.Contexts);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenAWakeArrives_DrainsWithoutWaitingForThePollInterval()
+    {
+        var secondPass = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        SetupUnitsOfWork(2);
+        var claims = 0;
+        MockStore
+            .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                if (++claims == 2)
+                    secondPass.SetResult();
+                return new ValueTask<IReadOnlyList<ClaimedDispatchJob>>([]);
+            })
+            .Verifiable(Times.Exactly(2));
+        using var drainer = CreateDrainer();
+
+        await drainer.StartAsync(CancellationToken.None);
+        await Coordinator.Wakes.Writer.WriteAsync(default);
+        await secondPass.Task.WaitAsync(WaitTimeout);
+        await drainer.StopAsync(CancellationToken.None);
+
+        Assert.Equal(2, claims);
+        Assert.Equal(Now, Time.GetUtcNow());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenTheWakeWatchFails_LogsItAndKeepsPolling()
+    {
+        SetupUnitsOfWork(1);
+        MockStore
+            .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
+            .Verifiable(Times.Once);
+        Coordinator.WatchFailure = new InvalidOperationException("provider down");
+        using var drainer = CreateDrainer();
+
+        await drainer.StartAsync(CancellationToken.None);
+        await WaitForLogAsync(EventIds.OutboxWakeWatchFailed, CancellationToken.None);
+        await drainer.StopAsync(CancellationToken.None);
+
+        AssertLogged(EventIds.OutboxWakeWatchFailed, LogLevel.Warning);
+    }
+
+    private async ValueTask WaitForLogAsync(int eventId, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(WaitTimeout);
+        while (!Logger.Collector.GetSnapshot().Any(record => record.Id.Id == eventId))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+        }
     }
 
     #endregion

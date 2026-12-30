@@ -117,4 +117,65 @@ internal static partial class Log
         string jobKind,
         Exception exception
     );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxWakeWatchFailed,
+        Level = LogLevel.Warning,
+        Message = "The watch for dispatch wakes failed; the drainer polls until the watch is opened again."
+    )]
+    internal static partial void OutboxWakeWatchFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxDepartureWatchFailed,
+        Level = LogLevel.Warning,
+        Message = "The watch for departed dispatch nodes failed; their claims expire on their own until the watch is opened again."
+    )]
+    internal static partial void OutboxDepartureWatchFailed(
+        this ILogger logger,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxClaimsReleased,
+        Level = LogLevel.Information,
+        Message = "A dispatch node left the cell and {Count} of its claims were released."
+    )]
+    internal static partial void OutboxClaimsReleased(this ILogger logger, int count);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxClaimsNotReleased,
+        Level = LogLevel.Warning,
+        Message = "The claims of a departed dispatch node were not released; they expire on their own."
+    )]
+    internal static partial void OutboxClaimsNotReleased(this ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobDeferred,
+        Level = LogLevel.Debug,
+        Message = "A '{JobKind}' dispatch job found no permit and is due again after {Delay}."
+    )]
+    internal static partial void OutboxJobDeferred(
+        this ILogger logger,
+        string jobKind,
+        TimeSpan delay
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxPermitUnavailable,
+        Level = LogLevel.Warning,
+        Message = "The bound on the concurrent '{JobKind}' dispatch jobs of scope '{Scope}' could not be decided."
+    )]
+    internal static partial void OutboxPermitUnavailable(
+        this ILogger logger,
+        string jobKind,
+        string scope,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxPermitNotReleased,
+        Level = LogLevel.Warning,
+        Message = "A permit of a dispatch job was not released; it lasts until this node leaves the cell."
+    )]
+    internal static partial void OutboxPermitNotReleased(this ILogger logger, Exception exception);
 }

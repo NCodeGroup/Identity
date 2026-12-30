@@ -155,6 +155,25 @@ public static class IdentityCoordinationNeeds
         );
 
     /// <summary>
+    /// Gets the need that a commit of dispatch jobs wakes the drainers of every node, which otherwise poll.
+    /// </summary>
+    public static FeatureRequirement DispatchWake { get; } =
+        new("identity.dispatch-wake", Primitives.Notification, Guarantees.AtMostOnce);
+
+    /// <summary>
+    /// Gets the need that the drainers learn when a node leaves, so they release the claims its session held at once.
+    /// </summary>
+    public static FeatureRequirement DispatchMembership { get; } =
+        Linearizable("identity.dispatch-membership", Primitives.Membership);
+
+    /// <summary>
+    /// Gets the need that the concurrent deliveries of dispatch jobs that share a concurrency key, and of one tenant's
+    /// jobs, are bounded across nodes by slots that end with their holder's session.
+    /// </summary>
+    public static FeatureRequirement DispatchConcurrency { get; } =
+        Linearizable("identity.dispatch-concurrency", Primitives.Semaphore);
+
+    /// <summary>
     /// Gets every need, in the order this type declares them.
     /// </summary>
     public static IReadOnlyList<FeatureRequirement> All { get; } =
@@ -178,5 +197,8 @@ public static class IdentityCoordinationNeeds
         ManagementProofReplay,
         LogoutTokenReplay,
         ChangeNotification,
+        DispatchWake,
+        DispatchMembership,
+        DispatchConcurrency,
     ];
 }

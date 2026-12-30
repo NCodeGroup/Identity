@@ -88,4 +88,34 @@ public interface IDispatchJobStore : IStore
         DispatchJobFailure failure,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Releases the claims that a node owner holds on pending jobs, so another drainer claims them at once instead of
+    /// after their expiry. The attempt each claim counted is kept. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="owner">The owner of the claims, as <see cref="DispatchJobClaim.Owner"/> names it.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The number of claims released.</returns>
+    ValueTask<int> ReleaseOwnerAsync(string owner, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns a claimed job to pending, due after a delay, without spending the attempt its claim counted, because the
+    /// job did not run. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="claimToken">The token of the claim that holds the job.</param>
+    /// <param name="delay">How long from now, on the database's clock, the next attempt is due.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when the job no longer holds <paramref name="claimToken"/>; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> DeferAsync(
+        Guid jobId,
+        Guid claimToken,
+        TimeSpan delay,
+        CancellationToken cancellationToken
+    );
 }

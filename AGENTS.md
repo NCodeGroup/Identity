@@ -225,7 +225,7 @@ tracks the alignment. A family record relates to no other family record: a chang
 Cite a template record as `project-template ADR-NNNN`. Cite another repository's record as `<owner>/<repo> ADR-NNNN`,
 linked to it on the same line. The family numbers its records from 1000 and the template below 1000
 ([project-template ADR-0012](docs/decisions/project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md)),
-so a bare ADR number names one record. Eleven family records override template records:
+so a bare ADR number names one record. Twelve family records override template records:
 
 - [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
   supersedes project-template ADR-0013 and the merge method of project-template ADR-0904's queue, because `main` takes
@@ -258,6 +258,9 @@ so a bare ADR number names one record. Eleven family records override template r
 - [ADR-1508](docs/decisions/1508-a-decision-record-is-rewritten-when-its-decision-changes-and-relates-only-to-template-records.md):
   supersedes project-template ADR-0010's consequence that a reversal is a new record superseding the old one, because a
   family record is rewritten in place and relates only to template records.
+- [ADR-1545](docs/decisions/1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md):
+  supersedes project-template ADR-0009's cooldown and dated exception for the NCode.Jose and NCode.Secrets packages,
+  because the family publishes both products, so their newest release is taken at once.
 - [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md):
   supersedes project-template ADR-0119's decision 5 and decision 3's Production condition, because a host runs the
   deployment posture in every environment unless `LocalDevelopment:Enabled` is set, and an environment name relaxes

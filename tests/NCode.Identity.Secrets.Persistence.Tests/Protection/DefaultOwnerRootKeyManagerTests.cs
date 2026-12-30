@@ -1386,6 +1386,8 @@ public class DefaultOwnerRootKeyManagerTests : BaseTests
         public ValueTask SaveChangesAsync(CancellationToken cancellationToken) =>
             inner.SaveChangesAsync(cancellationToken);
 
+        public void OnSaved(Action callback) => inner.OnSaved(callback);
+
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 }

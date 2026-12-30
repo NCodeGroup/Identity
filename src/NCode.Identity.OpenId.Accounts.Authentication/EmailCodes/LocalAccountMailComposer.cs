@@ -21,6 +21,9 @@ internal sealed class LocalAccountMailComposer : MailComposer<LocalAccountCodeMa
 
     private const string BodyCharset = "utf-8";
 
+    /// <inheritdoc />
+    public override string ModelName => "local-account-code";
+
     /// <summary>
     /// Writes the body of a mail as UTF-8 into a stream. The text is formatted into a sensitive buffer that doubles
     /// until the body fits.

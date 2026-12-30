@@ -23,8 +23,10 @@ it, and a host replaces an implementation by registering its own.
   the built-in in-process job dispatcher, an in-memory queue drained by hosted workers that run several jobs at once and
   retry a failed job with exponential back-off.
 - [`NCode.Identity.Dispatch.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Dispatch.Abstractions) holds
-  the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), the job (`IDispatchJob`) and its
-  handler, the dispatch context and options. A durable or distributed backend implements `IJobDispatcher`.
+  the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), which dispatches a job alone or in the
+  unit of work of the change it follows, the job (`IDispatchJob`) and its handler, the registered job kinds and their
+  registration (`AddDispatchJobHandler`), the store of dispatched jobs, the protector of their payloads, the dispatch
+  context and options. A durable or distributed backend implements `IJobDispatcher`.
 - [`NCode.Identity.Events`](https://www.nuget.org/packages/NCode.Identity.Events) holds the event publisher: it delivers
   each published event to its registered handlers, in their priority order, inline or on a background worker, and
   isolates a failing handler from the publisher and the other handlers.

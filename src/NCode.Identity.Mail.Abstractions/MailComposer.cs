@@ -17,6 +17,9 @@ public abstract class MailComposer<TModel> : IMailComposer
     /// <inheritdoc />
     public Type ModelType => typeof(TModel);
 
+    /// <inheritdoc />
+    public abstract string ModelName { get; }
+
     /// <summary>
     /// Composes the mail message for <paramref name="model"/>.
     /// </summary>

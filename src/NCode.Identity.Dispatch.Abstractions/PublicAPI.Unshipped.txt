@@ -24,5 +24,52 @@ NCode.Identity.Dispatch.IDispatchJob
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>.HandleAsync(TJob! job, NCode.Identity.Dispatch.DispatchContext context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IJobDispatcher
+NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(NCode.Identity.Persistence.Stores.IStoreManager! unitOfWork, TJob! job, NCode.Identity.Dispatch.DispatchOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(TJob! job, NCode.Identity.Dispatch.DispatchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 static NCode.Identity.Dispatch.DispatchOptions.Default.get -> NCode.Identity.Dispatch.DispatchOptions!
+const NCode.Identity.Dispatch.DispatchJobKind.MaxNameLength = 100 -> int
+NCode.Identity.Dispatch.DispatchJobKind
+NCode.Identity.Dispatch.DispatchJobKind.JobType.get -> System.Type!
+NCode.Identity.Dispatch.DispatchJobKind.Name.get -> string!
+NCode.Identity.Dispatch.DispatchJobKind.Options.get -> NCode.Identity.Dispatch.DispatchJobKindOptions!
+NCode.Identity.Dispatch.DispatchJobKindOptions
+NCode.Identity.Dispatch.DispatchJobKindOptions.ConcurrencyKey.get -> System.Func<NCode.Identity.Dispatch.IDispatchJob!, string!>?
+NCode.Identity.Dispatch.DispatchJobKindOptions.ConcurrencyKey.set -> void
+NCode.Identity.Dispatch.DispatchJobKindOptions.DispatchJobKindOptions() -> void
+NCode.Identity.Dispatch.DispatchJobKindOptions.MaxConcurrency.get -> int
+NCode.Identity.Dispatch.DispatchJobKindOptions.MaxConcurrency.set -> void
+NCode.Identity.Dispatch.DispatchJobKindOptions.Timeout.get -> System.TimeSpan
+NCode.Identity.Dispatch.DispatchJobKindOptions.Timeout.set -> void
+NCode.Identity.Dispatch.DispatchJobRegistration
+NCode.Identity.Dispatch.DispatchJobRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
+NCode.Identity.Dispatch.DispatchJobRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddDispatchJobHandler<TJob, THandler>(string! kind, System.Action<NCode.Identity.Dispatch.DispatchJobKindOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+NCode.Identity.Dispatch.DispatchJobRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddDispatchJobKind<TJob>(string! kind, System.Action<NCode.Identity.Dispatch.DispatchJobKindOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+NCode.Identity.Dispatch.IDispatchJobKindRegistry
+NCode.Identity.Dispatch.IDispatchJobKindRegistry.GetKind(System.Type! jobType) -> NCode.Identity.Dispatch.DispatchJobKind!
+NCode.Identity.Dispatch.IDispatchJobKindRegistry.Kinds.get -> System.Collections.Generic.IReadOnlyCollection<NCode.Identity.Dispatch.DispatchJobKind!>!
+NCode.Identity.Dispatch.IDispatchJobKindRegistry.TryGetKind(string! name, out NCode.Identity.Dispatch.DispatchJobKind? kind) -> bool
+abstract NCode.Identity.Dispatch.DispatchJobKind.Deserialize(System.Text.Json.JsonElement payload, NCode.Identity.Json.IPersistedPayloadSerializer! serializer) -> NCode.Identity.Dispatch.IDispatchJob!
+abstract NCode.Identity.Dispatch.DispatchJobKind.Serialize(NCode.Identity.Dispatch.IDispatchJob! job, NCode.Identity.Json.IPersistedPayloadSerializer! serializer) -> System.Text.Json.JsonElement
+static NCode.Identity.Dispatch.DispatchJobKind.IsValidName(string? name) -> bool
+static NCode.Identity.Dispatch.DispatchJobKindOptions.DefaultTimeout.get -> System.TimeSpan
+static NCode.Identity.Dispatch.DispatchJobKindOptions.MaxTimeout.get -> System.TimeSpan
+NCode.Identity.Dispatch.DispatchJobRecord
+NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.DueWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.DispatchJobRecord.DueWhen.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Id.get -> System.Guid
+NCode.Identity.Dispatch.DispatchJobRecord.Id.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Kind.get -> string!
+NCode.Identity.Dispatch.DispatchJobRecord.Kind.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Options.get -> NCode.Identity.Dispatch.DispatchOptions!
+NCode.Identity.Dispatch.DispatchJobRecord.Options.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.ProtectedPayload.get -> string!
+NCode.Identity.Dispatch.DispatchJobRecord.ProtectedPayload.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.TenantId.get -> string?
+NCode.Identity.Dispatch.DispatchJobRecord.TenantId.init -> void
+NCode.Identity.Dispatch.IDispatchJobStore
+NCode.Identity.Dispatch.IDispatchJobStore.AddAsync(NCode.Identity.Dispatch.DispatchJobRecord! job, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.Dispatch.IDispatchPayloadProtector
+NCode.Identity.Dispatch.IDispatchPayloadProtector.ProtectAsync(string? tenantId, System.Guid jobId, System.Text.Json.JsonElement payload, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+NCode.Identity.Dispatch.IDispatchPayloadProtector.UnprotectAsync(string? tenantId, System.Guid jobId, string! protectedPayload, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>

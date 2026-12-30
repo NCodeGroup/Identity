@@ -191,4 +191,16 @@ public class LocalAccountMailComposerTests
     }
 
     #endregion
+
+    #region ModelName Tests
+
+    [Fact]
+    public void ModelName_IsTheStableNameOfTheCodeMail()
+    {
+        var composer = new LocalAccountMailComposer();
+
+        Assert.Equal("local-account-code", composer.ModelName);
+    }
+
+    #endregion
 }

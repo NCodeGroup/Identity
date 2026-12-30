@@ -80,7 +80,6 @@ internal sealed class InProcessJobQueue
 
     private void LogDropped(DispatchWorkItem item)
     {
-        var jobType = item.Job.GetType();
-        Logger.JobDropped(jobType.FullName ?? jobType.Name);
+        Logger.JobDropped(item.Kind.Name);
     }
 }

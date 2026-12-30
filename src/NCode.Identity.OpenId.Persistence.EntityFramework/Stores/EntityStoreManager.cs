@@ -5,6 +5,8 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Logging;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
@@ -16,13 +18,24 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 /// <typeparam name="TDbContext">The type of the <see cref="DbContext"/> instance.</typeparam>
 internal sealed class EntityStoreManager<TDbContext>(
     IServiceProvider serviceProvider,
-    IDbContextFactory<TDbContext> contextFactory
+    IDbContextFactory<TDbContext> contextFactory,
+    ILogger<EntityStoreManager<TDbContext>> logger
 ) : IStoreManager
     where TDbContext : DbContext
 {
     private IServiceProvider ServiceProvider { get; } = serviceProvider;
     private TDbContext DbContext { get; } = contextFactory.CreateDbContext();
     private ConcurrentDictionary<Type, IStore> Stores { get; } = new();
+
+    /// <summary>
+    /// Gets the logger that records a failed callback of a committed save.
+    /// </summary>
+    private ILogger<EntityStoreManager<TDbContext>> Logger { get; } = logger;
+
+    /// <summary>
+    /// Gets the callbacks to run, in the order they were registered, once the next save commits.
+    /// </summary>
+    private List<Action> SavedCallbacks { get; } = [];
 
     // ReSharper disable once StaticMemberInGenericType
     private static ConcurrentDictionary<Type, MethodInvoker> StoreMethodInvokers { get; } = new();
@@ -83,6 +96,14 @@ internal sealed class EntityStoreManager<TDbContext>(
     }
 
     /// <inheritdoc />
+    public void OnSaved(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        SavedCallbacks.Add(callback);
+    }
+
+    /// <inheritdoc />
     public async ValueTask SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
@@ -96,6 +117,31 @@ internal sealed class EntityStoreManager<TDbContext>(
                 "The store was changed by another unit of work after it was read.",
                 exception
             );
+        }
+
+        // The callbacks are taken before any runs, so each runs once, after the commit it follows.
+        var callbacks = SavedCallbacks.ToArray();
+        SavedCallbacks.Clear();
+        foreach (var callback in callbacks)
+        {
+            RunSavedCallback(callback);
+        }
+    }
+
+    /// <summary>
+    /// Runs one callback registered to run after a commit, and logs its failure instead of throwing it, because the
+    /// change it follows is already committed and the callbacks after it still run.
+    /// </summary>
+    /// <param name="callback">The callback to run.</param>
+    private void RunSavedCallback(Action callback)
+    {
+        try
+        {
+            callback();
+        }
+        catch (Exception exception)
+        {
+            Logger.SavedCallbackFailed(exception);
         }
     }
 

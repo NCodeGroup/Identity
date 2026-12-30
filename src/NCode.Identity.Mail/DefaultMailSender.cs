@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using NCode.Identity.Dispatch;
 
 namespace NCode.Identity.Mail;
@@ -39,9 +40,14 @@ internal sealed class DefaultMailSender(
 
         // Refuse a model that nothing composes now, not at a delivery attempt that can only fail.
         var modelType = model.GetType();
-        _ = ComposerRegistry.Get(modelType);
+        var composer = ComposerRegistry.Get(modelType);
 
-        var job = new MailDeliveryJob(model);
+        var element = JsonSerializer.SerializeToElement(
+            model,
+            modelType,
+            MailDeliveryJob.ModelJsonOptions
+        );
+        var job = new MailDeliveryJob(composer.ModelName, element);
         return JobDispatcher.DispatchAsync(job, DeliveryOptions, cancellationToken);
     }
 }

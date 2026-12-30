@@ -5,7 +5,6 @@ NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.Depen
 NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddDispatchServices() -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
 NCode.Identity.Dispatch.DispatchLibraryRegistration
 NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!)
-NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!).AddDispatchJobHandler<TJob, THandler>() -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
 NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!).AddInProcessJobDispatcher(System.Action<NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions!>? configureOptions = null) -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.FullMode.get -> System.Threading.Channels.BoundedChannelFullMode

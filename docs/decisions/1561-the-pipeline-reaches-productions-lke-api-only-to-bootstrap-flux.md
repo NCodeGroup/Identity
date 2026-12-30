@@ -90,7 +90,7 @@ closed again when the run ends.**
 - Moving the cell to a cluster with the HA control plane (ADR-1521 point 2) takes one bootstrap run on the new cluster.
 - Production's API access costs nothing: the ACL is free, and the bootstrap needs no server.
 - The `akamai-lke` component of `NCodeGroup/identity-platform` creates each cluster with the ACL enabled and no address,
-  and checks that the cluster's own components and Flux stay Ready under it; the `live` production root's workflow opens
+  and checks that the cluster's own components and Flux stay Ready under it; the `live/production` root's workflow opens
   and closes the ACL around the bootstrap.
 
 ## References

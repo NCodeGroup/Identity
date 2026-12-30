@@ -223,15 +223,22 @@ that render these keys.
 - `RemoteKeyProviders:GoogleCloudKms:LabelPrefix` (string, unset): the prefix of the labels the keys carry.
 - `RemoteKeyProviders:GoogleCloudKms:HardwareProtected` (boolean): whether the keys the host creates are hardware
   protected.
-- `RemoteKeyProviders:KeyRing:Stores:<store>:Provider` (string): the OpenSSL provider that reaches the store, such as
-  `tpm2` or `pkcs11`. The key ring registers when it has a store, binds keys by the identifier `<store>/<key>` and
-  creates, lists and destroys none.
-- `RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` (string): the provider's URI of a key, with one `{key}`
-  that the key's name replaces, such as `handle:{key}`, and never a `pin-value`.
-- `RemoteKeyProviders:KeyRing:Stores:<store>:PublicKeyUriTemplate` (string, unset): the URI of a key's public half, for
-  a provider whose private-key object does not export it.
-- `RemoteKeyProviders:KeyRing:Stores:<store>:MaxConcurrency` (integer, `1`): the calls the provider makes to the store
-  at once.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:Provider` (string; required): the provider that reaches the store: a CNG
+  key storage provider on Windows, such as `Microsoft Platform Crypto Provider`, or an OpenSSL provider on Linux, such
+  as `tpm2` or `pkcs11`. The key ring reaches a store on no other platform. The host checks each store as it starts, and
+  stops on another platform or on a setting its platform refuses. The key ring registers when it has a store, binds keys
+  by the identifier `<store>/<key>` and creates, lists and destroys none. A store's name, `<store>`, is lowercase
+  letters and digits in groups separated by single hyphens, such as `tpm`.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:KeyUriTemplate` (string; required on Linux, refused on Windows): the
+  OpenSSL provider's URI of a key, with one `{key}` that the key's name replaces, such as `handle:{key}`, and never a
+  `pin-value`. On Windows the key is the CNG key named `<key>` in the store's provider.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:PublicKeyUriTemplate` (string, unset; refused on Windows): the URI of a
+  key's public half, with one `{key}` and never a `pin-value`, for an OpenSSL provider whose private-key object does not
+  export it.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:MachineKey` (boolean, `false`; `true` is refused on Linux): whether the
+  keys are in the machine's key store rather than the current user's, for a CNG key storage provider on Windows.
+- `RemoteKeyProviders:KeyRing:Stores:<store>:MaxConcurrency` (integer, `1`; at least 1): the calls the provider makes to
+  the store at once.
 
 ## DataProtectionKeyRing
 

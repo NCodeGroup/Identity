@@ -116,7 +116,9 @@ public class OutboxJobDrainerTests
                 ClaimToken = ClaimToken,
             };
             MockStore
-                .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
+                .Setup(x =>
+                    x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>())
+                )
                 .ReturnsAsync([claimed]);
         }
 
@@ -227,7 +229,9 @@ public class OutboxJobDrainerTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>((_, _, f, _) => failure = f)
+            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>(
+                (_, _, f, _) => failure = f
+            )
             .ReturnsAsync(true);
 
         await fixture.Drainer.DrainOnceAsync(CancellationToken.None);
@@ -262,7 +266,9 @@ public class OutboxJobDrainerTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>((_, _, f, _) => failure = f)
+            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>(
+                (_, _, f, _) => failure = f
+            )
             .ReturnsAsync(true);
 
         await fixture.Drainer.DrainOnceAsync(CancellationToken.None);
@@ -289,7 +295,9 @@ public class OutboxJobDrainerTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>((_, _, f, _) => failure = f)
+            .Callback<Guid, Guid, DispatchJobFailure, CancellationToken>(
+                (_, _, f, _) => failure = f
+            )
             .ReturnsAsync(true);
 
         await fixture.Drainer.DrainOnceAsync(CancellationToken.None);
@@ -331,10 +339,7 @@ public class OutboxJobDrainerTests
         var count = await fixture.Drainer.DrainOnceAsync(CancellationToken.None);
 
         Assert.Equal(0, count);
-        fixture.MockFactory.Verify(
-            x => x.CreateAsync(It.IsAny<CancellationToken>()),
-            Times.Never
-        );
+        fixture.MockFactory.Verify(x => x.CreateAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     #endregion
@@ -350,10 +355,7 @@ public class OutboxJobDrainerTests
         await fixture.Drainer.StartAsync(CancellationToken.None);
         await fixture.Drainer.StopAsync(CancellationToken.None);
 
-        fixture.MockFactory.Verify(
-            x => x.CreateAsync(It.IsAny<CancellationToken>()),
-            Times.Never
-        );
+        fixture.MockFactory.Verify(x => x.CreateAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     #endregion

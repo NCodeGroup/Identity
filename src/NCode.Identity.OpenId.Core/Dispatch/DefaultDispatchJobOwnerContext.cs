@@ -18,7 +18,8 @@ internal sealed class DefaultDispatchJobOwnerContext(IAmbientTenantAccessor ambi
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
     /// <inheritdoc />
-    public string? CurrentTenantId => AmbientTenantAccessor.IsScoped ? AmbientTenantAccessor.TenantId : null;
+    public string? CurrentTenantId =>
+        AmbientTenantAccessor.IsScoped ? AmbientTenantAccessor.TenantId : null;
 
     /// <inheritdoc />
     public IDisposable BeginScope(string? tenantId) =>

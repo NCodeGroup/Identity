@@ -17,7 +17,8 @@ internal static class DispatchJobHandlers
 {
     // Cached per kind's job type: the closed IDispatchJobHandler<> service type to resolve and the delegate that
     // invokes it. Handler instances are resolved per attempt from a fresh scope so scoped dependencies bind correctly.
-    private static ConcurrentDictionary<Type, DispatchJobHandlerBinding> BindingCache { get; } = new();
+    private static ConcurrentDictionary<Type, DispatchJobHandlerBinding> BindingCache { get; } =
+        new();
 
     /// <summary>
     /// Runs every registered handler of the job, on a token its kind's timeout cancels, and returns the first failure,

@@ -84,7 +84,9 @@ public class OutboxJobDispatcherTests
                 .ReturnsAsync("protected-payload");
             MockUnitOfWork.Setup(x => x.GetStore<IDispatchJobStore>()).Returns(MockStore.Object);
             MockStore
-                .Setup(x => x.AddAsync(It.IsAny<DispatchJobRecord>(), It.IsAny<CancellationToken>()))
+                .Setup(x =>
+                    x.AddAsync(It.IsAny<DispatchJobRecord>(), It.IsAny<CancellationToken>())
+                )
                 .Callback<DispatchJobRecord, CancellationToken>((job, _) => added[0] = job)
                 .Returns(ValueTask.CompletedTask);
         }

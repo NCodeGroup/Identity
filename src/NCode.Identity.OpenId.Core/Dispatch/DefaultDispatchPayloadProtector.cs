@@ -18,8 +18,9 @@ namespace NCode.Identity.OpenId.Dispatch;
 /// </remarks>
 /// <param name="secretProtectorProvider">The provider of the protector of an owner.</param>
 // See ADR-1235 and ADR-1558.
-internal sealed class DefaultDispatchPayloadProtector(ISecretProtectorProvider secretProtectorProvider)
-    : IDispatchPayloadProtector
+internal sealed class DefaultDispatchPayloadProtector(
+    ISecretProtectorProvider secretProtectorProvider
+) : IDispatchPayloadProtector
 {
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
 
@@ -42,7 +43,11 @@ internal sealed class DefaultDispatchPayloadProtector(ISecretProtectorProvider s
         }
 
         var owner = GetOwner(tenantId);
-        var protector = await SecretProtectorProvider.GetProtectorAsync(owner, [], cancellationToken);
+        var protector = await SecretProtectorProvider.GetProtectorAsync(
+            owner,
+            [],
+            cancellationToken
+        );
 
         var protectionContext = SecretProtectionContext.ForDispatchJobPayload(jobId);
         return protector.ProtectToString(buffer.WrittenSpan, protectionContext);

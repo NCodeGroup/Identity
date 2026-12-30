@@ -13,7 +13,10 @@ public class DispatchBackoffTests
     [InlineData(1, 2)]
     [InlineData(2, 4)]
     [InlineData(3, 8)]
-    public void ComputeCeiling_WhenAttemptsGrow_MultipliesByTheFactor(int attempt, int expectedSeconds)
+    public void ComputeCeiling_WhenAttemptsGrow_MultipliesByTheFactor(
+        int attempt,
+        int expectedSeconds
+    )
     {
         var options = new DispatchOptions
         {

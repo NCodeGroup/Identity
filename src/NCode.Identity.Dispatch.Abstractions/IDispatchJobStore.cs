@@ -34,7 +34,10 @@ public interface IDispatchJobStore : IStore
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
     /// <returns>The jobs claimed.</returns>
-    ValueTask<IReadOnlyList<ClaimedDispatchJob>> ClaimAsync(DispatchJobClaim claim, CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<ClaimedDispatchJob>> ClaimAsync(
+        DispatchJobClaim claim,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Marks a claimed job delivered and erases its payload. It runs at once on the store's connection, outside

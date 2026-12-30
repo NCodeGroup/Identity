@@ -25,7 +25,8 @@ public class DefaultDispatchPayloadProtectorTests : BaseTests
         Protector = new DefaultDispatchPayloadProtector(MockProvider.Object);
     }
 
-    private static JsonElement CreatePayload() => JsonSerializer.SerializeToElement(new { token = Secret });
+    private static JsonElement CreatePayload() =>
+        JsonSerializer.SerializeToElement(new { token = Secret });
 
     private FakeSecretProtector SetupProvider(SecretOwner owner)
     {
@@ -51,8 +52,18 @@ public class DefaultDispatchPayloadProtectorTests : BaseTests
         var jobId = Guid.NewGuid();
         SetupProvider(SecretOwner.ForTenant(TenantId));
 
-        var protectedPayload = await Protector.ProtectAsync(TenantId, jobId, CreatePayload(), CancellationToken.None);
-        var result = await Protector.UnprotectAsync(TenantId, jobId, protectedPayload, CancellationToken.None);
+        var protectedPayload = await Protector.ProtectAsync(
+            TenantId,
+            jobId,
+            CreatePayload(),
+            CancellationToken.None
+        );
+        var result = await Protector.UnprotectAsync(
+            TenantId,
+            jobId,
+            protectedPayload,
+            CancellationToken.None
+        );
 
         Assert.DoesNotContain(Secret, protectedPayload);
         Assert.Equal(Secret, result.GetProperty("token").GetString());
@@ -63,7 +74,12 @@ public class DefaultDispatchPayloadProtectorTests : BaseTests
     {
         SetupProvider(SecretOwner.Platform);
 
-        var result = await Protector.ProtectAsync(null, Guid.NewGuid(), CreatePayload(), CancellationToken.None);
+        var result = await Protector.ProtectAsync(
+            null,
+            Guid.NewGuid(),
+            CreatePayload(),
+            CancellationToken.None
+        );
 
         Assert.StartsWith("fake.", result);
         MockProvider.Verify();
@@ -75,7 +91,12 @@ public class DefaultDispatchPayloadProtectorTests : BaseTests
         var jobId = Guid.NewGuid();
         var fake = SetupProvider(SecretOwner.ForTenant(TenantId));
 
-        var result = await Protector.ProtectAsync(TenantId, jobId, CreatePayload(), CancellationToken.None);
+        var result = await Protector.ProtectAsync(
+            TenantId,
+            jobId,
+            CreatePayload(),
+            CancellationToken.None
+        );
 
         Assert.Equal(SecretProtectionContext.ForDispatchJobPayload(jobId), fake.Contexts[result]);
         Assert.Equal(SecretProtectionPurposes.DispatchJobPayload, fake.Contexts[result].Purpose);
@@ -97,7 +118,12 @@ public class DefaultDispatchPayloadProtectorTests : BaseTests
         );
 
         await Assert.ThrowsAsync<CryptographicException>(async () =>
-            await Protector.UnprotectAsync(TenantId, Guid.NewGuid(), protectedPayload, CancellationToken.None)
+            await Protector.UnprotectAsync(
+                TenantId,
+                Guid.NewGuid(),
+                protectedPayload,
+                CancellationToken.None
+            )
         );
     }
 

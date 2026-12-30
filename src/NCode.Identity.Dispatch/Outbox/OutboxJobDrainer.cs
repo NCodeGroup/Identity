@@ -154,7 +154,10 @@ internal sealed class OutboxJobDrainer(
         return claimed.Count;
     }
 
-    private async ValueTask ProcessAsync(ClaimedDispatchJob claimed, CancellationToken stoppingToken)
+    private async ValueTask ProcessAsync(
+        ClaimedDispatchJob claimed,
+        CancellationToken stoppingToken
+    )
     {
         var job = claimed.Job;
         var attempt = claimed.Attempt;
@@ -228,15 +231,14 @@ internal sealed class OutboxJobDrainer(
         await CompleteAsync(claimed, stoppingToken);
     }
 
-    private async ValueTask CompleteAsync(ClaimedDispatchJob claimed, CancellationToken stoppingToken)
+    private async ValueTask CompleteAsync(
+        ClaimedDispatchJob claimed,
+        CancellationToken stoppingToken
+    )
     {
         await using var unitOfWork = await StoreManagerFactory.CreateAsync(stoppingToken);
         var store = unitOfWork.GetStore<IDispatchJobStore>();
-        var recorded = await store.CompleteAsync(
-            claimed.Job.Id,
-            claimed.ClaimToken,
-            stoppingToken
-        );
+        var recorded = await store.CompleteAsync(claimed.Job.Id, claimed.ClaimToken, stoppingToken);
         LogClaimLost(recorded, claimed);
     }
 

@@ -21,6 +21,9 @@ secretProtection:
     keySecret: identity-root-key
   recovery:
     publicKeyConfigMap: identity-recovery-key
+rateLimiting:
+  limits:
+    setup_attempts: 20
 setup:
   token:
     existingSecret: identity-setup-token

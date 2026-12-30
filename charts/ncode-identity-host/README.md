@@ -350,6 +350,11 @@ Rendering fails, before anything is applied, when:
   share their sessions through a networked one;
 - `apiReference.pageEnabled` is `true` and `apiReference.documentEnabled` is not, because the page renders the OpenAPI
   document the host serves;
+- `rateLimiting.limits` names a limit other than `api_address`, `api_principal` and `setup_attempts`, or sets one below
+  1 or above 2,147,483,647;
+- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`, or
+  `forwardedHeaders.knownProxies` one that is not an IP address; the host also refuses at start a network whose address
+  has bits set past its prefix length, such as `10.0.0.4/8`;
 - a value is unknown or has the wrong type.
 
 ## Migrations
@@ -1863,6 +1868,19 @@ The image writes one JSON object per line to standard output, with a UTC timesta
 and its exception in one record
 ([ADR-1248](../../docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)).
 Set `Logging__Console__FormatterName=simple` in `extraEnv` to write text instead.
+
+### Rate limits
+
+The host counts the management API's and the one-time setup's requests in its coordination's counters, in the host
+scope: `api_address`, 1,200 requests a minute from one client address, `api_principal`, 600 requests a minute of one
+authenticated caller, and `setup_attempts`, 10 form posts a fixed minute from one client address. A request over a limit
+is answered `429` with `Retry-After`
+([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+Set `rateLimiting.limits.api_address`, `rateLimiting.limits.api_principal` or `rateLimiting.limits.setup_attempts` to
+change a limit; the chart renders each as `RateLimiting__Limits__<name>` and refuses another name or a limit below 1 or
+above 2,147,483,647. A tenant's protocol and sign-in limits are the tenant's settings, never the chart's. The host
+counts a client by its forwarded address only behind an ingress controller that `forwardedHeaders.knownNetworks` or
+`forwardedHeaders.knownProxies` names; otherwise every client counts as the controller.
 
 ### Load shedding
 

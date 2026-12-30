@@ -98,9 +98,8 @@ poll, ping or push.**
      by cancellation, returns the request to `Approved` while it is still `Redeemed`, on its own bounded token, before
      the failure reaches the dispatcher, which retries the job; a return that itself fails is logged with the client and
      the `auth_req_id` and leaves the failure of the mint as the one the dispatcher sees. A `POST` that fails after the
-     tokens were issued is not
-     re-minted, so the issuance is at most once and the client recovers by starting a new request. A delivery that is
-     skipped logs its reason.
+     tokens were issued is not re-minted, so the issuance is at most once and the client recovers by starting a new
+     request. A delivery that is skipped logs its reason.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also
    when it denies a refused approval, dispatches a `CibaDeliveryJob` only when its own update decided the request. A
    call that finds the request decided already dispatches nothing. The update that decides the request, an approval's or

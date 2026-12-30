@@ -42,54 +42,38 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
    tenant's root key applies the same policies
    ([ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)). A consumer
    refuses further owners by registering its own `IOwnerRootKeyPolicy`.
-3. **The provider is any registered referenced key wrapper, and the operator opts in per provider.**
+3. **The provider is any registered key management service, and the operator opts in per provider.**
    `SecretProtection:OwnerRootKeys:Providers` is empty by default. `ValidationInterval` (default one hour, between one
    minute and one day) and `RetryInterval` (default one minute, between one second and `ValidationInterval`) are
    validated at start. The list governs `PUT` and the import of a moved tenant's root key: an owner bound to a provider
-   that leaves it keeps working. A listed provider that is not a registered referenced wrapper stops the host. The chart
-   renders `secretProtection.ownerRootKeys.providers` as `SecretProtection__OwnerRootKeys__Providers__<i>` and mounts a
-   provider's credentials when it is the root provider or is listed.
-4. **`IReferencedKeyWrapper : IKeyWrapper` wraps under a named key.** It lives in `NCode.Identity.Secrets.Abstractions`,
-   namespace `NCode.Identity.Secrets.KeyWrapping`, and has four members:
-   - `TryValidateKeyReference` checks the syntax of a reference, and for the AWS and Google adapters that the key lies
-     in an allowed cloud region or location, and returns a phrase that follows the field name when it fails;
-   - `TryValidateAccessIdentity(string, out string? failure)` is the same syntax check for an access identity;
-   - `WrapAsync(ReferencedKey, key, context, cancellationToken)` wraps under the named key with the same binding, checks
-     and error mapping as the configured wrap, and throws `ArgumentException` for a reference that
-     `TryValidateKeyReference` refuses or an access identity that `TryValidateAccessIdentity` refuses;
-   - `UnwrapAsync(WrappedKey, KeyAccess, context, destination, cancellationToken)` unwraps through the access the row
-     records.
-
-   `ReferencedKey(string KeyReference, KeyAccess? Access)` and `KeyAccess(string Identity, string Binding)` are records
-   in the same namespace. A `null` access is the deployment's own identity and is `IKeyWrapper.UnwrapAsync`. The
-   reported `WrappedKey.KeyId` is the identifier that addresses the key without configuration.
-5. **Three adapters implement it, and process and deployment secrets do not.** `AwsKmsKeyWrapper` takes a KMS key or
-   alias ARN (`AwsKmsKeyArn.IsValid`), `GoogleCloudKmsKeyWrapper` a crypto key name without a version
-   (`GoogleCloudKmsKeyName.IsCryptoKeyName`; a foreign version the service reports throws `IOException`) and
-   `AzureKeyVaultKeyWrapper` a key id (`AzureKeyVaultKeyId.IsKeyId`; a foreign version throws
-   `InvalidOperationException`, and the 3072-bit floor applies). Each adapter's configured and referenced `WrapAsync`
-   call one private `WrapUnderAsync`, so the two cannot drift. `EphemeralKeyWrapper`, `LocalKeyWrapper` and
-   `RecoveryKeyWrapper` hold a process or deployment secret, never a key a third party controls, so they do not
-   implement it. `IKeyWrapperCatalog.TryGetReferenced` and `GetReferenced` return the registered wrapper that implements
-   the interface; `GetReferenced`, finding none, names the registered referenced wrappers.
+   that leaves it keeps working. A listed provider that is not a registered key management service stops the host. The
+   chart renders `secretProtection.ownerRootKeys.providers` as `SecretProtection__OwnerRootKeys__Providers__<i>` and
+   mounts a provider's credentials when it is the root provider or is listed.
+4. **An owner's key is named on each call.** The adapter over NCode.Secrets' `IRemoteKeyWrapper`
+   ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md)
+   decision 6) wraps under the key and the access a call names, with the same binding, checks and error mapping as a
+   wrap under the configured key. It checks the syntax of a key reference and of an access identity without reaching the
+   service, and returns a phrase that follows the field name when one fails. A `null` access is the deployment's own
+   identity. The reported `WrappedKey.KeyId` addresses the key without configuration.
+5. **Every key management service is a candidate, and process and deployment secrets are not.** An owner may name a key
+   in any service whose wrapper is registered, in the form ADR-1260 decision 9 gives. A service that reports a key other
+   than the named one fails the wrap. `EphemeralKeyWrapper`, `LocalKeyWrapper` and `RecoveryKeyWrapper` hold a process
+   or deployment secret, never a key a third party controls, so an owner cannot choose them. Looking one up by the name
+   of any other provider fails and names the providers an owner may choose.
 6. **The tenant names an access identity, and the server never stores a secret.** It is an AWS role ARN, a Google Cloud
-   service account email or a Microsoft Entra directory GUID, checked by `TryValidateAccessIdentity`. No access key,
+   service account email or a Microsoft Entra directory GUID, whose syntax the service's wrapper checks. No access key,
    client secret or key file exists in configuration or the database. A key without one is reached with the deployment's
    own identity.
 7. **The server derives an access binding from the owner of the root key.** The binding is the key owner's
    `SecretOwner.Normalize().ToString()`, such as `tenant:acme` for a tenant's key or `team:platform` for a team's key,
-   which also reaches the master keys of the tenants under the team. The AWS adapter sends it as the `ExternalId` of the
-   assume-role call, so a role another owner trusts cannot be assumed on this owner's behalf; the other adapters ignore
+   which also reaches the master keys of the tenants under the team. AWS KMS receives it as the `ExternalId` of the
+   assume-role call, so a role another owner trusts cannot be assumed on this owner's behalf; the other services ignore
    it. `GET` reports it as `rootKeyAccessBinding`, so an owner writes its trust policy before it sets the key.
-8. **Each provider reaches the key through its own delegation, cached in `KeyAccessClientCache<TClient>`.** AWS uses an
-   `AssumeRoleAWSCredentials` over the default credential chain with the session name `ncode-identity-root-key`; Google
-   Cloud impersonates the service account with the KMS scopes; Azure uses a `DefaultAzureCredential` per directory, for
-   the deployment's multi-tenant application consented in the tenant's directory. The cache, in
-   `NCode.Identity.Secrets.Abstractions`, holds one client per key and access: a failed creation is not cached, the
-   first successful call confirms and keeps an entry, a call that fails before any succeeded removes it, and an entry
-   unused for one day expires. So an identity that never works leaves nothing behind, and a transient failure does not
-   churn a working one. Each adapter's client factory runs its access-bound calls through the cache's `UseAsync` from
-   its `ExecuteAsync`; a third-party referenced wrapper uses the same cache.
+8. **Each service reaches the key through its own delegation, which NCode.Secrets makes.** AWS KMS assumes the role over
+   the default credential chain, with the binding as the `ExternalId` and the session name `ncode-identity-root-key`;
+   Google Cloud KMS impersonates the service account; Azure Key Vault requests tokens for the tenant's directory, for
+   the deployment's multi-tenant application consented there. An identity that never works leaves nothing cached,
+   because tenants name identities in requests, and a transient failure does not discard a working one.
 9. **The record holds a state and the access, never material.** `State` is one of the `OwnerRootKeyStates` `active`,
    `unavailable` or `removing`; an unknown state reads as `unavailable`. The record also holds the wrapper name, the key
    reference, `AccessIdentity` (nullable, at most 1024 characters), the times it was set, changed state and last
@@ -98,9 +82,9 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     `RootKeyAccessBinding`, the binding of the owner of the key that wraps it, null for the deployment root, because the
     row drives unwrapping. A row conforms to its owner's nearest root only when its wrapper, reference, access identity
     and binding match.
-11. **A master key under an owner root key has no recovery copy.** `MasterKeyFactory` wraps through
-    `IReferencedKeyWrapper.WrapAsync(ReferencedKey, ...)` and stores no recovery wrap whatever the recovery options say.
-    The root context is the same key-id-and-owner binding, so a tenant key never unwraps another owner's rows.
+11. **A master key under an owner root key has no recovery copy.** `MasterKeyFactory` wraps through the adapter under
+    the named key and stores no recovery wrap whatever the recovery options say. The root context is the same
+    key-id-and-owner binding, so a tenant key never unwraps another owner's rows.
 12. **Setting or changing the key rotates.**
     `IOwnerRootKeyManager.SetAsync(owner, OwnerRootKeyRequest, cancellationToken)` takes the provider, reference and
     access identity. It checks the rotation spacing, probes the key, stores it `active`, marks the tenant's secrets
@@ -171,8 +155,8 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
     directory change feed also reconciles every mirrored team's key for its region every 15 minutes, so a key that
     failed its probe or its rotation cooldown is applied once it can be, and it removes the owner root key of a team
     whose row is gone. The console shows a team's root keys per region.
-22. **A key stays in the cell's cloud regions.** The AWS and Google Cloud adapters refuse a key reference whose region
-    or location is not in `Cell:CloudRegions`, so a key outside them is never used by the cell.
+22. **A key stays in the cell's cloud regions.** A key reference that names a region or location not in
+    `Cell:CloudRegions` is refused, so a key outside them is never used by the cell.
 
 ## Options considered
 
@@ -188,23 +172,23 @@ and the docs say "tenant root key" or "team root key". A team's key is held per 
 - **Every registered wrapper as a choice.** `local` and `ephemeral` are deployment secrets.
 - **Destroying master keys when the key is unavailable.** The tenant may restore it, and the KMS already shreds.
 - **A bring-your-own key for the platform owner.** Its master keys protect the host's own data.
-- **A reference parameter on `IKeyWrapper.WrapAsync`, a wrapper per reference, or a marker interface.** The first forces
+- **A key reference on `IKeyWrapper.WrapAsync`, a wrapper per reference, or a marker interface.** The first forces
   wrappers that give it no meaning to throw, the second duplicates client caches, and the third has no members (as
-  [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)
+  [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md)
   concludes).
 - **Stored credentials, the identity only on the owner record, or a random external ID.** A stored secret can leak; a
   row under an earlier identity could not be read mid-rewrap; a random ID must be shown anyway, while the owner-derived
   binding cannot be chosen by another tenant.
 
-Chosen: an owner root key record set through a referenced key wrapper, reached through an identity the tenant grants,
-rotating on every change of key.
+Chosen: an owner root key record whose key each call to a key management service names, reached through an identity the
+tenant grants, rotating on every change of key.
 
 ## Consequences
 
 - Data under a tenant-keyed master key is unreadable once the tenant revokes or destroys its key, in the live database
   and in every later backup. Older backups stay under the deployment root, and no operator recovery exists.
 - The tenant's availability depends on its KMS and on the grants it gives.
-- A third-party wrapper becomes a candidate by implementing the four members.
+- A service that a package adds to NCode.Secrets becomes a candidate once it is registered.
 - The cost is one probe (two KMS calls) per owner root key per `ValidationInterval` by one replica, and one unwrap per
   cached master key per replica per `ValidationInterval`.
 - A tenant administrator may name any key the deployment's identity can use, and with Google Cloud or Azure any identity
@@ -218,7 +202,7 @@ rotating on every change of key.
 ## References
 
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md),
-  [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md),
+  [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md),
   [ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md),
   [ADR-1408](1408-an-offline-host-command-rewraps-every-master-key-under-the-configured-root-and-recovery-keys.md),
   [ADR-1416](1416-a-replica-that-may-have-missed-announcements-evicts-only-teams-and-tenants-whose-row-changed.md),
@@ -229,6 +213,5 @@ rotating on every change of key.
 - `src/NCode.Identity.Secrets.Persistence/Protection/DefaultOwnerRootKeyManager.cs`,
   `src/NCode.Identity.Secrets.Persistence/Protection/MasterKeyFactory.cs`,
   `src/NCode.Identity.OpenId.Core/SecretProtection/OwnerRootKeyValidationService.cs`,
-  `src/NCode.Identity.Secrets.Abstractions/KeyWrapping/IReferencedKeyWrapper.cs`,
-  `src/NCode.Identity.Secrets.AwsKms/AwsKmsKeyWrapper.cs`
+  `src/NCode.Identity.Secrets.Persistence/Protection/OwnerRootKeyProbe.cs`
 - Auth0 "Bring Your Own Key"

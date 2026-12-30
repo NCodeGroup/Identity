@@ -1,11 +1,24 @@
 #nullable enable
+const NCode.Identity.Dispatch.Options.DispatchDrainOptions.SectionName = "Dispatch:Drain" -> string!
 const NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.SectionName = "InProcessJobDispatcher" -> string!
 NCode.Identity.Dispatch.DefaultRegistration
 NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddDispatchServices() -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
+NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).RequireDurableJobDispatcher() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 NCode.Identity.Dispatch.DispatchLibraryRegistration
 NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!)
 NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!).AddInProcessJobDispatcher(System.Action<NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions!>? configureOptions = null) -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
+NCode.Identity.Dispatch.DispatchLibraryRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!).AddOutboxJobDispatcher(System.Action<NCode.Identity.Dispatch.Options.DispatchDrainOptions!>? configureOptions = null) -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
+NCode.Identity.Dispatch.Options.DispatchDrainOptions
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.ClaimDuration.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.ClaimDuration.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.DispatchDrainOptions() -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.Enabled.get -> bool
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.Enabled.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxConcurrentJobs.get -> int
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxConcurrentJobs.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PollInterval.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PollInterval.set -> void
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.FullMode.get -> System.Threading.Channels.BoundedChannelFullMode
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.FullMode.set -> void

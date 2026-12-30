@@ -5,6 +5,7 @@ using NCode.Identity.OpenId.Host.MigrationService;
 using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 
 // WORKER: a one-shot Aspire resource that applies the host Postgres migrations, then stops. It registers only what
 // constructing the contexts needs (the OpenID persistence slices and their model contributors); it does not boot the
@@ -18,6 +19,7 @@ builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();
 
 builder
     .Services.AddEntityFrameworkCorePersistence<OpenIdDbContext>()
+    .AddDispatchEntityFramework()
     .AddLocalAccountEntityFramework();
 
 builder.Services.AddHostedService<MigrationWorker>();

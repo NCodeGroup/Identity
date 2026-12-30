@@ -1,0 +1,421 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NCode.Identity.Dispatch.Logging;
+using NCode.Identity.Dispatch.Options;
+using NCode.Identity.Json;
+using NCode.Identity.Persistence;
+using NCode.Identity.Persistence.Stores;
+
+namespace NCode.Identity.Dispatch.Outbox;
+
+/// <summary>
+/// Drains the <see cref="IDispatchJobStore"/>: each pass claims the due jobs of the kinds its runner runs under an
+/// expiring claim, unprotects and runs them at once, then completes each job, retries it after a full-jitter back-off,
+/// or parks it after its last attempt or when its payload cannot be read.
+/// </summary>
+/// <remarks>
+/// One job's failure never fails the pass: a failure to read its payload that may pass and a handler's failure each
+/// fail the attempt, and an outcome that cannot be recorded is logged and the job's claim expires. Each outcome is
+/// recorded on its own bounded token, so a host that stops as a job ends still records it.
+/// </remarks>
+// See ADR-1558.
+[SuppressMessage(
+    "Design",
+    "NCID0003",
+    Justification = "Each outcome follows the job's effect and is recorded on its own bounded token, so the methods that record one take no token (ADR-1351)."
+)]
+internal sealed class OutboxJobDrainer(
+    IStoreManagerFactory storeManagerFactory,
+    IDispatchJobKindRegistry kindRegistry,
+    IPersistedPayloadSerializer payloadSerializer,
+    IDispatchPayloadProtector payloadProtector,
+    IDispatchJobRunner jobRunner,
+    IOptions<DispatchDrainOptions> optionsAccessor,
+    TimeProvider timeProvider,
+    ILogger<OutboxJobDrainer> logger
+) : BackgroundService
+{
+    /// <summary>
+    /// Creates the owner that names this drainer in its claims: the machine's name and a random suffix, cut to the
+    /// longest owner a claim holds.
+    /// </summary>
+    /// <returns>The owner of this drainer's claims.</returns>
+    private static string CreateOwner()
+    {
+        var owner = $"{Environment.MachineName}/{Guid.NewGuid():N}";
+        return owner.Length <= DispatchJobClaim.MaxOwnerLength
+            ? owner
+            : owner[..DispatchJobClaim.MaxOwnerLength];
+    }
+
+    /// <summary>
+    /// Creates the failure a retry or a park records: the exception's type and the event it was logged under, never its
+    /// message.
+    /// </summary>
+    /// <param name="exception">The exception that failed the attempt.</param>
+    /// <param name="eventId">The identifier of the event the failure was logged under.</param>
+    /// <returns>The failure to record.</returns>
+    private static DispatchJobFailure CreateFailure(Exception exception, int eventId) =>
+        new()
+        {
+            ExceptionType = exception.GetType().FullName ?? exception.GetType().Name,
+            EventId = eventId,
+        };
+
+    /// <summary>
+    /// Gets the factory of the units of work that the drainer claims and records outcomes in.
+    /// </summary>
+    private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the registry that finds the kind of each claimed job.
+    /// </summary>
+    private IDispatchJobKindRegistry KindRegistry { get; } = kindRegistry;
+
+    /// <summary>
+    /// Gets the serializer of stored payloads.
+    /// </summary>
+    private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+
+    /// <summary>
+    /// Gets the protector of stored payloads.
+    /// </summary>
+    private IDispatchPayloadProtector PayloadProtector { get; } = payloadProtector;
+
+    /// <summary>
+    /// Gets the runner of the handlers of a claimed job.
+    /// </summary>
+    private IDispatchJobRunner JobRunner { get; } = jobRunner;
+
+    /// <summary>
+    /// Gets the options of the drain.
+    /// </summary>
+    private DispatchDrainOptions Options { get; } = optionsAccessor.Value;
+
+    /// <summary>
+    /// Gets the clock that times the poll interval and bounds the recording of each outcome.
+    /// </summary>
+    private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger.
+    /// </summary>
+    private ILogger<OutboxJobDrainer> Logger { get; } = logger;
+
+    /// <summary>
+    /// Gets the owner that names this drainer in its claims.
+    /// </summary>
+    private string Owner { get; } = CreateOwner();
+
+    /// <inheritdoc />
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!Options.Enabled)
+        {
+            return;
+        }
+
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                var count = 0;
+                try
+                {
+                    count = await DrainOnceAsync(stoppingToken);
+                }
+                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+                {
+                    Logger.OutboxDrainFailed(exception);
+                }
+
+                // A full pass is followed at once, as more jobs are likely due, so the drainer waits only after a pass
+                // with room left, on a delay rather than a periodic timer's fixed cadence.
+                if (count < Options.MaxConcurrentJobs)
+                {
+                    await Task.Delay(Options.PollInterval, TimeProvider, stoppingToken);
+                }
+            }
+        }
+        catch (Exception) when (stoppingToken.IsCancellationRequested)
+        {
+            // The drain ends with the host; the claims of in-flight jobs expire.
+        }
+    }
+
+    /// <summary>
+    /// Claims the due jobs of the kinds the runner runs, and runs them at once. A kind the runner doesn't run stays for
+    /// a node that runs it.
+    /// </summary>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The number of jobs that were claimed.</returns>
+    internal async ValueTask<int> DrainOnceAsync(CancellationToken stoppingToken)
+    {
+        stoppingToken.ThrowIfCancellationRequested();
+
+        var kindNames = KindRegistry
+            .Kinds.Where(JobRunner.CanRun)
+            .Select(kind => kind.Name)
+            .ToArray();
+        if (kindNames.Length == 0)
+        {
+            return 0;
+        }
+
+        var claim = new DispatchJobClaim
+        {
+            Owner = Owner,
+            Token = Guid.NewGuid(),
+            Duration = Options.ClaimDuration,
+            Kinds = kindNames,
+            Limit = Options.MaxConcurrentJobs,
+        };
+
+        IReadOnlyList<ClaimedDispatchJob> claimed;
+        await using (var unitOfWork = await StoreManagerFactory.CreateAsync(stoppingToken))
+        {
+            var store = unitOfWork.GetStore<IDispatchJobStore>();
+            claimed = await store.ClaimAsync(claim, stoppingToken);
+        }
+
+        // The tasks are awaited together because the claimed jobs run at once.
+        var tasks = claimed.Select(job => ProcessAsync(job, stoppingToken).AsTask()).ToArray();
+        await Task.WhenAll(tasks);
+
+        return claimed.Count;
+    }
+
+    /// <summary>
+    /// Runs one claimed job and records its outcome: it completes the job, retries it after a back-off, or parks it.
+    /// Only the host stopping ends it without an outcome.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask ProcessAsync(
+        ClaimedDispatchJob claimed,
+        CancellationToken stoppingToken
+    )
+    {
+        var job = claimed.Job;
+        var attempt = claimed.Attempt;
+        var options = job.Options;
+
+        if (attempt > options.MaxAttempts)
+        {
+            var exhausted = new InvalidOperationException(
+                "The job's attempts were exhausted before it ran."
+            );
+            Logger.OutboxJobParked(job.Kind, attempt, options.MaxAttempts, exhausted);
+            await ParkAsync(claimed, exhausted, EventIds.OutboxJobParked);
+            return;
+        }
+
+        if (!KindRegistry.TryGetKind(job.Kind, out var kind))
+        {
+            var unknown = new InvalidOperationException(
+                $"No dispatch job kind is registered under the name '{job.Kind}'."
+            );
+            Logger.OutboxJobPayloadUnreadable(job.Kind, unknown);
+            await ParkAsync(claimed, unknown, EventIds.OutboxJobPayloadUnreadable);
+            return;
+        }
+
+        IDispatchJob dispatchJob;
+        try
+        {
+            dispatchJob = await ReadAsync(job, kind, stoppingToken);
+        }
+        catch (Exception exception) when (exception is CryptographicException or JsonException)
+        {
+            Logger.OutboxJobPayloadUnreadable(kind.Name, exception);
+            await ParkAsync(claimed, exception, EventIds.OutboxJobPayloadUnreadable);
+            return;
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            // Any other failure to read the payload, such as a key management service that can't be reached, may pass,
+            // so it fails the attempt as a handler's failure does.
+            await FailAsync(claimed, kind, exception);
+            return;
+        }
+
+        var context = new DispatchContext
+        {
+            DispatchId = job.Id,
+            Attempt = attempt,
+            MaxAttempts = options.MaxAttempts,
+        };
+
+        try
+        {
+            await JobRunner.RunAsync(kind, dispatchJob, context, job.TenantId, stoppingToken);
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            await FailAsync(claimed, kind, exception);
+            return;
+        }
+
+        await CompleteAsync(claimed);
+    }
+
+    /// <summary>
+    /// Unprotects and deserializes the payload of a claimed job.
+    /// </summary>
+    /// <param name="job">The claimed job's record.</param>
+    /// <param name="kind">The job's kind.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The job to run.</returns>
+    /// <exception cref="CryptographicException">Thrown when the payload does not decrypt.</exception>
+    /// <exception cref="JsonException">Thrown when the payload is not a job of the kind.</exception>
+    private async ValueTask<IDispatchJob> ReadAsync(
+        DispatchJobRecord job,
+        DispatchJobKind kind,
+        CancellationToken stoppingToken
+    )
+    {
+        var payload = await PayloadProtector.UnprotectAsync(
+            job.TenantId,
+            job.Id,
+            job.ProtectedPayload,
+            stoppingToken
+        );
+        return kind.Deserialize(payload, PayloadSerializer);
+    }
+
+    /// <summary>
+    /// Fails the attempt of a claimed job: it retries the job after a full-jitter back-off, or parks it after its last
+    /// attempt.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="kind">The job's kind.</param>
+    /// <param name="exception">The exception that failed the attempt.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask FailAsync(
+        ClaimedDispatchJob claimed,
+        DispatchJobKind kind,
+        Exception exception
+    )
+    {
+        var attempt = claimed.Attempt;
+        var options = claimed.Job.Options;
+
+        if (attempt >= options.MaxAttempts)
+        {
+            Logger.OutboxJobParked(kind.Name, attempt, options.MaxAttempts, exception);
+            await ParkAsync(claimed, exception, EventIds.OutboxJobParked);
+            return;
+        }
+
+        Logger.OutboxJobFailed(kind.Name, attempt, options.MaxAttempts, exception);
+        var delay = DispatchBackoff.ComputeFullJitter(options, attempt, Random.Shared);
+        await RetryAsync(claimed, delay, exception);
+    }
+
+    /// <summary>
+    /// Records that a claimed job was delivered.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private ValueTask CompleteAsync(ClaimedDispatchJob claimed) =>
+        RecordAsync(
+            claimed,
+            (store, cancellationToken) =>
+                store.CompleteAsync(claimed.Job.Id, claimed.ClaimToken, cancellationToken)
+        );
+
+    /// <summary>
+    /// Records that a claimed job is due again after a delay.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="delay">The delay after which the job is due again.</param>
+    /// <param name="exception">The exception that failed the attempt.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private ValueTask RetryAsync(ClaimedDispatchJob claimed, TimeSpan delay, Exception exception)
+    {
+        var failure = CreateFailure(exception, EventIds.OutboxJobFailed);
+        return RecordAsync(
+            claimed,
+            (store, cancellationToken) =>
+                store.RetryAsync(
+                    claimed.Job.Id,
+                    claimed.ClaimToken,
+                    delay,
+                    failure,
+                    cancellationToken
+                )
+        );
+    }
+
+    /// <summary>
+    /// Records that a claimed job is parked, so no drainer claims it again.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="exception">The exception that parks the job.</param>
+    /// <param name="eventId">The identifier of the event the failure was logged under.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private ValueTask ParkAsync(ClaimedDispatchJob claimed, Exception exception, int eventId)
+    {
+        var failure = CreateFailure(exception, eventId);
+        return RecordAsync(
+            claimed,
+            (store, cancellationToken) =>
+                store.ParkAsync(claimed.Job.Id, claimed.ClaimToken, failure, cancellationToken)
+        );
+    }
+
+    /// <summary>
+    /// Records the outcome of a claimed job in a unit of work of its own, on a token that only
+    /// <see cref="PostCommitWork.Timeout"/> cancels, and logs a failure instead of throwing it, so the job's claim
+    /// expires and another pass claims it again.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="write">The write that records the outcome and returns whether the job still held its claim.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask RecordAsync(
+        ClaimedDispatchJob claimed,
+        Func<IDispatchJobStore, CancellationToken, ValueTask<bool>> write
+    )
+    {
+        try
+        {
+            await PostCommitWork.RunAsync(TimeProvider, WriteAsync, (claimed, write));
+        }
+        catch (Exception exception)
+        {
+            Logger.OutboxJobOutcomeNotRecorded(claimed.Job.Kind, exception);
+        }
+    }
+
+    /// <summary>
+    /// Runs the write that records the outcome of a claimed job in a unit of work of its own, and logs a claim that
+    /// another drainer took first.
+    /// </summary>
+    /// <param name="state">The claimed job and the write that records its outcome.</param>
+    /// <param name="cancellationToken">The token that bounds the write.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask WriteAsync(
+        (
+            ClaimedDispatchJob Claimed,
+            Func<IDispatchJobStore, CancellationToken, ValueTask<bool>> Write
+        ) state,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var unitOfWork = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var store = unitOfWork.GetStore<IDispatchJobStore>();
+        var recorded = await state.Write(store, cancellationToken);
+        if (!recorded)
+        {
+            Logger.OutboxJobClaimLost(state.Claimed.Job.Kind);
+        }
+    }
+}

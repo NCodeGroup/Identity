@@ -142,6 +142,9 @@ children. The [secrets and keys](/concepts/secrets-and-keys/) page describes the
   key in memory, so every restart makes the stored secrets unreadable; a host without `LocalDevelopment:Enabled` refuses
   it
   ([ADR-1370](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
+- `RootKeyId` (string, unset): the identifier of the root key when `RootKeyProvider` names a key management service, in
+  the form that service uses. It is required for such a provider and refused for one that holds its own key, such as
+  `local`.
 - `Recovery:PublicKeyPath` (string, unset): the path of the file that holds the recovery RSA public key in PEM format,
   at least 3072 bits. Every master key is also wrapped under it; its private half is kept offline. Setting this and
   `Recovery:Disabled` is an error.
@@ -187,20 +190,16 @@ Each root key provider binds its own options from a child of `RootKeyProviders`.
   for local development and tests; a host without `LocalDevelopment:Enabled` refuses it.
 - `RootKeyProviders:Local:PreviousKeyPaths` (list of strings, empty): the files that hold older root keys, kept so the
   master keys they wrapped can still be unwrapped.
-- `RootKeyProviders:AwsKms:KeyArn` (string, unset): the ARN of the symmetric encryption KMS key that wraps master keys,
-  or of an alias that names one. The region in the ARN selects the KMS endpoint.
-- `RootKeyProviders:AwsKms:AllowedRegions` (list of strings, empty): the AWS regions, such as `us-west-2`, in which a
-  key that a caller names may be held. A key ARN in another region is refused; an empty list allows every region.
-- `RootKeyProviders:AzureKeyVault:KeyId` (string, unset): the identifier of the RSA key of 3072 bits or more, in Key
-  Vault or Managed HSM, that wraps master keys. Without a version, the key's current version wraps new master keys.
-- `RootKeyProviders:AzureKeyVault:ReferencedKeyHostSuffixes` (list of strings, the Key Vault and Managed HSM domains of
-  the public, China and US government clouds): the host suffixes, each starting with a dot, that the host of a key
-  reference a caller names must end with. A list you configure replaces the default suffixes, and the host validates it
-  whenever this provider is the root key provider or one that owners may choose.
-- `RootKeyProviders:GoogleCloudKms:KeyName` (string, unset): the resource name of the symmetric `ENCRYPT_DECRYPT` Cloud
-  KMS crypto key, without a version, that wraps master keys.
-- `RootKeyProviders:GoogleCloudKms:AllowedLocations` (list of strings, empty): the Cloud KMS locations, such as
-  `us-central1`, in which a key that a caller names may be held; an empty list allows every location.
+
+The key management services `aws-kms`, `azure-key-vault` and `google-cloud-kms` hold their keys themselves, and
+NCode.Secrets wraps under them
+([ADR-1542](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md)).
+`RootKeyId` names the key that wraps master keys when one of them is the root key provider: a KMS key or alias ARN, a
+Key Vault or Managed HSM key identifier with or without a version, or a Cloud KMS crypto key name. A key, the root's or
+one a caller names, is refused when the region it names is not one of `Cell:CloudRegions`, and an empty list allows
+every region. An Azure Key Vault key must also be on a host that ends with one of
+`RemoteKeyProviders:AzureKeyVault:AllowedHostSuffixes`, by default the Key Vault and Managed HSM domains of the public,
+China and US government clouds.
 
 ### Remote key providers
 
@@ -459,10 +458,24 @@ surface that serves no tenant.
   `<name>` admits in one window, such as `Limits:api_address`. Each name is a registered descriptor, and a name that no
   descriptor has stops the host with the registered names listed.
 
+## Dispatch:Drain
+
+`DispatchDrainOptions`, in the `NCode.Identity.Dispatch` package, binds the top-level `Dispatch:Drain` section. The
+identity host binds it. It tunes the drainer of the outbox dispatcher on each replica.
+
+- `Enabled` (boolean, `true`): whether this replica drains the cell's dispatched jobs; `false` leaves them to the
+  replicas of a separate worker deployment of the same image.
+- `ClaimDuration` (time span, `00:10:00`; longer than the longest timeout of a registered job kind): how long a claim
+  holds a job before another replica may claim it again.
+- `PollInterval` (time span, `00:00:05`; a timer period): how long the drainer waits after a pass that claimed fewer
+  jobs than `MaxConcurrentJobs`.
+- `MaxConcurrentJobs` (integer, `16`; at least 1): the most jobs one pass claims and runs at once.
+
 ## InProcessJobDispatcher
 
 `InProcessJobDispatcherOptions`, in the `NCode.Identity.Dispatch` package, binds the `OpenId:InProcessJobDispatcher`
-subsection. The identity host binds it. It sizes the built-in in-process job dispatcher.
+subsection. The identity host binds it. It sizes the in-process job dispatcher of a composition that registers it in
+place of the outbox dispatcher.
 
 - `QueueCapacity` (integer, `1024`; at least 1): how many pending jobs the in-memory queue buffers before `FullMode`
   applies.

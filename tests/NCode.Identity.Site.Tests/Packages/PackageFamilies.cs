@@ -51,6 +51,7 @@ public static class PackageFamilies
                 "NCode.Identity.OpenId.Persistence.EntityFramework",
                 "NCode.Identity.OpenId.Persistence.EntityFramework.Accounts",
                 "NCode.Identity.OpenId.Persistence.EntityFramework.Core",
+                "NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch",
                 "NCode.Identity.OpenId.Protocol.Abstractions",
             ]
         ),
@@ -112,9 +113,6 @@ public static class PackageFamilies
             "Secrets",
             [
                 "NCode.Identity.Secrets.Abstractions",
-                "NCode.Identity.Secrets.AwsKms",
-                "NCode.Identity.Secrets.AzureKeyVault",
-                "NCode.Identity.Secrets.GoogleCloudKms",
                 "NCode.Identity.Secrets.Persistence",
                 "NCode.Identity.Secrets.Persistence.Abstractions",
                 "NCode.Identity.Secrets.RemoteKeys",

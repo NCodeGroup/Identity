@@ -73,18 +73,19 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   [ADR-1478](docs/decisions/1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md),
   [ADR-1479](docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md))
 - **Secrets** — `NCode.Identity.Secrets.Abstractions` (key wrapping, the client-secret verifiers and key residency, over
-  the key model), `NCode.Identity.Secrets.Persistence(.Abstractions)` and its opt-in KMS key wrappers
-  `NCode.Identity.Secrets.AwsKms`, `.AzureKeyVault` and `.GoogleCloudKms`, which wrap root keys over each service's
-  remote-key provider package, and `NCode.Identity.Secrets.RemoteKeys` (`AddRemoteKeyProvidersIfConfigured()`, which
-  registers the AWS KMS, Azure Key Vault, Google Cloud KMS and key ring providers whose sections exist, for every host)
+  the key model), `NCode.Identity.Secrets.Persistence(.Abstractions)`, whose one adapter wraps root keys under any
+  NCode.Secrets key wrapper, and `NCode.Identity.Secrets.RemoteKeys` (`AddRemoteKeyProvidersIfConfigured()`, which
+  registers the AWS KMS, Azure Key Vault, Google Cloud KMS and key ring providers whose sections exist, for every host,
+  and `AddRemoteKeyWrappers()`, which registers the three services' key wrappers)
   ([ADR-1235](docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md),
-  [ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md))
+  [ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md))
 - **OpenID** — `NCode.Identity.OpenId.Abstractions` + `.Core` (environments, errors, messages, serialization),
   `.Authentication(.Abstractions)` (endpoints, grant handlers, token/claims services), `.Management(.Abstractions)` (the
   `.Abstractions` package holds the wire contracts under the `NCode.Identity.OpenId.Management.Contracts` namespace),
   `.Messages.Abstractions`, `.Persistence.Abstractions` (the persisted models and store contracts),
-  `.Persistence.EntityFramework` (their stores) with its slices `NCode.Identity.OpenId.Persistence.EntityFramework.Core`
-  and `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
+  `.Persistence.EntityFramework` (their stores) with its slices
+  `NCode.Identity.OpenId.Persistence.EntityFramework.Core`, `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
+  and `NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch`
   ([ADR-1052](docs/decisions/1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)),
   and `NCode.Identity.OpenId.Protocol.Abstractions` (the dependency-free OAuth/OIDC wire vocabulary `OpenIdProtocol`,
   shared by the OP and the protocol client —
@@ -260,10 +261,6 @@ so a bare ADR number names one record. Eleven family records override template r
   supersedes project-template ADR-0119's decision 5 and decision 3's Production condition, because a host runs the
   deployment posture in every environment unless `LocalDevelopment:Enabled` is set, and an environment name relaxes
   nothing.
-
-One family record conflicts with a template record:
-[ADR-1242](docs/decisions/1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md)
-with project-template ADR-0141, tracked in [#25](https://github.com/NCodeGroup/Identity/issues/25).
 
 [`convention-audit.instructions.md`](.github/instructions/convention-audit.instructions.md) holds this repository's own
 sweeps for `/audit-conventions`.

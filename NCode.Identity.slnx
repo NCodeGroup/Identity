@@ -69,6 +69,7 @@
         <Project Path="src/NCode.Identity.OpenId.Persistence.Abstractions/NCode.Identity.OpenId.Persistence.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Persistence.EntityFramework.Accounts/NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Persistence.EntityFramework.Core/NCode.Identity.OpenId.Persistence.EntityFramework.Core.csproj" />
+        <Project Path="src/NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch/NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Persistence.EntityFramework/NCode.Identity.OpenId.Persistence.EntityFramework.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Protocol.Abstractions/NCode.Identity.OpenId.Protocol.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Setup.Abstractions/NCode.Identity.OpenId.Setup.Abstractions.csproj" />
@@ -76,9 +77,6 @@
         <Project Path="src/NCode.Identity.Persistence.Abstractions/NCode.Identity.Persistence.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Secrets.Abstractions/NCode.Identity.Secrets.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.Secrets.Persistence.Abstractions/NCode.Identity.Secrets.Persistence.Abstractions.csproj" />
-        <Project Path="src/NCode.Identity.Secrets.AwsKms/NCode.Identity.Secrets.AwsKms.csproj" />
-        <Project Path="src/NCode.Identity.Secrets.AzureKeyVault/NCode.Identity.Secrets.AzureKeyVault.csproj" />
-        <Project Path="src/NCode.Identity.Secrets.GoogleCloudKms/NCode.Identity.Secrets.GoogleCloudKms.csproj" />
         <Project Path="src/NCode.Identity.Secrets.Persistence/NCode.Identity.Secrets.Persistence.csproj" />
         <Project Path="src/NCode.Identity.Secrets.RemoteKeys/NCode.Identity.Secrets.RemoteKeys.csproj" />
         <Project Path="src/NCode.Identity.RateLimiting.Abstractions/NCode.Identity.RateLimiting.Abstractions.csproj" />
@@ -143,9 +141,6 @@
         <Project Path="tests/NCode.Identity.Secrets.Persistence.Tests/NCode.Identity.Secrets.Persistence.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Secrets.RemoteKeys.Tests/NCode.Identity.Secrets.RemoteKeys.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Secrets.Persistence.TestSupport/NCode.Identity.Secrets.Persistence.TestSupport.csproj" />
-        <Project Path="tests/NCode.Identity.Secrets.AwsKms.Tests/NCode.Identity.Secrets.AwsKms.Tests.csproj" />
-        <Project Path="tests/NCode.Identity.Secrets.AzureKeyVault.Tests/NCode.Identity.Secrets.AzureKeyVault.Tests.csproj" />
-        <Project Path="tests/NCode.Identity.Secrets.GoogleCloudKms.Tests/NCode.Identity.Secrets.GoogleCloudKms.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Server.Tests/NCode.Identity.Server.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Settings.Tests/NCode.Identity.Settings.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Site.Tests/NCode.Identity.Site.Tests.csproj" />

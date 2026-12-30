@@ -18,9 +18,10 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// same name, and when a provider that <see cref="OwnerRootKeyOptions.Providers"/> lists is not a registered
 /// <see cref="IReferencedKeyWrapper"/>, and when the configuration of the selected root key provider, or of a provider
 /// that owners may choose, is not usable, as <see cref="IKeyWrapper.GetConfigurationFailures"/> and
-/// <see cref="IReferencedKeyWrapper.GetReferenceConfigurationFailures"/> report. Only the selected providers are
-/// checked. An inconsistent registration or configuration therefore fails when the catalog is composed rather than when
-/// a key is wrapped.
+/// <see cref="IReferencedKeyWrapper.GetReferenceConfigurationFailures"/> report, and when
+/// <see cref="SecretProtectionOptions.RootKeyId"/> is set for a root key provider that holds its own key. Only the
+/// selected providers are checked. An inconsistent registration or configuration therefore fails when the catalog is
+/// composed rather than when a key is wrapped.
 /// </remarks>
 // See ADR-1150, ADR-1235, ADR-1414 and project-template ADR-0106.
 internal class DefaultKeyWrapperCatalog : IKeyWrapperCatalog
@@ -183,6 +184,18 @@ internal class DefaultKeyWrapperCatalog : IKeyWrapperCatalog
         {
             var rootFailures = root.GetConfigurationFailures();
             failures.AddRange(rootFailures);
+
+            // A wrapper that holds its own key has no key to name, so a key identifier is refused rather than ignored.
+            if (
+                root is not IReferencedKeyWrapper
+                && !string.IsNullOrWhiteSpace(protection.RootKeyId)
+            )
+            {
+                failures.Add(
+                    $"{SecretProtectionOptions.DefaultSectionName}:{nameof(SecretProtectionOptions.RootKeyId)} is set, "
+                        + $"but the root key provider '{rootKeyProvider}' holds its own key. Remove the setting."
+                );
+            }
         }
 
         var ownerProviders = protection.OwnerRootKeys.Providers;

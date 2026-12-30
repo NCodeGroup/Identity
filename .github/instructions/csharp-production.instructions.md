@@ -643,10 +643,10 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
 - 👁 **An options validator reads no other options** — template ADR-0106 decision 3. An `IValidateOptions<T>` takes no
   `IOptions<…>`, `IOptionsMonitor<…>` or `IOptionsSnapshot<…>`: the local-development switch is the registered
   `LocalDevelopmentMode`, a check across two options types is a start check (`BffRefreshLeaseStartupCheck`), and a key
-  wrapper reports its own configuration through `IKeyWrapper.GetConfigurationFailures` and
-  `IReferencedKeyWrapper.GetReferenceConfigurationFailures`, which `DefaultKeyWrapperCatalog` collects for the selected
-  providers as it is composed on every host start. A `SecretProtectionOptions` validator resolves no key wrapper; an
-  adapter's registration test composes it with `ValidateOnBuild` to keep the graph acyclic
+  wrapper reports its own configuration through `IKeyWrapper.GetConfigurationFailures`, and the adapter over a key
+  management service also through the internal `IReferencedKeyWrapper.GetReferenceConfigurationFailures`, which
+  `DefaultKeyWrapperCatalog` collects for the selected providers as it is composed on every host start. A
+  `SecretProtectionOptions` validator resolves no key wrapper, so the graph stays acyclic
   ([ADR-1414](../../docs/decisions/1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)).
 - 👁 **A single-use or freshness check records an occurrence through `IOccurrenceService.TryRecordAsync`, never a
   get-then-set** — template [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state). A

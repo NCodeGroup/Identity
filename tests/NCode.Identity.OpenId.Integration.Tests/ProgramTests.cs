@@ -202,11 +202,11 @@ public class ProgramTests
             )
         );
 
-        var catalog = factory.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var catalog = factory.Services.GetRequiredService<IRemoteKeyServiceCatalog>();
         using var client = factory.CreateClient();
         using var response = await client.GetAsync("/oauth2/jwks");
 
-        Assert.True(catalog.TryGetProvider(providerName, out _));
+        Assert.True(catalog.TryGet<IRemoteKeyManager>(providerName, out _));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -244,13 +244,15 @@ public class ProgramTests
             )
         );
 
-        var catalog = factory.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var catalog = factory.Services.GetRequiredService<IRemoteKeyServiceCatalog>();
         using var client = factory.CreateClient();
         using var response = await client.GetAsync("/oauth2/jwks");
 
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.AzureKeyVault, out _));
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.GoogleCloudKms, out _));
+        Assert.True(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AwsKms, out _));
+        Assert.True(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AzureKeyVault, out _));
+        Assert.True(
+            catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.GoogleCloudKms, out _)
+        );
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

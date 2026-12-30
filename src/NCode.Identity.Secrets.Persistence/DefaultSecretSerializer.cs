@@ -22,7 +22,7 @@ namespace NCode.Identity.Secrets.Persistence;
 /// that unprotects the stored key material and delegates decoding to the <see cref="ISecretKeyTypeDescriptor"/> for the
 /// secret's type (the single extensibility seam). A stored verifier is read by the registered
 /// <see cref="ISecretVerifierScheme"/> its text names. A remote secret is read as the key that its registered
-/// <see cref="IRemoteKeyProvider"/> holds, from its stored public key, and is refused when its provider, public key or
+/// <see cref="IRemoteKeyService"/> holds, from its stored public key, and is refused when its provider, public key or
 /// mapping row is missing.
 /// </summary>
 // See ADR-1235, ADR-1391 and ADR-1471.

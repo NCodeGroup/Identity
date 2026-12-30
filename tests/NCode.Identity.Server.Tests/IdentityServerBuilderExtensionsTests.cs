@@ -22,17 +22,12 @@ using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.OpenId.Tenants;
-using NCode.Identity.Secrets.AwsKms.Options;
-using NCode.Identity.Secrets.AzureKeyVault.Options;
-using NCode.Identity.Secrets.GoogleCloudKms.Options;
 using NCode.Identity.Secrets.Options;
-using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Identity.Server.Frontend;
 using NCode.Jose;
 using NCode.Jwt;
-using NCode.Registration;
 using NCode.Secrets;
 using NCode.Secrets.AwsKms.Options;
 using NCode.Secrets.AzureKeyVault.Options;
@@ -723,17 +718,21 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     {
         var serviceCollection = ConfigureServiceCollection(new Dictionary<string, string?>());
 
-        Assert.Contains(
-            serviceCollection,
-            x => x.ServiceType == typeof(IConfigureOptions<AwsKmsKeyWrapperOptions>)
-        );
-        Assert.Contains(
-            serviceCollection,
-            x => x.ServiceType == typeof(IConfigureOptions<AzureKeyVaultKeyWrapperOptions>)
-        );
-        Assert.Contains(
-            serviceCollection,
-            x => x.ServiceType == typeof(IConfigureOptions<GoogleCloudKmsKeyWrapperOptions>)
+        string[] wrappers =
+        [
+            .. serviceCollection
+                .Where(x => x.ServiceType == typeof(IRemoteKeyService))
+                .Select(x => x.ImplementationType?.Name ?? string.Empty)
+                .Where(name => name.EndsWith("RemoteKeyWrapper", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal),
+        ];
+        Assert.Equal(
+            [
+                "AwsKmsRemoteKeyWrapper",
+                "AzureKeyVaultRemoteKeyWrapper",
+                "GoogleCloudKmsRemoteKeyWrapper",
+            ],
+            wrappers
         );
     }
 
@@ -742,7 +741,15 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
     {
         var serviceCollection = ConfigureServiceCollection(new Dictionary<string, string?>());
 
-        Assert.DoesNotContain(serviceCollection, x => x.ServiceType == typeof(IRemoteKeyProvider));
+        Assert.DoesNotContain(
+            serviceCollection,
+            x =>
+                x.ServiceType == typeof(IRemoteKeyService)
+                && x.ImplementationType?.Name.EndsWith(
+                    "RemoteKeyProvider",
+                    StringComparison.Ordinal
+                ) == true
+        );
     }
 
     [Fact]
@@ -886,18 +893,11 @@ public sealed class IdentityServerBuilderExtensionsTests : BaseTests
             .AddJoseLibrary()
             .AddJwtLibrary()
             .AddOpenIdClientLibrary();
-        var secretPersistenceLibraryBuilder = new ServiceBuilder<SecretPersistenceLibrary>(
-            serviceCollection
-        );
 
         builder.Setup(x => x.SecretsLibraryBuilder).Returns(secretsLibraryBuilder).Verifiable();
         builder
             .Setup(x => x.OpenIdClientLibraryBuilder)
             .Returns(openIdClientLibraryBuilder)
-            .Verifiable();
-        builder
-            .Setup(x => x.SecretPersistenceLibraryBuilder)
-            .Returns(secretPersistenceLibraryBuilder)
             .Verifiable();
     }
 

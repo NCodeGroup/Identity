@@ -186,8 +186,8 @@ fields.
 
 - **Email is not a second factor at AAL2.** NIST SP 800-63B does not accept email as an out-of-band authenticator, so
   the session's `acr` is not raised.
-- **A replica that stops loses the codes it holds.** The in-process dispatcher keeps a queued message in memory, so the
-  end user asks for another code; a durable dispatcher would keep it, code included, until it is delivered
+- **A queued message outlives its replica.** The outbox dispatcher keeps the message's job, code included, as a
+  protected row of the cell's database until a replica delivers it
   ([#25](https://github.com/NCodeGroup/Identity/issues/25)).
 - **A host without a transport section sends no mail.** Its tenants keep the three settings off.
 - **The flows serve local accounts.** The surface's seams support nothing until a backend implements them, and the

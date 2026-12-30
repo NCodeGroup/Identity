@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 
 namespace NCode.Identity.OpenId.Host.Database;
 
@@ -33,6 +34,7 @@ internal sealed class OpenIdDbContextDesignTimeFactory
     {
         return new ServiceCollection()
             .AddEntityFrameworkCorePersistence<OpenIdDbContext>()
+            .AddDispatchEntityFramework()
             .AddLocalAccountEntityFramework()
             .ServiceCollection.BuildServiceProvider();
     }

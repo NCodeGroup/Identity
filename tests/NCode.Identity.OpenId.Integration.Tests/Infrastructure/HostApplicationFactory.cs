@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
@@ -37,6 +38,7 @@ using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Jose.Json;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
@@ -108,6 +110,14 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     /// redirect URIs that a test narrowing the platform's or the tenant's ceilings would make incoherent.
     /// </summary>
     protected virtual bool SeedsDeveloperClients => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the host dispatches its jobs in process. The in-memory database runs no claim
+    /// statement, so the hermetic host replaces the outbox dispatcher with the in-process adapter; a derived factory
+    /// that runs the deployment posture returns <see langword="false"/> and keeps the outbox dispatcher, whose jobs the
+    /// in-memory database stores and, with <c>Dispatch:Drain:Enabled</c> off, no drainer runs.
+    /// </summary>
+    protected virtual bool DispatchesInProcess => true;
 
     private string DatabaseName { get; } = $"it-{Guid.NewGuid():N}";
 
@@ -1612,12 +1622,21 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
                     ["OpenId:TenantResolution:StaticSingle:Issuer"] = TestServerIssuer,
                     ["SecretProtection:RootKeyProvider"] = "local",
                     ["SecretProtection:RootKeyProviders:Local:Key"] = RootKey,
+                    ["Dispatch:Drain:Enabled"] = "false",
                 }
             )
         );
 
         builder.ConfigureTestServices(serviceCollection =>
         {
+            // The in-memory database runs no claim statement, so the hermetic host dispatches in process unless a
+            // derived factory keeps the deployment's outbox dispatcher.
+            if (DispatchesInProcess)
+            {
+                serviceCollection.RemoveAll<IJobDispatcher>();
+                serviceCollection.GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher();
+            }
+
             // Replace the host's shared in-memory database with a per-factory isolated one.
             serviceCollection.RemoveAll<DbContextOptions<OpenIdDbContext>>();
             serviceCollection.RemoveAll<IDbContextFactory<OpenIdDbContext>>();

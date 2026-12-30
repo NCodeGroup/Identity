@@ -3,7 +3,6 @@
 - **Status:** Accepted
 - **Date:** 2026-10-23
 - **Deciders:** NCode Group
-- **Conflicts with:** [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md), tracked in [#25](https://github.com/NCodeGroup/Identity/issues/25)
 
 ## Context
 
@@ -38,15 +37,16 @@ Three properties of an in-process worker make the behavior of one endpoint the p
 The configuration binder also reads an enum from a number, and accepts a number that no member has: `"7"` binds
 `BoundedChannelFullMode` to a value that `BoundedChannelOptions` refuses when the queue is built.
 
-The durable adapter that project-template ADR-0141 asks for, an outbox written in the transaction of the change, is not
-built. The in-process default writes no outbox row with the change and loses a queued job on a crash, and a CIBA push
-job carries issued tokens. The gap is tracked in issue [#25](https://github.com/NCodeGroup/Identity/issues/25).
+The in-process adapter writes no outbox row with the change and loses a queued job on a crash, and a CIBA push job
+carries issued tokens, so the server composes the outbox dispatcher of ADR-1558, the durable outbox that
+project-template ADR-0141 asks for, and keeps the in-process adapter for a composition without a store.
 
 ## Decision
 
 **Deferred work runs through one port, `IJobDispatcher`, that a deployment replaces by registering its own; each job is
-a registered kind, dispatched alone or in the unit of work of the change it follows; the default adapter runs jobs in
-process, concurrently up to a limit, and its options bind from `OpenId:InProcessJobDispatcher`.**
+a registered kind, dispatched alone or in the unit of work of the change it follows; the in-process adapter, for a
+composition without a store, runs jobs in process, concurrently up to a limit, and its options bind from
+`OpenId:InProcessJobDispatcher`.**
 
 ### The dispatch subsystem
 
@@ -107,7 +107,9 @@ without rebuilding a request context on a worker. A durable adapter that persist
 ### The in-process default
 
 `AddDispatchServices().AddInProcessJobDispatcher()` registers `DefaultInProcessJobDispatcher`, `JobDispatchWorker` and
-`InProcessJobQueue`, and `AddIdentityServer()` calls it.
+`InProcessJobQueue` for a composition without a store, such as a test host over an in-memory database.
+`AddIdentityServer()` composes the outbox dispatcher of ADR-1558 instead, and the deployment posture refuses the
+in-process adapter.
 
 1. **Consumers share one bounded channel.** `JobDispatchWorker` starts `MaxConcurrentJobs` consumer loops over the one
    bounded channel of `InProcessJobQueue`, which has several readers (`SingleReader = false`). Each consumer runs one
@@ -160,12 +162,11 @@ without rebuilding a request context on a worker. A durable adapter that persist
 
 ### What stays outside the port
 
-The durable adapter is the database outbox of
-[ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md),
-tracked in issue [#25](https://github.com/NCodeGroup/Identity/issues/25): it writes the job's row in the change's unit
-of work and drains it after commit, at least once, for compliance-grade audit and guaranteed push. The port's enlisting
-overload, the kinds, `IDispatchJobStore` and `IDispatchPayloadProtector` are its seams. The management audit records
-publish inline on their own bounded token
+The server's adapter is the database outbox of
+[ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md):
+it writes the job's row in the change's unit of work and drains it after commit, at least once, for compliance-grade
+audit and guaranteed push. The port's enlisting overload, the kinds, `IDispatchJobStore` and `IDispatchPayloadProtector`
+are its seams. The management audit records publish inline on their own bounded token
 ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), and the event seam stays best
 effort
 ([ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md)).
@@ -198,10 +199,9 @@ effort
 
 - CIBA ping and push and back-channel logout are retried with back-off and are pluggable: a deployment that needs
   at-least-once across crashes registers a durable `IJobDispatcher` and changes nothing else.
-- The in-process default survives transient handler failures but not a process crash, because an in-memory queue is lost
-  on exit, and it does not coordinate nodes. This is the conflict with project-template ADR-0141 that issue
-  [#25](https://github.com/NCodeGroup/Identity/issues/25) closes with the durable adapter, whose stored job carries no
-  token it could read again.
+- The in-process adapter survives transient handler failures but not a process crash, because an in-memory queue is lost
+  on exit, and it does not coordinate nodes, so the deployment posture refuses it and a server composes the outbox
+  dispatcher, whose stored job carries no token it could read again.
 - A slow endpoint delays only its own deliveries while fewer than `MaxConcurrentJobs` jobs wait on slow endpoints at
   once. When every consumer waits, the queue fills, and a job dispatched to a full queue is dropped and logged rather
   than blocking its producer; guaranteed delivery is the job of a durable adapter.

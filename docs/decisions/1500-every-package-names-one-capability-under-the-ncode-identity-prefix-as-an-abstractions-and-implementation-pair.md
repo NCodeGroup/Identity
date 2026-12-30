@@ -60,8 +60,8 @@ any package may reference.**
    shapes of a seam are
    [ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)'s. A
    composition root hands the opt-in implementations it does not reference what only it knows through options in their
-   `.Abstractions` packages: the server names its cloud regions in `KeyResidencyOptions`, which the AWS and Google Cloud
-   key management service adapters apply.
+   `.Abstractions` packages: the server names its cloud regions in `KeyResidencyOptions`, which the root key adapter and
+   the registration of the remote key providers apply.
 4. **The layered references.** An Entity Framework slice references the Entity Framework framework it plugs into
    ([ADR-1052](1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)). A mail
    transport that submits MIME references `NCode.Identity.Mail.Mime`, registers through its `AddMimeMailTransport` and

@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -28,10 +27,6 @@ internal sealed class JobDispatchWorker(
     private IServiceScopeFactory ServiceScopeFactory { get; } = serviceScopeFactory;
     private IOptions<InProcessJobDispatcherOptions> OptionsAccessor { get; } = optionsAccessor;
     private ILogger<JobDispatchWorker> Logger { get; } = logger;
-
-    // Cached per kind's job type: the closed IDispatchJobHandler<> service type to resolve and the delegate that
-    // invokes it. Handler instances are resolved per attempt from a fresh scope so scoped dependencies bind correctly.
-    private static ConcurrentDictionary<Type, JobHandlerBinding> BindingCache { get; } = new();
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -82,26 +77,14 @@ internal sealed class JobDispatchWorker(
         }
     }
 
-    // Runs every registered handler of the job, on a token its kind's timeout cancels, and returns the first failure,
-    // or null when none failed.
+    // Runs every registered handler of the job in a fresh scope and returns the first failure, or null when none
+    // failed.
     private async ValueTask<Exception?> InvokeHandlersAsync(
         DispatchWorkItem item,
         CancellationToken stoppingToken
     )
     {
-        var binding = GetBinding(item.Kind.JobType);
-
         await using var scope = ServiceScopeFactory.CreateAsyncScope();
-        var handlers = scope
-            .ServiceProvider.GetServices(binding.ServiceType)
-            .OfType<object>()
-            .ToList();
-
-        if (handlers.Count == 0)
-        {
-            Logger.NoJobHandlerRegistered(binding.ServiceType.Name, item.Kind.Name);
-            return null;
-        }
 
         var context = new DispatchContext
         {
@@ -110,26 +93,14 @@ internal sealed class JobDispatchWorker(
             MaxAttempts = item.Options.MaxAttempts,
         };
 
-        using var attemptSource = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        attemptSource.CancelAfter(item.Kind.Options.Timeout);
-        var attemptToken = attemptSource.Token;
-
-        Exception? failure = null;
-        foreach (var handler in handlers)
-        {
-            try
-            {
-                await binding.Invoker(handler, item.Job, context, attemptToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                // A handler's own timeout fails the attempt like any other failure; only the host stopping ends the
-                // job.
-                failure ??= exception;
-            }
-        }
-
-        return failure;
+        return await DispatchJobHandlers.RunAsync(
+            scope.ServiceProvider,
+            item.Kind,
+            item.Job,
+            context,
+            Logger,
+            stoppingToken
+        );
     }
 
     // Schedules a retry with exponential back-off, or abandons the job once its attempts are exhausted.
@@ -154,44 +125,8 @@ internal sealed class JobDispatchWorker(
 
         Logger.JobHandlerFailed(kindName, item.Attempt, item.Options.MaxAttempts, exception);
 
-        var backoff = ComputeBackoff(item.Options, item.Attempt);
+        var backoff = DispatchBackoff.ComputeCeiling(item.Options, item.Attempt);
         var next = item with { Attempt = item.Attempt + 1 };
         _ = Queue.EnqueueAfterAsync(next, backoff, stoppingToken).AsTask();
     }
-
-    private static TimeSpan ComputeBackoff(DispatchOptions options, int attempt)
-    {
-        var factor = Math.Pow(options.BackoffFactor, attempt - 1);
-        var ticks = options.InitialBackoff.Ticks * factor;
-        if (ticks >= options.MaxBackoff.Ticks)
-            return options.MaxBackoff;
-
-        return TimeSpan.FromTicks((long)ticks);
-    }
-
-    private static JobHandlerBinding GetBinding(Type jobType) =>
-        BindingCache.GetOrAdd(
-            jobType,
-            static type =>
-            {
-                var serviceType = typeof(IDispatchJobHandler<>).MakeGenericType(type);
-                var method =
-                    serviceType.GetMethod(nameof(IDispatchJobHandler<IDispatchJob>.HandleAsync))
-                    ?? throw new InvalidOperationException(
-                        $"The handler type '{serviceType}' does not declare a HandleAsync method."
-                    );
-
-                JobHandlerInvoker invoker = (handler, job, context, cancellationToken) =>
-                    (ValueTask)(
-                        method.Invoke(handler, [job, context, cancellationToken])
-                        ?? throw new InvalidOperationException(
-                            "The dispatch handler returned a null result."
-                        )
-                    );
-
-                return new JobHandlerBinding(serviceType, invoker);
-            }
-        );
-
-    private sealed record JobHandlerBinding(Type ServiceType, JobHandlerInvoker Invoker);
 }

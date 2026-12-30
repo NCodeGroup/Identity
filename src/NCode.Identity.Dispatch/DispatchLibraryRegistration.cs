@@ -6,6 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Dispatch.InProcess;
 using NCode.Identity.Dispatch.Options;
+using NCode.Identity.Dispatch.Outbox;
+using NCode.Identity.Json;
+using NCode.Identity.Persistence;
 using NCode.Registration;
 
 namespace NCode.Identity.Dispatch;
@@ -54,6 +57,47 @@ public static class DispatchLibraryRegistration
             serviceCollection.TryAddSingleton<InProcessJobQueue>();
             serviceCollection.TryAddSingleton<IJobDispatcher, DefaultInProcessJobDispatcher>();
             serviceCollection.AddHostedService<JobDispatchWorker>();
+
+            return builder;
+        }
+
+        /// <summary>
+        /// Registers the outbox <see cref="IJobDispatcher"/> adapter, which writes each job as a protected row in the
+        /// unit of work of its change, and the hosted drainer that claims due rows, runs them with full-jitter back-off
+        /// and parks a job after its last attempt. The registration is a default (<c>TryAdd</c>), so a deployment that
+        /// registered its own <see cref="IJobDispatcher"/> first keeps that adapter. A host also registers the
+        /// <see cref="IDispatchJobStore"/>, the <see cref="IDispatchPayloadProtector"/> and the
+        /// <see cref="IDispatchJobOwnerContext"/> the outbox needs.
+        /// </summary>
+        /// <param name="configureOptions">
+        /// An optional callback to configure the drain's <see cref="DispatchDrainOptions"/> (whether it runs, its poll
+        /// interval, how long a claim lasts and how many jobs run at once).
+        /// </param>
+        /// <returns>The same <see cref="IServiceBuilder{T}"/> so that calls can be chained.</returns>
+        [PublicAPI]
+        public IServiceBuilder<DispatchLibrary> AddOutboxJobDispatcher(
+            Action<DispatchDrainOptions>? configureOptions = null
+        )
+        {
+            var serviceCollection = builder.ServiceCollection;
+
+            var optionsBuilder = serviceCollection
+                .AddOptions<DispatchDrainOptions>()
+                .ValidateOnStart();
+            if (configureOptions is not null)
+                optionsBuilder.Configure(configureOptions);
+
+            serviceCollection.AddOptionsValidator<
+                DispatchDrainOptions,
+                DispatchDrainOptionsValidator
+            >();
+
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.AddSurrogateKeyGenerator();
+            serviceCollection.AddPersistedPayloadSerializer();
+            serviceCollection.TryAddSingleton<IJobDispatcher, OutboxJobDispatcher>();
+            serviceCollection.TryAddSingleton<IDispatchJobRunner, DefaultDispatchJobRunner>();
+            serviceCollection.AddHostedService<OutboxJobDrainer>();
 
             return builder;
         }

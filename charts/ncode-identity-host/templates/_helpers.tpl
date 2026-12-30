@@ -1139,7 +1139,7 @@ same configuration the pods it rewraps keys for read.
   value: {{ printf "%s/previous-%d/key" $secretProtectionRoot $index }}
 {{- end }}
 {{- if eq .Values.secretProtection.rootKeyProvider "aws-kms" }}
-- name: SecretProtection__RootKeyProviders__AwsKms__KeyArn
+- name: SecretProtection__RootKeyId
   value: {{ .Values.secretProtection.awsKms.keyArn | quote }}
 # The SDK reads the region from the environment; the key's ARN names it.
 - name: AWS_REGION
@@ -1147,12 +1147,12 @@ same configuration the pods it rewraps keys for read.
 {{- end }}
 {{- include "identity-host.kmsCredentials.awsEnv" $credentials }}
 {{- if eq .Values.secretProtection.rootKeyProvider "azure-key-vault" }}
-- name: SecretProtection__RootKeyProviders__AzureKeyVault__KeyId
+- name: SecretProtection__RootKeyId
   value: {{ .Values.secretProtection.azureKeyVault.keyId | quote }}
 {{- end }}
 {{- include "identity-host.kmsCredentials.azureEnv" $credentials }}
 {{- if eq .Values.secretProtection.rootKeyProvider "google-cloud-kms" }}
-- name: SecretProtection__RootKeyProviders__GoogleCloudKms__KeyName
+- name: SecretProtection__RootKeyId
   value: {{ .Values.secretProtection.googleCloudKms.keyName | quote }}
 {{- end }}
 {{- include "identity-host.kmsCredentials.googleEnv" $credentials }}

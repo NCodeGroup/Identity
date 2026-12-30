@@ -18,7 +18,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// <c>LocalDevelopment:Enabled</c> off, so every deployment guardrail applies, and a configuration that satisfies the
 /// deployment gate with the values a deployment supplies, including the configuration that names the cell, as a
 /// deployment does. The gate runs unchanged; the one service it registers that needs Kestrel, the transport check, is
-/// removed because <see cref="TestServer"/> is not Kestrel.
+/// removed because <see cref="TestServer"/> is not Kestrel. The host keeps the outbox dispatcher a deployment composes;
+/// the in-memory database stores its jobs, and with <c>Dispatch:Drain:Enabled</c> off no drainer runs them.
 /// </summary>
 /// <param name="configuration">
 /// The configuration keys (colon-delimited paths) and values to overlay on the strict posture, so a test supplies the
@@ -36,6 +37,10 @@ public sealed class StrictPostureHostApplicationFactory(
 
     private IReadOnlyDictionary<string, string?> Overlay { get; } =
         configuration ?? new Dictionary<string, string?>();
+
+    /// <inheritdoc />
+    // A deployment composes the outbox dispatcher, which the deployment posture requires (ADR-1558).
+    protected override bool DispatchesInProcess => false;
 
     /// <summary>
     /// Removes the transport check from <paramref name="serviceCollection"/>, because <see cref="TestServer"/> binds no

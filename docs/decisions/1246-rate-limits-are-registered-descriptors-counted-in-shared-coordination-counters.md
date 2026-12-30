@@ -274,9 +274,13 @@ bounded cost.**
     tenant limits the same way: a key that names no registered `int` setting, a sliding window with an overage, an
     overage meter without an overage setting, or a usage meter longer than `OpenIdMaxLengths.UsageMeter`. Descriptors
     order by `Order`, then by ordinal `Name`.
-18. **NCode.Coordination measures the store.** It records the batch as the operation `counter.increment-batch`.
-    Judgements count in `ncode.identity.rate_limiting.requests` by partition and result (`admitted`, `rejected`,
-    `overage`, `store_unavailable`).
+18. **NCode.Coordination measures the store, and the limiter counts every judgement.** NCode.Coordination records the
+    batch as the operation `counter.increment-batch`. The request rate limiter counts each judged limit of every scope
+    in `ncode.identity.rate_limiting.requests`, on `NCode.Identity.RateLimiting`'s meter
+    (`RateLimitingMetrics.MeterName`), by partition and result (`admitted`, `rejected`, `overage`, `store_unavailable`),
+    with the bounded attributes the scope adds through `RateLimitScope.GetMeasurementTags()`: the tenant's environment
+    type in the tenant scope, none in the host scope. A judgement of a descriptor the scope sets no limit for is not
+    counted.
 
 ## Options considered
 

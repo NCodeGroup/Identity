@@ -6,7 +6,8 @@ packages register for a surface and a stage in batches of atomic increments to t
 gives, so a limit holds across every replica that shares the coordination store. A sliding window estimates the last
 window's count from two fixed windows, and a fixed window counts exactly and may admit a bounded overage. When the
 counter store does not answer within 100 ms the limiter admits the request uncounted and stops calling the store for 10
-seconds.
+seconds. Each judgement is counted in `ncode.identity.rate_limiting.requests`, on the meter
+`RateLimitingMetrics.MeterName`, by its rate limit and result.
 
 The rate-limit gate judges the `request` stage of an endpoint's surface before the endpoint binds its parameters, for a
 minimal API, a route YARP forwards or a Blazor component alike, and answers a refused request `429 Too Many Requests`

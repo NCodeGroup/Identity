@@ -4,9 +4,12 @@
   [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)
   records the topology, and each section names the record that decides it; [§13](#13-open-decisions) lists the decisions
   still open.
+- **Updated:** 2026-12-29.
 - **Prices captured:** 2026-10-18, list **monthly USD, excluding tax**, from each vendor's live pricing page or public
   read-only API (Akamai `api.linode.com/v4/*`); Akamai's US regions, their capabilities and regional prices re-checked
-  2026-11-14. Prices drift — re-verify in the vendor console before purchase. Anything not verified live is marked
+  2026-11-14; Akamai's node, load balancer, control plane and PostgreSQL prices, AWS's entry-size prices
+  ([§11](#what-it-costs)) and the [other vendors compared](#other-vendors-compared-with-latency-set-aside) on
+  2026-12-29. Prices drift — re-verify in the vendor console before purchase. Anything not verified live is marked
   _(verify)_.
 
 The hosted platform is built to its operating principles — cattle not pets, immutable artifacts, everything as code,
@@ -61,8 +64,8 @@ Production serves customers, not the operator, so its region is chosen on four t
    coasts.
 4. **Its relation to the platform's other pieces.** Backups and OpenTofu state stay in AWS `us-west-2`, a different
    geography from either eastern region. Remote signing ([§7](#7-root-key-and-remote-keys-kms)) is on the request path,
-   so its keys belong in the region nearest the cluster. And the growth path is AWS ([§11](#11-growth-path-aws)), whose
-   largest region is `us-east-1`, so an eastern Akamai region keeps latency the same when cells later move there.
+   so its keys belong in a region near the cluster. And the growth path is AWS's `us-east-2` in Ohio
+   ([§11](#which-aws-region)), so an eastern Akamai region changes latency little when cells later move there.
 
 Chicago (`us-ord`) is the equal-cost, equal-capability alternative. Dallas is nearer Denver, but it is one of Akamai's
 older regions, without VPCs, Premium plans, Premium NodeBalancers or LKE Enterprise. Only the lab sits near Denver,
@@ -574,8 +577,9 @@ The prices of the vendors the platform runs on
 ([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)),
 verified 2026-10-18 unless a row says otherwise. AWS's are in [§11](#11-growth-path-aws), Azure's in
 [§8](#8-devtest-and-conformance-on-azure-visual-studio-credit) and the key management services' in
-[§7](#7-root-key-and-remote-keys-kms). [Better Stack](#better-stack-evaluated-and-not-chosen) closes the section: a
-vendor priced against production and not chosen.
+[§7](#7-root-key-and-remote-keys-kms). Two comparisons close the section:
+[Better Stack](#better-stack-evaluated-and-not-chosen), a vendor priced against production and not chosen, and the
+[other vendors](#other-vendors-compared-with-latency-set-aside), judged on reliability and cost rather than latency.
 
 ### Kubernetes compute, load balancer, bandwidth
 
@@ -599,7 +603,7 @@ Notes:
 | Option                          | Smallest single node                              | Smallest HA                                  | Region / latency fit                                   | Notes                                                       |
 | ------------------------------- | ------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
 | **In-cluster (CloudNativePG)**  | $0 + node RAM/disk                                | $0 (2 instances)                             | Same cluster — best                                    | You own backups (object storage), upgrades, failover |
-| **Akamai managed**              | 1 GB **$16**                                      | **3 × 1 GB $37**                             | Same DC as LKE _(verify region list)_                  | Cheapest managed HA found; powered by Aiven; daily backups kept 14 days with point-in-time recovery, restored into a new cluster (backups can't be downloaded) |
+| **Akamai managed**              | 1 GB **$16**                                      | **3 × 1 GB $37**                             | Same DC as LKE _(verify region list)_                  | Cheapest managed HA found; 3 × 2 GB is **$74** and 3 × 4 GB **$147**; powered by Aiven; daily backups kept 14 days with point-in-time recovery, restored into a new cluster (backups can't be downloaded) |
 
 **The database stays in the cluster's datacenter:** an identity server issues several queries per request, so a
 cross-metro database (10–30 ms RTT) adds tens to hundreds of milliseconds per token request. Keep Postgres **in the same
@@ -674,6 +678,196 @@ Production priced on it:
   ([The production region](#the-production-region)).
 - **Its "10x cheaper than AWS" claim** rests on one example, a 32 vCPU dedicated server sending 200 TB a month, far from
   this platform's profile.
+
+### Other vendors compared, with latency set aside
+
+[Production's region](#the-production-region) is chosen for nearness to customers. This comparison sets nearness aside
+and asks which vendor runs a cell most reliably for its price, wherever its datacenters are. Prices and terms were read
+2026-12-29. A long-lived cell runs on one-year commitments wherever its vendor sells them, so vendors are compared on
+that price.
+
+**The rule for PostgreSQL:** the vendor operates it. The platform runs its own only where that is significantly cheaper,
+because the database is the system of record and its failover, upgrades, backups and restores would become the
+platform's to run.
+
+**The recommendation:**
+
+| Need | Vendor | Why |
+|---|---|---|
+| The free developer plan, one datacenter | **Akamai**, as [decided](#1-topology) | $95 with a managed HA database in the US; nothing compared here is clearly cheaper |
+| A cell that must survive the loss of a datacenter | **AWS**, as [decided](#11-growth-path-aws) | Three zones and a managed database for ~$195–225 committed for a year, from a vendor the platform already depends on |
+| The runner-up to AWS | **Google Cloud** | Three zones and a managed database for ~$160–180 committed for a year, about $40 less; it adds a vendor to every cell instead of replacing one |
+| The cheapest three zones, if the platform ran PostgreSQL | **OCI** | ~$55–130 on Arm, about half of AWS or less; not recommended ([below](#where-running-postgresql-would-pay)) |
+
+Hetzner is not recommended: it has neither managed Kubernetes nor managed PostgreSQL, and its low prices have mostly
+gone ([below](#hetzner)).
+
+#### What decides reliability
+
+- **Zones matter most.** Production's largest single point of failure is its one datacenter
+  ([§4](#4-what-ha-means-and-what-it-costs)), and most of the cheaper vendors share it. In May 2026 one overheated
+  datacenter in `us-east-1`
+  [impaired an availability zone for 28 hours](https://builder.aws.com/content/3DTtGltSalD4IteiZ7bEKQ8Tj4E/the-28-hour-meltdown-what-happened-when-aws-us-east-1-overheated):
+  the failure that several zones absorb and a single-datacenter cell does not.
+- **Zones don't cover a regional or provider-wide failure.** `us-east-1` had one on
+  [2025-10-20](https://aws.amazon.com/message/101925/), which also broke some network load balancers, and Google Cloud
+  had one across its regions on [2025-06-12](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW). Only a
+  second region or vendor covers those, and the off-vendor backup ([§10](#10-pre-launch-considerations)) bounds the
+  loss.
+- **An SLA is a refund, not a measurement.** It mostly pays credit against the failed resource's own price, so it ranks
+  below zones and a managed database here.
+- **The database stays beside the cluster whatever the latency to customers,** because a request makes several queries
+  ([PostgreSQL](#postgresql)). Setting latency aside frees the choice of region, not the distance between the two.
+
+#### Vendors that run PostgreSQL for the platform
+
+Each total is an estimate for one entry-size cell: three nodes of 4 GB or four of 2 GB, a load balancer, a control plane
+with an SLA where one is sold, and the smallest managed PostgreSQL with a standby. The databases differ in size, which
+the table names.
+
+| Vendor | Survives the loss of a datacenter | Database in the price | On demand | One-year commitment | What holds it back |
+|---|---|---|---|---|---|
+| **Akamai LKE**, with the HA control plane | No | 3 × 1 GB | **$155** | None published | One datacenter |
+| **DigitalOcean DOKS** | No | 2 × 2 GB | ~$160 | None published | One datacenter; no cheaper than Akamai |
+| **Google GKE Autopilot**, `us-central1` | **Yes, 3 zones** | 1 dedicated vCPU / 3.75 GB, standby in a second zone | ~$205–225 | **~$160–180** | A second cluster costs $73 more; a vendor the platform doesn't use yet |
+| **AWS EKS**, `us-east-2` | **Yes, 3 zones** | 2 burstable vCPUs / 2 GB, standby in a second zone | ~$225–250 | **~$195–225** | The price |
+| **UpCloud** | No | 2 × the smallest Standard plan | ~€235 | None found | One datacenter per cluster |
+| **Scaleway Kapsule** | Partly: nodes and etcd span zones; the database standby's zone is not stated _(verify)_ | 2 × 2 vCPU / 8 GB | ~€270, or ~€350 with a control plane SLA | ~€20–30 less _(verify)_ | That SLA is only 99.5% |
+| **Exoscale SKS** | No, one zone per cluster | 2 × 4 GB | over €235 before nodes | By volume | The database alone is €193 |
+| **Azure AKS** | **Yes, 3 zones** | 2 × 2 vCPU / 8 GB | ~$430 | ~$300 | Its cheap burstable database has no zone-redundant standby |
+| **OCI OKE** | **Yes, 3 domains** | 2 × 1 OCPU / 16 GB | ~$350–400 | None at this size _(verify)_ | The smallest managed HA database is ~$235 |
+| **Ubicloud**, on Hetzner's servers | Not stated _(verify)_ | 2 × 2 vCPU / 8 GB | ~$370 | None found | A young reseller; no SLA found _(verify)_ |
+| **OVHcloud**, Paris or Milan | **Yes, 3 zones** | 2 × 8 GB | ~$520–650 | No change | The database is $384; its standby replicates asynchronously |
+How the closest totals add up:
+
+- **Google:** the cluster fee is $73, which GKE's monthly
+  [$74.40 credit](https://cloud.google.com/kubernetes-engine/pricing) covers for one Autopilot cluster per billing
+  account. Pods requesting about 1.7–2.4 vCPU and 4–4.7 GiB cost ~$70–95, a load balancer ~$18, node addresses ~$10
+  _(verify)_ and Cloud SQL ~$105. The shared-core Cloud SQL plan brings the total to ~$155–180, but
+  [no SLA covers it](https://cloud.google.com/sql/pricing).
+- **AWS:** [§11](#what-it-costs). Fargate without Kubernetes costs ~$160–200, outside the published chart.
+- **DigitalOcean:** nodes $48, the HA control plane $40, a load balancer $12–15 and
+  [PostgreSQL with a standby $60](https://docs.digitalocean.com/products/databases/postgresql/details/pricing/). Akamai
+  with the same 2 GB database is $192.
+- **Scaleway:** three nodes ~€128, a load balancer ~€17 and the database ~€123. Its development-class database with a
+  standby is only ~€21 but has no SLA; with small nodes and the free control plane, such a cell could cost about what
+  the developer plan does on Akamai, in Europe _(verify)_.
+- **OCI:** a managed database node has at least
+  [1 OCPU and 16 GB](https://docs.oracle.com/en-us/iaas/Content/postgresql/supported-shapes.htm), about $117 a month,
+  and surviving a domain takes two.
+- **OVHcloud:** its three-zone regions sell only the Discovery, Production and Advanced
+  [database plans](https://docs.ovhcloud.com/de/guides/public-cloud/databases/public-cloud-databases-regions-comparison),
+  and Production is the smallest with a standby. In May 2026 clusters could not be
+  [created or deleted for 23 hours](https://isdown.app/status/ovhcloud/incidents/596104-ap-south-mum-eu-south-mil-eu-west-par-rbx-containers-orchestration-managed-kubernetes-service-incident-notification)
+  in four of its regions, both three-zone ones among them.
+
+**AWS over Google.** On price alone, Google wins: about $40 a month less for one cell committed for a year, about $500 a
+year, with a larger database. AWS is still recommended, for three reasons:
+
+- **Fewer things to depend on.** A cell's root key, cluster secrets, mail and backups are in AWS wherever it runs. On
+  Google, an outage of either vendor can affect it.
+- **Failures have stayed in one region.** Google's outage of 2025-06-12 reached its regions worldwide, so a second
+  region would not have helped. AWS's post-event summaries name none in `us-east-2` ([§11](#which-aws-region)).
+- **One platform to build and secure.** AWS adds no subprocessor and no second set of credentials, and the growth path's
+  stack is built once.
+
+If $40 a month for each cell matters more than those, Google is a sound choice. The Google Cloud KMS key wrapper
+([ADR-1260](decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md))
+already covers its root key.
+
+#### Commitment discounts by vendor
+
+| Vendor | One year | Three years | What it covers |
+|---|---|---|---|
+| **AWS** | 28% | 50–53% | Nodes through a Compute Savings Plan, the database through a Reserved Instance ([§11](#savings-plans-and-reservations)) |
+| **Google Cloud** | [28% on Autopilot pods](https://docs.cloud.google.com/kubernetes-engine/cud), [25% on Cloud SQL](https://docs.cloud.google.com/sql/cud) | 46% and 52% | Not storage, the cluster fee, load balancers or shared-core databases; can't be cancelled |
+| **Azure** | ~40% on nodes and the database through reservations; 33% and 20% through a savings plan | ~60% through reservations | Not the control plane or the load balancer |
+| **OVHcloud** | [15%](https://www.ovhcloud.com/en/public-cloud/savings-plan/) | 30% | Only B3, C3 and R3 nodes: neither the smaller nodes priced here nor any database |
+| **Scaleway** | ~15–25% _(verify)_ | More | [Compute only](https://www.scaleway.com/en/docs/billing/additional-content/understanding-savings-plans/), not the database |
+| **Exoscale** | A [volume discount](https://www.exoscale.com/pricing/volume-discount/) for a minimum monthly spend | — | Whether a cell this small reaches the threshold _(verify)_ |
+| **OCI** | By contract, for spend far above one cell _(verify)_ | By contract | — |
+| **Akamai, DigitalOcean, UpCloud, Hetzner, Ubicloud** | None published for these products _(verify)_ | — | — |
+
+- **Commitments favor the large clouds.** They narrow the gap to the single-datacenter vendors, which publish none: a
+  committed three-zone cell costs about $5–25 a month more than Akamai's $155 on Google, and about $40–70 more on AWS.
+- **Three-year terms** bring one cell to about $120–135 on Google and $175–200 on AWS. That is too long a commitment
+  before the platform has steady customers.
+- **The same rules apply everywhere:** commit to the steady floor only, for one year, after two months of usage
+  ([§11](#savings-plans-and-reservations)).
+#### Where running PostgreSQL would pay
+
+Running PostgreSQL in the cluster (CloudNativePG, two instances of 1 GiB) needs one or two more 2 GB nodes. The saving
+depends on the vendor:
+
+| Vendor | Managed HA database | Saved by running it in the cluster |
+|---|---|---|
+| Akamai | $37 | ~$13–25 |
+| AWS | ~$52 | ~$25–40 |
+| Google | ~$105 | ~$75 |
+| OCI | ~$235 | ~$220 |
+
+On Akamai and AWS the saving is too small to consider. The cheapest cells across zones are the ones whose PostgreSQL the
+platform would run:
+
+| Self-run PostgreSQL on | Survives the loss of a datacenter | Monthly |
+|---|---|---|
+| **OCI**, 3 × Arm (1 OCPU / 8 GB), OKE Basic, no control plane SLA | Yes | ~$55 |
+| **OCI**, the same with OKE Enhanced and its SLA | Yes | ~$130 |
+| **OCI**, 3 × x86 (1 OCPU / 8 GB), OKE Enhanced | Yes | ~$180 |
+| **OVHcloud** Paris or Milan, Standard plan | Yes | ~$160–275 |
+| **Hetzner**, three EU locations, self-run Kubernetes too | Only as well as the platform builds it | ~€67–115 |
+
+**Only OCI is significantly cheaper.** With a control plane SLA on Arm it saves about $95–120 a month against AWS on
+demand, about half; without the SLA, about $170–195. It is still not recommended for one or a few cells:
+
+- **The saving is small in absolute terms.** Against AWS with one-year commitments
+  ([§11](#savings-plans-and-reservations)) it falls to about $65–95 a month, and against Google with them to about
+  $30–50. That has to pay for tested failovers, minor and major upgrades, continuous WAL archiving, restore drills, disk
+  and connection monitoring, and someone to call when the system of record is down.
+- **Arm capacity can run out** ([Kubernetes compute](#kubernetes-compute-load-balancer-bandwidth)), and x86 narrows the
+  saving to about $15–45 against AWS with commitments.
+- **A mistake costs more than an outage.** A lost write or a failed restore loses tenants, keys and grants.
+
+**When to look again:** the saving repeats for every cell, so revisit it when it passes about $1,000 a month across all
+cells, at least ten to fifteen of them. The lab already runs this shape, OKE with CloudNativePG on Arm
+([Stages](#stages)), so its failover and restore record is the evidence to decide on.
+
+#### Hetzner
+
+Hetzner earned its reputation with prices it no longer offers, on a platform that leaves reliability to the customer:
+
+- **Price.** Its orderable shared plan with 2 vCPUs and 4 GB (CPX22) is
+  [€19.49](https://cloudtally.eu/hetzner-cloud-prices), near Akamai's $24, after the CPX and CCX lines
+  [more than doubled in June 2026](https://costfluent.com/blog/cloud-price-increase-2027). The €5.49–5.99 plans still
+  exist, with limited availability.
+- **Capacity.** From 2026-06-26 to 2026-11-27 it
+  [restricted new servers](https://status.hetzner.com/incident/0a75c7ae-3377-41dc-aabe-601063724d24) for new customers
+  and for existing ones picked at random. A cell that can't replace a failed node is one failure from an outage.
+- **SLA.** [99.9% for each server](https://docs.hetzner.com/general/company-and-policy/slas-cloud/), paid in credit;
+  load balancers are [reportedly excluded](https://cloudfleet.ai/learning/cloud-providers/is-hetzner-reliable/).
+- **Zones.** A location has no availability zones. Three EU locations can stand in for them, but volumes don't move
+  between locations, and the platform would build the replication itself.
+- **Managed services.** It has no Kubernetes or PostgreSQL of its own. Buying both from Ubicloud on its servers costs
+  more than AWS.
+
+It suits compute that can be lost and rebuilt, such as CI runners or load generators, not the system of record.
+
+#### Suggestions
+
+1. **Keep the vendors:** Akamai for the developer plan, AWS when a cell needs several zones, as in
+   [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)
+   and
+   [ADR-1530](decisions/1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md).
+2. **Use `us-east-2` for everything production runs or keeps on AWS,** except the backups and state in `us-west-2`: it
+   avoids the AWS region with the most incidents, at the same rates ([§11](#which-aws-region)).
+3. **Before paying Akamai $60 for the HA control plane, compare a three-zone cell once more.** Akamai then costs $155 in
+   one datacenter; a committed AWS cell costs about $40–70 more and survives losing one. Moving is easiest before paying
+   customers are on the cell.
+4. **Practice restores in the lab** whatever the vendor: a managed database still has to be restored by the platform.
+5. **Stay in the US unless a customer needs Europe.** The European vendors are no cheaper once they run PostgreSQL, and
+   moving would end the platform's US-only residency ([§10](#10-pre-launch-considerations)).
+6. **Compare prices again before buying.** Memory costs pushed prices up through 2026: Scaleway's rise on 2027-01-01,
+   and OVHcloud's and some of Azure's change on 2027-02-01.
 
 ## 6. Traefik, mTLS, and tenant PKI
 
@@ -787,7 +981,8 @@ Design considerations for remote keys:
 - **Latency:** every remote signature is a network round-trip plus service time on the token path. Put the vault in the
   Azure region nearest the cluster — East US or East US 2 (Virginia) for Washington, DC, North Central US (Illinois) for
   Chicago, South Central US (Texas) for Dallas, West US 3 (Arizona) for Phoenix — or, for a cluster in Washington, DC,
-  AWS KMS in `us-east-1` in the same metro; and serve JWKS from cached public keys.
+  AWS KMS in `us-east-2`, about 10–15 ms away _(measure)_, chosen for its [record of incidents](#which-aws-region); and
+  serve JWKS from cached public keys.
 - **Throttling:** ~400 EC signatures/s per Key Vault (software keys) is far above entry-level load, but the signer must
   handle `429` with back-off.
 - **Credentials:** workload identity federation, never a client secret: AWS and Azure need a publicly discoverable
@@ -997,7 +1192,7 @@ an SLA no higher than a single-datacenter platform supports (~99.9%), until cell
 ([§11](#11-growth-path-aws)); the [incident-response runbook](incident-response.md).
 
 **Outbound email:** verification, password reset and email MFA send through Amazon SES in the cell's AWS region
-(`us-east-1` for production) from `mail.ncodeid.net`, through the host's Amazon SES transport, as the cell's AWS role,
+(`us-east-2` for production) from `mail.ncodeid.net`, through the host's Amazon SES transport, as the cell's AWS role,
 with Easy DKIM, a custom MAIL FROM domain so SPF aligns as well, and DMARC at `p=reject`. SES charges $0.10 per 1,000
 emails _(verify)_ and adds no subprocessor, because AWS already is one
 ([ADR-1528](decisions/1528-the-hosted-platform-sends-its-mail-through-amazon-ses-in-each-cells-region-from-mail-ncodeid-net.md)).
@@ -1006,7 +1201,7 @@ emails _(verify)_ and adds no subprocessor, because AWS already is one
 
 Which cells move to AWS, when, and in which shape is decided in
 [ADR-1530](decisions/1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md):
-a cell on AWS runs the published chart on EKS in `us-east-1`, across three availability zones, with spot capacity above
+a cell on AWS runs the published chart on EKS in `us-east-2`, across three availability zones, with spot capacity above
 an on-demand floor. This section holds the analysis behind it. AWS is not the starting point, because it costs more at
 the entry size, but it is where the platform grows once revenue pays for it. The platform runs in AWS from the start:
 its OpenTofu state, its backups and the KMS root keys of production and the lab live in a dedicated AWS account
@@ -1032,27 +1227,61 @@ its OpenTofu state, its backups and the KMS root keys of production and the lab 
   can be placed in AWS regions worldwide.
 - **Enterprise procurement and connectivity.** An AWS Marketplace listing lets enterprises buy against their committed
   AWS spend, and PrivateLink gives a dedicated cell private connectivity to a customer's VPC.
-- **Nearness to customers' backends.** Most SaaS backends run in `us-east-1`.
+- **Nearness to customers' backends.** Most SaaS backends run in `us-east-1`, about 10–15 ms from `us-east-2`
+  _(measure)_.
+
+### Which AWS region
+
+**`us-east-2` (Ohio)**, for cells on AWS and for the AWS services production uses from Akamai: its KMS keys, secrets and
+mail. Reliability decides it rather than nearness
+([ADR-1530](decisions/1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md)
+decision 7).
+
+| | `us-east-2` (Ohio) | `us-east-1` (N. Virginia) | `us-west-2` (Oregon) |
+|---|---|---|---|
+| [Post-event summaries](https://aws.amazon.com/premiumsupport/technology/pes/) since 2011, of 18 worldwide | **0** | 11 | 0 |
+| [Public events, January–October 2026](https://www.pulsapi.com/blog/aws-outage-history-timeline) (third-party count) | At most 2 | 6 | 3 |
+| Entry-size rates | [Below](#what-it-costs) | The same | Not compared |
+| From Washington, DC _(measure)_ | ~10–15 ms | ~1–2 ms | ~60–70 ms |
+| Holds the platform's backups and state | No | No | **Yes** |
+
+- **AWS writes a post-event summary only for its broadest failures,** so the count shows where those happen, not that
+  Ohio never fails: one customer reported
+  [about an hour of connection errors](https://isdown.app/status/temporal/incidents/703734-elevated-error-rates-in-aws-in-us-east-2)
+  there on 2026-12-02. Three zones and the off-region backup are still needed.
+- **Oregon would put a cell beside its own backups,** and it had
+  [connectivity](https://tech-insider.org/aws-outage-us-west-2-2026/) and
+  [EC2 launch](https://securteksecurity.com/outages/aws-ec2-launch-failures-oregon-november-6-2026) failures in 2026.
+- **Some of AWS depends on `us-east-1` from every region.**
+  [IAM's and Route 53's control planes](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html)
+  run there. An outage can block new roles or load balancers, while running pods, existing roles and the database keep
+  working. So recovery uses roles that already exist, and pods call the regional STS endpoint.
+- **The added distance is small for an identity server.** A token request is one round trip and a sign-in a few. Remote
+  signing from Akamai, one KMS call per signature, is where it shows most ([§7](#7-root-key-and-remote-keys-kms)).
 
 ### What it costs
 
-An equivalent of production in `us-east-1`, on-demand list prices from third-party 2026 summaries _(verify every line on
-the AWS pricing pages)_:
+An equivalent of production in `us-east-2`, at the on-demand rates of AWS's public price list (read 2026-12-29, 730
+hours a month):
 
 | Item                                                        | Monthly          |
 | ----------------------------------------------------------- | ---------------- |
-| EKS control plane (standard support, $0.10/h; HA by design) | ~$73             |
-| 4 × t4g.small (2 vCPU / 2 GB, Graviton), with gp3 disks     | ~$55             |
-| RDS for PostgreSQL db.t4g.small, Multi-AZ, 20 GB gp3        | ~$45–55          |
-| Network Load Balancer ($0.0225/h plus capacity units)       | ~$20             |
-| Public IPv4 addresses ($0.005/h each)                       | ~$10             |
-| NAT gateway ($0.045/h plus $0.045/GB), or none with public nodes and VPC endpoints | $0–35 |
-| **Total**                                                   | **~$200–250**    |
+| EKS control plane (standard support, $0.10/h; HA by design) | $73              |
+| 4 × t4g.small ($0.0168/h; 2 vCPU / 2 GB, Graviton), each with a 20 GB gp3 disk ($0.08/GB) | ~$55 |
+| RDS for PostgreSQL db.t4g.small, Multi-AZ ($0.065/h), 20 GB gp3 ($0.23/GB) | ~$52 |
+| Network Load Balancer ($0.0225/h plus $0.006 per capacity unit-hour) | ~$17–21 |
+| The load balancer's public IPv4 addresses, one per zone ($0.005/h each) | ~$11 |
+| The nodes' way out: a public IPv4 address each (~$15), or one NAT gateway ($0.045/h plus traffic, ~$37 with its address) | ~$15–37 |
+| **Total**                                                   | **~$225–250**    |
+
+RDS's Multi-AZ SLA is [99.95%](https://aws.amazon.com/rds/sla/); it excludes the micro classes, so db.t4g.small is the
+floor. The EKS, t4g.small, RDS and NAT gateway rates were read for both `us-east-2` and `us-east-1` and are the same, as
+are the load balancer, disk and address rates.
 
 That is about 1.5× Akamai's $155 with its HA control plane, before traffic. Traffic widens it: internet egress is
 $0.09/GB past 100 GB a month, against Akamai's pooled terabytes, and traffic between zones costs $0.01/GB each way.
-One-year Savings Plans and RDS reservations take about 30% off compute and the database. The images are already built
-for arm64
+One-year commitments take 28% off the nodes and the database, about 11% off the total
+([below](#savings-plans-and-reservations)). The images are already built for arm64
 ([ADR-1248](decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)),
 so the cheaper Graviton instances need no work. Startup programs such as AWS Activate offer credits _(verify the current
 amounts)_.
@@ -1088,7 +1317,7 @@ once.
 
 **What it saves at the entry size is small.** Spot discounts only the worker nodes. EKS, RDS, the load balancer and the
 IP addresses are most of the bill, and the on-demand floor stays. Two on-demand plus two spot nodes instead of four
-on-demand saves about $15–30 a month, so EKS with spot comes to about **$185–235**. The saving grows with the cluster:
+on-demand saves about $15–22 a month, so EKS with spot comes to about **$205–235**. The saving grows with the cluster:
 once worker nodes are most of the bill, spot for the headroom above the floor cuts compute by roughly half.
 
 **Fargate Spot** is the same idea for ECS on Fargate (below), with less to run: an ECS capacity-provider strategy keeps
@@ -1097,36 +1326,59 @@ Fargate Spot is not offered on EKS.
 
 ### Savings Plans and reservations
 
-Savings Plans trade a commitment to a steady amount of spend, in dollars per hour, for a lower rate on the usage that
-commitment covers. Usage above it is billed on demand, and the commitment is billed whether or not it is used. Rates are
-AWS's _(verify the current percentages in the console's purchase recommendations)_:
+**A cell on AWS runs on commitments once its usage is steady.** A Savings Plan trades a commitment to a steady spend, in
+dollars per hour, for a lower rate on the usage it covers. Usage above it is billed on demand, and the commitment is
+billed whether or not it is used. Rates are from AWS's public price lists for `us-east-2`, read 2026-12-29:
 
-| Plan | Covers | Term and payment | Typical discount |
+| Commitment | Covers | On demand | 1 year, no upfront | 3 years |
+|---|---|---|---|---|
+| **Compute Savings Plan** | EC2 in any family, size and region; Fargate; Lambda | t4g.small $0.0168/h | $0.0121/h (**28% off**); Fargate on Graviton 21% off | $0.0084/h (50% off), no upfront |
+| EC2 Instance Savings Plan | One instance family in one region | t4g.small $0.0168/h | $0.0105/h (37% off) | $0.0073/h (57% off), no upfront |
+| **RDS Reserved Instance** | One database engine and instance family in one region | db.t4g.small Multi-AZ $0.065/h | $0.0465/h (**28% off**); $379 upfront is 33% off | $798 upfront (53% off) |
+| **Database Savings Plan** | RDS, Aurora, ElastiCache for Valkey, DynamoDB and others, in any region; **generation 7 instances and newer, and serverless** | db.m8g.large Multi-AZ $0.336/h | $0.2688/h (20% off); ElastiCache Serverless storage 30% off | Not sold |
+
+**The entry-size database needs a Reserved Instance.** Database Savings Plans cover
+[only generation 7 and newer](https://aws.amazon.com/savingsplans/faqs/), so they give db.t4g.small nothing. Even where
+both apply, the reservation is cheaper: 33% off db.m8g.large for one year against 20%. The Database Savings Plan buys
+flexibility, such as a move to Aurora or a change of family.
+
+What the commitments save on the EKS cell above, for one year with nothing upfront:
+
+| Item | On demand | Committed | Saved a month |
 |---|---|---|---|
-| **Compute Savings Plans** | EC2 in any family, size and region; Fargate; Lambda | 1 or 3 years; no, partial or all upfront | 1 year, no upfront: ~23–33% on Graviton EC2, ~17–20% on Fargate. 3 years: roughly double. |
-| EC2 Instance Savings Plans | One instance family in one region | 1 or 3 years | A few points more than Compute Savings Plans, for less flexibility |
-| **Database Savings Plans** ([announced 2025-12-02](https://aws.amazon.com/about-aws/whats-new/2025/12/database-savings-plans-savings/)) | RDS, Aurora (provisioned and Serverless v2), ElastiCache, DynamoDB and others, in any engine, family, size or region | 1 year, no upfront | Up to 35%; provisioned instances nearer 15–20%. Which instance generations qualify (db.t4g among them) _(verify)_. |
-| RDS Reserved Instances | One instance class and engine in one region | 1 or 3 years | ~30–40% for 1 year _(verify)_; can't overlap a Database Savings Plan on the same usage |
+| 4 × t4g.small, Compute Savings Plan of $0.0484/h | $49 | $35 | ~$14 |
+| RDS db.t4g.small Multi-AZ, Reserved Instance | $47 | $34 | ~$13 |
+| Everything else | ~$129–154 | The same | $0 |
+| **Total** | **~$225–250** | **~$195–225** | **~$27, about 11%** |
 
-**What no plan discounts:** the EKS control plane fee, spot capacity, load balancers, public IPv4 addresses, NAT
-gateways, data transfer and CloudWatch. At the entry size those are about half of the bill, so commitments cut the total
-by roughly 15–25%, not by the headline percentage.
+Three-year terms, with the database paid upfront, save about $50 a month, 20–22%.
+
+**What no commitment discounts:** the EKS control plane fee, spot capacity, load balancers, public IPv4 addresses, NAT
+gateways, disks and database storage, data transfer, KMS, S3, SES and CloudWatch. At the entry size those are about 60%
+of the bill, which is why a 28% rate cuts the total by about 11%. The share falls as nodes and databases grow, so
+commitments are worth more with every cell added.
 
 **How to commit safely:**
 
+- **Buy nothing while production runs on Akamai.** Its AWS bill is a few dollars of KMS, S3 and SES, which no plan
+  covers.
 - **Commit to the floor, put spot on the headroom.** The on-demand floor that carries the committed load (above) is
   exactly the steady usage a Savings Plan should cover; spot covers the headroom above it; anything beyond runs on
   demand. The two don't overlap, because spot never counts toward a Savings Plan.
 - **Size the commitment below the lowest month,** after one or two months of steady usage, never at peak. A commitment
-  outlives a shrinking platform or a move off AWS; it is a liability on the books for its whole term.
-- **Start with 1-year, no-upfront plans.** Three-year terms roughly double the discount but lock spend in before the
+  outlives a shrinking platform or a move off AWS; it is a liability on the books for its whole term. A Savings Plan of
+  $100 an hour or less can be returned within seven days, in the same calendar month.
+- **Start with one-year, no-upfront terms.** Three-year terms nearly double the discount but lock spend in before the
   shape of the business is known.
-- **Prefer the flexible plans.** A Compute Savings Plan keeps applying if cells move between EKS and ECS on Fargate or
-  between regions, and a Database Savings Plan if the database moves from RDS to Aurora or Valkey to ElastiCache
-  Serverless. Instance-locked plans and Reserved Instances pay a few points more for that lock-in.
-- **Akamai offers no commitment discounts** of this kind _(verify)_, so commitments narrow the gap to AWS without
-  closing it at the entry size.
-
+- **Take the flexible plan for compute.** A Compute Savings Plan keeps applying when nodes change family, when a cell
+  changes region, or if one moves to Fargate. The EC2 Instance plan saves about $5 a month more on this cell in return
+  for staying on t4g in one region.
+- **Reserve the database only once its size has settled,** because a move to a generation 7 or newer class leaves the
+  db.t4g reservation behind.
+- **Share them across cells.** Plans bought in one account of an AWS organization apply to the others by default, so one
+  commitment can cover the floor of every cell.
+- **Akamai publishes no commitment discount** _(verify)_, so commitments narrow its gap to AWS without closing it at the
+  entry size. [§5](#commitment-discounts-by-vendor) compares the other vendors'.
 ### Serverless and container services
 
 | Service | Fit | Why |
@@ -1143,18 +1395,18 @@ Application Load Balancer with ACM certificates, beside RDS Multi-AZ and ElastiC
 | Item | Monthly |
 |---|---|
 | ECS control plane | $0 |
-| 3 Fargate tasks on Graviton, 1 vCPU / 2 GB each (~$0.032 per vCPU-hour and ~$0.0036 per GB-hour _(verify)_), one of them on Fargate Spot | ~$65–85 |
-| RDS for PostgreSQL db.t4g.small, Multi-AZ | ~$45–55 |
+| 3 Fargate tasks on Graviton, 1 vCPU / 2 GB each ($0.03238 per vCPU-hour and $0.00356 per GB-hour), with or without one of them on Fargate Spot | ~$65–85 |
+| RDS for PostgreSQL db.t4g.small, Multi-AZ, 20 GB gp3 | ~$52 |
 | ElastiCache Serverless for Valkey | ~$6–10 |
 | Application Load Balancer | ~$20–25 |
 | Public IPv4 addresses for the load balancer and tasks (or a NAT gateway, ~$35) | ~$15–25 |
 | CloudWatch Logs, or shipping to Grafana Cloud | ~$0–5 |
-| **Total** | **~$150–200** |
+| **Total** | **~$160–200** |
 
-With a 1-year Compute Savings Plan on the two regular Fargate tasks and a Database Savings Plan or Reserved Instance on
-RDS and ElastiCache, the total is about **$130–175**.
+With a 1-year Compute Savings Plan on the two regular Fargate tasks and a Reserved Instance on RDS, the total is about
+**$135–175**.
 
-That is about the price of production with its HA control plane ($155), less with commitments, but across three
+That is close to the price of production with its HA control plane ($155), closer with commitments, but across three
 availability zones, which production's single datacenter lacks. ECS clusters cost nothing, so every cell, a dedicated
 one included, gets a cluster of its own, with no shared control plane between cells.
 
@@ -1182,17 +1434,17 @@ At the entry size; "committed" uses 1-year, no-upfront Savings Plans or reservat
 | Shape | On demand | Committed | Availability zones | Uses the published chart | Operations |
 |---|---|---|---|---|---|
 | Production on Akamai with its HA control plane (for comparison) | ~$155 | ~$155 | 1 | ✓ | Low |
-| EKS, on-demand EC2 | ~$200–250 | ~$180–225 | 3 | ✓ | Medium: nodes, add-ons, VPC |
-| EKS, on-demand floor plus spot (Karpenter) | ~$185–235 | ~$165–210 | 3 | ✓ | Medium, plus interruption handling |
-| **ECS on Fargate plus Fargate Spot, RDS Multi-AZ, ElastiCache Serverless** | **~$150–200** | **~$130–175** | **3** | ✗ (OpenTofu task definitions) | **Lowest: no nodes or control plane** |
+| EKS, on-demand EC2 | ~$225–250 | ~$195–225 | 3 | ✓ | Medium: nodes, add-ons, VPC |
+| EKS, on-demand floor plus spot (Karpenter) | ~$205–235 | ~$185–215 | 3 | ✓ | Medium, plus interruption handling |
+| **ECS on Fargate plus Fargate Spot, RDS Multi-AZ, ElastiCache Serverless** | **~$160–200** | **~$135–175** | **3** | ✗ (OpenTofu task definitions) | **Lowest: no nodes or control plane** |
 | Any of the above with Aurora Serverless v2 in place of RDS | +$40–90 | +$30–75 | 3 | — | — |
 | Lambda | — | — | — | ✗ | Not a fit |
 
 **Assessment.** Spot on its own doesn't make AWS a cheap start: at this size the fixed costs dominate, and spot is only
-safe as headroom above an on-demand floor. Savings Plans take another 15–25% off the total once usage is steady, but no
+safe as headroom above an on-demand floor. Commitments take about another 11% off the total once usage is steady, but no
 plan discounts the EKS fee, load balancers or traffic. ECS on Fargate, with Fargate Spot above a committed base, is the
-one AWS shape that matches or undercuts Akamai's price while adding three availability zones. It is the cheapest way to
-run a cell across three zones, traded against a second deployment shape outside the chart. Kubernetes on EKS — committed
+AWS shape that comes closest to Akamai's price while adding three availability zones. It is the cheapest way to run a
+cell across three zones, traded against a second deployment shape outside the chart. Kubernetes on EKS — committed
 floor, spot headroom — remains the shape that fits the published chart and the cell model for dedicated clusters as the
 platform grows, and at larger sizes, where worker nodes dominate the bill, commitments and spot together cut compute by
 roughly half or more.
@@ -1219,7 +1471,7 @@ A cell moves between vendors by moving its database, unlike a move between clust
 takes its tenants through the export and import of
 [ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)
 ([tenant-move.md](tenant-move.md)), or the database moves by PostgreSQL logical replication with a short cutover.
-Washington, DC and `us-east-1` share a metro, so customers see no change in latency.
+`us-east-2` is about 10–15 ms from Washington, DC _(measure)_, a small addition to a token request or a sign-in.
 
 ## 12. Shared and dedicated cells
 

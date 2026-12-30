@@ -28,8 +28,8 @@ A host whose configuration holds none of the sections registers no provider.
 
 - [NCode.Identity](https://github.com/NCodeGroup/Identity#readme), the family's overview: what it is, its packages and
   how they compose.
-- [ADR-1542](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1542-each-key-management-service-has-a-key-wrapper-package-in-ncode-identity-that-uses-its-ncode-secrets-providers-client-and-applies-key-residency-to-both.md):
-  each key management service has a key wrapper package in NCode.Identity that uses its NCode.Secrets provider's client
-  and applies key residency to both roles.
+- [ADR-1542](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md):
+  Every call to a key management service is NCode.Secrets', and NCode.Identity wraps root keys through one
+  vendor-neutral adapter
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

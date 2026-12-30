@@ -62,8 +62,8 @@ client reads and proves every configured key ring when the host starts.**
    The management importer and the protocol client's key rings use the prover, so the proof logic exists once.
 4. **Remote key providers register on the secrets library.** `Add<Vendor>RemoteKeyProvider` and
    `Add<Vendor>RemoteKeyProviderIfConfigured` extend `IServiceBuilder<SecretsLibrary>`, because the port and its
-   catalogs are secrets-library services and a BFF or a protocol client composes no persistence library. The key
-   wrappers stay on `IServiceBuilder<SecretPersistenceLibrary>`. The section is
+   catalogs are secrets-library services and a BFF or a protocol client composes no persistence library. Each service's
+   key wrapper registers there too, and only the identity server registers one. The section is
    `SecretProtection:RemoteKeyProviders:<Vendor>` in every host, so one provider has one section; no `Bff:` child
    section is used, because `Bff` binds strictly and the child would give one provider two names. The OP host registers
    a provider on `identityServer.SecretsLibraryBuilder`, and the management console's host on

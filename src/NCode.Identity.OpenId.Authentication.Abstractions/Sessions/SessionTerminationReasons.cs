@@ -7,8 +7,7 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 
 /// <summary>
 /// The well-known reasons an end-user session is terminated. Carried on <see cref="OnSessionTerminatedCommand"/> so the
-/// side-effect handlers (grant revocation, back-channel logout, auditing) and any consumer handlers can react to the
-/// cause.
+/// side-effect handlers (grant revocation, auditing) and any consumer handlers can react to the cause.
 /// </summary>
 /// <remarks>
 /// The reasons are an open vocabulary: a consumer or an extension that ends a session for its own cause, such as a risk

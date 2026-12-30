@@ -58,6 +58,10 @@ internal static class DefaultRegistration
                 MasterKeyChangeAnnouncer
             >();
             serviceCollection.TryAddEnumerableSingleton<
+                IMasterKeyRotationParticipant,
+                MasterKeyChangeAnnouncer
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
                 IChangeNotificationHandler,
                 MasterKeyChangeNotificationHandler
             >();

@@ -112,4 +112,22 @@ internal static class EventIds
     /// Identifies the error that an audit record that follows a committed change could not be published.
     /// </summary>
     public const int AuditRecordPublishFailed = Base + 83;
+
+    /// <summary>
+    /// Identifies the error that a client's back-channel logout job could not be created, so the session ends without
+    /// it.
+    /// </summary>
+    public const int BackChannelLogoutJobFailed = Base + 84;
+
+    /// <summary>
+    /// Identifies the information that a CIBA push delivery was skipped because its request no longer has tokens to
+    /// deliver.
+    /// </summary>
+    public const int CibaPushDeliverySkipped = Base + 85;
+
+    /// <summary>
+    /// Identifies the error that a CIBA push delivery could not return its approval to the approved state after the
+    /// tokens failed to mint.
+    /// </summary>
+    public const int CibaPushApprovalRestoreFailed = Base + 86;
 }

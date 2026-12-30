@@ -109,11 +109,12 @@ builds it with NCode.Jose's `LogoutTokenBuilder`, which writes `typ` `logout+jwt
 1.0 §2.4, `iss`, `aud`, `iat`, an `exp` two minutes later, `jti`, `events`, and `sid` and/or `sub`, and no `nonce`, so
 the token can't pass for an ID token; an encrypted token replicates `iss` in its JWE header. The `sub` is projected per
 client ([ADR-1093](1093-a-pairwise-subject-is-a-one-way-projection-of-the-principal-over-a-verified-sector.md)). The
-default notifier dispatches a `BackChannelLogoutDeliveryJob` through `IJobDispatcher`
+default notifier's `CreateJobAsync` builds a `BackChannelLogoutDeliveryJob`, which the unit of work that ends the
+session dispatches, so the notification commits with the end or not at all (ADR-1558), through `IJobDispatcher`
 ([ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md))
-that delivers the token to the client's `backchannel_logout_uri`, so a failed delivery is retried out of band.
+and the job delivers the token to the client's `backchannel_logout_uri`, so a failed delivery is retried out of band.
 
-The notifier follows the tenant's discovery. It sends nothing while `backchannel_logout_supported` is false and omits
+The notifier follows the tenant's discovery. It creates no job while `backchannel_logout_supported` is false and omits
 `sid` while `backchannel_logout_session_supported` is false. `LogoutChannelCoherenceRule`
 ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md))
 keeps a client's registration within what its tenant supports.

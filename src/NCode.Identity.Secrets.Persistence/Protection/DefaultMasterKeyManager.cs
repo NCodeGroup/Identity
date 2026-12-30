@@ -20,9 +20,10 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// depend on the provider writing the update before the insert under the unique index of the active keys. A failed
 /// insert re-activates the retired row, and a successor that another replica stored first is adopted. The successor of
 /// an owner that has a root key, its own or the nearest ancestor's, is wrapped under that key, with no recovery copy,
-/// and a rotation of an owner whose root key is unavailable fails before anything is written.
+/// and a rotation of an owner whose root key is unavailable fails before anything is written. Every participant adds
+/// the work that follows the rotation to the insert's unit of work, so it commits with the successor or not at all.
 /// </remarks>
-// See ADR-1407 and ADR-1414.
+// See ADR-1407, ADR-1414 and ADR-1558.
 internal sealed class DefaultMasterKeyManager(
     ISecretProtectorProvider protectorProvider,
     IStoreManagerFactory storeManagerFactory,
@@ -31,6 +32,7 @@ internal sealed class DefaultMasterKeyManager(
     INearestOwnerRootKeyResolver nearestRootKeyResolver,
     IEnumerable<IProtectedValueSource> sources,
     IEnumerable<IMasterKeyChangeObserver> observers,
+    IEnumerable<IMasterKeyRotationParticipant> participants,
     IOptions<SecretProtectionOptions> options,
     TimeProvider timeProvider,
     ILogger<DefaultMasterKeyManager> logger
@@ -56,6 +58,8 @@ internal sealed class DefaultMasterKeyManager(
     private IReadOnlyList<IProtectedValueSource> Sources { get; } = [.. sources];
 
     private IReadOnlyList<IMasterKeyChangeObserver> Observers { get; } = [.. observers];
+
+    private IReadOnlyList<IMasterKeyRotationParticipant> Participants { get; } = [.. participants];
 
     private IOptions<SecretProtectionOptions> Options { get; } = options;
 
@@ -136,6 +140,15 @@ internal sealed class DefaultMasterKeyManager(
             {
                 await using var insertManager = await StoreManagerFactory.CreateAsync(commit.Token);
                 await insertManager.GetStore<IMasterKeyStore>().AddAsync(successor, commit.Token);
+
+                // The work that follows the rotation, such as the rewrap of the retired key's values, commits with the
+                // successor or not at all. See ADR-1558.
+                var storedInfo = MasterKeyInfo.From(successor);
+                var retiredInfo = active is null ? null : MasterKeyInfo.From(active);
+                var stored = new MasterKeyRotation(owner, storedInfo, retiredInfo);
+                foreach (var participant in Participants)
+                    await participant.EnlistAsync(insertManager, stored, commit.Token);
+
                 await insertManager.SaveChangesAsync(commit.Token);
             }
             catch (Exception exception)

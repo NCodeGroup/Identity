@@ -1426,9 +1426,10 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **CIBA ping and push delivery and back-channel logout are delivered at least once through the dispatch port** (issue
   [#24](https://github.com/NCodeGroup/Identity/issues/24),
   [ADR-1242](docs/decisions/1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md)).
-  On approval `ICibaRequestService` dispatches a CIBA delivery job whose handler performs the HTTP `POST` to the client
-  and throws on failure so the dispatcher retries; the default `IBackChannelLogoutNotifier` builds the signed
-  `logout_token` and dispatches its delivery the same way. The concrete delivery jobs are internal. A ping or push
+  An approval's decision carries a CIBA delivery job, whose handler performs the HTTP `POST` to the client and throws on
+  failure so the dispatcher retries, and the default `IBackChannelLogoutNotifier` builds the signed `logout_token` and
+  the job that delivers it; each job is dispatched in the unit of work of the change it follows
+  ([#1319](https://github.com/NCodeGroup/Identity/issues/1319)). The concrete delivery jobs are internal. A ping or push
   client is also told when its request is denied: a denial, also of an approval whose subject is refused, sends the ping
   notification, after which the token endpoint answers `access_denied`, or the push error payload with
   `error=access_denied`, and only the call that decided the request notifies the client

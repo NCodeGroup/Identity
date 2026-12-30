@@ -108,8 +108,9 @@ interval, and the grant prune keeps a session until it is terminated.**
 - A malformed session is logged and skipped, so the tenant's other sessions are terminated.
 - A context of a background pass has no request: no endpoint, connection or user, and an empty audit `Source`.
 - An operator sets the interval with `OpenId:EndedSessionTermination:Interval`, and a misspelled key stops the host.
-- A dispatch failure after the claim loses only that session's back-channel logout and audit, which the failure reports;
-  the grants stay revoked.
+- A dispatch failure after the claim loses only that session's audit and the work of the handlers that extend the seam,
+  which the failure reports; the grants stay revoked, and the back-channel logout jobs, which commit with the claim, are
+  delivered.
 
 ## References
 

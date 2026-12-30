@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch.Options;
+using NCode.Identity.Time;
 
 namespace NCode.Identity.Dispatch.Outbox;
 
@@ -14,6 +15,9 @@ namespace NCode.Identity.Dispatch.Outbox;
 internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kindRegistry)
     : IValidateOptions<DispatchDrainOptions>
 {
+    /// <summary>
+    /// Gets the registry whose kinds' timeouts a claim must outlast.
+    /// </summary>
     private IDispatchJobKindRegistry KindRegistry { get; } = kindRegistry;
 
     /// <inheritdoc />
@@ -23,10 +27,10 @@ internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kin
 
         List<string> failures = [];
 
-        if (options.PollInterval <= TimeSpan.Zero)
+        if (!TimerPeriod.IsValid(options.PollInterval))
         {
             failures.Add(
-                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.PollInterval)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.PollInterval)}') must be greater than zero; it is {options.PollInterval}."
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.PollInterval)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.PollInterval)}') must be between {TimerPeriod.MinValue} and {TimerPeriod.MaxValue}, the periods a timer accepts; it is {options.PollInterval}."
             );
         }
 

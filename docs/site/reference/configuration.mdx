@@ -467,7 +467,7 @@ identity host binds it. It tunes the drainer of the outbox dispatcher on each re
   replicas of a separate worker deployment of the same image.
 - `ClaimDuration` (time span, `00:10:00`; longer than the longest timeout of a registered job kind): how long a claim
   holds a job before another replica may claim it again.
-- `PollInterval` (time span, `00:00:05`; greater than zero): how long the drainer waits after a pass that claimed fewer
+- `PollInterval` (time span, `00:00:05`; a timer period): how long the drainer waits after a pass that claimed fewer
   jobs than `MaxConcurrentJobs`.
 - `MaxConcurrentJobs` (integer, `16`; at least 1): the most jobs one pass claims and runs at once.
 

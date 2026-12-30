@@ -32,7 +32,8 @@ public sealed class DispatchDrainOptions
 
     /// <summary>
     /// Gets or sets how long the drainer waits before it looks for due jobs again when a pass claimed fewer jobs than
-    /// it may run at once. It must be greater than zero. The default is 5 seconds.
+    /// it may run at once. It must be between 1 millisecond and 4,294,967,294 milliseconds, about 49.7 days, the
+    /// periods a timer accepts. The default is 5 seconds.
     /// </summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 

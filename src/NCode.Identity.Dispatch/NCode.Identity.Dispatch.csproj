@@ -10,6 +10,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.Dispatch.Abstractions\NCode.Identity.Dispatch.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Time\NCode.Identity.Time.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -4,6 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Dispatch.Options;
 using NCode.Identity.Dispatch.Outbox;
+using NCode.Identity.Time;
 using Xunit;
 
 namespace NCode.Identity.Dispatch;
@@ -111,6 +112,88 @@ public class DispatchDrainOptionsValidatorTests
             result.FailureMessage,
             StringComparison.Ordinal
         );
+    }
+
+    [Fact]
+    public void Validate_WhenPollIntervalIsTheShortestTimerPeriod_Succeeds()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var pollInterval = TimerPeriod.MinValue;
+        var options = new DispatchDrainOptions { PollInterval = pollInterval };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenPollIntervalIsTheLongestTimerPeriod_Succeeds()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var pollInterval = TimerPeriod.MaxValue;
+        var options = new DispatchDrainOptions { PollInterval = pollInterval };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenPollIntervalIsShorterThanATimerAccepts_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var pollInterval = TimerPeriod.MinValue - TimeSpan.FromTicks(1);
+        var options = new DispatchDrainOptions { PollInterval = pollInterval };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.PollInterval ('Dispatch:Drain:PollInterval')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenPollIntervalIsLongerThanATimerAccepts_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var pollInterval = TimerPeriod.MaxValue + TimeSpan.FromTicks(1);
+        var options = new DispatchDrainOptions { PollInterval = pollInterval };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.PollInterval ('Dispatch:Drain:PollInterval')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenMaxConcurrentJobsIsOne_Succeeds()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var maxConcurrentJobs = 1;
+        var options = new DispatchDrainOptions { MaxConcurrentJobs = maxConcurrentJobs };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenClaimDurationIsJustLongerThanAKindsTimeout_Succeeds()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var claimDuration = TimeSpan.FromMinutes(5) + TimeSpan.FromTicks(1);
+        var options = new DispatchDrainOptions { ClaimDuration = claimDuration };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
     }
 
     #endregion

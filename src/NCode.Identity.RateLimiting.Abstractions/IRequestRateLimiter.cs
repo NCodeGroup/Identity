@@ -7,8 +7,9 @@ namespace NCode.Identity.RateLimiting;
 
 /// <summary>
 /// Judges a request against the rate limits and quotas registered for its surface and a named stage. A package that
-/// registers <see cref="RateLimitDescriptor"/> instances for a stage of its own judges that stage by calling
-/// <see cref="AcquireAsync"/> with the stage's name. Each call counts the request in every limit it judges, so a
+/// registers <see cref="RateLimitDescriptor"/> instances for a stage of its own judges that stage with the stage's
+/// name, through <see cref="IRateLimitGate.JudgeAsync"/> for a stage of an endpoint's surface whose refusal the gate
+/// answers, or else by calling <see cref="AcquireAsync"/>. Each call counts the request in every limit it judges, so a
 /// refused request still counts.
 /// </summary>
 // See ADR-1246.

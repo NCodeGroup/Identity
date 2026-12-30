@@ -3,14 +3,16 @@
 
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Http;
+using NCode.Identity.AspNetCore;
 
 namespace NCode.Identity.RateLimiting;
 
 /// <summary>
 /// A surface whose endpoints the rate-limit gate judges: the scope each request's limits are counted in, and the body
 /// of the answer to a request it refuses. A package registers one for each surface it names, and the gate selects it by
-/// <see cref="Name"/>, the name an endpoint's <c>WithRateLimiting(surface)</c> gives. The gate itself answers a refusal
-/// <c>429 Too Many Requests</c> with <c>Retry-After</c> and <c>Cache-Control: no-store</c>, whatever the surface.
+/// <see cref="Name"/>, the name an endpoint's <see cref="IRateLimitingMetadata"/> gives, such as the one
+/// <c>WithRateLimiting(surface)</c> adds. The gate itself answers a refusal <c>429 Too Many Requests</c> with
+/// <c>Retry-After</c> and <c>Cache-Control: no-store</c>, whatever the surface.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]

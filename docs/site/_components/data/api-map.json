@@ -16060,7 +16060,7 @@
       "signatures": [
         "public interface IRateLimitSurface"
       ],
-      "summary": "A surface whose endpoints the rate-limit gate judges: the scope each request's limits are counted in, and the body of the answer to a request it refuses. A package registers one for each surface it names, and the gate selects it by `Name`, the name an endpoint's `WithRateLimiting(surface)` gives. The gate itself answers a refusal `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, whatever the surface.",
+      "summary": "A surface whose endpoints the rate-limit gate judges: the scope each request's limits are counted in, and the body of the answer to a request it refuses. A package registers one for each surface it names, and the gate selects it by `Name`, the name an endpoint's `IRateLimitingMetadata` gives, such as the one `WithRateLimiting(surface)` adds. The gate itself answers a refusal `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, whatever the surface.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },
@@ -16072,7 +16072,7 @@
       "signatures": [
         "public interface IRequestRateLimiter"
       ],
-      "summary": "Judges a request against the rate limits and quotas registered for its surface and a named stage. A package that registers `RateLimitDescriptor` instances for a stage of its own judges that stage by calling `AcquireAsync` with the stage's name. Each call counts the request in every limit it judges, so a refused request still counts.",
+      "summary": "Judges a request against the rate limits and quotas registered for its surface and a named stage. A package that registers `RateLimitDescriptor` instances for a stage of its own judges that stage with the stage's name, through `JudgeAsync` for a stage of an endpoint's surface whose refusal the gate answers, or else by calling `AcquireAsync`. Each call counts the request in every limit it judges, so a refused request still counts.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },

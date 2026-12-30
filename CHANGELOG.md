@@ -652,39 +652,39 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **The host has a Helm chart.** `charts/ncode-identity-host` deploys `NCode.Identity.OpenId.Host` on Kubernetes 1.30 or
   later under the restricted Pod Security Standard: non-root, read-only root filesystem, no capabilities, and no default
-  service-account token (a cloud root-key provider gets only the projected token its workload identity exchanges). Every
-  pod shares its process namespace, so the pause process is PID 1 and a .NET process that crashes exits instead of
-  hanging. The startup and liveness probes call `/health/live` and the readiness probe calls `/health/ready`, each over
-  HTTPS and sending an allowed `Host` header, and a `preStop` sleep drains each pod before shutdown. The chart ships a
-  PodDisruptionBudget and an optional `Ingress`, and its server pods carry `app.kubernetes.io/component: server`, so the
-  Service and PodDisruptionBudget never select the migration Job. The pods serve HTTPS from a certificate that a
-  cert-manager `Certificate` issues, by default from a private CA the chart creates (`backendTls`), or from a Secret the
-  operator provides, and the chart reaches them through a Gateway API `HTTPRoute` with a `BackendTLSPolicy` that
-  verifies the pods against a ConfigMap holding only the CA (`backendTls.caConfigMap`, which the opt-in
-  `backendTls.caPublisher` hook Job publishes from the chart's private CA), a Traefik `Ingress` with a
-  `ServersTransport` that verifies them against the Secret `<release>-ingress` that cert-manager issues for the
-  controller, or the `ingressSecret` the operator names, or an `Ingress` whose controller the operator wires
-  (`httpRoute`, `ingress.controller`), so no router receives a pod's private key. The database connection (a finished
-  connection string, or the parts of a Postgres operator's Secret), the connection of the coordination provider that
-  `coordination.provider` names (`resp` or `postgresql`, a connection string or the parts of an operator's Secret, with
-  the authorities of its server's certificate in a Secret or a ConfigMap that `coordination.parts.caCertificates` names)
-  and the local root key are referenced as existing Secrets and the recovery public key as a ConfigMap, never passed as
-  values. The chart takes no bootstrap-administrator values: the setup token is an existing Secret
-  (`setup.token.existingSecret` and `setup.token.key`) that the pods read as `Setup__Token`, and `setup.job` is an
-  opt-in Job that runs the host's `setup` command once per release. Rendering fails for a release the host would refuse
-  to start (an empty or wildcard `allowedHosts`, a missing database Secret or one named in both forms, a `StaticSingle`
-  issuer that is not `https`, a missing or incomplete root key provider, `ephemeral`, a local provider without its
-  Secret, a release with no recovery decision, a `setup.token.existingSecret` without its key, an enabled `setup.job`
-  without its Secret or a missing `database.runtimeRole`), in any `environment`, for more than one replica on the
-  `in-process` coordination provider, for a networked provider with neither Secret or with both, authorities of its
-  server's certificate in both a Secret and a ConfigMap or without its parts, or a Secret with `in-process`, and for
-  unknown values. On the `in-process` provider the chart uses the `Recreate` deployment strategy, which waits for the
-  old pod to terminate before starting the next, so it never runs two replicas at once. The `Host chart` CI workflow
-  lints the chart, renders each example release, and checks that each unsafe release is refused; the workflow also
-  installs the chart with the management console in a kind cluster, behind Traefik and behind an Envoy Gateway, and
-  proves the pods are Ready over HTTPS, that the controller and the Gateway's `BackendTLSPolicy` verify their
-  certificate, that the pods require the controller's or the Gateway's client certificate, and that a controller or a
-  policy holding the wrong CA is refused
+  service-account token (a cloud root-key provider gets only the projected token its workload identity exchanges, or the
+  certificate its IAM Roles Anywhere credential helper presents). Every pod shares its process namespace, so the pause
+  process is PID 1 and a .NET process that crashes exits instead of hanging. The startup and liveness probes call
+  `/health/live` and the readiness probe calls `/health/ready`, each over HTTPS and sending an allowed `Host` header,
+  and a `preStop` sleep drains each pod before shutdown. The chart ships a PodDisruptionBudget and an optional
+  `Ingress`, and its server pods carry `app.kubernetes.io/component: server`, so the Service and PodDisruptionBudget
+  never select the migration Job. The pods serve HTTPS from a certificate that a cert-manager `Certificate` issues, by
+  default from a private CA the chart creates (`backendTls`), or from a Secret the operator provides, and the chart
+  reaches them through a Gateway API `HTTPRoute` with a `BackendTLSPolicy` that verifies the pods against a ConfigMap
+  holding only the CA (`backendTls.caConfigMap`, which the opt-in `backendTls.caPublisher` hook Job publishes from the
+  chart's private CA), a Traefik `Ingress` with a `ServersTransport` that verifies them against the Secret
+  `<release>-ingress` that cert-manager issues for the controller, or the `ingressSecret` the operator names, or an
+  `Ingress` whose controller the operator wires (`httpRoute`, `ingress.controller`), so no router receives a pod's
+  private key. The database connection (a finished connection string, or the parts of a Postgres operator's Secret), the
+  connection of the coordination provider that `coordination.provider` names (`resp` or `postgresql`, a connection
+  string or the parts of an operator's Secret, with the authorities of its server's certificate in a Secret or a
+  ConfigMap that `coordination.parts.caCertificates` names) and the local root key are referenced as existing Secrets
+  and the recovery public key as a ConfigMap, never passed as values. The chart takes no bootstrap-administrator values:
+  the setup token is an existing Secret (`setup.token.existingSecret` and `setup.token.key`) that the pods read as
+  `Setup__Token`, and `setup.job` is an opt-in Job that runs the host's `setup` command once per release. Rendering
+  fails for a release the host would refuse to start (an empty or wildcard `allowedHosts`, a missing database Secret or
+  one named in both forms, a `StaticSingle` issuer that is not `https`, a missing or incomplete root key provider,
+  `ephemeral`, a local provider without its Secret, a release with no recovery decision, a `setup.token.existingSecret`
+  without its key, an enabled `setup.job` without its Secret or a missing `database.runtimeRole`), in any `environment`,
+  for more than one replica on the `in-process` coordination provider, for a networked provider with neither Secret or
+  with both, authorities of its server's certificate in both a Secret and a ConfigMap or without its parts, or a Secret
+  with `in-process`, and for unknown values. On the `in-process` provider the chart uses the `Recreate` deployment
+  strategy, which waits for the old pod to terminate before starting the next, so it never runs two replicas at once.
+  The `Host chart` CI workflow lints the chart, renders each example release, and checks that each unsafe release is
+  refused; the workflow also installs the chart with the management console in a kind cluster, behind Traefik and behind
+  an Envoy Gateway, and proves the pods are Ready over HTTPS, that the controller and the Gateway's `BackendTLSPolicy`
+  verify their certificate, that the pods require the controller's or the Gateway's client certificate, and that a
+  controller or a policy holding the wrong CA is refused
   ([ADR-1458](docs/decisions/1458-the-host-chart-deploys-the-server-and-an-opt-in-management-console-and-refuses-unsafe-releases.md),
   [ADR-1506](docs/decisions/1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md),
   [ADR-1507](docs/decisions/1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md),
@@ -3208,9 +3208,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   `NCode.Identity.Mail.Smtp`'s `AddSmtpMailTransport` delivers over SMTP with STARTTLS or implicit TLS from the
   `Mail:Smtp` section, which the host chart sets as `mail.smtp`, and `NCode.Identity.Mail.AmazonSes`'s
   `AddAmazonSesMailTransport` sends through the Amazon SES v2 API from the `Mail:AmazonSes` section, which the host
-  chart sets as `mail.amazonSes`, as the AWS role that the chart's `aws.webIdentity` gives to the pods that use AWS KMS
-  and to the host's Deployment, the one pod that sends mail. A host configures one transport, and the local stack sends
-  to Mailpit; `ncode.identity.mail.messages` counts deliveries
+  chart sets as `mail.amazonSes`, as the AWS role that the chart's `aws.webIdentity` or `aws.rolesAnywhere` gives to the
+  pods that use AWS KMS and to the host's Deployment, the one pod that sends mail. A host configures one transport, and
+  the local stack sends to Mailpit; `ncode.identity.mail.messages` counts deliveries
   ([ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md),
   [#911](https://github.com/NCodeGroup/Identity/issues/911)).
 

@@ -174,9 +174,18 @@ Take the newest release that is at least three days old
 review the changed files, and copy a changed favicon file to every app as under [Favicon](#favicon). To take another
 file of the release, add its entry with an empty `sha256` and run `--update`.
 
+Where the GitHub CLI can't download the release, such as in a session whose network refuses GitHub's GraphQL API,
+download `brand-<version>.tar.gz` from the release's page and pass it with `--from <archive file>`: the script verifies
+its attestation the same way.
+
+Three texts outside the locks name the release, so set them to the one you take: the typefaces' sections of
+[`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md), with the Fontsource versions that the comment at the top of
+`frontend/packages/brand/vendor/css/fonts.css` gives, the `TRADEMARKS.md` link under [License](#license), and the
+theme's entry in [`CHANGELOG.md`](../CHANGELOG.md).
+
 ## License
 
 The names NCode, NCode Group and NCode Identity and the marks are trademarks of NCode Group. The marks' artwork, every
 file here from the release's `logo/identity/`, is copyright NCode Group, all rights reserved: the repository's Apache
 License 2.0 does not cover them. NCodeGroup/brand's
-[TRADEMARKS.md](https://github.com/NCodeGroup/brand/blob/v0.30.0/TRADEMARKS.md) says how they may be used.
+[TRADEMARKS.md](https://github.com/NCodeGroup/brand/blob/v0.31.0/TRADEMARKS.md) says how they may be used.

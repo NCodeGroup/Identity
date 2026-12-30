@@ -10,7 +10,7 @@ const NCode.Identity.OpenId.GlobalDirectory.Server.Entities.TenantRecord.StateRe
 const NCode.Identity.OpenId.GlobalDirectory.Server.Entities.TenantRecord.StateRetired = "retired" -> string!
 NCode.Identity.OpenId.GlobalDirectory.Server.DefaultRegistration
 NCode.Identity.OpenId.GlobalDirectory.Server.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!)
-NCode.Identity.OpenId.GlobalDirectory.Server.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!).AddOpenIdDirectoryServer(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!
+NCode.Identity.OpenId.GlobalDirectory.Server.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!).AddOpenIdDirectoryServer(Microsoft.Extensions.Configuration.IConfiguration! configuration, NCode.Registration.IServiceBuilder<NCode.Identity.RateLimiting.RateLimitingLibrary>! rateLimiting) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!
 NCode.Identity.OpenId.GlobalDirectory.Server.DirectoryDbContext
 NCode.Identity.OpenId.GlobalDirectory.Server.DirectoryDbContext.Cells.get -> Microsoft.EntityFrameworkCore.DbSet<NCode.Identity.OpenId.GlobalDirectory.Server.Entities.CellRecord!>!
 NCode.Identity.OpenId.GlobalDirectory.Server.DirectoryDbContext.Changes.get -> Microsoft.EntityFrameworkCore.DbSet<NCode.Identity.OpenId.GlobalDirectory.Server.Entities.DirectoryChangeRecord!>!

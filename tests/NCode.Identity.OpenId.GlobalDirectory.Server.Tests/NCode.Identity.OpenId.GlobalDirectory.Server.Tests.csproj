@@ -36,5 +36,6 @@
         <PackageReference Include="NCode.Secrets" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Persistence.Abstractions\NCode.Identity.OpenId.Persistence.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.Persistence.Abstractions\NCode.Identity.Persistence.Abstractions.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.RateLimiting\NCode.Identity.RateLimiting.csproj" />
     </ItemGroup>
 </Project>

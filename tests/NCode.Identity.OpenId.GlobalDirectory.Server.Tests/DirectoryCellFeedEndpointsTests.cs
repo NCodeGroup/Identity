@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Entities;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using Xunit;
 
@@ -58,7 +59,10 @@ public sealed class DirectoryCellFeedEndpointsTests : IAsyncLifetime
             IPublicJwksReader,
             DirectoryServerTestOptions.AcceptingPublicJwksReader
         >();
-        libraries.AddOpenIdDirectoryServer(builder.Configuration);
+        libraries.AddOpenIdDirectoryServer(
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
+        );
 
         var app = builder.Build();
         app.MapDirectory();

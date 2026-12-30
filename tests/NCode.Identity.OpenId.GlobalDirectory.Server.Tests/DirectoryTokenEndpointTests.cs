@@ -15,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Entities;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Jose.Algorithms;
 using NCode.Jose.Credentials;
@@ -64,7 +65,10 @@ public sealed class DirectoryTokenEndpointTests : IAsyncLifetime
         );
         var libraries = DirectoryServerTestOptions.AddDirectoryTokenServices(builder.Services);
         builder.Services.AddSingleton<IPublicJwksReader>(JwksReader);
-        libraries.AddOpenIdDirectoryServer(builder.Configuration);
+        libraries.AddOpenIdDirectoryServer(
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
+        );
 
         var app = builder.Build();
         app.MapDirectory();

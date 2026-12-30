@@ -12,7 +12,10 @@ using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.OpenId.GlobalDirectory.Server.RateLimiting;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
+using NCode.LiveCollections;
 using NCode.Registration;
 using Xunit;
 
@@ -38,17 +41,41 @@ public sealed class DirectoryServerRegistrationTests
             options.UseSqlite(connection)
         );
         builder.Services.AddSingleton(validatorMock.Object);
+        DirectoryServerTestOptions.AddSingleNodeCoordination(builder.Services);
         builder.Services.AddSingleton<
             IPublicJwksReader,
             DirectoryServerTestOptions.AcceptingPublicJwksReader
         >();
         new ServiceBuilder<OpenIdClientLibrary>(builder.Services).AddOpenIdDirectoryServer(
-            builder.Configuration
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
         );
 
         var app = builder.Build();
         app.MapDirectory();
         return app;
+    }
+
+    /// <summary>
+    /// Registers the directory server into a new service collection, with the rate-limiting library it requires.
+    /// </summary>
+    /// <returns>The <see cref="ServiceCollection"/> that holds the registrations.</returns>
+    private static ServiceCollection RegisterDirectoryServer()
+    {
+        var serviceCollection = new ServiceCollection();
+        var configurationBuilder = new ConfigurationBuilder();
+        configurationBuilder.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["AllowedHosts"] = "localhost" }
+        );
+        var configuration = configurationBuilder.Build();
+        var rateLimiting = serviceCollection.AddRateLimitingServices();
+
+        new ServiceBuilder<OpenIdClientLibrary>(serviceCollection).AddOpenIdDirectoryServer(
+            configuration,
+            rateLimiting
+        );
+
+        return serviceCollection;
     }
 
     #region AddOpenIdDirectoryServer Tests
@@ -69,22 +96,51 @@ public sealed class DirectoryServerRegistrationTests
     [Fact]
     public void AddOpenIdDirectoryServer_WhenCalled_RegistersTheMoveOfferPruneService()
     {
-        var serviceCollection = new ServiceCollection();
-        var configurationBuilder = new ConfigurationBuilder();
-        configurationBuilder.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["AllowedHosts"] = "localhost" }
-        );
-        var configuration = configurationBuilder.Build();
-
-        new ServiceBuilder<OpenIdClientLibrary>(serviceCollection).AddOpenIdDirectoryServer(
-            configuration
-        );
+        var serviceCollection = RegisterDirectoryServer();
 
         Assert.Contains(
             serviceCollection,
             descriptor =>
                 descriptor.ServiceType == typeof(IHostedService)
                 && descriptor.ImplementationType == typeof(TenantMoveOfferPruneService)
+        );
+    }
+
+    [Fact]
+    public void AddOpenIdDirectoryServer_WhenCalled_RegistersTheDirectoryRateLimitSurface()
+    {
+        var serviceCollection = RegisterDirectoryServer();
+
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IRateLimitSurface)
+                && descriptor.ImplementationType == typeof(DirectoryRateLimitSurface)
+        );
+    }
+
+    [Fact]
+    public void AddOpenIdDirectoryServer_WhenCalled_RegistersTheDirectoryRateLimits()
+    {
+        var serviceCollection = RegisterDirectoryServer();
+
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(ICollectionDataSource<RateLimitDescriptor>)
+                && descriptor.ImplementationType == typeof(DirectoryRateLimitDescriptorDataSource)
+        );
+    }
+
+    [Fact]
+    public void AddOpenIdDirectoryServer_WithoutTheRateLimitingBuilder_Throws()
+    {
+        var serviceCollection = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().Build();
+        var builder = new ServiceBuilder<OpenIdClientLibrary>(serviceCollection);
+
+        Assert.Throws<ArgumentNullException>(() =>
+            builder.AddOpenIdDirectoryServer(configuration, null!)
         );
     }
 

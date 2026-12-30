@@ -21,6 +21,7 @@ using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Entities;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using Xunit;
 
@@ -106,7 +107,10 @@ public class DirectoryEndpointsTests : IAsyncLifetime
             IPublicJwksReader,
             DirectoryServerTestOptions.AcceptingPublicJwksReader
         >();
-        libraries.AddOpenIdDirectoryServer(builder.Configuration);
+        libraries.AddOpenIdDirectoryServer(
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
+        );
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();

@@ -10,10 +10,13 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Options;
+using NCode.Identity.OpenId.GlobalDirectory.Server.RateLimiting;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Identity.Persistence;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Registration;
+using NCode.LiveCollections;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
@@ -32,9 +35,10 @@ public static class DefaultRegistration
         /// <see cref="ICellDirectory"/>, <see cref="IPlatformDirectory"/> and
         /// <see cref="IReplicatedDocumentDirectory"/> that <see cref="DirectoryEndpoints"/> serves, registers the
         /// recorder of each cell's read of the change feed and the hosted service that deletes the expired tenant move
-        /// offers every hour, and binds <see cref="DirectoryServerOptions"/> strictly from the <c>DirectoryServer</c>
-        /// section, which must name the issuer, the control-plane cell and that cell's root tenant and is validated
-        /// when the host starts. The host registers the
+        /// offers every hour, registers the <c>directory</c> rate-limit surface with its <c>directory_address</c> and
+        /// <c>directory_client</c> limits, which the host scope counts, and binds <see cref="DirectoryServerOptions"/>
+        /// strictly from the <c>DirectoryServer</c> section, which must name the issuer, the control-plane cell and
+        /// that cell's root tenant and is validated when the host starts. The host registers the
         /// <see cref="Microsoft.EntityFrameworkCore.IDbContextFactory{TContext}"/> of <see cref="DirectoryDbContext"/>,
         /// the OpenID client library, whose <c>IIssuerAccessTokenValidator</c> and key rings the directory's own tokens
         /// use, the JWT library, NCode.Jose's <c>IReplayCache</c> over coordination records and an
@@ -45,13 +49,17 @@ public static class DefaultRegistration
         /// <param name="configuration">
         /// The <see cref="IConfiguration"/> holding the <c>DirectoryServer</c> section.
         /// </param>
+        /// <param name="rateLimiting">The <see cref="IServiceBuilder{T}"/> for <see cref="RateLimitingLibrary"/> that
+        /// proves the request rate limiter, the rate-limit gate and the host scope are registered.</param>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> so that calls can be chained.</returns>
         public IServiceBuilder<OpenIdClientLibrary> AddOpenIdDirectoryServer(
-            IConfiguration configuration
+            IConfiguration configuration,
+            IServiceBuilder<RateLimitingLibrary> rateLimiting
         )
         {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(configuration);
+            ArgumentNullException.ThrowIfNull(rateLimiting);
 
             var serviceCollection = builder.ServiceCollection;
 
@@ -112,6 +120,17 @@ public static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IHostedService,
                 TenantMoveOfferPruneService
+            >();
+
+            // The directory surface counts every directory request in the host scope, by address before the caller is
+            // authenticated and by client after (ADR-1246).
+            serviceCollection.TryAddEnumerableSingleton<
+                IRateLimitSurface,
+                DirectoryRateLimitSurface
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<RateLimitDescriptor>,
+                DirectoryRateLimitDescriptorDataSource
             >();
 
             return builder;

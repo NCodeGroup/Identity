@@ -5,8 +5,8 @@
 # fails, the rest are skipped and the session starts anyway. The push and pull_request triggers run it when this file or
 # a file it runs changes, to show it still works: a step that runs a file of the repository, such as a local action or a
 # script, adds that file to both paths lists. Beyond the template's steps, it installs the frontend's pnpm and packages,
-# which the runner image doesn't ship. How to size a session so it fits its 59 minutes: AGENTS.md, "Copilot cloud agent
-# sessions".
+# which the runner image doesn't ship. How to size a session so it fits its 59 minutes:
+# .github/instructions/copilot-cloud-agent.instructions.md.
 name: Copilot Setup Steps
 
 on:

@@ -51,9 +51,10 @@ contributor has the whole loop:
   (`github.copilot.chat.implementAgent.model`), so the built-in flow follows the same split.
 - **The workflow runs in three tools.** In VS Code and in Copilot CLI, a planning session starts on Opus
   (`copilot --model claude-opus-5.5`), and a coordinating session, such as one that runs `/orchestrate-plan`, on Sonnet.
-  In every tool, each plan has its own git worktree under `.claude/worktrees/`. In Claude Code, the files in
-  `.claude/rules/` import `AGENTS.md` and the repository-wide instruction files and point Claude Code at the scoped ones
-  by path, because it ignores `applyTo`.
+  In every tool, each plan has its own git worktree under `.claude/worktrees/`. In Claude Code,
+  `.claude/rules/agents.md` imports `AGENTS.md` and the template's rules, `.claude/rules/repository.md` imports this
+  repository's, and the other files there point Claude Code at the scoped instruction files by path, because it ignores
+  `applyTo`.
 - **A session that cannot delegate to the Sonnet executor selects Sonnet and runs `/execute-step` directly.** It returns
   to the planner for verification or re-planning. A session's model error is never a reason to hand-edit a generated
   agent.

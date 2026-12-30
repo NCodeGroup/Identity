@@ -53,3 +53,12 @@ The build scripts under `build/` are PowerShell 7 and run under `Set-StrictMode 
   fit the console and starts each continuation line with a `|` gutter, so a fixture test compares a child run's output
   with the gutters removed and each whitespace run collapsed to one space (`Get-ComparableText` in
   `build/tests/e2e.tests.ps1`), never with `Contains` on the raw output.
+- 👁 **`dod.ps1` prints its stage markers and the final `Definition of Done: PASSED` verdict via `Write-Host`,** which
+  bypasses the PowerShell pipeline. `./build/dod.ps1 2>&1 | Out-File run.log` therefore captures the nested tool output
+  but **silently drops the verdict line**, making a passing run look inconclusive. To capture everything, tee the
+  console stream (`./build/dod.ps1 *>&1 | Tee-Object run.log`) or just read the verdict off the console.
+- 👁 **A `build/*.ps1` script keeps a blank line between its `#requires` line and its `<#` help block.** PowerShell
+  reads line comments that touch the block as part of it, so the shebang and `#requires` lines hide the help and
+  `Get-Help ./build/<script>.ps1` shows only the generated syntax. The DoD's `build script help` stage
+  ([`build/tests/script-help.tests.ps1`](../../build/tests/script-help.tests.ps1)) fails a script whose help does not
+  parse.

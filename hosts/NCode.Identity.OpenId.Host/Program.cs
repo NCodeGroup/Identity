@@ -24,8 +24,8 @@ using NCode.Identity.Server.Recovery;
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or developer-only startup
 // logic does NOT belong here — put it in the owning package as an extension (dev helpers live in
 // NCode.Identity.Server/DevelopmentEnvironment, e.g. AddDeveloperCors). If a step needs an `if`, a `foreach`, a policy
-// builder, or config parsing, move it to a package extension. See csharp-production.instructions.md §4. This file keeps
-// two branches, for the same reason: only the entry point can return an exit code. They are the standalone
+// builder, or config parsing, move it to a package extension. See csharp-hosts.instructions.md. This file keeps two
+// branches, for the same reason: only the entry point can return an exit code. They are the standalone
 // 'directory-client-jwks' command, which runs in a host of its own before the builder, and the dispatch of the built
 // host's offline commands.
 

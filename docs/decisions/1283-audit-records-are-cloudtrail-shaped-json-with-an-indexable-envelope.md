@@ -105,9 +105,9 @@ this record decides the record's shape and its log, trace and metric projections
     `ncode.identity.audit.outcome`, the bounded fields only
     ([ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
 14. **The audit handler calls `ILogger.Log` directly.** This is an exception to the `[LoggerMessage]`-only rule of the
-    [production conventions](../../.github/instructions/csharp-production.instructions.md) (§11): a source-generated
-    method has a fixed parameter list, and the `audit.*` keys of the state vary for each event. A `//` comment at the
-    call cites this record.
+    [telemetry conventions](../../.github/instructions/csharp-telemetry.instructions.md): a source-generated method has
+    a fixed parameter list, and the `audit.*` keys of the state vary for each event. A `//` comment at the call cites
+    this record.
 15. **Typed event properties stay for in-process subscribers.** `TokenType`, `SessionId`, `ServerId`,
     `ResourceServerId`, `ResourceId`, `ChangeType`, `ResourceValues`, `TerminationReason`, `AuthenticationMethod`,
     `RevokedCount` and `GrantType` are typed properties of their events. The error of `OpenIdErrorEvent` is its `Error`.

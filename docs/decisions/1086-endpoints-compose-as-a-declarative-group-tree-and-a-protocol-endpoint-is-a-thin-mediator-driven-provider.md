@@ -152,7 +152,7 @@ plus `ValidateDeviceAuthorizationRequestCommand` and `CreateDeviceAuthorizationR
 - Capability seams are uniform: a default that reports unsupported, and a capability package that replaces it, so the
   core ships protocol-correct behavior and deployment-specific behavior plugs in.
 - The shape is enforced by convention and review, not the compiler; the
-  [production C# instructions](../../.github/instructions/csharp-production.instructions.md) carry the rule.
+  [endpoint conventions](../../.github/instructions/csharp-endpoints.instructions.md) carry the rule.
 
 ## References
 

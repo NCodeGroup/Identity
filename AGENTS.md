@@ -278,8 +278,8 @@ Claude Code's imports go in `.claude/rules/`, where Copilot CLI follows none.
 
 The project template's generic [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) also applies to
 every `.cs` file, and its [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) to every
-`*.Tests` project; where they and `csharp-production.instructions.md` or `csharp-testing.instructions.md` differ, those
-two files win. Claude Code ignores `applyTo`, so
+`*.Tests` project; where they and `csharp-production.instructions.md`, `csharp-testing.instructions.md` or a topic file
+those two index differ, the family's file wins. Claude Code ignores `applyTo`, so
 [`.claude/rules/csharp-production.md`](.claude/rules/csharp-production.md) and
 [`.claude/rules/csharp-testing.md`](.claude/rules/csharp-testing.md) point it at them by path, and each topic file has a
 `.claude/rules/` file of its own name.

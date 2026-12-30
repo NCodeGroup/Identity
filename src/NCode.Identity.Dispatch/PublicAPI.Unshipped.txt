@@ -1,4 +1,6 @@
 #nullable enable
+const NCode.Identity.Dispatch.Options.DispatchDrainOptions.SectionName = "Dispatch:Drain" -> string!
+const NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.SectionName = "InProcessJobDispatcher" -> string!
 NCode.Identity.Dispatch.DefaultRegistration
 NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 NCode.Identity.Dispatch.DefaultRegistration.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddDispatchServices() -> NCode.Registration.IServiceBuilder<NCode.Identity.Dispatch.DispatchLibrary>!
@@ -25,5 +27,3 @@ NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.MaxConcurrentJobs.
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.MaxConcurrentJobs.set -> void
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.QueueCapacity.get -> int
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.QueueCapacity.set -> void
-const NCode.Identity.Dispatch.Options.DispatchDrainOptions.SectionName = "Dispatch:Drain" -> string!
-const NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.SectionName = "InProcessJobDispatcher" -> string!

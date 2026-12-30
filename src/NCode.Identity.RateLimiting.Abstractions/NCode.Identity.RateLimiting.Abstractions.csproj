@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.RateLimiting</RootNamespace>
-        <Description>The contracts of NCode.Identity's rate limiting, for any endpoint group: the rate-limit descriptor a package registers, the context and scope of a request, the stages, the decision and the request rate limiter, the rate-limit gate, the host scope provider, the remote-address selector, and the RateLimitingLibrary marker.</Description>
+        <Description>The contracts of NCode.Identity's rate limiting, for any endpoint group: the rate-limit descriptor and the rate-limit surface a package registers, the context and scope of a request, the stages, the decision and the request rate limiter, the rate-limit gate and the WithRateLimiting extension that adds it, the host scope provider, the remote-address selector, and the RateLimitingLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>

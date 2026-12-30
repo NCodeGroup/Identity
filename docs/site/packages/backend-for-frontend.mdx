@@ -19,8 +19,8 @@ per request, and it forwards remote APIs with the right token through YARP.
 - [`NCode.Identity.Bff.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Bff.Abstractions): the contracts of
   the BFF, the session record, metadata, store (`IBffSessionStore`) and validators, the connection session of a circuit
   or hub, the token requirements, requests and accessor (`IBffTokenAccessor`), the login gate (`IBffLoginGate`), the
-  endpoint attributes (`BffApiAttribute`, `BffPageAttribute`, `BffHubAttribute`), the audit events and problem types,
-  and the `BffLibrary` marker.
+  endpoint attributes (`BffApiAttribute`, `BffPageAttribute`, `BffHubAttribute`), the names of the BFF's rate-limit
+  surfaces and their limits (`BffRateLimits`), the audit events and problem types, and the `BffLibrary` marker.
 - [`NCode.Identity.Bff.Blazor`](https://www.nuget.org/packages/NCode.Identity.Bff.Blazor): the opt-in Blazor server
   library, an `AuthenticationStateProvider` that revalidates a circuit's connection session and persists the user
   document for a WebAssembly client, and a circuit handler that lets a circuit's access token handlers obtain tokens

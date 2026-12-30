@@ -11,11 +11,12 @@ namespace NCode.Identity.Bff.RateLimiting;
 
 /// <summary>
 /// Provides an additive <see cref="RateLimitDescriptor"/> data source for the backend for frontend's rate limits, which
-/// the host scope counts at the <see cref="RateLimitStages.Request"/> stage: on the <c>bff</c> surface, the per-minute
-/// limit of one remote address, and the per-minute limit of one signed-in user, which applies once the request's
-/// session is resolved; on the <c>bff-backchannel-logout</c> surface, the per-minute limit of the back-channel logout
-/// requests from one remote address, which counts apart from the address limit of the <c>bff</c> surface. Each window
-/// slides over one minute.
+/// the host scope counts: on the <c>bff</c> surface, the per-minute limit of one remote address, at the
+/// <see cref="RateLimitStages.Request"/> stage, and the per-minute limit of one signed-in user, at the
+/// <see cref="RateLimitStages.Authenticated"/> stage, which <c>UseBff()</c> judges once it has resolved the request's
+/// session; on the <c>bff-backchannel-logout</c> surface, the per-minute limit of the back-channel logout requests from
+/// one remote address, at the <see cref="RateLimitStages.Request"/> stage, which counts apart from the address limit of
+/// the <c>bff</c> surface. Each window slides over one minute.
 /// </summary>
 internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<RateLimitDescriptor>
 {
@@ -36,16 +37,9 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
     public const int DefaultBackChannelLogoutLimit = 6000;
 
     /// <summary>
-    /// The order of an address limit within the <see cref="RateLimitStages.Request"/> stage, which is judged before the
-    /// user limit.
+    /// The order of each limit within its stage, which leaves room for a limit another package registers before it.
     /// </summary>
-    private const int AddressOrder = 100;
-
-    /// <summary>
-    /// The order of the user limit within the <see cref="RateLimitStages.Request"/> stage, which is judged after the
-    /// address limit.
-    /// </summary>
-    private const int UserOrder = 200;
+    private const int LimitOrder = 100;
 
     /// <summary>
     /// Gets the window of every limit of the surface: one minute, which slides.
@@ -53,20 +47,16 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
     private static TimeSpan Window { get; } = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// Selects the partition of the user limit: the digest of the issuer and the subject of the session that the
-    /// request resolved, or <see langword="null"/> when the request has no session, so the limit does not apply.
+    /// Selects the partition of the user limit: the digest of the issuer and the subject of the session whose
+    /// <see cref="BffSessionMetadata"/> is the stage's subject, or <see langword="null"/> when the stage names no
+    /// session, so the limit does not apply.
     /// </summary>
     /// <param name="context">The <see cref="RateLimitContext"/> of the request.</param>
     /// <returns>The digest of the session's issuer and subject, or <see langword="null"/>.</returns>
-    internal static string? SelectUser(RateLimitContext context)
-    {
-        var session = context.HttpContext.Features.Get<IBffSessionFeature>();
-        if (session is null)
-            return null;
-
-        var metadata = session.Metadata;
-        return CoordinationKeys.ComputeDigest(metadata.Issuer, metadata.Subject);
-    }
+    internal static string? SelectUser(RateLimitContext context) =>
+        context.Subject is BffSessionMetadata metadata
+            ? CoordinationKeys.ComputeDigest(metadata.Issuer, metadata.Subject)
+            : null;
 
     /// <inheritdoc />
     public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
@@ -76,28 +66,28 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
     {
         get
         {
-            // bff_address: every request from one address. A request without a remote address, such as one an
-            // in-process caller makes, is not limited by address.
+            // bff_address: every request from one address, before UseBff() spends any check or store work on it. A
+            // request without a remote address, such as one an in-process caller makes, is not limited by address.
             yield return new RateLimitDescriptor
             {
                 Name = BffRateLimits.Address,
                 Surfaces = [BffRateLimits.Surface],
                 Stage = RateLimitStages.Request,
-                Order = AddressOrder,
+                Order = LimitOrder,
                 Window = Window,
                 IsSliding = true,
                 DefaultLimit = DefaultAddressLimit,
                 PartitionValueSelector = RateLimitSelectors.RemoteAddress,
             };
 
-            // bff_user: every request of one signed-in user, whatever address it comes from, counted from the session
-            // that the BFF's authentication resolved before the endpoint runs.
+            // bff_user: every request of one signed-in user, whatever address it comes from, judged by UseBff() once a
+            // guarded endpoint's request passed the checks and its session is resolved, before authorization.
             yield return new RateLimitDescriptor
             {
                 Name = BffRateLimits.User,
                 Surfaces = [BffRateLimits.Surface],
-                Stage = RateLimitStages.Request,
-                Order = UserOrder,
+                Stage = RateLimitStages.Authenticated,
+                Order = LimitOrder,
                 Window = Window,
                 IsSliding = true,
                 DefaultLimit = DefaultUserLimit,
@@ -112,7 +102,7 @@ internal sealed class BffRateLimitDescriptorDataSource : ICollectionDataSource<R
                 Name = BffRateLimits.BackChannelLogout,
                 Surfaces = [BffRateLimits.BackChannelLogoutSurface],
                 Stage = RateLimitStages.Request,
-                Order = AddressOrder,
+                Order = LimitOrder,
                 Window = Window,
                 IsSliding = true,
                 DefaultLimit = DefaultBackChannelLogoutLimit,

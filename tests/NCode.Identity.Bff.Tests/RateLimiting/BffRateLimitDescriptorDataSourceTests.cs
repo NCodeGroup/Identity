@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using NCode.Identity.Bff.RateLimiting;
-using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Coordination;
 using NCode.Identity.RateLimiting;
 using Xunit;
@@ -25,14 +23,13 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     private static RateLimitContext CreateContext(HttpContext httpContext) =>
         new() { HttpContext = httpContext, Surface = BffRateLimits.Surface };
 
-    private static DefaultHttpContext CreateSignedInContext(string issuer, string subject)
-    {
-        var httpContext = new DefaultHttpContext();
-        var metadata = new BffSessionMetadata { Issuer = issuer, Subject = subject };
-        var feature = new BffSessionFeature(metadata, new ClaimsPrincipal());
-        httpContext.Features.Set<IBffSessionFeature>(feature);
-        return httpContext;
-    }
+    private static RateLimitContext CreateSignedInContext(string issuer, string subject) =>
+        new()
+        {
+            HttpContext = new DefaultHttpContext(),
+            Surface = BffRateLimits.Surface,
+            Subject = new BffSessionMetadata { Issuer = issuer, Subject = subject },
+        };
 
     #endregion
 
@@ -70,15 +67,15 @@ public sealed class BffRateLimitDescriptorDataSourceTests
         Assert.Equal(BffRateLimits.BackChannelLogoutSurface, surface);
     }
 
-    [Fact]
-    public void Collection_Always_CountsEveryLimitAtTheRequestStage()
+    [Theory]
+    [InlineData(BffRateLimits.Address, RateLimitStages.Request)]
+    [InlineData(BffRateLimits.User, RateLimitStages.Authenticated)]
+    [InlineData(BffRateLimits.BackChannelLogout, RateLimitStages.Request)]
+    public void Collection_Always_NamesTheStageThatJudgesEachLimit(string name, string stage)
     {
-        var descriptors = new BffRateLimitDescriptorDataSource().Collection.ToList();
+        var descriptor = GetDescriptor(name);
 
-        Assert.All(
-            descriptors,
-            descriptor => Assert.Equal(RateLimitStages.Request, descriptor.Stage)
-        );
+        Assert.Equal(stage, descriptor.Stage);
     }
 
     [Fact]
@@ -125,15 +122,6 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     }
 
     [Fact]
-    public void Collection_Always_JudgesTheAddressLimitBeforeTheUserLimit()
-    {
-        var address = GetDescriptor(BffRateLimits.Address);
-        var user = GetDescriptor(BffRateLimits.User);
-
-        Assert.True(address.Order < user.Order);
-    }
-
-    [Fact]
     public void Collection_Always_CountsTheAddressLimitByRemoteAddress()
     {
         var descriptor = GetDescriptor(BffRateLimits.Address);
@@ -150,12 +138,12 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     }
 
     [Fact]
-    public void Collection_WhenTheRequestHasASession_CountsTheUserLimitByTheDigestOfItsIssuerAndSubject()
+    public void Collection_WhenTheStagesSubjectIsASession_CountsTheUserLimitByTheDigestOfItsIssuerAndSubject()
     {
         var descriptor = GetDescriptor(BffRateLimits.User);
-        var httpContext = CreateSignedInContext("https://id.example.com", "user-1");
+        var context = CreateSignedInContext("https://id.example.com", "user-1");
 
-        var partition = descriptor.PartitionValueSelector(CreateContext(httpContext));
+        var partition = descriptor.PartitionValueSelector(context);
 
         Assert.Equal(CoordinationKeys.ComputeDigest("https://id.example.com", "user-1"), partition);
     }
@@ -187,11 +175,11 @@ public sealed class BffRateLimitDescriptorDataSourceTests
     #region SelectUser Tests
 
     [Fact]
-    public void SelectUser_WhenTheRequestHasASession_ReturnsTheDigestOfItsIssuerAndSubject()
+    public void SelectUser_WhenTheSubjectIsASession_ReturnsTheDigestOfItsIssuerAndSubject()
     {
-        var httpContext = CreateSignedInContext("https://id.example.com", "user-1");
+        var context = CreateSignedInContext("https://id.example.com", "user-1");
 
-        var partition = BffRateLimitDescriptorDataSource.SelectUser(CreateContext(httpContext));
+        var partition = BffRateLimitDescriptorDataSource.SelectUser(context);
 
         Assert.Equal(CoordinationKeys.ComputeDigest("https://id.example.com", "user-1"), partition);
     }
@@ -202,14 +190,14 @@ public sealed class BffRateLimitDescriptorDataSourceTests
         var first = CreateSignedInContext("https://id.example.com", "user-1");
         var second = CreateSignedInContext("https://other.example.com", "user-1");
 
-        var firstPartition = BffRateLimitDescriptorDataSource.SelectUser(CreateContext(first));
-        var secondPartition = BffRateLimitDescriptorDataSource.SelectUser(CreateContext(second));
+        var firstPartition = BffRateLimitDescriptorDataSource.SelectUser(first);
+        var secondPartition = BffRateLimitDescriptorDataSource.SelectUser(second);
 
         Assert.NotEqual(firstPartition, secondPartition);
     }
 
     [Fact]
-    public void SelectUser_WhenTheRequestHasNoSession_ReturnsNull()
+    public void SelectUser_WhenTheStageHasNoSubject_ReturnsNull()
     {
         var partition = BffRateLimitDescriptorDataSource.SelectUser(
             CreateContext(new DefaultHttpContext())

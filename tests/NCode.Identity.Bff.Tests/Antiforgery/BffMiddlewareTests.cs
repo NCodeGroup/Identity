@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Antiforgery;
 using NCode.Identity.Bff.Auditing;
 using NCode.Identity.Bff.Cookies;
@@ -15,6 +16,7 @@ using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Options;
 using NCode.Identity.Bff.Sessions;
 using NCode.Identity.Bff.Tests.Frontends;
+using NCode.Identity.RateLimiting;
 using Xunit;
 
 namespace NCode.Identity.Bff.Tests.Antiforgery;
@@ -24,11 +26,13 @@ public class BffMiddlewareTests : BaseTests
     private Mock<IBffAuditRecorder> MockRecorder { get; }
     private Mock<BffSessionResolver> MockResolver { get; }
     private Mock<IAntiforgery> MockAntiforgery { get; }
+    private Mock<IRateLimitGate> MockRateLimitGate { get; }
 
     public BffMiddlewareTests()
     {
         MockRecorder = CreateStrictMock<IBffAuditRecorder>();
         MockAntiforgery = CreateStrictMock<IAntiforgery>();
+        MockRateLimitGate = CreateStrictMock<IRateLimitGate>();
 
         var timeProvider = new FakeTimeProvider(
             new DateTimeOffset(2026, 1, 2, 5, 0, 0, TimeSpan.Zero)
@@ -54,14 +58,95 @@ public class BffMiddlewareTests : BaseTests
             MockRecorder.Object
         );
 
+    // An endpoint that opts out of rate limiting, so the strict gate mock proves that no stage of it is judged.
+    private static Endpoint CreateUnlimitedEndpoint(object marker) =>
+        CreateEndpoint(marker, RateLimitingMetadata.Disabled);
+
+    private static Endpoint CreateEndpoint(params object[] metadata) =>
+        new(null, new EndpointMetadataCollection(metadata), "endpoint");
+
     private static DefaultHttpContext CreatePageContext(string method)
     {
         var httpContext = CreateContext(guarded: false);
         httpContext.Request.Method = method;
-        httpContext.SetEndpoint(
-            new Endpoint(null, new EndpointMetadataCollection(new BffPageAttribute()), "page")
-        );
+        var endpoint = CreateUnlimitedEndpoint(new BffPageAttribute());
+        httpContext.SetEndpoint(endpoint);
         return httpContext;
+    }
+
+    // A request to an API of the bff surface that passes the anti-forgery checks when it carries the header.
+    private static DefaultHttpContext CreateLimitedContext(bool withAntiforgeryHeader)
+    {
+        var httpContext = CreateContext(guarded: false);
+        var surface = RateLimitingMetadata.ForSurface(BffRateLimits.Surface);
+        var endpoint = CreateEndpoint(new BffApiAttribute(), surface);
+        httpContext.SetEndpoint(endpoint);
+        if (withAntiforgeryHeader)
+        {
+            httpContext.Request.Headers[BffDefaults.AntiforgeryHeaderName] =
+                BffDefaults.AntiforgeryHeaderValue;
+        }
+
+        return httpContext;
+    }
+
+    // The result the rate-limit gate answers a refused request with, which the middleware executes once.
+    private IResult CreateRefusal(HttpContext httpContext)
+    {
+        var mockRefusal = CreateStrictMock<IResult>();
+        mockRefusal
+            .Setup(x => x.ExecuteAsync(httpContext))
+            .Returns(Task.CompletedTask)
+            .Verifiable(Times.Once);
+        return mockRefusal.Object;
+    }
+
+    private void SetupAddressJudgement(HttpContext httpContext, IResult? refusal) =>
+        MockRateLimitGate
+            .Setup(x => x.InvokeAsync(httpContext, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(refusal)
+            .Verifiable(Times.Once);
+
+    private void SetupUserJudgement(
+        HttpContext httpContext,
+        BffSessionState session,
+        IResult? refusal
+    )
+    {
+        SetupSession(httpContext, session);
+        MockRateLimitGate
+            .Setup(x =>
+                x.JudgeAsync(
+                    httpContext,
+                    RateLimitStages.Authenticated,
+                    session.Metadata,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(refusal)
+            .Verifiable(Times.Once);
+    }
+
+    private void SetupSession(HttpContext httpContext, BffSessionState? session) =>
+        MockResolver
+            .Setup(x => x.ResolveAsync(httpContext, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session)
+            .Verifiable();
+
+    private static BffSessionState CreateSession()
+    {
+        var metadata = new BffSessionMetadata
+        {
+            Authority = BffTestFrontends.Authority,
+            ClientId = BffTestFrontends.ClientId,
+        };
+        return new BffSessionState(
+            new string('h', 43),
+            "key",
+            1,
+            metadata,
+            new BffSessionPayload()
+        );
     }
 
     private static DefaultHttpContext CreateContext(bool guarded)
@@ -70,9 +155,8 @@ public class BffMiddlewareTests : BaseTests
         httpContext.Response.Body = new MemoryStream();
         if (guarded)
         {
-            httpContext.SetEndpoint(
-                new Endpoint(null, new EndpointMetadataCollection(new BffApiAttribute()), "guarded")
-            );
+            var endpoint = CreateUnlimitedEndpoint(new BffApiAttribute());
+            httpContext.SetEndpoint(endpoint);
         }
         return httpContext;
     }
@@ -99,7 +183,7 @@ public class BffMiddlewareTests : BaseTests
         var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            middleware.InvokeAsync(httpContext)
+            middleware.InvokeAsync(httpContext, MockRateLimitGate.Object)
         );
     }
 
@@ -124,7 +208,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
@@ -153,7 +237,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
         Assert.Equal(
@@ -181,7 +265,7 @@ public class BffMiddlewareTests : BaseTests
             BffTestFrontends.CreateCatalog(x => x.TrustedOrigins = [origin])
         );
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
     }
@@ -225,7 +309,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
@@ -244,7 +328,7 @@ public class BffMiddlewareTests : BaseTests
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
         var feature = httpContext.Features.Get<BffRequestFeature>();
@@ -257,9 +341,7 @@ public class BffMiddlewareTests : BaseTests
     {
         var httpContext = CreateContext(guarded: false);
         httpContext.Request.Method = HttpMethods.Get;
-        httpContext.SetEndpoint(
-            new Endpoint(null, new EndpointMetadataCollection(new BffPageAttribute()), "page")
-        );
+        httpContext.SetEndpoint(CreateUnlimitedEndpoint(new BffPageAttribute()));
         var nextCalled = false;
         var middleware = CreateMiddleware(_ =>
         {
@@ -267,7 +349,7 @@ public class BffMiddlewareTests : BaseTests
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
         var feature = httpContext.Features.Get<BffRequestFeature>();
@@ -281,9 +363,7 @@ public class BffMiddlewareTests : BaseTests
         var httpContext = CreateContext(guarded: false);
         httpContext.Request.Method = HttpMethods.Get;
         httpContext.Request.Headers.Origin = "https://evil.example.com";
-        httpContext.SetEndpoint(
-            new Endpoint(null, new EndpointMetadataCollection(new BffHubAttribute()), "hub")
-        );
+        httpContext.SetEndpoint(CreateUnlimitedEndpoint(new BffHubAttribute()));
         var nextCalled = false;
         var middleware = CreateMiddleware(_ =>
         {
@@ -301,7 +381,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
@@ -317,9 +397,7 @@ public class BffMiddlewareTests : BaseTests
         var httpContext = CreateContext(guarded: false);
         httpContext.Request.Method = HttpMethods.Get;
         httpContext.Request.Headers.Origin = "https://app.example.com";
-        httpContext.SetEndpoint(
-            new Endpoint(null, new EndpointMetadataCollection(new BffHubAttribute()), "hub")
-        );
+        httpContext.SetEndpoint(CreateUnlimitedEndpoint(new BffHubAttribute()));
         var nextCalled = false;
         var middleware = CreateMiddleware(_ =>
         {
@@ -327,7 +405,7 @@ public class BffMiddlewareTests : BaseTests
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
         var feature = httpContext.Features.Get<BffRequestFeature>();
@@ -364,7 +442,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
@@ -398,7 +476,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
         Assert.Equal(
@@ -428,19 +506,7 @@ public class BffMiddlewareTests : BaseTests
                     var feature = context.Features.Get<BffRequestFeature>();
                     Assert.NotNull(feature);
                     feature.Principal = principal;
-                    return ValueTask.FromResult<BffSessionState?>(
-                        new BffSessionState(
-                            new string('h', 43),
-                            "key",
-                            1,
-                            new BffSessionMetadata
-                            {
-                                Authority = BffTestFrontends.Authority,
-                                ClientId = BffTestFrontends.ClientId,
-                            },
-                            new BffSessionPayload()
-                        )
-                    );
+                    return ValueTask.FromResult<BffSessionState?>(CreateSession());
                 }
             )
             .Verifiable();
@@ -455,7 +521,7 @@ public class BffMiddlewareTests : BaseTests
             )
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
         Assert.Same(principal, seen);
@@ -484,7 +550,7 @@ public class BffMiddlewareTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
@@ -505,7 +571,7 @@ public class BffMiddlewareTests : BaseTests
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
     }
@@ -522,7 +588,7 @@ public class BffMiddlewareTests : BaseTests
             )
             .Verifiable();
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, httpContext.Response.StatusCode);
     }
@@ -538,7 +604,7 @@ public class BffMiddlewareTests : BaseTests
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
         Assert.Null(httpContext.Features.Get<BffRequestFeature>()?.CheckedEndpoint);
@@ -552,7 +618,7 @@ public class BffMiddlewareTests : BaseTests
             throw new BffStoreUnavailableException("down", new InvalidOperationException())
         );
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, httpContext.Response.StatusCode);
         Assert.Equal(
@@ -574,10 +640,150 @@ public class BffMiddlewareTests : BaseTests
             throw new BffTokenUnavailableException(status, BffTokenFailureReasons.SessionRequired)
         );
 
-        await middleware.InvokeAsync(httpContext);
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.Equal(status, httpContext.Response.StatusCode);
         Assert.Equal(expectedType, ReadProblem(httpContext).GetProperty("type").GetString());
+    }
+
+    #endregion
+
+    #region Rate Limit Tests
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheAddressIsOverItsLimit_AnswersTheRefusalBeforeTheChecksAndTheSession()
+    {
+        // The strict recorder and resolver mocks have no setup, so checking the request or reading its session throws.
+        var httpContext = CreateLimitedContext(withAntiforgeryHeader: false);
+        var refusal = CreateRefusal(httpContext);
+        SetupAddressJudgement(httpContext, refusal);
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.False(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheChecksRefuseALimitedRequest_CountsItByItsAddressWithoutReadingItsSession()
+    {
+        var httpContext = CreateLimitedContext(withAntiforgeryHeader: false);
+        SetupAddressJudgement(httpContext, refusal: null);
+        MockRecorder
+            .Setup(x =>
+                x.AntiforgeryRejectedAsync(
+                    httpContext,
+                    BffRequestGuard.AntiforgeryHeaderMissing,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheUserIsOverItsLimit_AnswersTheRefusalBeforeAuthorization()
+    {
+        var httpContext = CreateLimitedContext(withAntiforgeryHeader: true);
+        var refusal = CreateRefusal(httpContext);
+        SetupAddressJudgement(httpContext, refusal: null);
+        SetupUserJudgement(httpContext, CreateSession(), refusal);
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.False(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenBothLimitsAdmitTheRequest_CallsNext()
+    {
+        var httpContext = CreateLimitedContext(withAntiforgeryHeader: true);
+        SetupAddressJudgement(httpContext, refusal: null);
+        SetupUserJudgement(httpContext, CreateSession(), refusal: null);
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenALimitedRequestHasNoSession_JudgesOnlyItsAddress()
+    {
+        var httpContext = CreateLimitedContext(withAntiforgeryHeader: true);
+        SetupAddressJudgement(httpContext, refusal: null);
+        SetupSession(httpContext, session: null);
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenALimitedEndpointIsNotGuarded_JudgesOnlyItsAddress()
+    {
+        // The cookie authenticates no request to such an endpoint, as to the login route, so its session is not read.
+        var httpContext = CreateContext(guarded: false);
+        var surface = RateLimitingMetadata.ForSurface(BffRateLimits.Surface);
+        httpContext.SetEndpoint(CreateEndpoint(surface));
+        SetupAddressJudgement(httpContext, refusal: null);
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenAnEndpointNamesAnotherSurface_LeavesItToThatSurfacesGate()
+    {
+        var httpContext = CreateContext(guarded: true);
+        httpContext.Request.Headers[BffDefaults.AntiforgeryHeaderName] =
+            BffDefaults.AntiforgeryHeaderValue;
+        var surface = RateLimitingMetadata.ForSurface(BffRateLimits.BackChannelLogoutSurface);
+        httpContext.SetEndpoint(CreateEndpoint(new BffApiAttribute(), surface));
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.True(nextCalled);
     }
 
     #endregion

@@ -5,16 +5,21 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using NCode.Identity.AspNetCore;
 using NCode.Identity.Bff.Auditing;
 using NCode.Identity.Bff.Endpoints;
 using NCode.Identity.Bff.Frontends;
 using NCode.Identity.Bff.Responses;
 using NCode.Identity.Bff.Sessions;
+using NCode.Identity.RateLimiting;
 
 namespace NCode.Identity.Bff.Antiforgery;
 
 /// <summary>
-/// Applies the BFF request checks before authentication, and answers the BFF's store and token failures.
+/// Applies the BFF request checks before authentication, and answers the BFF's store and token failures. It judges the
+/// <c>bff</c> rate-limit surface around them: the limit of the request's address first, so a request that the checks or
+/// authorization refuse counts and a request over the limit costs no session read, and, once a guarded endpoint's
+/// request passed the checks, the limit of the user its session belongs to.
 /// </summary>
 internal class BffMiddleware(
     RequestDelegate next,
@@ -34,7 +39,8 @@ internal class BffMiddleware(
     /// Runs the middleware for a request.
     /// </summary>
     /// <param name="context">The current HTTP context.</param>
-    public async Task InvokeAsync(HttpContext context)
+    /// <param name="rateLimitGate">The rate-limit gate, which the request's services resolve.</param>
+    public async Task InvokeAsync(HttpContext context, IRateLimitGate rateLimitGate)
     {
         if (context.Features.Get<IAuthenticationFeature>() is not null)
         {
@@ -50,8 +56,28 @@ internal class BffMiddleware(
         if (BffGuardedEndpoints.IsGuarded(endpoint))
             feature.CheckedEndpoint = endpoint;
 
+        // An endpoint that names another surface is judged by that surface's own gate, and one that opts out by none.
+        var isLimited = string.Equals(
+            endpoint.RateLimiting?.Surface,
+            BffRateLimits.Surface,
+            StringComparison.Ordinal
+        );
+
         try
         {
+            if (isLimited)
+            {
+                var addressRefusal = await rateLimitGate.InvokeAsync(
+                    context,
+                    context.RequestAborted
+                );
+                if (addressRefusal is not null)
+                {
+                    await addressRefusal.ExecuteAsync(context);
+                    return;
+                }
+            }
+
             var refusal = await GetRefusalAsync(context, endpoint, feature, context.RequestAborted);
             if (refusal is { } refused)
             {
@@ -69,6 +95,20 @@ internal class BffMiddleware(
                     context.RequestAborted
                 );
                 return;
+            }
+
+            if (isLimited && feature.CheckedEndpoint is not null)
+            {
+                var userRefusal = await JudgeUserAsync(
+                    context,
+                    rateLimitGate,
+                    context.RequestAborted
+                );
+                if (userRefusal is not null)
+                {
+                    await userRefusal.ExecuteAsync(context);
+                    return;
+                }
             }
 
             await Next(context);
@@ -91,6 +131,34 @@ internal class BffMiddleware(
                 context.RequestAborted
             );
         }
+    }
+
+    /// <summary>
+    /// Resolves the session of a guarded endpoint's request, which authentication then reads without another store
+    /// call, and judges the <see cref="RateLimitStages.Authenticated"/> stage of the endpoint's surface with the
+    /// session's metadata as the stage's subject.
+    /// </summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <param name="rateLimitGate">The rate-limit gate that judges the stage.</param>
+    /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <returns>The result that answers a refused request, or <see langword="null"/> when the stage admits the request
+    /// or the request has no session.</returns>
+    private async ValueTask<IResult?> JudgeUserAsync(
+        HttpContext context,
+        IRateLimitGate rateLimitGate,
+        CancellationToken cancellationToken
+    )
+    {
+        var session = await Resolver.ResolveAsync(context, cancellationToken);
+        if (session is null)
+            return null;
+
+        return await rateLimitGate.JudgeAsync(
+            context,
+            RateLimitStages.Authenticated,
+            session.Metadata,
+            cancellationToken
+        );
     }
 
     private async ValueTask<(

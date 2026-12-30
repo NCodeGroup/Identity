@@ -60,9 +60,10 @@ the management API at `/api` on the origin of its authority.**
      (`ManagementApiUrl`, `BundleRootPath`, `Features` and `Branding`) and returns `IManagementConsoleBuilder`, which
      exposes the `IdentityBffBuilder`.
    - `MapManagementConsole()` maps the console's endpoints and limits each by the BFF's `bff` rate-limit surface, so
-     every endpoint of the host but its health probes and its back-channel logout endpoint counts in `bff_address` and
-     `bff_user`, and the back-channel logout endpoint counts in `bff_backchannel_logout`, which `RateLimiting:Limits`
-     sets ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+     every endpoint of the host but its health probes and its back-channel logout endpoint counts in `bff_address`, a
+     management API forwarder and `/bff/user` count a signed-in user's requests in `bff_user` too, and the back-channel
+     logout endpoint counts in `bff_backchannel_logout`, which `RateLimiting:Limits` sets
+     ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
    - The host's `Program.cs` holds composition only.
 3. **Topology.** The console is served at the root of its origin as the fallback BFF frontend `mgmt`
    (`ManagementConsoleDefaults.FrontendName`), so no selection rule exists, and its cookie is `__Host-Http-bff.mgmt`.

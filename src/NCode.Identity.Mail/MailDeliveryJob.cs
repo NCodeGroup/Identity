@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text;
 using System.Text.Json;
 using NCode.Identity.Dispatch;
 
@@ -26,4 +27,17 @@ internal sealed record MailDeliveryJob(string ModelName, JsonElement Model) : ID
     /// Gets the options with which a model is written into a job and read back from it.
     /// </summary>
     public static JsonSerializerOptions ModelJsonOptions { get; } = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Writes the members the record prints, which leave out the model, so the values it carries, such as a one-time
+    /// code and the address it is mailed to, reach no log, debugger display or exception message.
+    /// </summary>
+    /// <param name="builder">The builder that receives the printed members.</param>
+    /// <returns><see langword="true"/>, because members were written.</returns>
+    // See ADR-1532.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("ModelName = ").Append(ModelName);
+        return true;
+    }
 }

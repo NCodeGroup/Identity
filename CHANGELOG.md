@@ -854,32 +854,29 @@ Until the first stable release, the [Unreleased] section describes the product a
   `UnwrapAsync`, which writes the key into an `IBufferWriter<byte>`) and returns `WrappedKey` (`WrapperName`, `KeyId`,
   `Ciphertext`); both, with `KeyWrapperNames`, live in `NCode.Identity.Secrets.Abstractions` under
   `NCode.Identity.Secrets.KeyWrapping`, and the offline recovery wrapper implements the same contract. The local wrapper
-  is configured through `LocalKeyWrapperOptions`, and the opt-in packages `NCode.Identity.Secrets.AwsKms`,
-  `.AzureKeyVault` and `.GoogleCloudKms` register a wrapper with `Add<Vendor>KeyWrapper` and
-  `<Vendor>KeyWrapperOptions`. `WrappedKeyCiphertext.GetByteCount` and `WrappedKeyCiphertext.Decode` decode a
-  `WrappedKey.Ciphertext` stored as base64url into a caller-supplied span or `IBufferWriter<byte>` and throw
-  `CryptographicException` for empty or malformed text; the AES-GCM, AWS KMS, Azure Key Vault and Google Cloud KMS
-  wrappers decode through it, so every wrapper reports empty ciphertext as "The wrapped key is empty."
+  is configured through `LocalKeyWrapperOptions`, and each registered NCode.Secrets `IRemoteKeyWrapper` is a root key
+  provider of the same name through one adapter. `WrappedKeyCiphertext.GetByteCount` and `WrappedKeyCiphertext.Decode`
+  decode a `WrappedKey.Ciphertext` stored as base64url into a caller-supplied span or `IBufferWriter<byte>` and throw
+  `CryptographicException` for empty or malformed text; the AES-GCM wrapper and the adapter decode through it, so every
+  wrapper reports empty ciphertext as "The wrapped key is empty."
   ([ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md),
   [#373](https://github.com/NCodeGroup/Identity/issues/373)).
 
-- **`NCode.Identity.Secrets.AwsKms` wraps the root key with AWS KMS.** `AddAwsKmsKeyWrapper` (`aws-kms`, section
-  `SecretProtection:RootKeyProviders:AwsKms`, a key or alias ARN) binds each wrap to its owner through the KMS
-  encryption context and takes credentials from the AWS SDK's default chain, never from configuration. The reference
-  host and the Helm chart wire it in; the chart federates the pod's service-account token with AWS
-  (`secretProtection.awsKms`) only when `aws-kms` is selected, and refuses a malformed key ARN
+- **AWS KMS wraps the root key.** The `aws-kms` root key provider (`SecretProtection:RootKeyId`, a key or alias ARN)
+  binds each wrap to its owner through the KMS encryption context and takes credentials from the AWS SDK's default
+  chain, never from configuration. The reference host and the Helm chart wire it in; the chart federates the pod's
+  service-account token with AWS (`secretProtection.awsKms`) only when `aws-kms` is selected, and refuses a malformed
+  key ARN
   ([ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md)).
 
-- **`NCode.Identity.Secrets.GoogleCloudKms` and `NCode.Identity.Secrets.AzureKeyVault` wrap the root key with Google
-  Cloud KMS and Azure Key Vault.** The Google Cloud KMS wrapper (`google-cloud-kms`, `AddGoogleCloudKmsKeyWrapper`,
-  crypto key resource name in `SecretProtection:RootKeyProviders:GoogleCloudKms:KeyName`) binds each wrap to its owner
-  through the additional authenticated data and checks CRC32C checksums on every request and response. The Azure Key
-  Vault wrapper (`azure-key-vault`, `AddAzureKeyVaultKeyWrapper`, key identifier in
-  `SecretProtection:RootKeyProviders:AzureKeyVault:KeyId`) wraps with `RSA-OAEP-256` and refuses an RSA key under 3072
-  bits. Both take keyless credentials from their SDK's default chain (Application Default Credentials,
-  `DefaultAzureCredential`), never from configuration. The reference host and the Helm chart wire them in; the chart's
-  `secretProtection.googleCloudKms` / `secretProtection.azureKeyVault` values mount workload identity credentials only
-  for the selected provider and refuse a malformed key name, key identifier or workload identity pool provider
+- **Google Cloud KMS and Azure Key Vault wrap the root key.** The `google-cloud-kms` root key provider (a crypto key
+  resource name in `SecretProtection:RootKeyId`) binds each wrap to its owner through the additional authenticated data
+  and checks CRC32C checksums on every request and response. The `azure-key-vault` root key provider (a key identifier
+  in `SecretProtection:RootKeyId`) wraps with `RSA-OAEP-256` and refuses an RSA key under 3072 bits. Both take keyless
+  credentials from their SDK's default chain (Application Default Credentials, `DefaultAzureCredential`), never from
+  configuration. The reference host and the Helm chart wire them in; the chart's `secretProtection.googleCloudKms` /
+  `secretProtection.azureKeyVault` values mount workload identity credentials only for the selected provider and refuse
+  a malformed key name, key identifier or workload identity pool provider
   ([ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md),
   [#173](https://github.com/NCodeGroup/Identity/issues/173)).
 
@@ -4567,7 +4564,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   (`IMasterKeyStore.GetWrappedByKeyPageAsync`); a change of a team's root key reads only the master keys under the
   team's key and those of the owners under the team (`IMasterKeyStore.GetOwnerPageAsync`). An Azure Key Vault key
   reference names a host under the deployment's Key Vault or Managed HSM host suffixes
-  (`SecretProtection:RootKeyProviders:AzureKeyVault:ReferencedKeyHostSuffixes`, by default the public, China and US
+  (`SecretProtection:RemoteKeyProviders:AzureKeyVault:AllowedHostSuffixes`, by default the public, China and US
   government cloud domains). Which owners can bring a key is a registered `IOwnerRootKeyPolicy`: the `platform` owner
   and the control-plane tenant, which the management API authenticates against, are refused, a consumer registers its
   own, and a `PUT` for a refused owner answers `400`. A root key is `active`, `unavailable` or `removing`, and an

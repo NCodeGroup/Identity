@@ -13,7 +13,9 @@ protocol clients and BFFs
 keys of the stored-secret hierarchy under a root key, the deployment's
 ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)) or a
 tenant's own ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). The first role is the
-NCode.Secrets product's `IRemoteKeyProvider`, implemented by a package for each service, `NCode.Secrets.<Vendor>`.
+NCode.Secrets product's remote key contracts, such as `IRemoteKeyManager` and `IRemoteKeySigner`, which a package for
+each service, `NCode.Secrets.<Vendor>`, implements as `IRemoteKeyService`s that `IRemoteKeyServiceCatalog` finds by
+contract type.
 
 These forces shape where the second role lives:
 
@@ -37,7 +39,7 @@ These forces shape where the second role lives:
 ## Decision
 
 **NCode.Secrets holds every call to a key management service. Wrapping under a key a service holds is a contract of its
-own there, `IRemoteKeyWrapper`, which each vendor package implements beside `IRemoteKeyProvider`, and NCode.Identity
+own there, `IRemoteKeyWrapper`, which each vendor package implements beside its other contracts, and NCode.Identity
 wraps root keys through one adapter over that contract that names no vendor.**
 
 1. **One package per service, both roles in it.** `NCode.Secrets.<Vendor>` holds the service's client, credentials, call
@@ -60,7 +62,7 @@ wraps root keys through one adapter over that contract that names no vendor.**
    - Each call is traced and measured as a remote key call is.
 3. **No vendor code in NCode.Identity.** No package here references a key management service's SDK, builds its requests
    or parses its identifiers. `NCode.Identity.Secrets.RemoteKeys` is the one package that names the vendors, and it only
-   registers them: `AddRemoteKeyProvidersIfConfigured()` and `AddRemoteKeyWrappers()`, both on
+   registers them: `AddRemoteKeyProvidersIfConfigured(configuration)` and `AddRemoteKeyWrappers(configuration)`, both on
    `IServiceBuilder<SecretsLibrary>`.
 4. **One adapter.** `NCode.Identity.Secrets.Persistence` holds the internal adapter that makes a registered
    `IRemoteKeyWrapper` a root key provider. It supplies the configured key, the context and its label, the session name,
@@ -79,7 +81,7 @@ wraps root keys through one adapter over that contract that names no vendor.**
 
 ## Options considered
 
-| Force | A key-wrapper package per service here | `IKeyWrapper` moves to NCode.Secrets | Wrap methods on `IRemoteKeyProvider` | A wrap contract there, one adapter here |
+| Force | A key-wrapper package per service here | `IKeyWrapper` moves to NCode.Secrets | Wrap methods on the provider contract | A wrap contract there, one adapter here |
 | --- | --- | --- | --- | --- |
 | Vendor code in one place | No: about 430 lines a service here, over the client there | Yes | Yes | Yes |
 | Policy stays in NCode.Identity | Yes | No: the configured key, its setting names and the stored form go with it | Yes | Yes |
@@ -93,7 +95,7 @@ wraps root keys through one adapter over that contract that names no vendor.**
   product.
 - **`IKeyWrapper` and its implementations in NCode.Secrets.** Rejected: that contract is the root role. It reports
   problems with the deployment's settings and returns the form the `MasterKeys` table stores.
-- **Wrap and unwrap as members of `IRemoteKeyProvider`.** Rejected: it joins two capabilities, breaks every provider
+- **Wrap and unwrap as members of the provider contract.** Rejected: it joins two capabilities, breaks every provider
   written outside the product, and the key ring provider, whose keys an operator creates for signing and decryption,
   would have to throw.
 - **A wrap contract in NCode.Secrets and one adapter in NCode.Identity (chosen).** It separates the vendor's call from
@@ -105,8 +107,8 @@ wraps root keys through one adapter over that contract that names no vendor.**
 - Another service is one NCode.Secrets package. NCode.Identity gains a registration line and no logic.
 - A change to a vendor's wrap call needs an NCode.Secrets release, which NCode.Identity then takes
   ([ADR-1545](1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md)).
-- The contract can only grow once NCode.Secrets publishes it in a stable release, so the adapter is built against a
-  release candidate first.
+- NCode.Secrets 2.0.0 published the contract, and NCode.Identity took that release with the adapter
+  ([#1296](https://github.com/NCodeGroup/Identity/issues/1296)).
 - A host that only signs with a service's keys also carries that package's wrapping code, unregistered. It adds no
   dependency, because both roles use the same SDK.
 - A root key outside the cell's cloud regions stops the host as it starts.
@@ -123,10 +125,14 @@ wraps root keys through one adapter over that contract that names no vendor.**
 - [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md) — the root key an owner brings
 - [ADR-1539](1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md)
   — secrets management over the key model
-- [NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v1.16.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)
+- [NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v2.0.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)
   — the remote key provider contract and what its failures mean
-- [NCodeGroup/Secrets ADR-1569](https://github.com/NCodeGroup/Secrets/blob/v1.16.0/docs/decisions/1569-each-key-management-service-has-a-remote-key-provider-package-whose-client-is-its-public-seam.md)
+- [NCodeGroup/Secrets ADR-1569](https://github.com/NCodeGroup/Secrets/blob/v2.0.0/docs/decisions/1569-each-key-management-service-has-a-remote-key-provider-package-whose-client-is-its-public-seam.md)
   — the provider package of each service
+- [NCodeGroup/Secrets ADR-1745](https://github.com/NCodeGroup/Secrets/blob/v2.0.0/docs/decisions/1745-a-key-is-wrapped-under-a-services-key-through-a-contract-of-its-own-that-says-whether-it-binds-a-context.md)
+  — the `IRemoteKeyWrapper` contract
+- [NCodeGroup/Secrets ADR-1750](https://github.com/NCodeGroup/Secrets/blob/v2.0.0/docs/decisions/1750-a-remote-key-capability-is-found-by-its-contract-type-from-registered-contracts.md)
+  — a capability found by its contract type
 - [`NCode.Identity.Secrets.RemoteKeys`](../../src/NCode.Identity.Secrets.RemoteKeys/DefaultRegistration.cs) — the
   registration of the vendors
 - [`KeyResidencyOptions`](../../src/NCode.Identity.Secrets.Abstractions/Options/KeyResidencyOptions.cs) — the

@@ -11,6 +11,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// </summary>
 public sealed class ShiftedTimeProviderTests
 {
+    #region GetUtcNow Tests
+
     [Fact]
     public void GetUtcNow_WhenCreated_IsTheStartOfAMinute()
     {
@@ -28,8 +30,14 @@ public sealed class ShiftedTimeProviderTests
         var created = clock.GetUtcNow();
         var systemCreated = TimeProvider.System.GetUtcNow();
 
-        SpinWait.SpinUntil(() => TimeProvider.System.GetUtcNow() > systemCreated);
+        var moved = SpinWait.SpinUntil(
+            () => TimeProvider.System.GetUtcNow() > systemCreated,
+            TimeSpan.FromSeconds(5)
+        );
 
+        Assert.True(moved);
         Assert.Equal(created, clock.GetUtcNow());
     }
+
+    #endregion
 }

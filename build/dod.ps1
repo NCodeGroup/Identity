@@ -23,6 +23,10 @@
     build of main does, and a stable package with a prerelease dependency fails the pack (NU5104) in a pull request and
     in the merge queue, before it reaches main (ADR-1263).
 
+    The instruction topics stage runs the fixture tests of ./build/instruction-topics.ps1, which end with the
+    repository's own files: each C# topic instruction file is in its core file's index, has a .claude/rules/ file with
+    the same paths, and names only globs that match a file (ADR-1170).
+
     The openapi version stage runs the fixture tests of ./build/openapi-version.ps1, which stamps a release's version
     into the OpenAPI document, and a full run's openapi document stage generates the host's OpenAPI document at
     artifacts/openapi/v1.json from the build output, which CI uploads (ADR-1505).
@@ -220,6 +224,12 @@ Push-Location $repoRoot
 try {
     Invoke-Step 'agent customizations' {
         & (Join-Path $PSScriptRoot 'tests\agent-customizations.tests.ps1')
+        $global:LASTEXITCODE = 0
+    }
+    # Topic files gate: a topic file no index names, or whose .claude/rules/ file is missing or has other paths, silently
+    # stops loading for the code it governs (ADR-1170). Its fixture tests end with the repository's own files.
+    Invoke-Step 'instruction topics' {
+        & (Join-Path $PSScriptRoot 'tests\instruction-topics.tests.ps1')
         $global:LASTEXITCODE = 0
     }
     Invoke-Step 'affected-tests selector' {

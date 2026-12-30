@@ -24,7 +24,8 @@ change that a line below describes, read that file, whichever file the change is
   a store, starts a host or drives a protocol flow.
 
 Put a new rule in the topic file whose code it governs, and here only when it governs every test file. Give a topic that
-fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line above.
+fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line above, which
+`./build/instruction-topics.ps1` checks.
 
 ## Nested calls
 

@@ -58,7 +58,7 @@ a change that a line below describes, read that file, whichever file the change 
 
 Put a new rule in the topic file whose code it governs, and here only when it governs every production file. Give a
 topic that fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line
-above.
+above, which `./build/instruction-topics.ps1` checks.
 
 ## 1. Language & async
 

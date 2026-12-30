@@ -106,4 +106,15 @@ internal static partial class Log
         Message = "A pass of the dispatch outbox drainer failed; the next pass runs after the poll interval."
     )]
     internal static partial void OutboxDrainFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobOutcomeNotRecorded,
+        Level = LogLevel.Warning,
+        Message = "The outcome of a '{JobKind}' dispatch job was not recorded; the job is claimed again once its claim expires."
+    )]
+    internal static partial void OutboxJobOutcomeNotRecorded(
+        this ILogger logger,
+        string jobKind,
+        Exception exception
+    );
 }

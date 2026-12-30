@@ -106,7 +106,9 @@ dispatcher, and PostgreSQL is its reference store.
 7. **A claim expires.** A claim lasts `ClaimDuration`, which the options validator requires to exceed the longest
    registered job timeout, and a row whose claim expired is claimed again. A completion, a retry or a park updates the
    row only while it still holds the token the drainer claimed it with, so a drainer whose claim expired changes
-   nothing.
+   nothing. The drainer records each outcome in a unit of work of its own, on a token bounded as work that follows a
+   committed change is ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), so a
+   host that stops as a job ends still records it; an outcome it cannot record is logged, and the job's claim expires.
 8. **A job runs under its owner.** The drainer unprotects the payload and runs the kind's handlers in one async scope
    under the scope `IDispatchJobOwnerContext` begins, the tenant's ambient scope for a tenant's job, as the in-process
    drain runs them; a handler that needs the tenant's `OpenIdContext` materializes it through
@@ -114,9 +116,10 @@ dispatcher, and PostgreSQL is its reference store.
    delivery is at least once.
 9. **A failure backs off with jitter, then parks.** A failed attempt reschedules the row once, however many handlers
    failed, after the job's exponential back-off with full jitter. A row whose attempts are exhausted is parked: kept,
-   logged at Error and counted. A payload that does not unprotect, or that the serializer refuses, parks the row at
-   once, failing closed. A person retries or discards a parked row through the management API, and discarding it erases
-   its payload.
+   logged at Error and counted. A payload that does not decrypt, or that the serializer refuses, parks the row at once,
+   failing closed, while any other failure to read it, such as a key management service that cannot be reached, fails
+   the attempt as a handler's failure does. A person retries or discards a parked row through the management API, and
+   discarding it erases its payload.
 10. **A delivered row keeps no payload.** Completion erases the envelope with the state change, and a periodic pass,
     which one replica runs per interval through `PeriodicPassClaims`, deletes delivered rows older than
     `DeliveredRetention` in bounded batches.

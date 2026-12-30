@@ -23,4 +23,9 @@ internal static class EventIds
     public const int OutboxJobPayloadUnreadable = Base + 7;
     public const int OutboxJobClaimLost = Base + 8;
     public const int OutboxDrainFailed = Base + 9;
+
+    /// <summary>
+    /// Identifies the event that the outcome of a dispatch job the outbox drainer ran was not recorded.
+    /// </summary>
+    public const int OutboxJobOutcomeNotRecorded = Base + 10;
 }

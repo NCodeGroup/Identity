@@ -67,7 +67,11 @@ contributor has the whole loop:
   final gate.
 - **The repository's instructions win.** `repository.instructions.md` wins over
   [`project-template.instructions.md`](../../.github/instructions/project-template.instructions.md), and the family's
-  `csharp-production.instructions.md` and `csharp-testing.instructions.md` win over the template's generic C# files.
+  `csharp-production.instructions.md` and `csharp-testing.instructions.md`, with the topic files they index, win over
+  the template's generic C# files.
+- **A rule loads with the code it governs.** A rule for one kind of C# code is in a topic file,
+  `csharp-<topic>.instructions.md`, whose `applyTo` names that code, so an agent's context holds the rules its files
+  need. The core file's index names the change that needs each topic, for the code no path shows.
 - **A workflow change is made in project-template** and pulled in with `/plan-template-update`. A repository-specific
   rule belongs in the instruction files, which every agent in the loop already loads.
 - **`PLAN.md` never outlives its change.** [GitHub issues](https://github.com/NCodeGroup/Identity/issues) track pending

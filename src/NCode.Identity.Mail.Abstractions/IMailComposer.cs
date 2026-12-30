@@ -18,6 +18,12 @@ public interface IMailComposer
     Type ModelType { get; }
 
     /// <summary>
+    /// Gets the stable name of the model, which a queued delivery stores in place of the model's type, so the delivery
+    /// finds this composer by it. It is unique among the registered composers.
+    /// </summary>
+    string ModelName { get; }
+
+    /// <summary>
     /// Composes the message for <paramref name="model"/>.
     /// </summary>
     /// <param name="model">The model, which is an instance of <see cref="ModelType"/>.</param>

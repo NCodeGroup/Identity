@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.Metrics;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Testing;
@@ -21,7 +22,8 @@ public class MailDeliveryJobHandlerTests : BaseTests, IAsyncLifetime
 
     private static CodeModel Model { get; } = new(Recipient, 123456);
 
-    private static MailDeliveryJob Job { get; } = new(Model);
+    private static MailDeliveryJob Job { get; } =
+        new("code", JsonSerializer.SerializeToElement(Model, MailDeliveryJob.ModelJsonOptions));
 
     private static DispatchContext Context { get; } =
         new()
@@ -47,6 +49,7 @@ public class MailDeliveryJobHandlerTests : BaseTests, IAsyncLifetime
     {
         MockComposer = CreateStrictMock<IMailComposer>();
         MockComposer.Setup(x => x.ModelType).Returns(typeof(CodeModel)).Verifiable();
+        MockComposer.Setup(x => x.ModelName).Returns("code").Verifiable();
 
         MockTransport = CreateStrictMock<IMailTransport>();
 
@@ -185,6 +188,28 @@ public class MailDeliveryJobHandlerTests : BaseTests, IAsyncLifetime
         Assert.Equal(EventIds.MailDeliveryFailed, record.Id.Id);
         Assert.Same(failure, record.Exception);
         Assert.DoesNotContain(Recipient, record.Message);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenNoComposerHasTheModelName_CountsAFailureLogsAndRethrows()
+    {
+        var job = Job with { ModelName = "other" };
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Handler.HandleAsync(job, Context, CancellationToken.None)
+        );
+
+        Assert.Equal("No mail composer is registered for the model name 'other'.", thrown.Message);
+
+        var measurement = Assert.Single(MessagesCollector.GetMeasurementSnapshot());
+        Assert.Equal(
+            MailDeliveryMetrics.FailedResult,
+            measurement.Tags[MailDeliveryMetrics.ResultAttribute]
+        );
+        Assert.Equal(
+            EventIds.MailDeliveryFailed,
+            Assert.Single(Logger.Collector.GetSnapshot()).Id.Id
+        );
     }
 
     [Fact]

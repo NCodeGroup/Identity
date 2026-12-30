@@ -25,6 +25,7 @@ public class DefaultMailSenderTests : BaseTests
 
         MockComposer = CreateStrictMock<IMailComposer>();
         MockComposer.Setup(x => x.ModelType).Returns(typeof(CodeModel)).Verifiable();
+        MockComposer.Setup(x => x.ModelName).Returns("code").Verifiable();
 
         Sender = new DefaultMailSender(
             MockJobDispatcher.Object,
@@ -44,7 +45,11 @@ public class DefaultMailSenderTests : BaseTests
         MockJobDispatcher
             .Setup(x =>
                 x.DispatchAsync(
-                    It.Is<MailDeliveryJob>(job => ReferenceEquals(job.Model, model)),
+                    It.Is<MailDeliveryJob>(job =>
+                        job.ModelName == "code"
+                        && job.Model.GetProperty("to").GetString() == "user@example.com"
+                        && job.Model.GetProperty("code").GetInt32() == 123456
+                    ),
                     DefaultMailSender.DeliveryOptions,
                     cancellationToken
                 )

@@ -6,11 +6,11 @@ using System.Collections.Frozen;
 namespace NCode.Identity.Mail;
 
 /// <summary>
-/// Provides the registered <see cref="IMailComposer"/> of each model type, so the sender refuses a model that no
-/// composer handles before it queues it and the delivery job composes the message of the model it carries.
+/// Provides the registered <see cref="IMailComposer"/> of each model type and of each model name, so the sender refuses
+/// a model that no composer handles before it queues it, and the delivery job composes the message of the model it
+/// names.
 /// </summary>
-/// <param name="composers">The registered composers, one per model type.</param>
-// See ADR-1532.
+/// <param name="composers">The registered composers, one per model type and model name.</param>
 internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
 {
     /// <summary>
@@ -21,7 +21,7 @@ internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
     /// <exception cref="InvalidOperationException">
     /// Thrown when more than one composer is registered for the same model type.
     /// </exception>
-    private static FrozenDictionary<Type, IMailComposer> CreateComposers(
+    private static FrozenDictionary<Type, IMailComposer> CreateComposersByType(
         IEnumerable<IMailComposer> composers
     )
     {
@@ -41,7 +41,39 @@ internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
         return result.ToFrozenDictionary();
     }
 
-    private FrozenDictionary<Type, IMailComposer> Composers { get; } = CreateComposers(composers);
+    /// <summary>
+    /// Indexes the composers by the stable name of the model each one composes.
+    /// </summary>
+    /// <param name="composers">The registered composers.</param>
+    /// <returns>The composers, keyed by <see cref="IMailComposer.ModelName"/>.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when more than one composer is registered for the same model name.
+    /// </exception>
+    private static FrozenDictionary<string, IMailComposer> CreateComposersByName(
+        IEnumerable<IMailComposer> composers
+    )
+    {
+        ArgumentNullException.ThrowIfNull(composers);
+
+        var result = new Dictionary<string, IMailComposer>(StringComparer.Ordinal);
+        foreach (var composer in composers)
+        {
+            if (!result.TryAdd(composer.ModelName, composer))
+            {
+                throw new InvalidOperationException(
+                    $"More than one mail composer is registered for the model name '{composer.ModelName}'."
+                );
+            }
+        }
+
+        return result.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private FrozenDictionary<Type, IMailComposer> ComposersByType { get; } =
+        CreateComposersByType(composers);
+
+    private FrozenDictionary<string, IMailComposer> ComposersByName { get; } =
+        CreateComposersByName(composers);
 
     /// <summary>
     /// Gets the composer that composes models of type <paramref name="modelType"/>.
@@ -54,11 +86,30 @@ internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
     {
         ArgumentNullException.ThrowIfNull(modelType);
 
-        if (Composers.TryGetValue(modelType, out var composer))
+        if (ComposersByType.TryGetValue(modelType, out var composer))
             return composer;
 
         throw new InvalidOperationException(
             $"No mail composer is registered for the model type '{modelType}'."
+        );
+    }
+
+    /// <summary>
+    /// Gets the composer that composes the model named <paramref name="modelName"/>.
+    /// </summary>
+    /// <param name="modelName">The stable name of the model.</param>
+    /// <returns>The registered <see cref="IMailComposer"/>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no composer is registered for
+    /// <paramref name="modelName"/>.</exception>
+    public IMailComposer Get(string modelName)
+    {
+        ArgumentNullException.ThrowIfNull(modelName);
+
+        if (ComposersByName.TryGetValue(modelName, out var composer))
+            return composer;
+
+        throw new InvalidOperationException(
+            $"No mail composer is registered for the model name '{modelName}'."
         );
     }
 }

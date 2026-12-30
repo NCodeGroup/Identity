@@ -1,8 +1,6 @@
 # Repository-Wide Rules
 
-These files hold the rules every task in this repository follows. Copilot loads them by their `applyTo`; the lines below
-import them for Claude Code.
-
-@../../.github/instructions/project-template.instructions.md
+This file imports the rules every task in this repository follows, for Claude Code. Copilot loads them by their
+`applyTo`.
 
 @../../.github/instructions/repository.instructions.md

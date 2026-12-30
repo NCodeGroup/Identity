@@ -347,9 +347,9 @@ command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hand
 - **Claude Code** (CLI, VS Code extension or desktop app): run `/plan-feature …` and the other planning commands on
   Claude Opus 5.5, and `/orchestrate-plan` (from another session, `/orchestrate-plan <name>`) on Claude Sonnet 5.5: it
   delegates each step to the `plan-executor` subagent on Claude Sonnet 5.5 and each re-plan to a subagent on Opus, and
-  `/review-plan-diff` reviews the result. [`CLAUDE.md`](CLAUDE.md) imports this file. The subagent runs every command,
-  its Done-when check included, with the PowerShell tool, which Claude Code allows in a worktree, so a plan whose steps
-  run commands rather than edit files runs in its worktree like any other.
+  `/review-plan-diff` reviews the result. [`.claude/rules/agents.md`](.claude/rules/agents.md) imports this file. The
+  subagent runs every command, its Done-when check included, with the PowerShell tool, which Claude Code allows in a
+  worktree, so a plan whose steps run commands rather than edit files runs in its worktree like any other.
 - **Worktrees:** each plan lives in its own git worktree, `.claude/worktrees/<name>/` on the branch `worktree-<name>`,
   in every tool, so several sessions can work on different plans in one clone; `/orchestrate-plan <name>` names the plan
   when several are open. A Copilot session starts every command in the plan's folder with `Set-Location`, because its
@@ -397,7 +397,7 @@ command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hand
   request, accepts it when its merge commit is on `main` and its head matches the branch, and deletes the branch with
   `git branch -D`. Without `gh`, or without such a pull request, it stops to ask.
 - The agents, prompts and skills under `.github/`, the commands under `.claude/commands/` and `.claude/command-parts/`,
-  `.claude/agents/plan-executor.md` and `CLAUDE.md` **come from the project template**
+  `.claude/agents/plan-executor.md`, `.claude/rules/agents.md` and `CLAUDE.md` **come from the project template**
   ([`NCodeGroup/project-template`](https://github.com/NCodeGroup/project-template); the version is in
   [`.copier-answers.yml`](.copier-answers.yml)), which owns them: never hand-edit them. Change the workflow in
   project-template, then pull the new version in with `/plan-template-update`, which plans the update from a trial run

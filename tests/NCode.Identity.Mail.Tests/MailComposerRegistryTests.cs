@@ -15,7 +15,7 @@ public class MailComposerRegistryTests : BaseTests
     {
         var mockComposer = CreateStrictMock<IMailComposer>();
         mockComposer.Setup(x => x.ModelType).Returns(modelType).Verifiable();
-        mockComposer.Setup(x => x.ModelName).Returns(modelName);
+        mockComposer.Setup(x => x.ModelName).Returns(modelName).Verifiable();
         return mockComposer.Object;
     }
 
@@ -46,6 +46,24 @@ public class MailComposerRegistryTests : BaseTests
 
         Assert.Equal(
             "More than one mail composer is registered for the model name 'first'.",
+            exception.Message
+        );
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Constructor_WithAComposerWithoutAModelName_Throws(string? modelName)
+    {
+        var composer = CreateComposer(typeof(FirstModel), modelName!);
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new MailComposerRegistry([composer])
+        );
+
+        Assert.Equal(
+            $"The mail composer of the model type '{typeof(FirstModel)}' has no model name.",
             exception.Message
         );
     }

@@ -10,71 +10,61 @@ namespace NCode.Identity.Mail;
 /// a model that no composer handles before it queues it, and the delivery job composes the message of the model it
 /// names.
 /// </summary>
-/// <param name="composers">The registered composers, one per model type and model name.</param>
 // See ADR-1532.
-internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
+internal sealed class MailComposerRegistry
 {
     /// <summary>
-    /// Indexes the composers by the model type each one composes.
+    /// Initializes a new instance of the <see cref="MailComposerRegistry"/> class, reading the registered composers
+    /// once and indexing them by model type and by model name.
     /// </summary>
-    /// <param name="composers">The registered composers.</param>
-    /// <returns>The composers, keyed by <see cref="IMailComposer.ModelType"/>.</returns>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when more than one composer is registered for the same model type.
-    /// </exception>
-    private static FrozenDictionary<Type, IMailComposer> CreateComposersByType(
-        IEnumerable<IMailComposer> composers
-    )
+    /// <param name="composers">The registered composers, one per model type and model name.</param>
+    /// <exception cref="InvalidOperationException">Thrown when a composer has no model name, or when more than one
+    /// composer is registered for the same model type or the same model name.</exception>
+    public MailComposerRegistry(IEnumerable<IMailComposer> composers)
     {
         ArgumentNullException.ThrowIfNull(composers);
 
-        var result = new Dictionary<Type, IMailComposer>();
+        var composersByType = new Dictionary<Type, IMailComposer>();
+        var composersByName = new Dictionary<string, IMailComposer>(StringComparer.Ordinal);
         foreach (var composer in composers)
         {
-            if (!result.TryAdd(composer.ModelType, composer))
+            var modelName = composer.ModelName;
+            var modelType = composer.ModelType;
+            if (string.IsNullOrWhiteSpace(modelName))
             {
                 throw new InvalidOperationException(
-                    $"More than one mail composer is registered for the model type '{composer.ModelType}'."
+                    $"The mail composer of the model type '{modelType}' has no model name."
+                );
+            }
+
+            if (!composersByType.TryAdd(modelType, composer))
+            {
+                throw new InvalidOperationException(
+                    $"More than one mail composer is registered for the model type '{modelType}'."
+                );
+            }
+
+            if (!composersByName.TryAdd(modelName, composer))
+            {
+                throw new InvalidOperationException(
+                    $"More than one mail composer is registered for the model name '{modelName}'."
                 );
             }
         }
 
-        return result.ToFrozenDictionary();
+        ComposersByType = composersByType.ToFrozenDictionary();
+        ComposersByName = composersByName.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// Indexes the composers by the stable name of the model each one composes.
+    /// Gets the registered composers, keyed by <see cref="IMailComposer.ModelType"/>.
     /// </summary>
-    /// <param name="composers">The registered composers.</param>
-    /// <returns>The composers, keyed by <see cref="IMailComposer.ModelName"/>.</returns>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when more than one composer is registered for the same model name.
-    /// </exception>
-    private static FrozenDictionary<string, IMailComposer> CreateComposersByName(
-        IEnumerable<IMailComposer> composers
-    )
-    {
-        ArgumentNullException.ThrowIfNull(composers);
+    private FrozenDictionary<Type, IMailComposer> ComposersByType { get; }
 
-        var result = new Dictionary<string, IMailComposer>(StringComparer.Ordinal);
-        foreach (var composer in composers)
-        {
-            if (!result.TryAdd(composer.ModelName, composer))
-            {
-                throw new InvalidOperationException(
-                    $"More than one mail composer is registered for the model name '{composer.ModelName}'."
-                );
-            }
-        }
-
-        return result.ToFrozenDictionary(StringComparer.Ordinal);
-    }
-
-    private FrozenDictionary<Type, IMailComposer> ComposersByType { get; } =
-        CreateComposersByType(composers);
-
-    private FrozenDictionary<string, IMailComposer> ComposersByName { get; } =
-        CreateComposersByName(composers);
+    /// <summary>
+    /// Gets the registered composers, keyed by <see cref="IMailComposer.ModelName"/>.
+    /// </summary>
+    private FrozenDictionary<string, IMailComposer> ComposersByName { get; }
 
     /// <summary>
     /// Gets the composer that composes models of type <paramref name="modelType"/>.

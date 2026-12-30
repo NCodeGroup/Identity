@@ -74,5 +74,5 @@ of that product at that release in `Directory.Packages.props`.**
 - [#1160](https://github.com/NCodeGroup/Identity/issues/1160) (takes NCode.Jose 1.2.0)
 - [#1145](https://github.com/NCodeGroup/Identity/issues/1145) (takes NCode.Jose 1.6.3 and NCode.Secrets 1.15.0)
 - [#1156](https://github.com/NCodeGroup/Identity/issues/1156) (takes NCode.Jose 1.25.0)
-- [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md) — the cooldown
-  that the two products are exempt from
+- [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md) — the cooldown that the
+  two products are exempt from

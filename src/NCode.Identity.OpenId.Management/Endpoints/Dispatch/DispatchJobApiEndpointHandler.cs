@@ -63,6 +63,7 @@ internal class DispatchJobApiEndpointHandler(
 
         jobs.MapGet("", ListParkedJobsAsync)
             .Produces<CollectionResource<DispatchJobResource>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         jobs.MapPost("/{jobId}/retry", RetryParkedJobAsync)

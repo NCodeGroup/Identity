@@ -58,6 +58,8 @@ release the host or the console would refuse.**
    - the `StaticSingle` strategy has no `tenantResolution.staticSingle.issuer` (the schema requires `https://`);
    - `secretProtection.rootKeyProvider` is empty;
    - `replicaCount` is above 1 on the `in-process` coordination provider;
+   - `worker.enabled` is `true` on the `in-process` coordination provider, or a worker setting is set while
+     `worker.enabled` is not;
    - a root key provider's key reference is missing or malformed.
 
    Rendering also fails, in any environment, on the `ephemeral` provider, on a `local` provider without

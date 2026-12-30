@@ -333,6 +333,8 @@ Rendering fails, before anything is applied, when:
   is not `true`, because losing the root key would then lose every stored secret;
 - `replicaCount` is above 1 on the `in-process` coordination provider, because replicas share their coordination state
   through a networked one;
+- `worker.enabled` is `true` on the `in-process` coordination provider, because the worker's pods and the serving pods
+  share their coordination state through a networked one;
 - `managementConsole.enabled` is `true` and `managementConsole.host` is empty or contains `*`;
 - `managementConsole.enabled` is `true` and the console's authority is empty or does not start with `https://`;
 - `managementConsole.enabled` is `true` and `setup.managementConsole.clientId` is empty, because the setup wizard hints
@@ -1890,6 +1892,20 @@ serves at once. A tenant's requests may fill the share of it that the tenant set
 and the JSON Web Key Set are never shed. Leave it unset, the default, to shed nothing; set it from a load test of the
 release on the nodes it runs on
 ([ADR-1523](../../docs/decisions/1523-a-replica-sheds-a-tenants-protocol-requests-once-its-in-flight-requests-fill-the-tenants-share-of-its-capacity.md)).
+
+### The dispatch worker
+
+Every replica of the host drains the cell's dispatch outbox, the durable queue of background jobs, so the queue needs no
+service of its own
+([ADR-1558](../../docs/decisions/1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)).
+`worker.enabled: true` renders a second Deployment, `<release>-ncode-identity-host-worker`, from the same image and
+configuration, that only drains the outbox, and the serving pods then receive `Dispatch__Drain__Enabled=false` while the
+worker's pods receive `true`, so the serving pods only serve. The worker has no Service, Ingress or PodDisruptionBudget,
+since it takes no traffic; its pods carry the component label `worker`, which no Service or selector of the serving pods
+matches. `worker.replicaCount` sets its replicas, and `worker.resources`, `worker.nodeSelector`, `worker.affinity` and
+`worker.tolerations` default to the serving pods' values when empty. The worker's pods share the serving pods'
+coordination state, so the chart refuses `worker.enabled` on the `in-process` coordination provider, and it refuses a
+worker setting while `worker.enabled` is false. `ci/worker-values.yaml` shows a release with a worker.
 
 ### Outbound mail
 

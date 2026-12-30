@@ -314,6 +314,16 @@ Accept: application/json
 ### Remove a cell administrator
 DELETE {{host}}/api/cell/admins/REPLACE_WITH_principalId
 
+### List the dispatch jobs this cell parked (CellAdmin or GlobalAdmin) — their kind, tenant, attempts and last failure, never a payload
+GET {{host}}/api/dispatch/jobs?limit=50
+Accept: application/json
+
+### Retry a parked dispatch job (CellAdmin or GlobalAdmin) — returns it to pending with its attempts reset
+POST {{host}}/api/dispatch/jobs/REPLACE_WITH_jobId/retry
+
+### Discard a parked dispatch job (CellAdmin or GlobalAdmin) — erases its payload with the job
+DELETE {{host}}/api/dispatch/jobs/REPLACE_WITH_jobId
+
 ### Revoke a compromised management signing key in every cell (control-plane cell, GlobalAdmin) — a successor signs at once
 POST {{host}}/api/platform/management-keys/REPLACE_WITH_kid/revoke
 Accept: application/json

@@ -118,4 +118,40 @@ public interface IDispatchJobStore : IStore
         TimeSpan delay,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Lists parked jobs in the order they were written, without their payloads. It runs at once on the store's
+    /// connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="page">The <see cref="PageRequest"/> that names the page.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The page of parked jobs.</returns>
+    ValueTask<PagedResult<ParkedDispatchJob>> GetParkedPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Returns a parked job to pending, due at once, with its attempts reset, so a drainer claims it again, and tells
+    /// the drainers that it is due. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when no parked job has the identifier; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> RetryParkedAsync(Guid jobId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Discards a parked job, which erases its payload with the job. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when no parked job has the identifier; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> DiscardParkedAsync(Guid jobId, CancellationToken cancellationToken);
 }

@@ -901,6 +901,7 @@ the table names.
 | **OCI OKE** | **Yes, 3 domains** | 2 × 1 OCPU / 16 GB | ~$350–400 | None at this size _(verify)_ | The smallest managed HA database is ~$235 |
 | **Ubicloud**, on Hetzner's servers | Not stated _(verify)_ | 2 × 2 vCPU / 8 GB | ~$370 | None found | A young reseller; no SLA found _(verify)_ |
 | **OVHcloud**, Paris or Milan | **Yes, 3 zones** | 2 × 8 GB | ~$520–650 | No change | The database is $384; its standby replicates asynchronously |
+
 How the closest totals add up:
 
 - **Google:** the cluster fee is $73, which GKE's monthly

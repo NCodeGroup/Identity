@@ -52,8 +52,8 @@ contributor has the whole loop:
 - **The workflow runs in three tools.** In VS Code and in Copilot CLI, a planning session starts on Opus
   (`copilot --model claude-opus-5.5`), and a coordinating session, such as one that runs `/orchestrate-plan`, on Sonnet.
   In every tool, each plan has its own git worktree under `.claude/worktrees/`. In Claude Code, `CLAUDE.md` imports
-  `AGENTS.md`, and `.claude/rules/` points Claude Code at the scoped instruction files by path, because it ignores
-  `applyTo`.
+  `AGENTS.md`, and `.claude/rules/` imports the repository-wide instruction files and points Claude Code at the scoped
+  ones by path, because it ignores `applyTo`.
 - **A session that cannot delegate to the Sonnet executor selects Sonnet and runs `/execute-step` directly.** It returns
   to the planner for verification or re-planning. A session's model error is never a reason to hand-edit a generated
   agent.

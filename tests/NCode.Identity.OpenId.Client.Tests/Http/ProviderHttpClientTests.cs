@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using Moq;
@@ -179,6 +180,28 @@ public class ProviderHttpClientTests : BaseTests
             client.SendAsync(CreateRequest(), CancellationToken.None).AsTask()
         );
 
+        Assert.Same(inner, exception.InnerException);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenTheBodyBreaksOff_ThrowsWithInnerException()
+    {
+        var inner = new IOException("The response ended prematurely.");
+        var pipe = new Pipe();
+        await pipe.Writer.CompleteAsync(inner);
+        var content = new StreamContent(pipe.Reader.AsStream());
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var handler = new StubHttpMessageHandler(
+            (_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content })
+        );
+        var client = CreateClient(handler);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client.SendAsync(CreateRequest(), CancellationToken.None).AsTask()
+        );
+
+        Assert.Contains("broke off", exception.Message);
         Assert.Same(inner, exception.InnerException);
     }
 

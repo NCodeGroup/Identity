@@ -78,7 +78,13 @@ public class DefaultBffExchangeTokenServiceTests : BaseTests
     private static DefaultHttpContext CreateHttpContext(BffSessionState? session)
     {
         var httpContext = new DefaultHttpContext();
-        httpContext.Features.Set(new BffRequestFeature { IsResolved = true, Session = session });
+        var feature = new BffRequestFeature
+        {
+            InitialUser = httpContext.User,
+            IsResolved = true,
+            Session = session,
+        };
+        httpContext.Features.Set(feature);
         return httpContext;
     }
 

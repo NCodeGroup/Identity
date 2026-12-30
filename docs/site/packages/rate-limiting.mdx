@@ -21,8 +21,9 @@ uncounted and stops calling the store for 10 seconds.
 - [`NCode.Identity.RateLimiting.Abstractions`](https://www.nuget.org/packages/NCode.Identity.RateLimiting.Abstractions)
   holds the contracts, for any endpoint group: the `RateLimitDescriptor` a package registers for each limit, the
   `IRateLimitSurface` a package registers for each surface, the context and scope of a request, the stages, the
-  decision, `IRequestRateLimiter` and the `WithRateLimiting(surface)` extension that adds the gate to an endpoint or a
-  group.
+  decision, `IRequestRateLimiter`, the `IRateLimitGate` through which a package judges a stage of its endpoint's surface
+  itself, such as the one after it authenticated the caller, and the `WithRateLimiting(surface)` extension that adds the
+  gate to an endpoint or a group.
 
 ## Which package a host references
 

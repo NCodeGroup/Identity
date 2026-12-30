@@ -247,7 +247,7 @@ The flow follows RFC 10017 Figure 1:
 | `NCode.Identity.OpenId.Client.Abstractions`     | `NCode.Jose.Abstractions`, `NCode.Jwt.Abstractions`, `NCode.Identity.OpenId.Protocol.Abstractions`, `NCode.Jose.Json` | Contracts for an OAuth/OIDC **protocol client**: discovery document, token-endpoint requests and responses, client-authentication strategies, DPoP proof creation, ID-token and logout-token validation results.                                                            |
 | `NCode.Identity.OpenId.Client`                  | the above, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500) | Default implementations: cached discovery and JWKS, PAR, code / refresh / client-credentials / token-exchange requests, revocation, `private_key_jwt` and mTLS client authentication, DPoP with nonce handling, and ID-token and logout-token validation under the family's JWT policy ([NCodeGroup/Jose ADR-1154](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md)). It is useful on its own to any server-side client. It needs no ASP.NET Core runtime ([ADR-1285](decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)). |
 | `NCode.Identity.Bff.Protocol.Abstractions`      | nothing                                                         | The names a BFF and its browser clients share, which carry no server code: `BffDefaults`, `BffClaimTypes`, `BffEndpointPaths` and `BffUserDocumentNames` ([ADR-1435](decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md)). |
-| `NCode.Identity.Bff.Abstractions`               | the ASP.NET Core shared framework, `NCode.Identity.Bff.Protocol.Abstractions`, `NCode.Identity.OpenId.Client.Abstractions`, `NCode.Identity.Events.Abstractions`, `NCode.Registration` | BFF contracts: the session record and `IBffSessionStore`, token requirements and `IBffTokenAccessor`, login gates and session validators, `[BffApi]`, the audit event, problem types and name constants ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)). |
+| `NCode.Identity.Bff.Abstractions`               | the ASP.NET Core shared framework, `NCode.Identity.AspNetCore.Abstractions`, `NCode.Identity.Bff.Protocol.Abstractions`, `NCode.Identity.OpenId.Client.Abstractions`, `NCode.Identity.Events.Abstractions`, `NCode.Registration` | BFF contracts: the session record and `IBffSessionStore`, token requirements and `IBffTokenAccessor`, login gates and session validators, `[BffApi]`, the audit event, problem types and name constants ([ADR-1290](decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)). |
 | `NCode.Identity.Bff`                            | the above, `NCode.Identity.RateLimiting.Abstractions`, `NCode.Coordination.Abstractions` and `NCode.Coordination.Hosting` (ADR-1500), the `NCode.Jwk` model ([NCodeGroup/Jose ADR-1119](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1119-a-di-free-jwk-package-models-keys-sets-and-thumbprints-and-key-types-register-their-rules.md)), YARP | The ASP.NET Core authentication scheme, the `/bff` endpoints (with the optional `/bff/jwks`), `UseBff()` with the cookie-acceptance checks, the token manager and `AddBffAccessTokenHandler`, local-API endpoint metadata (`AsBffApi`), the back-channel logout receiver, the remote-API forwarder on YARP's `IHttpForwarder` (`MapBffRemoteApi`), token attachment for routes in YARP configuration (`AddBffTransforms()`, `AsBffRemoteApis()`), and the opt-in `UseBffSecurityHeaders()`. Composed with `AddBffLibrary(events, rateLimiting)` on the protocol client's builder and `AddBffConfiguration(configuration)`; the host registers the protocol client, events, rate-limiting services and NCode.Coordination. |
 | `NCode.Identity.Bff.Blazor`                     | `NCode.Identity.Bff.Abstractions`, `NCode.Identity.RateLimiting.Abstractions` | The opt-in server half for Blazor: `AddBffBlazorLibrary`, `AsBffComponents`, the revalidating server `AuthenticationStateProvider`, and the circuit handler ([§5.14](#514-server-rendered-and-blazor-hosts)). |
 | `NCode.Identity.Bff.Blazor.Client`              | `NCode.Identity.Bff.Protocol.Abstractions`, `Microsoft.AspNetCore.Components.Authorization`, `Microsoft.Extensions.Http` | The opt-in WebAssembly half, which runs in the browser and holds no token: `AddBffBlazorClient`, the WebAssembly `AuthenticationStateProvider`, and `AddBffAntiforgeryHeader` ([§5.14](#514-server-rendered-and-blazor-hosts)). |
@@ -853,10 +853,20 @@ The BFF then ends its session on every replica at once.
    ([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
    A hub checks the request's `Origin`, because a browser `WebSocket` cannot send the anti-forgery header.
 
-**Middleware order.** CORS is outermost, then `UseBff()` (anti-forgery and Fetch Metadata), then authentication and
-authorization. A `403` from the CSRF check must travel back out through CORS so the browser shows the real error rather
-than a generic CORS failure. The library checks the order and the presence of its endpoints at startup, and throws if
-`UseBff()` or `MapBffEndpoints()` is missing, so CSRF protection cannot be left out silently.
+**Middleware order.** CORS is outermost, then `UseBff()` (the address rate limit, anti-forgery and Fetch Metadata, then
+the user rate limit), then authentication and authorization. A `403` from the CSRF check must travel back out through
+CORS so the browser shows the real error rather than a generic CORS failure. An ASP.NET Core host can't inspect the
+pipeline it built, so the library checks the order on each request: with `UseBff()` missing, or called after
+`UseAuthentication()`, a request to a guarded endpoint fails with `500` and is never served without the checks, so CSRF
+protection cannot be left out silently.
+
+An error handler that re-executes a failed request, `UseExceptionHandler(path)` or
+`UseStatusCodePagesWithReExecute(path)`, goes before `UseBff()`, which then runs for the error page's endpoint too: the
+request is checked and authenticated as that endpoint's own mark says, and it counts once in each rate limit, however
+often it is re-executed. An error page that no mark covers answers any failed request, whatever its method, and sees no
+signed-in user. A page marked `AsBffPage()` or `[BffPage]` sees the user, and refuses a re-executed form post that
+carries no valid antiforgery token
+([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 
 **Security headers.** `UseBffSecurityHeaders()` is opt-in
 ([ADR-1382](decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
@@ -885,12 +895,15 @@ deployment each have their own `PublicOrigin` and callback, and the `host` rule 
 ([§5.10](#510-frontends)).
 
 **Rate limits.** Every endpoint the BFF maps or marks, through `MapBffEndpoints()`, `MapBffRemoteApi()`,
-`MapBffRemoteApis()`, `AsBffRemoteApis()`, `AsBffApi()`, `AsBffPage()`, `AsBffHub()` or the Blazor package's
-`AsBffComponents()`, is limited by the `bff` rate-limit surface (`BffRateLimits.Surface`) in the host scope of the
-shared coordination counters: `bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600
-requests a minute of one signed-in user, by the issuer and subject of the session the BFF's authentication resolves. A
-hub's negotiate request and each of its connect requests count as requests. A request without a remote address is not
-counted by `bff_address`, and a request that `UseBff()`'s checks or authorization refuse never reaches the gate. The
+`MapBffRemoteApis()`, `AsBffRemoteApis()`, `AsBffApi()`, `AsBffPage()`, `AsBffHub()`, the attributes `[BffApi]`,
+`[BffPage]` and `[BffHub]` or the Blazor package's `AsBffComponents()`, is limited by the `bff` rate-limit surface
+(`BffRateLimits.Surface`) in the host scope of the shared coordination counters: `bff_address`, 1,200 requests a minute
+from one client address, and `bff_user`, 600 requests a minute of one signed-in user, by the issuer and subject of the
+request's session. `UseBff()` judges both. It judges `bff_address` first, before its anti-forgery and Fetch Metadata
+checks and before it reads the session, so a request that those checks or authorization refuse counts, and a flood of
+forged session cookies over the limit costs no session-store read. It judges `bff_user` for an API, a page, a hub and
+`/bff/user` once the checks passed and the session is resolved, before authorization. A hub's negotiate request and each
+of its connect requests count as requests. A request without a remote address is not counted by `bff_address`. The
 back-channel logout endpoint, which the provider calls server to server, is limited by the `bff-backchannel-logout`
 surface (`BffRateLimits.BackChannelLogoutSurface`) instead: `bff_backchannel_logout`, 6,000 requests a minute from one
 client address, so the other requests from the provider's address never refuse a logout notification. A counter store
@@ -899,8 +912,8 @@ that cannot be read admits the request, as every rate limit does. `RateLimiting:
 is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a
 page navigation gets a static page that names the wait under a policy that allows nothing, and any other request a
 problem document whose `retryAfterSeconds` member repeats `Retry-After`; `UseBffSecurityHeaders()` adds each header the
-answer does not set. An endpoint the host maps beside the BFF's, such as a controller, names the surface with
-`WithRateLimiting(BffRateLimits.Surface)`
+answer does not set. An endpoint the host maps that no mark covers, such as a static page, names the surface with
+`WithRateLimiting(BffRateLimits.Surface)`, and one that must not be limited opts out with `WithoutRateLimiting()`
 ([ADR-1246](decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 
 ### 5.10 Frontends
@@ -1456,7 +1469,7 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 | The OP rotates its signing key                               | Brief validation misses                                   | Unknown-`kid` refreshes                                           | Refresh the JWKS on an unknown `kid`, rate-limited.                                                               |
 | The BFF's DPoP or client key rotates                         | Existing sessions could break                             | Errors at the token endpoint                                      | Sessions keep their recorded key, and retired keys are kept for the maximum session lifetime ([§5.5](#55-token-management)). |
 | A key ring's KMS is unreachable, or its identity lacks a permission, when a replica starts | The replica does not start | The start error names the key ring, the key and the provider | Fix the KMS or the permission and restart the replica ([ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)). |
-| `UseBff()` or `MapBffEndpoints()` missing, or out of order   | CSRF would be unenforced, or endpoints would `404`        | Startup check                                                     | The host refuses to start.                                                                                       |
+| `UseBff()` missing, or after `UseAuthentication()`           | CSRF would be unenforced                                  | A check on each request                                           | The request fails with `500`, and no guarded endpoint is served without the checks.                              |
 | The proxy strips `Sec-Fetch-*` or `Origin`                   | Fetch Metadata layer inactive                             | Absent-header counters                                            | Layers 1 to 3 of [§5.9](#59-browser-facing-hardening) still hold.                                                 |
 | Clock skew between the BFF and the OP                        | `iat` or `exp` rejections                                 | Validation failure reasons                                        | A bounded, configurable skew (60 seconds at most, matching the family's ceiling).                                 |
 

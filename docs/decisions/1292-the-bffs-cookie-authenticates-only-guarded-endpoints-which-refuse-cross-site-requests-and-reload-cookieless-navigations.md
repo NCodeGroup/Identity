@@ -118,10 +118,18 @@ misordered pipeline fails every such request instead of serving it unguarded.**
     `token_unavailable` otherwise.
 11. **The pipeline fails closed per request.** The host cannot inspect the built pipeline at startup, so the checks run
     on every request instead:
-    - `UseBff()` throws `InvalidOperationException` when an `IAuthenticationFeature` is already set, that is when it
-      runs after `UseAuthentication()`.
+    - `UseBff()` throws `InvalidOperationException` when an `IAuthenticationFeature` is already set and no earlier run
+      of `UseBff()` completed for the request, that is when it runs after `UseAuthentication()`.
+    - A request that `UseExceptionHandler(path)` or `UseStatusCodePagesWithReExecute(path)` ahead of `UseBff()` runs
+      through the pipeline again is one an earlier run of `UseBff()` completed. `UseBff()` runs the checks and judges
+      the rate limits for the endpoint of the re-execution, restores the user the request arrived with, and keeps the
+      request's frontend and resolved session. The BFF scheme authenticates once for each endpoint a request runs, so an
+      error page that no mark covers sees no signed-in user, and a marked one is checked as any other.
     - The session resolver throws when `UseBff()` did not run, or when the endpoint it guarded is not the one being
       served (routing ran after it).
+    - `UseBff()` judges the `bff_address` rate limit before these checks and before it reads a session, so a request
+      they refuse still counts, and one over the limit is answered `429`
+      ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
     - So a missing or misordered `UseBff()` answers `500` and never serves a guarded endpoint without the checks; an
       end-to-end test proves it.
 

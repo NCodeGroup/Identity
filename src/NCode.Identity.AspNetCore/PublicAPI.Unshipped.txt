@@ -192,7 +192,7 @@ NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extens
 NCode.Identity.AspNetCore.RateLimitingEndpointConventionBuilderExtensions.extension<TBuilder>(TBuilder).WithoutRateLimiting() -> TBuilder
 NCode.Identity.AspNetCore.RateLimitingEndpointExtensions
 NCode.Identity.AspNetCore.RateLimitingEndpointExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?)
-NCode.Identity.AspNetCore.RateLimitingEndpointExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?).RateLimiting.get -> NCode.Identity.AspNetCore.RateLimitingMetadata?
+NCode.Identity.AspNetCore.RateLimitingEndpointExtensions.extension(Microsoft.AspNetCore.Http.Endpoint?).RateLimiting.get -> NCode.Identity.AspNetCore.IRateLimitingMetadata?
 NCode.Identity.AspNetCore.RateLimitingMetadata
 NCode.Identity.AspNetCore.RateLimitingMetadata.Surface.get -> string?
 static NCode.Identity.AspNetCore.RateLimitingMetadata.Disabled.get -> NCode.Identity.AspNetCore.RateLimitingMetadata!

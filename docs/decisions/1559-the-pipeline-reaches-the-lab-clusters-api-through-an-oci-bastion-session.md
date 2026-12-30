@@ -13,9 +13,9 @@ runs on OCI OKE Basic in Phoenix inside OCI's free allowance
 Installing Flux, which then reconciles the cluster from Git, needs the cluster's Kubernetes API, and the platform keeps
 that API reachable only from the pipeline ([hosting analysis](../hosting-analysis.md)). Forces:
 
-- **GitHub-hosted runners have no fixed address.** GitHub's `actions` ranges held 7,475 CIDR blocks on 2026-12-29,
-  change every week and serve other customers' workloads too, and GitHub advises against allow-listing them. A runner
-  with a static address is a larger runner, which needs the Team or Enterprise Cloud plan and bills each minute.
+- **GitHub-hosted runners have no fixed address.** GitHub's `actions` ranges hold thousands of CIDR blocks, change every
+  week and serve other customers' workloads too, and GitHub advises against allow-listing them. A runner with a static
+  address is a larger runner, which needs the Team or Enterprise Cloud plan and bills each minute.
 - **An OKE Basic cluster's API endpoint sits in a subnet of the cluster's VCN**, with or without a public IP, behind the
   network security groups the cluster names. Its kubeconfig signs each request with a short-lived token that
   `oci ce cluster generate-token` derives from an OCI identity, and Kubernetes RBAC authorizes the request, so a caller

@@ -171,19 +171,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        SetupLookup(storedGrant);
 
-        var update = SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        var update = SetupDecision(decidedGrant);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -203,20 +201,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Approved,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            ),
-            decided: false
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Approved,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupDecision(decidedGrant, decided: false);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -234,20 +229,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Approved,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            ),
-            decided: false
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Approved,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupDecision(decidedGrant, decided: false);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -266,20 +258,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        SetupLookup(storedGrant);
 
-        var update = SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Approved,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            ),
-            decided: false
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Approved,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        var update = SetupDecision(decidedGrant, decided: false);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -299,19 +288,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
         SetupClientEndpoint(mockClient, Endpoint);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupDecision(decidedGrant);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -334,19 +321,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext);
         SetupClientEndpoint(mockClient, Endpoint);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupDecision(decidedGrant);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -368,19 +353,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext, refused: true);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        SetupLookup(storedGrant);
 
-        var update = SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        var update = SetupDecision(decidedGrant);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -400,19 +383,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
         var (mockContext, mockClient) = CreateScaffold();
         SetupSubjectValidation(mockContext, refused: true);
         SetupClientEndpoint(mockClient, Endpoint);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupDecision(decidedGrant);
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -449,19 +430,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     public async Task DenyAsync_WhenPending_UpdatesToDeniedAndReturnsTrue()
     {
         var (mockContext, mockClient) = CreateScaffold();
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        SetupLookup(storedGrant);
 
-        var update = SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Poll
         );
+        var update = SetupDecision(decidedGrant);
 
         var result = await Service.DenyAsync(
             mockContext.Object,
@@ -479,19 +458,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupClientEndpoint(mockClient, Endpoint);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupDecision(decidedGrant);
 
         var result = await Service.DenyAsync(
             mockContext.Object,
@@ -513,19 +490,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     {
         var (mockContext, mockClient) = CreateScaffold();
         SetupClientEndpoint(mockClient, Endpoint);
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
-            )
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Push
         );
+        SetupDecision(decidedGrant);
 
         var result = await Service.DenyAsync(
             mockContext.Object,
@@ -545,20 +520,17 @@ public class DefaultCibaRequestServiceTests : BaseTests
     public async Task DenyAsync_WhenAnotherRequestDecidedFirst_NotifiesNoClient()
     {
         var (mockContext, mockClient) = CreateScaffold();
-        SetupLookup(
-            CreateGrant(
-                DeviceAuthorizationStatus.Pending,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            )
+        var storedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Pending,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupLookup(storedGrant);
 
-        SetupDecision(
-            CreateGrant(
-                DeviceAuthorizationStatus.Denied,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
-            ),
-            decided: false
+        var decidedGrant = CreateGrant(
+            DeviceAuthorizationStatus.Denied,
+            OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
         );
+        SetupDecision(decidedGrant, decided: false);
 
         var result = await Service.DenyAsync(
             mockContext.Object,

@@ -81,15 +81,22 @@ internal sealed class DefaultCibaRequestService(IPersistedGrantService persisted
         );
     }
 
-    private static IReadOnlyList<IDispatchJob>? CreateJobs(
+    /// <summary>
+    /// Creates the jobs that deliver an approval to a ping or push client; the job carries identifiers only, so the
+    /// tokens of a push are issued when it runs.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="openIdClient">The client the request belongs to.</param>
+    /// <param name="authReqId">The <c>auth_req_id</c> of the approved request.</param>
+    /// <param name="payload">The request as stored.</param>
+    /// <returns>The jobs, empty when the client polls.</returns>
+    // See ADR-1085.
+    private static IReadOnlyList<IDispatchJob> CreateJobs(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string authReqId,
         CibaGrant payload
-    ) =>
-        CreateDeliveryJob(openIdContext, openIdClient, authReqId, payload) is { } job
-            ? [job]
-            : null;
+    ) => CreateDeliveryJob(openIdContext, openIdClient, authReqId, payload) is { } job ? [job] : [];
 
     /// <summary>
     /// Creates the jobs that tell a ping or push client its request was denied, so it does not wait for a request that
@@ -100,9 +107,9 @@ internal sealed class DefaultCibaRequestService(IPersistedGrantService persisted
     /// <param name="openIdClient">The client the request belongs to.</param>
     /// <param name="authReqId">The <c>auth_req_id</c> of the denied request.</param>
     /// <param name="payload">The request as stored.</param>
-    /// <returns>The jobs, or <c>null</c> when the client is notified by no job.</returns>
+    /// <returns>The jobs, empty when the client is notified by no job.</returns>
     // See ADR-1085.
-    private static IReadOnlyList<IDispatchJob>? CreateDenialJobs(
+    private static IReadOnlyList<IDispatchJob> CreateDenialJobs(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string authReqId,
@@ -110,7 +117,7 @@ internal sealed class DefaultCibaRequestService(IPersistedGrantService persisted
     )
     {
         if (CreateDeliveryJob(openIdContext, openIdClient, authReqId, payload) is not { } job)
-            return null;
+            return [];
 
         if (
             string.Equals(
@@ -126,6 +133,14 @@ internal sealed class DefaultCibaRequestService(IPersistedGrantService persisted
         return [job];
     }
 
+    /// <summary>
+    /// Creates the delivery job of a ping or push client, stamped with the tenant of the request.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="openIdClient">The client the request belongs to.</param>
+    /// <param name="authReqId">The <c>auth_req_id</c> of the request.</param>
+    /// <param name="payload">The request as stored.</param>
+    /// <returns>The job, or <c>null</c> when the client polls or has no notification endpoint.</returns>
     private static CibaDeliveryJob? CreateDeliveryJob(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

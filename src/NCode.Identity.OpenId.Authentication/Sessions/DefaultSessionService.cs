@@ -239,7 +239,10 @@ internal class DefaultSessionService(
                 if (job is not null)
                     jobs.Add(job);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception)
+                when (exception is not OperationCanceledException
+                    || !cancellationToken.IsCancellationRequested
+                )
             {
                 Logger.BackChannelLogoutJobFailed(clientId, exception);
             }

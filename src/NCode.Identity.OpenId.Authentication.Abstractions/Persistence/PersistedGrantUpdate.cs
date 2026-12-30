@@ -14,6 +14,11 @@ namespace NCode.Identity.OpenId.Authentication.Persistence;
 public readonly record struct PersistedGrantUpdate<TPayload>
 {
     /// <summary>
+    /// Initializes a change that dispatches no jobs.
+    /// </summary>
+    public PersistedGrantUpdate() { }
+
+    /// <summary>
     /// Gets the payload to persist for the grant.
     /// </summary>
     public required TPayload Payload { get; init; }
@@ -26,8 +31,7 @@ public readonly record struct PersistedGrantUpdate<TPayload>
 
     // See ADR-1558.
     /// <summary>
-    /// Gets the jobs that follow the change, which are dispatched in the unit of work that writes it, or
-    /// <see langword="null"/> for none.
+    /// Gets the jobs that follow the change, which are dispatched in the unit of work that writes it, empty for none.
     /// </summary>
-    public IReadOnlyList<IDispatchJob>? Jobs { get; init; }
+    public IReadOnlyList<IDispatchJob> Jobs { get; init; } = [];
 }

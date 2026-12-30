@@ -43,19 +43,16 @@ internal class DefaultPersistedGrantService(
     /// with the change or not at all.
     /// </summary>
     /// <param name="unitOfWork">The unit of work that writes the change.</param>
-    /// <param name="jobs">The jobs that follow the change, or <c>null</c> for none.</param>
+    /// <param name="jobs">The jobs that follow the change, empty for none.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
     // See ADR-1558.
     private async ValueTask EnlistAsync(
         IStoreManager unitOfWork,
-        IReadOnlyList<IDispatchJob>? jobs,
+        IReadOnlyList<IDispatchJob> jobs,
         CancellationToken cancellationToken
     )
     {
-        if (jobs is null)
-            return;
-
         foreach (var job in jobs)
             await JobDispatcher.DispatchAsync(unitOfWork, job, options: null, cancellationToken);
     }
@@ -886,6 +883,21 @@ internal class DefaultPersistedGrantService(
             cancellationToken
         );
 
+    /// <summary>
+    /// Changes the payload of a grant with a function that may run again after a concurrent change, dispatching the
+    /// change's jobs in the unit of work that writes it.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="grantId">Contains the identifiers of the persisted grant.</param>
+    /// <param name="includeExpired">Whether a grant whose lifetime has passed is changed too.</param>
+    /// <param name="update">The function that receives the grant as stored and returns the change to apply, or
+    /// <c>null</c> to leave it unchanged.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <typeparam name="TPayload">The type of the payload for the persisted grant.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when
+    /// this call changed the grant, and <c>false</c> when the grant is missing or not changeable or the function
+    /// returned <c>null</c>.</returns>
     private async ValueTask<bool> UpdatePayloadCoreAsync<TPayload>(
         OpenIdContext openIdContext,
         PersistedGrantId grantId,

@@ -148,6 +148,7 @@ public sealed class DefaultRegistrationTests : BaseTests
         builder.Services.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
             new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
         );
+        builder.Services.AddSingleton(new HostRateLimitSurface { Name = "surface" });
         builder.Services.Configure<RateLimitingOptions>(x => x.Limits["limit"] = 10);
 
         using var host = builder.Build();
@@ -221,6 +222,7 @@ public sealed class DefaultRegistrationTests : BaseTests
         serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
             new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
         );
+        serviceCollection.AddSingleton(new HostRateLimitSurface { Name = "surface" });
 
         serviceCollection.AddRateLimitingServices(configuration);
 

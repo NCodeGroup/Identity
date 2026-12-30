@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NCode.Identity.RateLimiting;
 
@@ -27,10 +28,12 @@ internal interface IRateLimitDescriptorCatalog
     IReadOnlySet<string> Names { get; }
 
     /// <summary>
-    /// Determines whether a descriptor of a name is registered.
+    /// Gets the registered descriptor of a name, if any.
     /// </summary>
     /// <param name="name">The name of the descriptor, compared ordinally.</param>
+    /// <param name="descriptor">The registered descriptor of <paramref name="name"/>, or <see langword="null"/> when
+    /// none is registered.</param>
     /// <returns><see langword="true"/> when a registered descriptor has <paramref name="name"/>; otherwise,
     /// <see langword="false"/>.</returns>
-    bool Contains(string name);
+    bool TryGet(string name, [NotNullWhen(true)] out RateLimitDescriptor? descriptor);
 }

@@ -10,8 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
-using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Auditing;
+using NCode.Secrets.RemoteKeys;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
@@ -619,7 +619,7 @@ public class TenantRootKeyTests
 
             builder.ConfigureServices(serviceCollection =>
             {
-                serviceCollection.AddSingleton<IKeyWrapper>(wrapper);
+                serviceCollection.AddSingleton<IRemoteKeyService>(wrapper);
                 serviceCollection.AddSingleton<IEventHandler<IAuditEvent>>(recorder);
             });
         }
